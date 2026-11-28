@@ -521,6 +521,49 @@ type MergeQueueReviewEvidence struct {
 	// the reply, and it is what the queue counts before it hands the entry back
 	// rather than asking yet again.
 	Unreadable bool `json:"unreadable,omitempty"`
+	// Identical is set where no review session was run for this candidate,
+	// because its files are identical to the approved head the run's own review
+	// approved: that review already judged exactly this content, so its approval
+	// is recorded here as the candidate's review, with the session and model that
+	// made it. It is nil on every review a reviewer made of the candidate itself.
+	Identical *MergeQueueIdenticalApproval `json:"identical_to_approved,omitempty"`
+}
+
+// MergeQueueIdenticalApproval names the earlier review a candidate's review
+// stands on where the candidate's files are identical to the head it approved.
+type MergeQueueIdenticalApproval struct {
+	// RunID is the run whose review approved ApprovedHead.
+	RunID string `json:"run_id"`
+	// ApprovedHead is the head that review approved, and Content is its tree,
+	// which is the candidate's tree too.
+	ApprovedHead string `json:"approved_head"`
+	Content      string `json:"content"`
+}
+
+// Says is the review that was not run, in plain words, naming the earlier one.
+func (e *MergeQueueReviewEvidence) Says() string {
+	if e == nil || e.Identical == nil {
+		return ""
+	}
+	return fmt.Sprintf("no new review was run, because the candidate's files are identical to %s, which run %s's review approved in reviewer session %s",
+		shortCommit(e.Identical.ApprovedHead), e.Identical.RunID, e.SessionID)
+}
+
+func (a *MergeQueueIdenticalApproval) validate(g MergeQueueGeneration, decision string) error {
+	var problems []error
+	if err := mergeQueueText("run carrying the earlier approval", a.RunID, true); err != nil {
+		problems = append(problems, err)
+	}
+	if !slices.Contains(g.Heads, a.ApprovedHead) {
+		problems = append(problems, fmt.Errorf("the earlier approval names head %q, which the candidate does not merge", a.ApprovedHead))
+	}
+	if a.Content != g.Content {
+		problems = append(problems, fmt.Errorf("the earlier approval was of files %q, and the candidate's are %q", a.Content, g.Content))
+	}
+	if decision != "approve" {
+		problems = append(problems, fmt.Errorf("an earlier approval is recorded with the decision %q", decision))
+	}
+	return errors.Join(problems...)
 }
 
 // MergeQueueReviewRouting is the endpoint a candidate's review is on and the
@@ -730,6 +773,13 @@ func (g MergeQueueGeneration) Gate(configured MergeQueueCheckConfiguration) erro
 	case g.AuthoredBy(verdict.SessionID):
 		return refuse("its reviewer is a session that wrote the change")
 	}
+	// An earlier approval answers for the candidate only where the files it
+	// approved are the candidate's files, and Content is in the binding.
+	if identical := verdict.Identical; identical != nil {
+		if err := identical.validate(g, verdict.Decision); err != nil {
+			return refuse("its review stands on an earlier approval that does not answer for it: %v", err)
+		}
+	}
 	return nil
 }
 
@@ -868,6 +918,11 @@ func (g MergeQueueGeneration) validate() error {
 		}
 		if g.Review.Unreadable && (g.Review.Problem == "" || g.Review.Decision != "") {
 			problems = append(problems, errors.New("its review is marked unreadable without the problem that made it so, or beside a verdict"))
+		}
+		if identical := g.Review.Identical; identical != nil {
+			if err := identical.validate(g, g.Review.Decision); err != nil {
+				problems = append(problems, fmt.Errorf("its review stands on an earlier approval that does not answer for it: %w", err))
+			}
 		}
 	}
 	if routing := g.ReviewRouting; routing != nil {
@@ -1176,7 +1231,8 @@ func sameReviewEvidence(a, b *MergeQueueReviewEvidence) bool {
 	return a.Binding == b.Binding && a.StartedAt.Equal(b.StartedAt) && sameTime(a.FinishedAt, b.FinishedAt) &&
 		a.Decision == b.Decision && a.SessionID == b.SessionID && a.Model == b.Model &&
 		a.ResolvedModel == b.ResolvedModel && a.Summary == b.Summary && a.Problem == b.Problem &&
-		a.Provider == b.Provider && a.AccountAlias == b.AccountAlias && a.Choice == b.Choice && a.Unreadable == b.Unreadable && slices.Equal(a.Findings, b.Findings)
+		a.Provider == b.Provider && a.AccountAlias == b.AccountAlias && a.Choice == b.Choice && a.Unreadable == b.Unreadable && slices.Equal(a.Findings, b.Findings) &&
+		(a.Identical == nil) == (b.Identical == nil) && (a.Identical == nil || *a.Identical == *b.Identical)
 }
 
 func samePathEvidence(a, b *MergeQueuePathEvidence) bool {

@@ -587,6 +587,9 @@ func placeByCandidate(read *QueueEntryStanding, generations []runstate.MergeQueu
 		}
 	case latest.Gate(configured) == nil:
 		read.State, read.Why = QueueEntryVerified, fmt.Sprintf("candidate %d passed its checks and its independent review and has not begun to land", latest.Number)
+		if says := latest.Review.Says(); says != "" {
+			read.Why = fmt.Sprintf("candidate %d passed its checks and has not begun to land; for its independent review, %s", latest.Number, says)
+		}
 	case latest.Paths != nil && len(latest.Paths.Refused) > 0:
 		read.State, read.Why = QueueEntryFailed, fmt.Sprintf("candidate %d changes protected paths its work item does not grant (%s)", latest.Number, strings.Join(latest.Paths.Refused, ", "))
 	case latest.CheckRun == nil || latest.CheckRun.FinishedAt == nil:
