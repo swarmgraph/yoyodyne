@@ -247,6 +247,10 @@ type RecurringTurnOptions struct {
 	Stops       []runstate.StopEvent
 	FreshAfter  string
 	FreshReason string
+	// EpicEvents marks a pass an event of a named epic started, whose session is
+	// given only what the events need (docs/designs/epic-mode-second-part.md,
+	// "What a woken role is sent: piece 14").
+	EpicEvents bool
 }
 
 // Turn is what one turn of a firing came to.
@@ -273,6 +277,9 @@ type Turn struct {
 	// whatever the corrected account came to.
 	RefusalCorrected bool                                   `json:"refusal_corrected,omitempty"`
 	Replacement      *runstate.SweepConversationReplacement `json:"conversation_replacement,omitempty"`
+	// StartBytes is how large what the turn's own provider session started from
+	// was, as the provider received it, and zero where the session reported none.
+	StartBytes int `json:"start_bytes,omitempty"`
 	// CostUSD is what the provider charged for the turn, as it reported it. It is
 	// carried back because a firing is a spend the caller made rather than one a
 	// run made, so a session counting what it has spent has no other way to see
@@ -376,6 +383,9 @@ type Fired struct {
 	// are on the record whichever way the firing went.
 	Turns   int     `json:"turns"`
 	CostUSD float64 `json:"cost_usd,omitempty"`
+	// SentBytes is how large what the firing's sessions started from was, summed
+	// over its turns, where the sessions reported it.
+	SentBytes int `json:"sent_bytes,omitempty"`
 	// Model is what the firing's turns ran on, and empty where no turn was taken.
 	Model string `json:"model,omitempty"`
 	// Effort is the effort level those turns asked for, and empty where no turn
@@ -1290,6 +1300,10 @@ type firing struct {
 	// batch is the undecided proposals the pass puts to an owning role, and
 	// empty for a role with none and for a program manager's pass.
 	batch amendmentBatch
+	// epicEvents marks a pass an event of a named epic started. Its message is
+	// all it is given here: none of the sections below that a recurring pass
+	// adds about the queue, the docket or the factory is added to it.
+	epicEvents bool
 }
 
 // run takes one firing's turns and records what they came to. It never returns
@@ -1332,7 +1346,10 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 	var merged *sweep.Result
 	var problems []string
 	var pending []triage.WindowPosition
-	options := RecurringTurnOptions{RetryReport: true, CorrectRefused: true, Stops: f.stops}
+	options := RecurringTurnOptions{RetryReport: true, CorrectRefused: true, Stops: f.stops, EpicEvents: f.epicEvents}
+	// wide is every pass but one an event of a named epic started, which is given
+	// only its message and what concerns its own previous passes.
+	wide := !f.epicEvents
 	// What stopped the proposals being put to the role is on the record ahead of
 	// the turns, because it is what happened first and it explains an account
 	// that recommends on nothing.
@@ -1359,31 +1376,31 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 		}
 		// The items other roles' passes keep leaving are the development
 		// manager's to decide about (repeatleave.go).
-		if task.Role == domain.RoleDevelopmentManager {
+		if wide && task.Role == domain.RoleDevelopmentManager {
 			if said := leftAgainMessage(stuck); said != "" {
 				message += "\n\n" + said
 			}
 		}
 	}
 	var docket RecurringDocketPass
-	if t.Docket != nil && task.Role == domain.RoleDevelopmentManager {
+	if wide && t.Docket != nil && task.Role == domain.RoleDevelopmentManager {
 		docket = t.Docket.StartPass(pending)
 	}
 	failed := false
-	if t.PassFailures != nil {
+	if wide && t.PassFailures != nil {
 		message += "\n\n" + t.PassFailures(task.Role, f.agent)
 	}
-	if t.ModelTrial != nil && task.Role == domain.RoleDevelopmentManager {
+	if wide && t.ModelTrial != nil && task.Role == domain.RoleDevelopmentManager {
 		if section := t.ModelTrial(); section != "" {
 			message += "\n\n" + section
 		}
 	}
-	if t.ConflictFiles != nil && task.Role == domain.RoleDevelopmentManager {
+	if wide && t.ConflictFiles != nil && task.Role == domain.RoleDevelopmentManager {
 		if section := t.ConflictFiles(); section != "" {
 			message += "\n\n" + section
 		}
 	}
-	if t.Health != nil && t.observesHealth(task.Role, f.agent) {
+	if wide && t.Health != nil && t.observesHealth(task.Role, f.agent) {
 		section, observed := t.Health(ctx, task.Role, f.agent)
 		message = section + "\n\n" + message
 		recorded.Health = observed
@@ -1392,7 +1409,7 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 	// open pull requests and the documents waiting to land, read once for the
 	// pass. The stalls it names join her account once her turns are over.
 	var flowFindings []sweep.Finding
-	if t.FactoryFlow != nil && task.Role == domain.RoleProgramManager && t.observesHealth(task.Role, f.agent) {
+	if wide && t.FactoryFlow != nil && task.Role == domain.RoleProgramManager && t.observesHealth(task.Role, f.agent) {
 		section, findings, flowProblems := t.FactoryFlow(ctx)
 		message = section + "\n\n" + message
 		flowFindings = findings
@@ -1400,7 +1417,7 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 	}
 	// The closed work to audit goes in the first turn's message only: a later
 	// turn of the same pass is a continuation of the audit, not a second list.
-	if t.ClosedWork != nil && task.Role == domain.RoleProductManager && f.agent == "" {
+	if wide && t.ClosedWork != nil && task.Role == domain.RoleProductManager && f.agent == "" {
 		section, through, problem := t.closedWorkSection(ctx, name)
 		recorded.ClosedThrough = through
 		if problem != "" {
@@ -1411,7 +1428,7 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 	// The releases and priority 0 work waiting over seven days, in the first
 	// turn's message for the same reason; the pass's account is held to them.
 	var overdue *overdueCheck
-	if t.WaitingWork != nil && task.Role == domain.RoleProductManager && f.agent == "" {
+	if wide && t.WaitingWork != nil && task.Role == domain.RoleProductManager && f.agent == "" {
 		section, check, problem := t.waitingWorkSection(ctx)
 		overdue = check
 		if problem != "" {
@@ -1421,7 +1438,7 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 	}
 	// The unpublished documents that overlap an open item, for the architect and
 	// the Lead Product Manager, in the first turn's message for the same reason.
-	if documentOverlapRoles(task.Role, f.agent) {
+	if wide && documentOverlapRoles(task.Role, f.agent) {
 		overlaps, problem := t.documentOverlaps(ctx)
 		if problem != "" {
 			problems = append(problems, problem)
@@ -1432,7 +1449,7 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 	}
 	// New work held back for the pull requests waiting on a person goes in the
 	// first turn's message too, above everything else she is handed.
-	if t.WaitingPullRequests != nil && task.Role == domain.RoleProductManager && f.agent == "" {
+	if wide && t.WaitingPullRequests != nil && task.Role == domain.RoleProductManager && f.agent == "" {
 		if said := t.WaitingPullRequests(); said != "" {
 			message = waitingPullRequestsSection(said) + "\n" + message
 		}
@@ -1450,7 +1467,7 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 	var streak *leaveStreak
 	// The items whose ruling stands are left out of every turn's reading of the
 	// waiting work (standingrulings.go).
-	keepsRulings := t.ConversationWork != nil && f.agent == "" && KeepsStandingRulings(task.Role)
+	keepsRulings := wide && t.ConversationWork != nil && f.agent == "" && KeepsStandingRulings(task.Role)
 	var watch rulingWatch
 	if keepsRulings {
 		var problem string
@@ -1472,7 +1489,7 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 				message += "\n\n" + sweep.OverdueContract()
 			}
 		}
-		if t.ConversationWork != nil && f.agent == "" {
+		if wide && t.ConversationWork != nil && f.agent == "" {
 			readAt := t.now()
 			work, err := t.ConversationWork.Read(ctx, task.Role, watch.standing)
 			if err != nil {
@@ -1543,6 +1560,7 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 		// is the model it cost that on, which is what the spend is attributed to.
 		fired.CostUSD += answered.CostUSD
 		recorded.CostUSD += answered.CostUSD
+		fired.SentBytes += max(answered.StartBytes, 0)
 		// And so is what it saved: a memory or a lane report is kept the moment its
 		// store records it, so a turn that failed afterwards still made it.
 		for _, saved := range answered.Saved {

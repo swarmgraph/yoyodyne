@@ -2333,9 +2333,20 @@ turned off. A paid call made for an epic whose result cannot be
 known is reported to the development manager; once she handles the report the
 harness makes the call once more, and if that result cannot be known either it is
 reported to the Lead Product Manager and nothing more is sent until she handles
-it. What each such pass
-cost is part of the cost of the epics it was for, shared equally where it was for
-more than one. Turning epic mode off brings the passes by the clock and the
+it. A pass started this way runs in a provider session of its own, as every
+recurring pass does, and is given less than one: the role's instructions and
+memory, the account of its previous pass, the product intent whole, and a
+message naming the events, the description of each epic they are for as it was
+copied when you named it, the members they concern, and the reports that are the
+events in full. It is not given the rest of the queue, the triage docket, the
+list of shipped documentation, the pile of reports, the proposals waiting on the
+role or its recurring task's own instructions; it reads any of them by name when
+it needs one. No turn is sent only to keep the provider's cache. What each such
+pass cost is part of the cost of the epics it was for, shared equally where it
+was for more than one, and the record of those passes (`epic-wakes.json` in the
+product's state directory) keeps for each the events it was sent, how many turns
+it took and how large what its sessions started from was, so the saving can be
+measured. Turning epic mode off brings the passes by the clock and the
 architect's needs-design passes back. A pass
 already begun takes all its turns. The review of unmet goals and the reading of outside
 messages do not start at all. A refused pass changes nothing else: its schedule,

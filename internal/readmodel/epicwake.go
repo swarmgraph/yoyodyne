@@ -75,11 +75,15 @@ func EpicWakeEvents(epics *Epics, record epicscope.Record, view epicprogress.Vie
 			if wait.step != "" {
 				says = wait.step
 			}
-			events = append(events, epicwake.Event{
+			step := epicwake.Event{
 				Key:  "step:" + namingKey(naming) + ":" + digest(string(role), wait.WorkItemID, says),
 				Role: role, Namings: []epicprogress.Naming{naming},
 				Says: fmt.Sprintf("epic %s: %s", epic.WorkItemID, wait.Says),
-			})
+			}
+			if wait.WorkItemID != "" && wait.WorkItemID != epic.WorkItemID {
+				step.Items = []string{wait.WorkItemID}
+			}
+			events = append(events, step)
 		}
 		if working {
 			for _, feedback := range open.Feedback {
@@ -111,10 +115,13 @@ func EpicWakeEvents(epics *Epics, record epicscope.Record, view epicprogress.Vie
 		default:
 			continue
 		}
-		event := epicwake.Event{Key: "report:" + reported.ID, Role: role,
+		event := epicwake.Event{Key: "report:" + reported.ID, Role: role, Report: reported.ID,
 			Says: fmt.Sprintf("report %s (%s): %s", reported.ID, reported.Severity, singleLine(reported.Message, maxEpicReasonBytes))}
 		if member {
 			event.Namings = []epicprogress.Naming{epicprogress.Of(holder)}
+			if reported.WorkItemID != holder.WorkItemID {
+				event.Items = []string{reported.WorkItemID}
+			}
 			event.Says = fmt.Sprintf("epic %s: %s, about %s", holder.WorkItemID, event.Says, reported.WorkItemID)
 		}
 		events = append(events, event)

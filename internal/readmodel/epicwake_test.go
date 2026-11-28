@@ -140,3 +140,41 @@ func TestAnEventNoPassSettledIsAProblemOnStatus(t *testing.T) {
 		t.Fatalf("status does not name the event:\n%s", rendered)
 	}
 }
+
+// Each event names the members it concerns and, where it is a report, the
+// report, so the pass it wakes is given those beside it (piece 14); a step or a
+// report about the epic itself names no member.
+func TestAnEventNamesTheMembersAndTheReportItConcerns(t *testing.T) {
+	t.Parallel()
+	record, view := wakeRecords(t)
+	waits := []EpicWait{
+		{WorkItemID: "yoyodyne-ep.1", Owner: MoverDevelopmentManager, Says: "a stopped member"},
+		{WorkItemID: "yoyodyne-ep", Owner: MoverProductManager, Says: "a question about the epic"},
+	}
+	reports := []report.Report{
+		{ID: "about-member", Role: domain.RoleDeveloper, For: domain.RoleArchitect, Severity: report.SeverityNote, WorkItemID: "yoyodyne-ep.1", Message: "m", RecordedAt: moment},
+		{ID: "about-epic", Role: domain.RoleDeveloper, For: domain.RoleArchitect, Severity: report.SeverityNote, WorkItemID: "yoyodyne-ep", Message: "e", RecordedAt: moment.Add(time.Minute)},
+	}
+	events := EpicWakeEvents(wakeEpics(waits, true), record, view, reports, nil)
+	got := map[string]epicwake.Event{}
+	for _, event := range events {
+		got[event.Says] = event
+	}
+	stopped := got["epic yoyodyne-ep: a stopped member"]
+	question := got["epic yoyodyne-ep: a question about the epic"]
+	if !slices.Equal(stopped.Items, []string{"yoyodyne-ep.1"}) || len(question.Items) != 0 || stopped.Report != "" {
+		t.Fatalf("steps = %+v and %+v", stopped, question)
+	}
+	var member, epic epicwake.Event
+	for _, event := range events {
+		switch event.Report {
+		case "about-member":
+			member = event
+		case "about-epic":
+			epic = event
+		}
+	}
+	if !slices.Equal(member.Items, []string{"yoyodyne-ep.1"}) || epic.Key != "report:about-epic" || len(epic.Items) != 0 {
+		t.Fatalf("reports = %+v and %+v", member, epic)
+	}
+}
