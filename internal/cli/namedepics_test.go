@@ -92,6 +92,7 @@ func TestEveryPartThatBeginsARunIsWiredTheDecisionOnTheNamedEpics(t *testing.T) 
 	handback := mergeQueueDriverFrom(parts).Promoter.Repair.(orchestrator.MergeQueueRunHandback)
 	wiredTo[maystart.BringUpToDate] = []orchestrator.StartDecision{handback.MayStart}
 	wiredTo[maystart.RecurringPass] = []orchestrator.StartDecision{trigger.MayStart}
+	wiredTo[maystart.NeedsDesignPass] = []orchestrator.StartDecision{trigger.MayStart}
 	wiredTo[maystart.PromptedPass] = []orchestrator.StartDecision{trigger.MayStart, corrections.(*orchestrator.Corrector).MayStart, escalatorFrom(parts, configPath, io.Discard).MayStart}
 	teamUpdater, err := teamBranchUpdaterFrom(parts, reconcilerFrom(parts))
 	if err != nil {
@@ -118,6 +119,7 @@ func TestEveryPartThatBeginsARunIsWiredTheDecisionOnTheNamedEpics(t *testing.T) 
 	notRuns := map[maystart.Path]maystart.Start{
 		maystart.RecurringPass:   maystart.Pass(maystart.RecurringPass, domain.RoleProgramManager),
 		maystart.PromptedPass:    maystart.Pass(maystart.PromptedPass, domain.RoleProgramManager),
+		maystart.NeedsDesignPass: maystart.Pass(maystart.NeedsDesignPass, domain.RoleArchitect),
 		maystart.UnmetGoalReview: maystart.GoalReview(),
 		maystart.MessagesForWork: maystart.MessageReading(),
 		maystart.JoiningJudgment: maystart.JudgmentOfAPiece(epicprogress.Naming{WorkItemID: "yoyodyne-other", NamedAt: time.Now()}),

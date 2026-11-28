@@ -2318,13 +2318,18 @@ that owns it; an undecided change proposed to a document of the architect's that
 a member needs, because it is labelled needs-design or names the document's file,
 and a document the architect wrote answering a member that a run handed back,
 wake the architect. A member whose change was too large to review is a stopped
-member, decided as any other. A paid call made for an epic whose result cannot be
+member, decided as any other. The architect's pass over the items labelled
+needs-design, the one a new label starts and the daily one, does not start while
+epic mode is on: a member of an open epic held for design wakes her as a step of
+that epic, and the label on an item outside every epic waits until epic mode is
+turned off. A paid call made for an epic whose result cannot be
 known is reported to the development manager; once she handles the report the
 harness makes the call once more, and if that result cannot be known either it is
 reported to the Lead Product Manager and nothing more is sent until she handles
 it. What each such pass
 cost is part of the cost of the epics it was for, shared equally where it was for
-more than one. Turning epic mode off brings the passes by the clock back. A pass
+more than one. Turning epic mode off brings the passes by the clock and the
+architect's needs-design passes back. A pass
 already begun takes all its turns. The review of unmet goals and the reading of outside
 messages do not start at all. A refused pass changes nothing else: its schedule,
 events, requests, labels and reports wait as they were, it is not recorded as

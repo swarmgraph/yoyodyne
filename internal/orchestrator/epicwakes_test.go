@@ -16,6 +16,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/epicwake"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
 	"github.com/mason-bryant/yoyodyne/internal/report"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 // countedRole answers every turn complete, at a cost, and keeps what it was asked.
@@ -64,6 +65,7 @@ type wakeBench struct {
 	pile       *memoryPile
 	trigger    Trigger
 	detections int
+	labelled   *labelledItems
 }
 
 var epicNaming = epicprogress.Naming{WorkItemID: namedEpic, NamedAt: baseTime}
@@ -81,8 +83,16 @@ func newWakeBench(t *testing.T) *wakeBench {
 		tasks[string(role)] = config.RecurringTask{Role: role, Every: config.Duration(time.Hour), Enabled: true, Prompt: "look", MaxTurns: 1}
 	}
 	sweeps := sweepStore(t)
+	// An item outside the epic carries the needs-design label, which would wake
+	// the architect at once and every day after while epic mode is off.
+	wakes, err := runstate.NewNeedsDesignWakeStore(b.root, "yoyodyne")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.labelled = &labelledItems{}
+	b.labelled.label("yoyodyne-outside", "Outside the epic")
 	b.trigger = Trigger{Tasks: tasks, Claims: sweeps, Reports: sweeps, Roles: b.role, Clock: b.clock, Instances: instance(time.Hour),
-		EpicWakes: b.source, Pile: b.pile,
+		EpicWakes: b.source, Pile: b.pile, NeedsDesign: b.labelled, NeedsDesignWakes: wakes,
 		RecordFailures: func(context.Context) error { b.detections++; return nil }}
 	b.wire(&b.trigger)
 	return b
@@ -193,7 +203,8 @@ func TestEventsArePacedGatheredRepeatedAndMovedUp(t *testing.T) {
 }
 
 // Every epic waiting on the operator owes no role anything, so a day starts no
-// session; his answer, a critical report or an automatic hold starts one. The
+// session, though an item outside the epic carries the needs-design label; his
+// answer, a critical report or an automatic hold starts one. The
 // operator's own conversation is never held, and the harness's own detection
 // runs at every pull.
 func TestADayWaitingOnTheOperatorStartsNothingUntilSomethingIsOwed(t *testing.T) {
@@ -299,5 +310,13 @@ func TestWithEpicModeOffTheClockStartsThePassesAgain(t *testing.T) {
 	b.source.off = true
 	if woken := b.pull(recurringNow.Add(time.Minute)); len(woken) != 4 {
 		t.Fatalf("woke %v with epic mode off, want the three roles and the program manager", woken)
+	}
+	// And the architect's wake for the needs-design label comes back with them,
+	// once her conversation is free.
+	b.pull(recurringNow.Add(2 * time.Minute))
+	if !slices.ContainsFunc(b.role.messages, func(message string) bool {
+		return strings.Contains(message, "label was added to work items you have not been woken for") && strings.Contains(message, "yoyodyne-outside")
+	}) {
+		t.Fatalf("with epic mode off the needs-design label did not wake the architect; she was told %q", b.role.messages)
 	}
 }

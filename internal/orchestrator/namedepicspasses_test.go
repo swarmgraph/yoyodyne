@@ -229,7 +229,7 @@ func TestARefusedPassIsCountedOnceAndLosesNothing(t *testing.T) {
 			},
 		},
 		"label": {
-			entry: "architect  prompted-pass",
+			entry: "architect  needs-design-pass",
 			build: func(t *testing.T, root string) Trigger {
 				wakes, err := runstate.NewNeedsDesignWakeStore(root, "example")
 				if err != nil {

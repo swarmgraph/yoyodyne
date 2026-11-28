@@ -449,7 +449,7 @@ func decideDocument(view epicprogress.View, answers []string) Decision {
 }
 
 // decidePass lets a pass of the three roles start while an epic is open, and then
-// only one an event, a label or a request started: while epic mode is on the
+// only one an event or a request started: while epic mode is on the
 // clock starts none (docs/designs/epic-mode-second-part.md, "When each role
 // runs: piece 13"; internal/epicwake paces the passes events start).
 func decidePass(view epicprogress.View, path Path, role domain.AgentRole) Decision {
@@ -457,6 +457,14 @@ func decidePass(view epicprogress.View, path Path, role domain.AgentRole) Decisi
 	case domain.RoleProductManager, domain.RoleDevelopmentManager, domain.RoleArchitect:
 		if !openEpic(view, func(string) bool { return true }) {
 			return noEpic(view)
+		}
+		if path == NeedsDesignPass {
+			// A member held for design wakes the architect as an event of its epic,
+			// so her pass over the label, a new one's and the daily one, starts
+			// nothing more while epic mode is on.
+			decision := mayNot("the architect's pass over the items labelled needs-design does not start while the factory works only on the epics the operator named; a member of an open epic held for design wakes her as an event of that epic")
+			decision.Clears = "a member of an open epic held for design wakes her, or the operator runs `yoyo epic off`"
+			return decision
 		}
 		if path == RecurringPass {
 			decision := mayNot("a role's pass is not started by the clock while the factory works only on the epics the operator named; an event of an open epic that the role owes something for starts it")

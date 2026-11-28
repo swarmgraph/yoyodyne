@@ -159,8 +159,10 @@ func TestEveryRule(t *testing.T) {
 			documents, documentsOut = in, out
 		case startsPass:
 			passes = in
-			// While epic mode is on the clock starts no pass (piece 13).
-			if entry.Path == RecurringPass {
+			// While epic mode is on the clock starts no pass, and the architect's
+			// pass over the needs-design label none either: a member held for
+			// design wakes her as an event of its epic (piece 13).
+			if entry.Path == RecurringPass || entry.Path == NeedsDesignPass {
 				passes = out
 			}
 		case startsGoalReview, startsMessageReading, startsTeamBranchUpdate, startsJoiningJudgment, startsWholeEpicCheck, startsCommentJudgment, startsByAPerson:
@@ -258,7 +260,7 @@ func TestTheClosedListOfPaths(t *testing.T) {
 	want := []Path{
 		ReadyWork, NamedRun, HoldTest, DecidedRerun, DecidedRepair, FinishMerge, ContinueRun, PickUpRun,
 		FeedbackRepair, PublishDocument, BringUpToDate, ResolveConflict, BringInFile,
-		UpdateQueued, UpdateForPerson, AfterLogin, RecurringPass, PromptedPass, UnmetGoalReview, MessagesForWork,
+		UpdateQueued, UpdateForPerson, AfterLogin, RecurringPass, PromptedPass, NeedsDesignPass, UnmetGoalReview, MessagesForWork,
 		TeamBranchUpdate, JoiningJudgment, WholeEpicCheck, CommentJudgment, OperatorReview,
 	}
 	wired := map[Path]bool{
@@ -266,7 +268,7 @@ func TestTheClosedListOfPaths(t *testing.T) {
 		ResolveConflict: true, BringInFile: true, PublishDocument: true,
 		UpdateQueued: true, UpdateForPerson: true, AfterLogin: true,
 		BringUpToDate: true,
-		RecurringPass: true, PromptedPass: true, UnmetGoalReview: true, MessagesForWork: true,
+		RecurringPass: true, PromptedPass: true, NeedsDesignPass: true, UnmetGoalReview: true, MessagesForWork: true,
 		FinishMerge: true, ContinueRun: true, PickUpRun: true,
 		TeamBranchUpdate: true, JoiningJudgment: true, WholeEpicCheck: true, CommentJudgment: true, OperatorReview: true,
 	}
