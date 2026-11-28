@@ -119,7 +119,7 @@ func (j Joiner) JudgeComment(ctx context.Context, comment Comment) (Verdict, err
 				return j.send(ctx, maystart.JudgmentOfAComment(naming), kept.Judgment, commentSystem, commentPrompt(epic.WorkItemID, epic.Description, removedOf(epic, items), member, comment))
 			})
 		if errors.Is(err, epicprogress.ErrResultUnknown) {
-			return Later, fmt.Errorf("its judgment %s was sent and what it answered cannot be known, so the development manager decides", kept.Judgment)
+			return Later, fmt.Errorf("its judgment %s was sent and what it answered cannot be known, so the harness reports it and makes it once more only after that report is handled", kept.Judgment)
 		}
 		if err != nil {
 			return Later, err

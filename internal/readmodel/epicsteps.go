@@ -88,8 +88,9 @@ func readStepRecords(sources Sources) stepRecords {
 //   - a follow-up naming a member, open, whose due time has passed, for the role
 //     that owns it where that is one of the three;
 //   - a paid call held only in the epic's progress, other than a review
-//     comment's judgment, whose result cannot be known, for the role its report
-//     is for;
+//     comment's or a piece's judgment, which are named with the comment and the
+//     piece by the same unknownStep, whose result cannot be known, for the role
+//     its report is for;
 //   - an undecided proposal to a document the architect owns that a member needs,
 //     because it carries the needs-design label or names the document's file;
 //   - a document of the architect's that a run handed back and that answered a
@@ -127,7 +128,11 @@ func (s *epicStandings) recordedSteps(epic epicscope.Epic, entry epicprogress.En
 		}
 	}
 	for _, reserved := range entry.Reservations {
-		if reserved.HeldBy != "" || reserved.Result == nil || !reserved.Result.Unknown || slices.ContainsFunc(entry.Comments, func(comment epicprogress.Comment) bool { return comment.Judgment == reserved.ID }) {
+		// A review comment's judgment and a piece's are named with the comment and
+		// the piece (commentsUnknown, piecesAsked), by the same unknownStep.
+		if reserved.HeldBy != "" || reserved.Result == nil || !reserved.Result.Unknown ||
+			slices.ContainsFunc(entry.Comments, func(comment epicprogress.Comment) bool { return comment.Judgment == reserved.ID }) ||
+			slices.ContainsFunc(entry.Pieces, func(piece epicprogress.Piece) bool { return piece.Judgment == reserved.ID }) {
 			continue
 		}
 		owner, says := unknownStep(reserved)

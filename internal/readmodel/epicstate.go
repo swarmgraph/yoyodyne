@@ -1290,7 +1290,7 @@ func (s *epicStandings) piecesAsked(epic epicscope.Epic, entry epicprogress.Entr
 		if s.inside(id) {
 			continue
 		}
-		owner, says := MoverOf(domain.RoleReviewer), "has not been judged yet"
+		owner, says, step := MoverOf(domain.RoleReviewer), "has not been judged yet", ""
 		reserved, _ := entry.Reservation(piece.Judgment)
 		switch {
 		case piece.Outcome != nil:
@@ -1299,13 +1299,18 @@ func (s *epicStandings) piecesAsked(epic epicscope.Epic, entry epicprogress.Entr
 				owner, says = answered, "does not start: it "+said
 			}
 		case reserved.Result != nil && reserved.Result.Unknown:
-			owner, says = MoverDevelopmentManager, "was sent to be judged and has no known answer ("+singleLine(reserved.Result.Says, maxEpicReasonBytes)+"): decide what becomes of it"
+			// Whose step it is, and the report to handle, as for every paid call
+			// whose result cannot be known (epicsteps.go).
+			var said string
+			owner, said = unknownStep(reserved)
+			says = "was sent to be judged and has no known answer (" + singleLine(reserved.Result.Says, maxEpicReasonBytes) + "): " + said
+			step = "unknown:" + reserved.ID
 		}
 		from := s.name(piece.From, "")
 		if check, correcting := entry.Correcting(id); correcting && piece.From == epicprogress.FromCheck(check.ID) {
 			from = piece.From + " of the whole epic"
 		}
-		waits = append(waits, EpicWait{WorkItemID: id, Owner: owner, Says: fmt.Sprintf("%s, made from %s, %s", s.name(id, ""), from, says)})
+		waits = append(waits, EpicWait{WorkItemID: id, Owner: owner, step: step, Says: fmt.Sprintf("%s, made from %s, %s", s.name(id, ""), from, says)})
 	}
 	return waits
 }
@@ -1342,9 +1347,12 @@ func commentsUnknown(entry epicprogress.Entry) []EpicWait {
 	var waits []EpicWait
 	for _, comment := range entry.Comments {
 		if reserved, _ := entry.Reservation(comment.Judgment); comment.Outcome == nil && reserved.Result != nil && reserved.Result.Unknown {
-			waits = append(waits, EpicWait{WorkItemID: comment.Member, Owner: MoverDevelopmentManager, Says: fmt.Sprintf(
-				"the change request %s on pull request #%d of %s was sent to be judged against the epic and has no known answer (%s), so no repair answers it: decide what becomes of it",
-				comment.ID, comment.PullRequest, comment.Member, singleLine(reserved.Result.Says, maxEpicReasonBytes))})
+			// Whose step it is, and the report to handle, as for every paid call
+			// whose result cannot be known (epicsteps.go).
+			owner, said := unknownStep(reserved)
+			waits = append(waits, EpicWait{WorkItemID: comment.Member, Owner: owner, step: "unknown:" + reserved.ID, Says: fmt.Sprintf(
+				"the change request %s on pull request #%d of %s was sent to be judged against the epic and has no known answer (%s), so no repair answers it: %s",
+				comment.ID, comment.PullRequest, comment.Member, singleLine(reserved.Result.Says, maxEpicReasonBytes), said)})
 		}
 	}
 	return waits
