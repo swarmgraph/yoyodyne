@@ -105,7 +105,7 @@ func TestThreeCodeEntriesChangingDifferentFilesAreChosenTogether(t *testing.T) {
 	if !slices.Equal(selection.SharedWith, []string{"b", "c"}) || len(selection.NotShared) != 0 {
 		t.Fatalf("recorded selection = %+v, want b and c named and nothing passed over", selection)
 	}
-	if !strings.Contains(selection.Why, "2 further code entries were chosen to share its candidate (b, c)") {
+	if !strings.Contains(selection.Why, "2 further code entries (b, c) could share its candidate, but for now it is built, checked and landed alone, and those entries each wait for a candidate of its own") {
 		t.Fatalf("recorded why = %q, want it to name the entries sharing the candidate", selection.Why)
 	}
 }

@@ -75,10 +75,12 @@ type MergeQueueChoice struct {
 	// the chosen entry first, supposing each lands in turn. It is what yoyo status
 	// and the dashboard show the waiting entries in.
 	Order []string
-	// SharedWith are the further code entries chosen to share the chosen
+	// SharedWith are the further code entries that could share the chosen
 	// entry's candidate, in the order they were chosen, and NotShared each
 	// waiting entry passed over for it with the reason (mergequeueshare.go).
-	// Both are empty where no other entry was considered.
+	// Both are empty where no other entry was considered. The worker still
+	// builds the candidate from the chosen entry alone, so the entries in
+	// SharedWith wait for candidates of their own.
 	SharedWith []runstate.MergeQueueEntry
 	NotShared  []runstate.MergeQueueNotSharedWith
 }

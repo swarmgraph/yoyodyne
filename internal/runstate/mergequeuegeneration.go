@@ -333,10 +333,12 @@ type MergeQueueSelection struct {
 	// passed over for this choice, because the last candidate the queue landed
 	// was a document candidate and ordinary code was waiting.
 	DocumentPassedOver bool `json:"document_passed_over,omitempty"`
-	// SharedWith are the further code entries chosen to share the chosen
+	// SharedWith are the further code entries that could share the chosen
 	// entry's candidate, in the order they were chosen, and NotShared each
 	// waiting entry passed over for it with the reason
-	// (docs/designs/landing-code-changes-together.md). Both are empty on a
+	// (docs/designs/landing-code-changes-together.md). The candidate is still
+	// built, checked and landed from the chosen entry alone, and the entries in
+	// SharedWith wait for candidates of their own. Both are empty on a
 	// choice that considered no other entry, which is every choice with
 	// execution.merge_queue_code_batch at 1 and every choice recorded before the
 	// setting existed.
