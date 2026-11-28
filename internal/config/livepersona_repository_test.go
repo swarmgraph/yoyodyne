@@ -37,6 +37,9 @@ var templateOnlyPassages = map[string]map[string]string{
 		"- Open a project that has not written its intent down": "Replacing the coined vocabulary in role guidance (yoyodyne-ifd.437.19) rewords this passage to drop the retired \"gate\", but grants no write to .yoyodyne/personas/product-manager.md. The change lands as evidence until an authorized change carries the rewording into the bound copy; remove this declaration then.",
 		"- Sequencing lives in dependency links":                "Replacing the coined vocabulary in role guidance (yoyodyne-ifd.437.19) rewords this passage to drop the retired \"gate\", but grants no write to .yoyodyne/personas/product-manager.md. The change lands as evidence until an authorized change carries the rewording into the bound copy; remove this declaration then.",
 	},
+	"reviewer.md": {
+		"- Where tests run:": "Asking the reviewer where each test runs and whether it depends on the clock (yoyodyne-ifd.429.326) adds this passage but grants no write to .yoyodyne/personas/reviewer.md; the item says a person copies the same wording into it by hand once it lands. The compiled review contract carries the instruction for every reviewer meanwhile. Remove this declaration once the bound copy carries the passage.",
+	},
 	"program-manager.md": {
 		"You own one outcome": "the live copy also names docs/designs/program-manager.md, this repository's own design for the role, which a new project does not have",
 	},

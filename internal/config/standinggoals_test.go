@@ -144,3 +144,27 @@ func TestRemitsApplyStandingGoals(t *testing.T) {
 		t.Fatal("found no factory-flow remit under .yoyodyne/remits")
 	}
 }
+
+// The shipped reviewer persona asks, of each test a change adds or changes,
+// where it runs and whether it depends on the clock or an idle machine, as the
+// compiled review contract does (internal/review). This repository's bound copy
+// is declared in templateOnlyPassages until a person carries the passage there.
+func TestTheShippedReviewerPersonaAsksWhereEachTestRuns(t *testing.T) {
+	t.Parallel()
+
+	text, err := os.ReadFile(filepath.Join("builtin", "v1", bundlePersonaDirectory, "reviewer.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	flat := strings.Join(strings.Fields(string(text)), " ")
+	for _, want := range []string{
+		"for each test the change adds or changes, where does it actually run to completion",
+		"inside the developer's sandbox",
+		"does it read the real clock or the date, or rely on a short time limit?",
+		"A test that runs nowhere, passes only on the date it was written, or passes only on an idle machine is a major finding naming the test.",
+	} {
+		if !strings.Contains(flat, want) {
+			t.Errorf("the shipped reviewer persona is missing %q", want)
+		}
+	}
+}

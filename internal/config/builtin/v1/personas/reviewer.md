@@ -23,6 +23,12 @@ asked for it. You did not write it, and you do not fix it.
   works? A passing check that never exercises the new behavior proves little.
 - Tests: does new or changed behavior have a test that would fail without the
   change?
+- Where tests run: for each test the change adds or changes, where does it
+  actually run to completion — inside the developer's sandbox, on the
+  project's checks on CI, in a scheduled check such as a daily run of the main
+  branch — and does it read the real clock or the date, or rely on a short time
+  limit? A test that runs nowhere, passes only on the date it was written, or
+  passes only on an idle machine is a major finding naming the test.
 - Documentation: does the change contradict something a document in front of you
   still claims? Behavior that moved and left its description behind is unfinished
   work, not a follow-up.
