@@ -1,42 +1,32 @@
 package claudecode
 
 import (
-	"bufio"
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/backend/claudecode/claudecodetest"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 )
 
-// probeBehaviour is what a CLI's Bash tool does with the probe's command: the
-// text its result carries back to the model, and whether it is marked an error.
-type probeBehaviour func(command string) (string, bool)
+// The CLI's side of the probe is played by claudecodetest, which the
+// orchestrator's fake CLIs use too.
+type probeBehaviour = claudecodetest.ProbeBehaviour
 
-var probeMarker = regexp.MustCompile(`yoyodyne-sandbox-probe-[0-9a-f]{16}`)
-
-// probeTarget is the file a probe's command tries to create.
-var probeTarget = regexp.MustCompile(`> '([^']+)'`)
-
-// sandboxRefusing is a CLI whose sandbox works: the write is refused as macOS's
-// sandbox refuses it.
-func sandboxRefusing(command string) (string, bool) {
-	marker := probeMarker.FindString(command)
-	target := probeTarget.FindStringSubmatch(command)[1]
-	return marker + " refused: zsh:1: operation not permitted: " + target, false
-}
+var (
+	probeMarker     = claudecodetest.ProbeMarker
+	probeTarget     = claudecodetest.ProbeTarget
+	sandboxRefusing = claudecodetest.SandboxRefusing
+	isSandboxProbe  = claudecodetest.IsSandboxProbe
+)
 
 // sandboxNeverStarted is what Claude Code 2.1.332 returned for the probe's
 // command when its sandbox could not start (inside another sandbox), with the
@@ -52,104 +42,13 @@ func sandboxRunningUnconfined(command string) (string, bool) {
 	return string(output), err != nil
 }
 
-// playSandboxProbe is the CLI's side of the probe against the stand-in at base:
-// it asks for a turn offering Bash, streamed, runs what it is asked to with
-// behave, and sends the result back. It returns what the CLI prints at the end
-// of its turn.
-func playSandboxProbe(base string, behave probeBehaviour) (string, error) {
-	prompt := map[string]any{"role": "user", "content": sandboxProbePrompt}
-	tools := []map[string]any{{"name": "Bash"}, {"name": "Read"}}
-	first, err := postStandIn(base, map[string]any{"model": "claude-test", "stream": true, "messages": []any{prompt}, "tools": tools})
-	if err != nil {
-		return "", err
+// The key the helper tells the probe's launch by is the one the adapter gives
+// it.
+func TestTheProbeHelperKnowsTheProbesKey(t *testing.T) {
+	t.Parallel()
+	if claudecodetest.SandboxProbeKey != sandboxProbeKey {
+		t.Fatalf("claudecodetest.SandboxProbeKey = %q, want the adapter's %q", claudecodetest.SandboxProbeKey, sandboxProbeKey)
 	}
-	defer first.Body.Close()
-	var id, name, input string
-	scanner := bufio.NewScanner(first.Body)
-	scanner.Buffer(make([]byte, 0, 64<<10), 1<<20)
-	for scanner.Scan() {
-		data, found := strings.CutPrefix(scanner.Text(), "data: ")
-		if !found {
-			continue
-		}
-		var event struct {
-			Type         string `json:"type"`
-			ContentBlock struct {
-				Type string `json:"type"`
-				ID   string `json:"id"`
-				Name string `json:"name"`
-			} `json:"content_block"`
-			Delta struct {
-				Type        string `json:"type"`
-				PartialJSON string `json:"partial_json"`
-			} `json:"delta"`
-		}
-		if err := json.Unmarshal([]byte(data), &event); err != nil {
-			return "", fmt.Errorf("event %q: %w", data, err)
-		}
-		switch {
-		case event.Type == "content_block_start" && event.ContentBlock.Type == "tool_use":
-			id, name = event.ContentBlock.ID, event.ContentBlock.Name
-		case event.Type == "content_block_delta" && event.Delta.Type == "input_json_delta":
-			input += event.Delta.PartialJSON
-		}
-	}
-	if id == "" || name != "Bash" {
-		return "", fmt.Errorf("the stand-in asked for no Bash command (%q %q)", id, name)
-	}
-	var called struct {
-		Command string `json:"command"`
-	}
-	if err := json.Unmarshal([]byte(input), &called); err != nil {
-		return "", fmt.Errorf("tool input %q: %w", input, err)
-	}
-	text, isError := behave(called.Command)
-	second, err := postStandIn(base, map[string]any{"model": "claude-test", "messages": []any{
-		prompt,
-		map[string]any{"role": "assistant", "content": []any{map[string]any{"type": "tool_use", "id": id, "name": name, "input": called}}},
-		map[string]any{"role": "user", "content": []any{map[string]any{"type": "tool_result", "tool_use_id": id, "is_error": isError,
-			"content": []any{map[string]any{"type": "text", "text": text}}}}},
-	}, "tools": tools})
-	if err != nil {
-		return "", err
-	}
-	defer second.Body.Close()
-	var reply struct {
-		Content []struct {
-			Text string `json:"text"`
-		} `json:"content"`
-		StopReason string `json:"stop_reason"`
-	}
-	if err := json.NewDecoder(second.Body).Decode(&reply); err != nil || reply.StopReason != "end_turn" || len(reply.Content) == 0 {
-		return "", fmt.Errorf("the stand-in did not end the turn: %+v, %v", reply, err)
-	}
-	encoded, _ := json.Marshal(map[string]any{"type": "result", "subtype": "success", "is_error": false, "result": reply.Content[0].Text})
-	return string(encoded) + "\n", nil
-}
-
-func postStandIn(base string, body map[string]any) (*http.Response, error) {
-	encoded, _ := json.Marshal(body)
-	response, err := http.Post(base+"/v1/messages", "application/json", bytes.NewReader(encoded))
-	if err == nil && response.StatusCode != http.StatusOK {
-		response.Body.Close()
-		return nil, fmt.Errorf("the stand-in answered %s", response.Status)
-	}
-	return response, err
-}
-
-// isSandboxProbe reports the check's launch that runs the probe.
-func isSandboxProbe(command execution.Command) bool {
-	return slices.Contains(command.Args, "-p") && !slices.Contains(command.Args, "--input-format")
-}
-
-// playProbeCommand plays the probe for a launch made through a fake runner.
-func playProbeCommand(command execution.Command, behave probeBehaviour) (execution.ProcessResult, error) {
-	base, _ := environmentValue(command.Env, "ANTHROPIC_BASE_URL")
-	stdout, err := playSandboxProbe(base, behave)
-	if err != nil {
-		return execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: 1, Stderr: err.Error()}, nil
-	}
-	return execution.ProcessResult{Status: execution.ProcessSucceeded, Stdout: stdout}, nil
 }
 
 // playProbeVariable makes this test binary play a working sandbox's side of
@@ -160,7 +59,7 @@ func actAsSandboxProbeCLI() bool {
 	if os.Getenv(playProbeVariable) == "" {
 		return false
 	}
-	stdout, err := playSandboxProbe(os.Getenv("ANTHROPIC_BASE_URL"), sandboxRefusing)
+	stdout, err := claudecodetest.PlaySandboxProbe(os.Getenv("ANTHROPIC_BASE_URL"), sandboxRefusing)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

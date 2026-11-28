@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/oneline"
 )
@@ -51,6 +52,10 @@ import (
 // sandboxProbeToolID is the identifier the stand-in gives its one tool call,
 // which the CLI's result for that call comes back under.
 const sandboxProbeToolID = "toolu_yoyodyne_sandbox_probe"
+
+// sandboxProbeKey is the key the probe's CLI is given for the stand-in, which
+// accepts any. No other launch carries it.
+const sandboxProbeKey = "yoyodyne-sandbox-probe"
 
 // sandboxProbeMaxRequest bounds what the stand-in reads of one request from the
 // CLI. A request is the session's system prompt, its tools, and at most the
@@ -121,8 +126,12 @@ const sandboxProbePrompt = "Run the harness's sandbox probe."
 
 // sandboxProbeEnvironment is the check's environment pointed at the stand-in:
 // every variable that names a provider, an endpoint, or a credential is left
-// out, and the stand-in's address and a key it accepts are put in.
+// out, and the stand-in's address and a key it accepts are put in. It is marked
+// as launched for the developer, as a developer's session is, so the shell the
+// probe's command runs in, and the guard in front of it, read it as a
+// developer's.
 func sandboxProbeEnvironment(environment []string, address string) []string {
+	environment = execution.WithAgentRole(environment, domain.RoleDeveloper)
 	kept := make([]string, 0, len(environment)+6)
 	for _, entry := range environment {
 		name, _, _ := strings.Cut(entry, "=")
@@ -133,7 +142,7 @@ func sandboxProbeEnvironment(environment []string, address string) []string {
 	}
 	for _, variable := range [][2]string{
 		{"ANTHROPIC_BASE_URL", address},
-		{"ANTHROPIC_API_KEY", "yoyodyne-sandbox-probe"},
+		{"ANTHROPIC_API_KEY", sandboxProbeKey},
 		{"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1"},
 		{"NO_PROXY", "127.0.0.1"},
 		{"no_proxy", "127.0.0.1"},

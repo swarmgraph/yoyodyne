@@ -14,6 +14,7 @@ import (
 	"time"
 
 	backendapi "github.com/mason-bryant/yoyodyne/internal/backend"
+	"github.com/mason-bryant/yoyodyne/internal/backend/claudecode/claudecodetest"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 )
@@ -67,7 +68,7 @@ func (s *scriptedCLI) Run(_ context.Context, command execution.Command, _ execut
 		if behave == nil {
 			behave = sandboxRefusing
 		}
-		return playProbeCommand(command, behave)
+		return claudecodetest.AnswerSandboxProbe(command, behave), nil
 	}
 	return execution.ProcessResult{}, errors.New("unexpected process call")
 }
