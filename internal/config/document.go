@@ -213,6 +213,9 @@ type executionDocument struct {
 	// MergeQueueStepOverdueAfter is absent from every file written before it
 	// existed, which leaves the default of two hours.
 	MergeQueueStepOverdueAfter *Duration `yaml:"merge_queue_step_overdue_after"`
+	// MergeQueueCodeBatch is absent from every file written before it existed,
+	// which leaves the default of four.
+	MergeQueueCodeBatch *int `yaml:"merge_queue_code_batch"`
 	// CIChecks is absent from every file written before checks on CI existed,
 	// which leaves it off. Each key inherits on its own, except that the two
 	// lists replace an inherited list wholesale, as the check lists do.

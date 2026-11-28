@@ -8272,10 +8272,36 @@ it. Zero takes the default, and a negative value is refused. The key decides
 only when an entry is said to be stuck; the queue does exactly what it did
 before.
 
-`execution.merge_queue` and `execution.merge_queue_step_overdue_after` are
-configuration keys, so a running part of the product on a build from before
-either refuses a file that carries it; restart the product after upgrading and
-before setting them.
+**How many code changes share a candidate.** The queue may put several
+approved code changes in one candidate
+([landing code changes together](designs/landing-code-changes-together.md)):
+
+```yaml
+execution:
+  merge_queue_code_batch: 4   # the default; a whole number from 1 to 8
+```
+
+The queue chooses the first entry exactly as the order above says, then adds
+further waiting code entries in the order it would choose them next, until the
+candidate holds this many. An entry waits for a later candidate when it is a
+document, changes a file an entry already in the candidate changes, would take
+the candidate past the reviewer's limit on a change (`review_limits`), has a
+work item that depends on the item of an entry not yet landed, is held for a
+returned change, or has files that cannot be read; and, where the first entry is
+priority 0 code, when it is not priority 0 code too. A code entry brought up to
+date after a conflict still takes its candidate alone. The record of each
+choice names every entry chosen and each one passed over with its reason. With
+1 the queue takes one code change at a time, as it did before the key existed.
+The default and the bounds are held in the harness; a value outside them,
+zero included, refuses the configuration. For now the queue chooses and records
+the entries that share a candidate, and still builds, checks, reviews and lands
+the candidate from the first entry alone; the rest wait for candidates of their
+own until building a candidate of several entries is finished.
+
+`execution.merge_queue`, `execution.merge_queue_step_overdue_after` and
+`execution.merge_queue_code_batch` are configuration keys, so a running part of
+the product on a build from before any of them refuses a file that carries it;
+restart the product after upgrading and before setting them.
 
 ## How long one role may ask another
 
@@ -9995,6 +10021,7 @@ These are all errors, reported before any work is claimed:
   limit anybody could mean; zero reads the two-hour default;
 - an `execution.merge_queue_step_overdue_after` that is negative, which
   describes no bound anybody could mean; zero reads the two-hour default;
+- an `execution.merge_queue_code_batch` that is not a whole number from 1 to 8;
 - an `execution.could_not_run_before_status` that is negative, which describes
   no number of changes; zero reads the default of three;
 - an `execution.usage_window_degraded_percent` that is negative or over 100,

@@ -333,10 +333,44 @@ type MergeQueueSelection struct {
 	// passed over for this choice, because the last candidate the queue landed
 	// was a document candidate and ordinary code was waiting.
 	DocumentPassedOver bool `json:"document_passed_over,omitempty"`
+	// SharedWith are the further code entries chosen to share the chosen
+	// entry's candidate, in the order they were chosen, and NotShared each
+	// waiting entry passed over for it with the reason
+	// (docs/designs/landing-code-changes-together.md). Both are empty on a
+	// choice that considered no other entry, which is every choice with
+	// execution.merge_queue_code_batch at 1 and every choice recorded before the
+	// setting existed.
+	SharedWith []string                  `json:"shared_with,omitempty"`
+	NotShared  []MergeQueueNotSharedWith `json:"not_shared,omitempty"`
+}
+
+// MergeQueueNotSharedWith is one waiting entry a choice passed over for the
+// chosen entry's candidate, and why it waits for a later one.
+type MergeQueueNotSharedWith struct {
+	EntryID string `json:"entry_id"`
+	Reason  string `json:"reason"`
 }
 
 func (s *MergeQueueSelection) validate() error {
-	return errors.Join(mergeQueueText("selection rule", s.Rule, true), mergeQueueText("selection reason", s.Why, true))
+	problems := []error{mergeQueueText("selection rule", s.Rule, true), mergeQueueText("selection reason", s.Why, true)}
+	for _, id := range s.SharedWith {
+		if !mergeQueueEntryIDPattern.MatchString(id) {
+			problems = append(problems, fmt.Errorf("the selection names %q as sharing the candidate, which is no entry id", id))
+		}
+	}
+	for _, passed := range s.NotShared {
+		if !mergeQueueEntryIDPattern.MatchString(passed.EntryID) {
+			problems = append(problems, fmt.Errorf("the selection names %q as passed over, which is no entry id", passed.EntryID))
+		}
+		problems = append(problems, mergeQueueText("the reason an entry was not shared", passed.Reason, true))
+	}
+	return errors.Join(problems...)
+}
+
+// Same reports two selections that say the same thing.
+func (s MergeQueueSelection) Same(other MergeQueueSelection) bool {
+	return s.Rule == other.Rule && s.Why == other.Why && s.Document == other.Document && s.PlacedFirst == other.PlacedFirst &&
+		s.DocumentPassedOver == other.DocumentPassedOver && slices.Equal(s.SharedWith, other.SharedWith) && slices.Equal(s.NotShared, other.NotShared)
 }
 
 func (a *MergeQueueAhead) validate(base string) error {
@@ -1116,7 +1150,7 @@ func revisable(recorded, revised MergeQueueGeneration) error {
 	if (recorded.BuiltAhead == nil) != (revised.BuiltAhead == nil) || (recorded.BuiltAhead != nil && *recorded.BuiltAhead != *revised.BuiltAhead) {
 		return conflict("what it was built ahead on is fixed when it is recorded")
 	}
-	if (recorded.Selection == nil) != (revised.Selection == nil) || (recorded.Selection != nil && *recorded.Selection != *revised.Selection) {
+	if (recorded.Selection == nil) != (revised.Selection == nil) || (recorded.Selection != nil && !recorded.Selection.Same(*revised.Selection)) {
 		return conflict("the rule that chose its entry is fixed when it is recorded")
 	}
 	if recorded.Invalidated != nil && (revised.Invalidated == nil || *revised.Invalidated != *recorded.Invalidated) {
