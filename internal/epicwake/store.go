@@ -72,8 +72,15 @@ func (s *Store) Woken(role domain.AgentRole, pass string, events []Kept) error {
 
 // Ended records what a pass cost once its turns are over.
 func (s *Store) Ended(pass string, costUSD float64, known bool) error {
+	return s.EndedWith(pass, Ended{CostUSD: costUSD, Known: known})
+}
+
+// EndedWith records what a pass cost and was sent once its turns are over. The
+// time is the store's.
+func (s *Store) EndedWith(pass string, ended Ended) error {
 	return s.change(func(record *Record, now time.Time) (bool, error) {
-		return true, record.ended(pass, Ended{At: now, CostUSD: costUSD, Known: known})
+		ended.At = now
+		return true, record.ended(pass, ended)
 	})
 }
 

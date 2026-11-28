@@ -160,6 +160,63 @@ func PassContext(text string) Fit {
 	return fitKeeping(text, 0, map[string]bool{IntentHeading: true, "Directory index": true}, passWording)
 }
 
+// EventPassHeading opens the list of what a pass an event of a named epic
+// started is not given; see EventPassContext.
+const EventPassHeading = "## Left out of a pass an epic's event started"
+
+// eventPassLeftOut are the fixed sections a pass an event of a named epic
+// started is not given: the rest of the queue and what the product ships.
+var eventPassLeftOut = map[string]bool{
+	"## What the product ships today": true,
+	"## Beads work items":             true,
+	"## Triage docket":                true,
+}
+
+// eventPassWording is what such a pass is told of the documents left out.
+var eventPassWording = fitWording{
+	heading: PassHeading,
+	lead:    "A pass an event of a named epic started starts from your instructions, your memories, the product intent whole, your previous recurring turn's account and this turn's message, which names the epic, the event, the members it concerns and the reports that are the event. The documents below are left out of it, and are there to read when the turn needs one:",
+	why:     "of what a recurring turn starts from",
+}
+
+// EventPassContext is the briefing a pass an event of a named epic started
+// begins from (docs/designs/epic-mode-second-part.md, "What a woken role is
+// sent: piece 14"): what PassContext keeps, without the rest of the queue — the
+// work items and the docket — and without what the product ships, its shipped
+// documentation and command help, which are not listed either. A closing note
+// says what was left out and how to read any of it by name.
+func EventPassContext(text string) Fit {
+	var kept strings.Builder
+	dropping := false
+	for _, segment := range splitBriefing(text) {
+		heading := strings.TrimSuffix(segment.heading, "\n")
+		switch {
+		case eventPassLeftOut[heading]:
+			dropping = true
+			continue
+		case segment.kind == "Shipped documentation" || segment.kind == "Command help":
+			dropping = true
+			continue
+		case heading != "":
+			dropping = false
+		}
+		// A note with no heading of its own belongs to the section above it.
+		if dropping {
+			continue
+		}
+		kept.WriteString(segment.text)
+	}
+	fit := fitKeeping(kept.String(), 0, map[string]bool{IntentHeading: true, "Directory index": true}, eventPassWording)
+	fit.Text = strings.TrimRight(fit.Text, "\n") + "\n" + eventPassNote
+	return fit
+}
+
+// eventPassNote closes the briefing of a pass an event of a named epic started.
+const eventPassNote = "\n" + EventPassHeading + "\n\n" +
+	"This pass is not given the rest of the queue — the work items and the triage docket — or what the product ships, its shipped documentation and command help. " +
+	"It is about the events in this turn's message, and each of those is read by name when the pass needs it: a work item with {\"action\":\"read\",\"id\":\"beads-id\"} in your tracker block, the open queue as it stands now with {\"action\":\"survey\"}, a report with {\"action\":\"read\",\"report\":\"report-id\"}, " +
+	"and any document, shipped documentation included, by naming its repository path in a repository read. Until you have read what you need, say that you have not read it rather than reasoning from what you would expect it to say.\n"
+
 // fitKeeping lets every section give way but the kinds kept, and says so in
 // wording's words.
 func fitKeeping(text string, target int, kept map[string]bool, wording fitWording) Fit {

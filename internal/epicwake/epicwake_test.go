@@ -139,3 +139,43 @@ func must(t *testing.T, err error) {
 		t.Fatal(err)
 	}
 }
+
+// What an event concerns follows its cause at each reading without starting
+// its count again, and a pass keeps which events it was sent; what it cost and
+// was sent is written whole.
+func TestAnEventKeepsWhatItConcernsAndAPassWhatItWasSent(t *testing.T) {
+	t.Parallel()
+	now := start
+	store, err := Open(t.TempDir(), "yoyodyne", func() time.Time { return now })
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := owed("report:r", domain.RoleArchitect, one)
+	if _, err := store.Owed([]Event{first}); err != nil {
+		t.Fatal(err)
+	}
+	now = start.Add(Gather)
+	moved := first
+	moved.Items, moved.Report = []string{"yoyodyne-one.1"}, "r"
+	due, err := store.Owed([]Event{moved})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if events := due[domain.RoleArchitect].Events; len(events) != 1 || events[0].Report != "r" || len(events[0].Items) != 1 {
+		t.Fatalf("due = %+v, want the event with its member and report", due)
+	}
+	if err := store.Woken(domain.RoleArchitect, "pass-1", due[domain.RoleArchitect].Events); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.EndedWith("pass-1", Ended{CostUSD: 0.4, Known: true, Turns: 2, SentBytes: 900}); err != nil {
+		t.Fatal(err)
+	}
+	record, err := Read(store.stateRoot, "yoyodyne")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pass := record.Passes[0]
+	if len(pass.Events) != 1 || pass.Events[0] != "report:r" || pass.Ended == nil || pass.Ended.SentBytes != 900 || pass.Ended.Turns != 2 || !pass.Ended.At.Equal(start.Add(Gather)) {
+		t.Fatalf("pass = %+v, ended %+v", pass, pass.Ended)
+	}
+}

@@ -12,6 +12,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/epicwake"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
+	"github.com/mason-bryant/yoyodyne/internal/report"
 )
 
 // epicWakes starts the three roles' passes from the events of the named epics
@@ -61,8 +62,57 @@ func (e epicWakes) Owed(ctx context.Context) (orchestrator.EpicWakeDue, error) {
 	if err != nil {
 		return on, err
 	}
-	on.Due, err = store.Owed(readmodel.EpicWakeEvents(standing.Epics, record, view, reports, handlings))
-	return on, err
+	events := readmodel.EpicWakeEvents(standing.Epics, record, view, reports, handlings)
+	on.Due, err = store.Owed(events)
+	if err != nil {
+		return on, err
+	}
+	on.Epics, on.Reports = epicBriefs(record, view, standing.Epics), eventReports(events, reports)
+	return on, nil
+}
+
+// epicBriefs is what a pass an event started is told of each open epic: its
+// title, its description as copied when the operator named it, and the title
+// of each item, from the copy the operator's act kept or, for a piece that
+// joined, as the read model names it.
+func epicBriefs(record epicscope.Record, view epicprogress.View, standing *readmodel.Epics) map[string]orchestrator.EpicBrief {
+	titles := map[string]string{}
+	for _, open := range standing.Open {
+		titles[open.WorkItemID] = open.Title
+	}
+	briefs := map[string]orchestrator.EpicBrief{}
+	for _, epic := range record.OpenEpics() {
+		brief := orchestrator.EpicBrief{Title: titles[epic.WorkItemID], Description: epic.Description, Items: map[string]string{}}
+		for _, member := range epic.Members {
+			if member.Text != nil {
+				brief.Items[member.WorkItemID] = member.Text.Title
+			}
+		}
+		for _, item := range view.Items(epic) {
+			if _, named := brief.Items[item]; !named {
+				brief.Items[item] = ""
+			}
+		}
+		briefs[epic.WorkItemID] = brief
+	}
+	return briefs
+}
+
+// eventReports is each report that is one of the events, by its identifier.
+func eventReports(events []epicwake.Event, reports []report.Report) map[string]report.Report {
+	wanted := map[string]bool{}
+	for _, event := range events {
+		if event.Report != "" {
+			wanted[event.Report] = true
+		}
+	}
+	found := map[string]report.Report{}
+	for _, reported := range reports {
+		if wanted[reported.ID] {
+			found[reported.ID] = reported
+		}
+	}
+	return found
 }
 
 func (e epicWakes) Woken(role domain.AgentRole, pass string, events []epicwake.Kept) error {
@@ -78,5 +128,5 @@ func (e epicWakes) Ended(pass string, fired orchestrator.Fired) error {
 	if err != nil {
 		return err
 	}
-	return store.Ended(pass, fired.CostUSD, orchestrator.EpicWakeKnown(fired))
+	return store.EndedWith(pass, epicwake.Ended{CostUSD: fired.CostUSD, Known: orchestrator.EpicWakeKnown(fired), Turns: fired.Turns, SentBytes: fired.SentBytes})
 }
