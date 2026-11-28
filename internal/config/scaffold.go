@@ -433,6 +433,10 @@ execution:
   # check, its review, landing, waiting on GitHub -- may run before the entry is
   # shown as a problem for the development manager to move.
   merge_queue_step_overdue_after: %s
+  # The most approved code changes the merge queue puts in one candidate, from
+  # 1 to 8. Entries that change the same file, priority 0 code with other code,
+  # and documents never share one. 1 takes one code change at a time.
+  merge_queue_code_batch: %d
   # Whether most of a run's testing happens on the forge instead of on this
   # machine (docs/designs/checks-on-ci.md). Off, every run's checks run here
   # before review, as they always have. "local" names the checks this machine
@@ -592,6 +596,7 @@ approvals:
 		effective.Execution.DeclarativeDelivery,
 		effective.Execution.MergeQueue,
 		renderScaffoldDuration(effective.Execution.MergeQueueStepOverdueAfter),
+		effective.Execution.MergeQueueCodeBatch,
 		effective.Execution.BatchPullRequest.MinItems,
 		renderScaffoldDuration(effective.Execution.BatchPullRequest.MaxWait),
 		effective.Execution.BatchPullRequest.MergeMethodInForce(),

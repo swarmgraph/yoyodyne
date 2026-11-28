@@ -75,6 +75,14 @@ type MergeQueueChoice struct {
 	// the chosen entry first, supposing each lands in turn. It is what yoyo status
 	// and the dashboard show the waiting entries in.
 	Order []string
+	// SharedWith are the further code entries that could share the chosen
+	// entry's candidate, in the order they were chosen, and NotShared each
+	// waiting entry passed over for it with the reason (mergequeueshare.go).
+	// Both are empty where no other entry was considered. The worker still
+	// builds the candidate from the chosen entry alone, so the entries in
+	// SharedWith wait for candidates of their own.
+	SharedWith []runstate.MergeQueueEntry
+	NotShared  []runstate.MergeQueueNotSharedWith
 }
 
 // QueueReadings remembers, for each work item the queue holds, what the
@@ -170,6 +178,7 @@ func (c MergeQueueChoice) Why() string {
 		}
 		why += fmt.Sprintf("; it went ahead of %d %s admitted earlier (%s)", n, noun, strings.Join(c.Passed, ", "))
 	}
+	why += c.sharing()
 	if c.TrackerUnread != "" {
 		why += "; " + c.TrackerUnread
 	}
@@ -179,7 +188,14 @@ func (c MergeQueueChoice) Why() string {
 // Selection is the choice as a generation records it.
 func (c MergeQueueChoice) Selection() *runstate.MergeQueueSelection {
 	why := oneline.Bound(c.Why(), runstate.MaxMergeQueueTextBytes)
-	return &runstate.MergeQueueSelection{Rule: c.Rule, Why: why, Document: c.Document, PlacedFirst: c.PlacedFirst, DocumentPassedOver: c.DocumentPassedOver}
+	selection := &runstate.MergeQueueSelection{Rule: c.Rule, Why: why, Document: c.Document, PlacedFirst: c.PlacedFirst, DocumentPassedOver: c.DocumentPassedOver}
+	for _, entry := range c.SharedWith {
+		selection.SharedWith = append(selection.SharedWith, entry.EntryID)
+	}
+	for _, passed := range c.NotShared {
+		selection.NotShared = append(selection.NotShared, runstate.MergeQueueNotSharedWith{EntryID: passed.EntryID, Reason: oneline.Bound(passed.Reason, runstate.MaxMergeQueueTextBytes)})
+	}
+	return selection
 }
 
 // rankedEntry is a waiting entry with what the order decides by.
@@ -201,6 +217,11 @@ type rankedEntry struct {
 	// conflict at landing, where the entry holds the next turn that hand-back
 	// gives (conflictTurn), and zero otherwise.
 	returnedAt time.Time
+	// base is the commit the entry's run recorded its change against, and
+	// paths what the change makes against it; pathsRead says they were read.
+	base      string
+	paths     []string
+	pathsRead bool
 }
 
 // queueOrder is what the order is chosen with. The worker that verifies the
@@ -220,6 +241,14 @@ type queueOrder struct {
 	// brought up to date after a conflict has already had the turn that gives
 	// it (conflictTurn). Without them no entry is given that turn.
 	records queueLandingRecords
+	// sizes renders a change the way its reviewer is shown it, to keep a
+	// candidate of several code entries within the reviewer's limit on a
+	// change. Nil chooses one entry alone, as a choice that only needs to know
+	// which entry is next does (mergequeueshare.go).
+	sizes candidateSizer
+	// heldFor names the returned change a waiting entry is held for, and is
+	// empty for an entry nothing holds; nil holds nothing.
+	heldFor func(runstate.MergeQueueEntry) string
 }
 
 func (o queueOrder) choose(ctx context.Context, waiting []runstate.MergeQueueEntry, started map[string]bool) MergeQueueChoice {
@@ -241,16 +270,22 @@ func (o queueOrder) documentKind(ctx context.Context, entry runstate.MergeQueueE
 
 // documentRun is documentKind for an entry whose run has been read.
 func (o queueOrder) documentRun(ctx context.Context, entry runstate.MergeQueueEntry, run runstate.State) bool {
+	changed, read := o.entryPaths(ctx, entry, run)
+	return read && changeIsDocument(o.pipeline.Config, changed)
+}
+
+// entryPaths is what the entry's change makes against the base its run
+// recorded, and whether that could be read.
+func (o queueOrder) entryPaths(ctx context.Context, entry runstate.MergeQueueEntry, run runstate.State) ([]string, bool) {
 	if o.paths == nil || run.BaseCommit == "" || entry.Head() == "" {
-		return false
+		return nil, false
 	}
 	changed, err := o.paths(ctx, run.BaseCommit, entry.Head())
 	if err != nil {
-		return false
+		return nil, false
 	}
 	// A blank line in a listing of paths is no path.
-	changed = slices.DeleteFunc(slices.Clone(changed), func(changedPath string) bool { return strings.TrimSpace(changedPath) == "" })
-	return changeIsDocument(o.pipeline.Config, changed)
+	return slices.DeleteFunc(slices.Clone(changed), func(changedPath string) bool { return strings.TrimSpace(changedPath) == "" }), true
 }
 
 // entryInProgress is an entry whose newest generation has begun its checks or
@@ -327,7 +362,9 @@ func (o queueOrder) pick(ctx context.Context, waiting []runstate.MergeQueueEntry
 		r := rankedEntry{entry: entry, inProgress: started[entry.EntryID]}
 		if o.pipeline.Store != nil {
 			if run, err := o.pipeline.Store.Load(entry.RunID); err == nil {
-				r.document = o.documentRun(ctx, entry, run)
+				r.base = run.BaseCommit
+				r.paths, r.pathsRead = o.entryPaths(ctx, entry, run)
+				r.document = r.pathsRead && changeIsDocument(o.pipeline.Config, r.paths)
 				if !r.document {
 					r.returnedAt = turns.of(entry, run)
 				}
@@ -394,9 +431,11 @@ func (o queueOrder) pick(ctx context.Context, waiting []runstate.MergeQueueEntry
 	// The entries held back by another entry's item follow the rest: they can
 	// go only once what holds them has landed.
 	order := append(rankAll(candidates, o.now, o.lastLandedDocument), rankAll(held, o.now, false)...)
+	shared, notShared := o.share(ctx, chosen, rule, ranked, order, blocked)
 	return MergeQueueChoice{Entry: chosen.entry, Rule: rule, Passed: queuePassedOver(waiting, chosen.entry), PlacedFirst: placed,
 		Priority: chosen.priority, PriorityKnown: chosen.readable, PriorityLastRead: chosen.lastRead, TrackerUnread: unread,
-		Document: chosen.document, DocumentPassedOver: passedOver, Order: order, HandedBackAt: handedBackAt(chosen, rule)}
+		Document: chosen.document, DocumentPassedOver: passedOver, Order: order, HandedBackAt: handedBackAt(chosen, rule),
+		SharedWith: shared, NotShared: notShared}
 }
 
 func handedBackAt(chosen rankedEntry, rule string) time.Time {
