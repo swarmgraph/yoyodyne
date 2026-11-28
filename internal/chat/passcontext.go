@@ -41,6 +41,16 @@ package chat
 // put back when it ends (EndPass), so a turn the operator opens afterwards
 // resumes the session it always has rather than the recurring turn's.
 //
+// A pass an event of a named epic started (ForEventPass) starts a session of its
+// own in the same way, and is given less: its briefing is
+// contextbundle.EventPassContext's, without the rest of the queue or what the
+// product ships, and its message carries neither the collected reports nor the
+// proposals waiting on the role, nor the reports it handed the operator. What
+// it is given is the role's instructions and memory, the previous recurring
+// turn's account, the product intent whole and the message the harness wrote
+// for the events (docs/designs/epic-mode-second-part.md, "What a woken role is
+// sent: piece 14"). Anything left out is read by name.
+//
 // A provider can still compact the session during a recurring turn, where the
 // turn's own rounds outgrow the window. That is recorded on the conversation's
 // log, on the reply, and from there on the pass's record.
@@ -133,7 +143,7 @@ func (s *Session) startFreshPass() {
 // recurring turn set it aside, and records that it did. It is what a recurring
 // task calls once its turn, and any request for its missing report, is over.
 func (s *Session) EndPass() error {
-	s.freshPass, s.passFresh = false, false
+	s.freshPass, s.passFresh, s.eventPass = false, false, false
 	s.passBriefing, s.passMessageOpening = "", ""
 	// What the pass was handed is the pass's: a later turn in the conversation
 	// counts no stop.
@@ -204,6 +214,9 @@ func (s *Session) renderPassStart() string {
 	var rendered strings.Builder
 	rendered.WriteString("# This recurring turn starts afresh\n\n")
 	fmt.Fprintf(&rendered, "This turn of conversation %s starts in a provider session of its own. Your instructions, the product briefing above (whose first part, where it is given in two, follows your instructions), your memories above, the account of your previous recurring turn below, and this turn's message are the whole of what you have: nothing else said in the conversation reaches you, though all of it stays in the conversation's durable record. Where the briefing says a document gave way, read it with a repository read before relying on it.\n\n", s.state.ConversationID)
+	if s.eventPass {
+		rendered.WriteString("An event of an epic the operator named started this pass, so it is given only what that event needs: the queue, the triage docket, the list of shipped documentation, the collected reports and the proposals waiting on you are not here. Read any of them by name, as the end of the briefing says.\n\n")
+	}
 	if account := strings.TrimSpace(s.state.PassCarriedForward); account != "" {
 		from := s.state.PassCarriedForwardFrom
 		if from == "" {
@@ -335,6 +348,9 @@ func (s *Session) boundPassStart(instructions, prompt string, reply *Reply) (str
 	rest := ""
 	if full := s.briefingIn(prompt); full != "" {
 		kept := contextbundle.PassContext(full)
+		if s.eventPass {
+			kept = contextbundle.EventPassContext(full)
+		}
 		unchanging, remainder := contextbundle.SplitUnchanging(kept.Text)
 		at := strings.Index(prompt, full)
 		prompt = prompt[:at] + remainder + prompt[at+len(full):]

@@ -220,6 +220,14 @@ func (s *Session) ForPass(pass string) {
 	s.pass = strings.TrimSpace(pass)
 	s.handedStops = nil
 	s.passFresh = s.pass != ""
+	s.eventPass = false
+}
+
+// ForEventPass is ForPass for a pass an event of a named epic started, whose
+// session is given only what the events need. See passcontext.go.
+func (s *Session) ForEventPass(pass string) {
+	s.ForPass(pass)
+	s.eventPass = s.pass != ""
 }
 
 // writeLaneReport carries out one reply's lane report, or records why it could

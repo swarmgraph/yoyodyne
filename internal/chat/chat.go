@@ -804,6 +804,10 @@ type Session struct {
 	passFresh           bool
 	freshPass           bool
 	passAccountInPrompt bool
+	// eventPass says the pass is one an event of a named epic started, whose
+	// session is given less than a recurring turn's; ForEventPass sets it and
+	// EndPass clears it. See passcontext.go.
+	eventPass bool
 	// passBriefing is the first part of the briefing a recurring turn started
 	// from, sent after the role's instructions on every round of that turn's own
 	// provider session until EndPass. See withPassBriefing in passcontext.go.
@@ -5545,10 +5549,15 @@ func (s *Session) turnPrompt(message string, picture *PictureAge) string {
 		prompt.WriteString(s.renderPassAccountForOperator())
 	}
 	prompt.WriteString(s.renderNotices())
+	// A pass an event of a named epic started is given the reports that are its
+	// event in its message, and none of the rest; see passcontext.go.
+	narrow := s.eventPass && s.pass != ""
 	// What other roles have proposed changing in this role's own documents, which
 	// is the one part of the context addressed to it as an owner rather than as
 	// the product manager.
-	prompt.WriteString(s.renderProposedAmendments())
+	if !narrow {
+		prompt.WriteString(s.renderProposedAmendments())
+	}
 	// What every role has reported and nobody has decided about. It reaches the
 	// role that decides here rather than through somebody reading the pile and
 	// carrying one in, which is what a report channel with no standing reader
@@ -5556,14 +5565,20 @@ func (s *Session) turnPrompt(message string, picture *PictureAge) string {
 	// Feedback after an epic was delivered waits on the Lead Product Manager, and
 	// is put in front of every turn of hers, however the turn started.
 	prompt.WriteString(s.renderEpicFeedback())
-	prompt.WriteString(s.renderUnhandledReports())
+	if narrow {
+		s.shownCriticals = nil
+	} else {
+		prompt.WriteString(s.renderUnhandledReports())
+	}
 	// The memory briefing is added when the turn is taken, after any save turn
 	// preceding compaction has recorded its writes.
 	// What this agent's own side threads concluded, as memory rather than as their
 	// dialogue: the two transcripts never meet, and a commitment one of them
 	// drafted is ratified here or nowhere.
 	prompt.WriteString(s.renderSideConversations())
-	prompt.WriteString(s.renderOperatorFindings())
+	if !narrow {
+		prompt.WriteString(s.renderOperatorFindings())
+	}
 	// What the role may ask the harness to find out for it. It is delivered with
 	// the turn rather than stated in the contract because which sources exist is
 	// this project's own, and it moves.

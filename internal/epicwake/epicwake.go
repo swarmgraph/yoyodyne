@@ -51,6 +51,11 @@ type Event struct {
 	Role    domain.AgentRole      `json:"role"`
 	Namings []epicprogress.Naming `json:"namings,omitempty"`
 	Says    string                `json:"says"`
+	// Items are the work items of the epic the event concerns, and Report the
+	// report that is the event, where it is one: what the pass it wakes is given
+	// beside the event (docs/designs/epic-mode-second-part.md, piece 14).
+	Items  []string `json:"items,omitempty"`
+	Report string   `json:"report,omitempty"`
 }
 
 // Kept is an event as the file keeps it. Role is who it is with now, which is
@@ -67,22 +72,29 @@ type Kept struct {
 	Raised *time.Time `json:"raised,omitempty"`
 }
 
-// Pass is one pass an event started, with the epics it was for and, once it
-// ended, what it cost.
+// Pass is one pass an event started, with the epics it was for, the events it
+// was sent, and, once it ended, what it cost.
 type Pass struct {
 	ID      string                `json:"id"`
 	Role    domain.AgentRole      `json:"role"`
 	Namings []epicprogress.Naming `json:"namings,omitempty"`
-	At      time.Time             `json:"at"`
-	Ended   *Ended                `json:"ended,omitempty"`
+	// Events are the keys of the events the pass was sent.
+	Events []string  `json:"events,omitempty"`
+	At     time.Time `json:"at"`
+	Ended  *Ended    `json:"ended,omitempty"`
 }
 
-// Ended is what a pass cost. Known is false where the provider did not report
-// what all of it cost.
+// Ended is what a pass cost, and how much it was sent. Known is false where the
+// provider did not report what all of it cost. Turns is how many provider turns
+// it took, and SentBytes how large what its sessions started from was, as the
+// provider received it, summed over the turns that started one, so the cost of
+// a pass is read beside what it was given.
 type Ended struct {
-	At      time.Time `json:"at"`
-	CostUSD float64   `json:"cost_usd"`
-	Known   bool      `json:"known"`
+	At        time.Time `json:"at"`
+	CostUSD   float64   `json:"cost_usd"`
+	Known     bool      `json:"known"`
+	Turns     int       `json:"turns,omitempty"`
+	SentBytes int       `json:"sent_bytes,omitempty"`
 }
 
 // Record is the file.
@@ -121,8 +133,10 @@ func (r *Record) settle(owed []Event, now time.Time) bool {
 			continue
 		}
 		delete(byKey, event.Key)
-		if event.Says != standing.Says || !slices.Equal(event.Namings, standing.Namings) {
+		if event.Says != standing.Says || !slices.Equal(event.Namings, standing.Namings) ||
+			!slices.Equal(event.Items, standing.Items) || event.Report != standing.Report {
 			event.Says, event.Namings, changed = standing.Says, standing.Namings, true
+			event.Items, event.Report = standing.Items, standing.Report
 		}
 		if event.Raised == nil && len(event.Woken) >= PassesBeforeMoving && !now.Before(event.Woken[len(event.Woken)-1].Add(Again)) {
 			event.moveUp(now)
@@ -208,6 +222,7 @@ func (r *Record) woken(role domain.AgentRole, pass string, keys []string, now ti
 			continue
 		}
 		r.Events[i].Woken = append(r.Events[i].Woken, now)
+		started.Events = append(started.Events, event.Key)
 		for _, naming := range event.Namings {
 			if !slices.Contains(started.Namings, naming) {
 				started.Namings = append(started.Namings, naming)

@@ -845,7 +845,13 @@ func (r roleConversation) Wake(ctx context.Context, role domain.AgentRole, agent
 	// An opener that never said when its wait ended — a test's — started
 	// running when it returned.
 	ctx = running.begin()
-	session.ForPass(pass)
+	// A pass an event of a named epic started is given only what its events
+	// need; see chat's passcontext.go.
+	if options.EpicEvents {
+		session.ForEventPass(pass)
+	} else {
+		session.ForPass(pass)
+	}
 	// The stopped runs the pass was handed are the only ones its post-mortems
 	// may count.
 	session.HandStops(options.Stops)
@@ -899,6 +905,9 @@ func (r roleConversation) Wake(ctx context.Context, role domain.AgentRole, agent
 		return turn, notWoken(err)
 	}
 	turn.Turns = 1
+	if reply.PassStart != nil {
+		turn.StartBytes = reply.PassStart.Bytes
+	}
 	turn.Result, turn.ResultProblem = readSweep(role, reply.Text)
 	// latest is the reply whose block is the turn's account: the work's own
 	// reply, or the one the request for a missing block drew.

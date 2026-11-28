@@ -192,7 +192,11 @@ its bound with `boundPassStart` before anything is recorded, and
 records the provider's compactions with `recordProviderCompactions`. `Send`
 keeps the account with `carryPassForward`. `EndPass` (called by
 `roleConversation.Wake`) puts the conversation's session back, and `Open`
-does the same for a pass whose process died.
+does the same for a pass whose process died. A pass an event of a named epic started is armed with `ForEventPass`
+instead, which sets `eventPass`: `boundPassStart` keeps
+`contextbundle.EventPassContext` (no work items, docket or shipped
+documentation), and `turnPrompt` leaves out the pile of reports, the proposals
+waiting on the role and its handed-over reports.
 
 ### Where are compaction and memory?
 `compact.go`: `compactionDue`, `saveBeforeCompaction` (one turn for the
