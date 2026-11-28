@@ -384,6 +384,7 @@ func newResolution() *resolution {
 				MaxWaitingPullRequests:                defaultMaxWaitingPullRequests,
 				SchedulingWaitProblemAfter:            Duration(time.Hour),
 				MergeQueueStepOverdueAfter:            defaultMergeQueueStepOverdueAfter,
+				MergeQueueCodeBatch:                   DefaultMergeQueueCodeBatch,
 				BrakeCooldown:                         defaultBrakeCooldown,
 				BrakeEscalationCycles:                 defaultBrakeEscalationCycles,
 				BrakeProbeOverdueAfter:                defaultBrakeProbeOverdueAfter,
@@ -498,6 +499,7 @@ func newResolution() *resolution {
 			"execution.declarative_delivery":                       OriginDefault,
 			"execution.merge_queue":                                OriginDefault,
 			"execution.merge_queue_step_overdue_after":             OriginDefault,
+			"execution.merge_queue_code_batch":                     OriginDefault,
 			"execution.ci_checks.enabled":                          OriginDefault,
 			"execution.ci_checks.wait_limit":                       OriginDefault,
 			"execution.batch_pull_request.enabled":                 OriginDefault,
@@ -658,6 +660,12 @@ func (r *resolution) apply(applied layer) error {
 		// switched integration over to the queue.
 		setValue(r.origins, "execution.merge_queue", execution.MergeQueue, &r.config.Execution.MergeQueue, applied.origin)
 		setValue(r.origins, "execution.merge_queue_step_overdue_after", execution.MergeQueueStepOverdueAfter, &r.config.Execution.MergeQueueStepOverdueAfter, applied.origin)
+		// The effective form reads zero as the setting left out, so a layer that
+		// writes zero is refused here, where the two can still be told apart.
+		if batch := execution.MergeQueueCodeBatch; batch != nil && *batch == 0 {
+			return errors.New(MergeQueueCodeBatchProblem(0))
+		}
+		setValue(r.origins, "execution.merge_queue_code_batch", execution.MergeQueueCodeBatch, &r.config.Execution.MergeQueueCodeBatch, applied.origin)
 	}
 	if triage := document.Triage; triage != nil {
 		setValue(r.origins, "triage.stuck_merge_age", triage.StuckMergeAge, &r.config.Triage.StuckMergeAge, applied.origin)

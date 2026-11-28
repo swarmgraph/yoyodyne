@@ -366,6 +366,21 @@ func (e Execution) BuildCacheLimitBytes() int64 {
 	return int64(limit) << 30
 }
 
+// MergeQueueCodeBatchInForce is execution.merge_queue_code_batch, with zero
+// read as the default the way BuildCacheLimitBytes reads it.
+func (e Execution) MergeQueueCodeBatchInForce() int {
+	if e.MergeQueueCodeBatch <= 0 {
+		return DefaultMergeQueueCodeBatch
+	}
+	return e.MergeQueueCodeBatch
+}
+
+// MergeQueueCodeBatchProblem says what is wrong with a value of
+// execution.merge_queue_code_batch, naming the setting and its range.
+func MergeQueueCodeBatchProblem(value int) string {
+	return fmt.Sprintf("execution.merge_queue_code_batch is %d, and the most code entries one merge queue candidate carries must be a whole number from %d to %d", value, MinMergeQueueCodeBatch, MaxMergeQueueCodeBatch)
+}
+
 // MainCheckEvery is execution.main_check_interval, with zero read as the
 // default the way ForgeCheckEvery reads it.
 func (e Execution) MainCheckEvery() time.Duration {
@@ -737,6 +752,13 @@ type Execution struct {
 	// Zero takes the default of two hours. It selects when an entry is said to
 	// be stuck and nothing else; the queue does exactly what it did before.
 	MergeQueueStepOverdueAfter Duration `yaml:"merge_queue_step_overdue_after" json:"merge_queue_step_overdue_after"`
+	// MergeQueueCodeBatch is the most code entries one merge queue candidate
+	// carries (docs/designs/landing-code-changes-together.md, "The setting"),
+	// from MinMergeQueueCodeBatch to MaxMergeQueueCodeBatch. One chooses exactly
+	// as the queue did before the key existed. It selects how many waiting
+	// entries share a candidate and nothing else: every entry still earns its
+	// checks and review on the candidate that lands.
+	MergeQueueCodeBatch int `yaml:"merge_queue_code_batch" json:"merge_queue_code_batch"`
 	// CIChecks is the switch that moves most of a run's testing to the forge
 	// (cichecks.go). Absent or disabled, which is the default, a run's checks,
 	// timing and records are exactly what they were before the key existed: the
@@ -849,6 +871,14 @@ const (
 	// about seventy minutes from being built to landing, so one step running
 	// twice that is past anything ordinary.
 	defaultMergeQueueStepOverdueAfter = Duration(2 * time.Hour)
+	// DefaultMergeQueueCodeBatch and its bounds are held here and not in a
+	// project's file (docs/decisions/limits-held-in-code.md). Four lands four
+	// changes for one check and one review where a candidate passes; eight would
+	// let one failing entry cost up to seven candidates to find, and ask one
+	// review to judge eight changes at once.
+	DefaultMergeQueueCodeBatch = 4
+	MinMergeQueueCodeBatch     = 1
+	MaxMergeQueueCodeBatch     = 8
 	// defaultCouldNotRunBeforeStatus is three: one change without a check is
 	// the case the outcome exists for, and three in a row is a check that is
 	// not going to run until somebody does something about it.
@@ -1557,6 +1587,12 @@ func (c Config) Validate() error {
 	}
 	if c.Execution.MergeQueueStepOverdueAfter < 0 {
 		problems = append(problems, "execution.merge_queue_step_overdue_after cannot be negative")
+	}
+	// Zero is a configuration assembled without the key, which reads the
+	// default; a layer that writes zero is refused where it is read
+	// (resolve.go), where the two can still be told apart.
+	if c.Execution.MergeQueueCodeBatch != 0 && (c.Execution.MergeQueueCodeBatch < MinMergeQueueCodeBatch || c.Execution.MergeQueueCodeBatch > MaxMergeQueueCodeBatch) {
+		problems = append(problems, MergeQueueCodeBatchProblem(c.Execution.MergeQueueCodeBatch))
 	}
 	if c.Execution.BrakeCooldown < 0 {
 		problems = append(problems, "execution.brake_cooldown cannot be negative")
