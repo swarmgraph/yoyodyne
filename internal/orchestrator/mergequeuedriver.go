@@ -575,7 +575,7 @@ func (p *queueProgress) order() *runstate.MergeQueueOrder {
 		return nil
 	}
 	selection := p.chosen.Selection()
-	return &runstate.MergeQueueOrder{Entries: slices.Clone(p.chosen.Order), Rule: selection.Rule, Why: selection.Why}
+	return &runstate.MergeQueueOrder{Entries: slices.Clone(p.chosen.Order), Rule: selection.Rule, Why: selection.Why, Held: slices.Clone(p.chosen.Held)}
 }
 
 func withQueueProgress(ctx context.Context, progress *queueProgress) context.Context {

@@ -69,7 +69,7 @@ func shareChoice(t *testing.T, batch, diffKiB int, entries ...shareEntry) MergeQ
 		heldFor: func(entry runstate.MergeQueueEntry) string { return sizes[entry.EntryID].heldFor },
 		now:     orderNow,
 	}
-	return o.choose(context.Background(), waiting, map[string]bool{})
+	return chosenOnly(o.choose(context.Background(), waiting, map[string]bool{}))
 }
 
 func sharedIDs(choice MergeQueueChoice) []string {

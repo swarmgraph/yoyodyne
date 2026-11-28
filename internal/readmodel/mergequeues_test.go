@@ -348,7 +348,8 @@ func TestTheQueueIsShownInTheOrderItsRulesChoseWithTheFirstEntrysRule(t *testing
 	late := fixtureEntry(3, "yoyodyne-ifd.3", "Joined since", runstate.MergeQueueHarness)
 	pass := &runstate.MergeQueuePass{
 		At: time.Date(2026, 11, 22, 9, 0, 0, 0, time.UTC), Outcome: runstate.MergeQueuePassWaiting, Says: "waiting",
-		Order: &runstate.MergeQueueOrder{Entries: []string{code.EntryID, doc.EntryID}, Rule: "code, by priority", Why: "the last change the queue landed was a document"},
+		Order: &runstate.MergeQueueOrder{Entries: []string{code.EntryID, doc.EntryID}, Rule: "code, by priority", Why: "the last change the queue landed was a document",
+			Held: []runstate.MergeQueueHeldEntry{{EntryID: late.EntryID, ForRunID: "run-9", ForWorkItemID: "yoyodyne-ifd.9", ForTitle: "A returned change", Files: []string{"x.go"}, Until: time.Date(2026, 11, 22, 11, 0, 0, 0, time.UTC)}}},
 	}
 	queues := fixtureQueues{
 		keys:    []runstate.MergeQueueKey{key},
@@ -369,6 +370,11 @@ func TestTheQueueIsShownInTheOrderItsRulesChoseWithTheFirstEntrysRule(t *testing
 	rendered := standing.RenderMergeQueues()
 	if !strings.Contains(rendered, "first in the queue's order (code, by priority): the last change the queue landed was a document") {
 		t.Fatalf("rendered queues do not say the first entry's rule:\n%s", rendered)
+	}
+	// A held entry says the change it is held for, the files and the latest end.
+	held := "held while A returned change (yoyodyne-ifd.9, run run-9), handed back for a conflict, is brought up to date and lands: it changes x.go, which that change holds until " + time.Date(2026, 11, 22, 11, 0, 0, 0, time.UTC).Local().Format("2006-01-02 15:04 MST")
+	if !strings.Contains(standing.MergeQueues[0].Entries[2].Why, held) || !strings.Contains(rendered, held) {
+		t.Fatalf("the held entry says %q, want %q:\n%s", standing.MergeQueues[0].Entries[2].Why, held, rendered)
 	}
 
 	queues.pass = &runstate.MergeQueuePass{At: pass.At, Outcome: runstate.MergeQueuePassWaiting, Says: "waiting"}
@@ -424,7 +430,7 @@ func TestAReturnedChangeSaysWhatItWaitsForAndUntilWhen(t *testing.T) {
 	at := time.Date(2026, 11, 25, 18, 0, 0, 0, time.UTC)
 	entry := "mqe-" + strings.Repeat("a", 32)
 	run := runstate.State{RunID: "run-1", MergeQueue: &runstate.MergeQueueAdmissionRecord{EntryID: entry, TargetBranch: "main", Order: 3}}
-	run.ConflictWait = &runstate.ConflictWait{EntryID: entry, Since: at, Until: at.Add(runstate.MaxConflictWait), Ahead: []runstate.ConflictWaitEntry{{
+	run.ConflictWait = &runstate.ConflictWait{EntryID: entry, Since: at, Until: at.Add(runstate.MaxConflictWait), HoldingSince: &at, Ahead: []runstate.ConflictWaitEntry{{
 		Order: 2, WorkItemID: "yoyodyne-1", Title: "Another change", Paths: []string{"a.go"},
 	}}}
 	read := QueueEntryStanding{EntryID: entry, RunID: run.RunID}
@@ -436,9 +442,28 @@ func TestAReturnedChangeSaysWhatItWaitsForAndUntilWhen(t *testing.T) {
 	sayReturnedWaits(queues, returnedRuns{run: run})
 	rendered := Standing{MergeQueues: queues}.RenderMergeQueues()
 	until := at.Add(2 * time.Hour).Local().Format("2006-01-02 15:04 MST")
-	for _, said := range []string{"Another change (yoyodyne-1)", "a.go", until} {
+	for _, said := range []string{"Another change (yoyodyne-1)", "a.go", until, "it holds the files it changes"} {
 		if !strings.Contains(rendered, said) || !strings.Contains(queuedChange(run), said) {
 			t.Fatalf("%q is not said in\n%s\nor\n%s", said, rendered, queuedChange(run))
+		}
+	}
+}
+
+// A change that rejoined and waits to hold its files again says which change
+// it waits for, and the files they share.
+func TestARejoinedChangeSaysWhichChangeItWaitsToHoldFor(t *testing.T) {
+	t.Parallel()
+
+	at := time.Date(2026, 11, 25, 18, 0, 0, 0, time.UTC)
+	handedBack, rejoined := "mqe-"+strings.Repeat("a", 32), "mqe-"+strings.Repeat("b", 32)
+	run := runstate.State{RunID: "run-1", MergeQueue: &runstate.MergeQueueAdmissionRecord{EntryID: rejoined, TargetBranch: "main", Order: 5}}
+	run.ConflictWait = &runstate.ConflictWait{EntryID: handedBack, Since: at, Until: at.Add(runstate.MaxConflictWait), WaitsToHold: &runstate.ConflictWaitEntry{
+		EntryID: "mqe-" + strings.Repeat("c", 32), Order: 4, WorkItemID: "yoyodyne-2", Title: "An earlier returned change", Paths: []string{"b.go"},
+	}}
+	said := queuedChange(run)
+	for _, want := range []string{"waits to hold the files it changes until An earlier returned change (yoyodyne-2)", "b.go"} {
+		if !strings.Contains(said, want) {
+			t.Fatalf("%q is not said in\n%s", want, said)
 		}
 	}
 }

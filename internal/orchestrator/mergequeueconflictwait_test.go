@@ -1,13 +1,12 @@
 package orchestrator
 
-// A change handed back for a conflict waits for the entries ahead that touch its
-// conflicting files, through a real run, a real queue and a real run store; then
-// it is brought up to date from the target as it stands, or rejoins the queue
-// where it merges again.
+// A change handed back for a conflict holds the files it changes, and its
+// attempt to be brought up to date starts once it holds them, through a real
+// run, a real queue and a real run store; it is brought up to date from the
+// target as it stands, or rejoins the queue where it merges again.
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -30,8 +29,13 @@ type returnedRun struct {
 func newReturnedRun(t *testing.T) *returnedRun {
 	t.Helper()
 	queued, _ := newCatchUpRun(t, resolveBothSides)
-	r := &returnedRun{queueRun: queued, t: t, admitted: queued.run(t), now: time.Now()}
+	r := &returnedRun{queueRun: queued, t: t, admitted: queued.run(t)}
 	conflictOnTarget(t, r.repository, "something else\n")
+	// The hand-back is stamped by the clock, and the looks that follow come
+	// after it.
+	r.now = time.Now().Add(time.Minute)
+	// Priority 0 code is never held, and every entry here is on this one item.
+	r.tracker.Item.Priority = 2
 	r.promoter = r.catchUpDriver().Promoter
 	entry, _, err := r.promoter.entry(r.admitted.MergeQueue.Key(), r.admitted.MergeQueue.EntryID)
 	if err != nil {
@@ -120,26 +124,6 @@ func (r *returnedRun) leaveQueue(entry runstate.MergeQueueEntry) {
 	}
 }
 
-func (r *returnedRun) assertWaiting(err error, entries ...string) {
-	r.t.Helper()
-	var waiting MergeQueueCatchUpWaiting
-	if err != nil && !errors.As(err, &waiting) {
-		r.t.Fatalf("error = %v, want the change waiting", err)
-	}
-	state := r.state()
-	wait, recorded := state.ConflictWaitFor(r.entry.EntryID)
-	if state.Status != runstate.StatusSucceeded || state.Reconciliation != nil || state.HoldsDeveloperSlot() || !recorded || wait.EndedAt != nil {
-		r.t.Fatalf("run = status %q, reconciliation %#v, wait %#v; want it waiting with no slot and no attempt", state.Status, state.Reconciliation, wait)
-	}
-	var named []string
-	for _, ahead := range wait.Ahead {
-		named = append(named, ahead.EntryID)
-	}
-	if strings.Join(named, " ") != strings.Join(entries, " ") {
-		r.t.Fatalf("waits for %v, want %v", named, entries)
-	}
-}
-
 func (r *returnedRun) assertAttempted(err error) {
 	r.t.Helper()
 	if state := r.state(); err != nil || !state.CatchingUpWithMergeQueueTarget() || state.Reconciliation == nil {
@@ -147,80 +131,74 @@ func (r *returnedRun) assertAttempted(err error) {
 	}
 }
 
-func TestAReturnedChangeWaitsForAnEntryAheadThatTouchesItsConflictingFile(t *testing.T) {
+// assertWaitingForSlot is a change whose attempt is due and found the one
+// developer slot taken.
+func (r *returnedRun) assertWaitingForSlot() {
+	r.t.Helper()
+	state := r.state()
+	if state.Status != runstate.StatusSucceeded || state.Reconciliation != nil || state.HoldsDeveloperSlot() {
+		r.t.Fatalf("run = status %q, reconciliation %#v; want it waiting with no slot and no attempt", state.Status, state.Reconciliation)
+	}
+}
+
+// next is the entry the queue would land next, as its promoter chooses.
+func (r *returnedRun) next() (runstate.MergeQueueEntry, bool) {
+	r.t.Helper()
+	promoter := r.promoter
+	promoter.Pipeline = &r.pipeline
+	entry, _, found, err := promoter.next(context.Background(), r.entry.Key(), nil)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	return entry, found
+}
+
+func TestAReturnedChangeHoldsItsFilesAndItsAttemptStartsAtOnce(t *testing.T) {
 	t.Parallel()
 
 	r := newReturnedRun(t)
 	touching := r.admitBehindTarget("touching", "feature.txt", "yoyodyne-task")
-	r.admitBehindTarget("elsewhere", "elsewhere.txt", "yoyodyne-task")
+	elsewhere := r.admitBehindTarget("elsewhere", "elsewhere.txt", "yoyodyne-task")
 	r.look()
-	r.assertWaiting(nil, touching.EntryID)
+	// The entry on the same file is held rather than waited for.
+	r.assertAttempted(nil)
 	wait := r.state().ConflictWait
-	landing, _, err := r.queue.Landing(r.entry.Key(), r.entry.EntryID)
-	if err != nil || !wait.Until.Equal(landing.Handback.At.Add(2*time.Hour)) || strings.Join(wait.Ahead[0].Paths, " ") != "feature.txt" {
-		t.Fatalf("wait = %#v (%v), want two hours from the hand-back, for feature.txt", wait, err)
+	if wait == nil || wait.HoldingSince == nil || wait.EndedAt == nil || !strings.Contains(wait.Ended, "it holds the files it changes") {
+		t.Fatalf("wait = %#v, want the change holding its files and its wait ended", wait)
 	}
-	for _, said := range []string{"The change on touching (yoyodyne-task)", "feature.txt", wait.Until.Local().Format("15:04 MST")} {
-		if !strings.Contains(wait.Says(), said) {
-			t.Fatalf("Says() = %q, want it to name %q", wait.Says(), said)
-		}
+	if !wait.Until.Equal(wait.HoldingSince.Add(2 * time.Hour)) {
+		t.Fatalf("the hold ends at %s, want two hours after it began at %s", wait.Until, wait.HoldingSince)
 	}
-	// A process that has just started goes on from the record, and a look that
-	// finds the same entries writes nothing.
-	before := r.state().UpdatedAt
-	r.now = r.now.Add(time.Hour)
-	r.assertWaiting(r.give(), touching.EntryID)
-	if !r.state().UpdatedAt.Equal(before) {
-		t.Fatal("a look that found nothing new wrote the run again")
+	if entry, found := r.next(); !found || entry.EntryID != elsewhere.EntryID {
+		t.Fatalf("next = %s, %t; want the entry on another file, %s, and never %s", entry.EntryID, found, elsewhere.EntryID, touching.EntryID)
 	}
-	// The entry leaves the queue: the attempt starts.
-	r.leaveQueue(touching)
-	r.assertAttempted(r.give())
-	if wait := r.state().ConflictWait; wait == nil || wait.EndedAt == nil || wait.Ended == "" {
-		t.Fatalf("wait = %#v, want its end recorded", wait)
+	// Two hours of holding, counted while its run is live, end the hold.
+	r.now = wait.HoldingSince.Add(2 * time.Hour)
+	r.pipeline.Clock = fixedClock{at: r.now}
+	r.leaveQueue(elsewhere)
+	if entry, found := r.next(); !found || entry.EntryID != touching.EntryID {
+		t.Fatalf("next = %s, %t; want the held entry once the two hours are used", entry.EntryID, found)
 	}
 }
 
-func TestAReturnedChangeWaitsTwoHoursAtMost(t *testing.T) {
-	t.Parallel()
-
-	r := newReturnedRun(t)
-	touching := r.admitBehindTarget("touching", "feature.txt", "yoyodyne-task")
-	r.look()
-	until := r.state().ConflictWait.Until
-	r.now = until.Add(-time.Second)
-	r.assertWaiting(r.give(), touching.EntryID)
-	r.now = until
-	r.assertAttempted(r.give())
-}
-
-func TestAReturnedChangeDoesNotWaitForAnEntryBehindItOrAnotherReturnedChange(t *testing.T) {
-	t.Parallel()
-
-	r := newReturnedRun(t)
-	// Code whose priority cannot be read is taken after code whose priority can.
-	r.tracker.Item.Priority = 1
-	r.admitBehindTarget("behind", "feature.txt", "not a tracker id")
-	returned := r.admitBehindTarget("returned", "feature.txt", "yoyodyne-task")
-	r.leaveQueue(returned)
-	// One the order takes first is waited for, so the two above are passed over
-	// for where they stand.
-	first := r.admitBehindTarget("first", "feature.txt", "yoyodyne-task")
-	r.look()
-	r.assertWaiting(nil, first.EntryID)
-	// With that one gone too, what is left behind it holds nothing up.
-	r.leaveQueue(first)
-	r.assertAttempted(r.give())
+// freeSlot ends the run that held the one developer slot.
+func (r *returnedRun) freeSlot(holder runstate.State) {
+	r.t.Helper()
+	holder.Status = runstate.StatusCancelled
+	completed := time.Now().UTC()
+	holder.CompletedAt = &completed
+	if err := r.runs.Save(holder); err != nil {
+		r.t.Fatal(err)
+	}
 }
 
 func TestAReturnedChangeThatMergesAgainRejoinsWithItsApprovedHead(t *testing.T) {
 	t.Parallel()
 
 	r := newReturnedRun(t)
-	touching := r.admitBehindTarget("touching", "feature.txt", "yoyodyne-task")
+	occupySlot(t, r.runs, "yoyodyne-holder", 1)
 	r.look()
-	r.assertWaiting(nil, touching.EntryID)
-	r.leaveQueue(touching)
+	r.assertWaitingForSlot()
 	runPipelineGit(t, r.repository, "rm", "feature.txt")
 	runPipelineGit(t, r.repository, "commit", "-m", "the target's feature.txt removed")
 	for range 2 {
@@ -240,25 +218,37 @@ func TestAReturnedChangeThatMergesAgainRejoinsWithItsApprovedHead(t *testing.T) 
 	if len(state.ConflictHandbacks) != 1 || state.ConflictSpending != nil {
 		t.Fatalf("hand-backs %#v, spending %#v; want the hand-back kept and nothing charged to it", state.ConflictHandbacks, state.ConflictSpending)
 	}
+	// Its hold goes on after it rejoins.
+	if wait := state.ConflictWait; wait == nil || wait.Rejoined != entry.EntryID || wait.HoldingSince == nil {
+		t.Fatalf("wait = %#v, want the rejoined change still holding its files", wait)
+	}
 	if notes := r.tracker.Record().Notes; strings.Count(notes, "is back in the queue as entry") != 1 {
 		t.Fatalf("notes:\n%s\nwant the item told once", notes)
 	}
 	entries, err := r.queue.Entries(r.entry.Key())
-	if err != nil || len(entries) != 3 {
+	if err != nil || len(entries) != 2 {
 		t.Fatalf("entries = %d, %v; want the change admitted again once", len(entries), err)
 	}
 }
 
-func TestAnUnreadableWaitEndsAndTheAttemptStarts(t *testing.T) {
+func TestAnUnreadableHoldRecordHoldsNothingAndTheAttemptStarts(t *testing.T) {
 	t.Parallel()
 
 	r := newReturnedRun(t)
+	holder := occupySlot(t, r.runs, "yoyodyne-holder", 1)
 	touching := r.admitBehindTarget("touching", "feature.txt", "yoyodyne-task")
 	r.look()
-	r.assertWaiting(nil, touching.EntryID)
+	r.assertWaitingForSlot()
+	if entry, found := r.next(); found {
+		t.Fatalf("next = %s, want the entry on the held file held", entry.EntryID)
+	}
 	if _, err := r.runs.Update(context.Background(), r.admitted.RunID, runstate.ConflictWaitRecorded{Wait: runstate.ConflictWait{Unreadable: "not a wait"}, At: r.now}); err != nil {
 		t.Fatal(err)
 	}
+	if entry, found := r.next(); !found || entry.EntryID != touching.EntryID {
+		t.Fatalf("next = %s, %t; want %s, which a hold nobody can read does not hold", entry.EntryID, found, touching.EntryID)
+	}
+	r.freeSlot(holder)
 	r.assertAttempted(r.give())
 	if wait := r.state().ConflictWait; wait.EndedAt == nil || !strings.Contains(wait.Ended, "could not be read") {
 		t.Fatalf("wait = %#v, want it to say why it ended", wait)
@@ -266,20 +256,22 @@ func TestAnUnreadableWaitEndsAndTheAttemptStarts(t *testing.T) {
 }
 
 // While a candidate is verified, the watch on the target starts what is due.
-func TestAWaitThatEndsWhileACandidateIsVerifiedStartsTheAttempt(t *testing.T) {
+func TestAnAttemptDueWhileACandidateIsVerifiedStarts(t *testing.T) {
 	t.Parallel()
 
 	r := newReturnedRun(t)
-	touching := r.admitBehindTarget("touching", "feature.txt", "yoyodyne-task")
+	holder := occupySlot(t, r.runs, "yoyodyne-holder", 1)
+	elsewhere := r.admitBehindTarget("elsewhere", "elsewhere.txt", "yoyodyne-task")
 	r.look()
-	r.now = r.state().ConflictWait.Until
+	r.assertWaitingForSlot()
+	r.freeSlot(holder)
 	r.promoter.Repair = r.handback()
 	lease, held, err := r.queue.LeaseWorker(context.Background(), r.entry.Key())
 	if err != nil || !held {
 		t.Fatalf("LeaseWorker() = %t, %v", held, err)
 	}
 	defer lease.Release()
-	found := r.promoter.handBackConflictsUnder(context.Background(), lease, r.entry.Key(), touching.EntryID, &MergeQueueMergeTests{})
+	found := r.promoter.handBackConflictsUnder(context.Background(), lease, r.entry.Key(), elsewhere.EntryID, &MergeQueueMergeTests{})
 	if found.handedBack != 1 || len(found.problems) != 0 {
 		t.Fatalf("handBackConflictsUnder() = %#v, want the returned change given its attempt", found)
 	}
@@ -298,12 +290,7 @@ func TestAReturnedChangeWithNoSlotFreeAsksForTheNextOne(t *testing.T) {
 	if owed, err := r.runs.ConflictSlotsAsked(r.now.Add(runstate.ConflictSlotAskHeld)); err != nil || len(owed) != 0 {
 		t.Fatalf("ConflictSlotsAsked() = %d runs, %v; want a request nobody repeats to lapse", len(owed), err)
 	}
-	holder.Status = runstate.StatusCancelled
-	completed := time.Now().UTC()
-	holder.CompletedAt = &completed
-	if err := r.runs.Save(holder); err != nil {
-		t.Fatal(err)
-	}
+	r.freeSlot(holder)
 	r.assertAttempted(r.give())
 	if owed, err := r.runs.ConflictSlotsAsked(r.now); err != nil || len(owed) != 0 {
 		t.Fatalf("ConflictSlotsAsked() = %d runs, %v; want none once the attempt started", len(owed), err)

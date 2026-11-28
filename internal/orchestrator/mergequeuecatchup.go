@@ -19,9 +19,8 @@ package orchestrator
 // checks it and has it reviewed again, and admits it to the queue again — all on the run's
 // own record, charged to neither the repair attempts nor the run count.
 //
-// What comes first is the wait for entries ahead that touch the conflicting
-// files, and a try at merging the change as it is
-// (mergequeueconflictwait.go).
+// What comes first is the change taking hold of the files it changes, and a
+// try at merging the change as it is (mergequeueconflictwait.go).
 //
 // Nothing about the checks or the review is loosened: the reconciled change
 // earns both again exactly as a repaired one does. What follows the attempt is

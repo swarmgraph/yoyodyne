@@ -448,11 +448,11 @@ func (w MergeQueueWorker) chooseNext(ctx context.Context, key runstate.MergeQueu
 		return MergeQueueChoice{}, false, nil
 	}
 	order := queueOrder{pipeline: w.Pipeline, paths: w.Candidates.CandidatePaths, sizes: w.Candidates.CandidateChanges, now: w.now(), lastLandedDocument: lastLandingWasDocument(w.Queue, key, after), records: w.Queue}
-	choice := order.choose(ctx, waiting, started)
+	choice, chosen := order.choose(ctx, waiting, started)
 	if after == "" {
 		queueChose(ctx, choice)
 	}
-	return choice, true, nil
+	return choice, chosen, nil
 }
 
 func (w MergeQueueWorker) now() time.Time {

@@ -1898,8 +1898,8 @@ func mergeQueueDriverFrom(parts components) orchestrator.MergeQueueDriver {
 			MayStart:  parts.mayStart(),
 		},
 	}
-	// A change handed back for a conflict waits for the entries ahead that touch
-	// its conflicting files, and rejoins by itself where it merges again.
+	// A change handed back for a conflict is brought up to date once it holds
+	// the files it changes, and rejoins by itself where it merges again.
 	returns := &orchestrator.MergeQueueReturns{Pipeline: &pipeline, Queue: parts.mergeQueues, Git: parts.worktrees, Harness: promoter.Harness}
 	if parts.config.Approvals.Publishing == domain.ApprovalAutomatic {
 		returns.Forge = forge

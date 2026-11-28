@@ -118,7 +118,7 @@ func (q turnQueue) choose(t *testing.T) MergeQueueChoice {
 		now:      orderNow,
 		records:  records,
 	}
-	return o.choose(context.Background(), waiting, started)
+	return chosenOnly(o.choose(context.Background(), waiting, started))
 }
 
 func turnAgo(d time.Duration) time.Time { return orderNow.Add(-d) }
