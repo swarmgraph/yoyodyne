@@ -453,6 +453,10 @@ is dropped.
   — a prompt for your own assistant: ask it "anything waiting on me?" and it
   gathers what waits on you, settles what you have allowed it to, and asks your
   real decisions one at a time.
+- [`skills/yoyo-epic-mode/SKILL.md`](skills/yoyo-epic-mode/SKILL.md) — a prompt
+  for your own assistant: ask it to run an epic and it names the epic, adds work
+  to it when you say so, watches it on `yoyo status`, and ends it once it is
+  delivered, leaving starting and merging to the harness.
 - [Operations and recovery](docs/operations.md) — starting, stopping, pausing,
   provider limits, recovery, and `yoyo dashboard`.
 - [The configuration guide](docs/configuration.md) — the full reference.
