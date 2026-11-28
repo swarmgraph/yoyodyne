@@ -49,6 +49,7 @@ var drivenBy = map[maystart.Path][]drive{
 	maystart.AfterLogin:       {driveAfterLogin},
 	maystart.RecurringPass:    {driveRecurring},
 	maystart.PromptedPass:     {driveCorrection, driveDelivery, driveSummons},
+	maystart.NeedsDesignPass:  {driveNeedsDesign},
 	maystart.UnmetGoalReview:  {driveGoalReview},
 	maystart.MessagesForWork:  {driveMessages},
 	maystart.TeamBranchUpdate: {driveTeamBranchUpdate},
@@ -354,6 +355,20 @@ func driveRecurring(t *testing.T, decide StartDecision) int {
 	for _, role := range []domain.AgentRole{domain.RoleProductManager, domain.RoleDevelopmentManager, domain.RoleArchitect} {
 		trigger.Tasks[string(role)] = config.RecurringTask{Role: role, Every: config.Duration(time.Hour), Enabled: true, Prompt: "look", MaxTurns: 1}
 	}
+	start, err := trigger.Start(context.Background(), nil, MaxConcurrentFirings)
+	tolerated(t, err)
+	return len(start.Started)
+}
+
+func driveNeedsDesign(t *testing.T, decide StartDecision) int {
+	store := sweepStore(t)
+	wakes, err := runstate.NewNeedsDesignWakeStore(t.TempDir(), "example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	items := &labelledItems{}
+	items.label("yoyodyne-outside", "Outside")
+	trigger := Trigger{Claims: store, Reports: store, Roles: &wokenRole{}, Clock: recurringClock{}, NeedsDesign: items, NeedsDesignWakes: wakes, MayStart: decide}
 	start, err := trigger.Start(context.Background(), nil, MaxConcurrentFirings)
 	tolerated(t, err)
 	return len(start.Started)

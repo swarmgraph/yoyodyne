@@ -614,6 +614,10 @@ type HandedBackDocument struct {
 	Body    string        `json:"body,omitempty"`
 	Names   []string      `json:"names,omitempty"`
 	Revises []DocumentRef `json:"revises,omitempty"`
+	// Answers is the work items the revision answered when it was written, kept
+	// so a document that answered a member of a named epic wakes the architect
+	// while it is handed back.
+	Answers []string `json:"answers,omitempty"`
 }
 
 // AsWrite is the handed-back revision as the unpublished document it still is,
@@ -665,7 +669,7 @@ func HandedBackFrom(write PendingWrite, runID, reason string, at time.Time) Hand
 		ID: write.ID, Artifact: strings.TrimSpace(write.Artifact), Turn: write.Turn, Written: write.WrittenAt,
 		RunID: runID, Reason: reason, At: at,
 		Action: write.Action, Body: FitText(write.Body, MaxHandedBackBodyBytes, ""),
-		Names: write.Names, Revises: write.Revises,
+		Names: write.Names, Revises: write.Revises, Answers: slices.Clone(write.Answers),
 	}
 }
 

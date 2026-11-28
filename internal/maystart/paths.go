@@ -23,6 +23,7 @@ const (
 	AfterLogin       Path = "after-login"
 	RecurringPass    Path = "recurring-pass"
 	PromptedPass     Path = "prompted-pass"
+	NeedsDesignPass  Path = "needs-design-pass"
 	UnmetGoalReview  Path = "unmet-goal-review"
 	MessagesForWork  Path = "messages-for-work"
 	TeamBranchUpdate Path = "team-branch-update"
@@ -85,6 +86,7 @@ func Paths() []PathEntry {
 		{Path: AfterLogin, Says: "taking up the checks of a run that stopped because GitHub refused the harness's login", Wired: true, starts: startsRun},
 		{Path: RecurringPass, Says: "a role's recurring pass", Wired: true, starts: startsPass},
 		{Path: PromptedPass, Says: "a pass started by an event, a label or a request", Wired: true, starts: startsPass},
+		{Path: NeedsDesignPass, Says: "the architect's pass over the items labelled needs-design, a new label's and the daily one", Wired: true, starts: startsPass},
 		{Path: UnmetGoalReview, Says: "the review of unmet goals", Wired: true, starts: startsGoalReview},
 		{Path: MessagesForWork, Says: "reading outside messages for work", Wired: true, starts: startsMessageReading},
 		{Path: TeamBranchUpdate, Says: "bringing the target branch up to date with the team's branch", Wired: true, starts: startsTeamBranchUpdate},
