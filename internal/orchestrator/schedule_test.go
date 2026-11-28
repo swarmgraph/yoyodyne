@@ -3711,11 +3711,15 @@ func TestASessionWaitingOutAPromotionPastTheBoundSaysSoAgainWhileItWaits(t *test
 	harness.poll = 5 * time.Millisecond
 	deployment := &deployedOver{}
 	sessions := &recordedSessions{}
+	// Only the lines about the promotion wait count. Once the promotion ends, its
+	// run leaves the record a moment before its start comes back to the session,
+	// and a look in that moment rightly says it stopped waiting on a start with no
+	// run on record (stopUnworked); that line begins the same way and is not one.
 	waitLines := func() []recordedTransition {
 		var lines []recordedTransition
 		for _, transition := range sessions.recorded() {
 			if transition.draining != nil && transition.draining.BoundReached && transition.draining.Promoting > 0 &&
-				strings.HasPrefix(transition.reason, "the watch session is ") {
+				strings.HasPrefix(transition.reason, "the watch session is ") && strings.Contains(transition.reason, "at their promotion") {
 				lines = append(lines, transition)
 			}
 		}

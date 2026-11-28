@@ -1061,6 +1061,10 @@ func (e Entry) CallsReserved() []Reservation {
 // CheckFor begins what the reservation of a check of the whole epic is for.
 const CheckFor = "the check of the whole epic"
 
+// JudgmentFor begins what the reservation of a judgment against a named epic is
+// for: of whether a piece joins it, or of whether a review comment is inside it.
+const JudgmentFor = "the judgment of "
+
 const checksRunPrefix = "checks:"
 
 // ChecksRun is the reservation of the project's declared checks, run on one

@@ -604,7 +604,7 @@ func (j Joiner) judge(ctx context.Context, one owed, items map[string]beads.Work
 	if err != nil {
 		return err
 	}
-	says, err := j.Progress.Call(naming, piece.Judgment, "the judgment of whether "+piece.WorkItemID+" joins",
+	says, err := j.Progress.Call(naming, piece.Judgment, epicprogress.JudgmentFor+"whether "+piece.WorkItemID+" joins",
 		func() (string, epicprogress.Looked, error) { return j.lookUp(piece.Judgment) },
 		func() (string, error) {
 			return j.send(ctx, maystart.JudgmentOfAPiece(naming), piece.Judgment, system, prompt(one, items, came))

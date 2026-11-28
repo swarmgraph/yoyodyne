@@ -1981,15 +1981,18 @@ What an epic has spent is the provider reported cost of every run whose start wa
 written down for that naming of it, each run's developer, reviewer and repairs
 included. A run written down for two epics, such as a document answering both, is
 shared equally between them, so nothing is counted twice, and what an item cost
-before you took it out stays counted. The judgment of a piece that may join and the
-check of the whole epic are added at the provider reported cost recorded under their
-own identifiers. A run that cannot be priced from all of its record, and a judgment or
-check whose cost is not all recorded, is counted beside the figure as unknown, and is
-never counted toward the limit. Each time the project's checks were run for the check
-of the whole epic is counted too; those runs call no provider.
+before you took it out stays counted. Each judgment of what joins the epic, of a
+piece that may join or of a review comment, and each check of the whole epic is added
+at the provider reported cost recorded under its own identifier, and so is each role
+pass an event of the epic woke. A run that cannot be priced from all of its record,
+and a judgment, check or pass whose cost is not all recorded, is counted beside the
+figure as unknown, never as costing nothing, and is never counted toward the limit.
+Each time the project's checks were run for the check of the whole epic is counted
+too; those runs call no provider.
 `yoyo status` shows the figure for each epic that has spent anything or has a limit,
-says when it reaches four fifths of the limit, and gives the command that changes it.
-The cost of role passes is not counted yet.
+with how many runs, judgments of what joins it, other paid calls and role passes it
+is over, says when it reaches four fifths of the limit, and gives the command that
+changes it.
 
 `end` leaves epic mode on, the last epic included, and `off` ends no epic. While
 epic mode is off you can still add to an epic or end it. `start` on an epic you
