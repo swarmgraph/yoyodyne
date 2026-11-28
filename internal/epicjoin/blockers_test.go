@@ -69,6 +69,50 @@ func TestOpenWorkOutsideAnEpicThatCouldBlockAMemberIsAskedAboutOnce(t *testing.T
 	}
 }
 
+// Closed work a member waits on blocks nothing, so no pass asks about it. Opened
+// again, it could block the member once more, and the next pass files the one
+// question about it; a link a person writes to the tracker between passes is
+// found the same way. Each is asked about once, however many passes follow.
+func TestWorkReopenedOrLinkedOutsideAnEpicIsAskedAboutAtTheNextPass(t *testing.T) {
+	t.Parallel()
+	b := newBench(t)
+	b.items = append(b.items,
+		beads.WorkItem{ID: member, Title: "The member", Status: "open", Dependencies: []beads.Dependency{{ID: "yoyodyne-finished", Type: beads.BlocksDependency}}},
+		beads.WorkItem{ID: "yoyodyne-ep.2", Title: "Another member", Status: "open"},
+		beads.WorkItem{ID: "yoyodyne-finished", Title: "Finished", Status: "closed"},
+		beads.WorkItem{ID: "yoyodyne-later", Title: "Linked later", Status: "open"})
+	reports := &fakeReports{}
+	b.owes(b.asking(reports), false)
+	b.must(b.asking(reports).Round(context.Background()))
+	if len(reports.filed) != 0 {
+		t.Fatalf("filed %+v about closed work, want nothing", reports.filed)
+	}
+
+	b.edit("yoyodyne-finished", func(item *beads.WorkItem) { item.Status = "open" })
+	b.owes(b.asking(reports), true)
+	b.must(b.asking(reports).Round(context.Background()))
+	if len(reports.filed) != 1 || reports.filed[0].WorkItemID != "yoyodyne-finished" ||
+		!strings.Contains(reports.filed[0].Message, "`yoyo epic add "+epic+" yoyodyne-finished`") {
+		t.Fatalf("filed %+v, want one question about the reopened item naming the add", reports.filed)
+	}
+
+	b.edit("yoyodyne-ep.2", func(item *beads.WorkItem) {
+		item.Dependencies = append(item.Dependencies, beads.Dependency{ID: "yoyodyne-later", Type: beads.BlocksDependency})
+	})
+	b.owes(b.asking(reports), true)
+	b.must(b.asking(reports).Round(context.Background()))
+	if len(reports.filed) != 2 || reports.filed[1].WorkItemID != "yoyodyne-later" ||
+		!strings.Contains(reports.filed[1].Message, "could block its member yoyodyne-ep.2") {
+		t.Fatalf("filed %+v, want a second question about the item linked by hand", reports.filed)
+	}
+
+	b.owes(b.asking(reports), false)
+	b.must(b.asking(reports).Round(context.Background()))
+	if len(reports.filed) != 2 || len(b.entry().Joined) != 0 {
+		t.Fatalf("filed %d and joined %+v after more passes, want still two and nothing joined", len(reports.filed), b.entry().Joined)
+	}
+}
+
 // A stop after the identifier is kept and before the report is filed leaves the
 // same report to be filed at the next pass, and only it.
 func TestAQuestionAboutAnOutsideBlockerAStopKeptBackIsFiledUnderItsIdentifier(t *testing.T) {
