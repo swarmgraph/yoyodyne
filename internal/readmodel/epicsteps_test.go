@@ -1,0 +1,224 @@
+package readmodel
+
+import (
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/mason-bryant/yoyodyne/internal/amendment"
+	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
+	"github.com/mason-bryant/yoyodyne/internal/epicscope"
+	"github.com/mason-bryant/yoyodyne/internal/epicwake"
+	"github.com/mason-bryant/yoyodyne/internal/followup"
+	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
+)
+
+// events reads where the bench's epic stands, as status does, and the events of
+// it that wake a role.
+func (b *stateBench) events() ([]epicwake.Event, EpicStanding) {
+	b.t.Helper()
+	epics := b.read()
+	record, err := epicscope.Read(b.root, "yoyodyne")
+	b.must(err)
+	view, err := epicprogress.Read(b.root, "yoyodyne", record)
+	b.must(err)
+	var standing EpicStanding
+	if len(epics.Open) == 1 {
+		standing = epics.Open[0].EpicStanding
+	}
+	return EpicWakeEvents(epics, record, view, nil, nil), standing
+}
+
+// stopped is a member whose run stopped with the failure given, which nobody has
+// decided about.
+func (b *stateBench) stopped(id, failure string) {
+	b.status(id, "blocked")
+	completed := hours(2)
+	b.sources.Stoppages = fakeStoppages{runs: []runstate.State{{RunID: "run-stop-" + id, WorkItemID: id, Status: runstate.StatusFailed, Failure: failure,
+		StartedAt: hours(1), CompletedAt: &completed, Branch: "yoyodyne/" + id + "/run", Blocker: "Yoyodyne stopped this item."}}}
+	b.sources.Decisions = recordedDecisions{}
+	b.sources.Remains = &remainsOf{survives: map[string]gitworktree.Survival{"run-stop-" + id: {BranchExists: true}}}
+}
+
+func unknownReservation(id string, report string, earlier int) epicprogress.Reservation {
+	reserved := epicprogress.Reservation{ID: id, For: "the check of the whole epic at commit abc", At: hours(1),
+		Result: &epicprogress.Result{At: hours(2), Says: "nothing shows whether it was sent", Unknown: true, Report: report}}
+	for range earlier {
+		reserved.Unknowns = append(reserved.Unknowns, epicprogress.Result{At: hours(1), Says: "lost", Unknown: true, Report: "report-earlier"})
+	}
+	return reserved
+}
+
+// Each event of the design's list starts from the record that causes it, goes
+// through the reading of where the epic stands that status shows, and is an
+// event of the role that owes the step, for the epic it is in.
+func TestEachEventStartsFromItsRecordThroughWhatStatusShows(t *testing.T) {
+	t.Parallel()
+	lead, manager, architect := domain.RoleProductManager, domain.RoleDevelopmentManager, domain.RoleArchitect
+	for name, test := range map[string]struct {
+		given func(*stateBench)
+		role  domain.AgentRole
+		says  string
+	}{
+		"a question about scope": {func(b *stateBench) {
+			b.landed(stateOne, stateTwo)
+			b.deliver(hours(3))
+			b.entry.Pieces = []epicprogress.Piece{{WorkItemID: statePiece, From: stateOne, Judgment: "review-1", At: hours(1),
+				Outcome: &epicprogress.Outcome{At: hours(1), Answer: epicprogress.AnswerOutside, Why: "it adds a page"}}}
+		}, lead, "is a question about scope"},
+		"a check that could not tell": {func(b *stateBench) {
+			b.landed(stateOne, stateTwo)
+			b.check(epicprogress.FoundCannotTell, hours(2))
+		}, lead, "say what evidence"},
+		"a third failed check": {func(b *stateBench) {
+			b.landed(stateOne, stateTwo)
+			for at := 2; at < 5; at++ {
+				b.check(epicprogress.FoundNotMet, hours(at))
+			}
+		}, lead, "found something missing a third time"},
+		"a member closed without its change": {func(b *stateBench) {
+			b.landed(stateOne, stateTwo)
+			b.check(epicprogress.FoundAllMet, hours(2))
+			b.runs[stateTwo] = nil
+		}, lead, "was closed without its change having landed"},
+		"a pull request closed unmerged by a person": {func(b *stateBench) {
+			b.landed(stateOne)
+			b.handedOver(stateTwo)
+			b.closedUnmerged(stateTwo, hours(2))
+		}, lead, stateTwo},
+		"a member with no description": {func(b *stateBench) {
+			b.set(stateOne, func(item *beads.WorkItem) { item.Description = "" })
+		}, lead, "has no description or acceptance criteria to build from"},
+		"a stopped member": {func(b *stateBench) {
+			b.landed(stateOne)
+			b.stopped(stateTwo, "the checks failed")
+		}, manager, "has a stopped run to decide about"},
+		"a member too large for one change": {func(b *stateBench) {
+			b.landed(stateOne)
+			b.stopped(stateTwo, "the change is too large to show the reviewer whole")
+		}, manager, "has a stopped run to decide about"},
+		"a correction to write": {func(b *stateBench) {
+			b.landed(stateOne, stateTwo)
+			b.check(epicprogress.FoundNotMet, hours(2))
+		}, manager, "write the piece"},
+		"a piece to rewrite after the answer on scope": {func(b *stateBench) {
+			b.landed(stateOne, stateTwo)
+			b.deliver(hours(3))
+			b.entry.Pieces = []epicprogress.Piece{{WorkItemID: statePiece, From: stateOne, Judgment: "review-1", At: hours(1),
+				Outcome: &epicprogress.Outcome{At: hours(2), Answer: epicprogress.AnswerOutside, Why: "it adds a page"},
+				Digest:  epicprogress.TextDigest(b.items[statePiece]), Question: "report-0123456789abcdef0123456789abcdef",
+				Answered: &epicprogress.ScopeAnswer{At: hours(3)}}}
+		}, manager, "rewrite it to fit"},
+		"a paid call whose result cannot be known": {func(b *stateBench) {
+			b.landed(stateOne, stateTwo)
+			b.entry.Reservations = []epicprogress.Reservation{unknownReservation("check-1", "", 0)}
+		}, manager, "the result of check-1 (the check of the whole epic at commit abc) cannot be known: the harness is filing the development manager a report"},
+		"a paid call whose result cannot be known, reported": {func(b *stateBench) {
+			b.entry.Reservations = []epicprogress.Reservation{unknownReservation("check-1", "report-1", 0)}
+		}, manager, "decide about it by handling report report-1"},
+		"a paid call whose result cannot be known a second time": {func(b *stateBench) {
+			b.entry.Reservations = []epicprogress.Reservation{unknownReservation("check-1", "report-2", 1)}
+		}, lead, "decide about it by handling report report-2"},
+		"a follow-up of a member that fell due": {func(b *stateBench) {
+			b.followUps = []followup.FollowUp{{ID: "fu-1", Owner: MoverOf(domain.RoleDevelopmentManager), State: followup.StateOpen, BackToOwnerAt: moment.Add(-1),
+				About: []followup.Subject{{Kind: followup.SubjectWorkItem, ID: stateOne}}}}
+		}, manager, "the follow-up fu-1 about " + stateOne + " fell due"},
+		"a member held for design": {func(b *stateBench) {
+			b.landed(stateOne)
+			b.set(stateTwo, func(item *beads.WorkItem) { item.Labels = []string{domain.NeedsDesignLabel} })
+		}, architect, "waits for its design to be written"},
+		"a change proposed to a design a member names": {func(b *stateBench) {
+			b.set(stateOne, func(item *beads.WorkItem) { item.Description = "Build it as docs/designs/the-design.md says." })
+			b.sources.Amendments = fakeAmendments{records: []amendment.Record{{Proposal: &amendment.Proposal{ID: "amendment-1", Artifact: "the-design", Owner: domain.RoleArchitect, Change: "say more"}}}}
+		}, architect, "needs the-design, and the change amendment-1 proposed to it is not decided"},
+		"a document that answers a member and was handed back": {func(b *stateBench) {
+			saved := b.sources.Conversations.(loggedConversations)
+			saved.recorded = append(saved.recorded, runstate.Conversation{ConversationID: "chat-arch", Agent: "architect", Role: domain.RoleArchitect,
+				HandedBack: []runstate.HandedBackDocument{{ID: "document-9.1", Artifact: "the-design", RunID: "run-doc", Reason: "a finding", At: hours(1), Answers: []string{stateOne}}}})
+			b.sources.Conversations = saved
+		}, architect, "the document the-design (document-9.1), which answers Title " + stateOne + " (" + stateOne + "), was handed back by run run-doc"},
+		"a question between roles naming a member": {func(b *stateBench) {
+			b.ask("Is "+stateOne+" enough?", hours(1))
+		}, architect, "has a question between roles that is not settled"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			b := newStateBench(t)
+			test.given(b)
+			events, standing := b.events()
+			at := slices.IndexFunc(events, func(event epicwake.Event) bool {
+				return event.Role == test.role && strings.Contains(event.Says, test.says)
+			})
+			if at < 0 {
+				t.Fatalf("no event of the %s says %q; events = %+v\nstatus says\n%s", test.role, test.says, events, standing.render())
+			}
+			if !slices.Equal(events[at].Namings, []epicprogress.Naming{b.entry.Naming}) {
+				t.Errorf("the event is for %+v, want the epic", events[at].Namings)
+			}
+			// What wakes a role is what status shows, as that role's step.
+			if !strings.Contains(standing.render(), test.says) {
+				t.Errorf("status does not name the step:\n%s", standing.render())
+			}
+			again, _ := b.events()
+			if !slices.ContainsFunc(again, func(event epicwake.Event) bool { return event.Key == events[at].Key }) {
+				t.Errorf("the same record gives the event another key")
+			}
+		})
+	}
+}
+
+// The records that wake nobody: a member with any description, a follow-up not
+// due, done, owned by another role or about nothing in the epic, a proposal to a
+// document no member needs, a decided one, and a handed-back document that
+// answers no member.
+func TestRecordsNoMemberNeedsWakeNobody(t *testing.T) {
+	t.Parallel()
+	b := newStateBench(t)
+	b.set(stateOne, func(item *beads.WorkItem) { item.Description, item.AcceptanceCriteria = "", "it says the mode" })
+	b.set(stateTwo, func(item *beads.WorkItem) { item.Description = "Build it as docs/designs/the-design-two.md says." })
+	b.followUps = []followup.FollowUp{
+		{ID: "fu-later", Owner: MoverOf(domain.RoleDevelopmentManager), State: followup.StateOpen, BackToOwnerAt: moment.Add(100 * 365 * 24 * time.Hour),
+			About: []followup.Subject{{Kind: followup.SubjectWorkItem, ID: stateOne}}},
+		{ID: "fu-done", Owner: MoverOf(domain.RoleDevelopmentManager), State: followup.StatePassed, BackToOwnerAt: moment.Add(-1),
+			About: []followup.Subject{{Kind: followup.SubjectWorkItem, ID: stateOne}}},
+		{ID: "fu-reviewer", Owner: MoverOf(domain.RoleReviewer), State: followup.StateOpen, BackToOwnerAt: moment.Add(-1),
+			About: []followup.Subject{{Kind: followup.SubjectWorkItem, ID: stateOne}}},
+		{ID: "fu-outside", Owner: MoverOf(domain.RoleDevelopmentManager), State: followup.StateOpen, BackToOwnerAt: moment.Add(-1),
+			About: []followup.Subject{{Kind: followup.SubjectWorkItem, ID: stateOther}}},
+	}
+	decided := &amendment.Proposal{ID: "amendment-2", Artifact: "the-design-two", Owner: domain.RoleArchitect, Change: "say more"}
+	b.sources.Amendments = fakeAmendments{records: []amendment.Record{
+		{Proposal: &amendment.Proposal{ID: "amendment-1", Artifact: "the-design", Owner: domain.RoleArchitect, Change: "say more"}},
+		{Proposal: decided},
+		{Decision: &amendment.Decision{ProposalID: decided.ID}},
+	}}
+	saved := b.sources.Conversations.(loggedConversations)
+	saved.recorded = append(saved.recorded, runstate.Conversation{ConversationID: "chat-arch", Agent: "architect", Role: domain.RoleArchitect,
+		HandedBack: []runstate.HandedBackDocument{{ID: "document-9.1", Artifact: "the-design", At: hours(1), Answers: []string{stateOther}}}})
+	b.sources.Conversations = saved
+	b.ready = []string{stateOne, stateTwo}
+	if events, standing := b.events(); len(events) != 0 {
+		t.Fatalf("events = %+v; status says\n%s", events, standing.render())
+	}
+}
+
+// The file a member names is matched whole: a longer name that ends with it is
+// not it.
+func TestAMemberNamesADocumentByItsWholeFileName(t *testing.T) {
+	t.Parallel()
+	for text, want := range map[string]bool{
+		"see docs/designs/the-design.md":       true,
+		"the-design.md, as written":            true,
+		"see docs/designs/not-the-design.md":   false,
+		"see docs/designs/the-design.md.draft": false,
+		"nothing named":                        false,
+	} {
+		if got := namesFile(text, "the-design.md"); got != want {
+			t.Errorf("namesFile(%q) = %v, want %v", text, got, want)
+		}
+	}
+}

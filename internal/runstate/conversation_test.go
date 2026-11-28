@@ -1585,6 +1585,11 @@ func TestAHandedBackRevisionKeepsWhatItNamesAndAnOldRecordStillLoads(t *testing.
 		!reflect.DeepEqual(back.Names, []string{"example-5", "example-7"}) || len(back.Revises) != 1 || back.Revises[0].ID != "design-x" {
 		t.Fatalf("handed back = %+v, want the text, both named items and the revised document", back)
 	}
+	// The items it answered are kept, so one that answered a member of a named
+	// epic wakes the architect while it is handed back.
+	if !reflect.DeepEqual(back.Answers, []string{"example-5"}) {
+		t.Fatalf("handed back answers %v, want what the revision answered", back.Answers)
+	}
 	if got := back.AsWrite().WithRelations(); !reflect.DeepEqual(got.Names, back.Names) || got.ID != "document-4.1" {
 		t.Fatalf("AsWrite() = %+v, want the revision as an unpublished document", got)
 	}

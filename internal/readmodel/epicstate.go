@@ -274,6 +274,9 @@ type epicStandings struct {
 	// needsProblem is why a question may be missing from needs, so that an epic is
 	// not shown as delivered.
 	needsProblem string
+	// steps is what the steps read from records of their own are worked out
+	// from (epicsteps.go).
+	steps stepRecords
 }
 
 func newEpicStandings(ctx context.Context, facts epicFacts, sources Sources, standing Standing, needs []Attention, needsProblem, problem string, progressErr error) *epicStandings {
@@ -284,6 +287,10 @@ func newEpicStandings(ctx context.Context, facts epicFacts, sources Sources, sta
 	s.runs, _ = sources.Runs.(itemRuns)
 	s.budgets, _ = sources.Epics.(EpicBudgets)
 	s.costs, _ = sources.Epics.(EpicCosts)
+	s.steps = readStepRecords(sources)
+	if s.steps.problem != "" {
+		s.problem = joinProblems(s.problem, s.steps.problem)
+	}
 	for _, err := range []error{progressErr, s.readExchanges(sources), s.readDirectives(sources)} {
 		if err != nil {
 			s.problem = joinProblems(s.problem, singleLine(err.Error(), maxEpicReasonBytes))
@@ -472,6 +479,7 @@ func (s *epicStandings) stateOf(epic epicscope.Epic, cost *epiccost.Standing, co
 		standing.Waits = append(standing.Waits, waits...)
 	}
 	standing.Waits = append(standing.Waits, s.blockersAsked(epic, entry)...)
+	standing.Waits = append(standing.Waits, s.recordedSteps(epic, entry)...)
 	delivered := EpicIntegrated
 	if handed {
 		delivered = EpicHandedOver

@@ -252,7 +252,7 @@ func (j Joiner) Round(ctx context.Context) error {
 		return err
 	}
 	defer release()
-	noted := errors.Join(j.note(ctx), j.evidence(), j.askBlockers(ctx))
+	noted := errors.Join(j.note(ctx), j.evidence(), j.unknownCalls(), j.askBlockers(ctx))
 	found, items, err := j.owed(ctx)
 	if err != nil {
 		return errors.Join(noted, err)

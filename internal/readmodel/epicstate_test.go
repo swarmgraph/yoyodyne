@@ -19,6 +19,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/exchange"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/followup"
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
@@ -48,12 +49,17 @@ type stateBench struct {
 	entry    epicprogress.Entry
 	budget   string
 	sources  Sources
+	// followUps is the follow-ups the epics' records answer with.
+	followUps []followup.FollowUp
 }
 
 type budgetedRecords struct {
 	EpicRecords
-	why string
+	why       string
+	followUps []followup.FollowUp
 }
+
+func (b budgetedRecords) FollowUps() ([]followup.FollowUp, error) { return b.followUps, nil }
 
 func (b budgetedRecords) RefusesStart(epicprogress.Naming) (string, error) { return b.why, nil }
 
@@ -66,7 +72,7 @@ func newStateBench(t *testing.T) *stateBench {
 	b.must(err)
 	b.entry = epicprogress.Entry{Naming: epicprogress.Of(started.Epic), BegunAt: afterKept}
 	for _, id := range []string{stateEpic, stateOne, stateTwo, statePiece, stateOther} {
-		b.items[id] = beads.WorkItem{ID: id, Title: "Title " + id, Status: "open"}
+		b.items[id] = beads.WorkItem{ID: id, Title: "Title " + id, Description: "Text of " + id, Status: "open"}
 	}
 	return b
 }
@@ -211,7 +217,7 @@ func (b *stateBench) read() *Epics {
 	}
 	b.sources.Tracker = tracker
 	b.sources.Runs = runsOfItems{fakeRuns{incomplete: b.inFlight, recorded: slices.Concat(b.inFlight)}, b.runs}
-	b.sources.Epics = budgetedRecords{NewEpicRecords(b.root, "yoyodyne"), b.budget}
+	b.sources.Epics = budgetedRecords{NewEpicRecords(b.root, "yoyodyne"), b.budget, b.followUps}
 	return ReadStanding(context.Background(), b.sources).Epics
 }
 

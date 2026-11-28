@@ -729,13 +729,33 @@ type Reservation struct {
 	// result, such as a run's. Where it is set nothing more is kept here.
 	HeldBy string  `json:"held_by,omitempty"`
 	Result *Result `json:"result,omitempty"`
+	// Unknowns is each earlier result that could not be known, whose report was
+	// handled, so the call was made once more under this reservation renewed;
+	// Renewed is that it has not been sent since (Store.UnknownHandled).
+	Unknowns []Result `json:"unknowns,omitempty"`
+	Renewed  bool     `json:"renewed,omitempty"`
 }
 
 // Result is what became of a reservation. Unknown is that it cannot be known.
+// Report is the report the harness files about a result that cannot be known,
+// written beside it before it is filed: to the development manager the first
+// time and to the Lead Product Manager after that (docs/designs/
+// epic-mode-second-part.md, "Where each step is recorded", step 3).
 type Result struct {
 	At      time.Time `json:"at"`
 	Says    string    `json:"says"`
 	Unknown bool      `json:"unknown,omitempty"`
+	Report  string    `json:"report,omitempty"`
+}
+
+// UnknownReportFor is the role the report about a reservation's unknown result
+// is for: the development manager the first time, the Lead Product Manager
+// after.
+func (r Reservation) UnknownReportFor() domain.AgentRole {
+	if len(r.Unknowns) == 0 {
+		return domain.RoleDevelopmentManager
+	}
+	return domain.RoleProductManager
 }
 
 func (e Entry) empty() bool {
@@ -839,6 +859,12 @@ func (e Entry) validate() error {
 		part("reservation", r.ID, r.For != "" && !r.At.IsZero())
 		if r.Result != nil && (r.HeldBy != "" || r.Result.At.IsZero()) {
 			problems = append(problems, fmt.Errorf("the result of reservation %q needs when, and is not kept where another record holds it", r.ID))
+		}
+		if r.Result != nil && r.Result.Report != "" && !r.Result.Unknown {
+			problems = append(problems, fmt.Errorf("the result of reservation %q names a report, and only a result that cannot be known has one", r.ID))
+		}
+		if r.Renewed && r.Result != nil || slices.ContainsFunc(r.Unknowns, func(earlier Result) bool { return !earlier.Unknown || earlier.Report == "" }) {
+			problems = append(problems, fmt.Errorf("reservation %q is made once more only after an unknown result whose report was handled", r.ID))
 		}
 	}
 	return errors.Join(problems...)

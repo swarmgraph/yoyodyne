@@ -729,6 +729,15 @@ func (s *Store) call(naming Naming, id, purpose string, reserve func(Naming, Res
 	} else if kept != nil {
 		return kept.Says, nil
 	}
+	if !made && reserved.Renewed {
+		// Renewed after the report about its unknown result was handled, and not
+		// sent since: it is sent once more, and is looked up as any reservation
+		// once the write saying it is being sent is made.
+		if err := s.sendingAgain(naming, id); err != nil {
+			return "", err
+		}
+		made = true
+	}
 	if !made {
 		says, looked, err := lookUp()
 		if err != nil {
@@ -1022,6 +1031,57 @@ func (s *Store) settle(naming Naming, id string, result Result) error {
 			return fmt.Errorf("nothing was reserved as %s", id)
 		}
 		entry.Reservations[at].Result = &result
+		return nil
+	})
+}
+
+// UnknownReported writes the identifier of the report the harness files about a
+// reservation's unknown result beside that result, before the report is filed.
+// One already written is left as it is.
+func (s *Store) UnknownReported(naming Naming, id, reportID string) error {
+	if strings.TrimSpace(reportID) == "" {
+		return errors.New("a report about an unknown result needs its identifier")
+	}
+	return s.change(naming, func(entry *Entry) error {
+		at := slices.IndexFunc(entry.Reservations, func(r Reservation) bool { return r.ID == id })
+		if at < 0 || entry.Reservations[at].Result == nil || !entry.Reservations[at].Result.Unknown {
+			return fmt.Errorf("%s has no result that cannot be known", id)
+		}
+		if entry.Reservations[at].Result.Report != "" {
+			return errUnchanged
+		}
+		entry.Reservations[at].Result.Report = reportID
+		return nil
+	})
+}
+
+// UnknownHandled renews a reservation whose unknown result's report has been
+// handled, so the next Call under it sends once more. The unknown result is kept
+// among the earlier ones. A reservation whose result is not that is left as it
+// is.
+func (s *Store) UnknownHandled(naming Naming, id, reportID string) error {
+	return s.change(naming, func(entry *Entry) error {
+		at := slices.IndexFunc(entry.Reservations, func(r Reservation) bool { return r.ID == id })
+		if at < 0 {
+			return fmt.Errorf("nothing was reserved as %s", id)
+		}
+		reserved := &entry.Reservations[at]
+		if reserved.Result == nil || !reserved.Result.Unknown || reserved.Result.Report != reportID {
+			return errUnchanged
+		}
+		reserved.Unknowns = append(reserved.Unknowns, *reserved.Result)
+		reserved.Result, reserved.Renewed, reserved.At = nil, true, s.now().UTC()
+		return nil
+	})
+}
+
+func (s *Store) sendingAgain(naming Naming, id string) error {
+	return s.change(naming, func(entry *Entry) error {
+		at := slices.IndexFunc(entry.Reservations, func(r Reservation) bool { return r.ID == id })
+		if at < 0 || !entry.Reservations[at].Renewed {
+			return errUnchanged
+		}
+		entry.Reservations[at].Renewed = false
 		return nil
 	})
 }
