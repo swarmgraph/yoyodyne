@@ -2,14 +2,17 @@ package readmodel
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
+	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/spend"
 )
 
 // costed is a stateBench read through the records the harness wires, with a run
@@ -66,6 +69,42 @@ func TestStatusShowsWhatANamedEpicCost(t *testing.T) {
 	wantSaid(t, standing.render(), "Cost: $3.00 in provider reported cost, over 3 runs; no budget is set",
 		"Not in that figure, and not counted toward a limit: 1 run whose cost is unknown",
 		"To set the limit: yoyo epic budget "+stateEpic+" <dollars>")
+}
+
+// judgedProvider is a judgment the provider priced at what it says.
+type judgedProvider float64
+
+func (p judgedProvider) Run(context.Context, backend.RunRequest) (backend.RunResult, error) {
+	return backend.RunResult{Backend: domain.BackendClaudeCode, SessionID: "session-judgment", CostUSD: float64(p), CostReported: true}, nil
+}
+
+// Status counts the judgments of what joins an epic in its cost: one priced from
+// the line the cost log keeps under its identifier is in the figure, and one with
+// no priced line is said as of unknown cost, never as nothing.
+func TestStatusShowsAnEpicsJoiningJudgmentsInItsCost(t *testing.T) {
+	t.Parallel()
+	b := costed(t, 2)
+	log, err := runstate.NewSpendStore(b.root, "yoyodyne")
+	b.must(err)
+	for index, provider := range []spend.Provider{judgedProvider(0.5), nil} {
+		id, err := runstate.NewBranchReviewID()
+		b.must(err)
+		b.entry.Reservations = append(b.entry.Reservations, epicprogress.Reservation{ID: id, For: fmt.Sprintf("%swhether piece-%d joins", epicprogress.JudgmentFor, index), At: hours(2),
+			Result: &epicprogress.Result{At: hours(2), Says: `{"answer":"inside"}`}})
+		if provider == nil {
+			continue
+		}
+		_, err = spend.Metered{Provider: provider, Log: log, Attribution: spend.Attribution{ProductID: "yoyodyne", Agent: "reviewer", Phase: runstate.SpendPhaseReview,
+			AccountAlias: "default", ConfigRevision: "cfg-0123456789ab", Backend: domain.BackendClaudeCode, BranchReviewID: id}}.
+			Run(context.Background(), backend.RunRequest{RunID: id, Role: domain.RoleReviewer, Model: "a-model"})
+		b.must(err)
+	}
+	standing := b.readCosted()
+	if standing.Cost == nil || standing.Cost.Judgments != 2 || standing.Cost.UnpricedJudgments != 1 {
+		t.Fatalf("the cost is %+v (%s)", standing.Cost, standing.CostProblem)
+	}
+	wantSaid(t, standing.render(), "Cost: $2.50 in provider reported cost, over 1 run and 2 judgments of what joins it; no budget is set",
+		"Not in that figure, and not counted toward a limit: 1 judgment of what joins it whose cost is unknown in whole or in part")
 }
 
 func TestStatusSaysWhenAnEpicIsAtFourFifthsOfItsLimit(t *testing.T) {

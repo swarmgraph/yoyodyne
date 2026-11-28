@@ -77,6 +77,12 @@ type Spend struct {
 	// not be priced in whole. One priced in part adds that part to KnownUSD.
 	Calls         int `json:"calls,omitempty"`
 	UnpricedCalls int `json:"unpriced_calls,omitempty"`
+	// Judgments is how many of those calls were judgments of what joins the epic,
+	// of a piece or of a review comment (epicprogress.JudgmentFor), and
+	// UnpricedJudgments how many of them could not be priced in whole. Both are
+	// already in Calls and UnpricedCalls.
+	Judgments         int `json:"judgments,omitempty"`
+	UnpricedJudgments int `json:"unpriced_judgments,omitempty"`
 	// CheckRuns is how many runs of the project's declared checks were made for
 	// its checks of the whole epic. They call no provider.
 	CheckRuns int `json:"check_runs,omitempty"`
@@ -114,14 +120,20 @@ func Of(view epicprogress.View, epic epicscope.Epic, prices Prices) Spend {
 	}
 	calls, priced := prices.(CallPrices)
 	for _, call := range entry.CallsReserved() {
+		judgment := strings.HasPrefix(call.For, epicprogress.JudgmentFor)
 		spend.Calls++
-		if !priced {
-			spend.UnpricedCalls++
-			continue
+		if judgment {
+			spend.Judgments++
 		}
-		usd, known, err := calls.PriceCall(call.ID)
+		usd, known, err := 0.0, false, error(nil)
+		if priced {
+			usd, known, err = calls.PriceCall(call.ID)
+		}
 		if err != nil || !known {
 			spend.UnpricedCalls++
+			if judgment {
+				spend.UnpricedJudgments++
+			}
 		}
 		if err == nil {
 			spend.KnownUSD += usd
@@ -189,10 +201,17 @@ func (s Standing) Why() string {
 // Says is the cost of an epic in one line: the figure, the limit and where it
 // stands, what is not in the figure, and the command that sets the limit.
 func (s Standing) Says(epic string) string {
-	said := fmt.Sprintf("Cost: %s in provider reported cost, over %s", Dollars(s.KnownUSD), count(s.Runs, "run"))
-	if s.Passes > 0 {
-		said += " and " + passes(s.Passes) + " it woke"
+	over := []string{count(s.Runs, "run")}
+	if s.Judgments > 0 {
+		over = append(over, judgments(s.Judgments)+" of what joins it")
 	}
+	if others := s.Calls - s.Judgments; others > 0 {
+		over = append(over, count(others, "other paid call"))
+	}
+	if s.Passes > 0 {
+		over = append(over, passes(s.Passes)+" it woke")
+	}
+	said := fmt.Sprintf("Cost: %s in provider reported cost, over %s", Dollars(s.KnownUSD), list(over))
 	switch {
 	case s.Budget == nil:
 		said += "; no budget is set"
@@ -209,8 +228,11 @@ func (s Standing) Says(epic string) string {
 	if s.UnknownRuns > 0 {
 		unknown = append(unknown, count(s.UnknownRuns, "run")+" whose cost is unknown in whole or in part")
 	}
-	if s.UnpricedCalls > 0 {
-		unknown = append(unknown, count(s.UnpricedCalls, "other paid call")+" whose cost is unknown in whole or in part")
+	if s.UnpricedJudgments > 0 {
+		unknown = append(unknown, judgments(s.UnpricedJudgments)+" of what joins it whose cost is unknown in whole or in part")
+	}
+	if others := s.UnpricedCalls - s.UnpricedJudgments; others > 0 {
+		unknown = append(unknown, count(others, "other paid call")+" whose cost is unknown in whole or in part")
 	}
 	if s.UnpricedPasses > 0 {
 		unknown = append(unknown, passes(s.UnpricedPasses)+" whose cost is unknown in whole or in part")
@@ -243,6 +265,21 @@ func count(n int, thing string) string {
 		return "1 " + thing
 	}
 	return fmt.Sprintf("%d %ss", n, thing)
+}
+
+// list joins things as a sentence does: "a", "a and b", "a, b and c".
+func list(things []string) string {
+	if len(things) == 1 {
+		return things[0]
+	}
+	return strings.Join(things[:len(things)-1], ", ") + " and " + things[len(things)-1]
+}
+
+func judgments(n int) string {
+	if n == 1 {
+		return "1 judgment"
+	}
+	return fmt.Sprintf("%d judgments", n)
 }
 
 func passes(n int) string {

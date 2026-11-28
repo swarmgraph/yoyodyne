@@ -113,7 +113,7 @@ func (j Joiner) JudgeComment(ctx context.Context, comment Comment) (Verdict, err
 			}
 		}
 		says, err := progress.CallWhileOpen(naming, kept.Judgment,
-			fmt.Sprintf("the judgment of review comment %s on pull request #%d of %s", comment.ID, comment.PullRequest, comment.Member),
+			fmt.Sprintf("%sreview comment %s on pull request #%d of %s", epicprogress.JudgmentFor, comment.ID, comment.PullRequest, comment.Member),
 			func() (string, epicprogress.Looked, error) { return j.lookUp(kept.Judgment) },
 			func() (string, error) {
 				return j.send(ctx, maystart.JudgmentOfAComment(naming), kept.Judgment, commentSystem, commentPrompt(epic.WorkItemID, epic.Description, removedOf(epic, items), member, comment))

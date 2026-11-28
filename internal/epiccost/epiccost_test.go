@@ -1,10 +1,12 @@
 package epiccost_test
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/epiccost"
 	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
@@ -12,6 +14,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/epicwake"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/spend"
 )
 
 const (
@@ -317,6 +320,74 @@ func TestJudgmentsAndChecksOfTheWholeEpicAreInItsCost(t *testing.T) {
 	// Prices that cannot price a call leave every call unpriced.
 	if plain := epiccost.Of(view, epic, b.runs); plain.UnpricedCalls != 3 || !near(plain.KnownUSD, 1) {
 		t.Fatalf("without call prices the cost is %+v", plain)
+	}
+}
+
+// judgingProvider answers a judgment, at the cost given where the provider
+// reports one.
+type judgingProvider struct {
+	usd      float64
+	reported bool
+}
+
+func (p judgingProvider) Run(_ context.Context, request backend.RunRequest) (backend.RunResult, error) {
+	return backend.RunResult{Backend: domain.BackendClaudeCode, SessionID: "session-" + request.RunID, FinalText: `{"answer":"inside"}`,
+		CostUSD: p.usd, CostReported: p.reported}, nil
+}
+
+// A joining judgment's cost is written to the cost log under its own identifier,
+// as the harness writes it (internal/cli, epicJoins.judge), and read back into
+// the epic's cost: a judgment the provider priced is in the figure and counts
+// toward the limit, and one it did not price, or that wrote no line at all, is
+// said beside the figure as unknown and never as nothing.
+func TestJoiningJudgmentsAreInTheEpicsCostAsTheCostLogRecordsThem(t *testing.T) {
+	t.Parallel()
+	b := newBench(t)
+	b.ran(member, 1)
+	log, err := runstate.NewSpendStore(b.root, product)
+	if err != nil {
+		t.Fatal(err)
+	}
+	naming := epicprogress.Naming{WorkItemID: epicID, NamedAt: at}
+	for _, provider := range []*judgingProvider{{usd: 0.4, reported: true}, {reported: false}, nil} {
+		id, err := runstate.NewBranchReviewID()
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = b.progress.Call(naming, id, epicprogress.JudgmentFor+"whether "+piece+" joins", nil, func() (string, error) {
+			if provider == nil {
+				return `{"answer":"inside"}`, nil // the session ended before any cost was written
+			}
+			metered := spend.Metered{Provider: *provider, Log: log, Attribution: spend.Attribution{
+				ProductID: product, Agent: "reviewer", Phase: runstate.SpendPhaseReview, AccountAlias: "default",
+				ConfigRevision: "cfg-0123456789ab", Backend: domain.BackendClaudeCode, BranchReviewID: id,
+			}}
+			result, err := metered.Run(context.Background(), backend.RunRequest{RunID: id, Role: domain.RoleReviewer, Model: "a-model"})
+			return result.FinalText, err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	b.setBudget(epicID, 1.3)
+	standing := b.read(epicID)
+	if !near(standing.KnownUSD, 1.4) || standing.Judgments != 3 || standing.UnpricedJudgments != 2 || standing.Calls != 3 || standing.UnpricedCalls != 2 {
+		t.Fatalf("the cost is %+v, want $1.40 known over 1 run and 3 judgments, 2 of them unpriced", standing.Spend)
+	}
+	if !standing.Refuses() {
+		t.Fatalf("the priced judgment is not counted toward the limit: %+v", standing)
+	}
+	says := standing.Says(epicID)
+	for _, want := range []string{
+		"Cost: $1.40 in provider reported cost, over 1 run and 3 judgments of what joins it",
+		"Not in that figure, and not counted toward a limit: 2 judgments of what joins it whose cost is unknown in whole or in part",
+	} {
+		if !strings.Contains(says, want) {
+			t.Errorf("%q does not say %q", says, want)
+		}
+	}
+	if strings.Contains(says, "other paid call") {
+		t.Errorf("%q counts a judgment as another paid call", says)
 	}
 }
 
