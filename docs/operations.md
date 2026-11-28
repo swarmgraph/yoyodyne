@@ -1876,7 +1876,9 @@ announced: [the release is said once, by whom](reporting.md#a-finding-that-needs
 ## Working only on the epics you name
 
 Epic mode is for when you want the factory to work on one or more epics and
-nothing else. Naming an epic is your act alone:
+nothing else. [Working on one epic](epic-mode.md) is the short guide from naming
+one to its delivery; this section and the ones after it are the full rules.
+Naming an epic is your act alone:
 
 ```bash
 ./bin/yoyo epic start yoyodyne-ab1 --words "finish this first"   # names it and turns epic mode on

@@ -457,6 +457,8 @@ is dropped.
   provider limits, recovery, and `yoyo dashboard`.
 - [The configuration guide](docs/configuration.md) — the full reference.
 - [Running on several Claude accounts](docs/multi-account-quickstart.md).
+- [Working on one epic](docs/epic-mode.md) — naming an epic so the factory
+  works on it alone, and following it to delivery.
 - [Provider plugins](docs/provider-plugins.md) — declaring a provider variant.
 - [The v1 harness design](docs/designs/v1-harness-design.md) — the architecture.
 - [Reporting into Slack](docs/slack/setup.md) and [release
