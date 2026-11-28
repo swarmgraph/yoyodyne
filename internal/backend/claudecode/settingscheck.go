@@ -41,13 +41,13 @@ import (
 // --no-session-persistence keeps it from writing a session. Against 2.1.286 it
 // takes under a second.
 //
-// Whether a write outside the worktree is refused is established from the
-// CLI's own account of its sandbox rather than by attempting one: only the
-// model can ask the CLI to run a shell command, and a model call before every
-// run is a cost and a dependence on what the model chooses to do. The sandbox
-// answer is the CLI's runtime state — supported, enabled, with no dependency
-// errors and no fallback to running unsandboxed — not a reading back of the
-// settings it was handed.
+// The CLI's own account of its sandbox — supported, enabled, with no
+// dependency errors and no fallback to running unsandboxed — is not taken as
+// proof that it works: a CLI says its sandbox is enabled where the sandbox then
+// fails to start. So once the questions are answered, the check also has the
+// CLI's Bash tool try a write beside the checkout, against a stand-in for the
+// model the harness serves itself, and passes only where the sandbox refused it
+// (sandboxprobe.go). That makes no provider call either.
 //
 // The flags were read from 2.1.286's help, recorded in testdata/cli-help. On
 // any other version the check also asks the installed CLI for its help and
@@ -336,6 +336,11 @@ func (b Backend) checkLaunchSettingsOnce(ctx context.Context, directory string) 
 	check.NotInForce = append(check.NotInForce, judgeSettings(answers[settingsQuestion], passed)...)
 	check.NotInForce = append(check.NotInForce, judgeGuard(answers[hooksQuestion])...)
 	check.NotInForce = append(check.NotInForce, judgeSandbox(answers[sandboxQuestion])...)
+	probed, err := b.probeSandbox(ctx, environment, directory, settings)
+	if err != nil {
+		return backend.LaunchSettingsCheck{}, err
+	}
+	check.NotInForce = append(check.NotInForce, probed...)
 	return check, nil
 }
 
