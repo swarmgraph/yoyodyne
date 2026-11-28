@@ -11,8 +11,8 @@ import (
 // approvedWithModel is the fixture's run with the model its review was made
 // on, as every run's approval records.
 func approvedWithModel(f *queueFixture) *queueFixture {
-	f.runs.state.ReviewModel = "opus"
-	f.runs.state.ReviewSummary = "The change adds feature.txt as asked."
+	f.runs.(*admittedRun).state.ReviewModel = "opus"
+	f.runs.(*admittedRun).state.ReviewSummary = "The change adds feature.txt as asked."
 	return f
 }
 
@@ -91,7 +91,7 @@ func TestAnIdenticalCandidateIsReviewedWhereTheRunsRecordDoesNotTieItsApprovalTo
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			f := approvedWithModel(newQueueFixtureOn(t, false))
-			change(&f.runs.state)
+			change(&f.runs.(*admittedRun).state)
 			verification, err := f.work()
 			if err != nil {
 				t.Fatalf("Work() error = %v", err)
