@@ -675,12 +675,26 @@ answers had come back, and the last thing the CLI wrote. It refuses on any of:
 - **a flag gone**: when the installed version differs from the recorded
   2.1.286, any flag the adapter passes that the installed CLI's own `--help` no
   longer names;
-- **no answer**: a CLI that answered none of the questions.
+- **no answer**: a CLI that answered none of the questions;
+- **the sandbox not shown working**: the probe below did not see a write
+  outside the checkout refused by the sandbox.
 
-That a write outside the worktree would be refused is established from the
-CLI's own account of its running sandbox, not by attempting a write: only the
-model can ask the CLI to run a command, and a model call before every run is a
-cost and depends on what the model chooses to do. The settings keys cannot be
+The CLI's own account of its sandbox is not taken as proof that it works: a
+CLI whose sandbox could not start still answers that it is enabled. So once the
+questions are answered, the check launches the CLI a second time, again exactly
+as a developer is launched, pointed at a stand-in for the model that the
+harness serves itself on a local port, with every variable that names a
+provider or a credential left out of its environment. The stand-in asks the
+CLI's Bash tool to run one command, which tries to create a file beside the
+checkout, in the folder the checkout sits in, and then ends the turn. The check
+passes only where that command ran and was refused the way the sandbox refuses
+a write ("Operation not permitted" on macOS, "Read-only file system" on Linux).
+A write that went through (the command removes the file again, and the check
+looks for it too), a command the CLI did not run, a CLI that never asked the
+stand-in for a turn, and a write refused for another reason, such as the
+folder's own permissions, all fail the check. No provider is called and nothing
+is spent; the probe takes under a second and is held to the same time limit as
+the questions. The settings keys cannot be
 confirmed against the help, which names none, and the CLI keeps a key it does
 not recognize without complaint; what the check holds them to is their effect,
 read back, rather than their spelling.
