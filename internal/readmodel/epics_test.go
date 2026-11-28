@@ -51,7 +51,9 @@ func epicFixture(t *testing.T) (string, Sources) {
 			t.Fatal(err)
 		}
 	}
-	item := func(id, title string) beads.WorkItem { return beads.WorkItem{ID: id, Title: title} }
+	item := func(id, title string) beads.WorkItem {
+		return beads.WorkItem{ID: id, Title: title, Description: "Text of " + id}
+	}
 	waits := item("yoyodyne-ep.4", "Say the mode")
 	waits.Status = "open"
 	waits.Dependencies = []beads.Dependency{

@@ -135,7 +135,9 @@ func (t Trigger) needsDesignWake(ctx context.Context, outage runstate.ProviderOu
 	// A provider answering nobody leaves the wake untaken, as it leaves a program
 	// manager's: a wake made into the outage asks nothing, and the backstop's
 	// claim is what records the wait.
-	start := maystart.Pass(maystart.PromptedPass, domain.RoleArchitect)
+	// Asked as a path of its own, which epic mode refuses whole: a member of an
+	// open epic held for design wakes her as an event of that epic (epicwakes.go).
+	start := maystart.Pass(maystart.NeedsDesignPass, domain.RoleArchitect)
 	trigger := runstate.PassTriggerSchedule
 	if len(fresh) > 0 && !away {
 		last, fired, err := t.Claims.Find(NeedsDesignWakeTask)
