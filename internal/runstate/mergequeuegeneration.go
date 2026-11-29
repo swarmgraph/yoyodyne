@@ -1500,6 +1500,30 @@ func (e *MergeQueueCIEvidence) FailedOnForge() []string {
 	return failed
 }
 
+// ChecksStarted is when the forge began running the first required check on
+// the candidate, zero where none had begun at the reading, and the checks it
+// had not begun to run: not created yet, or waiting for a machine to run them.
+// A check that ended has begun, whether or not its start was read.
+func (e *MergeQueueCIEvidence) ChecksStarted() (time.Time, []string) {
+	if e == nil {
+		return time.Time{}, nil
+	}
+	var first time.Time
+	var unstarted []string
+	for _, check := range e.Checks {
+		if !check.StartedAt.IsZero() && check.Commit == e.Commit {
+			if first.IsZero() || check.StartedAt.Before(first) {
+				first = check.StartedAt
+			}
+			continue
+		}
+		if check.Result == "not started" || check.Result == "pending" {
+			unstarted = append(unstarted, check.Name)
+		}
+	}
+	return first, unstarted
+}
+
 // FailureOf is what GitHub's log said about a required check that failed on
 // the candidate, and nil where it was not read.
 func (e *MergeQueueCIEvidence) FailureOf(name string) *MergeQueueFailedCheck {

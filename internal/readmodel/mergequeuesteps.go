@@ -334,6 +334,12 @@ func setStep(read *QueueEntryStanding, entry runstate.MergeQueueEntry, landing r
 				read.Step += "; " + singleLine(routing.Waiting, maxRefusalBytes)
 			}
 			at(review.StartedAt)
+		case read.GitHubChecks != nil:
+			// The review is done and the candidate waits only on GitHub: for it
+			// to start the required checks, or for them to finish.
+			step, since := forgeChecksStep(*read.GitHubChecks)
+			read.Step = step
+			at(since)
 		default:
 			read.Step = "verifying it again"
 			at(*review.FinishedAt)

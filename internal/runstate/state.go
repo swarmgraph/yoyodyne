@@ -3262,6 +3262,11 @@ type CICheckEvidence struct {
 	Name   string `json:"name"`
 	Result string `json:"result"`
 	Commit string `json:"commit"`
+	// StartedAt is when the forge said the check began running, and absent
+	// where it had not begun at the reading or the reading did not say: what
+	// tells the time a merge queue candidate waited for the forge to start its
+	// checks apart from the time they ran (readmodel's mergequeuesteps.go).
+	StartedAt time.Time `json:"started_at,omitzero"`
 }
 
 // CountsFor reports whether this wait's result is evidence for the candidate
