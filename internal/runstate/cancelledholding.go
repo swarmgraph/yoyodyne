@@ -14,8 +14,11 @@ import (
 // It leaves out a run that never claimed its item, one whose item another run's
 // merge completed, one whose own change landed, one that carries a blocker,
 // which is a stoppage already, and one the development manager stopped herself,
-// which is docketed as decided. It also leaves out a run the claim audit ended
-// with nothing kept: the audit gave that item back to be started again.
+// which is docketed as decided. It also leaves out a run that kept nothing,
+// whatever stopped it: with no branch or worktree left there is nothing for her
+// to decide about, so the item goes back to the ordinary order and is pulled at
+// its own priority, as the operating rule that only a kept change holds an item
+// says. A look that could not be made counts as kept (triage.Found.Holds).
 func (s State) CancelledHoldingItem(kept bool) bool {
 	return s.Status == StatusCancelled && s.holdsItemIfCancelled(s.StopClass, kept)
 }
@@ -23,11 +26,10 @@ func (s State) CancelledHoldingItem(kept bool) bool {
 // holdsItemIfCancelled is CancelledHoldingItem without the status, for a run
 // cancelled under the stop class given.
 func (s State) holdsItemIfCancelled(class StopClass, kept bool) bool {
-	return s.WorkItemID != "" && s.WorkItemClaimedAt != nil && !s.HarnessAuthored() &&
+	return kept && s.WorkItemID != "" && s.WorkItemClaimedAt != nil && !s.HarnessAuthored() &&
 		s.Retirement == nil && s.Integration == nil &&
 		strings.TrimSpace(s.Blocker) == "" &&
-		class != StopManager &&
-		(kept || class != StopDeadClaim)
+		class != StopManager
 }
 
 // HoldsItemOnceDeadClaim reports a run the claim audit has just ended being one

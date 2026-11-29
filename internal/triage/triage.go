@@ -1141,6 +1141,12 @@ const (
 // harness's, not a triage decision.
 const SupersededByLaterRunDecision = "superseded by a later run"
 
+// NothingKeptDecision is the word on the closure the harness records when a run
+// that ended cancelled holding its item has neither its branch nor its checkout
+// left, so nothing about it is left to decide and its item is pulled again in
+// the ordinary order. It is the harness's, not a triage decision.
+const NothingKeptDecision = "nothing kept"
+
 // TakesTheWorkOn reports a closure the harness made because the stopped work
 // was taken on: by the harness continuing the run or confirming its merge, or
 // by a later run of the same item holding or landing its approved change.

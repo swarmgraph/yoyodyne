@@ -773,14 +773,11 @@ func heldReasons(runs []runstate.State, escalated []runstate.Escalation, decided
 		if found.Holds() {
 			return true
 		}
-		// A run that ended cancelled holding its item is hers to decide whatever
-		// it left, as the docket lists it; a decision that has settled it lets an
-		// item with nothing kept go.
-		if cancelled && run.CancelledHoldingItem(false) {
-			if reading := decided.of(run.WorkItemID, run); !reading.decided || reading.waits {
-				return true
-			}
-		}
+		// A run that left no branch or worktree holds nothing by itself, whatever
+		// stopped it and whatever its record says (runstate.CancelledHoldingItem):
+		// the item is pulled again in the ordinary order. Only a decision that
+		// stands about it, below, keeps it.
+		//
 		// A decision the harness was refused carrying out still stands, so it holds
 		// the item as surely as one it has still to carry out — except a re-run
 		// refused for good over a run that left nothing, which releasesRerun lets go,
@@ -892,9 +889,6 @@ func stoppageHold(run, latest runstate.State, decided standing, found triage.Fou
 	}
 	if !preserved && reading.rerun && reading.carryOut && !reading.namedEpics && !reading.parked && reading.problem == "" {
 		return backlog.Hold{Reason: freshRerun(run), Decided: true, Since: stoppedAt(run), RunID: run.RunID}
-	}
-	if !preserved && run.CancelledHoldingItem(false) {
-		return heldFor(run.RunID, cancelledLeavingNothing(run), reading, stoppedAt(run))
 	}
 	// A run held for the environments its item names says which are missing
 	// and what each blocks, whatever the worktree holds: none was usable, so no
@@ -1305,12 +1299,6 @@ func continuedStoppage(run runstate.State) string {
 	return fmt.Sprintf(
 		"run %s stopped on it and a decision about that stoppage is recorded and not yet carried out, so a fresh run would start beside the continuation that decision buys",
 		run.RunID)
-}
-
-// cancelledLeavingNothing says why an item is held whose run ended cancelled
-// while it held the item and left no branch or worktree.
-func cancelledLeavingNothing(run runstate.State) string {
-	return fmt.Sprintf("run %s was cancelled while it held it, and no branch or worktree of it remains", run.RunID)
 }
 
 // freshRerun says why an item is held whose stopped run left no branch or
