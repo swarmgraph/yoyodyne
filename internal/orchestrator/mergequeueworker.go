@@ -1442,7 +1442,18 @@ func (w MergeQueueWorker) ask(ctx context.Context, lease *runstate.Lease, key ru
 	if err != nil {
 		return generation, false, fmt.Errorf("load architectural invariants: %w", err)
 	}
-	selected := invariants.Select(item.Title, item.Description, item.Design, item.AcceptanceCriteria, change.Changes.Status, change.Changes.DiffStat)
+	// A candidate of several entries is reviewed with every entry's work item
+	// (mergequeuecandidatereview.go); one of one entry has none listed here.
+	items, err := w.candidateItems(ctx, key, generation, item)
+	if err != nil {
+		return generation, false, err
+	}
+	reviewContext := candidateReviewContext(entry, generation, item.Title, item.Description, item.Design, item.AcceptanceCriteria)
+	itemTexts := []string{item.Title, item.Description, item.Design, item.AcceptanceCriteria}
+	if len(items) > 1 {
+		reviewContext, itemTexts = severalCandidateReviewContext(items, generation), candidateItemTexts(items)
+	}
+	selected := invariants.Select(append(itemTexts, change.Changes.Status, change.Changes.DiffStat)...)
 	revision := reviewedRevision(ctx, w.Candidates, generation.TargetBase)
 	revision.CandidateDirectory = reviewedRevision(ctx, w.Candidates, generation.Candidate).ListDirectory
 	intentRevision, _, err := p.intentRevision(ctx, "")
@@ -1503,7 +1514,8 @@ func (w MergeQueueWorker) ask(ctx context.Context, lease *runstate.Lease, key ru
 		InvocationRunID:  entry.RunID,
 		InvocationCommit: generation.Candidate,
 		WorkItemID:       entry.WorkItemID,
-		Context:          candidateReviewContext(entry, generation, item.Title, item.Description, item.Design, item.AcceptanceCriteria) + intent,
+		Context:          reviewContext + intent,
+		CandidateEntries: reviewCandidateEntries(items),
 		Invariants:       selected.Text(),
 		// A queued publication of the architect's own invariant is reviewed as
 		// one here too, said from the run's record.
@@ -1592,6 +1604,11 @@ func (w MergeQueueWorker) ask(ctx context.Context, lease *runstate.Lease, key ru
 	if result.Decision.Valid() {
 		evidence.Decision = string(result.Decision)
 	}
+	// Only the review of a candidate of several entries can name the entries it
+	// refuses, and the reviewer checked them against the candidate's list.
+	if result.Decision == review.DecisionRepair {
+		evidence.RefusedEntries = append([]string(nil), result.Verdict.Refuses...)
+	}
 	if routed {
 		evidence.Provider, evidence.AccountAlias, evidence.Choice = endpoint.Provider, endpoint.AccountAlias, generation.ReviewRouting.Selected
 	}
@@ -1601,6 +1618,9 @@ func (w MergeQueueWorker) ask(ctx context.Context, lease *runstate.Lease, key ru
 	}
 	refusal := w.refusedReview(entry, result, reviewErr, refusedOn, refusedModel)
 	unreadable, isUnreadable := unsettledReply(reviewErr)
+	if refusal != "" || isUnreadable || reviewErr != nil || result.RequestedModel != reviewModel {
+		evidence.RefusedEntries = nil
+	}
 	switch {
 	case refusal != "":
 		evidence.Decision = ""

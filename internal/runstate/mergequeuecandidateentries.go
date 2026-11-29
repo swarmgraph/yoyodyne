@@ -21,6 +21,8 @@ package runstate
 import (
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 )
 
@@ -210,4 +212,92 @@ func sameLandedWith(recorded, revised []MergeQueueLandedEntry) bool {
 		}
 	}
 	return true
+}
+
+// RefusedCandidateEntries is the entries of the candidate its finished review
+// refused by name, in the order the candidate applied them, and nil where the
+// review refused none by name: an approval, a repair of the candidate as a
+// whole, a review not finished, or a candidate of one entry. A candidate of
+// one entry is never refused by name, because refusing its one entry is
+// refusing it as a whole, which is what its review has always done.
+func (g MergeQueueGeneration) RefusedCandidateEntries() ([]MergeQueueCandidateEntry, error) {
+	if g.Review == nil || g.Review.FinishedAt == nil || len(g.Review.RefusedEntries) == 0 {
+		return nil, nil
+	}
+	if err := g.validateRefusedEntries(); err != nil {
+		return nil, err
+	}
+	entries, err := g.CandidateEntries()
+	if err != nil {
+		return nil, err
+	}
+	var refused []MergeQueueCandidateEntry
+	for _, entry := range entries {
+		if slices.Contains(g.Review.RefusedEntries, entry.EntryID) {
+			refused = append(refused, entry)
+		}
+	}
+	return refused, nil
+}
+
+// validateRefusedEntries checks that a review refusing entries by name is a
+// repair of a candidate of several, and names only entries of its list, each
+// once. The review's binding already covers the list, so a refusal recorded
+// against one list of entries is never read against another.
+func (g MergeQueueGeneration) validateRefusedEntries() error {
+	if g.Review == nil || len(g.Review.RefusedEntries) == 0 {
+		return nil
+	}
+	refuse := func(format string, args ...any) error {
+		return fmt.Errorf("generation %d's review refuses entries by name, but %s", g.Number, fmt.Sprintf(format, args...))
+	}
+	if g.Review.Decision != "repair" {
+		return refuse("its decision is %q rather than repair", g.Review.Decision)
+	}
+	if len(g.Entries) < 2 {
+		return refuse("its candidate carries one entry")
+	}
+	listed := map[string]bool{}
+	for _, entry := range g.Entries {
+		listed[entry.EntryID] = true
+	}
+	seen := map[string]bool{}
+	for _, refused := range g.Review.RefusedEntries {
+		if !listed[refused] {
+			return refuse("%q is not an entry its candidate carries", refused)
+		}
+		if seen[refused] {
+			return refuse("it names %s twice", refused)
+		}
+		seen[refused] = true
+	}
+	return nil
+}
+
+// CandidateSays names the entries the generation's candidate carries, for a
+// reason or a report that describes the candidate: each entry's work item and
+// run, in the order the candidate applied them. It is empty for a candidate of
+// one entry, which the reason around it already names.
+func (g MergeQueueGeneration) CandidateSays() string {
+	if len(g.Entries) < 2 {
+		return ""
+	}
+	return fmt.Sprintf("the candidate carries %d changes: %s", len(g.Entries), DescribeCandidateEntries(g.Entries))
+}
+
+// DescribeCandidateEntries names each entry by its work item and run, in
+// order, as one phrase.
+func DescribeCandidateEntries(entries []MergeQueueCandidateEntry) string {
+	names := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		names = append(names, fmt.Sprintf("%s (entry %d, run %s)", nonEmptyText(entry.WorkItemID, "a work item not recorded"), entry.EntryOrder, nonEmptyText(entry.RunID, "not recorded")))
+	}
+	return strings.Join(names, ", ")
+}
+
+func nonEmptyText(text, otherwise string) string {
+	if strings.TrimSpace(text) == "" {
+		return otherwise
+	}
+	return text
 }
