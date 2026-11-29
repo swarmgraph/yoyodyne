@@ -118,6 +118,9 @@ type PendingWrite struct {
 	// WaitsForRoom is a document kept until there is room among the waiting
 	// documents; see runstate.PendingWrite.WaitsForRoom and keptForRoom.
 	WaitsForRoom bool `json:"waits_for_room,omitempty"`
+	// AwaitsPlacement is where a confirmed document waits for a person to put
+	// it; see runstate.PendingWrite.AwaitsPlacement.
+	AwaitsPlacement *runstate.DocumentPlacement `json:"awaits_placement,omitempty"`
 }
 
 // writeRecord is one written document and whether confirmation and delivery finished
@@ -1053,6 +1056,8 @@ func (p PendingWrite) recorded() runstate.PendingWrite {
 
 		ReturnsHold:      p.ReturnsHold,
 		ReturnedFindings: p.ReturnedFindings,
+		// Where a confirmed document waits for a person to put it.
+		AwaitsPlacement: p.AwaitsPlacement,
 	}.RecordRevisedPath(p.RevisedPath)
 }
 
@@ -1074,6 +1079,8 @@ func restoredWrite(conversationID string, recorded runstate.PendingWrite) Pendin
 
 		ReturnsHold:      recorded.ReturnsHold,
 		ReturnedFindings: recorded.ReturnedFindings,
+		// Where a confirmed document waits for a person to put it.
+		AwaitsPlacement: recorded.AwaitsPlacement,
 		Write: artifact.Write{
 			Intent:    artifact.Intent(recorded.Intent),
 			Action:    artifact.WriteAction(recorded.Action),
