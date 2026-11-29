@@ -13,9 +13,9 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
-// seenDeployment is a build installed over the session that says when the
-// session first found it installed, which only the session's own timer can
-// do while the pull is held inside a slow tracker write.
+// seenDeployment is a build installed over the session that the session's
+// own timer is the one to find while the pull is held inside a slow tracker
+// write.
 //
 // The timer reads the clock before it asks whether a build is installed, so
 // the first look after the install may carry a moment read before it, when a
@@ -25,8 +25,6 @@ import (
 type seenDeployment struct {
 	deployedOver
 	looks atomic.Int32
-	once  sync.Once
-	seen  chan struct{}
 }
 
 func (d *seenDeployment) Replaced() (bool, error) {
@@ -37,7 +35,6 @@ func (d *seenDeployment) Replaced() (bool, error) {
 	if d.looks.Add(1) == 1 {
 		return false, nil
 	}
-	d.once.Do(func() { close(d.seen) })
 	return true, nil
 }
 
@@ -65,7 +62,14 @@ func TestAMoveThatFallsDueDuringALongPullBeginsWhenTheTimerFindsIt(t *testing.T)
 	harness.poll = 5 * time.Millisecond
 	harness.ReadyItems[late] = false
 	harness.ReadyItems[waiting] = false
-	deployment := &seenDeployment{seen: make(chan struct{})}
+	deployment := &seenDeployment{}
+	// found is the timer having kept the moment it found the move due, which is
+	// what the pull asks before its next start. The wait on it is bounded only
+	// by the session's own life, so a slow machine delays the test rather than
+	// failing it, and a timer that never finds the move still fails it.
+	found := make(chan struct{})
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
 	sessions := &recordedSessions{}
 	stageStarted := harness.clock()
 
@@ -99,9 +103,9 @@ func TestAMoveThatFallsDueDuringALongPullBeginsWhenTheTimerFindsIt(t *testing.T)
 		installedAt = h.clock()
 		deployment.deploy()
 		select {
-		case <-deployment.seen:
-		case <-time.After(10 * time.Second):
-			t.Error("the session's timer never looked at the deployment while the pull was held up")
+		case <-found:
+		case <-ctx.Done():
+			t.Error("the session's timer never found the move due while the pull was held up")
 		}
 		h.mu.Lock()
 		h.now = h.now.Add(h.drainLimit + time.Minute)
@@ -125,8 +129,9 @@ func TestAMoveThatFallsDueDuringALongPullBeginsWhenTheTimerFindsIt(t *testing.T)
 		return Outcome{WorkItemID: id, Status: runstate.StatusRunning, Paused: true, RedeployStop: &runstate.RedeployStop{At: drained.At, Phase: runstate.PhaseChecking, BoundSeconds: int64(drained.Bound / time.Second), SessionID: drained.SessionID}}, nil
 	}
 
-	scheduler := Scheduler{Open: harness.open, Watching: true, Sleep: harness.sleep, Now: harness.clock, Sessions: sessions, SessionID: "watch-move", Deployment: deployment, moveCheckEvery: time.Millisecond}
-	schedule, err := scheduleWithin(scheduler, time.Minute)
+	scheduler := Scheduler{Open: harness.open, Watching: true, Sleep: harness.sleep, Now: harness.clock, Sessions: sessions, SessionID: "watch-move", Deployment: deployment, moveCheckEvery: time.Millisecond,
+		moveFound: func() { close(found) }}
+	schedule, err := scheduler.Schedule(ctx)
 	if err != nil {
 		t.Fatalf("Schedule() error = %v", err)
 	}

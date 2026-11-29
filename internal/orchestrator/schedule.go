@@ -1114,6 +1114,10 @@ type Scheduler struct {
 	// move onto a newly installed build has fallen due; zero is
 	// buildMoveCheckEvery. It is a field only so a test can shorten it.
 	moveCheckEvery time.Duration
+	// moveFound, where set, is called on the timer's goroutine once the timer
+	// has kept the moment it found the move due, so a test can wait for that
+	// rather than for a fixed time. It is a field only for tests.
+	moveFound func()
 	// Watchdog notices that this product has started nothing at all while work
 	// was ready, and records it where every surface reads it back. It is called
 	// once per pull, from this loop's own goroutine and before anything is
