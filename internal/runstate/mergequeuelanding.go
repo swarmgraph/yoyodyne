@@ -465,11 +465,26 @@ type MergeQueueCompletion struct {
 	QueueAt     time.Time             `json:"queue_at"`
 	RunAt       *time.Time            `json:"run_at,omitempty"`
 	WorkItemAt  *time.Time            `json:"work_item_at,omitempty"`
+	// With is every other entry the candidate landed, in the order they were
+	// applied, each with its own run's and work item's part. It is absent for a
+	// candidate of one entry (mergequeuecandidateentries.go). On the copy given
+	// to a run it is the entries landed with that run's, whichever holds the
+	// landing.
+	With []MergeQueueLandedEntry `json:"landed_with,omitempty"`
 }
 
-// Whole reports every part of the completion made.
+// Whole reports every part of the completion made, every other entry's
+// included.
 func (c MergeQueueCompletion) Whole() bool {
-	return c.RunAt != nil && c.WorkItemAt != nil
+	if c.RunAt == nil || c.WorkItemAt == nil {
+		return false
+	}
+	for _, other := range c.With {
+		if other.RunAt == nil || other.WorkItemAt == nil {
+			return false
+		}
+	}
+	return true
 }
 
 // MergeQueueFailureClass is what a candidate that did not earn its gate is
@@ -811,6 +826,10 @@ type MergeQueueLanding struct {
 	// after its merge was withdrawn for something else, or found to have landed
 	// outside the queue; each ends its turn in the queue as a completion does.
 	Handback *MergeQueueHandback `json:"handback,omitempty"`
+	// LandedWith is the entry having landed in another entry's candidate, which
+	// ends its turn in the queue as a completion does. Its run and its work item
+	// are recorded on that entry's completion.
+	LandedWith *MergeQueueLandedWith `json:"landed_with,omitempty"`
 }
 
 // NewMergeQueueLanding is the empty landing record of an entry.
@@ -826,7 +845,7 @@ func NewMergeQueueLanding(entry MergeQueueEntry) MergeQueueLanding {
 // recorded its completion, and it has not been handed back, released, or found
 // landed outside the queue.
 func (l MergeQueueLanding) Waiting() bool {
-	return l.Completion == nil && l.Handback == nil
+	return l.Completion == nil && l.Handback == nil && l.LandedWith == nil
 }
 
 // HeadRewriteRefusal says why the entry's change may not have its head
@@ -838,6 +857,9 @@ func (l MergeQueueLanding) Waiting() bool {
 func (l MergeQueueLanding) HeadRewriteRefusal() string {
 	if l.Completion != nil {
 		return "the change has landed through the merge queue"
+	}
+	if with := l.LandedWith; with != nil {
+		return fmt.Sprintf("the change has landed through the merge queue in the candidate of entry %d", with.EntryOrder)
 	}
 	attempt, ok := l.Current()
 	switch {
@@ -929,6 +951,13 @@ func (l MergeQueueLanding) validate(productID domain.ProductID, key MergeQueueKe
 		}
 		if err := mergeQueueText("completion pull request", c.PullRequest, false); err != nil {
 			problems = append(problems, err)
+		}
+		problems = append(problems, c.validateWith(entryID)...)
+	}
+	if w := l.LandedWith; w != nil {
+		problems = append(problems, w.validate(entryID)...)
+		if l.Completion != nil || l.Handback != nil {
+			problems = append(problems, errors.New("an entry that landed in another entry's candidate has no completion or handback of its own"))
 		}
 	}
 	if h := l.Handback; h != nil {
@@ -1286,7 +1315,12 @@ func extendsLanding(recorded, revised MergeQueueLanding) error {
 			return conflict("a completion is never rewritten")
 		case (was.RunAt != nil && !sameTime(was.RunAt, now.RunAt)) || (was.WorkItemAt != nil && !sameTime(was.WorkItemAt, now.WorkItemAt)):
 			return conflict("a part of a completion, once made, is never withdrawn")
+		case len(was.With) > 0 && !sameLandedWith(was.With, now.With):
+			return conflict("the other entries a completion landed are never rewritten, and their parts once made are never withdrawn")
 		}
+	}
+	if was := recorded.LandedWith; was != nil && (revised.LandedWith == nil || *revised.LandedWith != *was) {
+		return conflict("a landing with another entry's candidate is never withdrawn or rewritten")
 	}
 	if was := recorded.Handback; was != nil {
 		now := revised.Handback

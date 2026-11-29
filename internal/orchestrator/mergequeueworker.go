@@ -658,6 +658,11 @@ func (w MergeQueueWorker) build(ctx context.Context, lease *runstate.Lease, key 
 		Selection:     selection,
 		Checkout:      candidate.Path,
 	}
+	// The queue builds a candidate of this one entry, so its list is of one
+	// (mergequeuecandidateentries.go in runstate).
+	if len(candidate.Heads) == 1 {
+		generation.Entries = []runstate.MergeQueueCandidateEntry{runstate.NewMergeQueueCandidateEntry(entry, candidate.Heads[0])}
+	}
 	// The generation is on the record before anything judges it, so whatever
 	// is recorded against it later names a candidate a reader can find. A save
 	// that may not have landed is reported rather than worked past: the next

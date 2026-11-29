@@ -3848,6 +3848,25 @@ type Integration struct {
 	// landed rather than where the local target stands. Absent is a local
 	// promotion, which every run recorded before this was.
 	ThroughPullRequest bool `json:"through_pull_request,omitempty"`
+	// LandedWith is every other merge queue entry that landed in the same
+	// candidate as this run's change, in the order the candidate applied them.
+	// Absent is a change that landed alone, which every run recorded before this
+	// was.
+	LandedWith []IntegrationLandedWith `json:"landed_with,omitempty"`
+}
+
+// IntegrationLandedWith is another change that landed in the same merge queue
+// candidate: its queue entry, its run, and its work item.
+type IntegrationLandedWith struct {
+	EntryID    string `json:"entry_id"`
+	RunID      string `json:"run_id"`
+	WorkItemID string `json:"work_item_id"`
+}
+
+// Same reports two integrations recording the same promotion.
+func (i Integration) Same(other Integration) bool {
+	return i.TargetBranch == other.TargetBranch && i.SourceCommit == other.SourceCommit && i.TargetCommit == other.TargetCommit &&
+		i.PreviousTargetCommit == other.PreviousTargetCommit && i.ThroughPullRequest == other.ThroughPullRequest && slices.Equal(i.LandedWith, other.LandedWith)
 }
 
 // ReconcileStep names the settlement whose refusal is recorded on a run.
