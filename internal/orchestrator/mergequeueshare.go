@@ -90,6 +90,8 @@ func (o queueOrder) share(ctx context.Context, first rankedEntry, rule string, r
 			reason = "its own candidate is already being checked or reviewed"
 		case !r.returnedAt.IsZero():
 			reason = "it is code brought up to date after a conflict, which takes a candidate alone"
+		case r.split != nil:
+			reason = "it is in a part of a code candidate that failed and was split, and a part takes only the entries already in it"
 		case o.heldFor != nil && o.heldFor(r.entry) != "":
 			reason = fmt.Sprintf("it is held for the returned change %s", o.heldFor(r.entry))
 		case !r.pathsRead:

@@ -581,6 +581,21 @@ func (q *queuePromotion) begin(ctx context.Context) error {
 		if q.outcome.Drift {
 			return nil
 		}
+		// An entry the candidate carries that left the queue since it was
+		// verified is never landed with it: the candidate is set aside, and the
+		// worker builds the entry again without it, charging nothing.
+		left, err := entriesLeft(q.p.Queue, q.key, generation, nil)
+		if err != nil {
+			return err
+		}
+		if len(left) > 0 {
+			generation.Invalidated = leftInvalidation(left, q.now())
+			if err := q.p.Queue.RecordGeneration(q.worker, q.key, generation); err != nil {
+				return fmt.Errorf("set generation %d aside, which carries entries that left the queue (%s): %w", generation.Number, strings.Join(left, ", "), err)
+			}
+			q.outcome.Drift = true
+			return nil
+		}
 		if waiting := q.forgeQueueRequired(ctx); waiting != "" {
 			q.outcome.Waiting = waiting
 			return nil
