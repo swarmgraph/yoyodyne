@@ -199,3 +199,30 @@ func (s Spend) sharesProblem() error {
 	}
 	return errors.Join(problems...)
 }
+
+// Part is how much of one line a query counts: nothing for a line it does not
+// select, the whole where it names nothing or the line lists no shares, and,
+// where it names one run or work item and the line lists shares, that run's
+// or item's share of it. A query that names one entry's run is asking what that
+// run spent, so it counts its share rather than the call in full; a query that
+// names nothing is a total, and counts every line once and in full.
+func (q SpendQuery) Part(line Spend) float64 {
+	if !q.Covers(line) {
+		return 0
+	}
+	match := strings.TrimSpace(q.Match)
+	if match == "" || !line.Shared() {
+		return 1
+	}
+	return max(line.ShareFor(match), line.ItemShareFor(match))
+}
+
+// KindsFor sums the lines a query selects, each at the part of it the query
+// counts (Part).
+func KindsFor(lines []Spend, query SpendQuery) CostKinds {
+	var kinds CostKinds
+	for _, line := range lines {
+		kinds.AddPart(line, query.Part(line))
+	}
+	return kinds
+}

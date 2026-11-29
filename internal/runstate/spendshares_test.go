@@ -215,3 +215,29 @@ func encodeSpendForTest(line Spend) (string, error) {
 	encoded, err := json.Marshal(line)
 	return string(encoded), err
 }
+
+func TestASpendQueryForOneRunOrItemCountsItsShareAndATotalCountsTheWhole(t *testing.T) {
+	t.Parallel()
+
+	old := testSpend(SpendPhaseDevelopment, 2)
+	lines := []Spend{sharedReview(0.90), old}
+	for _, entry := range threeEntryCandidate() {
+		for _, match := range []string{entry.RunID, entry.WorkItemID} {
+			kinds := KindsFor(lines, SpendQuery{Match: match})
+			want := 0.30
+			if entry.RunID == old.RunID {
+				// The first entry's run also holds a line with no shares, counted whole.
+				want += 2
+			}
+			if !nearShare(kinds.ReportedUSD, want) {
+				t.Fatalf("asking about %s gives %v, want %v", match, kinds.ReportedUSD, want)
+			}
+		}
+	}
+	if total := KindsFor(lines, SpendQuery{}); !nearShare(total.ReportedUSD, 2.90) || total.Calls != 2 {
+		t.Fatalf("the total is %v over %d calls, want 2.90 over two", total.ReportedUSD, total.Calls)
+	}
+	if part := (SpendQuery{Match: "run-9123456789abcdef0123456789abcdef"}).Part(lines[0]); part != 0 {
+		t.Fatalf("a run with no share counts %v of the line, want none", part)
+	}
+}
