@@ -5,7 +5,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -645,7 +644,7 @@ func TestBuildsLandingEveryFewMinutesLeaveTheSchedulersDeadlineWhereItWas(t *tes
 		t.Fatalf("scheduler = %+v, want it recorded behind at %s and to be on the newest build by %s", got, behind, behind.Add(MoveLimit))
 	}
 	for _, build := range []string{"3333333333333333", "4444444444444444", "5555555555555555"} {
-		clock.advance(4 * time.Minute)
+		lookThrough(supervisor, clock, 4*time.Minute)
 		binary.deploy(t, build)
 		supervisor.Tick(context.Background())
 		got = child(t, loaded(t, store), config.ServiceScheduler)
@@ -662,7 +661,7 @@ func TestBuildsLandingEveryFewMinutesLeaveTheSchedulersDeadlineWhereItWas(t *tes
 		}
 	}
 
-	clock.advance(behind.Add(MoveLimit).Sub(clock.now))
+	lookThrough(supervisor, clock, behind.Add(MoveLimit).Sub(clock.now))
 	supervisor.Tick(context.Background())
 	if scheduler.stopCount() != 1 || scheduler.startCount() != 2 {
 		t.Fatalf("stops = %d starts = %d at its deadline, want the scheduler stopped once and started from the binary", scheduler.stopCount(), scheduler.startCount())
@@ -744,7 +743,7 @@ func TestAWindDownPastItsLimitNamesTheQueueCheckAndTheRunThatHoldIt(t *testing.T
 		t.Fatalf("scheduler = %+v, want its limit the queue check's own and %s past it, %s", got, MoveLimit, checkUntil.Add(MoveLimit))
 	}
 
-	clock.advance(30 * time.Minute)
+	lookThrough(supervisor, clock, 30*time.Minute)
 	standing.QueueCheck, standing.QueueCheckUntil = "the merge queue for main, checking build 5 of the queued change, to finish make test", clock.now.Add(time.Hour)
 	supervisor.Tick(context.Background())
 	if got := child(t, loaded(t, store), config.ServiceScheduler); !got.MoveBy.Equal(checkUntil.Add(MoveLimit)) || got.MoveCheck != queue {
@@ -752,7 +751,7 @@ func TestAWindDownPastItsLimitNamesTheQueueCheckAndTheRunThatHoldIt(t *testing.T
 	}
 
 	standing.Waiting = "run run-7 (yoyodyne-ifd.9) to finish make test, until 2026-11-27 11:05 AKST at the latest"
-	clock.advance(checkUntil.Add(MoveLimit).Sub(clock.now) + time.Minute)
+	lookThrough(supervisor, clock, checkUntil.Add(MoveLimit).Sub(clock.now)+time.Minute)
 	supervisor.Tick(context.Background())
 	got = child(t, loaded(t, store), config.ServiceScheduler)
 	if scheduler.stopCount() != 0 {
@@ -793,7 +792,7 @@ func TestASupervisorRestartedWhileTheSchedulerIsBehindKeepsTheDeadline(t *testin
 	if scheduler.stopCount() != 0 {
 		t.Fatalf("stops = %d, want the scheduler left to move itself before its deadline", scheduler.stopCount())
 	}
-	clock.advance(deadline.Sub(clock.now))
+	lookThrough(restarted, clock, deadline.Sub(clock.now))
 	restarted.Tick(context.Background())
 	if scheduler.stopCount() != 1 {
 		t.Fatalf("stops = %d at %s, want the scheduler restarted at the deadline the first supervisor set", scheduler.stopCount(), clock.now)
@@ -816,7 +815,7 @@ func TestASchedulerPastItsLimitSaysWhenARestartIsHeldOrFailed(t *testing.T) {
 	binary.deploy(t, "2222222222222222")
 	clock.advance(DeployEvery)
 	supervisor.Tick(context.Background())
-	clock.advance(MoveLimit + DeployEvery)
+	lookThrough(supervisor, clock, MoveLimit+DeployEvery)
 	supervisor.Tick(context.Background())
 	got := child(t, loaded(t, store), config.ServiceScheduler)
 	if scheduler.stopCount() != 0 || got.MoveHeld != "nothing is restarted while the provider cannot be reached" || !strings.Contains(got.Redeploy, held) {
@@ -835,10 +834,12 @@ func TestASchedulerPastItsLimitSaysWhenARestartIsHeldOrFailed(t *testing.T) {
 	}
 }
 
-// A machine that sleeps across the scheduler's limit wakes with the
-// scheduler's own loop yet to run: the first look after waking must not stop
-// it, and a look MoveLimit after the wake the operating system records must.
-func TestASchedulerIsNotRestartedAtTheFirstLookAfterTheMachineSleptThroughItsMove(t *testing.T) {
+// A gap in the supervisor's own checks — a machine that slept, here with no
+// sleep record at all, as on every platform but macOS — starts the scheduler's
+// allowed time over from the first check after it: the first look after the
+// gap must not stop it, and a look MoveLimit after that one must. A wait
+// within the interval it looks at builds is no gap and moves nothing.
+func TestAGapInTheSupervisorsChecksStartsTheSchedulersLimitOver(t *testing.T) {
 	t.Parallel()
 
 	store := newStore(t)
@@ -846,38 +847,112 @@ func TestASchedulerIsNotRestartedAtTheFirstLookAfterTheMachineSleptThroughItsMov
 	binary := newBinary(t, "1111111111111111")
 	scheduler, _ := newScheduledScheduler(binary)
 	supervisor := deploySupervisor(t, store, clock, binary, scheduler)
-	var mu sync.Mutex
-	var power []runstate.PowerEvent
-	supervisor.PowerHistory = func(context.Context) ([]runstate.PowerEvent, error) {
-		mu.Lock()
-		defer mu.Unlock()
-		return slices.Clone(power), nil
+	supervisor.Tick(context.Background())
+	binary.deploy(t, "2222222222222222")
+	clock.advance(DeployEvery)
+	supervisor.Tick(context.Background())
+	deadline := clock.now.Add(MoveLimit)
+
+	clock.advance(DeployEvery)
+	supervisor.Tick(context.Background())
+	if got := child(t, loaded(t, store), config.ServiceScheduler); !got.MoveBy.Equal(deadline) {
+		t.Fatalf("after a wait of %s, scheduler = %+v; want its deadline still %s", DeployEvery, got, deadline)
 	}
+
+	clock.advance(3 * time.Hour)
+	supervisor.Tick(context.Background())
+	resumed := clock.now
+	if scheduler.stopCount() != 0 {
+		t.Fatalf("stops = %d, want the scheduler left to begin its move at the first look after the gap", scheduler.stopCount())
+	}
+	if got := child(t, loaded(t, store), config.ServiceScheduler); !got.MoveBy.Equal(resumed.Add(MoveLimit)) {
+		t.Fatalf("scheduler = %+v, want its limit counted again from the first look after the gap, %s", got, resumed)
+	}
+	lookThrough(supervisor, clock, MoveLimit-time.Second)
+	supervisor.Tick(context.Background())
+	if scheduler.stopCount() != 0 {
+		t.Fatalf("stops = %d a second before its new deadline, want the scheduler left alone", scheduler.stopCount())
+	}
+	clock.advance(time.Second)
+	supervisor.Tick(context.Background())
+	if scheduler.stopCount() != 1 {
+		t.Fatalf("stops = %d, want the scheduler restarted once it had its whole limit after the gap", scheduler.stopCount())
+	}
+}
+
+// A wait a second past DeployEvery is already a gap, and a gap never brings a
+// deadline earlier: one a queue check set later than the gap's is kept.
+func TestAGapJustPastTheIntervalStartsTheLimitOverAndKeepsALongerOne(t *testing.T) {
+	t.Parallel()
+
+	store := newStore(t)
+	clock := &clock{now: time.Date(2026, 11, 19, 20, 0, 0, 0, time.UTC)}
+	binary := newBinary(t, "1111111111111111")
+	scheduler, standing := newScheduledScheduler(binary)
+	supervisor := deploySupervisor(t, store, clock, binary, scheduler)
 	supervisor.Tick(context.Background())
 	binary.deploy(t, "2222222222222222")
 	clock.advance(DeployEvery)
 	supervisor.Tick(context.Background())
 
-	asleep := clock.now.Add(time.Minute)
-	clock.advance(3 * time.Hour)
-	mu.Lock()
-	power = []runstate.PowerEvent{
-		{At: asleep, Source: "pmset: Sleep"},
-		{At: clock.now, Awake: true, Source: "pmset: Wake"},
-	}
-	mu.Unlock()
+	clock.advance(DeployEvery + time.Second)
 	supervisor.Tick(context.Background())
-	if scheduler.stopCount() != 0 {
-		t.Fatalf("stops = %d, want the scheduler left to begin its move after the machine woke", scheduler.stopCount())
-	}
 	if got := child(t, loaded(t, store), config.ServiceScheduler); !got.MoveBy.Equal(clock.now.Add(MoveLimit)) {
-		t.Fatalf("scheduler = %+v, want its limit counted again from the wake at %s", got, clock.now)
+		t.Fatalf("after a wait of %s, scheduler = %+v; want its limit counted again from %s", DeployEvery+time.Second, got, clock.now)
 	}
-	clock.advance(MoveLimit + DeployEvery)
+
+	checkUntil := clock.now.Add(time.Hour)
+	*standing = MoveStanding{WindingDown: true, QueueCheck: "the merge queue for main, checking build 4", QueueCheckUntil: checkUntil}
+	clock.advance(DeployEvery)
 	supervisor.Tick(context.Background())
-	if scheduler.stopCount() != 1 {
-		t.Fatalf("stops = %d, want the scheduler restarted once it had its whole limit awake", scheduler.stopCount())
+	clock.advance(10 * time.Minute)
+	supervisor.Tick(context.Background())
+	if got := child(t, loaded(t, store), config.ServiceScheduler); !got.MoveBy.Equal(checkUntil.Add(MoveLimit)) {
+		t.Fatalf("scheduler = %+v, want the queue check's longer limit %s kept across a gap", got, checkUntil.Add(MoveLimit))
 	}
+}
+
+// The supervisor's own move is held to the same rule: a gap in its checks
+// after it fell behind starts its 15 minutes over, and a wait within the
+// interval does not.
+func TestAGapInTheSupervisorsChecksStartsItsOwnLimitOver(t *testing.T) {
+	t.Parallel()
+
+	store := newStore(t)
+	clock := &clock{now: time.Date(2026, 11, 27, 16, 15, 0, 0, time.UTC)}
+	binary := newBinary(t, "1111111111111111")
+	supervisor := deploySupervisor(t, store, clock, binary)
+	supervisor.Build = "1111111111111111"
+	supervisor.AwaitTakeUp("once the dashboard has settled")
+	supervisor.Tick(context.Background())
+	binary.deploy(t, "2222222222222222")
+	clock.advance(DeployEvery)
+	supervisor.Tick(context.Background())
+	deadline := clock.now.Add(MoveLimit)
+
+	clock.advance(DeployEvery)
+	supervisor.Tick(context.Background())
+	if recorded := loaded(t, store); !recorded.BehindBy.Equal(deadline) {
+		t.Fatalf("after a wait of %s, behind by = %s, want %s", DeployEvery, recorded.BehindBy, deadline)
+	}
+	clock.advance(2 * time.Hour)
+	supervisor.Tick(context.Background())
+	if recorded := loaded(t, store); !recorded.BehindBy.Equal(clock.now.Add(MoveLimit)) {
+		t.Fatalf("after a gap of two hours, behind by = %s, want %s, counted again from the first look after it", recorded.BehindBy, clock.now.Add(MoveLimit))
+	}
+}
+
+// lookThrough moves the clock on by the given time with the supervisor looking
+// every DeployEvery along the way, as a supervisor on a machine that stays
+// awake does, so the wait is no gap in its checks (noteGap). The caller's next
+// Tick is the look at the end.
+func lookThrough(supervisor *Supervisor, clock *clock, by time.Duration) {
+	for by > DeployEvery {
+		clock.advance(DeployEvery)
+		by -= DeployEvery
+		supervisor.Tick(context.Background())
+	}
+	clock.advance(by)
 }
 
 // The supervisor times its own move the same way: from when it first recorded
@@ -902,7 +977,7 @@ func TestTheSupervisorTimesItsOwnMoveFromWhenItFirstFellBehind(t *testing.T) {
 	clock.advance(DeployEvery)
 	first.Tick(context.Background())
 	behind := clock.now
-	clock.advance(4 * time.Minute)
+	lookThrough(first, clock, 4*time.Minute)
 	binary.deploy(t, "3333333333333333")
 	first.AwaitTakeUp("once the dashboard has settled")
 	first.Tick(context.Background())
@@ -919,7 +994,7 @@ func TestTheSupervisorTimesItsOwnMoveFromWhenItFirstFellBehind(t *testing.T) {
 	if !recorded.BehindSince.Equal(behind) {
 		t.Fatalf("after a restart onto the same build, behind since = %s, want %s kept", recorded.BehindSince, behind)
 	}
-	clock.advance(MoveLimit)
+	lookThrough(again, clock, MoveLimit)
 	again.Tick(context.Background())
 	if recorded := loaded(t, store); !recorded.BehindBy.Before(clock.now.Add(time.Second)) || recorded.TakeUpWait != "once the dashboard has settled" {
 		t.Fatalf("record = %+v, want it past its limit with what holds it recorded", recorded)
