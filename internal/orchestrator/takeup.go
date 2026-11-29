@@ -78,7 +78,9 @@ func (p Pipeline) takeUp(ctx context.Context, adopted runstate.State, item beads
 	if err != nil {
 		return Outcome{}, err
 	}
-	outcome, err := p.resumeRun(ctx, reclaimed, item, publishing, skipped, waitedForEpic)
+	// The item is told the run is going again by resumeRun once it is, from the
+	// pause the run was adopted with; a refusal before then writes no such note.
+	outcome, err := p.resumeRun(ctx, reclaimed, item, publishing, skipped, waitedForEpic, adopted.DependencyPause)
 	// A wait on the forge is given back first, by the update that also records
 	// on the run why it was not taken up (giveBackCIWaitSlot); giveSlotBack then
 	// changes nothing on it, and gives back every other wait.

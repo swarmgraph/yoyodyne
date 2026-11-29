@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -59,6 +60,17 @@ func TestARefusedContinuationOfAPausedRunGivesItsSlotBack(t *testing.T) {
 		t.Fatalf("Run() error = %v, want the take-up refused over the item reading blocked", err)
 	}
 	fixture.assertWaitingAgain(t, before)
+	// The run never went on, so the item is not told it did: its history
+	// would otherwise show the run restarting at every pull that refused it.
+	if continued := continuedNoteCount(fixture.tracker.Notes); continued != 0 {
+		t.Fatalf("notes after the refused take-up say the run went on %d times, want none:\n%s", continued, fixture.tracker.Notes)
+	}
+}
+
+// continuedNoteCount is how many notes say a run paused on its item's
+// dependencies is going again (renderDependencyContinuedNotes).
+func continuedNoteCount(notes string) int {
+	return strings.Count(notes, "had paused waiting on")
 }
 
 // stuckWorktrees is a worktree manager whose readiness check does not return
