@@ -1996,6 +1996,37 @@ func TestTheContractRefusesAPersonaChangeThatLandsInTheTemplateAlone(t *testing.
 	}
 }
 
+// Every review, of one work item's change or of a branch, is asked of each test
+// the change adds or changes where it runs to completion and whether it depends
+// on the date, the real clock, or an idle machine, and is told that each way of
+// failing that is a finding naming the test.
+func TestTheContractAsksWhereEachTestRunsAndWhetherItDependsOnTheClock(t *testing.T) {
+	t.Parallel()
+
+	for _, scope := range []Scope{ScopeWorkItem, ScopeBranch} {
+		contract := strings.Join(strings.Fields(reviewSystemPrompt(scope, "")), " ")
+		for _, want := range []string{
+			"For each test the change adds or changes, work out where it actually runs",
+			"inside the developer's sandbox",
+			"on the checks the project runs on CI, such as GitHub's Linux machines",
+			"a daily run of the main branch on macOS",
+			"skip conditions and build constraints",
+			"reads the real clock or today's date",
+			"a short time limit that a busy machine can overrun",
+			"is a finding at major severity, naming the test and its file in plain words",
+			"so it runs nowhere and proves nothing",
+			"passes only on the date it was written",
+			"passes only on an idle machine",
+			"fails there instead of skipping",
+			"a check finds only the shapes it was written for",
+		} {
+			if !strings.Contains(contract, want) {
+				t.Errorf("the %v review contract does not say %q", scope, want)
+			}
+		}
+	}
+}
+
 func TestTheReviewContractsApplyStandingGoals(t *testing.T) {
 	t.Parallel()
 

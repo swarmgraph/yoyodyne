@@ -745,6 +745,25 @@ numbers. `GOFLAGS=-count=1` covers it for the same reason: `make test` is
 served from the cache exactly as `make race` is, so any repetition of the gate
 that is meant to execute anything says so on the command line.
 
+## A test never measures a fixed date against the real clock
+
+A test that sets a fixed date and lets it meet `time.Now()` passes on the day it
+was written and fails on some later day, on every machine at once, with nothing
+changed to blame. Give the code under test a clock the test sets, and measure
+against that.
+
+`make test` finds the plainest form of it in this repository's own tests
+(`internal/composition`, `fixeddates_test.go`): `time.Since` or `time.Until` of
+a fixed date, or `Before`, `After`, `Equal`, `Compare` or `Sub` between a fixed
+date and `time.Now()`, where a fixed date is `time.Date` or `time.Unix` with a
+number written in the source, or a name in the same function or file given only
+such a value. It cannot see a fixed date reached through a struct field, or the
+real clock read inside the code under test, which is how most of these arise.
+The reviewer is asked about those, and about each new or changed test's place:
+whether it runs to completion in the developer's sandbox, on GitHub's Linux
+checks, or in the daily macOS check of main, and whether it passes only within a
+short time limit an idle machine meets and a busy one does not.
+
 ## What a surface may do with emphasis
 
 This is the contract for anything that writes output an operator reads — a

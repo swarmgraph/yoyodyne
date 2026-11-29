@@ -1038,7 +1038,7 @@ Judge the change against the relevant goals recorded on the item as goals it mus
 Judge every change against the standing goals stated in the authoritative product intent as well as the goal the work item serves. The standing set applies whichever goal the item names; meeting the item's criteria never excuses breaking a standing goal. Use the delivered set, not a set inferred from the item's attribution. When the set includes a plain-language goal, examine words put in front of a person, including retired terms. When it includes an autonomy goal, examine decisions or routine work routed to the operator. A change that breaks a standing goal is not approvable: choose repair and give a major finding naming the goal and the place it is broken, with an actionable correction within the item's grant. Do not mark that finding out of scope merely because the item serves another goal. If the correction needs an ungranted upstream edit, name that boundary rather than directing the developer to cross it. In "summary", name each standing goal you actually checked and any evidence limitation; do not claim an unread goal was checked. If no standing set is supplied, say so rather than inventing one.
 
 Reconcile the change against the documentation you can see, in the patch and in the ` + contextNoun + `. A change that leaves a document asserting something the change has made false is incomplete: report each contradiction as a finding that names the document and the claim, at major severity or higher, because the documentation is what everyone downstream reads instead of the diff. Name the documents you actually inspected; never report documentation you did not inspect as consistent.
-` + grantScrutiny(scope) + landingScrutiny(scope) + liveCopyScrutiny(scope) + executionScrutiny(scope) + approvalScrutiny(scope) + escalationScrutiny(scope) + `
+` + grantScrutiny(scope) + landingScrutiny(scope) + liveCopyScrutiny(scope) + executionScrutiny(scope) + testPlacementScrutiny + approvalScrutiny(scope) + escalationScrutiny(scope) + `
 Your verdict is a decision your role's authority covers, and it is never put to the operator for approval. ` + terms.StandingGoals + `
 
 ` + terms.PersonWriting + `
@@ -1169,6 +1169,23 @@ func executionScrutiny(scope Scope) string {
 The evidence also carries what the developer recorded executing: the probe it ran before it changed anything, and the checks it ran against the change. It is the developer's own statement, untrusted like the rest, and the harness has already refused a change that recorded nothing where a record was owed — so what this adds for you is the reading no automatic check can make. A record naming a command that could not have exercised what this change altered, or claiming a suite passed on work the patch shows is not finished, is a finding at major severity: the record is what says somebody ran this before it was handed over, and a false one is worse than none. A probe the record says ran and failed is not that, and is not the developer's fault either — it says the environment works and something the change did not cause is red — so judge the change on its own and leave the baseline to the check results. Where the record says nothing was run, the change touches nothing this project's checks read, which is a fact about the change rather than a shortcoming of the developer.
 `
 }
+
+// testPlacementScrutiny is what the reviewer is asked about every test a change
+// adds or changes: where it actually runs to completion, and whether its result
+// depends on the date, the real clock, or how busy the machine is. A test can
+// pass every check a change is put through and still prove nothing, because it
+// skipped in each place it ran, or still be wrong, because it passes only on the
+// day it was written or only on an idle machine; nothing in the check results
+// says so, and a reviewer reading the test is the one reader who can.
+//
+// It holds for both scopes: a branch review judges the tests its commits added
+// the same way. The one shape a mechanical check finds, a fixed date measured
+// against the real clock, is caught in this repository by internal/composition
+// (fixeddates_test.go); the paragraph says that a passing check covers only the
+// shapes it was written for, so it never stands in for the reading.
+const testPlacementScrutiny = `
+For each test the change adds or changes, work out where it actually runs and whether its result depends on when or how fast it runs, and say so in "summary" for each one. A project's tests can run in more than one place: inside the developer's sandbox, which may have no network and may refuse some system calls; on the checks the project runs on CI, such as GitHub's Linux machines; and on any scheduled check, such as a daily run of the main branch on macOS. Read each test's skip conditions and build constraints against the places the evidence and the repository say the checks run, and decide in which of them it runs to completion. Then read whether it reads the real clock or today's date, or a fixed date the code under test measures against the real clock, and whether it passes only within a short time limit that a busy machine can overrun. Each of these is a finding at major severity, naming the test and its file in plain words and saying where or when it fails: a test that skips or is left out in every place it runs, so it runs nowhere and proves nothing; a test that passes only on the date it was written, or only until some date; a test that passes only on an idle machine; and a test that runs on a system it cannot support and fails there instead of skipping. A passing mechanical check for one of these shapes is not a reason to skip the reading: a check finds only the shapes it was written for.
+`
 
 // approvalScrutiny is what the reviewer is told about the kind its approval
 // carries. The landing scrutiny above says how to judge a change offered as
