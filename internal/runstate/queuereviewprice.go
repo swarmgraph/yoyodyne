@@ -227,7 +227,10 @@ func (r *queueReviews) readQueue(queues *MergeQueueStore, root *repowrite.Pinned
 func (c *queueReviewCache) generations(queues *MergeQueueStore, queueRoot *repowrite.PinnedRoot, at string, file fs.DirEntry) keptGenerations {
 	name := file.Name()
 	entryID := strings.TrimSuffix(strings.TrimPrefix(name, "generations-"), ".json")
-	info, err := file.Info()
+	// The file is looked at through the queue's own directory: before Go 1.26,
+	// an entry of a listing made through a confined root looked itself up by
+	// its relative name from the process's working directory, and found nothing.
+	info, err := queueRoot.Lstat(name)
 	if err != nil {
 		return keptGenerations{problems: []string{fmt.Sprintf("entry %s: %v", entryID, err)}}
 	}
@@ -276,7 +279,7 @@ func (c *queueReviewCache) queueRuns(queues *MergeQueueStore, queueRoot *repowri
 	if record == nil {
 		return nil, fmt.Errorf("the merge queue for %s has no record of its entries", key.TargetBranch)
 	}
-	info, err := record.Info()
+	info, err := queueRoot.Lstat(mergeQueueRecordName)
 	if err != nil {
 		return nil, fmt.Errorf("read the merge queue for %s: %w", key.TargetBranch, err)
 	}
