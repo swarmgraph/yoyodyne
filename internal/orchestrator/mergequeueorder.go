@@ -24,14 +24,14 @@ import (
 // chooses in admission order as an unreadable tracker does.
 var errNoQueueTracker = errors.New("no tracker is configured for the merge queue")
 
-// mergeQueueAgeLimit is how long an entry waits, since admission, before it
-// goes ahead of everything else whatever its priority.
-const mergeQueueAgeLimit = 4 * time.Hour
-
 // Rules that can choose an entry, in the words a record of the choice carries.
 const (
-	MergeQueueRuleInProgress  = "already being checked or reviewed"
-	MergeQueueRuleReturned    = "brought up to date after a conflict"
+	MergeQueueRuleInProgress = "already being checked or reviewed"
+	MergeQueueRuleReturned   = "brought up to date after a conflict"
+	// MergeQueueRuleAged is the age rule, rule 1, which sent any entry waiting
+	// four hours or more first whatever its priority. It is removed and chooses
+	// nothing now; its name is kept so the records of choices it made read as
+	// they did.
 	MergeQueueRuleAged        = "waited four hours or more"
 	MergeQueueRuleUrgent      = "priority 0 code"
 	MergeQueueRuleDocument    = "document"
@@ -78,6 +78,10 @@ type MergeQueueChoice struct {
 	// the chosen entry first, supposing each lands in turn. It is what yoyo status
 	// and the dashboard show the waiting entries in.
 	Order []string
+	// Places are the same entries in the same order, each with the rule that
+	// puts it at its place, its priority and whether a placement put it ahead,
+	// which yoyo status and the dashboard show beside each waiting entry.
+	Places []runstate.MergeQueueOrderPlace
 	// SharedWith are the further code entries that could share the chosen
 	// entry's candidate, in the order they were chosen, and NotShared each
 	// waiting entry passed over for it with the reason (mergequeueshare.go).
@@ -159,7 +163,7 @@ func (c MergeQueueChoice) Why() string {
 			why += fmt.Sprintf("; it was last handed back for a conflict at %s", c.HandedBackAt.Local().Format("Jan 2 15:04 MST"))
 		}
 	case MergeQueueRuleAged:
-		why = "it had waited four hours or more, and an entry that has waited that long goes ahead of everything else whatever its priority"
+		why = "it had waited four hours or more, and under the age rule, since removed, an entry that had waited that long went ahead of everything else whatever its priority"
 	case MergeQueueRuleUrgent:
 		why = "it is priority 0 code, which goes ahead of documents and other code"
 	case MergeQueueRuleDocument:
@@ -215,6 +219,16 @@ func (c MergeQueueChoice) Selection() *runstate.MergeQueueSelection {
 		selection.NotShared = append(selection.NotShared, runstate.MergeQueueNotSharedWith{EntryID: passed.EntryID, Reason: oneline.Bound(passed.Reason, runstate.MaxMergeQueueTextBytes)})
 	}
 	return selection
+}
+
+// Recorded is the order the choice took the waiting entries in, as a pass
+// records it for yoyo status and the dashboard.
+func (c MergeQueueChoice) Recorded() *runstate.MergeQueueOrder {
+	if len(c.Order) == 0 {
+		return nil
+	}
+	selection := c.Selection()
+	return &runstate.MergeQueueOrder{Entries: slices.Clone(c.Order), Rule: selection.Rule, Why: selection.Why, Places: slices.Clone(c.Places), Held: slices.Clone(c.Held)}
 }
 
 // rankedEntry is a waiting entry with what the order decides by.
@@ -312,7 +326,7 @@ func (o queueOrder) entryPaths(ctx context.Context, entry runstate.MergeQueueEnt
 // both and waits only for the landing step. Either is never stopped for an
 // entry that ranks higher, so the checks and review it has are not thrown
 // away because the order's answer changed while it was checked, as when
-// another entry reaches four hours of waiting in the meantime.
+// another entry of higher priority is admitted in the meantime.
 //
 // A candidate checked ahead (mergequeueahead.go) stands on the candidate of the
 // entry it was built on, so it counts only once that entry no longer waits
@@ -377,7 +391,8 @@ func (o queueOrder) pickOn(ctx context.Context, key runstate.MergeQueueKey, wait
 	if len(waiting) == 1 && len(returned) == 0 {
 		// Whether it is a document is recorded even here, because the choice
 		// made after it lands reads that from this record.
-		return MergeQueueChoice{Entry: waiting[0], Rule: MergeQueueRuleOnlyWaiting, Document: o.documentKind(ctx, waiting[0]), Order: []string{waiting[0].EntryID}}, true
+		only := runstate.MergeQueueOrderPlace{EntryID: waiting[0].EntryID, Rule: MergeQueueRuleOnlyWaiting}
+		return MergeQueueChoice{Entry: waiting[0], Rule: MergeQueueRuleOnlyWaiting, Document: o.documentKind(ctx, waiting[0]), Order: []string{waiting[0].EntryID}, Places: []runstate.MergeQueueOrderPlace{only}}, true
 	}
 	admitted, queued := map[string]struct{}{}, map[string]struct{}{}
 	for _, entry := range waiting {
@@ -488,14 +503,18 @@ func (o queueOrder) pickOn(ctx context.Context, key runstate.MergeQueueKey, wait
 	// The entries held back by another entry's item follow the rest: they can
 	// go only once what holds them has landed. The entries a hold keeps back
 	// follow them.
-	order := append(rankAll(candidates, o.now, o.lastLandedDocument), rankAll(behind, o.now, false)...)
-	order = append(order, rankAll(held, o.now, false)...)
-	choice := MergeQueueChoice{Order: order, TrackerUnread: unread, Held: holds.record(waiting, o.now), FilesUnread: holds.unreadable, holds: holds}
+	places := append(rankAll(candidates, o.lastLandedDocument, false), rankAll(behind, false, true)...)
+	places = append(places, rankAll(held, false, false)...)
+	order := make([]string, 0, len(places))
+	for _, place := range places {
+		order = append(order, place.EntryID)
+	}
+	choice := MergeQueueChoice{Order: order, Places: places, TrackerUnread: unread, Held: holds.record(waiting, o.now), FilesUnread: holds.unreadable, holds: holds}
 	if len(candidates) == 0 {
 		choice.Rule = MergeQueueRuleAllHeld
 		return choice, false
 	}
-	chosen, rule, placed, passedOver := rank(candidates, o.now, o.lastLandedDocument)
+	chosen, rule, placed, passedOver := rank(candidates, o.lastLandedDocument)
 	choice.Entry, choice.Rule, choice.Passed, choice.PlacedFirst = chosen.entry, rule, queuePassedOver(waiting, chosen.entry), placed
 	choice.Priority, choice.PriorityKnown, choice.PriorityLastRead = chosen.priority, chosen.readable, chosen.lastRead
 	choice.Document, choice.DocumentPassedOver, choice.HandedBackAt = chosen.document, passedOver, handedBackAt(chosen, rule)
@@ -615,15 +634,21 @@ func (t *conflictTurns) read(key runstate.MergeQueueKey) ([]runstate.MergeQueueE
 	return all, true
 }
 
-// rankAll is every candidate's entry id in the order the rules take them,
-// supposing each lands in turn: after a document, the next is chosen as the
-// document rule says it is after a document landing.
-func rankAll(candidates []rankedEntry, now time.Time, lastDocument bool) []string {
+// rankAll is every candidate in the order the rules take them, supposing each
+// lands in turn, with the rule that puts each at its place: after a document,
+// the next is chosen as the document rule says it is after a document landing.
+// waitsOnItem marks candidates held back by another waiting entry's item.
+func rankAll(candidates []rankedEntry, lastDocument, waitsOnItem bool) []runstate.MergeQueueOrderPlace {
 	remaining := slices.Clone(candidates)
-	order := make([]string, 0, len(remaining))
+	order := make([]runstate.MergeQueueOrderPlace, 0, len(remaining))
 	for len(remaining) > 0 {
-		chosen, _, _, _ := rank(remaining, now, lastDocument)
-		order = append(order, chosen.entry.EntryID)
+		chosen, rule, placed, _ := rank(remaining, lastDocument)
+		place := runstate.MergeQueueOrderPlace{EntryID: chosen.entry.EntryID, Rule: rule, PlacedFirst: placed, WaitsOnItem: waitsOnItem}
+		if chosen.readable && !chosen.document {
+			priority := chosen.priority
+			place.Priority, place.PriorityLastRead = &priority, chosen.lastRead
+		}
+		order = append(order, place)
 		lastDocument = chosen.document
 		remaining = slices.DeleteFunc(remaining, func(r rankedEntry) bool { return r.entry.EntryID == chosen.entry.EntryID })
 	}
@@ -712,21 +737,24 @@ func queuePassedOver(waiting []runstate.MergeQueueEntry, chosen runstate.MergeQu
 // it, and whether the document rule was passed over. candidates is not empty.
 //
 // After an entry already in progress, a code entry brought up to date after a
-// conflict at landing goes first, ahead of the age rule and every numbered
-// rule, the one handed back earliest first (conflictTurns). Its candidate is
-// code, so it is built alone.
+// conflict at landing goes first, ahead of every numbered rule, the one handed
+// back earliest first (conflictTurns). Its candidate is code, so it is built
+// alone.
+//
+// Rule 1, the age rule, is removed: how long an entry has waited never puts it
+// ahead of another. The other rules keep their numbers.
 //
 // Within rule 2, and within each priority under rule 4, an entry whose work
 // item was placed first goes ahead, earliest placement first, and the rest
 // follow in admission order. A placement never lifts an entry past an entry
-// already in progress or one that has waited four hours, nor into a higher
-// rule, because each rule's members are chosen before placement is looked at.
+// already in progress, nor into a higher rule, because each rule's members are
+// chosen before placement is looked at.
 //
 // lastDocument says the last candidate the queue landed was a document
 // candidate. Then, where any code entry waits under rule 4 or rule 5, the
 // document rule is passed over for this one choice, so a document candidate
 // never lands twice in a row while ordinary code waits.
-func rank(candidates []rankedEntry, now time.Time, lastDocument bool) (rankedEntry, string, bool, bool) {
+func rank(candidates []rankedEntry, lastDocument bool) (rankedEntry, string, bool, bool) {
 	for _, r := range candidates {
 		if r.inProgress {
 			return r, MergeQueueRuleInProgress, false, false
@@ -746,21 +774,6 @@ func rank(candidates []rankedEntry, now time.Time, lastDocument bool) (rankedEnt
 			return returned[i].entry.Order < returned[j].entry.Order
 		})
 		return returned[0], MergeQueueRuleReturned, false, false
-	}
-	var aged []rankedEntry
-	for _, r := range candidates {
-		if now.Sub(r.entry.AdmittedAt) >= mergeQueueAgeLimit {
-			aged = append(aged, r)
-		}
-	}
-	if len(aged) > 0 {
-		sort.SliceStable(aged, func(i, j int) bool {
-			if !aged[i].entry.AdmittedAt.Equal(aged[j].entry.AdmittedAt) {
-				return aged[i].entry.AdmittedAt.Before(aged[j].entry.AdmittedAt)
-			}
-			return aged[i].entry.Order < aged[j].entry.Order
-		})
-		return aged[0], MergeQueueRuleAged, false, false
 	}
 	var urgent []rankedEntry
 	for _, r := range candidates {

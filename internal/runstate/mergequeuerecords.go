@@ -310,6 +310,29 @@ type MergeQueueOrder struct {
 	// Held are the waiting entries the choice passed over because a change
 	// handed back for a conflict holds files they change.
 	Held []MergeQueueHeldEntry `json:"held,omitempty"`
+	// Places are the same waiting entries, in the same order, each with the
+	// rule that puts it at its place. A pass recorded before they were kept has
+	// none.
+	Places []MergeQueueOrderPlace `json:"places,omitempty"`
+}
+
+// MergeQueueOrderPlace is one waiting entry's place in the queue's order and
+// what put it there.
+type MergeQueueOrderPlace struct {
+	EntryID string `json:"entry_id"`
+	// Rule names the rule that puts the entry at its place.
+	Rule string `json:"rule"`
+	// PlacedFirst says the Lead Product Manager's placement of the entry's work
+	// item first put it ahead of an entry admitted earlier under the same rule.
+	PlacedFirst bool `json:"placed_first,omitempty"`
+	// Priority is the entry's work item's priority where it is known, and
+	// PriorityLastRead says it is the one last read because the tracker could
+	// not be read this time.
+	Priority         *int `json:"priority,omitempty"`
+	PriorityLastRead bool `json:"priority_last_read,omitempty"`
+	// WaitsOnItem says the entry's work item depends on another waiting entry's
+	// item, so it waits for that one to land wherever it would otherwise rank.
+	WaitsOnItem bool `json:"waits_on_item,omitempty"`
 }
 
 // MergeQueueHeldEntry is one waiting entry held for a change handed back for a
@@ -364,6 +387,10 @@ func (s *MergeQueueStore) RecordPass(ctx context.Context, key MergeQueueKey, pas
 			held := &order.Held[i]
 			held.Files, _ = BoundConflictPaths(held.Files)
 			held.ForTitle = BoundedMergeQueueText(held.ForTitle)
+		}
+		order.Places = slices.Clone(order.Places)
+		for i := range order.Places {
+			order.Places[i].Rule = BoundedMergeQueueText(order.Places[i].Rule)
 		}
 		pass.Order = &order
 	}

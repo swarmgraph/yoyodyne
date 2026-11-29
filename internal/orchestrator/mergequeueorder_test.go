@@ -201,28 +201,73 @@ func TestOtherCodeGoesByPriorityThenAdmissionAndUnreadableLast(t *testing.T) {
 	}
 }
 
-func TestAnEntryWaitingFourHoursGoesBeforePriorityZeroCode(t *testing.T) {
+// No entry is chosen for how long it has waited: an approval of higher
+// priority lands before an earlier one of lower priority, however long that
+// one has waited (yoyodyne-ifd.429.320).
+func TestAHigherPriorityApprovalLandsBeforeAnEarlierLowerPriorityOneHoweverLongItWaited(t *testing.T) {
+	for _, age := range []time.Duration{time.Hour, 4 * time.Hour, 6 * time.Hour, 30 * time.Hour} {
+		got := chooseFrom(t, true,
+			orderEntry{id: "p2", paths: code, priority: 2, age: age},
+			orderEntry{id: "p1", paths: code, priority: 1, age: 10 * time.Minute},
+		)
+		if got.Entry.EntryID != "p1" || got.Rule != MergeQueueRulePriority {
+			t.Fatalf("with the priority 2 entry waiting %s chose %s by %q, want the later priority 1 entry", age, got.Entry.EntryID, got.Rule)
+		}
+		if got.Rule == MergeQueueRuleAged {
+			t.Fatalf("chose by the removed age rule")
+		}
+	}
 	got := chooseFrom(t, true,
+		orderEntry{id: "doc", paths: intent, age: 5 * time.Hour},
+		orderEntry{id: "p4", paths: code, priority: 4, age: 5 * time.Hour},
 		orderEntry{id: "p0", paths: code, priority: 0, age: time.Hour},
-		orderEntry{id: "young-aged", paths: code, priority: 4, age: 4*time.Hour + time.Minute},
-		orderEntry{id: "oldest", paths: intent, age: 5 * time.Hour},
 	)
-	if got.Entry.EntryID != "oldest" || got.Rule != MergeQueueRuleAged {
-		t.Fatalf("chose %s by %q, want the oldest entry waiting four hours or more", got.Entry.EntryID, got.Rule)
+	if got.Entry.EntryID != "p0" || got.Rule != MergeQueueRuleUrgent {
+		t.Fatalf("chose %s by %q, want priority 0 code ahead of older entries", got.Entry.EntryID, got.Rule)
 	}
-	got = chooseFrom(t, true,
-		orderEntry{id: "p4", paths: code, priority: 4, age: 4 * time.Hour},
-		orderEntry{id: "p0", paths: code, priority: 0, age: time.Hour},
-	)
-	if got.Entry.EntryID != "p4" || got.Rule != MergeQueueRuleAged {
-		t.Fatalf("chose %s by %q, want the entry that has waited exactly four hours", got.Entry.EntryID, got.Rule)
+	if strings.Join(got.Order, ",") != "p0,doc,p4" {
+		t.Fatalf("order %v, want priority 0 code, then the document, then priority 4", got.Order)
 	}
-	got = chooseFrom(t, true,
-		orderEntry{id: "p4", paths: code, priority: 4, age: 4*time.Hour - time.Minute},
-		orderEntry{id: "p0", paths: code, priority: 0, age: time.Hour},
+}
+
+// Every waiting entry is recorded with its place and the rule that puts it
+// there, its priority and whether a placement put it ahead, in the order.
+func TestEveryWaitingEntryIsRecordedWithTheRuleThatPutsItAtItsPlace(t *testing.T) {
+	got := chooseFrom(t, true,
+		orderEntry{id: "p2", paths: code, priority: 2, age: 6 * time.Hour},
+		orderEntry{id: "doc", paths: design, age: 5 * time.Hour},
+		orderEntry{id: "p2-placed", paths: code, priority: 2, age: time.Hour, placedAgo: 30 * time.Minute},
+		orderEntry{id: "held", paths: code, priority: 0, blocker: "p2"},
+		orderEntry{id: "p0", paths: code, priority: 0, age: 10 * time.Minute},
 	)
-	if got.Entry.EntryID != "p0" {
-		t.Fatalf("chose %s, want the priority 0 code ahead of an entry short of four hours", got.Entry.EntryID)
+	type want struct {
+		id, rule string
+		placed   bool
+		priority int
+		waits    bool
+	}
+	wants := []want{
+		{"p0", MergeQueueRuleUrgent, false, 0, false},
+		{"doc", MergeQueueRuleDocument, false, -1, false},
+		{"p2-placed", MergeQueueRulePriority, true, 2, false},
+		{"p2", MergeQueueRulePriority, false, 2, false},
+		{"held", MergeQueueRuleUrgent, false, 0, true},
+	}
+	if len(got.Places) != len(wants) || len(got.Order) != len(wants) {
+		t.Fatalf("places %+v, want %d", got.Places, len(wants))
+	}
+	for i, w := range wants {
+		place := got.Places[i]
+		if place.EntryID != w.id || got.Order[i] != w.id || place.Rule != w.rule || place.PlacedFirst != w.placed || place.WaitsOnItem != w.waits {
+			t.Errorf("place %d = %+v, want %+v", i+1, place, w)
+		}
+		if (w.priority < 0) != (place.Priority == nil) || (place.Priority != nil && *place.Priority != w.priority) {
+			t.Errorf("place %d priority %v, want %d", i+1, place.Priority, w.priority)
+		}
+	}
+	recorded := got.Recorded()
+	if recorded == nil || len(recorded.Places) != len(wants) || recorded.Rule != MergeQueueRuleUrgent {
+		t.Fatalf("recorded order %+v, want every place and the first entry's rule", recorded)
 	}
 }
 
@@ -345,13 +390,17 @@ func TestAPlacementMadeAfterAdmissionChangesTheNextChoice(t *testing.T) {
 	}
 }
 
-func TestAPlacedEntryNeverGoesAheadOfOneWaitingFourHours(t *testing.T) {
-	got := chooseFrom(t, true,
-		orderEntry{id: "placed", paths: code, priority: 0, age: time.Hour, placedAgo: 30 * time.Minute},
-		orderEntry{id: "aged", paths: code, priority: 4, age: 5 * time.Hour},
-	)
-	if got.Entry.EntryID != "aged" || got.Rule != MergeQueueRuleAged || got.PlacedFirst {
-		t.Fatalf("chose %s by %q (placement decided: %v), want the entry waiting four hours", got.Entry.EntryID, got.Rule, got.PlacedFirst)
+// A placed entry goes ahead of an unplaced one of its priority however long
+// the unplaced one has waited (yoyodyne-ifd.429.320).
+func TestAPlacedItemLandsBeforeAnUnplacedOneThatWaitedLonger(t *testing.T) {
+	for _, priority := range []int{0, 2} {
+		got := chooseFrom(t, true,
+			orderEntry{id: "unplaced", paths: code, priority: priority, age: 6 * time.Hour},
+			orderEntry{id: "placed", paths: code, priority: priority, age: time.Hour, placedAgo: 30 * time.Minute},
+		)
+		if got.Entry.EntryID != "placed" || !got.PlacedFirst {
+			t.Fatalf("at priority %d chose %s by %q (placement decided: %v), want the placed entry ahead of the older unplaced one", priority, got.Entry.EntryID, got.Rule, got.PlacedFirst)
+		}
 	}
 }
 
@@ -570,8 +619,8 @@ func TestEveryRuleThatChoosesAnEntryHasAReasonInPlainWords(t *testing.T) {
 }
 
 // A pick with the tracker unreadable applies every rule as it would have with
-// the tracker read: an entry with nothing remembered goes last among code, and
-// an aged entry or a document is still taken ahead of it.
+// the tracker read: an entry with nothing remembered goes last among code, in
+// admission order, and a document is still taken ahead of it.
 func TestAnUnreadableTrackerWithNothingRememberedStillAppliesTheOtherRules(t *testing.T) {
 	got := chooseFrom(t, false,
 		orderEntry{id: "code", paths: code, age: time.Hour},
@@ -581,11 +630,11 @@ func TestAnUnreadableTrackerWithNothingRememberedStillAppliesTheOtherRules(t *te
 		t.Fatalf("chose %s by %q, want the document ahead of code whose priority is unknown", got.Entry.EntryID, got.Rule)
 	}
 	got = chooseFrom(t, false,
-		orderEntry{id: "new", paths: code, age: time.Hour},
-		orderEntry{id: "aged", paths: code, age: 5 * time.Hour},
+		orderEntry{id: "first", paths: code, age: time.Hour},
+		orderEntry{id: "longer", paths: code, age: 5 * time.Hour},
 	)
-	if got.Entry.EntryID != "aged" || got.Rule != MergeQueueRuleAged {
-		t.Fatalf("chose %s by %q, want the entry that waited four hours", got.Entry.EntryID, got.Rule)
+	if got.Entry.EntryID != "first" || got.Rule != MergeQueueRuleUnreadable {
+		t.Fatalf("chose %s by %q, want the first admitted: how long an entry waited chooses nothing", got.Entry.EntryID, got.Rule)
 	}
 	got = chooseFrom(t, false,
 		orderEntry{id: "new", paths: code, age: time.Hour},

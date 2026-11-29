@@ -571,11 +571,10 @@ func queueChose(ctx context.Context, choice MergeQueueChoice) {
 func (p *queueProgress) order() *runstate.MergeQueueOrder {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.chosen == nil || len(p.chosen.Order) == 0 {
+	if p.chosen == nil {
 		return nil
 	}
-	selection := p.chosen.Selection()
-	return &runstate.MergeQueueOrder{Entries: slices.Clone(p.chosen.Order), Rule: selection.Rule, Why: selection.Why, Held: slices.Clone(p.chosen.Held)}
+	return p.chosen.Recorded()
 }
 
 func withQueueProgress(ctx context.Context, progress *queueProgress) context.Context {
