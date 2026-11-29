@@ -3272,7 +3272,11 @@ func (a *activeRun) handOverApproved(ctx context.Context) (Outcome, error) {
 		}
 	}
 	if err := push(ctx); err != nil {
-		if !parksTheRun(err) {
+		// A stop for a restart onto a new build is not the publication's ending
+		// either: the run may be kept in flight for the session that comes back,
+		// and pauseForRedeploy ends the instance itself where it cannot be
+		// (stoppedForRestart).
+		if !parksTheRun(err) && !stoppedForRestart(ctx) {
 			a.observe(ctx, deliveryPublish, "stopped")
 		}
 		return a.stop(ctx, stoppedBy(runstate.StopPublish, err))

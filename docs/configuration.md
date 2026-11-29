@@ -5850,7 +5850,11 @@ Three divergences are already known and expected. The first two are
 interrupted processes rather than anything about the work. A run interrupted while its
 reviewer was being asked resumes at the checks rather than at the review, because
 a resumed run re-earns the whole gate, and no definition has a transition from
-the review back to the check; such a run records a divergence naming both. A
+the review back to the check; such a run records a divergence naming both. A run
+whose merge a person approves, stopped to restart onto a new build while its
+approved change was being pushed, is the same case one state later: its instance
+is left standing in `publish` rather than sent to `abandoned`, and the resumed
+run's checks record the divergence from there. A
 process killed inside integration is settled by the sweep as succeeded with its
 instance still standing in `integrate`, and records the gap that leaves. (That
 is a local promotion; a process killed while landing through a pull request is

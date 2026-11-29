@@ -542,12 +542,14 @@ func stoppedForRestart(ctx context.Context) bool {
 }
 
 // restartEndings is the outcome each state a restart can stop a run in has for
-// a run that ended there: the developer's and the reviewer's `stopped`, and the
-// check's `unrunnable`, which is what a check stage that judged nothing ends on.
+// a run that ended there: the developer's, the reviewer's and the publication's
+// `stopped`, and the check's `unrunnable`, which is what a check stage that
+// judged nothing ends on.
 var restartEndings = map[string]string{
 	deliveryDevelop: "stopped",
 	deliveryCheck:   "unrunnable",
 	deliveryReview:  "stopped",
+	deliveryPublish: "stopped",
 }
 
 // observeRestartEnded records the ending of a run a restart stopped and which
