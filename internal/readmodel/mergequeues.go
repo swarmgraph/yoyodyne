@@ -258,6 +258,12 @@ type QueueEntryStanding struct {
 	// (mergequeuecandidates.go).
 	Carries   []QueueCandidateEntry `json:"carries,omitempty"`
 	CarriedIn string                `json:"carried_in,omitempty"`
+	// CarriesSays is Carries in one line, as every surface prints it, and
+	// empty where the candidate carries one change.
+	CarriesSays string `json:"carries_says,omitempty"`
+	// Split is the split of a failed candidate the entry is in a part of,
+	// where it is in one (mergequeuesplits.go).
+	Split *QueueSplitStanding `json:"split,omitempty"`
 	// GitHubChecks is GitHub's required checks on the entry's newest
 	// candidate, with the wait for GitHub to start them apart from the time
 	// they ran, where the candidate was pushed for them and nothing has begun
@@ -281,6 +287,12 @@ type QueueEntryStanding struct {
 	// repeatedStop is the queue's worker stopping on this entry the same way
 	// on its latest passes, where it has (mergequeuesteps.go).
 	repeatedStop *queueRepeatedStop
+	// splitMark is the mark on the entry's landing record naming the split it
+	// is in a part of; landedHere says its landing record holds a landed
+	// candidate, and landedWith how many other entries that candidate landed.
+	splitMark  *runstate.MergeQueueSplitMark
+	landedHere bool
+	landedWith int
 }
 
 // QueueOrderPlace is one waiting entry's place in the queue's order: the
@@ -416,6 +428,9 @@ type MergeQueueStanding struct {
 	FirstEntry string `json:"first_entry,omitempty"`
 	FirstRule  string `json:"first_rule,omitempty"`
 	FirstWhy   string `json:"first_why,omitempty"`
+	// Figures is what the queue did in the last day, where the read was made
+	// at a known time (mergequeuesplits.go).
+	Figures *QueueFigures `json:"figures,omitempty"`
 }
 
 // recentlyFinishedShown bounds the finished entries a queue shows.
@@ -477,10 +492,11 @@ func readMergeQueue(queues MergeQueues, key runstate.MergeQueueKey, now time.Tim
 		problems = append(problems, fmt.Sprintf("the queue for %s could not be read: %v", key.TargetBranch, err))
 		return standing, strings.Join(problems, "; ")
 	}
-	var open, finished []QueueEntryStanding
+	var open, finished, all []QueueEntryStanding
 	var left time.Time
 	for _, entry := range runstate.MergeQueueWorkOrder(entries) {
 		read, problem := readQueueEntry(queues, key, entry)
+		all = append(all, read)
 		read.Label, read.ModeLabel = read.State.Label(), modeWords(read.Mode)
 		if problem != "" {
 			problems = append(problems, problem)
@@ -506,6 +522,11 @@ func readMergeQueue(queues MergeQueues, key runstate.MergeQueueKey, now time.Tim
 		orderPlaces(open, pass.Order.Places, now)
 	}
 	sayCarried(open)
+	problems = append(problems, saySplits(queues, key, open)...)
+	for index := range open {
+		open[index].CarriesSays = carriesSays(open[index].Carries)
+	}
+	standing.Figures = queueFigures(queues, key, all, now)
 	placeTheHead(open, left, standing)
 	overdueSteps(&standing, open, now, overdueAfter)
 	standing.Open, standing.Finished = len(open), len(finished)
@@ -602,6 +623,15 @@ func readQueueEntry(queues MergeQueues, key runstate.MergeQueueKey, entry runsta
 		read.State, read.Why = QueueEntryUncertain, "its landing record could not be read, so nothing is said about whether it landed"
 		return read, fmt.Sprintf("the landing record of %s could not be read: %v", entry.EntryID, err)
 	}
+	if landed {
+		if mark := landing.Split; mark != nil {
+			copied := *mark
+			read.splitMark = &copied
+		}
+		if completion := landing.Completion; completion != nil {
+			read.landedHere, read.landedWith = true, len(completion.With)
+		}
+	}
 	if landed && placedByLanding(&read, landing) {
 		carriesOnLanding(queues, key, &read, landing)
 		if read.State != QueueEntryForgeHolds && read.State != QueueEntryAwaitsForge {
@@ -647,6 +677,24 @@ func placedByLanding(read *QueueEntryStanding, landing runstate.MergeQueueLandin
 		} else {
 			read.State, read.Why = QueueEntryRecording, fmt.Sprintf("landed on %s as %s; recording the landing on the run and the work item is not finished", landing.TargetBranch, shortened(completion.Landed))
 		}
+		if n := len(completion.With); n > 0 {
+			with := make([]string, 0, n)
+			for _, other := range completion.With {
+				with = append(with, fmt.Sprintf("entry %d (%s)", other.EntryOrder, other.WorkItemID))
+			}
+			noun := "changes"
+			if n == 1 {
+				noun = "change"
+			}
+			read.Why += fmt.Sprintf(", with %d other %s in the same candidate: %s", n, noun, strings.Join(with, ", "))
+		}
+		return true
+	}
+	// An entry carried in another entry's candidate landed with it; that
+	// entry's completion records its run and work item.
+	if with := landing.LandedWith; with != nil {
+		read.Landed, read.Generation = with.Landed, with.Generation
+		read.State, read.Why = QueueEntryLanded, fmt.Sprintf("landed on %s as %s in candidate %d of entry %d, with the other changes that candidate carried", landing.TargetBranch, shortened(with.Landed), with.Generation, with.EntryOrder)
 		return true
 	}
 	if handback := landing.Handback; handback != nil {
@@ -730,7 +778,7 @@ func placeByCandidate(read *QueueEntryStanding, generations []runstate.MergeQueu
 	}
 	switch {
 	case latest.Invalidated != nil:
-		read.Why = fmt.Sprintf("candidate %d stopped being one that could land (%s); it is built again on the target as it stands", latest.Number, invalidationWords(latest.Invalidated.Reason))
+		read.Why = fmt.Sprintf("candidate %d stopped being one that could land (%s); it is built again on the target as it stands", latest.Number, splitInvalidationWords(latest))
 	case latest.WaitsOnTarget():
 		base := latest.BaseCheck
 		read.State = QueueEntryTargetRed
@@ -799,10 +847,16 @@ func (s Standing) RenderMergeQueues() string {
 		if queue.FirstRule != "" {
 			fmt.Fprintf(&rendered, "  first in the queue's order (%s): %s\n", queue.FirstRule, queue.FirstWhy)
 		}
+		if figures := queue.Figures; figures != nil && (figures.Candidates > 0 || figures.Splits > 0) {
+			fmt.Fprintf(&rendered, "  figures: %s\n", figures.Says)
+		}
 		for _, entry := range queue.Entries {
 			fmt.Fprintf(&rendered, "  %d. %s %s — %s, in %s — %s\n", entry.Place, entry.WorkItemID, entry.Title, entry.Label, entry.ModeLabel, entry.Why)
-			if carries := carriesSays(entry.Carries); carries != "" {
-				fmt.Fprintf(&rendered, "     its candidate carries %s\n", carries)
+			if entry.CarriesSays != "" {
+				fmt.Fprintf(&rendered, "     its candidate carries %s\n", entry.CarriesSays)
+			}
+			if entry.Split != nil {
+				fmt.Fprintf(&rendered, "     split: %s\n", entry.Split.Says)
 			}
 			if entry.InOrder != nil {
 				fmt.Fprintf(&rendered, "     in the queue's order: %s\n", entry.InOrder.Says)

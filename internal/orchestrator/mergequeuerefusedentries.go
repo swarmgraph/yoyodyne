@@ -9,7 +9,9 @@ package orchestrator
 // not among them, the generation, which is held on that entry's record, is set
 // aside as one that can no longer land (runstate.MergeQueueEntriesRefused), so
 // the first entry and the rest are built again without the refused ones and
-// earn their checks and review afresh.
+// earn their checks and review afresh. For a code candidate the rest are one
+// part of a split (mergequeuesplit.go), so they are built again together as
+// the next candidate, whether or not the first entry was refused.
 //
 // Every refused entry's hand-back is written before the generation is set
 // aside, because once it is set aside the failure no longer reads as one. A
@@ -20,6 +22,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/mason-bryant/yoyodyne/internal/oneline"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
@@ -79,7 +82,12 @@ func (p MergeQueuePromoter) handBackRefused(ctx context.Context, q *queuePromoti
 		}
 		given = append(given, target)
 	}
-	if !firstRefused && failure.Generation.Invalidated == nil {
+	if rest := unrefused(failure); len(rest) > 0 && !selectedDocument(failure.Generation.Selection) {
+		why := fmt.Sprintf("the independent reviewer of generation %d's candidate refused %d of its %d changes by name, and the rest are built again together without them", failure.Generation.Number, len(failure.RefusedEntries), len(failure.Generation.Entries))
+		if err := p.writeSplit(q, failure.Generation, runstate.MergeQueueSplitRefusedEntries, "", why, [][]string{rest}, runstate.MergeQueueEntriesRefused); err != nil {
+			return err
+		}
+	} else if !firstRefused && failure.Generation.Invalidated == nil {
 		generation := failure.Generation
 		generation.Invalidated = &runstate.MergeQueueInvalidation{Reason: runstate.MergeQueueEntriesRefused, At: q.now()}
 		if err := p.Queue.RecordGeneration(q.worker, q.key, generation); err != nil {
@@ -99,6 +107,18 @@ func (p MergeQueuePromoter) handBackRefused(ctx context.Context, q *queuePromoti
 		}
 	}
 	return undelivered
+}
+
+// unrefused is the ids of the entries of the failure's candidate its review
+// did not refuse, in the candidate's order.
+func unrefused(failure MergeQueueFailure) []string {
+	var rest []string
+	for _, entry := range failure.Generation.Entries {
+		if !slices.ContainsFunc(failure.RefusedEntries, func(r runstate.MergeQueueCandidateEntry) bool { return r.EntryID == entry.EntryID }) {
+			rest = append(rest, entry.EntryID)
+		}
+	}
+	return rest
 }
 
 // refusedEntryReason is why one refused entry is handed back: the reviewer

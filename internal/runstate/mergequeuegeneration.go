@@ -307,6 +307,10 @@ type MergeQueueGeneration struct {
 	// never cleared: a generation that stopped being promotable is replaced by a
 	// new one rather than revived.
 	Invalidated *MergeQueueInvalidation `json:"invalidated,omitempty"`
+	// Split is the failed candidate cut into parts, written in the same save
+	// as its invalidation and never changed after (mergequeuesplit.go). It is
+	// nil on every other generation.
+	Split *MergeQueueSplit `json:"split,omitempty"`
 }
 
 // Binding is the digest every piece of this generation's evidence names. A
@@ -780,10 +784,15 @@ const (
 	// never charged to the change.
 	MergeQueueReviewedFilesDiffer MergeQueueInvalidationReason = "reviewed_files_differ"
 	// MergeQueueEntriesRefused is a candidate of several entries whose review
-	// refused some of them by name and not its first entry. Those entries are
-	// handed back on their own records; the first entry, refused by nobody, is
-	// built again without them and earns its checks and review afresh, and
-	// nothing is charged to it.
+	// refused some of them by name. Those entries are handed back on their own
+	// records; the rest, refused by nobody, are built again without them and
+	// earn their checks and review afresh, and nothing is charged to them.
+	//
+	// The same reason sets aside a candidate one of whose entries left the
+	// queue before it landed — superseded, withdrawn, or newly held — and then
+	// MergeQueueInvalidation.Left names them. It is the reason, rather than a
+	// new one, because a build that does not know Left still reads it and does
+	// the right thing: builds the entry again without them and charges nothing.
 	MergeQueueEntriesRefused MergeQueueInvalidationReason = "entries_refused"
 	// MergeQueueCandidateSplit is a document candidate of several entries that
 	// failed a check, or whose review refused it as a whole. Nothing says which
@@ -806,6 +815,10 @@ type MergeQueueInvalidation struct {
 	// invalidated, where that is the reason.
 	ObservedTarget string    `json:"observed_target,omitempty"`
 	At             time.Time `json:"at"`
+	// Left are the entries that left the queue while the candidate carrying
+	// them waited to land, for a candidate set aside for that
+	// (MergeQueueEntriesRefused), and empty otherwise.
+	Left []string `json:"left,omitempty"`
 }
 
 // MergeQueueGateError is a generation that is not verified, and why.
@@ -1121,6 +1134,16 @@ func (g MergeQueueGeneration) validate() error {
 		if g.Invalidated.At.IsZero() {
 			problems = append(problems, errors.New("invalidation time is required"))
 		}
+		for _, left := range g.Invalidated.Left {
+			if !mergeQueueEntryIDPattern.MatchString(left) || g.Invalidated.Reason != MergeQueueEntriesRefused {
+				problems = append(problems, fmt.Errorf("the invalidation names %q as an entry that left the candidate, which is no entry it can name", left))
+			}
+		}
+	}
+	if g.Split != nil {
+		if err := g.Split.validate(g); err != nil {
+			problems = append(problems, err)
+		}
 	}
 	if err := errors.Join(problems...); err != nil {
 		return fmt.Errorf("merge queue generation %d: %w", g.Number, err)
@@ -1326,8 +1349,12 @@ func revisable(recorded, revised MergeQueueGeneration) error {
 	if (recorded.Selection == nil) != (revised.Selection == nil) || (recorded.Selection != nil && !recorded.Selection.Same(*revised.Selection)) {
 		return conflict("the rule that chose its entry is fixed when it is recorded")
 	}
-	if recorded.Invalidated != nil && (revised.Invalidated == nil || *revised.Invalidated != *recorded.Invalidated) {
+	if recorded.Invalidated != nil && (revised.Invalidated == nil || !sameInvalidation(*revised.Invalidated, *recorded.Invalidated)) {
 		return conflict("an invalidation is never withdrawn or rewritten")
+	}
+	// A split is written with the invalidation it explains, and never after.
+	if recorded.Invalidated != nil && ((recorded.Split == nil) != (revised.Split == nil) || (recorded.Split != nil && !recorded.Split.same(*revised.Split))) {
+		return conflict("a split is written with its candidate's invalidation and never changed")
 	}
 	// A finished stage that reached a result is never replaced; one that ended
 	// without one earned nothing, and is set aside for another attempt.

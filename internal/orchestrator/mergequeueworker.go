@@ -554,6 +554,17 @@ func (w MergeQueueWorker) current(ctx context.Context, lease *runstate.Lease, ke
 				reason = runstate.MergeQueueCandidateLost
 			}
 		}
+		// A candidate one of whose further entries left the queue never lands
+		// with it: it is built again without that entry, and nothing is charged.
+		var left []string
+		if reason == "" {
+			if left, err = entriesLeft(w.Queue, key, standing, heldEntries(choice)); err != nil {
+				return standing, configured, err
+			}
+			if len(left) > 0 {
+				reason = runstate.MergeQueueEntriesRefused
+			}
+		}
 		if reason == "" {
 			if resuming {
 				*resumed = append(*resumed, resumedSays(key, standing, target, read, reason))
@@ -561,7 +572,12 @@ func (w MergeQueueWorker) current(ctx context.Context, lease *runstate.Lease, ke
 			generation, err := w.reconcile(ctx, lease, key, standing)
 			return generation, configured, err
 		}
-		if _, err := w.invalidate(lease, key, standing, reason, target); err != nil {
+		if len(left) > 0 {
+			standing.Invalidated = leftInvalidation(left, w.now())
+			if err := w.Queue.RecordGeneration(lease, key, standing); err != nil {
+				return standing, configured, fmt.Errorf("set generation %d aside, which carries entries that left the queue (%s): %w", standing.Number, strings.Join(left, ", "), err)
+			}
+		} else if _, err := w.invalidate(lease, key, standing, reason, target); err != nil {
 			return standing, configured, err
 		}
 		if resuming {
@@ -596,10 +612,11 @@ func (w MergeQueueWorker) candidateOthers(key runstate.MergeQueueKey, choice Mer
 	for _, entry := range entries {
 		byID[entry.EntryID] = entry
 	}
+	held := heldEntries(choice)
 	var still []runstate.MergeQueueEntry
 	for _, listed := range standing {
 		entry, found := byID[listed.EntryID]
-		if !found || entry.Head() != listed.ApprovedHead || (w.Waiting != nil && !w.Waiting(entry)) {
+		if !found || entry.Head() != listed.ApprovedHead || (w.Waiting != nil && !w.Waiting(entry)) || held[listed.EntryID] {
 			continue
 		}
 		still = append(still, entry)
