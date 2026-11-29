@@ -380,7 +380,11 @@ The merge queue's review of a candidate uses the same pair
 (`mergequeuereviewrouting.go`): the operation is the generation, its endpoint and
 its one switch are kept on `MergeQueueGeneration.ReviewRouting`, and the serving
 endpoint is on the review evidence. A project that does not enable fallback never
-reaches any of this.
+reaches any of this. With `execution.reviewer_models.shadow_merge_queue` set, `ask` also starts a
+shadow review of the candidate beside the counting one (`beginShadowReview`,
+settled by `shadowAsking.settle` before the generation is read again;
+`mergequeueshadow.go`), and records it on `MergeQueueGeneration.ShadowReview`,
+which nothing reads to decide anything.
 
 ### How is a stopped run classified, and what does the item say?
 `stop` decides first whether the error is a pause (usage limit, provider stop,

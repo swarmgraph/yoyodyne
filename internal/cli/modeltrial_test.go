@@ -209,3 +209,15 @@ func TestModelTrialReviewsTakesNoArguments(t *testing.T) {
 		t.Fatalf("stderr = %q", stderr.String())
 	}
 }
+
+func TestModelTrialQueueReviewsTakesNoArguments(t *testing.T) {
+	t.Parallel()
+
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"model-trial", "merge-queue", "run-1"}, &stdout, &stderr, "test"); code != 2 {
+		t.Fatalf("code = %d, want 2", code)
+	}
+	if !strings.Contains(stderr.String(), `model-trial merge-queue does not take "run-1"`) || !strings.Contains(stderr.String(), "yoyo model-trial merge-queue [options]") {
+		t.Fatalf("stderr = %q", stderr.String())
+	}
+}

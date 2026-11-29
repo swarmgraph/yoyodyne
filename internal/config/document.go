@@ -236,6 +236,7 @@ type reviewerModelsDocument struct {
 	Documents        *ModelKind `yaml:"documents"`
 	Code             *ModelKind `yaml:"code"`
 	CompareDocuments *bool      `yaml:"compare_documents"`
+	ShadowMergeQueue *ModelKind `yaml:"shadow_merge_queue"`
 }
 
 type ciChecksDocument struct {

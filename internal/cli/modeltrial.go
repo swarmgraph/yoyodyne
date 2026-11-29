@@ -25,6 +25,9 @@ func runModelTrial(ctx context.Context, args []string, stdout, stderr io.Writer)
 	if len(args) > 0 && args[0] == "reviews" {
 		return showReviewComparison(args[1:], stdout, stderr)
 	}
+	if len(args) > 0 && args[0] == "merge-queue" {
+		return showShadowReviews(args[1:], stdout, stderr)
+	}
 	if len(args) > 0 && args[0] == "show" {
 		args = args[1:]
 	}
@@ -133,10 +136,67 @@ func showReviewComparison(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
+// showShadowReviews lists each merge queue candidate whose review was made a
+// second time on another model beside the review that counts
+// (execution.reviewer_models.shadow_merge_queue), with both verdicts and what
+// each review cost.
+func showShadowReviews(args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("model-trial merge-queue", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	configPath := flags.String("config", "", "configuration file path (default: the nearest project configuration)")
+	jsonOutput := flags.Bool("json", false, "emit machine-readable JSON")
+	positional, err := parseArguments(flags, args)
+	if err != nil {
+		return 2
+	}
+	if len(positional) > 0 {
+		fmt.Fprintf(stderr, "model-trial merge-queue does not take %q\n", positional[0])
+		printModelTrialUsage(stderr)
+		return 2
+	}
+	listing, err := readShadowReviews(*configPath)
+	if err != nil {
+		fmt.Fprintf(stderr, "model-trial merge-queue failed: %v\n", err)
+		return 1
+	}
+	if *jsonOutput {
+		return writeJSON(stdout, stderr, listing)
+	}
+	fmt.Fprintln(stdout, listing.Render())
+	if listing.Problem != "" {
+		return 1
+	}
+	return 0
+}
+
+// readShadowReviews opens the merge queues and the cost log the listing is
+// read from. A cost log that will not open costs only the costs, and says so.
+func readShadowReviews(configPath string) (readmodel.ShadowReviews, error) {
+	resolved, err := loadConfiguration(configPath)
+	if err != nil {
+		return readmodel.ShadowReviews{}, err
+	}
+	stateRoot, err := productStateRoot(resolved)
+	if err != nil {
+		return readmodel.ShadowReviews{}, err
+	}
+	productID := resolved.Config.Product.ID
+	queues, err := runstate.NewMergeQueueStore(stateRoot, productID)
+	if err != nil {
+		return readmodel.ShadowReviews{}, fmt.Errorf("open the merge queues: %w", err)
+	}
+	sources := readmodel.ShadowReviewSources{Queues: queues, Kind: string(resolved.Config.Execution.ReviewerModels.ShadowMergeQueue)}
+	if spend, err := runstate.NewSpendStore(stateRoot, productID); err == nil {
+		sources.Spend = spend
+	}
+	return readmodel.ReadShadowReviews(sources), nil
+}
+
 func printModelTrialUsage(writer io.Writer) {
 	fmt.Fprintln(writer, `Usage: yoyo model-trial [show] [options]
        yoyo model-trial defect <run-id> --note <text> [--resolution] [options]
        yoyo model-trial reviews [options]
+       yoyo model-trial merge-queue [options]
 
 Shows the trial of starting developer runs on the cheaper model: with
 execution.developer_cheaper_first on, eligible runs alternate between starting
@@ -167,9 +227,16 @@ on: both verdicts, whether they agree, how many agree, and how many times the
 cheaper reviewer approved what the stronger refused. The stronger reviewer's
 verdict alone decides whether a publication lands.
 
+"merge-queue" lists each merge queue candidate whose review was made a
+second time on another model, with execution.reviewer_models.shadow_merge_queue
+naming its kind: both verdicts, whether they agree on approve, repair or
+escalate, how many times the second review sent back what the counting review
+approved and approved what it sent back, and what each review cost. Only the
+counting review's verdict decides what the queue does with a candidate.
+
 Options:
   --config <path>   configuration file (default: the nearest .yoyodyne/config.yaml)
-  --json            emit machine-readable JSON (show and reviews only)
+  --json            emit machine-readable JSON (show, reviews and merge-queue only)
   --note <text>     what the defect is and where it was found (defect only)`)
 }
 

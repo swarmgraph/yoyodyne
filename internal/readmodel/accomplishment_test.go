@@ -351,8 +351,8 @@ func TestAccomplishmentLeavesComparisonReviewsOutOfTheReviews(t *testing.T) {
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("second reviews are\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	if math.Abs(with.ComparisonCostUSD-0.6) > 1e-9 || !strings.Contains(with.ComparisonsSays, "2 second reviews of documents on the cheaper model cost $0.60") ||
-		!strings.Contains(with.ComparisonsSays, "1 provider call costing $0.10 could not be tied to one second review") {
+	if math.Abs(with.ComparisonCostUSD-0.6) > 1e-9 || !strings.Contains(with.ComparisonsSays, "2 second reviews made only to compare models cost $0.60") ||
+		!strings.Contains(with.ComparisonsSays, "1 provider call costing $0.10 could not be tied to one document's second review") {
 		t.Fatalf("second reviews cost %v, said %q", with.ComparisonCostUSD, with.ComparisonsSays)
 	}
 	if len(without.Comparisons) != 0 || without.ComparisonsSays != "" {
