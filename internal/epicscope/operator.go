@@ -17,9 +17,13 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
-// lockWait bounds the wait for the lock. What it waits on is one small write by
-// another process, so a longer wait is a holder that is not coming back.
-const lockWait = 5 * time.Second
+// LockWait bounds the wait for this record's lock, and for the epics' progress
+// lock a join takes inside it. What it waits on is a few small writes, but each
+// is flushed to disk, and while many test packages or runs write at once one
+// such write has been measured holding the lock for nearly five seconds, and a
+// first join makes three. A holder that dies lets go of the lock with it, so
+// the wait is long only behind a holder that is alive and still writing.
+const LockWait = 30 * time.Second
 
 // Operator makes the operator's own acts on the record. Each act reads the file
 // and replaces it whole while holding the lock, so two acts at once lose
@@ -324,7 +328,7 @@ func (o *Operator) change(apply func(*Record) error) (Record, error) {
 	if err != nil {
 		return Record{}, fmt.Errorf("open the lock on the record of named epics: %w", err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), lockWait)
+	ctx, cancel := context.WithTimeout(context.Background(), LockWait)
 	defer cancel()
 	release, err := runstate.LockFile(ctx, lock)
 	if err != nil {
