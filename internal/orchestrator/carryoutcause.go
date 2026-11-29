@@ -81,8 +81,12 @@ func (c CarryOut) refusedOnClosedItem(ctx context.Context, task CarryOutTask, er
 // holds as closed since before the decision was made: the one case a closed
 // item's recovery is not set aside as no longer applying (closedSinceDecided),
 // and is refused for good instead. An item that cannot be read is not taken as
-// closed.
+// closed. A run kept under its own identifier, as a document's publication run
+// is, has no tracker item, so the tracker is not asked about it.
 func closedBeforeDecided(ctx context.Context, task CarryOutTask, itemOf func(context.Context, string) (beads.WorkItem, bool)) bool {
+	if _, ours := runOfItem(task.WorkItemID); ours {
+		return false
+	}
 	item, read := itemOf(ctx, task.WorkItemID)
 	return read && item.ID == task.WorkItemID && item.Status == closedStatus && !closedSinceDecided(item, task.DecidedAt)
 }
