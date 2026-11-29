@@ -174,11 +174,11 @@ func nameFiles(files []string) string {
 	return text
 }
 
-// sharing says in ordinary words which entries could share the chosen entry's
+// sharing says in ordinary words which entries share the chosen entry's
 // candidate and which were passed over and why, and nothing where no other
-// entry was considered. The worker still builds, checks and lands a candidate
-// from the chosen entry alone, so the words say that the entries that could
-// share it wait for candidates of their own.
+// entry was considered. The worker builds one candidate of the chosen entry and
+// those that share it, checked, reviewed and landed together
+// (MergeQueueWorker.build).
 func (c MergeQueueChoice) sharing() string {
 	if len(c.SharedWith) == 0 && len(c.NotShared) == 0 {
 		return ""
@@ -189,11 +189,11 @@ func (c MergeQueueChoice) sharing() string {
 		for _, entry := range c.SharedWith {
 			ids = append(ids, entry.EntryID)
 		}
-		noun, rest := "entries", "those entries each wait"
+		noun := "entries"
 		if n == 1 {
-			noun, rest = "entry", "that entry waits"
+			noun = "entry"
 		}
-		why += fmt.Sprintf("; %d further code %s (%s) could share its candidate, but for now it is built, checked and landed alone, and %s for a candidate of its own", n, noun, strings.Join(ids, ", "), rest)
+		why += fmt.Sprintf("; %d further code %s (%s) share its candidate, which is built, checked, reviewed and landed with all of them together", n, noun, strings.Join(ids, ", "))
 	} else {
 		why += "; no other waiting entry could share its candidate"
 	}

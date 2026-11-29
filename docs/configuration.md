@@ -8382,10 +8382,21 @@ date after a conflict still takes its candidate alone. The record of each
 choice names every entry chosen and each one passed over with its reason. With
 1 the queue takes one code change at a time, as it did before the key existed.
 The default and the bounds are held in the harness; a value outside them,
-zero included, refuses the configuration. For now the queue chooses and records
-the entries that share a candidate, and still builds, checks, reviews and lands
-the candidate from the first entry alone; the rest wait for candidates of their
-own until building a candidate of several entries is finished.
+zero included, refuses the configuration. The entries chosen are applied in
+order on the target as one candidate commit. An entry whose change no longer
+merges onto the target is handed back exactly as it would be alone, and the
+rest are built without it. The candidate runs every check any of its entries
+would run alone, and one independent review judges each entry against its own
+work item. When it lands, every entry is recorded as landed by the one merge,
+with the entries landed beside it, and each entry's run and work item are told;
+the cost of the checks and the review is shared equally between the entries'
+runs. Where the candidate lands through a pull request, the pull request names
+each entry and its work item. A review that refuses named entries hands back
+only those, and the rest are built again without them. Cutting a failed
+candidate in two until the failing entry is found is not built yet: until it
+is, a candidate of several entries that fails a check, or that its review
+refuses as a whole, hands its first entry back to the development manager
+with every entry named, and the other entries wait for the next candidate.
 
 `execution.merge_queue`, `execution.merge_queue_step_overdue_after` and
 `execution.merge_queue_code_batch` are configuration keys, so a running part of

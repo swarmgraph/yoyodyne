@@ -596,6 +596,18 @@ func (q *queuePromotion) begin(ctx context.Context) error {
 			q.outcome.Refusal, q.outcome.Uncovered = refusal, true
 			return nil
 		}
+		// Every other entry the candidate carries lands on the same check, so
+		// each one's run is held to it as the first entry's is.
+		for _, other := range listedOthers(generation) {
+			run, err := q.p.Pipeline.Store.Load(other.RunID)
+			if err != nil {
+				return fmt.Errorf("read run %s, whose checks the candidate's checks may stand in for: %w", other.RunID, err)
+			}
+			if refusal := mergeQueueStandsIn(run, q.entry.Mode, generation, q.p.Pipeline.Config.PathChecks, q.p.Pipeline.declaration(other)); refusal != "" {
+				q.outcome.Refusal, q.outcome.Uncovered = fmt.Sprintf("for entry %s, which the candidate carries: %s", other.EntryID, refusal), true
+				return nil
+			}
+		}
 		path, err := q.path(ctx)
 		if err != nil {
 			return err
