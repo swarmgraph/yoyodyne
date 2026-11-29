@@ -298,11 +298,15 @@ func (w MergeQueueWorker) pushForForge(ctx context.Context, lease *runstate.Leas
 	if err := w.Queue.RecordGeneration(lease, key, generation); err != nil {
 		return generation, fmt.Errorf("record the push of generation %d's candidate for the forge's checks: %w", generation.Number, err)
 	}
+	carried, err := carriedEntries(w.Queue, key, generation, entry)
+	if err != nil {
+		return generation, err
+	}
 	opened, err := p.Publisher.Ensure(ctx, publish.Request{
 		Head:  branch,
 		Base:  key.TargetBranch,
-		Title: fmt.Sprintf("%s: %s", entry.WorkItemID, entry.WorkItemTitle),
-		Body: fmt.Sprintf("Merge queue candidate %s for %s: %s at %s with %s merged onto it, generation %d of entry %s. GitHub's required checks (%s) run on it beside its quick local checks, and an independent review once the quick checks pass; it is merged only once all of them pass.\n\nRun: %s\n",
+		Title: candidatePullRequestTitle(carried),
+		Body: candidatePullRequestItems(carried) + fmt.Sprintf("Merge queue candidate %s for %s: %s at %s with %s merged onto it, generation %d of entry %s. GitHub's required checks (%s) run on it beside its quick local checks, and an independent review once the quick checks pass; it is merged only once all of them pass.\n\nRun: %s\n",
 			generation.Candidate, entry.WorkItemID, key.TargetBranch, generation.TargetBase, headNamed(entry), generation.Number, entry.EntryID,
 			strings.Join(generation.Checks.ForgeChecks, ", "), entry.RunID) + nonEmptyLine(p.factoryLine(ctx)),
 		Mark: forgeMark(ctx, p.Factory, entry.ProductID, p.Config.Product.ID),

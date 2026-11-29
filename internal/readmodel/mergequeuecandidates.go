@@ -129,6 +129,8 @@ func invalidationWords(reason runstate.MergeQueueInvalidationReason) string {
 		return "its files differ from the approved head its review stood on"
 	case runstate.MergeQueueEntriesRefused:
 		return "its reviewer refused some of the changes it carried, and the rest are built again without them"
+	case runstate.MergeQueueCandidateSplit:
+		return "it carried several documents and failed with nothing saying which one was at fault, so each document is tried as a candidate of its own, and only one that fails alone is handed back"
 	}
 	return string(reason)
 }

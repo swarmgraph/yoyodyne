@@ -875,11 +875,15 @@ func (q *queuePromotion) openPullRequest(ctx context.Context) error {
 	if err := q.request(runstate.MergeQueueOpenPullRequest, attempt.Candidate, ""); err != nil {
 		return err
 	}
+	carried, err := q.carried(attempt.Generation)
+	if err != nil {
+		return err
+	}
 	opened, err := q.p.Pipeline.Publisher.Ensure(ctx, publish.Request{
 		Head:  attempt.CandidateBranch,
 		Base:  q.key.TargetBranch,
-		Title: fmt.Sprintf("%s: %s", q.entry.WorkItemID, q.entry.WorkItemTitle),
-		Body:  q.pullRequestBody(ctx, *attempt),
+		Title: candidatePullRequestTitle(carried),
+		Body:  q.pullRequestBody(ctx, *attempt, carried),
 		Mark:  forgeMark(ctx, q.p.Pipeline.Factory, q.entry.ProductID, q.p.Pipeline.Config.Product.ID),
 	})
 	if err != nil {
@@ -893,7 +897,25 @@ func (q *queuePromotion) openPullRequest(ctx context.Context) error {
 
 // pullRequestBody describes the candidate's pull request, ending on the line
 // that names the factory that opened it (Pipeline.factoryLine).
-func (q *queuePromotion) pullRequestBody(ctx context.Context, attempt runstate.MergeQueuePromotionAttempt) string {
+// carried is every entry generation number's candidate carries, the
+// promotion's own entry first (carriedEntries). A generation not on the
+// entry's record carries the entry alone.
+func (q *queuePromotion) carried(number uint64) ([]runstate.MergeQueueEntry, error) {
+	generations, err := q.p.Queue.Generations(q.key, q.entry.EntryID)
+	if err != nil {
+		return nil, fmt.Errorf("read the generations of merge queue entry %d: %w", q.entry.Order, err)
+	}
+	for _, generation := range generations {
+		if generation.Number == number {
+			return carriedEntries(q.p.Queue, q.key, generation, q.entry)
+		}
+	}
+	return []runstate.MergeQueueEntry{q.entry}, nil
+}
+
+// pullRequestBody's carried are the entries the candidate carries, the
+// promotion's own first, each of which a candidate of several names.
+func (q *queuePromotion) pullRequestBody(ctx context.Context, attempt runstate.MergeQueuePromotionAttempt, carried []runstate.MergeQueueEntry) string {
 	opener := q.p.Pipeline.factoryLine(ctx)
 	if opener != "" {
 		opener += "\n"
@@ -904,6 +926,10 @@ func (q *queuePromotion) pullRequestBody(ctx context.Context, attempt runstate.M
 	}
 	body := fmt.Sprintf("Merge queue candidate %s for %s: %s at %s with %s merged onto it. Its configured checks passed and an independent reviewer approved it, both bound to generation %d of entry %s.\n\nRun: %s\n",
 		attempt.Candidate, q.entry.WorkItemID, q.key.TargetBranch, attempt.TargetBase, headNamed(q.entry), attempt.Generation, q.entry.EntryID, q.entry.RunID)
+	if len(carried) > 1 {
+		body = fmt.Sprintf("Merge queue candidate %s: %s at %s with %d changes merged onto it. Its configured checks passed and an independent reviewer approved it, both bound to generation %d of entry %s.\n\n",
+			attempt.Candidate, q.key.TargetBranch, attempt.TargetBase, len(carried), attempt.Generation, q.entry.EntryID) + candidatePullRequestItems(carried)
+	}
 	if q.entry.Publication != "" {
 		body += "Approved as: " + q.entry.Publication + "\n"
 	}
@@ -1045,7 +1071,7 @@ func (q *queuePromotion) fresh(ctx context.Context, mutation runstate.MergeQueue
 		}
 		if len(refused) > 0 {
 			return refuse(fmt.Sprintf("the candidate changes protected paths %s does not grant (%s), so it lands nothing",
-				q.entry.WorkItemID, strings.Join(refused, ", ")))
+				q.grantingItems(), strings.Join(refused, ", ")))
 		}
 	}
 	if attempt.Path == runstate.MergeQueueLandThroughForgeQueue {
@@ -1241,7 +1267,37 @@ func (q *queuePromotion) refusedPaths(ctx context.Context, item beads.WorkItem, 
 	if p.Worktrees != nil {
 		exports = p.Worktrees.CurrentExports()
 	}
-	return protectedpath.Protect(p.Config, exports...).Refused(changed, protectedpath.Grants(grantEvidence(item)...)), nil
+	protect := protectedpath.Protect(p.Config, exports...)
+	generations, err := q.p.Queue.Generations(q.key, q.entry.EntryID)
+	if err != nil {
+		return nil, fmt.Errorf("read the generations of merge queue entry %d: %w", q.entry.Order, err)
+	}
+	// A candidate of several entries has each entry's paths judged by its own
+	// work item's grants, as the worker judged them.
+	for _, generation := range generations {
+		if generation.Number == attempt.Generation && len(generation.Entries) > 1 {
+			return p.refusedEach(ctx, q.p.Lander.CandidatePaths, protect, generation, changed, item)
+		}
+	}
+	return protect.Refused(changed, protectedpath.Grants(grantEvidence(item)...)), nil
+}
+
+// grantingItems names the work item, or for a candidate of several the work
+// items, whose grants the candidate's paths were judged by.
+func (q *queuePromotion) grantingItems() string {
+	attempt := q.attempt()
+	if attempt == nil {
+		return q.entry.WorkItemID
+	}
+	carried, err := q.carried(attempt.Generation)
+	if err != nil || len(carried) < 2 {
+		return q.entry.WorkItemID
+	}
+	ids := make([]string, 0, len(carried))
+	for _, entry := range carried {
+		ids = append(ids, entry.WorkItemID)
+	}
+	return "the work item of the entry changing each of them (" + strings.Join(ids, ", ") + ")"
 }
 
 // standing is the attempt's generation as it is recorded now, and a refusal

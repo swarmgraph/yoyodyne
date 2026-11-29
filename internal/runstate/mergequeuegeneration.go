@@ -371,6 +371,13 @@ type MergeQueueSelection struct {
 	// choice that considered no other entry, which is every choice with
 	// execution.merge_queue_code_batch at 1 and every choice recorded before the
 	// setting existed.
+	//
+	// On a document choice (Document), SharedWith are instead the further
+	// document entries the candidate carries with the chosen entry, which are
+	// built, checked, reviewed and landed with it, and NotShared each waiting
+	// document left for the next document candidate with the reason
+	// ("Waiting documents land together" in
+	// docs/designs/integration-through-a-merge-queue.md).
 	SharedWith []string                  `json:"shared_with,omitempty"`
 	NotShared  []MergeQueueNotSharedWith `json:"not_shared,omitempty"`
 }
@@ -753,10 +760,17 @@ const (
 	// built again without them and earns its checks and review afresh, and
 	// nothing is charged to it.
 	MergeQueueEntriesRefused MergeQueueInvalidationReason = "entries_refused"
+	// MergeQueueCandidateSplit is a document candidate of several entries that
+	// failed a check, or whose review refused it as a whole. Nothing says which
+	// change failed, so no entry is handed back for it and none is charged:
+	// each entry's landing record is marked to be tried alone
+	// (MergeQueueTryAlone), and each is then built, checked and reviewed as a
+	// candidate of its own, in the order the failed candidate applied them.
+	MergeQueueCandidateSplit MergeQueueInvalidationReason = "split"
 )
 
 func (r MergeQueueInvalidationReason) valid() bool {
-	return r == MergeQueueTargetMoved || r == MergeQueueChecksChanged || r == MergeQueueCandidateLost || r == MergeQueueBaseNotLanded || r == MergeQueueReviewedFilesDiffer || r == MergeQueueEntriesRefused
+	return r == MergeQueueTargetMoved || r == MergeQueueChecksChanged || r == MergeQueueCandidateLost || r == MergeQueueBaseNotLanded || r == MergeQueueReviewedFilesDiffer || r == MergeQueueEntriesRefused || r == MergeQueueCandidateSplit
 }
 
 // MergeQueueInvalidation is when and why a generation stopped being
