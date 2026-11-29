@@ -550,6 +550,37 @@ code never had, and it is kept true by golden traces that record what each path
 actually produced, so a change in behavior shows up as a diff rather than as a
 document nobody re-read.
 
+## Which Go version the checks use
+
+Every Go target in the Makefile — `build`, `test`, `race`, `vet`, `test-macos`,
+`race-macos`, `doccheck` and `codex-resume` — runs on the Go version `go.mod`
+names: its `toolchain` line where it has one, and its `go` line otherwise. That
+is the version GitHub's checks install (`go-version-file: go.mod`), so a change
+cannot pass here on a newer Go and then fail there on the difference. The
+Makefile does it with Go's own toolchain selection, by exporting `GOTOOLCHAIN`
+set to that version, and its `toolchaincheck` target prints the version used
+before anything else runs:
+
+```
+Go checks run on go1.25.0, the version go.mod names.
+```
+
+Go fetches that version into its module cache the first time it is asked for
+it, which needs the internet and a writable module cache. The harness's own
+checks have both. An agent sandbox has neither, so inside one, until the version
+has been fetched on the machine, the Go targets stop at once with the line the
+harness reads as a check that could not run, carrying Go's own reason, rather
+than building or testing on another version. Running `go version` once outside
+the sandbox, with `GOTOOLCHAIN` set to that version, fetches it; after that a
+sandbox only reads it.
+
+A `GOTOOLCHAIN` you set yourself is kept. `GOTOOLCHAIN=local make test` runs on
+this machine's own Go, and the check says which version that was beside the one
+`go.mod` names. A Go command you run directly, such as a focused `go test`,
+is not run through the Makefile, so it uses this machine's Go unless you set
+`GOTOOLCHAIN` for it too. `gofmt`, which `make fmtcheck` runs, is this machine's
+own.
+
 ## Where the build cache goes
 
 The Go toolchain writes what it has compiled to `$GOCACHE`, which defaults to a
