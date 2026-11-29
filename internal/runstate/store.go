@@ -52,10 +52,6 @@ type Store struct {
 	// stateRoot is the state root the store was made over, which the product's
 	// merge queues are read from (MergeQueueLanding).
 	stateRoot string
-	// queueReviewCache keeps what the merge queues' records and logs were read
-	// as for pricing, by file (queuereviewprice.go). It is nil in a store not
-	// made by NewStore, which reads them afresh each time.
-	queueReviewCache *queueReviewCache
 	// sharedSpends is the team's shared record of what each item has spent, handed
 	// to every triage store this store makes. It is nil with team mode off.
 	sharedSpends SharedSpends
@@ -227,12 +223,11 @@ func NewStore(root string, productID domain.ProductID) (*Store, error) {
 		return nil, err
 	}
 	return &Store{
-		root:             filepath.Join(home.ProductDirectory(root, string(productID)), "runs"),
-		productID:        productID,
-		stateRoot:        root,
-		queueReviewCache: newQueueReviewCache(),
-		promotionWait:    promotionQueueWait,
-		leaseWait:        leaseGrace,
+		root:          filepath.Join(home.ProductDirectory(root, string(productID)), "runs"),
+		productID:     productID,
+		stateRoot:     root,
+		promotionWait: promotionQueueWait,
+		leaseWait:     leaseGrace,
 	}, nil
 }
 

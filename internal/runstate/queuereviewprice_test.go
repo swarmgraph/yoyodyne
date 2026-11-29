@@ -6,6 +6,8 @@ package runstate
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -71,6 +73,15 @@ func oneEntryGeneration(t *testing.T, queues *MergeQueueStore, item string) (Mer
 
 func usd(amount float64) *float64 { return &amount }
 
+// admittedAs is the record a run keeps of its change's admission to the main
+// queue as entry.
+func admittedAs(entry MergeQueueCandidateEntry) *MergeQueueAdmissionRecord {
+	return &MergeQueueAdmissionRecord{
+		EntryID: entry.EntryID, Order: entry.EntryOrder, Repository: mainQueue.Repository, TargetBranch: mainQueue.TargetBranch,
+		Mode: MergeQueueHarness, ApprovedHead: strings.Repeat("a", 40), AdmittedAt: time.Date(2026, 10, 8, 9, 0, 0, 0, time.UTC),
+	}
+}
+
 func TestTheQueuesReviewOfARunsChangeIsPartOfTheRunsPrice(t *testing.T) {
 	t.Parallel()
 
@@ -129,7 +140,7 @@ func TestACandidateOfThreeEntriesChargesItsReviewAThirdToEachRun(t *testing.T) {
 		t.Fatalf("RecordGeneration() = %v", err)
 	}
 	for _, entry := range generation.Entries {
-		queuedRun(t, store, entry.RunID, entry.WorkItemID, 1.0, nil)
+		queuedRun(t, store, entry.RunID, entry.WorkItemID, 1.0, admittedAs(entry))
 	}
 	appendQueueReview(t, queues, generation, usd(0.9))
 
@@ -184,7 +195,8 @@ func TestAQueueReviewWhoseCostIsUnknownIsNeverPricedAsNothing(t *testing.T) {
 		}
 		queues := newMergeQueueStore(t, root)
 		entry, generation := oneEntryGeneration(t, queues, "yoyodyne-ifd.335")
-		queuedRun(t, store, entry.RunID, "yoyodyne-ifd.335", 2.0, nil)
+		admitted := entry.AdmissionRecord()
+		queuedRun(t, store, entry.RunID, "yoyodyne-ifd.335", 2.0, &admitted)
 		appendQueueReview(t, queues, generation, nil)
 
 		price, err := store.Price("yoyodyne-ifd.335")
@@ -209,7 +221,8 @@ func TestAQueueReviewWhoseCostIsUnknownIsNeverPricedAsNothing(t *testing.T) {
 		}
 		queues := newMergeQueueStore(t, root)
 		entry, _ := oneEntryGeneration(t, queues, "yoyodyne-ifd.335")
-		queuedRun(t, store, entry.RunID, "yoyodyne-ifd.335", 2.0, nil)
+		admitted := entry.AdmissionRecord()
+		queuedRun(t, store, entry.RunID, "yoyodyne-ifd.335", 2.0, &admitted)
 
 		price, err := store.Price("yoyodyne-ifd.335")
 		if err != nil || len(price.Runs) != 1 {
@@ -223,4 +236,61 @@ func TestAQueueReviewWhoseCostIsUnknownIsNeverPricedAsNothing(t *testing.T) {
 			t.Fatalf("the run's floor = %v, want the 2.00 its own log holds", run.CostUSD)
 		}
 	})
+}
+
+// Saving a reviewed generation records which runs its review charges, beside
+// the queue, so a price reads one small record per run and never the queue's
+// history. A queue whose records were written before that is indexed once, by
+// the first price that needs it, and priced the same way.
+func TestAQueuesReviewsAreFoundThroughEachRunsOwnRecord(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	store, err := NewStore(root, "yoyodyne")
+	if err != nil {
+		t.Fatal(err)
+	}
+	queues := newMergeQueueStore(t, root)
+	generation := threeEntryGeneration(t)
+	if err := queues.RecordGeneration(workerLease(t, queues, mainQueue), mainQueue, generation); err != nil {
+		t.Fatalf("RecordGeneration() = %v", err)
+	}
+	for _, entry := range generation.Entries {
+		queuedRun(t, store, entry.RunID, entry.WorkItemID, 1.0, admittedAs(entry))
+	}
+	appendQueueReview(t, queues, generation, usd(0.9))
+	directory := filepath.Join(queues.Root(), mainQueue.directory())
+	for _, entry := range generation.Entries {
+		if _, err := os.Stat(filepath.Join(directory, queueReviewIndexName(entry.RunID))); err != nil {
+			t.Fatalf("saving the generation left no record of its review for run %s: %v", entry.RunID, err)
+		}
+	}
+
+	// A queue recorded before the index existed has neither the records nor
+	// the marker; the first price builds them and charges the same.
+	listed, err := os.ReadDir(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range listed {
+		if strings.HasPrefix(file.Name(), "reviews-") {
+			if err := os.Remove(filepath.Join(directory, file.Name())); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	price, err := store.Price(generation.Entries[2].WorkItemID)
+	if err != nil || len(price.Runs) != 1 || !price.Priced() || !nearShare(price.TotalUSD, 1.3) {
+		t.Fatalf("Price() = %#v, %v; want 1.30 with a third of the review, from an index built for it", price, err)
+	}
+	if _, err := os.Stat(filepath.Join(directory, queueReviewIndexMarker)); err != nil {
+		t.Fatalf("the index built for the price left no marker, so it would be built again: %v", err)
+	}
+
+	// A run never admitted to a queue reads nothing of it.
+	other := queuedRun(t, store, "", "yoyodyne-ifd.41", 1.0, nil)
+	alone, err := store.PriceRun(other.RunID)
+	if err != nil || !nearShare(alone.CostUSD, 1.0) || !alone.Complete() {
+		t.Fatalf("PriceRun() = %#v, %v; want 1.00 from its own log alone", alone, err)
+	}
 }

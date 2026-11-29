@@ -1227,6 +1227,8 @@ func (s *MergeQueueStore) RecordGeneration(worker *Lease, key MergeQueueKey, gen
 	name := generationsRecordName(generation.EntryID)
 	saveErr := s.saveGenerations(queueRoot, name, encoded)
 	if saveErr == nil {
+		// Which runs its review charges is kept with it (queuereviewprice.go).
+		s.indexReview(queueRoot, key, generation)
 		return nil
 	}
 	// Whether a failed write landed is what the record says, as it is for an
@@ -1239,6 +1241,7 @@ func (s *MergeQueueStore) RecordGeneration(worker *Lease, key MergeQueueKey, gen
 		return fmt.Errorf("%w: save: %w; readback: %w", ErrMergeQueueGenerationSaveUncertain, saveErr, readErr)
 	}
 	if string(landed) == string(encoded) {
+		s.indexReview(queueRoot, key, generation)
 		return nil
 	}
 	return fmt.Errorf("save merge queue generation %d of entry %s: %w; reading it back found it was not saved", generation.Number, generation.EntryID, saveErr)

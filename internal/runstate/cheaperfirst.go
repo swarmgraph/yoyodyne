@@ -336,7 +336,7 @@ func (s *Store) PriceRun(runID string) (RunPrice, error) {
 		return RunPrice{}, err
 	}
 	run := s.priceRun(state)
-	s.queueReviews().charge(&run, state)
+	s.chargeQueueReviews(&run, state)
 	return run, nil
 }
 

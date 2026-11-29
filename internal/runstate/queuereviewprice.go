@@ -6,12 +6,20 @@ package runstate
 // The queue reviews a candidate after the run that made the change has ended,
 // so the review's events go to the generation's own event log
 // (MergeQueueGeneration.EventStream) rather than to the run's, and pricing a
-// run from its own log leaves the review out. This reads every generation the
-// product's queues have recorded, finds the runs whose changes each candidate
-// carried, and charges each of those runs its part of what the generation's log
-// says the provider reported: the whole for a candidate of one entry, and one
-// over the number of entries for a candidate of several, by the same rule the
-// cost log shares such a call by (spendshares.go).
+// run from its own log leaves the review out. Each run whose change a reviewed
+// candidate carried is charged its part of what that log says the provider
+// reported: the whole for a candidate of one entry, and one over the number of
+// entries for a candidate of several, by the same rule the cost log shares such
+// a call by (spendshares.go).
+//
+// Which reviews charge a run is kept beside the queue, one small record per run
+// (reviews-<run>.json in the queue's directory), so pricing a run reads that
+// record and the logs it names and never the queue's whole history. The record
+// is written by the queue's own worker in the same act as saving a reviewed
+// generation (RecordGeneration). A queue whose records predate it is indexed
+// once, by the first price that needs it, and a marker says the queue has been;
+// a write of the index that fails removes the marker, so the next price builds
+// it again rather than trusting an index that may be short.
 //
 // The money is shared and the invocation is not: each run counts the review as
 // one invocation made for it, as the cost log counts a shared call once to each
@@ -19,367 +27,352 @@ package runstate
 // across the runs adds back up to what the review was billed for.
 //
 // A review that recorded a session and whose log cannot say what it cost makes
-// the run's price a floor, never a figure that reads as all of it, and a
-// generations record that cannot be read does the same to every run admitted
-// to that queue.
+// the run's price a floor, never a figure that reads as all of it, and so does
+// an index that could not be read or built.
 
 import (
-	"encoding/json"
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
 	"math"
-	"os"
 	"path"
 	"path/filepath"
-	"regexp"
 	"strings"
-	"sync"
-	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/repowrite"
 )
 
-// queueDirectoryPattern is a queue's directory under the product's merge
-// queues (MergeQueueKey.directory); the events directory beside them is not
-// one.
-var queueDirectoryPattern = regexp.MustCompile(`^[a-f0-9]{32}$`)
+const (
+	queueReviewIndexVersion = 1
+	// queueReviewIndexMarker says every generations record the queue held when
+	// it was written has been indexed, and what could not be read of them.
+	queueReviewIndexMarker = "reviews-index.json"
+	queueReviewIndexLock   = "reviews.lock"
+)
 
-// queueReviewShare is one generation's review as one run is charged for it.
-type queueReviewShare struct {
-	entryID    string
-	generation uint64
-	// log is the generation's event log, and fraction the part of what it
-	// holds that counts to the run.
-	log      string
-	fraction float64
-	// sessioned reports a review session recorded on the generation, so a log
-	// holding no invocation lost one rather than never had one.
-	sessioned bool
+func queueReviewIndexName(runID string) string { return "reviews-" + runID + ".json" }
+
+// queueReviewCharge is one generation's review as one run is charged for it:
+// Numerator over Denominator of what the generation's log holds.
+type queueReviewCharge struct {
+	EntryID     string `json:"entry_id"`
+	Generation  uint64 `json:"generation"`
+	Stream      string `json:"stream"`
+	Sessioned   bool   `json:"sessioned,omitempty"`
+	Numerator   int    `json:"numerator"`
+	Denominator int    `json:"denominator"`
 }
 
-// queueReviews is every merge queue review the product has recorded, by the
-// run each is charged to.
-type queueReviews struct {
-	byRun map[string][]queueReviewShare
-	// unreadable says, by queue directory, why some of that queue's record
-	// could not be read; every run admitted to that queue may be missing a
-	// review from its price.
-	unreadable map[string]string
-	// unlisted says why the queues could not be listed at all, which leaves
-	// every run admitted to any queue possibly missing one.
-	unlisted string
-	cache    *queueReviewCache
-}
-
-// queueReviewCache keeps what the queues' records and the generations' logs
-// were read as, by file, for as long as each file keeps the size and
-// modification time it was read at. A product's queues hold thousands of
-// generations records, and a surface prices one item after another, so
-// reading every record again for each item would make every price wait on all
-// of them. A file that changes is read again; nothing kept is ever used for a
-// file that has.
-type queueReviewCache struct {
-	mu      sync.Mutex
-	records map[string]keptGenerations
-	queues  map[string]keptQueueRuns
-	logs    map[string]keptQueueLog
-}
-
-func newQueueReviewCache() *queueReviewCache {
-	return &queueReviewCache{records: map[string]keptGenerations{}, queues: map[string]keptQueueRuns{}, logs: map[string]keptQueueLog{}}
-}
-
-// fileStamp is what a kept reading is checked against.
-type fileStamp struct {
-	size     int64
-	modified time.Time
-}
-
-func stampOf(info fs.FileInfo) fileStamp {
-	return fileStamp{size: info.Size(), modified: info.ModTime()}
-}
-
-// reviewedCandidate is one generation's review, as one generations record
-// says it: the entries its candidate carried, a run named for each where the
-// generation names them.
-type reviewedCandidate struct {
-	entryID    string
-	generation uint64
-	stream     string
-	sessioned  bool
-	entries    []MergeQueueCandidateEntry
-}
-
-type keptGenerations struct {
-	stamp      fileStamp
-	key        MergeQueueKey
-	candidates []reviewedCandidate
-	problems   []string
-}
-
-type keptQueueRuns struct {
-	stamp fileStamp
-	runs  map[string]string
-	err   error
-}
-
-type keptQueueLog struct {
-	stamp fileStamp
-	spend eventSpend
-}
-
-// queueReviews reads every generation of every queue of the product. It never
-// fails, for the reason pricing a run never fails: what cannot be read is said
-// beside the price it leaves short.
-func (s *Store) queueReviews() *queueReviews {
-	cache := s.queueReviewCache
-	if cache == nil {
-		cache = newQueueReviewCache()
+func (c queueReviewCharge) fraction() float64 {
+	if c.Denominator <= 0 {
+		return 0
 	}
-	reviews := &queueReviews{byRun: map[string][]queueReviewShare{}, unreadable: map[string]string{}, cache: cache}
-	if s.stateRoot == "" {
-		return reviews
+	return float64(c.Numerator) / float64(c.Denominator)
+}
+
+// queueReviewRecord is every review charged to one run.
+type queueReviewRecord struct {
+	Version int                 `json:"version"`
+	RunID   string              `json:"run_id"`
+	Reviews []queueReviewCharge `json:"reviews"`
+}
+
+type queueReviewMarker struct {
+	Version  int      `json:"version"`
+	Problems []string `json:"problems,omitempty"`
+}
+
+// reviewCharges is what one generation's review charges each run whose change
+// its candidate carried. A generation with no review begun, or whose review
+// stood on the run's own approval of identical files, charges nothing: that
+// review is in the run's own log. runs resolves the run of an entry a
+// generation recorded before generations named their entries' runs.
+func reviewCharges(generation MergeQueueGeneration, runs func() (map[string]string, error)) (map[string]queueReviewCharge, error) {
+	if generation.Review == nil || generation.Review.Identical != nil {
+		return nil, nil
+	}
+	entries, err := generation.CandidateEntries()
+	if err != nil {
+		return nil, err
+	}
+	charges := map[string]queueReviewCharge{}
+	for _, entry := range entries {
+		run := entry.RunID
+		if run == "" {
+			known, err := runs()
+			if err != nil {
+				return nil, err
+			}
+			run = known[entry.EntryID]
+		}
+		if run == "" {
+			continue
+		}
+		charge := charges[run]
+		if charge.Denominator == 0 {
+			charge = queueReviewCharge{
+				EntryID: generation.EntryID, Generation: generation.Number, Stream: generation.EventStream(),
+				Sessioned: strings.TrimSpace(generation.Review.SessionID) != "", Denominator: len(entries),
+			}
+		}
+		// Two entries of one candidate made by the same run count both their
+		// parts to it.
+		charge.Numerator++
+		charges[run] = charge
+	}
+	return charges, nil
+}
+
+// queueRunsOnce is the run of every entry a queue admitted, read the first
+// time it is asked for.
+func (s *MergeQueueStore) queueRunsOnce(queueRoot *repowrite.PinnedRoot, key MergeQueueKey) func() (map[string]string, error) {
+	var runs map[string]string
+	var err error
+	read := false
+	return func() (map[string]string, error) {
+		if !read {
+			read = true
+			var queue MergeQueue
+			if queue, err = s.load(queueRoot, key, false); err == nil {
+				runs = make(map[string]string, len(queue.Entries))
+				for _, entry := range queue.Entries {
+					runs[entry.EntryID] = entry.RunID
+				}
+			}
+		}
+		return runs, err
+	}
+}
+
+// indexReview records which runs a saved generation's review charges. It is
+// called once the generation is saved, and a failure to record it removes the
+// queue's marker, so the next price indexes the queue again from its records.
+func (s *MergeQueueStore) indexReview(queueRoot *repowrite.PinnedRoot, key MergeQueueKey, generation MergeQueueGeneration) {
+	charges, err := reviewCharges(generation, s.queueRunsOnce(queueRoot, key))
+	if err == nil && len(charges) == 0 {
+		return
+	}
+	if err == nil {
+		err = withReviewIndexLock(queueRoot, func() error { return writeReviewCharges(queueRoot, charges) })
+	}
+	if err != nil {
+		_ = queueRoot.Remove(queueReviewIndexMarker)
+	}
+}
+
+// withReviewIndexLock holds the queue's index lock, which only an index write
+// takes, for the length of one.
+func withReviewIndexLock(queueRoot *repowrite.PinnedRoot, work func() error) error {
+	file, err := queueRoot.OpenLock(queueReviewIndexLock, 0o600)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	if err := lockStateFile(context.Background(), file); err != nil {
+		return err
+	}
+	defer func() { _ = releaseStateFile(file) }()
+	return work()
+}
+
+// writeReviewCharges adds each run's charge to its record, replacing a charge
+// for the same generation and writing nothing for a record that already says
+// it. The index lock is held.
+func writeReviewCharges(queueRoot *repowrite.PinnedRoot, charges map[string]queueReviewCharge) error {
+	var problems []error
+	for run, charge := range charges {
+		if !ValidRunID(run) {
+			continue
+		}
+		record, err := readReviewCharges(queueRoot, run)
+		if err != nil {
+			problems = append(problems, err)
+			continue
+		}
+		replaced, same := false, false
+		for index, kept := range record.Reviews {
+			if kept.EntryID == charge.EntryID && kept.Generation == charge.Generation {
+				same, replaced = kept == charge, true
+				record.Reviews[index] = charge
+			}
+		}
+		if same {
+			continue
+		}
+		if !replaced {
+			record.Reviews = append(record.Reviews, charge)
+		}
+		record.Version, record.RunID = queueReviewIndexVersion, run
+		encoded, err := encodeRecord("merge queue review index", record)
+		if err == nil {
+			err = queueRoot.WriteFile(queueReviewIndexName(run), encoded, 0o600, false)
+		}
+		if err != nil {
+			problems = append(problems, fmt.Errorf("record the merge queue's reviews of run %s: %w", run, err))
+		}
+	}
+	return errors.Join(problems...)
+}
+
+// readReviewCharges is one run's record, empty where none was written.
+func readReviewCharges(queueRoot *repowrite.PinnedRoot, run string) (queueReviewRecord, error) {
+	encoded, err := queueRoot.ReadFile(queueReviewIndexName(run))
+	if errors.Is(err, fs.ErrNotExist) {
+		return queueReviewRecord{}, nil
+	}
+	if err != nil {
+		return queueReviewRecord{}, fmt.Errorf("read the merge queue's reviews of run %s: %w", run, err)
+	}
+	var record queueReviewRecord
+	if _, err := decodeTolerating(encoded, &record); err != nil {
+		return queueReviewRecord{}, fmt.Errorf("decode the merge queue's reviews of run %s: %w", run, err)
+	}
+	return record, nil
+}
+
+// readReviewMarker is the queue's marker, and false where the queue has not
+// been indexed.
+func readReviewMarker(queueRoot *repowrite.PinnedRoot) (queueReviewMarker, bool, error) {
+	encoded, err := queueRoot.ReadFile(queueReviewIndexMarker)
+	if errors.Is(err, fs.ErrNotExist) {
+		return queueReviewMarker{}, false, nil
+	}
+	if err != nil {
+		return queueReviewMarker{}, false, err
+	}
+	var marker queueReviewMarker
+	if _, err := decodeTolerating(encoded, &marker); err != nil {
+		return queueReviewMarker{}, false, err
+	}
+	return marker, marker.Version == queueReviewIndexVersion, nil
+}
+
+// buildReviewIndex indexes every generations record a queue holds, once, and
+// writes the marker saying it has. A record that cannot be read is named in the
+// marker, and every run of that queue is priced as a floor while it stands.
+func (s *MergeQueueStore) buildReviewIndex(queueRoot *repowrite.PinnedRoot, key MergeQueueKey) (queueReviewMarker, error) {
+	var marker queueReviewMarker
+	err := withReviewIndexLock(queueRoot, func() error {
+		// Another process may have built it while this one waited.
+		if kept, built, err := readReviewMarker(queueRoot); err == nil && built {
+			marker = kept
+			return nil
+		}
+		files, err := queueRoot.ReadDirectory(".")
+		if err != nil {
+			return err
+		}
+		runs := s.queueRunsOnce(queueRoot, key)
+		marker = queueReviewMarker{Version: queueReviewIndexVersion}
+		for _, file := range files {
+			name := file.Name()
+			if file.IsDir() || !strings.HasPrefix(name, "generations-") || !strings.HasSuffix(name, ".json") {
+				continue
+			}
+			entryID := strings.TrimSuffix(strings.TrimPrefix(name, "generations-"), ".json")
+			record, err := s.loadGenerations(queueRoot, key, entryID, false)
+			if err != nil {
+				marker.Problems = append(marker.Problems, err.Error())
+				continue
+			}
+			for _, generation := range record.Generations {
+				charges, err := reviewCharges(generation, runs)
+				if err == nil {
+					err = writeReviewCharges(queueRoot, charges)
+				}
+				if err != nil {
+					marker.Problems = append(marker.Problems, err.Error())
+				}
+			}
+		}
+		encoded, err := encodeRecord("merge queue review index marker", marker)
+		if err != nil {
+			return err
+		}
+		return queueRoot.WriteFile(queueReviewIndexMarker, encoded, 0o600, false)
+	})
+	return marker, err
+}
+
+// queueReviewsOf is every merge queue review charged to one run, where the
+// run's change was admitted to a queue, the directory their logs are kept in,
+// and what makes that list possibly short.
+func (s *Store) queueReviewsOf(state State) ([]queueReviewCharge, string, string) {
+	if state.MergeQueue == nil || s.stateRoot == "" {
+		return nil, "", ""
+	}
+	key := state.MergeQueue.Key()
+	short := func(err error) string {
+		return "the merge queue's record of its reviews could not be read, so the queue's review of this run's change may be missing: " + err.Error()
 	}
 	queues, err := NewMergeQueueStore(s.stateRoot, s.productID)
 	if err != nil {
-		reviews.unlisted = err.Error()
-		return reviews
+		return nil, "", short(err)
 	}
 	root, err := pinStateRoot(queues.stateRoot, queues.anchor)
 	if err != nil {
-		reviews.unlisted = fmt.Sprintf("pin the merge queue state root: %v", err)
-		return reviews
+		return nil, "", short(err)
 	}
 	defer root.Close()
-	base := filepath.ToSlash(queues.directory())
-	listed, err := root.ReadDirectory(base)
+	queueRoot, err := root.OpenDirectory(path.Join(filepath.ToSlash(queues.directory()), key.directory()))
 	if errors.Is(err, fs.ErrNotExist) {
-		return reviews
+		return nil, "", ""
 	}
 	if err != nil {
-		reviews.unlisted = fmt.Sprintf("list the merge queues: %v", err)
-		return reviews
-	}
-	events := filepath.Join(queues.Root(), mergeQueueEventsDirectory)
-	cache.mu.Lock()
-	defer cache.mu.Unlock()
-	for _, entry := range listed {
-		if !entry.IsDir() || !queueDirectoryPattern.MatchString(entry.Name()) {
-			continue
-		}
-		if problem := reviews.readQueue(queues, root, path.Join(base, entry.Name()), events); problem != "" {
-			reviews.unreadable[entry.Name()] = problem
-		}
-	}
-	return reviews
-}
-
-// readQueue adds every review one queue recorded, and says what part of the
-// queue's record could not be read. The cache's lock is held.
-func (r *queueReviews) readQueue(queues *MergeQueueStore, root *repowrite.PinnedRoot, directory, events string) string {
-	queueRoot, err := root.OpenDirectory(directory)
-	if err != nil {
-		return fmt.Sprintf("open the queue: %v", err)
+		return nil, "", short(err)
 	}
 	defer queueRoot.Close()
-	files, err := queueRoot.ReadDirectory(".")
+	marker, built, err := readReviewMarker(queueRoot)
+	if err == nil && !built {
+		marker, err = queues.buildReviewIndex(queueRoot, key)
+	}
 	if err != nil {
-		return fmt.Sprintf("list the queue's records: %v", err)
+		return nil, "", short(err)
 	}
-	var problems []string
-	var record fs.DirEntry
-	for _, file := range files {
-		if file.Name() == mergeQueueRecordName {
-			record = file
-		}
+	record, err := readReviewCharges(queueRoot, state.RunID)
+	if err != nil {
+		return nil, "", short(err)
 	}
-	var runs map[string]string
-	for _, file := range files {
-		name := file.Name()
-		if file.IsDir() || !strings.HasPrefix(name, "generations-") || !strings.HasSuffix(name, ".json") {
-			continue
-		}
-		kept := r.cache.generations(queues, queueRoot, path.Join(directory, name), file)
-		problems = append(problems, kept.problems...)
-		for _, candidate := range kept.candidates {
-			entries := candidate.entries
-			// A generation recorded before a generation named its entries' runs is
-			// a candidate of one, whose run is the queue's own record of its entry.
-			if len(entries) == 1 && entries[0].RunID == "" {
-				if runs == nil {
-					if runs, err = r.cache.queueRuns(queues, queueRoot, path.Join(directory, mergeQueueRecordName), record, kept.key); err != nil {
-						problems = append(problems, err.Error())
-						runs = map[string]string{}
-					}
-				}
-				entries = []MergeQueueCandidateEntry{entries[0]}
-				entries[0].RunID = runs[entries[0].EntryID]
-			}
-			r.add(candidate, entries, filepath.Join(events, mergeQueueEventLogName(candidate.stream)))
-		}
+	problem := ""
+	if len(marker.Problems) > 0 {
+		problem = short(errors.New(strings.Join(marker.Problems, "; ")))
 	}
-	return strings.Join(problems, "; ")
+	return record.Reviews, filepath.Join(queues.Root(), mergeQueueEventsDirectory), problem
 }
 
-// generations is what one generations record says of its reviews, read again
-// only where the file has changed since it was last read.
-func (c *queueReviewCache) generations(queues *MergeQueueStore, queueRoot *repowrite.PinnedRoot, at string, file fs.DirEntry) keptGenerations {
-	name := file.Name()
-	entryID := strings.TrimSuffix(strings.TrimPrefix(name, "generations-"), ".json")
-	// The file is looked at through the queue's own directory: before Go 1.26,
-	// an entry of a listing made through a confined root looked itself up by
-	// its relative name from the process's working directory, and found nothing.
-	info, err := queueRoot.Lstat(name)
-	if err != nil {
-		return keptGenerations{problems: []string{fmt.Sprintf("entry %s: %v", entryID, err)}}
-	}
-	if kept, found := c.records[at]; found && kept.stamp == stampOf(info) {
-		return kept
-	}
-	kept := keptGenerations{stamp: stampOf(info)}
-	encoded, err := readGenerations(queueRoot, name)
-	if err != nil {
-		kept.problems = []string{fmt.Sprintf("entry %s: %v", entryID, err)}
-		return kept
-	}
-	if err := json.Unmarshal(encoded, &kept.key); err != nil {
-		kept.problems = []string{fmt.Sprintf("entry %s: %v", entryID, err)}
-		c.records[at] = kept
-		return kept
-	}
-	recorded, err := queues.decodeGenerations(encoded, kept.key, entryID, false)
-	if err != nil {
-		kept.problems = []string{err.Error()}
-		c.records[at] = kept
-		return kept
-	}
-	for _, generation := range recorded.Generations {
-		if generation.Review == nil || generation.Review.Identical != nil {
-			// No review was begun, or none was run: the candidate stood on the
-			// run's own review, which is in the run's own log.
-			continue
-		}
-		entries, err := generation.CandidateEntries()
-		if err != nil {
-			kept.problems = append(kept.problems, err.Error())
-			continue
-		}
-		kept.candidates = append(kept.candidates, reviewedCandidate{
-			entryID: generation.EntryID, generation: generation.Number, stream: generation.EventStream(),
-			sessioned: strings.TrimSpace(generation.Review.SessionID) != "", entries: entries,
-		})
-	}
-	c.records[at] = kept
-	return kept
-}
-
-// queueRuns is the run of every entry a queue admitted, by entry.
-func (c *queueReviewCache) queueRuns(queues *MergeQueueStore, queueRoot *repowrite.PinnedRoot, at string, record fs.DirEntry, key MergeQueueKey) (map[string]string, error) {
-	if record == nil {
-		return nil, fmt.Errorf("the merge queue for %s has no record of its entries", key.TargetBranch)
-	}
-	info, err := queueRoot.Lstat(mergeQueueRecordName)
-	if err != nil {
-		return nil, fmt.Errorf("read the merge queue for %s: %w", key.TargetBranch, err)
-	}
-	if kept, found := c.queues[at]; found && kept.stamp == stampOf(info) {
-		return kept.runs, kept.err
-	}
-	kept := keptQueueRuns{stamp: stampOf(info)}
-	queue, err := queues.load(queueRoot, key, false)
-	if err != nil {
-		kept.err = err
-	} else {
-		kept.runs = make(map[string]string, len(queue.Entries))
-		for _, entry := range queue.Entries {
-			kept.runs[entry.EntryID] = entry.RunID
-		}
-	}
-	c.queues[at] = kept
-	return kept.runs, kept.err
-}
-
-// add charges one generation's review to the run of every entry its candidate
-// carried, an equal part each.
-func (r *queueReviews) add(candidate reviewedCandidate, entries []MergeQueueCandidateEntry, log string) {
-	part := 1 / float64(len(entries))
-	charged := map[string]int{}
-	for _, entry := range entries {
-		if entry.RunID == "" {
-			continue
-		}
-		// Two entries of one candidate made by the same run count both their
-		// parts to it, as one charge.
-		if at, seen := charged[entry.RunID]; seen {
-			r.byRun[entry.RunID][at].fraction += part
-			continue
-		}
-		charged[entry.RunID] = len(r.byRun[entry.RunID])
-		r.byRun[entry.RunID] = append(r.byRun[entry.RunID], queueReviewShare{
-			entryID: candidate.entryID, generation: candidate.generation, log: log, fraction: part, sessioned: candidate.sessioned,
-		})
-	}
-}
-
-// scan reads one generation's log, again only where it has changed since it
-// was last read.
-func (r *queueReviews) scan(log string) (eventSpend, error) {
-	info, err := os.Stat(log)
-	if err != nil {
-		return scanEventSpend(log)
-	}
-	r.cache.mu.Lock()
-	kept, found := r.cache.logs[log]
-	r.cache.mu.Unlock()
-	if found && kept.stamp == stampOf(info) {
-		return kept.spend, nil
-	}
-	spend, err := scanEventSpend(log)
-	if err != nil {
-		return spend, err
-	}
-	r.cache.mu.Lock()
-	r.cache.logs[log] = keptQueueLog{stamp: stampOf(info), spend: spend}
-	r.cache.mu.Unlock()
-	return spend, nil
-}
-
-// charge adds to one run's price its part of every queue review of its
-// change. A run its own log cannot price stays unknown: a share of a review
+// chargeQueueReviews adds to one run's price its part of every queue review of
+// its change. A run its own log cannot price stays unknown: a share of a review
 // added to nothing would read as all the run cost.
-func (r *queueReviews) charge(run *RunPrice, state State) {
-	if r == nil || !run.Known() {
+func (s *Store) chargeQueueReviews(run *RunPrice, state State) {
+	if !run.Known() {
 		return
 	}
+	charges, events, problem := s.queueReviewsOf(state)
 	var missing []string
-	if state.MergeQueue != nil {
-		if r.unlisted != "" {
-			missing = append(missing, "the merge queues could not be read, so the queue's review of this run's change may be missing: "+r.unlisted)
-		} else if problem, found := r.unreadable[state.MergeQueue.Key().directory()]; found {
-			missing = append(missing, "part of the merge queue's record could not be read, so the queue's review of this run's change may be missing: "+problem)
-		}
+	if problem != "" {
+		missing = append(missing, problem)
 	}
-	for _, share := range r.byRun[state.RunID] {
-		scanned, err := r.scan(share.log)
+	for _, charge := range charges {
+		scanned, err := scanEventSpend(filepath.Join(events, mergeQueueEventLogName(charge.Stream)))
 		if err != nil || scanned.spend.Invocations() == 0 {
-			if share.sessioned {
+			if charge.Sessioned {
 				reason := "its event log holds no invocation to price"
 				if err != nil {
 					reason = err.Error()
 				}
-				missing = append(missing, fmt.Sprintf("the merge queue's review of generation %d of entry %s recorded a session, and what it cost cannot be read: %s", share.generation, share.entryID, reason))
+				missing = append(missing, fmt.Sprintf("the merge queue's review of generation %d of entry %s recorded a session, and what it cost cannot be read: %s", charge.Generation, charge.EntryID, reason))
 			}
 			continue
 		}
 		if scanned.missing != "" {
-			missing = append(missing, fmt.Sprintf("the merge queue's review of generation %d of entry %s: %s", share.generation, share.entryID, scanned.missing))
+			missing = append(missing, fmt.Sprintf("the merge queue's review of generation %d of entry %s: %s", charge.Generation, charge.EntryID, scanned.missing))
 		}
-		part := scanned.spend.part(share.fraction)
+		part := scanned.spend.part(charge.fraction())
 		run.Phases.Merge(part)
 		run.CostUSD += part.TotalUSD()
 		run.Invocations += part.Invocations()
-		run.Tokens.Merge(scanned.tokens.part(share.fraction))
+		run.Tokens.Merge(scanned.tokens.part(charge.fraction()))
 	}
 	if len(missing) == 0 {
 		return
