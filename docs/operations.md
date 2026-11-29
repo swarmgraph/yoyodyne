@@ -6944,6 +6944,21 @@ has the rule.
       passed over (P0, reliability) Provider search path (yoyodyne-h0ou): sequenced behind work in flight: …
   ```
 
+  While epic mode is on, ready work outside the epics the operator named is not
+  work a slot could take, so a slot left empty over only that work is not said
+  as a problem and the health check does not report it. Where no member of an
+  open epic is ready, the line under the running line says the slots stand
+  empty because no member can start yet, and lists what each epic's members
+  wait on, as the epic's own lines in `yoyo status` say it. A member that is
+  ready while a slot stands empty is still said as the problem above.
+
+  ```text
+  Running (1 developer run):
+    …
+    2 developer slots stand empty because no member of the epics you named can start yet, and while epic mode is on nothing outside them starts. This is not a stall; the members wait on:
+      in (P1) Batched landings (yoyodyne-ifd.429.267), waiting on the forge: (P1) Piece 2 (yoyodyne-ifd.429.267.2): its pull request waits for GitHub's checks
+  ```
+
   **A run with no process behind it is named as one rather than as running.**
   Its record says `running` until something writes its ending, and a process
   that dies writes nothing, so it stays on this line, but in place of the
@@ -8020,6 +8035,12 @@ Under the four lines, `yoyo status` reads back every stretch in which this
 product went quiet: nothing started at all, while the tracker reported work
 ready, and no hold, no full machine, no still-moving run and no provider usage
 window accounted for it.
+
+Work the tracker reports ready counts only where a developer run could be
+started for it: not work a conversation carries, not parked work, and, while
+epic mode is on, not work outside the epics the operator named. So a quiet line
+whose only ready work is outside the named epics opens no stall; one with a
+member of a named epic ready still does.
 
 ```text
 nothing started on this product for 7h30m0s from 2026-09-01T06:05:00Z, with 3 items ready; it cleared at 2026-09-01T13:35:00Z

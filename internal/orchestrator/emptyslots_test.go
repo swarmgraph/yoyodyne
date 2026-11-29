@@ -280,3 +280,27 @@ func TestAPullThatFillsOneSlotSaysWhyItLeftTheOther(t *testing.T) {
 		t.Fatalf("note slots = %v, want only the slot the pull left empty", note.Slots)
 	}
 }
+
+// While epic mode is on, ready work outside the named epics is not work a slot
+// could take, so slots empty over only that work are not empty while ready work
+// waits; a member of a named epic ready beside it still is.
+func TestWorkOutsideTheNamedEpicsIsNotReadyWorkAnEmptySlotWaitsOn(t *testing.T) {
+	t.Parallel()
+
+	outside := []readmodel.PassedOverItem{
+		{ID: "yoyodyne-outside-a", Class: runstate.PassedOverOutsideNamedEpics},
+		{ID: "yoyodyne-outside-b", Class: runstate.PassedOverOutsideNamedEpics},
+	}
+	if account := walkAccount([]int{2, 4}, queueOf("yoyodyne-outside-a", "yoyodyne-outside-b"), outside, nil, "", ""); account == nil || !account.Cleared || account.Ended != runstate.EmptySlotsNoReadyWork {
+		t.Fatalf("account = %+v, want it ended as no ready work a slot could take where every ready item is outside the named epics", account)
+	}
+	member := readmodel.PassedOverItem{ID: "yoyodyne-member", Class: runstate.PassedOverSequencedBehindWork, Reason: "it overlaps run-x"}
+	account := walkAccount([]int{2, 4}, queueOf("yoyodyne-outside-a", "yoyodyne-member", "yoyodyne-outside-b"),
+		[]readmodel.PassedOverItem{outside[0], member, outside[1]}, nil, "", "")
+	if account == nil || account.Cleared || account.Cause != ownership.EmptySlotRule || account.Ready != 1 {
+		t.Fatalf("account = %+v, want the slots empty with the one member ready counted", account)
+	}
+	if len(account.Passed) != 1 || account.Passed[0].WorkItemID != member.ID || !strings.Contains(account.Reason, member.ID) {
+		t.Fatalf("account = %+v, want only the member named as passed over", account)
+	}
+}

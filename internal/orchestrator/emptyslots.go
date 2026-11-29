@@ -194,12 +194,13 @@ func noReadyWork() *runstate.EmptySlots {
 
 // keptOutByRule is the classes a ready item is passed over in for a rule of
 // the line's rather than for anything about the item: work overlapping a run
-// in flight, an item already tried, the provider's limit, another slot, a
-// directive pausing it, or the epics the operator named.
+// in flight, an item already tried, the provider's limit, another slot, or a
+// directive pausing it. An item outside the epics the operator named is not
+// counted as waiting at all (walkAccount).
 func keptOutByRule(class runstate.PassedOverClass) bool {
 	switch class {
 	case runstate.PassedOverSequencedBehindWork, runstate.PassedOverAlreadyTried, runstate.PassedOverWaitingOnUsageWindow,
-		runstate.PassedOverLeftForAnotherSlot, runstate.PassedOverPausedByDirective, runstate.PassedOverOutsideNamedEpics:
+		runstate.PassedOverLeftForAnotherSlot, runstate.PassedOverPausedByDirective:
 		return true
 	}
 	return false
@@ -233,8 +234,12 @@ func walkAccount(slots []int, queue backlog.Queue, passed []readmodel.PassedOver
 			ready[entry.ID] = true
 		}
 	}
+	// Nor is an item the named epics keep out while epic mode is on: no slot
+	// may take it until the operator adds it or ends epic mode, so slots empty
+	// over only such work are not empty while ready work waits. Status says
+	// why from the epics' own record (readmodel.EmptySlotsForEpics).
 	for _, item := range passed {
-		if notWaiting(item.Class) {
+		if notWaiting(item.Class) || item.Class == runstate.PassedOverOutsideNamedEpics {
 			delete(ready, item.ID)
 		}
 	}

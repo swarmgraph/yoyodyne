@@ -30,6 +30,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/maystart"
 	"github.com/mason-bryant/yoyodyne/internal/notify"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
@@ -620,7 +621,7 @@ func buildSlackSink(configPath string, poll, heartbeat time.Duration, version st
 			// A held or idle line with work ready to pull says so again while it
 			// stands, because the message that said it began is hours stale by the
 			// time somebody reads it and silence has to keep meaning nothing to do.
-			Backlog: readyBacklog{tracker: tracker},
+			Backlog: readyBacklog{tracker: tracker, stateRoot: stateRoot, product: productID},
 			// How far the binary a live watch session is running is behind what has
 			// landed. A session that stays open runs whatever it was started with,
 			// so a fix merged after it started is not in it until somebody restarts
@@ -880,8 +881,18 @@ func (w logWriter) Write(payload []byte) (int, error) {
 // process's, and it is the tracker's answer rather than a listing this filtered:
 // readiness lives in the tracker's dependency graph, which is the same reason the
 // scheduler asks for it rather than inferring it.
+//
+// While epic mode is on it also leaves out what the epics the operator named
+// keep out, asked of the one decision on what may start (maystart.Decider):
+// work outside them is ready to the tracker and is not work anything will pull,
+// so a quiet line over only that work is the factory doing what the operator
+// asked rather than a stall.
 type readyBacklog struct {
 	tracker beads.Client
+	// stateRoot and product are where the record of the named epics is read.
+	// Empty is a caller that names no epic, which counts as before epic mode.
+	stateRoot string
+	product   domain.ProductID
 }
 
 // trackerTitles is what the tracker calls one item, which is the whole of what
@@ -922,9 +933,19 @@ func (b readyBacklog) Ready(ctx context.Context) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	mayStart := func(string) bool { return true }
+	if b.stateRoot != "" {
+		decide, err := maystart.Decider(b.stateRoot, b.product)
+		if err != nil {
+			return 0, err
+		}
+		mayStart = func(id string) bool {
+			return decide(maystart.Run(maystart.ReadyWork, id)).Answer != maystart.MayNot
+		}
+	}
 	pullable := 0
 	for _, item := range items {
-		if item.Executor.DeveloperRun() && !item.Parking.Parked() {
+		if item.Executor.DeveloperRun() && !item.Parking.Parked() && mayStart(item.ID) {
 			pullable++
 		}
 	}

@@ -1084,6 +1084,11 @@ type Standing struct {
 	// EmptySlotsProblem is why the watch log could not be read for it.
 	EmptySlots        *EmptySlots `json:"empty_slots,omitempty"`
 	EmptySlotsProblem string      `json:"empty_slots_problem,omitempty"`
+	// EmptySlotsForEpics is, in epic mode, the developer slots left free because
+	// no member of the named epics can start, with what the members wait on
+	// (emptyslotsepics.go). Where it is set EmptySlots is not: ready work outside
+	// the named epics is not work a slot could take, so it is no problem.
+	EmptySlotsForEpics *EmptySlotsForEpics `json:"empty_slots_for_epics,omitempty"`
 	// HeldLine is the brake's hold on new work with what it is costing, and nil
 	// where the brake holds nothing. It is what every pass of the development
 	// manager's is shown while the hold stands (heldline.go).
@@ -1622,6 +1627,9 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	sayReturnedWaits(standing.MergeQueues, sources.Runs)
 	standing.LandingHolds, standing.LandingHoldsProblem = ReadLandingHolds(sources.LandingHolds, sources.now())
 	standing.Epics = readEpics(ctx, sources, standing, slices.Concat(needs, Gated(queue)), needsProblem, listed, listedErr)
+	if runningProblem == "" {
+		standing.settleEmptySlotsForEpics(slots.free)
+	}
 	markOutside(standing.DocumentsWaitingForSlot, standing.Epics)
 	standing.MCPCalls, standing.MCPCallsProblem = ReadMCPCalls(sources.MCPCalls, now)
 	standing.IntakeQueries, standing.IntakeQueriesProblem = ReadIntakeQueries(sources.IntakeQueries)
