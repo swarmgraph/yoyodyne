@@ -193,6 +193,11 @@ type Spend struct {
 	// run — and the join is exactly what a later read model over this log is.
 	RunID      string `json:"run_id,omitempty"`
 	WorkItemID string `json:"work_item_id,omitempty"`
+	// Shares, on a call made for a merge queue candidate of several entries,
+	// lists every entry's run with its share of this one line, which the run
+	// above is among (spendshares.go). It is absent on every other line, which
+	// counts wholly to the run it names.
+	Shares []SpendShare `json:"shares,omitempty"`
 	// A side conversation has one of its own for the reason a branch review does.
 	// It is not the main thread it is held beside: a line naming that thread would
 	// put a side turn's cost on a conversation that never took it, and the two are
@@ -419,7 +424,7 @@ func (s Spend) Validate() error {
 	if s.Build != "" && !buildPattern.MatchString(s.Build) {
 		problems = append(problems, errors.New("build is not a revision"))
 	}
-	problems = append(problems, s.subjectProblem(), s.conflictProblem(), s.amountProblem(), s.costProblem())
+	problems = append(problems, s.subjectProblem(), s.sharesProblem(), s.conflictProblem(), s.amountProblem(), s.costProblem())
 	if err := errors.Join(problems...); err != nil {
 		return fmt.Errorf("invalid spend: %w", err)
 	}

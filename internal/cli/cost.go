@@ -158,19 +158,23 @@ func itemCostKinds(parts components, workItemID string) (*runstate.CostKinds, ma
 	if err != nil {
 		return nil, nil, fmt.Sprintf("the spend ledger could not be read: %v", err)
 	}
+	// A call made for a merge queue candidate of several entries counts its
+	// share to each item and once, in full, to the total (spendshares.go).
 	if workItemID != "" {
-		kinds := runstate.KindsOf(lines, func(line runstate.Spend) bool { return line.WorkItemID == workItemID })
+		var kinds runstate.CostKinds
+		for _, line := range lines {
+			kinds.AddPart(line, line.ItemShareFor(workItemID))
+		}
 		return &kinds, nil, ""
 	}
 	total := runstate.KindsOf(lines, nil)
 	items := make(map[string]runstate.CostKinds)
 	for _, line := range lines {
-		if line.WorkItemID == "" {
-			continue
+		for _, charge := range line.ChargedItems() {
+			kinds := items[charge.ID]
+			kinds.AddPart(line, charge.Fraction)
+			items[charge.ID] = kinds
 		}
-		kinds := items[line.WorkItemID]
-		kinds.Add(line)
-		items[line.WorkItemID] = kinds
 	}
 	return &total, items, ""
 }

@@ -496,7 +496,9 @@ func printSpendSubtotal(writer io.Writer, day string, subtotal runstate.SpendRow
 }
 
 // costKinds is the selection's calls in the spend ledger by kind of cost, by
-// the one summation every surface showing cost by kind reads.
+// the one summation every surface showing cost by kind reads. A selection of
+// one run or work item counts its share of a call made for several
+// (runstate.SpendQuery.Part).
 func costKinds(calls *runstate.SpendStore, query runstate.SpendQuery) (*runstate.CostKinds, string) {
 	if calls == nil {
 		return nil, "the spend ledger could not be opened"
@@ -505,7 +507,7 @@ func costKinds(calls *runstate.SpendStore, query runstate.SpendQuery) (*runstate
 	if err != nil {
 		return nil, fmt.Sprintf("the spend ledger could not be read: %v", err)
 	}
-	kinds := runstate.KindsOf(lines, query.Covers)
+	kinds := runstate.KindsFor(lines, query)
 	return &kinds, ""
 }
 
