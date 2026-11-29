@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
@@ -182,6 +183,10 @@ func TestADependencyWaitRecordedAtDevelopingResumesTheSameDeveloperBeforeAnyChec
 	}
 	if !fixture.checksRan() || resumed.Integration == nil || !fixture.tracker.Closed {
 		t.Fatalf("the resumed run did not go on through its checks to integration: %#v (closed=%t)", resumed, fixture.tracker.Closed)
+	}
+	// The run went on, so the item says so, once, naming the run.
+	if continued := continuedNoteCount(fixture.tracker.Notes); continued != 1 || !strings.Contains(fixture.tracker.Notes, "run "+before.RunID+" had paused waiting on") {
+		t.Fatalf("notes after the run went on say so %d times, want once naming run %s:\n%s", continued, before.RunID, fixture.tracker.Notes)
 	}
 }
 
