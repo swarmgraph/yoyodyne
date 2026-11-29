@@ -32,6 +32,9 @@ type queueForge struct {
 	readsFor []string
 	// output is what CheckOutput gives for a check's log, and empty where nil.
 	output func(publish.RequiredCheck) (publish.CheckOutput, error)
+	// started is when the forge says a check began running, and zero for every
+	// check where nil.
+	started func(commit, name string) time.Time
 }
 
 func (f *queueForge) PushBranch(context.Context, publish.PushRequest) error { return nil }
@@ -48,7 +51,11 @@ func (f *queueForge) RequiredChecks(_ context.Context, commit string, required [
 	f.readsFor = append(f.readsFor, commit)
 	reading := publish.RequiredCheckReading{Commit: commit}
 	for _, name := range required {
-		reading.Checks = append(reading.Checks, publish.RequiredCheck{Name: name, Result: f.answer(commit, name, read), Commit: commit})
+		check := publish.RequiredCheck{Name: name, Result: f.answer(commit, name, read), Commit: commit}
+		if f.started != nil {
+			check.StartedAt = f.started(commit, name)
+		}
+		reading.Checks = append(reading.Checks, check)
 	}
 	return reading, nil
 }
@@ -285,6 +292,46 @@ func TestAnApprovedCandidateWaitsForTheForgesChecksToFinish(t *testing.T) {
 		Generations: generations, Configured: f.worker.Pipeline.mergeQueueChecks(context.Background(), f.worker.Candidates.CandidatePaths, f.entry, generations),
 	}); failed || err != nil {
 		t.Fatalf("ClassifyMergeQueueFailure() = %v, %v, want a candidate still being verified", failed, err)
+	}
+}
+
+// The queue's reading of the forge's checks keeps when the forge says each one
+// began running, and nothing for one still waiting to start, which is what
+// status tells the wait for GitHub to start the checks from their run by.
+func TestTheQueuesReadingOfTheForgesChecksKeepsWhenEachBeganRunning(t *testing.T) {
+	t.Parallel()
+
+	began := time.Date(2026, 11, 28, 3, 15, 40, 0, time.FixedZone("PST", -8*60*60))
+	f, forge := quickFixture(t, func(string, string, int) publish.CheckResult { return publish.CheckPending })
+	forge.started = func(_, name string) time.Time {
+		if name == "race" {
+			return began
+		}
+		return time.Time{}
+	}
+	if verification, err := f.work(); err != nil || verification.Verified {
+		t.Fatalf("Work() = %#v, %v, want it waiting on the forge", verification, err)
+	}
+	generations := f.generations()
+	reading := generations[len(generations)-1].CIChecks
+	if reading == nil || len(reading.Checks) != 2 {
+		t.Fatalf("recorded reading = %#v, want both required checks", reading)
+	}
+	for _, check := range reading.Checks {
+		switch check.Name {
+		case "race":
+			if !check.StartedAt.Equal(began) || check.StartedAt.Location() != time.UTC {
+				t.Errorf("race started at %v, want %v recorded in UTC", check.StartedAt, began)
+			}
+		default:
+			if !check.StartedAt.IsZero() {
+				t.Errorf("%s, still waiting to start, is recorded as started at %v", check.Name, check.StartedAt)
+			}
+		}
+	}
+	first, unstarted := reading.ChecksStarted()
+	if !first.Equal(began) || !slices.Equal(unstarted, []string{"test"}) {
+		t.Errorf("ChecksStarted() = %v, %v, want race's start and test not started", first, unstarted)
 	}
 }
 

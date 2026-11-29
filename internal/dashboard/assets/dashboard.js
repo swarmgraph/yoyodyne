@@ -1603,6 +1603,11 @@ var standingWarningAgeSeconds = 5 * 60;
         if (entry.in_order && entry.in_order.says) {
           item.appendChild(el("p", "held-reason", "In the queue's order: " + entry.in_order.says));
         }
+        // GitHub's required checks on the candidate: the wait for GitHub to
+        // start them apart from the time they ran, in the read model's words.
+        if (entry.github_checks && entry.github_checks.says) {
+          item.appendChild(el("p", "held-reason", "GitHub's checks: " + entry.github_checks.says));
+        }
         if (entry.overdue) {
           item.appendChild(el("p", "held-reason", queueProblem(entry.overdue)));
         }

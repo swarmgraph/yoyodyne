@@ -45,8 +45,10 @@ func (w MergeQueueWorker) readCIChecks(ctx context.Context, lease *runstate.Leas
 	passed := reading.AllPassed()
 	for _, check := range reading.Checks {
 		// A result the forge gave for a commit other than the candidate is
-		// recorded as it was given, so it can never count.
-		evidence.Checks = append(evidence.Checks, runstate.CICheckEvidence{Name: check.Name, Result: string(check.Result), Commit: check.Commit})
+		// recorded as it was given, so it can never count. When the forge says
+		// it began running goes with it, so status can tell the wait for the
+		// forge to start it from the time it ran.
+		evidence.Checks = append(evidence.Checks, runstate.CICheckEvidence{Name: check.Name, Result: string(check.Result), Commit: check.Commit, StartedAt: check.StartedAt.UTC()})
 	}
 	if passed {
 		if evidence.WorkflowDigest, err = p.CIForge.WorkflowDigest(ctx, generation.Candidate); err != nil {

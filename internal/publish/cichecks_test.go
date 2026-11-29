@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
@@ -215,6 +216,37 @@ func TestRequiredChecksTakesTheLatestRunOfAName(t *testing.T) {
 	reading, err := (GitHub{Runner: runner}).RequiredChecks(context.Background(), ciCommit, []string{"test"})
 	if err != nil || !reading.AllPassed() || reading.Checks[0].ID != 9 {
 		t.Fatalf("reading = %#v, %v", reading, err)
+	}
+}
+
+// When GitHub says a check began running is read for one running or ended,
+// and left out for one still queued, whose start time GitHub sets when it is
+// queued rather than when it runs.
+func TestRequiredChecksSaysWhenEachRunningCheckStartedAndNoneForAQueuedOne(t *testing.T) {
+	t.Parallel()
+
+	started := func(run, at string) string {
+		return strings.TrimSuffix(run, "}") + fmt.Sprintf(`,"started_at":%q}`, at)
+	}
+	runner := ciRunner()
+	runner.reply("/check-runs?", execution.ProcessResult{Status: succeeded, Stdout: checkRunsAnswer(
+		started(checkRun(1, "test", ciCommit, "completed", "success"), "2026-11-28T03:15:02Z"),
+		started(checkRun(2, "race", ciCommit, "in_progress", ""), "2026-11-28T03:15:40Z"),
+		started(checkRun(3, "vet", ciCommit, "queued", ""), "2026-11-28T03:11:20Z"),
+		checkRun(4, "build", ciCommit, "in_progress", ""),
+	)})
+	reading, err := (GitHub{Runner: runner}).RequiredChecks(context.Background(), ciCommit, []string{"test", "race", "vet", "build", "lint"})
+	if err != nil {
+		t.Fatalf("RequiredChecks() error = %v", err)
+	}
+	want := map[string]time.Time{
+		"test": time.Date(2026, 11, 28, 3, 15, 2, 0, time.UTC),
+		"race": time.Date(2026, 11, 28, 3, 15, 40, 0, time.UTC),
+	}
+	for _, check := range reading.Checks {
+		if !check.StartedAt.Equal(want[check.Name]) {
+			t.Errorf("check %q started at %v, want %v", check.Name, check.StartedAt, want[check.Name])
+		}
 	}
 }
 

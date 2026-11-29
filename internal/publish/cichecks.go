@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 )
@@ -71,6 +72,11 @@ type RequiredCheck struct {
 	// log CheckOutput reads. Zero for a check not started.
 	ID  int64
 	URL string
+	// StartedAt is when the forge says the check began running, and zero for
+	// a check it has not started: one not created yet, or one waiting in the
+	// forge's queue for a machine to run it. GitHub gives a queued check run a
+	// start time too, which is not when it ran, so that one is left out.
+	StartedAt time.Time
 }
 
 // RequiredCheckReading is the required checks' standing on one commit, in the
@@ -259,6 +265,7 @@ func (g GitHub) RequiredChecks(ctx context.Context, commit string, required []st
 			Status     string `json:"status"`
 			Conclusion string `json:"conclusion"`
 			HTMLURL    string `json:"html_url"`
+			StartedAt  string `json:"started_at"`
 		} `json:"check_runs"`
 	}
 	if err := json.Unmarshal([]byte(strings.TrimSpace(runs.Stdout)), &reported); err != nil {
@@ -299,9 +306,29 @@ func (g GitHub) RequiredChecks(ctx context.Context, commit string, required []st
 			Conclusion: conclusion,
 			ID:         run.ID,
 			URL:        strings.TrimSpace(run.HTMLURL),
+			StartedAt:  checkStartedAt(run.Status, run.StartedAt),
 		})
 	}
 	return reading, nil
+}
+
+// checkStartedAt is when a check run began running, from the forge's status
+// and start time, and zero for one still queued or one whose start time
+// cannot be read. A start time that cannot be read says nothing about the
+// check's result, so it is left out rather than failing the reading.
+func checkStartedAt(status, startedAt string) time.Time {
+	switch strings.ToLower(strings.TrimSpace(status)) {
+	case "in_progress", "completed":
+	default:
+		// queued, waiting, pending and requested are all a check not yet given
+		// a machine to run on.
+		return time.Time{}
+	}
+	started, err := time.Parse(time.RFC3339, strings.TrimSpace(startedAt))
+	if err != nil {
+		return time.Time{}
+	}
+	return started.UTC()
 }
 
 // WorkflowDigest is a digest of the forge's workflow files as they stand at one
