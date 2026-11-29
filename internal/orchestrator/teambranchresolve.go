@@ -342,8 +342,13 @@ func (p Pipeline) continueTeamBranchConflict(ctx context.Context, request TeamBr
 	if err := p.requireLaunchSettings(ctx, "the run that resolves a conflict for "+itemID, provider, named); err != nil {
 		return waits(err)
 	}
+	paused := state
 	if state, err = p.reclaimSlot(ctx, state); err != nil {
 		return waits(err)
+	}
+	// Nothing past the slot turns the run away, so it is going again from here.
+	if paused.DependencyPause != nil {
+		p.recordDependencyContinued(ctx, paused)
 	}
 	run := &activeRun{
 		pipeline: p, state: state, item: item, invariants: invariants, context: bundle.Text,
