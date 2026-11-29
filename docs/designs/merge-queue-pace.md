@@ -23,6 +23,10 @@ revisions:
       by: architect
       at: 2026-11-24T04:06:39.271504Z
       reason: Resends the revision the review returned, whole from main 585539c6ef62. The reviewer checklist now separates a queue that runs its whole list on this machine from one using GitHub's required checks, the list of what was read is corrected, and decisions 1, 2 and 3 and the closing sentence say the same as the build section. Says piece by piece what is built, from the November 21 comparison and a read of the code at 9cde11a1e429. Part of the review of every design against the code.
+    - action: amended
+      by: architect
+      at: 2026-11-29T05:42:39.599684Z
+      reason: 'Rules on the reviewer''s report for the item on cutting the wait before a candidate''s checks start (yoyodyne-ifd.429.321): on the GitHub path the candidate is pushed for GitHub''s checks when its quick local checks start, not after they pass, because about 4 of 18 minutes per candidate went to waiting for GitHub to start. The review still starts only after the quick checks pass, and a failing quick check ends the candidate as a failed required check does. Adds build piece 7, reviewer lines and the rejected order. Whole revision from main e8970254b63d.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -44,6 +48,11 @@ approvals:
       by: harness
       at: 2026-11-24T04:06:39.271504Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3810, for document-3810.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 4
+      by: harness
+      at: 2026-11-29T05:42:39.599684Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4413, for document-4413.1 under the automatic approval policy
 ---
 # How the harness's merge queue lands more than one change an hour
 
@@ -66,6 +75,8 @@ These figures are the operator's assistant's, from about 390 check runs across t
 Each code candidate then ran all of these one after another, and then the independent review.
 
 The race check was the largest single part. It was also the part that most often failed for reasons other than the change. The one diagnosis of the race check in this repository was about timing under load, and no commit between August and November 9 described fixing a data race.
+
+On November 27 the operator's assistant measured the queue again: 25 changes landed one at a time, a median of 18 minutes apart. In one timed candidate about 4 minutes went to waiting for GitHub to start the checks, 12 to the race check and 2 to 4 to building the next candidate (yoyodyne-ifd.429.321).
 
 ## Decisions
 
@@ -123,7 +134,7 @@ This decision took effect in this repository only once the run on main every fou
 
 ### 2. Checks and the review run side by side on the same candidate
 
-Both are bound to the same candidate commit, so neither needs the other's result first. A queue that runs its whole list on this machine starts both at once. Where GitHub's required checks are used, the quick checks come first and the review runs beside GitHub's checks.
+Both are bound to the same candidate commit, so neither needs the other's result first. A queue that runs its whole list on this machine starts both at once. Where GitHub's required checks are used, the quick checks and the push for GitHub's checks start together, and the review starts once the quick checks pass, beside GitHub's checks.
 
 - A failing check ends the candidate. A review in progress is stopped, and its spend is recorded against the candidate.
 - A review that refuses ends the candidate the same way.
@@ -192,17 +203,23 @@ What is built was compared with the code on November 21, at commit 848d86190. Th
 4. **Keeping a queue candidate's result across a moved main by the analyser's answer.** No new piece: this is migration item 19 of the guarantees design, and the queue calls it. Whether that item is built was not read.
 5. **The queue's weekly figures. Not found in the code.** From the queue's own records: candidates started and landed, time from admission to landing, time for each candidate, the wait from each landing to the next candidate's first check, and candidates thrown away by checking ahead. They are to be shown with the weekly check time figures. Those figures count starts of the heavy checks today, and nothing about the queue was found beside them.
 6. **The queue's own pass every minute while it waits on GitHub.** Reads GitHub only; changes go through the promotion lease as before; stops when the watch session drains or ends; records each wait for piece 5. Whether it is built was not read. The piece reads the queue's code first and builds only what is not already there.
+7. **Pushing the candidate for GitHub's checks when its quick checks start.** Ruled on November 28 for the item on cutting the wait before a candidate's checks start (yoyodyne-ifd.429.321), as the section on GitHub's required checks below says. A quick check that fails ends the candidate through the path a failed required check already takes, and asks GitHub to cancel the candidate's runs where it can. Status shows a candidate's time waiting for GitHub's checks to start apart from its time running them. That item's change was approved before this ruling, and whether it includes the earlier push was not read.
 
 The pieces not yet built are independent of each other and can be built in any order the Lead Product Manager sets. Turning them into work items is the development manager's.
 
 ### Where GitHub's required checks are used
 
-Ruled on November 23. Where a project has checks on CI switched on, names required checks, and lands through the forge, as this repository does, a code candidate is checked as follows.
+Ruled on November 23, with the order of the push changed on November 28. Where a project has checks on CI switched on, names required checks, and lands through the forge, as this repository does, a code candidate is checked as follows.
 
 - The queue runs the quick local checks that `execution.ci_checks.local` names, on the candidate. GitHub's required checks, on exactly that commit, take the place of the rest of the declared list.
 - The queue's own narrowed race check is added where the change owes one and no required check is the race check. The code recognises a required check as the race check when its name is one of the words of the queue's race command, as `race` is in `make race`. In that case GitHub runs the race check on the candidate itself, and the queue adds none.
-- The quick checks run first. The candidate is pushed for GitHub's checks only once they pass, and the review then runs beside GitHub's checks. A required check that GitHub reports failed stops the review. This order is kept: the quick checks are short, and a candidate that fails one is never pushed.
+- The queue pushes the candidate and opens its pull request for GitHub's checks at the same moment it starts the quick checks, so the minutes GitHub takes to start its checks pass while the quick checks run.
+- The review starts only once the quick checks pass, and then runs beside GitHub's checks. A required check that GitHub reports failed stops the review.
+- A quick check that fails ends the candidate exactly as a required check that GitHub reports failed ends it, through the same path, so no separate way of closing the pull request is built. The queue asks GitHub to cancel the candidate's runs where it can. Their results never count for anything, because the candidate has ended and evidence is bound to its commit alone.
+- A restart while the quick checks run finds the candidate pushed and waiting, and is handled as any pushed candidate is today.
 - Where GitHub cannot settle a candidate, the entry's next candidate runs the full local checks, and nothing is charged for it.
+
+The cost accepted is GitHub runner time spent on a candidate that then fails a quick check. The developer's run already passed those checks on the change itself, so that failure is rare, while the wait for GitHub to start was about 4 minutes of every 18 minute candidate on November 27.
 
 The rest of how GitHub's checks are used is in [integration through a merge queue](integration-through-a-merge-queue.md), and is not restated here.
 
@@ -230,7 +247,9 @@ Where the queue runs its whole declared list on this machine:
 Where GitHub's required checks are used:
 
 - A code candidate lands only when the quick local checks passed, every required check passed on exactly the commit that lands, and the review approved that commit.
-- A candidate that fails a quick check is not pushed.
+- The candidate is pushed for GitHub's checks when its quick checks start, not after they pass.
+- The review starts only once the quick checks pass.
+- A candidate that fails a quick check ends through the same path as one whose required check GitHub reports failed, and no review is started for it.
 - A change that owes a race check gets it on its candidate, either from a required check that is the race check or, where there is none, from the queue's own narrowed race check.
 - A required check that GitHub reports failed stops the review on the same candidate, and the review's spend is recorded.
 - A candidate GitHub cannot settle is followed by one that runs the full local checks, and nothing is charged for it.
@@ -249,9 +268,9 @@ In either case:
   - race point 3 and its reviewer line follow choosing checks by change;
   - its rejected alternative of keeping the local full race on every merge candidate is brought into line;
   - its entry for choosing checks under the designs it changes is brought into line.
-- **[Integration through a merge queue](integration-through-a-merge-queue.md):** the queue runs the project's declared list, runs checks and the review side by side, checks one candidate ahead only where it lands on a local branch, and passes every minute while it waits on GitHub.
+- **[Integration through a merge queue](integration-through-a-merge-queue.md):** the queue runs the project's declared list, runs checks and the review side by side, checks one candidate ahead only where it lands on a local branch, passes every minute while it waits on GitHub, and on the GitHub path pushes the candidate when its quick checks start.
 
-Until the first two are revised, this design decides where they differ from it, except that race point 4 of one owner for each guarantee decides what the run on main covers. Integration through a merge queue was revised after this design was first written: where the two differ about the queue's order, combining documents, or GitHub's path, that design decides.
+Until the first two are revised, this design decides where they differ from it, except that race point 4 of one owner for each guarantee decides what the run on main covers. Integration through a merge queue was revised after this design was first written: where the two differ about the queue's order, combining documents, or GitHub's path, that design decides, except for when the candidate is pushed for GitHub's checks, which this design decides from November 28.
 
 ## Alternatives rejected
 
@@ -261,6 +280,8 @@ Until the first two are revised, this design decides where they differ from it, 
 - **Checking more than one candidate ahead.** Each further candidate multiplies the work thrown away when one fails.
 - **Checking ahead on the GitHub path anyway.** Every candidate built ahead would be thrown away, because GitHub's merge commit is never the base it was built on.
 - **Starting the review beside the quick checks on the GitHub path.** The quick checks are short, so little time is saved, and a candidate that fails one would already have spent on a review.
+- **Pushing for GitHub's checks only once the quick checks pass.** Ruled on November 23 and given up on November 28: it put GitHub's start, about 4 minutes of each 18 minute candidate, after the quick checks instead of beside them, to save runner time on candidates that rarely fail a quick check.
+- **A separate way of closing the pull request when a quick check fails.** The path for a failed required check already ends a pushed candidate, and a second path would be a second owner for the same outcome.
 - **Waiting for the watch session's next round while the queue waits on GitHub.** It adds the time to that round to every wait between candidates.
 - **Combining waiting code changes into one candidate.** See above.
 - **Keeping results when only main moved, without the analyser.** That is what the queue exists to check.
@@ -279,9 +300,11 @@ The revision of November 21 was written from a read of the whole design at main 
 
 The revision of November 23 was written from a read of the whole design at main 585539c6ef62. What it says is built rests on the comparison of the code with this design made on November 21 at commit 848d86190, and on a read of the code for checking ahead and for the quick checks at commit 9cde11a1e429. The settings it names are as that comparison found them.
 
-Not read for that revision:
+The revision of November 28 was written from a read of the whole design at main e8970254b63d, the item on cutting the wait before a candidate's checks start (yoyodyne-ifd.429.321) with its measurement, and the reviewer's report on that item's developer's proposal. The queue's code and that item's change were not read for it.
 
-- the code behind build pieces 4 and 6;
+Not read for those revisions:
+
+- the code behind build pieces 4, 6 and 7;
 - whether status shows why nothing is checked ahead;
 - the rest of the queue's code, beyond what the comparison reports;
 - the race diagnosis;
