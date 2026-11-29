@@ -593,6 +593,11 @@ type IntegrationRecorded struct {
 }
 
 func (u IntegrationRecorded) apply(state *State) (bool, error) {
+	for _, other := range u.Integration.LandedWith {
+		if !mergeQueueEntryIDPattern.MatchString(other.EntryID) || !ValidRunID(other.RunID) || mergeQueueText("work item", other.WorkItemID, true) != nil {
+			return false, fmt.Errorf("the change named as landed with this one (entry %q, run %q, work item %q) is not a whole record of another queue entry", other.EntryID, other.RunID, other.WorkItemID)
+		}
+	}
 	changed := false
 	if review := u.CandidateReview; review != nil && state.ReviewDecision == "" && state.ConflictResolution != nil {
 		if review.Decision != ReviewApprove || strings.TrimSpace(review.SessionID) == "" {
@@ -610,7 +615,7 @@ func (u IntegrationRecorded) apply(state *State) (bool, error) {
 		passed.WholeBy = u.WholeBy
 		changed = true
 	}
-	if state.Integration == nil || *state.Integration != u.Integration {
+	if state.Integration == nil || !state.Integration.Same(u.Integration) {
 		integration := u.Integration
 		state.Integration = &integration
 		changed = true

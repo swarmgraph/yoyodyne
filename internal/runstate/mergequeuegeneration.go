@@ -184,8 +184,13 @@ type MergeQueueGeneration struct {
 	TargetBranch string `json:"target_branch"`
 	TargetBase   string `json:"target_base"`
 	// Heads are the approved heads merged onto the base, in the order they were
-	// merged. The harness's own queue merges one entry's head at a time.
+	// merged, one for each entry of Entries.
 	Heads []string `json:"heads"`
+	// Entries are the entries the candidate carries, in the order their heads
+	// were merged; the first is always the one EntryID names. It is absent on a
+	// generation recorded before it was kept, which is read as a list of one
+	// (CandidateEntries, mergequeuecandidateentries.go).
+	Entries []MergeQueueCandidateEntry `json:"entries,omitempty"`
 	// Candidate is the commit the checks and the review judge, and Content is
 	// its tree: what a promotion would put on the target.
 	Candidate string `json:"candidate"`
@@ -292,6 +297,19 @@ func (g MergeQueueGeneration) Binding() string {
 	// authors were keeps its binding.
 	for _, author := range g.OtherAuthors {
 		writeBound(sum, author)
+	}
+	// A list of one says nothing EntryID and Heads do not, so only a candidate
+	// of several entries writes its list, and every other generation keeps the
+	// binding it had before the list was kept.
+	if len(g.Entries) > 1 {
+		writeBound(sum, "merge-queue-candidate-entries/1")
+		for _, entry := range g.Entries {
+			writeBound(sum, entry.EntryID)
+			writeBound(sum, fmt.Sprint(entry.EntryOrder))
+			writeBound(sum, entry.RunID)
+			writeBound(sum, entry.WorkItemID)
+			writeBound(sum, entry.Head)
+		}
 	}
 	return hex.EncodeToString(sum.Sum(nil))
 }
@@ -692,6 +710,9 @@ func (g MergeQueueGeneration) Gate(configured MergeQueueCheckConfiguration) erro
 	if err := g.validateBinding(); err != nil {
 		return refuse("its record is not a whole generation: %v", err)
 	}
+	if err := g.validateEntries(); err != nil {
+		return refuse("its list of entries does not hold together: %v", err)
+	}
 	if g.Invalidated != nil {
 		return refuse("it was invalidated (%s)", g.Invalidated.Reason)
 	}
@@ -1083,6 +1104,9 @@ func (s *MergeQueueStore) RecordGeneration(worker *Lease, key MergeQueueKey, gen
 	if err := generation.validate(); err != nil {
 		return err
 	}
+	if err := generation.validateEntries(); err != nil {
+		return err
+	}
 	if generation.TargetBranch != key.TargetBranch {
 		return fmt.Errorf("merge queue generation %d is for %s, not %s", generation.Number, generation.TargetBranch, key.TargetBranch)
 	}
@@ -1151,6 +1175,9 @@ func revisable(recorded, revised MergeQueueGeneration) error {
 	}
 	if (recorded.BuiltAhead == nil) != (revised.BuiltAhead == nil) || (recorded.BuiltAhead != nil && *recorded.BuiltAhead != *revised.BuiltAhead) {
 		return conflict("what it was built ahead on is fixed when it is recorded")
+	}
+	if !slices.Equal(recorded.Entries, revised.Entries) {
+		return conflict("the entries its candidate carries are fixed when it is recorded")
 	}
 	if (recorded.Selection == nil) != (revised.Selection == nil) || (recorded.Selection != nil && !recorded.Selection.Same(*revised.Selection)) {
 		return conflict("the rule that chose its entry is fixed when it is recorded")
