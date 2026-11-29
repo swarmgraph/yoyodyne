@@ -38,6 +38,10 @@ revisions:
       by: architect
       at: 2026-11-25T18:31:05.851357Z
       reason: 'yoyodyne-ifd.428.126.4.30: report d52013fa from the reviewer. Condition 2 refused server mode wherever a developer run could connect to the server''s port, while the landed decision on the harness''s own services settles on a password on 127.0.0.1. Condition 2 now points at that decision, says what counts as failing it, and says the decision governs, so the server change is not refused under one document while meeting the other. Read whole at main 2e643570c9f9.'
+    - action: amended
+      by: architect
+      at: 2026-11-29T11:24:25.902244Z
+      reason: 'yoyodyne-ifd.428.238: amendment-4ced332bfc096e6549f5f4e8d84245a7, approved by the architect. Adds the fourth write change: a kept value describing an item''s present state stays the same while the state does, and an unchanged value is not written again, because a slot reason naming another slot''s item made nearly half the commits after the November 19 rebuild. Rules, rather than leaving open, that bd''s option to keep no past versions is not used for now. Read whole at main 9b3bab1e4c8a; only this section changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -79,6 +83,11 @@ approvals:
       by: harness
       at: 2026-11-25T18:31:05.851357Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4042, for document-4042.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 8
+      by: harness
+      at: 2026-11-29T11:24:25.902244Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4417, for document-4417.1 under the automatic approval policy
 ---
 # Keeping the tracker store small
 
@@ -109,10 +118,13 @@ The version of `dolt` the harness installs was chosen on November 22, 2026, on t
 1. A note saying a recurring pass left an item is written the first time a pass leaves it, and again only when one of these happens: the reason given changes; the same reason is given a second time in a row; or the same reason is given for the first time after the pass has been told to decide the item or ask about it. Those two later notes carry wording the first note does not, which the rules for an item a pass keeps leaving promise, so an unchanged reason writes at most three notes. Every other repeat with the same reason is counted in the harness's own state and shown wherever the note is shown, as "left again N times since" with the time of the latest. One ruling item collected about fifty such notes in three days; each was a write to the store and kept forever in its history.
 2. The automatic export no longer runs inside every write. The tracker reader and writer writes the export at most once every five minutes when something has changed, and always before any commit that carries the export, so what is committed is never older than the store.
 3. The dashboard's open and ready listings come from one shared listing refreshed at most once a minute, not from a tracker read on every page refresh. A reader that fails keeps the last good listing and its time, as the dashboard already does for its other sections. Build piece 10 widens this to every caller of those two listings.
+4. A value the harness keeps on an item to describe its present state, such as the reason a ready item has not started, is worded so that it stays the same while that state does. It names nothing that changes from one scheduling pass to the next while the item's own state does not, such as which item another developer slot took, a time, or a count. Where the new wording would be the same as what is kept, the harness writes nothing. The developer of the fix for the store's regrowth (yoyodyne-ifd.428.238) measured that nearly half of the 20,554 commits after the rebuild of November 19, 2026 were one such reason, rewritten only because it named the item another slot had taken; the figures are in that item's diagnosis. For each value the harness keeps this way, a test shows that two passes with the item's state unchanged write the value at most once. A reviewer checks that no new value of this kind names anything outside the item's own state.
 
 Rejected: removing notes the harness writes, or merging old notes into one. Notes are append only by the operator's standing rule, and the chain of reasons runs through them.
 
 Rejected: one note per reason with no later notes. The later stages of an item a pass keeps leaving tell the reader something the first note cannot, and a count alone would hide when the pass was told to decide.
+
+Rejected, for now: writing items with bd's option that keeps no past versions of an item. The rebuild already drops past versions, and the fourth change above removes the writes measured to cause the regrowth after November 19, 2026. What the option does to the record of reasons has not been checked here. If, once the fourth change is built, the store still grows past its limit between two weekly measurements, the architect looks at it again with those figures.
 
 ## Rebuilding the store from its export
 
