@@ -1598,6 +1598,11 @@ var standingWarningAgeSeconds = 5 * 60;
           said += ". Now: " + entry.step + ", since " + (entry.step_since ? localMoment(entry.step_since) : "a moment no record keeps");
         }
         var item = el("li", "held-reason", said);
+        // The entry's place in the queue's order and what put it there, in
+        // the words the read model wrote for every surface.
+        if (entry.in_order && entry.in_order.says) {
+          item.appendChild(el("p", "held-reason", "In the queue's order: " + entry.in_order.says));
+        }
         if (entry.overdue) {
           item.appendChild(el("p", "held-reason", queueProblem(entry.overdue)));
         }

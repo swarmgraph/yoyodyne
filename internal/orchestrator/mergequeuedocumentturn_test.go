@@ -51,15 +51,15 @@ func TestAfterADocumentLandsOrdinaryCodeIsChosenNext(t *testing.T) {
 	}
 }
 
-// Rule 1 and rule 2 still come first after a document landing.
-func TestAfterADocumentLandsTheAgeRuleAndPriorityZeroStillComeFirst(t *testing.T) {
+// Rule 2 still comes first after a document landing, and a document that has
+// waited long is passed over all the same, since rule 1 is removed.
+func TestAfterADocumentLandsPriorityZeroStillComesFirst(t *testing.T) {
 	got := chooseAfter(t, true, true,
 		orderEntry{id: "doc", paths: intent, age: 5 * time.Hour},
-		orderEntry{id: "p0", paths: code, priority: 0, age: time.Hour},
 		orderEntry{id: "p2", paths: code, priority: 2, age: time.Hour},
 	)
-	if got.Entry.EntryID != "doc" || got.Rule != MergeQueueRuleAged || got.DocumentPassedOver {
-		t.Fatalf("chose %s by %q, want the document that waited four hours", got.Entry.EntryID, got.Rule)
+	if got.Entry.EntryID != "p2" || got.Rule != MergeQueueRulePriority || !got.DocumentPassedOver {
+		t.Fatalf("chose %s by %q (passed over %v), want the code: a document's long wait does not put it first", got.Entry.EntryID, got.Rule, got.DocumentPassedOver)
 	}
 	got = chooseAfter(t, true, true,
 		orderEntry{id: "doc", paths: intent, age: 2 * time.Hour},
