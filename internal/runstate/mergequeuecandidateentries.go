@@ -108,10 +108,25 @@ func (g MergeQueueGeneration) validateEntries() error {
 			problems = append(problems, fmt.Errorf("entry %s of its list was applied at %s, and head %d it merges is %s", entry.EntryID, entry.Head, index+1, g.Heads[index]))
 		}
 	}
+	if g.CallsRecordedUnder != "" && g.CallsRecordedUnder != g.Entries[0].RunID {
+		problems = append(problems, fmt.Errorf("its calls are recorded under run %s, and its first entry's run is %s", g.CallsRecordedUnder, g.Entries[0].RunID))
+	}
 	if err := errors.Join(problems...); err != nil {
 		return refuse("%v", err)
 	}
 	return nil
+}
+
+// CallShares is the shares every provider call made for the candidate lists
+// on its one line of the cost log, beside the run that line is recorded under:
+// one over the number of entries for each entry's run, and none for a
+// candidate of one entry, which is charged whole (spendshares.go).
+func (g MergeQueueGeneration) CallShares() ([]SpendShare, error) {
+	entries, err := g.CandidateEntries()
+	if err != nil {
+		return nil, err
+	}
+	return EqualSpendShares(entries), nil
 }
 
 // MergeQueueLandedEntry is one other entry a candidate's landing landed, on

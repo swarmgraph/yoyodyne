@@ -143,6 +143,11 @@ func TestWithTheSwitchOnTheQueueLandsACheckedAndReviewedCandidateWithNoReplay(t 
 	if gitLine(t, r.repository, "rev-parse", "main") != landed.Candidate || landed.TargetBase == base || landed.Review == nil || landed.Review.Decision != "approve" {
 		t.Fatalf("main = %s, landed generation = %#v; want the verified candidate on the moved target", gitLine(t, r.repository, "rev-parse", "main"), landed)
 	}
+	// The candidate's calls are recorded under its one entry's run, which is
+	// charged them whole: a candidate of one entry lists no shares.
+	if shares, err := landed.CallShares(); landed.CallsRecordedUnder != outcome.RunID || err != nil || shares != nil {
+		t.Fatalf("the landed generation's calls are recorded under %q with shares %#v (%v), want under %s with none", landed.CallsRecordedUnder, shares, err, outcome.RunID)
+	}
 	if readQueueFile(t, r.repository, "landed-meanwhile.txt") == "" || readQueueFile(t, r.repository, "feature.txt") != "implemented\n" {
 		t.Fatal("the target does not carry both the change and what landed meanwhile")
 	}
