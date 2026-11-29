@@ -23,6 +23,26 @@ PLATFORMS ?= darwin/arm64 darwin/amd64 linux/amd64
 override GOFLAGS := $(strip $(filter-out -trimpath,$(GOFLAGS)) -trimpath)
 export GOFLAGS
 
+# Every Go command a target runs uses the Go version go.mod names: its
+# toolchain line where it has one, and otherwise its go line, which is what
+# GitHub's checks install (`go-version-file: go.mod` in .github/workflows). A
+# newer Go on this machine would otherwise build and test the change, and a
+# change can pass here and fail there on a difference between the two. Go's
+# own toolchain selection does the work: GOTOOLCHAIN set to an exact version
+# runs that version, fetching it into the module cache the first time. A go
+# line with no patch number, such as `go 1.24`, means that version's first
+# release, go1.24.0. A GOTOOLCHAIN already set in the environment or on the
+# command line is a person's choice and is kept; toolchaincheck then says
+# which version that gave, beside the one go.mod names.
+GO_MOD_VERSION := $(firstword $(shell sed -n -e 's/^toolchain \(go[0-9][0-9a-z.]*\).*/\1/p' go.mod 2>/dev/null) $(shell sed -n -e 's/^go \([0-9]*\.[0-9]*\)[[:space:]]*$$/go\1.0/p' -e 's/^go \([0-9]*\.[0-9]*\.[0-9][0-9a-z]*\).*/go\1/p' go.mod 2>/dev/null))
+ifeq ($(strip $(GOTOOLCHAIN)),)
+GOTOOLCHAIN := $(GO_MOD_VERSION)
+GO_TOOLCHAIN_CHOSEN := go.mod
+else
+GO_TOOLCHAIN_CHOSEN := person
+endif
+export GOTOOLCHAIN
+
 # How long one package's test binary may run. Go's own figure is ten minutes,
 # and that is a bound on the machine rather than on the change: this repository
 # is checked at the concurrency it develops at -- several runs' suites at once,
@@ -65,8 +85,39 @@ export GOFLAGS
 # outgrows it is a package to split.
 TEST_TIMEOUT ?= 43m
 
-.PHONY: build test race race-macos vet test-macos fmt fmtcheck cachecheck check doccheck getting-started adoption validate-machine-home codex-resume dist dist-verify clean-dist release release-notes
+.PHONY: build test race race-macos vet test-macos fmt fmtcheck toolchaincheck cachecheck check doccheck getting-started adoption validate-machine-home codex-resume dist dist-verify clean-dist release release-notes
 .NOTPARALLEL: check
+
+# Says which Go version the Go targets run on, before any of them runs. Where
+# the version go.mod names cannot be run -- Go cannot fetch it, because the
+# machine is offline or the module cache cannot be written, as inside an agent
+# sandbox -- the target fails with the line the harness reads as a check that
+# could not run (internal/checks/couldnotrun.go): that is a fact about the
+# machine rather than the change, and quietly falling back to this machine's
+# own Go is the difference this exists to remove. A person who wants this
+# machine's Go anyway sets GOTOOLCHAIN=local and is told what that differs
+# from. Go's first fetch prints a line of its own ahead of the version, so the
+# version is the last line Go printed.
+toolchaincheck:
+	@want='$(GO_MOD_VERSION)'; \
+	if ! said=$$($(GO) env GOVERSION 2>&1); then \
+		echo "$$want, the version go.mod names and GitHub's checks use, cannot be run on this machine, so nothing was built or tested on another version instead. Go said:" >&2; \
+		printf '%s\n' "$$said" | sed 's/^/  /' >&2; \
+		echo "Running Go once where it can reach the internet and write its module cache fetches it: GOTOOLCHAIN=$$want go version" >&2; \
+		echo "To run these checks on this machine's own Go regardless, set GOTOOLCHAIN=local; the result may then differ from GitHub's." >&2; \
+		echo "yoyo check could not run: $$want, the version go.mod names, could not be fetched or run on this machine: $$(printf '%s\n' "$$said" | tail -n 1)" >&2; \
+		exit 1; \
+	fi; \
+	used=$$(printf '%s\n' "$$said" | tail -n 1); \
+	if [ -z "$$want" ]; then \
+		echo "Go checks run on $$used; go.mod names no Go version to hold them to."; \
+	elif [ "$$used" = "$$want" ]; then \
+		echo "Go checks run on $$used, the version go.mod names."; \
+	elif [ '$(GO_TOOLCHAIN_CHOSEN)' = person ]; then \
+		echo "Go checks run on $$used, because GOTOOLCHAIN is set to $(GOTOOLCHAIN); go.mod names $$want, which GitHub's checks use, so a result here may differ there." >&2; \
+	else \
+		echo "Go checks run on $$used, not $$want, the version go.mod names: the Go command $(GO) did not take the version GOTOOLCHAIN asked for, so a result here may differ from GitHub's." >&2; \
+	fi
 
 # Every Go command below writes what it compiles to the build cache before it
 # compiles anything, so a cache the environment does not grant fails the whole
@@ -79,7 +130,11 @@ TEST_TIMEOUT ?= 43m
 # warning is also needed in an environment the harness did not make -- an
 # interactive agent session, or any other sandbox -- and it names the redirect
 # rather than leaving it to be rediscovered.
-cachecheck:
+#
+# It runs after toolchaincheck, because asking Go where its cache is runs the
+# version GOTOOLCHAIN names, and a version that cannot be fetched would
+# otherwise surface here as a cache nobody can write.
+cachecheck: toolchaincheck
 	@cache="$$($(GO) env GOCACHE)"; \
 	if ! mkdir -p "$$cache" 2>/dev/null || ! touch "$$cache/.yoyodyne-writable" 2>/dev/null; then \
 		echo "The Go build cache at $$cache cannot be written, so every Go command here fails at setup." >&2; \
@@ -94,9 +149,12 @@ cachecheck:
 # (internal/readiness) reads Go's standard library from it. So the link, and only
 # the link, names the folder again: compiled packages stay shared, and a local
 # build goes on checking the names an item cites from it. A release names no machine's.
+# The folder is asked of the Go version the build uses: the make macOS ships
+# does not pass exported variables to $(shell), so GOTOOLCHAIN is given to it
+# by hand.
 build: cachecheck
 	mkdir -p $(dir $(BINARY))
-	$(GO) build -ldflags '$(LDFLAGS) -X "runtime.defaultGOROOT=$(shell $(GO) env GOROOT)"' -o $(BINARY) ./cmd/yoyo
+	$(GO) build -ldflags '$(LDFLAGS) -X "runtime.defaultGOROOT=$(shell GOTOOLCHAIN='$(GOTOOLCHAIN)' $(GO) env GOROOT)"' -o $(BINARY) ./cmd/yoyo
 
 # The repository tests that escalate a defect in a governed document rather
 # than failing on it, the packages holding them, and the start of the line each
@@ -415,7 +473,7 @@ DOCUMENT_TESTS = $(DOCCHECK_TESTS) \
 	./internal/chat='^(TestHealthRulesAreInLivePersonasTemplatesAndBuiltPrompts|TestTheOperatorsGuidesNameTheReasonsTheResolverAccepts|TestADecodedLaneReportAndDigestCarryCorrectionsToTheirPass|TestAnInteractiveConversationFlagsADigestAsSoonAsItIsFiled|TestConversationPostMortemsAreFlaggedWhetherStreamedOrHeld|TestStreamingFlagsTheWordsShownBeforeATurnIsCutOff|TestTheConversationReportsListingFlagsADigestsWords|TestTheReleaseNotesReadTheAdmissionsThisPackageWrites)$$' \
 	./internal/checks='^(TestTheGettingStartedWalksListCoversTheReadmeAndTheProgram)$$' \
 	./internal/cli='^(TestAFailedOneShotTurnStillFlagsItsCollectedDigest|TestAOneShotConversationFlagsADigestAsSoonAsItIsFiled|TestAReleasesNotesSayWhatLanded|TestCIPassesAtOnceOnlyForChangesMadeOfGovernedDocuments|TestChatResolvesTheConfiguredProductManager|TestEveryConversationOpensThroughTheCallThatCarriesTheDefinitionsToolSet|TestEveryHarnessOpeningIsWrittenByTheHarness|TestEveryReaderOfAgentsLoadsThroughTheActivationRecord|TestNothingOpensTheStateRootUnguarded|TestPipelineGivesChecksTheConfiguredBudget|TestPipelineIsWiredToLandAndToFileARedLanding|TestRepositoryConfigurationEnforcesAutomaticIntegration|TestTheAccountScriptRefusesWithoutAYoyoToAsk|TestTheProductionWiringKeepsWhatEveryDeveloperAndReviewerInvocationIsSent|TestTheAccountScriptSignsInWhereTheHarnessReadsTheAccount|TestTheChecksNarrowOnlyToWhatTheChangeCanReach|TestTheOperatorQuestionsSkillNamesOnlyCommandsThatExist|TestTheOperatorQuestionsSkillNamesWhatADecisionCarries|TestTheEpicModeSkillNamesOnlyCommandsThatExist|TestTheEpicModeSkillNamesTheStatusItReadsFrom|TestTheRaceCheckRunOnceMoreRunsOnlyTheFailingTests|TestTheRaceCheckRunsEveryOrchestratorTestOnceWhenSplit|TestTheRaceCheckSkipsOnlyChangesThatCannotReachGo|TestTheReleaseVerbExcusesOnlyExportsARunAllows|TestTheReleaseVerbRefusesWhatItShould|TestTheReleaseWorkflowPublishesTheCuratedNotesAlone|TestTheReportsCommandFlagsWordsInADigestAndItsHandling|TestTheSetupSkillExampleIsAReportThisBuildCouldHaveProduced|TestTheSetupSkillIsWrittenAgainstTheSchemaThisBuildEmits|TestTheSetupSkillNamesEveryFieldOfTheReportsItActsOn|TestTheSweepListingFlagsTheSummaryQuestionsAndFindings|TestThisRepositoryOwnOperatorsBindTheirNamespaces|TestThisRepositorySlackAllowListDerivesFromItsGrants)$$' \
-	./internal/composition='^(TestEveryShellFileInThisRepositoryParses|TestEveryStructuredFileInThisRepositoryDecodes|TestEveryTestThatReadsThisCheckoutIsAmongTheDocumentTests|TestEveryTestTheDoccheckTargetNamesExists|TestEveryTestTheDocumentTestsNameExists|TestEveryWorkflowInThisRepositoryIsShapedLikeOne|TestEveryWorkflowInThisRepositoryPinsWhatItInstalls|TestEveryPackageWhoseTestsSkipOffMacOSOrInASandboxIsAMacOSTestPackage|TestFmtcheck|TestNoTestInThisRepositoryMeasuresAFixedDateAgainstTheRealClock|TestTheGettingStartedWalkthroughRefusesAScratchRootInsideARepository|TestTheMacOSRaceCheckRunOnceMoreRunsOnlyTheFailingTests|TestTheMacOSRaceCheckRunsExactlyTheMacOSTestPackages|TestTheMacOSRaceCheckSaysSoAndPassesOffMacOS|TestTheCodexResumeCheckRunsOnlyForTheCodexAdapter|TestTheCodexResumeTargetSaysWhenItCouldNotRun|TestTheDoccheckTargetRunsEveryEntryAndFailsIfAnyFails|TestTheDocumentChecksAreTheDoccheckTarget|TestTheInstallScriptDoesWhatItSaysOnAMachineThatHasNothing|TestTheSessionInstructionFilesAreOneFile|TestTheSessionInstructionsCarryNoGeneratedTrackerSection|TestTheSessionInstructionsSayWhoseTheyAre)$$' \
+	./internal/composition='^(TestEveryShellFileInThisRepositoryParses|TestEveryStructuredFileInThisRepositoryDecodes|TestEveryTestThatReadsThisCheckoutIsAmongTheDocumentTests|TestEveryTestTheDoccheckTargetNamesExists|TestEveryTestTheDocumentTestsNameExists|TestEveryWorkflowInThisRepositoryIsShapedLikeOne|TestEveryWorkflowInThisRepositoryPinsWhatItInstalls|TestEveryPackageWhoseTestsSkipOffMacOSOrInASandboxIsAMacOSTestPackage|TestFmtcheck|TestNoTestInThisRepositoryMeasuresAFixedDateAgainstTheRealClock|TestTheGettingStartedWalkthroughRefusesAScratchRootInsideARepository|TestTheGoTargetsKeepAGoToolchainAPersonSetAndSaySo|TestTheGoTargetsReadTheVersionFromGoMod|TestTheGoTargetsRunOnTheVersionThisRepositorysGoModNames|TestTheGoTargetsSayPlainlyWhenGoModsVersionCannotBeRun|TestTheMacOSRaceCheckRunOnceMoreRunsOnlyTheFailingTests|TestTheMacOSRaceCheckRunsExactlyTheMacOSTestPackages|TestTheMacOSRaceCheckSaysSoAndPassesOffMacOS|TestTheCodexResumeCheckRunsOnlyForTheCodexAdapter|TestTheCodexResumeTargetSaysWhenItCouldNotRun|TestTheDoccheckTargetRunsEveryEntryAndFailsIfAnyFails|TestTheDocumentChecksAreTheDoccheckTarget|TestTheInstallScriptDoesWhatItSaysOnAMachineThatHasNothing|TestTheSessionInstructionFilesAreOneFile|TestTheSessionInstructionsCarryNoGeneratedTrackerSection|TestTheSessionInstructionsSayWhoseTheyAre)$$' \
 	./internal/config='^(TestEveryPersonaNamesTheReasonsTheResolverAccepts|TestNothingButTheMigrationNamesTheEarlierConfigurationsHome|TestNothingOnTheLaunchOrInstructionPathReadsTheMCPConfiguration|TestNothingOnTheLaunchRecordOrSurfacePathReadsTheIntakeSection|TestPersonasAndPassPromptsApplyStandingGoals|TestPersonasThatAskTheOperatorAskOneDecisionAndOfferDiscussion|TestPersonasPassPromptsAndRemitWriteForAPerson|TestRemitsApplyStandingGoals|TestReviewerPersonaJudgesEveryChangeAgainstStandingGoals|TestSchemaKeysReadEveryKeyTheTemplateAndThisProjectWrite|TestTheBatchWorkedExampleLoadsThroughOrdinaryConfigurationLoading|TestTheMCPWorkedExampleLoadsIntoAnInitProject|TestThisProjectsArchitectPassUsesPriorityThenAgeEvery45Minutes|TestThisProjectsGoChecksNameTheirFailingTestsWithTheirFiles|TestThisRepositorysPersonasCarryEveryTemplatePassage)$$' \
 	./internal/cost/costevent='^(TestOnlyThisPackageDecodesACostEvent)$$' \
 	./internal/contextbundle='^(TestTheHarnessRecognizesThisRepository)$$' \
