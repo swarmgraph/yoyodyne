@@ -231,20 +231,33 @@ func TestSandboxExecReadsTheDevelopersRestrictions(t *testing.T) {
 // A command under the developer's restrictions is refused the processor's
 // NEON flag, as a developer's own Bash is, and still reads the processor count.
 // It asks only on a machine whose processor reports the flag unrestricted.
+//
+// The sysctl tool can exit zero having printed nothing when the sandbox
+// refuses a read, so what is judged is whether the value it prints
+// unrestricted is printed under the restrictions, not how the tool exits.
 func TestACommandUnderTheDevelopersRestrictionsCannotReadTheProcessorsFeatures(t *testing.T) {
 	t.Parallel()
 	if runtime.GOOS != "darwin" {
 		t.Skip("the developer session's restrictions are reproduced only on macOS")
 	}
-	if output, err := exec.Command("/usr/sbin/sysctl", "-n", "hw.optional.neon").CombinedOutput(); err != nil {
-		t.Skipf("this machine does not report hw.optional.neon unrestricted, so its refusal is not asked about: %v: %s", err, output)
+	read := func(name string) (string, error) {
+		output, err := exec.Command("/usr/sbin/sysctl", "-n", name).Output()
+		return strings.TrimSpace(string(output)), err
+	}
+	neon, err := read("hw.optional.neon")
+	if err != nil || neon == "" {
+		t.Skipf("this machine does not report hw.optional.neon unrestricted, so its refusal is not asked about: %v %q", err, neon)
+	}
+	ncpu, err := read("hw.ncpu")
+	if err != nil || ncpu == "" {
+		t.Fatalf("hw.ncpu unrestricted = %q, %v; want this machine's processor count", ncpu, err)
 	}
 	restrictions := DeveloperRestrictions{Worktree: t.TempDir()}
-	if output, ok := runRestricted(t, restrictions, "/usr/sbin/sysctl -n hw.optional.neon"); ok {
-		t.Errorf("hw.optional.neon was read under the developer's restrictions: %s", output)
+	if output, _ := runRestricted(t, restrictions, "/usr/sbin/sysctl -n hw.optional.neon 2>/dev/null"); strings.TrimSpace(output) == neon {
+		t.Errorf("hw.optional.neon was read under the developer's restrictions: %q", output)
 	}
-	if output, ok := runRestricted(t, restrictions, "/usr/sbin/sysctl -n hw.ncpu"); !ok {
-		t.Errorf("hw.ncpu was refused under the developer's restrictions, which a developer's own Bash reads: %s", output)
+	if output, ok := runRestricted(t, restrictions, "/usr/sbin/sysctl -n hw.ncpu"); !ok || strings.TrimSpace(output) != ncpu {
+		t.Errorf("hw.ncpu under the developer's restrictions = %q, %v; want %q, which a developer's own Bash reads", output, ok, ncpu)
 	}
 }
 
