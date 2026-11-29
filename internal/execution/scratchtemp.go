@@ -34,6 +34,10 @@ const scratchTemporaryName = "tmp"
 // programs the harness puts on the session's PATH.
 const scratchProgramsName = "bin"
 
+// mktempMarker is the line, second in every mktemp program the harness writes,
+// by which one of these programs recognises another (mktempProgram).
+const mktempMarker = "# Written by Yoyodyne for this developer run."
+
 // ScratchTemporary is where a developer session's temporary files go: Folder,
 // inside the run's scratch folder, and Programs, the folder holding the mktemp
 // that sends them there.
@@ -120,9 +124,19 @@ func (t ScratchTemporary) Environment(environment []string) []string {
 // named neither -- `mktemp`, `mktemp -d`, `mktemp -t prefix` -- it adds
 // `-p folder`, which both the BSD and the GNU mktemp read as where to put the
 // file.
+//
+// Two of these programs can be on one PATH: a test of this package, or a
+// check that prepares a run's scratch, running inside a developer session
+// whose PATH already starts with that session's own copy. A copy that skipped
+// only itself would find the other as the next mktemp, and the other, doing
+// the same, would hand the call straight back, forever. So a copy skips every
+// mktemp whose second line is mktempMarker and hands on only to a real one;
+// that holds even where the other copy was written by an older build that
+// skips only itself, since the call then passes through this copy once and
+// ends.
 func mktempProgram(folder string) string {
 	return `#!/bin/sh
-# Written by Yoyodyne for this developer run. macOS mktemp puts a file made
+` + mktempMarker + ` macOS mktemp puts a file made
 # with no template in a folder the run's sandbox may not write, whatever
 # TMPDIR says, so this sends it to the run's own temporary folder instead.
 folder='` + folder + `'
@@ -134,10 +148,12 @@ for directory in $PATH; do
 	[ -n "$directory" ] || continue
 	resolved=$(cd "$directory" 2>/dev/null && pwd -P) || continue
 	[ "$resolved" = "$self" ] && continue
-	if [ -x "$directory/mktemp" ]; then
-		real="$directory/mktemp"
-		break
-	fi
+	[ -f "$directory/mktemp" ] && [ -x "$directory/mktemp" ] || continue
+	second=
+	{ read -r _ && read -r second; } 2>/dev/null < "$directory/mktemp"
+	case $second in "` + mktempMarker + `"*) continue ;; esac
+	real="$directory/mktemp"
+	break
 done
 IFS=$saved_ifs
 [ -n "$real" ] || real=/usr/bin/mktemp
