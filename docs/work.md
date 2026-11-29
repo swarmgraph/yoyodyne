@@ -2960,6 +2960,17 @@ step began, the line says so rather than guessing. The head of the queue,
 waiting for its candidate, has waited since the change ahead of it left the
 queue.
 
+Where GitHub's required checks stand in for a candidate's full check, a
+`GitHub's checks:` line under it keeps two waits apart: how long GitHub took,
+from the candidate's push, to start the first of its required checks, and how
+long they have run since, as of the queue's latest reading of them, with the
+checks still running and those not started yet named. Once the candidate's own
+checks and review are done, its `now:` line says it is waiting for GitHub to
+start its required checks, since the push, or waiting for them to finish, since
+the first began. The start time is the one GitHub gives a check once it is
+running; a check still waiting in GitHub's queue for a machine counts as not
+started.
+
 A change whose step has run longer than `execution.merge_queue_step_overdue_after`
 (two hours by default) is marked as a problem for the development manager to
 move, under the step, naming what it waits on; so is a merge GitHub holds, or a candidate it is not ready to merge, whose

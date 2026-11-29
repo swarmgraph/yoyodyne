@@ -242,6 +242,11 @@ type QueueEntryStanding struct {
 	// InOrder is the entry's place in the order the queue's rules last took the
 	// waiting entries in, and what put it there, where that choice ranked it.
 	InOrder *QueueOrderPlace `json:"in_order,omitempty"`
+	// GitHubChecks is GitHub's required checks on the entry's newest
+	// candidate, with the wait for GitHub to start them apart from the time
+	// they ran, where the candidate was pushed for them and nothing has begun
+	// to land it (mergequeueforgechecks.go).
+	GitHubChecks *QueueForgeChecks `json:"github_checks,omitempty"`
 	// admitted is when the entry joined the queue, which is when its change's
 	// approval was recorded.
 	admitted time.Time
@@ -607,6 +612,9 @@ func readQueueEntry(queues MergeQueues, key runstate.MergeQueueKey, entry runsta
 		return read, fmt.Sprintf("the candidates of %s could not be read: %v", entry.EntryID, err)
 	}
 	placeByCandidate(&read, generations)
+	if len(generations) > 0 && generations[len(generations)-1].Invalidated == nil {
+		read.GitHubChecks = forgeChecksOf(generations[len(generations)-1])
+	}
 	setStep(&read, entry, landing, generations, nil)
 	return read, ""
 }
@@ -765,6 +773,9 @@ func (s Standing) RenderMergeQueues() string {
 			}
 			if step := entry.StepSays(); step != "" {
 				fmt.Fprintf(&rendered, "     now: %s\n", step)
+			}
+			if checks := entry.GitHubChecks; checks != nil {
+				fmt.Fprintf(&rendered, "     GitHub's checks: %s\n", checks.Says)
 			}
 			if entry.Overdue != nil {
 				fmt.Fprintf(&rendered, "     PROBLEM, %s to move: %s\n", entry.Overdue.Mover.Possessive(), entry.Overdue.Says())
