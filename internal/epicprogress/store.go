@@ -21,8 +21,9 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
-// lockWait bounds the wait for the lock, which is held for two small writes.
-const lockWait = 5 * time.Second
+// lockWait bounds the wait for the lock, which is held for at most three small
+// writes; epicscope.LockWait says why it is as long as it is.
+const lockWait = epicscope.LockWait
 
 // ErrResultUnknown is a paid call that was reserved and whose result cannot be
 // known. Status says so and the development manager decides.

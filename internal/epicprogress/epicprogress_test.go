@@ -300,6 +300,29 @@ func TestAJoinTakesTheOperatorsLockAndThenItsOwn(t *testing.T) {
 	}
 }
 
+// A write flushed to disk on a loaded machine can hold the lock for seconds, so a
+// join and an operator's act wait out a holder longer than five seconds rather
+// than failing (epicscope.LockWait).
+func TestAJoinAndAnOperatorsActWaitOutASlowHolder(t *testing.T) {
+	t.Parallel()
+	root, _, _ := twoNamed(t)
+	operator := operatorAt(t, root).Knowing(Holding(root, product))
+	var joined, added error
+	var waiting sync.WaitGroup
+	must(t, epicscope.UnderLock(root, product, func(epicscope.Record) error {
+		store := storeAt(t, root)
+		waiting.Go(func() { joined = store.Join(epicA, joins(piece)) })
+		waiting.Go(func() { _, added = operator.Add(epicB, "yoyodyne-more", namedAt) })
+		time.Sleep(6 * time.Second)
+		return nil
+	}))
+	waiting.Wait()
+	must(t, errors.Join(joined, added))
+	if len(view(t, root).Holders(piece)) != 1 || len(view(t, root).Holders("yoyodyne-more")) != 1 {
+		t.Fatal("the join or the add did not land after the wait")
+	}
+}
+
 func TestACallIsReservedBeforeItIsMadeAndMadeOnce(t *testing.T) {
 	t.Parallel()
 	root, a, _ := twoNamed(t)
