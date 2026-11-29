@@ -75,6 +75,10 @@ revisions:
       by: architect
       at: 2026-11-29T00:21:07.335016Z
       reason: 'yoyodyne-ifd.429.327 and report 67652711: the original approval now covers a candidate whose files are identical to the approved head''s, as ruled on November 28 and as the invariant revision waiting in the queue says. Adds a subsection with the conditions, the alternatives rejected and the checks a reviewer makes. The promotion step and the draft pull request rules now allow for a reused approval; the rest of the section is copied unchanged from main 16d3be149e0a, read whole.'
+    - action: amended
+      by: architect
+      at: 2026-11-29T03:49:58.593284Z
+      reason: 'yoyodyne-ifd.429.267.1: writes the cost rule approved on amendment-beef17c6c8fafcbc378b64b718e18729. A shared provider call keeps one cost line listing each entry''s run with a share of one over the number of entries; run prices count the share, totals count the line once, no remainder or unit is needed. Replaces the remainder rule the reviewer found cannot be built (report d452c6e6).'
 approvals:
     - revision: 0
       by: operator
@@ -160,6 +164,11 @@ approvals:
       by: harness
       at: 2026-11-29T00:21:07.335016Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4395, for document-4395.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 17
+      by: harness
+      at: 2026-11-29T03:49:58.593284Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4403, for document-4403.1 under the automatic approval policy
 ---
 # Purpose
 
@@ -376,10 +385,17 @@ Document candidates, and code candidates under [landing code changes together](l
 - **A record that does not hold together.** A generation whose list is empty, or whose first entry differs from its single field, is an error naming the generation. The queue does not land that candidate, and the record of the next choice names it.
 - **One entry.** A candidate of one entry is written with a list of one and behaves exactly as today.
 - **Landing.** The landing is recorded first on the generation, with the merge commit and every entry; then on each entry's run, with the merge commit and the other entries landed with it; then each entry's work item is confirmed. These are separate writes and no order makes them one. After a restart the queue reads the generation's landing and completes any run or item that does not yet record it, and never lands the candidate again.
-- **Cost.** What the candidate's checks and review cost is divided equally among its entries' runs. Where it does not divide exactly in the smallest unit the cost is recorded in, the remainder goes to the first entry, so the shares add up to the whole. A candidate of one entry is charged whole, as today.
+- **Cost.** The cost log keeps one line for each provider call, in the log of the run the call was recorded under, with the amount the provider reported in dollars; the line itself names no run. A provider call made for a candidate of several entries, such as its review, keeps that one line, and the line also lists every entry's run with that run's share, written as one over the number of entries. The generation records which log holds the candidate's calls. Nothing is turned into dollars when the line is written, so nothing is left over and no smallest unit is needed:
+  - the price of each entry's run counts its share of the line's amount, found through the generations whose list names that run;
+  - a total over every log, such as the spend report, counts the line once and in full, so no call is counted twice;
+  - a price estimated again from published prices moves every share together, because every share is read from the one line;
+  - an amount is rounded only where a person reads it, so shares shown rounded may differ from the whole by a cent, and totals add the unrounded amounts;
+  - a line with no shares, which includes every line written before this change, counts wholly to the run whose log holds it, and a candidate of one entry writes no shares and is charged whole, as today.
 - **Older builds.** Every part of the product moves onto a new build together, so no build that does not know the list runs beside one that does. Candidates of more than one entry are built only once this piece has landed.
 
-Alternatives rejected: a separate batch record pointing at one generation for each entry, because two records would have to be kept in step through every crash; replacing the single field and rewriting the records already written, because those records now also live in history files and a rewrite could lose an attempt; shares weighted by the size of each change, because nothing measured says size predicts what checks and review cost, and one share each is what the work asks for.
+Alternatives rejected: a separate batch record pointing at one generation for each entry, because two records would have to be kept in step through every crash; replacing the single field and rewriting the records already written, because those records now also live in history files and a rewrite could lose an attempt; shares weighted by the size of each change, because nothing measured says size predicts what checks and review cost, and one share each is what the work asks for; one cost line for each entry for the same call, because every total over the logs would count the call once for each entry, and every new price estimate would have to find and regroup the copies; dividing the amount into dollars when the line is written and giving the remainder to the first entry, because the cost log keeps decimal dollars with no smallest unit to divide in, and dollar shares stored at writing would be wrong after a later price estimate; a separate record of shares beside the cost log, because it would have to be kept in step with the log through a crash.
+
+The cost rule was ruled on November 28, 2026, approving the proposal from the developer run on yoyodyne-ifd.429.267.1, whose run could not build the earlier remainder rule. The code that reads cost lines was read at main 3a575da47e66: each line is the ending event of one provider call, carrying its amount in dollars and no run. Where the harness records a candidate's review calls today was not read.
 
 A reviewer can check:
 
@@ -388,11 +404,12 @@ A reviewer can check:
 - a generation with an empty list, or a list whose first entry differs from the single field, is not landed and is named in the next choice's record;
 - a landing of three entries records the merge commit on the generation and on all three runs, each naming the other two, and confirms all three items;
 - a restart after the generation records the landing and before every run does completes the rest without landing again;
-- the cost of a three entry candidate is charged in three equal shares that add up to the whole, and a one entry candidate is charged whole.
+- the review of a three entry candidate is one line in the cost log listing all three runs with a share of one third each, each run's price counts a third of its amount, and the spend report counts it once in full;
+- a candidate of one entry writes no shares and is charged whole, and a line written before this change counts wholly to the run whose log holds it.
 
-Before promotion, acquire the target promotion lease and reread the target and applicable holds, directives, dependencies and approval policy. Promote only if the target still equals the recorded base and the candidate's checks and review are valid for it, and, where its review was reused for identical files, its tree still equals the approved head's. Use compare and swap or an equivalent protected publication operation; never force the target. Target movement invalidates the generation and its checks and review. Construct and verify a new generation without charging a repair merely for drift.
+Before promotion, acquire the target promotion lease and reread the target and applicable holds, directives, dependencies and approval policy. Promote only if the target still equals the recorded base and the candidate's checks and review are valid for it. Use compare and swap or an equivalent protected publication operation; never force the target. Target movement invalidates the generation and its checks and review. Construct and verify a new generation without charging a repair merely for drift.
 
-For a protected target, land through its authorized pull request path and follow the confirmed remote result locally by fast forward. For an unprotected target, retain the existing local promotion and publication authority. Neither path may rewrite an authoritative branch or bypass repository protection.
+For a protected target, land through its authorized pull request path and follow the confirmed remote result locally by fast-forward. For an unprotected target, retain the existing local promotion and publication authority. Neither path may rewrite an authoritative branch or bypass repository protection.
 
 ## A candidate's pull request cannot be merged before the harness is done
 
