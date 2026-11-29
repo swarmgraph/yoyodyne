@@ -570,6 +570,25 @@ func (c CarryOut) read() (carryOutReading, error) {
 		if !outstanding {
 			return
 		}
+		// A re-run decided on an item already closed is offered to the action at
+		// once, which refuses it once for good (itemClosed), ahead of anything
+		// further down that holds a decision back for something a closed item no
+		// longer waits on. Closing an item leaves its parking in place, and a hold
+		// for that parking would keep the decision back for ever and off the
+		// development manager's list. One its closed item has settled is set aside
+		// as the next check sets it aside.
+		if task.Decision == runstate.TriageDecisionRerun && !task.Recover && closedBeforeDecided(context.Background(), task, itemOf) {
+			if _, busy := inFlight[entry.WorkItemID]; !busy {
+				if recorded, err := history(); err == nil {
+					if account, settled := c.recoverySettled(context.Background(), task, entry.Closed, item.counters, recorded, itemOf, unfinishedOf); settled {
+						reading.settled = append(reading.settled, settledTask{task: task, notApplying: account})
+						return
+					}
+				}
+				reading.tasks = append(reading.tasks, task)
+				return
+			}
+		}
 		// A recovery of work its closed item has already settled is not offered:
 		// offering it is what had a merged item's older run repaired, refused, and
 		// handed back to the development manager as a decision to make again.
@@ -1355,6 +1374,7 @@ func (c CarryOut) rerun(ctx context.Context, task CarryOutTask, carried CarriedO
 		return c.stopped(ctx, task, carried, gate, waiting,
 			fmt.Sprintf("the fresh run met %s where it would have started", pauseMet(*result.PausedBeforeStarting)), clears), Outcome{}, nil
 	case !result.Started:
+		runErr = c.refusedOnClosedItem(ctx, task, runErr)
 		if refusal, clears, undocketed := c.undocketed(task, runErr); undocketed {
 			carried.Cause = carryOutCause(runErr)
 			return c.stopped(ctx, task, carried, runstate.TriageGateHarness, false, refusal, clears), Outcome{}, nil
@@ -1364,7 +1384,7 @@ func (c CarryOut) rerun(ctx context.Context, task CarryOutTask, carried CarriedO
 		}
 		gate, clears := carryOutGate(runErr)
 		carried.Cause = carryOutCause(runErr)
-		carried.ReleasedHold = carried.Cause != "" && result.Preserved.Disposition == runstate.PreservedGone
+		carried.ReleasedHold = carried.Cause != "" && carried.Cause != triage.CarryOutItemClosed && result.Preserved.Disposition == runstate.PreservedGone
 		return c.stopped(ctx, task, carried, gate, false, refusalText(runErr), clears), Outcome{}, nil
 	}
 	carried.Carried = true
@@ -1401,6 +1421,7 @@ func (c CarryOut) repair(ctx context.Context, task CarryOutTask, carried Carried
 		return c.stopped(ctx, task, carried, runstate.TriageGateHarness, true, refusalText(runErr),
 			checkoutNotReadyClears+"; nothing was spent, so the item keeps its grant"), Outcome{}, nil
 	case !result.Continued:
+		runErr = c.refusedOnClosedItem(ctx, task, runErr)
 		if refusal, clears, undocketed := c.undocketed(task, runErr); undocketed {
 			carried.Cause = carryOutCause(runErr)
 			return c.stopped(ctx, task, carried, runstate.TriageGateHarness, false, refusal, clears), Outcome{}, nil
@@ -1641,6 +1662,12 @@ func carryOutGate(err error) (gate, clears string) {
 		return runstate.TriageGateHarness, "somebody looking at the harness: it neither started the run nor said why"
 	case carryOutCause(err) == triage.CarryOutWorktreeGone, carryOutCause(err) == triage.CarryOutBranchGone:
 		return runstate.TriageGatePreservedWork, "the development manager recording a re-run, which starts a fresh run from whatever is left of the preserved change and from the target branch where nothing is, or escalating what became of the preserved change"
+	case carryOutCause(err) == triage.CarryOutItemClosed:
+		return runstate.TriageGateWorkItem,
+			"the Lead Product Manager reopening the item, where its work is still wanted, and the development manager then recording a decision again; where it is not wanted, the development manager recording a wait or an escalation about the run takes the refused one's place"
+	case carryOutCause(err) == triage.CarryOutRunGone:
+		return runstate.TriageGateHarness,
+			"the development manager recording the decision against a run of the item the harness still holds a record of, or an escalation"
 	case errors.Is(err, ErrRecordedBackendUnavailable):
 		return runstate.TriageGateHarness,
 			"the development manager recording a re-run, which starts the item again on the backend the developer is configured for now; a repair has to carry on the developer's session, and only the backend that opened it can. The refused repair spent nothing"
@@ -1815,6 +1842,8 @@ func (c CarryOut) stopped(ctx context.Context, task CarryOutTask, carried Carrie
 	case carried.ReleasedHold:
 		clears += fmt.Sprintf("; this condition will not clear on its own, so no later pull retries this decision. Run %s left no branch or worktree, so a fresh run of %s would start from the target branch exactly as this re-run would have: the hold this decision placed on the item is released, and the next pull may start it like any other ready item",
 			task.RunID, task.WorkItemID)
+	case carried.Cause.ClearsSayDecision():
+		clears += "; this condition will not clear on its own, so no later pull retries this decision"
 	case carried.Cause != "":
 		clears += "; this condition will not clear on its own, so no later pull retries this decision. The development manager records a re-run or an escalation instead; a missing decision must be recorded again, with an override where the budget requires it"
 	}
