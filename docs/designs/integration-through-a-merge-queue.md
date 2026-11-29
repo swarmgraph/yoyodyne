@@ -75,6 +75,10 @@ revisions:
       by: architect
       at: 2026-11-29T00:21:07.335016Z
       reason: 'yoyodyne-ifd.429.327 and report 67652711: the original approval now covers a candidate whose files are identical to the approved head''s, as ruled on November 28 and as the invariant revision waiting in the queue says. Adds a subsection with the conditions, the alternatives rejected and the checks a reviewer makes. The promotion step and the draft pull request rules now allow for a reused approval; the rest of the section is copied unchanged from main 16d3be149e0a, read whole.'
+    - action: amended
+      by: architect
+      at: 2026-11-29T12:24:02.219588Z
+      reason: 'Approved amendment-424216f579dfdbc793dc29c78019d810 from the developer on landing waiting documents together (yoyodyne-ifd.429.267.3): a document entry past the review size limit is passed over and later entries that fit are still added, as code batching does; a candidate always takes its first entry. Section read whole at main c1c80702e619, with the design for landing code changes together.'
 approvals:
     - revision: 0
       by: operator
@@ -160,6 +164,11 @@ approvals:
       by: harness
       at: 2026-11-29T00:21:07.335016Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4395, for document-4395.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 17
+      by: harness
+      at: 2026-11-29T12:24:02.219588Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4422, for document-4422.1 under the automatic approval policy
 ---
 # Purpose
 
@@ -260,7 +269,7 @@ The order chooses the first entry of a code candidate. Which further code entrie
 A document candidate carries the waiting document entries together, not one at a time:
 
 - it takes at most eight entries: entries whose items were placed first, earliest placement first, then the rest in admission order;
-- it stops before the entry whose addition would take the candidate past the reviewer's size limit on a change, as [review size limits](../decisions/review-size-limits.md) records that limit;
+- an entry whose addition would take the candidate past the reviewer's size limit on a change, as [review size limits](../decisions/review-size-limits.md) records that limit, is passed over and waits for the next document candidate, and later entries that fit are still added, as [landing code changes together](landing-code-changes-together.md) passes over such an entry for code; the candidate always takes its first entry, so an entry passed over leads the next document candidate;
 - no two entries in one candidate change the same file; the later one waits for the next document candidate;
 - the entries are applied in that order on the target as it stands; an entry that conflicts with the target is handed back exactly as it would be alone;
 - the candidate changes only document paths, so it runs the declared document checks once, as the section on the harness-run queue below says, and one independent review judges the candidate, each entry against its own work item;
@@ -268,7 +277,11 @@ A document candidate carries the waiting document entries together, not one at a
 - one landing records every entry in it, each entry's run and item are confirmed landed by that merge, and the cost of the checks and the review is charged to the entries in equal shares, as the subsection on a candidate of several entries below says;
 - where landing goes through a pull request, the candidate's pull request names each entry and its work item.
 
+The record of each choice names every entry passed over for the size limit, as it names every other entry passed over.
+
 This is separate from the batched pull request route for a team branch in [integrating to a local branch](integrating-to-a-local-branch.md). That route lands through people's review, on another branch, at people's pace; tying the two together would make this queue wait on people.
+
+Alternatives rejected: stopping the candidate at the first entry that would pass the size limit, because one large document would then hold back every smaller one behind it, and document and code batches would follow different rules for the same limit.
 
 ## What the order costs
 
