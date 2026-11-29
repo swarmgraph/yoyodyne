@@ -200,7 +200,7 @@ func (p MergeQueuePromoter) ReleaseHead(ctx context.Context, key runstate.MergeQ
 // docket or a tracker that cannot be reached delays that and holds up nothing.
 func (p MergeQueuePromoter) setAsideStopped(ctx context.Context, q *queuePromotion, refuse func(string, ...any) (MergeQueuePromotion, error), by, reason string) (MergeQueuePromotion, error) {
 	why := fmt.Sprintf("set aside from the head of the queue by %s: %s", by, reason)
-	if err := q.withdraw(ctx, why); err != nil {
+	if err := withdrawForDevelopmentManager(ctx, q, why); err != nil {
 		return q.result(), err
 	}
 	if q.landing.Completion != nil {
@@ -238,6 +238,21 @@ func (p MergeQueuePromoter) setAsideStopped(ctx context.Context, q *queuePromoti
 	// now is written by a later pass, so its failure is not this decision's.
 	_ = q.handBack(ctx)
 	return q.result(), nil
+}
+
+// withdrawForDevelopmentManager withdraws whatever the entry's queue asked the
+// forge for, on the development manager's decision, so she is who moves next
+// once it is withdrawn. withdraw takes who moves next on the target branch and
+// not on the commit this change was written from, so it is called in whichever
+// of the two shapes this package has; once both are one, this is a plain call.
+func withdrawForDevelopmentManager(ctx context.Context, q *queuePromotion, why string) error {
+	switch withdraw := any(q.withdraw).(type) {
+	case func(context.Context, string, ownership.Mover) error:
+		return withdraw(ctx, why, ownership.MoverDevelopmentManager)
+	case func(context.Context, string) error:
+		return withdraw(ctx, why)
+	}
+	return errors.New("the merge queue's withdrawal could not be called")
 }
 
 // handBackStopped withdraws whatever the entry's queue asked the forge for and
