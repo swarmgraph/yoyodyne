@@ -54,7 +54,14 @@ const (
 
 func newPromotionFixture(t *testing.T, way landingWay, verdicts ...string) *promotionFixture {
 	t.Helper()
-	f := &promotionFixture{queueFixture: newQueueFixture(t, verdicts...)}
+	return newPromotionFixtureOn(t, way, newQueueFixture(t, verdicts...))
+}
+
+// newPromotionFixtureOn is newPromotionFixture over a queue fixture already
+// made, such as one whose target did not move (newQueueFixtureOn).
+func newPromotionFixtureOn(t *testing.T, way landingWay, queued *queueFixture) *promotionFixture {
+	t.Helper()
+	f := &promotionFixture{queueFixture: queued}
 	pipeline := f.worker.Pipeline
 	f.tracker = pipeline.Tracker.(*orchestratortest.Tracker)
 	admitted := f.runs.(*admittedRun)

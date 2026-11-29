@@ -12,6 +12,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -180,6 +181,10 @@ func TestADocumentTheQueueRefusesGoesBackToItsOwner(t *testing.T) {
 		}
 		return result, err
 	}
+	// Somebody lands on main meanwhile, so the candidate's files differ from
+	// the approved head's and the queue's reviewer is asked about them
+	// (mergequeueidentical.go).
+	moveTarget(t, repository, "landed-meanwhile.txt")
 	base := gitLine(t, repository, "rev-parse", "main")
 	if pass := queuePass(t, driver(), state.MergeQueue.Key()); pass.Outcome != runstate.MergeQueuePassHandedBack {
 		t.Fatalf("Pass() = %#v, want the candidate refused", pass)
@@ -309,7 +314,7 @@ func assertPinnedRefusalSettled(t *testing.T, tracker *orchestratortest.Tracker,
 func TestThreeQueueRefusedRunsInARowStopTheRecordWithOneWarning(t *testing.T) {
 	t.Parallel()
 
-	_, _, provider, pipeline, store, reports, _, driver := queuedOutsideFile(t)
+	repository, _, provider, pipeline, store, reports, _, driver := queuedOutsideFile(t)
 	approve := provider.Respond
 	provider.Respond = func(request backend.RunRequest) (backend.RunResult, error) {
 		result, err := approve(request)
@@ -332,6 +337,9 @@ func TestThreeQueueRefusedRunsInARowStopTheRecordWithOneWarning(t *testing.T) {
 		if !saved.AwaitingMergeQueue() {
 			t.Fatalf("round %d: run = %s; want it waiting in the queue", round, saved.Status)
 		}
+		// Main moves meanwhile, so each candidate differs from its approved head
+		// and is reviewed (mergequeueidentical.go).
+		moveTarget(t, repository, "landed-meanwhile-"+strconv.Itoa(round)+".txt")
 		if pass := queuePass(t, driver(), saved.MergeQueue.Key()); pass.Outcome != runstate.MergeQueuePassHandedBack {
 			t.Fatalf("round %d: Pass() = %#v, want the candidate refused", round, pass)
 		}

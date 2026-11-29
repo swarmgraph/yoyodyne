@@ -48,6 +48,14 @@ type queueFixture struct {
 
 func newQueueFixture(t *testing.T, verdicts ...string) *queueFixture {
 	t.Helper()
+	return newQueueFixtureOn(t, true, verdicts...)
+}
+
+// newQueueFixtureOn is newQueueFixture with the target moved after the change
+// was made, or left where the change was cut from, so the candidate's files
+// are the approved head's (mergequeueidentical.go).
+func newQueueFixtureOn(t *testing.T, targetMoves bool, verdicts ...string) *queueFixture {
+	t.Helper()
 	repository := pipelineRepository(t)
 	writeQueueFile(t, repository, "scripts/check.sh", "#!/bin/sh\nset -e\ntest -f other.txt\ngrep -q implemented feature.txt\n")
 	writeQueueFile(t, repository, "other.txt", "other work\n")
@@ -59,7 +67,9 @@ func newQueueFixture(t *testing.T, verdicts ...string) *queueFixture {
 	runPipelineGit(t, repository, "commit", "-m", "the approved change")
 	head := gitLine(t, repository, "rev-parse", "HEAD")
 	runPipelineGit(t, repository, "switch", "main")
-	moveTarget(t, repository, "landed-before.txt")
+	if targetMoves {
+		moveTarget(t, repository, "landed-before.txt")
+	}
 
 	if len(verdicts) == 0 {
 		verdicts = []string{approveVerdict, approveVerdict, approveVerdict, approveVerdict, approveVerdict}

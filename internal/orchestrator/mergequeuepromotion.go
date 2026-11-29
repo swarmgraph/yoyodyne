@@ -79,6 +79,10 @@ type MergeQueueLander interface {
 	// CheckMergeCommit compares a landed merge with the candidate it merged
 	// (mergequeueconfirm.go).
 	CheckMergeCommit(ctx context.Context, mergeCommit, recordedBase, candidate string) (gitworktree.MergeCheck, error)
+	// CommitTree answers a commit's tree: what a candidate whose review is an
+	// earlier approval of identical files is compared by before it lands
+	// (mergequeueidentical.go).
+	CommitTree(ctx context.Context, commit string) (string, error)
 }
 
 // MergeQueueLandingRecords is the queue's durable half a promotion works
@@ -708,6 +712,21 @@ func (q *queuePromotion) drift(generation runstate.MergeQueueGeneration, target 
 	return nil
 }
 
+// reviewedFilesDiffer sets aside a candidate whose earlier approval no longer
+// answers for its files, as drift sets aside one the target moved off: the
+// generation can never land, the entry is built again and earns its own
+// review, and nothing is charged to the change.
+func (q *queuePromotion) reviewedFilesDiffer(generation runstate.MergeQueueGeneration, attempt *runstate.MergeQueuePromotionAttempt, why string) error {
+	q.outcome.Drift = true
+	if generation.Invalidated == nil {
+		generation.Invalidated = &runstate.MergeQueueInvalidation{Reason: runstate.MergeQueueReviewedFilesDiffer, At: q.now()}
+		if err := q.p.Queue.RecordGeneration(q.worker, q.key, generation); err != nil {
+			return fmt.Errorf("set aside generation %d, whose files are not the approved head's: %w", generation.Number, err)
+		}
+	}
+	return q.setAside(attempt, why, true)
+}
+
 func (q *queuePromotion) setAside(attempt *runstate.MergeQueuePromotionAttempt, reason string, drift bool) error {
 	attempt.SetAside = &runstate.MergeQueueSetAside{At: q.now(), Reason: oneline.Fold(reason, 1500), Drift: drift}
 	return q.save()
@@ -1064,6 +1083,15 @@ func (q *queuePromotion) fresh(ctx context.Context, mutation runstate.MergeQueue
 		}
 		if target != attempt.TargetBase {
 			return false, q.drift(generation, target, attempt)
+		}
+		// A review that is an earlier approval of identical files answers for
+		// the candidate only while Git still reads the two trees as one, so they
+		// are read again here, under the lease (mergequeueidentical.go).
+		if same, why, err := reviewedFilesStillIdentical(ctx, q.p.Lander, generation); err != nil || !same {
+			if err != nil {
+				return false, err
+			}
+			return false, q.reviewedFilesDiffer(generation, attempt, why)
 		}
 		// A primary checkout that cannot take the move refuses it before it is
 		// written down, so a checkout holding somebody's work stops the queue
