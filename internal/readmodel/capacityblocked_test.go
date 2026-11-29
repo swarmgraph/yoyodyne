@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/triage"
 )
@@ -221,6 +222,46 @@ func TestARunTheUsageWindowStoppedIsCapacityBlockedUntilItsReset(t *testing.T) {
 	}
 	if !strings.HasPrefix(entry.Remedy, "nothing needs doing") || strings.Contains(entry.Remedy, "development manager") {
 		t.Fatalf("remedy = %q, want it to say the item went back to the queue rather than to a person", entry.Remedy)
+	}
+}
+
+// A usage-window stop whose record says its branch and worktree are kept is
+// the development manager's only while the repository still has one of them:
+// once the look finds neither, the entry says the item went back to the queue.
+func TestAUsageWindowStopIsHersOnlyWhileTheRepositoryHoldsItsChange(t *testing.T) {
+	t.Parallel()
+
+	for _, there := range []bool{true, false} {
+		stopped := capacityReadAt.Add(-2 * time.Hour)
+		run := runstate.State{
+			RunID:             "run-8b7c6d5e",
+			WorkItemID:        "yoyodyne-a5h",
+			Status:            runstate.StatusCancelled,
+			StopClass:         runstate.CauseUsageWindow.StopClass(),
+			Phase:             runstate.PhaseDeveloping,
+			StartedAt:         stopped.Add(-time.Minute),
+			UpdatedAt:         stopped,
+			CompletedAt:       &stopped,
+			WorkItemClaimedAt: &stopped,
+			Branch:            "yoyodyne/yoyodyne-a5h/run-8b7c6d5e",
+			WorktreePath:      "/state/worktrees/run-8b7c6d5e",
+			UsageLimitKind:    "seven_day",
+			Environmental: &runstate.EnvironmentalRefusal{
+				Cause: runstate.CauseUsageWindow, RecordedAt: stopped, Settled: true, Refused: true,
+			},
+		}
+		look := func(run runstate.State) triage.Found {
+			return triage.Found{Branch: run.Branch, WorktreePath: run.WorktreePath, BranchThere: there}
+		}
+		blocked := ReadCapacityBlocked([]runstate.State{run}, nil, capacityReadAt, 30*time.Minute, CapacityEvidence{}, look)
+		if len(blocked.Runs) != 1 {
+			t.Fatalf("runs = %+v, want the stopped run", blocked.Runs)
+		}
+		entry := blocked.Runs[0]
+		hers := CapacityBlockedEntry{Run: &entry}.Stand() == ownership.CapacityRunStopped
+		if entry.Preserved != there || hers != there || strings.Contains(entry.Remedy, "development manager") != there {
+			t.Fatalf("branch there = %t: entry = %+v (hers = %t), want it hers exactly when the branch is there", there, entry, hers)
+		}
 	}
 }
 
