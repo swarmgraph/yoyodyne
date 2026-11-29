@@ -19,6 +19,7 @@ package readmodel
 import (
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/backlog"
@@ -105,4 +106,87 @@ func (h HeldWork) designWaitSays(item string) string {
 	}
 	return fmt.Sprintf("%s waiting on the architect's design since %s, %s ago, labelled %s",
 		named, localMoment(*h.Since), spanSaid(h.Waited), domain.NeedsDesignLabel)
+}
+
+// withoutFinishedDesigns is the design waits less every item a finished
+// document answers that waits only for a person to put it in the repository it
+// is kept in. That item is not waiting on the architect: the document entry
+// names it with the step that is left, and the item comes back here, as hers,
+// only if its label is still on once the document is in place.
+func withoutFinishedDesigns(waits, documents []Attention) []Attention {
+	finished := finishedDesigns(documents)
+	if len(finished) == 0 {
+		return waits
+	}
+	kept := make([]Attention, 0, len(waits))
+	for _, wait := range waits {
+		if !finished[wait.WorkItemID] {
+			kept = append(kept, wait)
+		}
+	}
+	return kept
+}
+
+// finishedDesigns is every item a finished document answers that waits only
+// for a person to put it in the repository it is kept in.
+func finishedDesigns(documents []Attention) map[string]bool {
+	finished := map[string]bool{}
+	for _, entry := range documents {
+		if d := entry.DocumentApproval; d != nil && d.Placement != nil {
+			for _, item := range d.Answers {
+				if item = strings.TrimSpace(item); item != "" {
+					finished[item] = true
+				}
+			}
+		}
+	}
+	return finished
+}
+
+// withoutFinishedDesignHolds is the not-startable refusals and groups less the
+// hold for design on every item whose finished design waits only to be put in
+// place, for the reason withoutFinishedDesigns gives: the not-startable line
+// and the summary's groups would otherwise still say it waits on the
+// architect. A group left empty goes, and one left with a single item says so
+// in the singular.
+func withoutFinishedDesignHolds(refused []Refused, groups []WaitGroup, documents []Attention) ([]Refused, []WaitGroup) {
+	finished := finishedDesigns(documents)
+	if len(finished) == 0 {
+		return refused, groups
+	}
+	keptRefused := make([]Refused, 0, len(refused))
+	for _, each := range refused {
+		if each.Kind == backlog.HeldForDesign && finished[each.WorkItemID] {
+			continue
+		}
+		keptRefused = append(keptRefused, each)
+	}
+	if groups == nil {
+		return keptRefused, nil
+	}
+	keptGroups := make([]WaitGroup, 0, len(groups))
+	for _, group := range groups {
+		if group.Kind != backlog.HeldForDesign {
+			keptGroups = append(keptGroups, group)
+			continue
+		}
+		var items []WorkItemRef
+		for _, item := range group.Items {
+			if !finished[item.WorkItemID] {
+				items = append(items, item)
+			}
+		}
+		if removed := len(group.Items) - len(items); removed > 0 {
+			waitsOn := group.WaitsOn
+			if group.Count == 1 {
+				waitsOn = "wait " + strings.TrimPrefix(waitsOn, "waits ")
+			}
+			group.Items, group.Count = items, group.Count-removed
+			group.WaitsOn = agree(group.Count, waitsOn)
+		}
+		if group.Count > 0 {
+			keptGroups = append(keptGroups, group)
+		}
+	}
+	return keptRefused, keptGroups
 }
