@@ -29,8 +29,9 @@ import (
 // gives a developer (developerSettings): no network but binding, accepting and
 // connecting on localhost, no socket file connected to or created, writes only
 // to the worktree, the session's temporary directory, the repository's Git
-// directory and the run's scratch folder, and the harness's services folder
-// unreadable. The profile below states those rules for sandbox-exec, the same
+// directory and the run's scratch folder, the harness's services folder
+// unreadable, and most of the processor's feature flags unreadable. The
+// profile below states those rules for sandbox-exec, the same
 // way internal/beads reproduces the network rules to measure the tracker's
 // server (developerNetworkProfile there). It does not reproduce the CLI's
 // filtering proxy, which a developer run is given no domain through, so a
@@ -107,7 +108,37 @@ func (r DeveloperRestrictions) Profile() (string, error) {
 	for _, folder := range unreadable {
 		fmt.Fprintf(&profile, "(deny file-read* (subpath %s))\n", sandboxString(folder))
 	}
+	// The processor's features: a developer's own Bash may read only those
+	// hw.optional names that begin hw.optional.arm (hw.optional.arm64,
+	// hw.optional.armv8_*, hw.optional.arm.FEAT_*), and is refused the rest,
+	// hw.optional.neon, hw.optional.AdvSIMD and hw.optional.floatingpoint among
+	// them. A tool that reads one before it starts stops there, as the Android
+	// emulator does (DeveloperRestrictionsRefusal), so the reproduction refuses
+	// the same names rather than letting such a tool pass a check the developer
+	// could never run.
+	profile.WriteString("(deny sysctl-read (sysctl-name-prefix \"hw.optional.\"))\n")
+	profile.WriteString("(allow sysctl-read (sysctl-name-prefix \"hw.optional.arm\"))\n")
 	return profile.String(), nil
+}
+
+// processorFeaturesRefused is what the Android emulator's graphics library
+// (Qt) prints when it cannot read the processor's features and so takes the
+// processor for one it does not support. Under the developer's restrictions
+// that is the refusal of hw.optional.neon, on a processor that has it; the
+// emulator then stops with exit status 132 before it starts any device.
+const processorFeaturesRefused = "Incompatible processor. This Qt build requires the following features"
+
+// DeveloperRestrictionsRefusal says in plain words why a command run under the
+// developer's restrictions could not run there, where what it printed shows
+// one of the refusals those restrictions make and that a person can act on,
+// and is empty otherwise. A command it names cannot be made to pass by any
+// change to the work: the environment has to run where the harness runs.
+func DeveloperRestrictionsRefusal(output string) string {
+	if strings.Contains(output, processorFeaturesRefused) {
+		return "the developer session's restrictions refuse reading the processor's features, which the Android emulator reads before it starts, so the emulator cannot run under them; " +
+			"a person has to change this environment to where: harness in the project's configuration, and no repair of the work can make it pass"
+	}
+	return ""
 }
 
 // Wrap is command run under the restrictions: sandbox-exec with the profile,

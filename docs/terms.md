@@ -273,7 +273,8 @@ for.
 `reduced-motion` `release-manager` `repo-root` `required-status-check`
 `rev-list` `rev-parse` `root-cause` `round-robin` `round-trip` `run-id` `sandbox-exec` `say-so`
 `script-src` `several-turn` `shift-return` `side-effect` `skip-worktree`
-`slow-calls` `ssh-add` `stand-in` `state-root` `status-check` `style-src` `test-data`
+`slow-calls` `ssh-add` `stand-in` `state-root` `status-check` `style-src` `sysctl-name-prefix`
+`sysctl-read` `test-data`
 `thinking-token` `tie-break` `tie-breaker` `timed-out` `tool-less` `trade-off`
 `twice-daily` `unasked-for` `union-merge` `union-merges` `unique-prefix`
 `unit-test` `unknown-flag` `url-of-your-fork` `wall-clock` `warning-or-above`

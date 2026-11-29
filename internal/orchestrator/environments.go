@@ -213,6 +213,9 @@ func (a *activeRun) runEnvironmentCommand(ctx context.Context, environment confi
 	if request.Restrictions != nil && checks.DeveloperSandboxRefused(strings.Join(output, "\n")) {
 		output = append(output, "the developer session's restrictions could not be applied, because the harness is itself running inside a sandbox; the command never ran")
 	}
+	if request.Restrictions != nil && !record.Passed() {
+		record.Refusal = checks.DeveloperRestrictionsRefusal(strings.Join(output, "\n"))
+	}
 	record.Output = runstate.InstallOutputTail(output)
 	if result.Command == "" {
 		result.Command = command
@@ -344,6 +347,9 @@ func environmentLines(results []runstate.EnvironmentCheck) []string {
 			} else {
 				lines = append(lines, "  It needs something installed for the whole machine, which a person has to install on this machine.")
 			}
+		}
+		if refusal := strings.TrimSpace(check.Refusal); refusal != "" {
+			lines = append(lines, "  It could not run where it was checked: "+refusal+".")
 		}
 		if output := strings.TrimSpace(check.Output); output != "" {
 			lines = append(lines, "  Its check ended on:", lastLines(output, 20))

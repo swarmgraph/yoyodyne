@@ -838,8 +838,9 @@ An environment's `check` and its `test` always run in the same place, and
   Claude Code developer's own commands run under, which the harness reproduces
   on macOS with `sandbox-exec`: no network but localhost, no socket file,
   writes only to the worktree, the repository's Git directory and the run's
-  scratch folder (which is also its `TMPDIR`), and the harness's `services/`
-  folder unreadable. It is never given an install step's network or package
+  scratch folder (which is also its `TMPDIR`), the harness's `services/`
+  folder unreadable, and most of the processor's feature flags unreadable, as
+  they are to a developer's own commands. It is never given an install step's network or package
   cache, because then a passing check would say the environment exists on the
   machine rather than that the run can use it. Off macOS, where those
   restrictions are not reproduced, a `developer` check is recorded as failed,
@@ -858,8 +859,9 @@ server the test starts on `127.0.0.1`. The developer can then run the same test
 itself before it submits, and is judged on a result it has already seen.
 
 Choose `harness` only for a tool that sandbox refuses: headless Chrome, which
-stops when it cannot make the socket file it creates on start, or a phone
-simulator, which talks to the system's simulator service. The developer cannot
+stops when it cannot make the socket file it creates on start, a phone
+simulator, which talks to the system's simulator service, or the Android
+emulator, which stops when it cannot read the processor's features. The developer cannot
 run such a test. It is told the environment exists and which criteria it
 serves, and is given each result only after it submits. Nothing about the
 developer's sandbox is widened for it.
@@ -880,7 +882,7 @@ The `check` is what finds out whether it is there, by running it. When a
 note on the item quote `how_to_install` and say that a person has to run it on
 this machine. Once somebody has, the next run's check passes.
 
-#### Two complete examples
+#### Complete examples
 
 A browser test, for a web project whose criteria are judged in a real browser
 driven by Playwright. The npm packages come from an install step; the browser
@@ -939,10 +941,70 @@ simctl spawn "$device" launchctl print system >/dev/null
 The device is kept in the run's own throwaway folder (`--set`), so nothing is
 added to the machine's own list of simulators. `scripts/integration-ios.sh`
 creates and boots a device of its own, runs the app's tests on it, and deletes
-the device when it exits, whether the tests passed or not. An Android emulator is declared the same way, with `how_to_install`
-naming the `sdkmanager` command for its system image and the scripts using
-`emulator` and `adb`. The harness starts no simulator, browser or server for
-either example: each script starts what it needs and stops it, working in the
+the device when it exits, whether the tests passed or not.
+
+An Android emulator, for an Android app whose criteria are judged on a running
+device. The emulator, its system image and the device it starts install for
+the whole machine, from the Android command line tools:
+
+```yaml
+environments:
+  - name: android emulator
+    machine: true
+    how_to_install: "Install the Android command line tools and a Java runtime, then run: sdkmanager 'emulator' 'platform-tools' 'system-images;android-35;google_apis;arm64-v8a' and then: avdmanager create avd -n yoyo-ready -k 'system-images;android-35;google_apis;arm64-v8a'"
+    where: harness
+    check: scripts/ready-android.sh
+    test: scripts/integration-android.sh
+    time_limit: 20m
+```
+
+```sh
+#!/bin/sh
+# scripts/ready-android.sh: start the emulator with no window, install one app,
+# launch it, and stop the emulator.
+set -eu
+sdk=${ANDROID_HOME:-$HOME/Library/Android/sdk}
+# adb's keys and the emulator's own settings go in the throwaway folder; the
+# device a person made is read from where avdmanager put it and, started
+# read-only, is never changed.
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+export ANDROID_USER_HOME="$YOYODYNE_TEST_SCRATCH/android"
+export ANDROID_ADB_SERVER_PORT=5137
+port=5600
+adb() { "$sdk/platform-tools/adb" -s "emulator-$port" "$@"; }
+"$sdk/emulator/emulator" -avd yoyo-ready -read-only -no-snapshot -no-window -no-audio -no-boot-anim -port "$port" \
+  > "$YOYODYNE_TEST_SCRATCH/emulator.log" 2>&1 &
+emulator=$!
+trap 'adb emu kill 2>/dev/null; kill "$emulator" 2>/dev/null; "$sdk/platform-tools/adb" kill-server' EXIT
+until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do
+  kill -0 "$emulator" 2>/dev/null || { cat "$YOYODYNE_TEST_SCRATCH/emulator.log"; exit 1; }
+  sleep 2
+done
+adb install -r -t scripts/android/ready.apk
+adb shell am start -W -n com.example.ready/.MainActivity | grep 'Status: ok'
+```
+
+`scripts/android/ready.apk` is any small app the project keeps for this check;
+the check passes only once the emulator has started, the app is installed and
+its first screen has opened. The emulator's own ports and its adb server's port
+are fixed in the script, so two runs checking it at once on one machine need
+different ones. `scripts/integration-android.sh` starts the emulator the same
+way, installs the app built from the checkout, runs its tests, and stops the
+emulator when it exits.
+
+It runs `where: harness` because it cannot run under the developer session's
+restrictions: they refuse reading most of the processor's feature flags, and
+the emulator reads one before it starts, says `Incompatible processor. This Qt
+build requires the following features: neon`, and stops with exit status 132.
+The harness's copy of those restrictions refuses the same flags, so an emulator
+declared `where: developer` fails its check the same way, and the run's record,
+`yoyo status` and the hold on the item say in plain words that the
+restrictions refused it and that a person has to change the environment to
+`where: harness`. `adb` itself runs under those restrictions, since it talks to
+its server and the device on localhost.
+
+The harness starts no simulator, emulator, browser or server for any of these
+examples: each script starts what it needs and stops it, working in the
 folder named in `YOYODYNE_TEST_SCRATCH`, [below](#what-a-check-or-a-test-may-change).
 
 #### The Environments: line on a work item
