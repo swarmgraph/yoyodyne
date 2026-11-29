@@ -88,7 +88,8 @@ func (r DeveloperRestrictions) Profile() (string, error) {
 	var profile strings.Builder
 	profile.WriteString("(version 1)\n(allow default)\n")
 	// The network: nothing but localhost, which is what allowLocalBinding
-	// permits. A socket file is a network-outbound or network-bind of its own,
+	// permits. The sandbox's "localhost" is every address of this machine, its
+	// own address on another interface included, and no other host's. A socket file is a network-outbound or network-bind of its own,
 	// so denying network* refuses connecting to one and creating one alike.
 	profile.WriteString("(deny network*)\n")
 	profile.WriteString("(allow network-bind (local ip \"localhost:*\"))\n")
