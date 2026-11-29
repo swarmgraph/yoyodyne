@@ -473,3 +473,100 @@ func TestAChangeWhoseTargetAlreadyCarriesItIsNotPutBack(t *testing.T) {
 		t.Fatalf("entries = %#v, %v; want nothing admitted", entries, err)
 	}
 }
+
+// Asking again to put back a change whose later entry has landed is refused:
+// nothing is said to be queued, the run's record keeps naming the entry that
+// landed, and her list is not written again.
+func TestAReadmissionAskedAgainAfterItsEntryLandedIsRefused(t *testing.T) {
+	t.Parallel()
+
+	f, _, _, docket := setAsideFixture(t)
+	f.run.admittedRun.state.ProviderSessionID = "developer-session"
+	if _, err := f.release(MergeQueueRelease{EntryID: f.entry.EntryID, SetAside: true, Reason: "cannot be handed back"}); err != nil {
+		t.Fatal(err)
+	}
+	done, err := f.readmit(MergeQueueReadmission{EntryID: f.entry.EntryID, Reason: "mended"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.pass(queueKey)
+	if landing := f.landingOf(done.Entry); landing.Completion == nil {
+		t.Fatalf("the readmitted entry = %#v, want it landed", landing)
+	}
+	before := f.run.latest()
+	closures, err := docket.Closures()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var refusal MergeQueueEntryRefusal
+	if _, err := f.readmit(MergeQueueReadmission{EntryID: f.entry.EntryID, Reason: "again"}); !errors.As(err, &refusal) ||
+		!strings.Contains(refusal.Reason, "has landed") || !strings.Contains(refusal.Reason, done.Entry.EntryID) {
+		t.Fatalf("ReadmitSetAside() after the readmitted entry landed error = %v, want it refused naming the entry that landed", err)
+	}
+	if after := f.run.latest(); after.MergeQueue == nil || after.MergeQueue.EntryID != before.MergeQueue.EntryID {
+		t.Fatalf("run's entry = %#v, want it left naming %s", after.MergeQueue, before.MergeQueue.EntryID)
+	}
+	again, err := docket.Closures()
+	key := triage.Key(triage.ClassStoppedRun, f.entry.RunID)
+	if err != nil || len(again[key]) != len(closures[key]) {
+		t.Fatalf("docket closures = %#v, %v; want none added by a refused readmission", again[key], err)
+	}
+}
+
+// Where the change put back was set aside again, asking about the first entry
+// is refused naming the second, so the run stays on her list and its record
+// keeps naming the second; putting the second back works, and asking about the
+// first then reports the entry that truly holds the change.
+func TestAReadmissionAskedAgainAfterItsEntryWasSetAsideNamesThatEntry(t *testing.T) {
+	t.Parallel()
+
+	f, _, _, docket := setAsideFixture(t)
+	f.run.admittedRun.state.ProviderSessionID = "developer-session"
+	if _, err := f.release(MergeQueueRelease{EntryID: f.entry.EntryID, SetAside: true, Reason: "cannot be handed back"}); err != nil {
+		t.Fatal(err)
+	}
+	f.pass(queueKey) // the entry behind lands, so the readmitted entry is the head
+	second, err := f.readmit(MergeQueueReadmission{EntryID: f.entry.EntryID, Reason: "mended"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.release(MergeQueueRelease{EntryID: second.Entry.EntryID, SetAside: true, Reason: "stuck again"}); err != nil {
+		t.Fatal(err)
+	}
+	listed, err := docket.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	closures, err := docket.Closures()
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := triage.Key(triage.ClassStoppedRun, f.entry.RunID)
+
+	var refusal MergeQueueEntryRefusal
+	if _, err := f.readmit(MergeQueueReadmission{EntryID: f.entry.EntryID, Reason: "again"}); !errors.As(err, &refusal) ||
+		!strings.Contains(refusal.Reason, "set aside too") || !strings.Contains(refusal.Reason, second.Entry.EntryID) {
+		t.Fatalf("ReadmitSetAside() of the first entry error = %v, want it refused naming %s", err, second.Entry.EntryID)
+	}
+	if run := f.run.latest(); run.MergeQueue == nil || run.MergeQueue.EntryID != second.Entry.EntryID {
+		t.Fatalf("run's entry = %#v, want it still naming %s", run.MergeQueue, second.Entry.EntryID)
+	}
+	if again, err := docket.Closures(); err != nil || len(again[key]) != len(closures[key]) {
+		t.Fatalf("docket closures = %#v, %v; want the run left on her list", again[key], err)
+	}
+	if still, err := docket.List(); err != nil || len(still) != len(listed) {
+		t.Fatalf("docket = %#v, %v; want it as it was", still, err)
+	}
+
+	third, err := f.readmit(MergeQueueReadmission{EntryID: second.Entry.EntryID, Reason: "mended again"})
+	if err != nil || third.Entry.Supersedes != second.Entry.EntryID || third.Entry.ApprovedHead != f.entry.ApprovedHead {
+		t.Fatalf("ReadmitSetAside() of the second entry = %#v, %v; want the same change put back again", third, err)
+	}
+	reported, err := f.readmit(MergeQueueReadmission{EntryID: f.entry.EntryID, Reason: "where is it"})
+	if err != nil || reported.Entry.EntryID != third.Entry.EntryID {
+		t.Fatalf("ReadmitSetAside() of the first entry = %#v, %v; want it to report %s", reported, err, third.Entry.EntryID)
+	}
+	if run := f.run.latest(); run.MergeQueue == nil || run.MergeQueue.EntryID != third.Entry.EntryID {
+		t.Fatalf("run's entry = %#v, want it naming %s", run.MergeQueue, third.Entry.EntryID)
+	}
+}

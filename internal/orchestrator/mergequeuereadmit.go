@@ -61,7 +61,8 @@ type MergeQueueSetAsideListing interface {
 // not set aside by a decision, one whose change has landed, one whose run has
 // moved on from that commit, and one whose change the target already carries.
 // Asking again for a change already readmitted reports the entry that holds it
-// rather than admitting it twice.
+// rather than admitting it twice, and is refused, naming that entry, once the
+// entry has left the queue.
 func (p MergeQueuePromoter) ReadmitSetAside(ctx context.Context, key runstate.MergeQueueKey, readmit MergeQueueReadmission) (MergeQueueReadmitted, error) {
 	if err := p.validate(); err != nil {
 		return MergeQueueReadmitted{}, err
@@ -99,14 +100,31 @@ func (p MergeQueuePromoter) ReadmitSetAside(ctx context.Context, key runstate.Me
 	if err != nil {
 		return MergeQueueReadmitted{}, err
 	}
-	for _, later := range entries {
-		if later.Supersedes == entry.EntryID {
-			// Already readmitted: what follows the admission is finished again,
-			// which is how a readmission cut short is completed.
-			done.Entry = later
-			p.afterReadmission(ctx, &done, by, reason)
-			return done, nil
+	if latest, followed := latestSuccessor(entries, entry); followed {
+		// Already readmitted, or moved on again since. Only an entry that still
+		// holds the change in the queue is reported as holding it, and only then
+		// is what follows the admission finished again, which is how a
+		// readmission cut short is completed. One that has left the queue is
+		// refused, naming it, so nothing is said to be queued that is not, the
+		// run stays on her list where it is there again, and its record is not
+		// made to name an entry it has moved on from.
+		later, found, err := p.Queue.Landing(key, latest.EntryID)
+		if err != nil {
+			return MergeQueueReadmitted{}, fmt.Errorf("read the landing of entry %d, which followed entry %d: %w", latest.Order, entry.Order, err)
 		}
+		if found {
+			switch handback := later.Handback; {
+			case later.Completion != nil:
+				return refuse("its change was put back as entry %d (%s), which has landed, so there is nothing to put back", latest.Order, latest.EntryID)
+			case handback != nil && handback.DecidedSetAside():
+				return refuse("its change was put back as entry %d (%s), which was set aside too, by %s: %s; nothing was admitted, and the \"readmit\" answer naming entry %s puts the change back", latest.Order, latest.EntryID, handback.SetAsideBy, handback.SetAside, latest.EntryID)
+			case handback != nil:
+				return refuse("its change was put back as entry %d (%s), which has left the queue (%s): %s; nothing was admitted, and the change is wherever that entry left it", latest.Order, latest.EntryID, handback.Continuation, handback.Reason)
+			}
+		}
+		done.Entry = latest
+		p.afterReadmission(ctx, &done, by, reason)
+		return done, nil
 	}
 	run, err := p.Pipeline.Store.Load(entry.RunID)
 	if err != nil {
@@ -196,3 +214,23 @@ func (h MergeQueueRunHandback) Readmitted(_ context.Context, setAside, admitted 
 }
 
 var _ MergeQueueSetAsideListing = MergeQueueRunHandback{}
+
+// latestSuccessor follows the entries that took the change of a set-aside one
+// back into the queue, each naming the one before it, to the last of them, and
+// reports false where none did.
+func latestSuccessor(entries []runstate.MergeQueueEntry, setAside runstate.MergeQueueEntry) (runstate.MergeQueueEntry, bool) {
+	latest, followed := setAside, false
+	for range entries {
+		next := false
+		for _, later := range entries {
+			if later.Supersedes == latest.EntryID && later.RunID == setAside.RunID {
+				latest, followed, next = later, true, true
+				break
+			}
+		}
+		if !next {
+			break
+		}
+	}
+	return latest, followed
+}

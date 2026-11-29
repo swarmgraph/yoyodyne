@@ -7956,7 +7956,9 @@ does every entry's, the run's record is made to name the new entry, the work
 item gets a note saying who put it back and why, and the run leaves her docket.
 It is refused for an entry that was not set aside, one whose run has moved on
 from that commit, and one whose change the target already carries; asking
-again for a change already put back names the entry that holds it.
+again for a change already put back names the entry that holds it, and is
+refused, naming that entry, once it has landed or left the queue; one she set
+aside too is put back by naming it.
 
 **Who works the queues.** A `yoyo work` session works every queue with an entry
 in it beside its pulls, one pass per queue at a time, each in its own
