@@ -13,6 +13,7 @@
 // out detached in a worktree of its own under the product's state directory,
 // never in the operator's checkout and never moving a branch. Every check runs
 // whole there through the shared checks runner, heavy-check permits included,
+// at a lower priority than the harness's own processes (checks.Request.Yield),
 // and the worktree is removed afterwards however the run ended. The run is
 // recorded with the commit, the time and how each check ended
 // (runstate.MainCheckStore). A check that fails has its failing tests run once
@@ -473,6 +474,7 @@ func (c *Check) runFailingAgain(ctx context.Context, path, commit string, ended 
 			Timeout:   c.CheckTimeout,
 			Unbounded: true,
 			Permit:    checks.PermitRequest{Commit: commit},
+			Yield:     true,
 		}, captured.sink)
 		// A second run that could not be made leaves the first run's failure
 		// standing, with the reason it was not run again.
@@ -746,6 +748,10 @@ func (c *Check) runOn(ctx context.Context, commit, name string) ([]runstate.Main
 		Timeout:   c.CheckTimeout,
 		Unbounded: true,
 		Permit:    checks.PermitRequest{Commit: commit},
+		// A whole run keeps the machine busy for twenty minutes and more, and
+		// at its own priority it slowed every tracker call the harness made
+		// meanwhile (checks/yield.go).
+		Yield: true,
 	}, captured.sink)
 	if err != nil && len(results) == 0 {
 		return nil, nil, fmt.Errorf("the checks could not be run: %w", err)

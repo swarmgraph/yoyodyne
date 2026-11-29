@@ -543,3 +543,80 @@ Read on November 25, 2026, with dolt 2.7.6 and bd 1.1.2 on a store made for it:
   Git in every clone; in this repository, and by bd's own ignore file, it is
   tracked. The setting that is local is `.beads/.env`, which bd reads and its
   ignore file leaves out, and which an environment variable overrides.
+
+## What was left: the run of checks on main
+
+Read on November 28, 2026, at about 19:10 AKST, from the harness's own records
+of every tracker call it made from 20:00 AKST on November 26 to 19:07 AKST on
+November 28 (the records go back two days), with the store opened directly
+(`"dolt_mode": "embedded"`, 659 MB on disk). Each record gives how long the
+call waited for its turn in the harness's line of calls before bd started, and
+how long bd then ran.
+
+| Listing | Listings | Mean wait | Mean run | Over 10s | Over-bound: mean wait, mean run |
+| --- | --- | --- | --- | --- | --- |
+| items not closed | 5,571 | 0.3s | 0.61s | 27 | 12.8s, 5.3s |
+| items ready to start | 2,223 | 0.3s | 0.48s | 10 | 17.0s, 3.2s |
+
+So an ordinary listing now takes well under a second, and of the 37 that went
+past 10 seconds, about seven tenths of the time was spent waiting for a turn
+and three tenths running. Both kinds of time grow in the same place. 25 of the
+37 came in the 49 minutes the supervisor's daily run of `make race` over the
+whole module on main was running (16:06 to 16:31 AKST on November 27 and
+16:06 to 16:30 AKST on November 28, internal/maincheck). In those minutes 25 of
+57 listings went past the bound, against 12 of 7,735 at every other time:
+
+| Every tracker call | Calls | Mean wait | 90th percentile wait | Mean run |
+| --- | --- | --- | --- | --- |
+| while the run on main ran | 548 | 7.7s | 22.8s | 4.19s |
+| at every other time | 82,649 | 0.2s | 0.5s | 0.56s |
+
+While it ran, every bd process took about seven times as long, so the line was
+busy for 79% of the time and each call waited behind the ones before it. That
+run uses every core and keeps the machine paging: the heavy check record shows
+181 MB of memory free as it started and a load average of 119 to 133 as it
+ended. Of the other 12 listings over the bound, none came while any heavy check
+was recorded as running; they fell in spells of 10 to 20 minutes of slow
+calls while developer runs worked, which this change does not touch.
+
+**Measured on a copy.** The live store was copied at 19:08 AKST on
+November 28 (659 MB) and read by bd directly, one call after another: the
+listing of items not closed, the ready listing and one item, with two seconds
+between rounds. Meanwhile the whole module's race tests were run in this run's
+worktree for about three minutes at a time, compiled first so each run was
+testing rather than compiling, with the live factory working beside it:
+
+| While the race tests ran | Listing not closed: median, slowest | Ready listing: median, slowest | One item: median, slowest | Calls over 10s |
+| --- | --- | --- | --- | --- |
+| at the harness's own priority | 7.7s, 13.0s | 4.3s, 14.4s | 12.5s, 23.7s | 6 of 18 |
+| `taskpolicy -c utility -d throttle` | 3.1s, 5.5s | 1.7s, 2.6s | 3.4s, 8.3s | 0 of 48 |
+| `taskpolicy -c background -d throttle` | 1.3s, 2.0s | 0.7s, 1.1s | 1.1s, 1.9s | 0 of 90 |
+| nothing extra running | 0.7s, 1.4s | 0.4s, 0.7s | 0.6s, 1.0s | 0 of 117 |
+
+The machine paged in about 1.3 million pages (21 GB) in each three minutes of
+race tests whichever way they ran, and 0.9 million in the three minutes with
+nothing extra running, so the priority does not change how much memory is in
+use; what it changes is who is served first.
+
+## The seventh fix
+
+A check run asked to yield starts at a lower priority than the harness's own
+processes (`Request.Yield`, `internal/checks/yield.go`): on macOS under
+`taskpolicy -c utility -d throttle`, and elsewhere under `nice -n 10`, and as
+before where neither program is there. The supervisor's run of `main_checks`
+asks for it, and so does the one second run of a failing check there
+(`internal/maincheck`). A check of a developer's change does not, because its
+time is part of a run waiting on it.
+
+The utility clamp was chosen over the background clamp, which protected the
+tracker more on the copy, because the background clamp keeps a process to the
+efficiency cores: a suite that takes about 23 minutes with every core would be
+left a fraction of the machine, against its two-hour limit and the 43-minute
+limit `make race` gives Go here. The run on main will take longer whenever the
+machine is busy; how much longer has not been measured, because measuring it
+means loading the live factory for half an hour.
+
+What the copy shows is one caller at a time. On the live factory every call
+also waits its turn behind the others, so if calls still take about three times
+as long while the run on main runs, the line can fill again in that window. The
+development manager's hour of readings should include 16:06 to 16:30 AKST.

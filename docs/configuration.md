@@ -3857,6 +3857,13 @@ check runs whole there with `execution.landing_check_timeout` as its budget and
 no bound on the list, and waits for a place like any other check where
 `execution.heavy_checks` names it. The worktree is removed afterwards.
 
+These checks run at a lower priority than the harness's own work, so a suite
+that fills the machine does not slow the tracker and the roles while it runs:
+on macOS under `taskpolicy -c utility -d throttle`, elsewhere under
+`nice -n 10`, and at ordinary priority where neither program is installed. A
+run on main therefore takes longer when the machine is busy. The checks of a
+developer's change run at ordinary priority.
+
 Every run is recorded with the commit, when it started and ended, and how each
 check ended, and `yoyo status` says when the branch last passed and what the
 latest run came to where it did not pass. A check that fails is run once more on
