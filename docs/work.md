@@ -3013,6 +3013,19 @@ It builds a candidate — the target as it stands with the
 change merged onto it — and lands that candidate only once the candidate itself
 has passed the protected-path gate, the configured checks, and an independent
 review: the run's own approval admitted the change and authorizes no landing.
+The one exception is a candidate whose files are identical to the approved
+head's, as happens when the target has not moved since the change was cut. That
+review already read exactly those files, so the queue runs no new review session
+and records the run's approval as the candidate's review, naming the run, the
+head and the reviewer session; `yoyo status` and the dashboard say "no new
+review was run, because the candidate's files are identical to …" beside the
+entry. The candidate's configured checks still run. Just before it lands, the
+queue reads both sets of files from Git again; if they differ then, the
+candidate does not land on that approval, and it is built again and reviewed
+itself, with nothing charged to the change. Any difference in the files, one
+brought in from the target included, gets a full review, and so does a
+resolution confined to the conflicting files, which no reviewer has seen, and a
+candidate that carries several changes at once.
 When it lands, the landing is recorded on the run and the item is settled exactly
 as a run's own landing settles it — closed where the run's landing claim and its
 approval discharge the item, put back otherwise — and the run's own pull request

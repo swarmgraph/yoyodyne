@@ -262,6 +262,9 @@ func setStep(read *QueueEntryStanding, entry runstate.MergeQueueEntry, landing r
 		}
 	case QueueEntryVerified:
 		read.Step = "waiting to begin landing"
+		if says := review.Says(); says != "" {
+			read.Step += "; " + says
+		}
 		if review != nil && review.FinishedAt != nil {
 			at(*review.FinishedAt)
 		}

@@ -101,6 +101,9 @@ type MergeQueueCandidates interface {
 	CandidateChanges(ctx context.Context, baseCommit, candidate string, limits gitworktree.DiffLimits) (gitworktree.BranchChange, error)
 	CandidatePaths(ctx context.Context, base, candidate string) ([]string, error)
 	CheckoutQueueBase(ctx context.Context, entry, base string) (string, error)
+	// CommitTree answers a commit's tree, which is how a candidate's files are
+	// told to be identical to the approved head's (mergequeueidentical.go).
+	CommitTree(ctx context.Context, commit string) (string, error)
 	repositoryReader
 }
 
@@ -1250,7 +1253,23 @@ func checksPassed(generation runstate.MergeQueueGeneration) bool {
 // stopping on it held every entry behind this one. The asking is bounded by
 // maxMergeQueueUnreadableReviews on the candidate, and past it the entry is
 // handed back (mergeQueueUnreadableReview) so the queue goes on.
+//
+// A candidate whose files are identical to the approved head is not reviewed
+// again: the run's approval is recorded as its review (mergequeueidentical.go).
 func (w MergeQueueWorker) review(ctx context.Context, lease *runstate.Lease, key runstate.MergeQueueKey, entry runstate.MergeQueueEntry, run runstate.State, generation runstate.MergeQueueGeneration) (runstate.MergeQueueGeneration, bool, error) {
+	if generation.Review == nil {
+		carried, identical, err := w.identicalToApproved(ctx, entry, run, generation)
+		if err != nil {
+			return generation, false, err
+		}
+		if identical {
+			generation.Review = carried
+			if err := w.Queue.RecordGeneration(lease, key, generation); err != nil {
+				return generation, false, fmt.Errorf("record that generation %d's review stands on the approval of its identical head: %w", generation.Number, err)
+			}
+			return w.moved(ctx, lease, key, generation)
+		}
+	}
 	for {
 		var moved, again bool
 		var err error

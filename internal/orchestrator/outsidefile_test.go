@@ -495,7 +495,7 @@ func TestWithTheQueueOnARunThatBringsAFileInIsAdmittedAndLandedByTheQueue(t *tes
 func TestAQueueRefusalEndsTheRunAndALaterPullStartsAFreshOne(t *testing.T) {
 	t.Parallel()
 
-	_, tracker, provider, pipeline, store, reports, _, driver := queuedOutsideFile(t)
+	repository, tracker, provider, pipeline, store, reports, _, driver := queuedOutsideFile(t)
 	approve := provider.Respond
 	provider.Respond = func(request backend.RunRequest) (backend.RunResult, error) {
 		result, err := approve(request)
@@ -510,6 +510,9 @@ func TestAQueueRefusalEndsTheRunAndALaterPullStartsAFreshOne(t *testing.T) {
 		t.Fatalf("BringInOutsideFile() error = %v", err)
 	}
 	saved, _ := store.Load(landing.RunID())
+	// Main moves meanwhile, so the candidate differs from the approved head and
+	// is reviewed (mergequeueidentical.go).
+	moveTarget(t, repository, "landed-meanwhile.txt")
 	pass := driver().Pass(ctx, saved.MergeQueue.Key())
 	if pass.Outcome != runstate.MergeQueuePassHandedBack {
 		t.Fatalf("Pass() = %#v, want the candidate refused", pass)
