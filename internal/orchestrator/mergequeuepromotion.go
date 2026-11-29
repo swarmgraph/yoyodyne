@@ -1811,7 +1811,7 @@ func (q *queuePromotion) recordCompletion(ctx context.Context) error {
 			if other.WorkItemAt != nil {
 				continue
 			}
-			if recorded, err := q.recordWorkItem(ctx, others[other.EntryID], completionFor(*completion, q.entry, other.EntryID)); err != nil || !recorded {
+			if recorded, err := q.recordWorkItem(ctx, others[other.EntryID], completionFor(*completion, q.entry, other.EntryID), others); err != nil || !recorded {
 				return err
 			}
 			at := q.now()
@@ -1820,7 +1820,7 @@ func (q *queuePromotion) recordCompletion(ctx context.Context) error {
 				return err
 			}
 		}
-		if recorded, err := q.recordWorkItem(ctx, q.entry, *completion); err != nil || !recorded {
+		if recorded, err := q.recordWorkItem(ctx, q.entry, *completion, others); err != nil || !recorded {
 			return err
 		}
 		// The forge is tidied before the completion is written whole, so a

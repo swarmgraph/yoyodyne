@@ -22,6 +22,7 @@ import (
 type tellingCompletion struct {
 	runs     map[string][]runstate.MergeQueueCompletion
 	items    map[string]int
+	notes    map[string]string
 	failRun  string
 	refusals int
 }
@@ -35,8 +36,9 @@ func (c *tellingCompletion) RecordRun(_ context.Context, entry runstate.MergeQue
 	return nil
 }
 
-func (c *tellingCompletion) RecordWorkItem(_ context.Context, entry runstate.MergeQueueEntry, _ runstate.MergeQueueCompletion) error {
+func (c *tellingCompletion) RecordWorkItem(_ context.Context, entry runstate.MergeQueueEntry, completion runstate.MergeQueueCompletion) error {
 	c.items[entry.WorkItemID]++
+	c.notes[entry.WorkItemID] = landedWithSentence(completion.With)
 	return nil
 }
 
@@ -57,7 +59,7 @@ func TestAThreeEntryCandidateLandsAndIsConfirmedOnAllThreeRuns(t *testing.T) {
 			t.Fatal(err)
 		}
 		entry, _, err := queue.Admit(ctx, runstate.MergeQueueAdmission{
-			Key: key, WorkItemID: "yoyodyne-item-" + letter, WorkItemTitle: "A change", RunID: runID,
+			Key: key, WorkItemID: "yoyodyne-item-" + letter, WorkItemTitle: "The change named " + letter, RunID: runID,
 			ApprovedHead: strings.Repeat(string(rune('1'+index)), 40), IntegrationPolicy: "local", Mode: runstate.MergeQueueHarness,
 			ModeEvidence: runstate.MergeQueueModeEvidence{Forge: "none", ObservedAt: at, Explanation: "the target is local"},
 			At:           at.Add(time.Duration(index) * time.Minute),
@@ -101,7 +103,7 @@ func TestAThreeEntryCandidateLandsAndIsConfirmedOnAllThreeRuns(t *testing.T) {
 		t.Fatalf("RecordLanding() = %v", err)
 	}
 
-	told := &tellingCompletion{runs: map[string][]runstate.MergeQueueCompletion{}, items: map[string]int{}, failRun: entries[1].RunID, refusals: 1}
+	told := &tellingCompletion{runs: map[string][]runstate.MergeQueueCompletion{}, items: map[string]int{}, notes: map[string]string{}, failRun: entries[1].RunID, refusals: 1}
 	promoter := MergeQueuePromoter{Pipeline: &Pipeline{}, Queue: queue, Completion: told}
 	complete := func() error {
 		read, _, err := queue.Landing(key, entries[0].EntryID)
@@ -161,6 +163,15 @@ func TestAThreeEntryCandidateLandsAndIsConfirmedOnAllThreeRuns(t *testing.T) {
 		if told.items[entry.WorkItemID] != 1 {
 			t.Fatalf("work item %s was confirmed %d times, want once", entry.WorkItemID, told.items[entry.WorkItemID])
 		}
+		// The item's note names each other item by its title, then its id.
+		for _, other := range entries {
+			if other.EntryID == entry.EntryID {
+				continue
+			}
+			if want := `"` + other.WorkItemTitle + `" (` + other.WorkItemID + ","; !strings.Contains(told.notes[entry.WorkItemID], want) {
+				t.Fatalf("note on %s = %q, want it to name %s", entry.WorkItemID, told.notes[entry.WorkItemID], want)
+			}
+		}
 	}
 	// Asked again, nothing is told twice and nothing is landed again.
 	if err := complete(); err != nil {
@@ -181,7 +192,7 @@ func TestARunToldOfOtherEntriesRecordsThemOnItsIntegration(t *testing.T) {
 	run := &recordingRun{admittedRun: &admittedRun{state: runstate.State{RunID: runID, WorkItemID: "yoyodyne-task"}}}
 	entry := runstate.MergeQueueEntry{RunID: runID, WorkItemID: "yoyodyne-task", TargetBranch: "main", ApprovedHead: strings.Repeat("a", 40)}
 	landed := runstate.MergeQueueCompletion{Path: runstate.MergeQueueLandLocally, TargetBase: strings.Repeat("b", 40), Landed: strings.Repeat("c", 40),
-		With: []runstate.MergeQueueLandedEntry{{EntryID: "mqe-" + strings.Repeat("1", 32), RunID: otherRun, WorkItemID: "yoyodyne-other"}}}
+		With: []runstate.MergeQueueLandedEntry{{EntryID: "mqe-" + strings.Repeat("1", 32), RunID: otherRun, WorkItemID: "yoyodyne-other", WorkItemTitle: "Count the other thing"}}}
 	if err := (MergeQueueRunCompletion{Store: run}).RecordRun(context.Background(), entry, landed, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -189,7 +200,7 @@ func TestARunToldOfOtherEntriesRecordsThemOnItsIntegration(t *testing.T) {
 	if integration := run.latest().Integration; integration == nil || !slices.Equal(integration.LandedWith, want) {
 		t.Fatalf("integration = %#v, want it to name the entry landed with it", integration)
 	}
-	if sentence := landedWithSentence(landed.With); !strings.Contains(sentence, "yoyodyne-other (run "+otherRun+")") {
+	if sentence := landedWithSentence(landed.With); !strings.Contains(sentence, `"Count the other thing" (yoyodyne-other, run `+otherRun+")") {
 		t.Fatalf("landedWithSentence() = %q, want the other item and run named", sentence)
 	}
 }

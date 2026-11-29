@@ -127,6 +127,10 @@ type MergeQueueLandedEntry struct {
 	// Carries is set only on the list given to another entry's run, on the
 	// entry whose landing record holds the candidate. It is never stored.
 	Carries bool `json:"-"`
+	// WorkItemTitle is the work item's title, filled from the queue's record
+	// of the entry when a run or work item is told, so a note can name the
+	// item in words. It is never stored: the queue's record already holds it.
+	WorkItemTitle string `json:"-"`
 }
 
 // MergeQueueLandedWith is an entry that landed in another entry's candidate:

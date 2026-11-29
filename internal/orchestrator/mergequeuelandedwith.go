@@ -102,7 +102,7 @@ func (q *queuePromotion) endOtherTurns(completion runstate.MergeQueueCompletion,
 // which carries the candidate, and every other entry but its own.
 func completionFor(completion runstate.MergeQueueCompletion, carrier runstate.MergeQueueEntry, entryID string) runstate.MergeQueueCompletion {
 	told := completion
-	told.With = []runstate.MergeQueueLandedEntry{{EntryID: carrier.EntryID, EntryOrder: carrier.Order, RunID: carrier.RunID, WorkItemID: carrier.WorkItemID, Carries: true}}
+	told.With = []runstate.MergeQueueLandedEntry{{EntryID: carrier.EntryID, EntryOrder: carrier.Order, RunID: carrier.RunID, WorkItemID: carrier.WorkItemID, WorkItemTitle: carrier.WorkItemTitle, Carries: true}}
 	for _, other := range completion.With {
 		if other.EntryID != entryID {
 			told.With = append(told.With, other)
@@ -125,8 +125,16 @@ func (q *queuePromotion) recordRun(ctx context.Context, entry runstate.MergeQueu
 
 // recordWorkItem confirms the landing on one entry's work item, within the
 // bound a tracker read has. One not recorded in time is said on the outcome
-// and reports false, and the next call tries it again (Promote).
-func (q *queuePromotion) recordWorkItem(ctx context.Context, entry runstate.MergeQueueEntry, completion runstate.MergeQueueCompletion) (bool, error) {
+// and reports false, and the next call tries it again (Promote). Each other
+// entry named is given its work item's title from the queue's record of it, so
+// the item's note names them in words.
+func (q *queuePromotion) recordWorkItem(ctx context.Context, entry runstate.MergeQueueEntry, completion runstate.MergeQueueCompletion, others map[string]runstate.MergeQueueEntry) (bool, error) {
+	completion.With = append([]runstate.MergeQueueLandedEntry(nil), completion.With...)
+	for index := range completion.With {
+		if other, found := others[completion.With[index].EntryID]; found && completion.With[index].WorkItemTitle == "" {
+			completion.With[index].WorkItemTitle = other.WorkItemTitle
+		}
+	}
 	bound := q.p.WorkItemBound
 	if bound <= 0 {
 		bound = mergeQueueWorkItemBound
@@ -153,6 +161,10 @@ func landedWithSentence(with []runstate.MergeQueueLandedEntry) string {
 	}
 	names := make([]string, 0, len(with))
 	for _, other := range with {
+		if title := strings.TrimSpace(other.WorkItemTitle); title != "" {
+			names = append(names, fmt.Sprintf("%q (%s, run %s)", title, other.WorkItemID, other.RunID))
+			continue
+		}
 		names = append(names, fmt.Sprintf("%s (run %s)", other.WorkItemID, other.RunID))
 	}
 	return " It landed in the same merge as " + strings.Join(names, ", ") + "."
