@@ -74,6 +74,14 @@ func failingName(line string) string {
 	return ""
 }
 
+// FailingNameOf is the test or package one line of a check's output reports
+// failing, by the same markers FailingNames reads, and empty for a line that
+// reports none. Leading and trailing space is ignored, as FailingNames ignores
+// it, so a subtest's indented failure line names the subtest.
+func FailingNameOf(line string) string {
+	return failingName(strings.TrimSpace(line))
+}
+
 // failureCapture reads the redacted observer stream, which continues after the
 // process runner stops retaining its prefix. Names, the tail and the window
 // around the first failure stay bounded.
