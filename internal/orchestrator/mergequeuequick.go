@@ -14,12 +14,14 @@ package orchestrator
 // record says it lands only where they passed on its exact commit, and
 // runstate's Gate refuses it otherwise.
 //
-// Once the quick checks pass, the candidate is pushed to its candidate branch
+// As the quick checks start, the candidate is pushed to its candidate branch
 // and the pull request that carries it is opened, which is what starts the
-// forge's checks on it (pushForForge). The independent review then runs beside
-// the wait for them: the forge is read every ForgePoll while the review runs,
-// and a required check that fails on the candidate stops the review, which
-// earns nothing (reviewBesideForge). The reading is recorded on the candidate,
+// forge's checks on it (pushBesideQuickChecks, pushForForge), so GitHub starts
+// them while the quick checks run. Once the quick checks pass, the independent
+// review runs beside the wait for the forge's checks; a quick check that fails
+// refuses the candidate and no review starts. The forge is read every
+// ForgePoll while the review runs, and a required check that fails on the
+// candidate stops the review, which earns nothing (reviewBesideForge). The reading is recorded on the candidate,
 // with the result of each failed check at the candidate's base, which is what
 // says whether the failure is the change's or the target's (recovery reads it,
 // ClassifyMergeQueueFailure). A check still running is waited for on a later
@@ -227,6 +229,38 @@ func (w MergeQueueWorker) failedOnForge(ctx context.Context, generation runstate
 	return failed
 }
 
+// pushBesideQuickChecks pushes the candidate for the forge's checks just as its
+// quick local checks start, so the minutes GitHub takes to start its checks
+// pass while the quick checks run rather than after them (decision 2 of
+// docs/designs/merge-queue-pace.md). Only the push moves: the review still
+// starts once the quick checks pass (verify), a failing quick check refuses the
+// candidate at its gate exactly as before, and nothing lands on GitHub's checks
+// alone, so an early push gives up no check the candidate owes.
+//
+// The push is made before the checks rather than beside them because both write
+// the generation's record, and two writers of one record would each overwrite
+// what the other added; the push takes seconds, against the minutes it saves.
+// Nothing is pushed where the checks have already finished on this candidate —
+// a failed candidate is never pushed, and a passed one is pushed by
+// reviewBesideForge as before — or while the operator's pause would keep the
+// checks from starting. A push the remote did not answer is left for
+// reviewBesideForge to make again once the checks pass, so it never holds the
+// quick checks back.
+func (w MergeQueueWorker) pushBesideQuickChecks(ctx context.Context, lease *runstate.Lease, key runstate.MergeQueueKey, entry runstate.MergeQueueEntry, generation runstate.MergeQueueGeneration) (runstate.MergeQueueGeneration, error) {
+	if run := generation.CheckRun; run != nil && run.FinishedAt != nil && run.Problem == "" {
+		return generation, nil
+	}
+	if w.paused(runstate.MergeQueueStageChecks) != nil {
+		return generation, nil
+	}
+	pushed, err := w.pushForForge(ctx, lease, key, entry, generation)
+	var wait mergeQueueWait
+	if errors.As(err, &wait) {
+		return generation, nil
+	}
+	return pushed, err
+}
+
 // pushForForge puts the candidate on its candidate branch on the forge and
 // opens the pull request that carries it, so the forge runs its required
 // checks on exactly that commit. A candidate already pushed is not pushed
@@ -268,7 +302,7 @@ func (w MergeQueueWorker) pushForForge(ctx context.Context, lease *runstate.Leas
 		Head:  branch,
 		Base:  key.TargetBranch,
 		Title: fmt.Sprintf("%s: %s", entry.WorkItemID, entry.WorkItemTitle),
-		Body: fmt.Sprintf("Merge queue candidate %s for %s: %s at %s with %s merged onto it, generation %d of entry %s. Its quick local checks passed; GitHub's required checks (%s) and an independent review are run on it now, and it is merged only once both pass.\n\nRun: %s\n",
+		Body: fmt.Sprintf("Merge queue candidate %s for %s: %s at %s with %s merged onto it, generation %d of entry %s. GitHub's required checks (%s) run on it beside its quick local checks, and an independent review once the quick checks pass; it is merged only once all of them pass.\n\nRun: %s\n",
 			generation.Candidate, entry.WorkItemID, key.TargetBranch, generation.TargetBase, headNamed(entry), generation.Number, entry.EntryID,
 			strings.Join(generation.Checks.ForgeChecks, ", "), entry.RunID) + nonEmptyLine(p.factoryLine(ctx)),
 		Mark: forgeMark(ctx, p.Factory, entry.ProductID, p.Config.Product.ID),

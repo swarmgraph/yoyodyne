@@ -3,8 +3,8 @@ package readmodel
 // GitHub's required checks on a merge queue candidate, as status shows them.
 //
 // Where GitHub's required checks stand in for a candidate's full check, the
-// candidate is pushed and its pull request opened once its quick local checks
-// pass, and GitHub then has to give each required check a machine before it
+// candidate is pushed and its pull request opened as its quick local checks
+// start, and GitHub then has to give each required check a machine before it
 // runs. Those are two different waits — one on GitHub starting the checks, one
 // on the checks themselves — and only the second is the change's to shorten,
 // so they are said apart: how long GitHub took, from the push, to start the
