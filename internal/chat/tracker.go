@@ -2561,7 +2561,7 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 		released := domain.WorkItemParking("")
 		change := beads.WorkItemChange{
 			Parking:     &released,
-			AppendNotes: s.trackerProvenance("Released from parking", action.Reason),
+			AppendNotes: s.trackerProvenance(domain.ReleasedFromParkingNote, action.Reason),
 		}
 		if _, err := s.options.Tracker.Update(ctx, id, change); err != nil {
 			outcome.fail(err)

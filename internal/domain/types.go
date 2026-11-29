@@ -526,6 +526,14 @@ type WorkItemParking string
 // line of a listing and one value of tracker metadata.
 const MaxWorkItemParkingBytes = 480
 
+// ReleasedFromParkingNote opens the note a conversation appends to an item it
+// releases from parking ("Released from parking by the Lead Product Manager in
+// conversation ..."). The release itself only empties the parking, so this
+// note is the one record of who released the item and where in its history,
+// and the settlement of a run that ended before the release reads it so as not
+// to park the item again.
+const ReleasedFromParkingNote = "Released from parking"
+
 // Parked reports admitted work the harness must not select, whatever the queue
 // depth. It is asked wherever work is chosen, and the empty parking answers
 // false, which is what every item admitted before this existed carries.
