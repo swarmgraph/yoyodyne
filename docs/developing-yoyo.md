@@ -94,6 +94,13 @@ is the arrangement.
 and file system, process and terminal handling) in the packages that hold them.
 It also runs the two tests that reproduce the developer sandbox under
 `sandbox-exec`, in `internal/beads` and `internal/backend/claudecode`.
+Every package with a test that skips itself off macOS or inside a sandbox is
+in `MACOS_TEST_PACKAGES` and runs whole, because GitHub's Linux machines and a
+developer run's sandboxed checks both skip that test and this is the one place
+it runs before landing. A test in `internal/composition` finds those packages
+in the source and fails, naming each one, when the list leaves one out: a test
+file built only on macOS, a skip inside an `if` comparing `runtime.GOOS` with
+`"darwin"`, or a skip whose message says "sandbox".
 This repository turns on `execution.ci_checks`, so a run's short local check is
 `make fmtcheck`, `make vet`, `make build` and `make test-macos`, and GitHub's
 required checks cover the rest; CI runs on Ubuntu and cannot stand in for these.
