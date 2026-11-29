@@ -319,15 +319,20 @@ the part is doing:
   that failed, with its reason. The next maintenance pass's `redeploy` step and
   `yoyo status` both carry that line, and the development manager's health
   reading names the scheduler as left behind past its limit; within the limit,
-  that reading does not count the scheduler's old build as a problem. Where the
-  operating system's own sleep history records the machine waking after the
-  scheduler fell behind, the 15 minutes are counted from the wake instead, so a
-  laptop that slept never has the scheduler's runs paused at the first look on
-  waking. That holds whatever build the scheduler runs, since it is the
-  supervisor's build that decides it. The supervisor times its own move the same
-  way: it must be on the newest installed build within 15 minutes of first
-  recording itself behind, and past that `yoyo status` and the health reading
-  say it is on the older build, since when, and what holds it.
+  that reading does not count the scheduler's old build as a problem. The
+  supervisor looks at the parts' builds every 30 seconds; where more than 30
+  seconds pass between the end of one of its looks and the start of the next
+  after the scheduler fell behind — a machine that slept, a process that was
+  suspended — the 15 minutes start over from the first look after that gap, so
+  a laptop that slept never has the scheduler's runs paused at the first look on
+  waking. This reads no sleep record, so it holds on every platform, and it
+  holds whatever build the scheduler runs, since it is the supervisor's build
+  that decides it. A supervisor started afresh counts only the gaps it sees
+  itself, and carries on the deadline the one before it recorded. The
+  supervisor times its own move the same way: it must be on the newest
+  installed build within 15 minutes of first recording itself behind, or of the
+  first look after a gap in its looks, and past that `yoyo status` and the
+  health reading say it is on the older build, since when, and what holds it.
 - **The Slack sink is restarted by the supervisor**, between two passes over
   the records and never while it is answering a product manager turn in a
   thread. The sink makes each pass under a lease of its own; the supervisor

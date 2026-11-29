@@ -334,9 +334,10 @@ func (s *Supervisor) restartOverdue(ctx context.Context, child Child, state *run
 // written by every build installed, and counting from it let builds landing
 // every half hour put the deadline off all day. A merge queue check the
 // child's wind-down waits out lengthens the limit once, to that check's own
-// time limit and MoveLimit past it. A machine that slept after the move fell
-// due has the limit counted again from its wake (observeMachine), because the
-// child's own loop has yet to run then.
+// time limit and MoveLimit past it. A gap in the supervisor's own checks after
+// the move fell due, such as a machine that slept, has the limit counted again
+// in full from the first check after it (noteGap), because the child's own
+// loop was stopped through the gap too and has yet to run.
 //
 // A child that has begun winding down is left to reach a point where nothing
 // is in flight the way it does by itself — after its own bounded wind-down it
@@ -350,9 +351,7 @@ func (s *Supervisor) moveOverdue(ctx context.Context, child Child, state *runsta
 	if !ok {
 		return
 	}
-	if s.awakeSince.After(state.MoveDue) && s.awakeSince.Add(MoveLimit).After(state.MoveBy) {
-		state.MoveBy = s.awakeSince.Add(MoveLimit)
-	}
+	state.MoveBy = s.limitAfterGap(state.MoveDue, state.MoveBy)
 	standing, err := scheduled.MoveStanding(ctx)
 	if err != nil {
 		s.log("where the %s service's move onto a new build stands could not be read, so it is asked again at the next look: %v", child.Name(), err)

@@ -224,11 +224,12 @@ type Supervisor struct {
 	// unaccounted is each copy the supervisor has already said it cannot
 	// account for, so the log says each once.
 	unaccounted map[string]bool
-	// awakeSince is the latest wake the operating system's own sleep history
-	// records (observeMachine), which a supervisor started afresh reads again
-	// at its first look; a move that fell due while the machine slept has its
-	// grace counted from it (moveOverdue).
-	awakeSince time.Time
+	// lastCheckEnd is when this supervisor's last tick ended, by the wall
+	// clock, and resumedAt the start of the latest tick that followed a gap in
+	// its own checks (noteGap); a move that was being timed across the gap has
+	// its limit counted again from resumedAt (moveOverdue, timeSelf).
+	lastCheckEnd time.Time
+	resumedAt    time.Time
 }
 
 // ErrAlreadyRunning is a supervisor refused because another holds the lease.
@@ -283,6 +284,8 @@ func (s *Supervisor) Tick(ctx context.Context) {
 		s.startedAt = s.now()
 	}
 	now := s.now()
+	s.noteGap(now)
+	defer func() { s.lastCheckEnd = s.now() }()
 	s.observeMachine(ctx, now)
 	s.readDeployed()
 	s.timeSelf(now)
@@ -618,8 +621,8 @@ func (s *Supervisor) readPrevious() {
 // timeSelf times the supervisor's own move onto the binary on disk: from when
 // it first recorded itself behind, carried from the record the supervisor
 // before it left where that one was behind on this same build, and MoveLimit
-// past that, or past a machine wake after it. On the binary's build there is
-// nothing to time.
+// past that, or past the first check after a gap in its own checks
+// (noteGap). On the binary's build there is nothing to time.
 func (s *Supervisor) timeSelf(now time.Time) {
 	if s.Build == "" || s.deployed == "" || s.Build == s.deployed {
 		s.behindSince, s.behindBy = time.Time{}, time.Time{}
@@ -631,9 +634,38 @@ func (s *Supervisor) timeSelf(now time.Time) {
 			s.behindSince, s.behindBy = previous.BehindSince, previous.BehindBy
 		}
 	}
-	if s.awakeSince.After(s.behindSince) && s.awakeSince.Add(MoveLimit).After(s.behindBy) {
-		s.behindBy = s.awakeSince.Add(MoveLimit)
+	s.behindBy = s.limitAfterGap(s.behindSince, s.behindBy)
+}
+
+// noteGap notes a gap in the supervisor's own checks: a wait from the end of
+// one tick to the start of the next longer than DeployEvery, the interval at
+// which it looks at each part's build and times its move. A tick follows the
+// one before it after Poll, so only a machine that slept, a process that was
+// suspended, or a clock set forward makes such a gap, and none of them is
+// time a part had to move in: a part's own loop was stopped too. The wait is
+// measured from the end of a tick, so a long tick of the supervisor's own
+// work is not a gap, and by the wall clock, because the monotonic clock may
+// not advance while the machine sleeps. It reads no sleep record, so it holds
+// on every platform. Only gaps this supervisor saw are counted: one that
+// starts afresh carries the deadline its predecessor recorded.
+func (s *Supervisor) noteGap(now time.Time) {
+	if s.lastCheckEnd.IsZero() {
+		return
 	}
+	if now.Round(0).Sub(s.lastCheckEnd.Round(0)) > DeployEvery {
+		s.resumedAt = now
+	}
+}
+
+// limitAfterGap is the deadline of a move first recorded at due and due by,
+// counted again in full from the first check after a gap in the supervisor's
+// checks where that gap came after the move fell due. It never brings a
+// deadline earlier, so a queue check's longer limit stands.
+func (s *Supervisor) limitAfterGap(due, by time.Time) time.Time {
+	if s.resumedAt.After(due) && s.resumedAt.Add(MoveLimit).After(by) {
+		return s.resumedAt.Add(MoveLimit)
+	}
+	return by
 }
 
 func utc(at time.Time) time.Time {
