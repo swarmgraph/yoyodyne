@@ -1,30 +1,31 @@
 package orchestrator
 
 // What comes before the attempt to bring a change up to date after the merge
-// queue handed it back for a conflict: decision 1 of
+// queue handed it back for a conflict: decision 2 of
 // docs/designs/approved-changes-that-no-longer-merge.md.
 //
-// The attempt waits while an entry the queue would take before the returned
-// change, and has not finished with, changes one of its conflicting files:
-// bringing the change up to date before that entry lands would only conflict
-// again. The returned change is placed in the order as it would be were it
-// admitted now. An entry handed back has left the order, so two returned changes
-// never wait for each other. Only what the queue's records show is waited for:
-// an entry whose files cannot be read is not, and a queue that cannot be read
-// ends the wait, because starting costs one attempt and loses no work.
+// The attempt starts once the change holds the files it changes
+// (mergequeuehold.go), so that no other entry on them can be chosen while it is
+// brought up to date. While it holds them it waits for two things only: a
+// candidate on them already being built, checked or reviewed, and a waiting
+// entry on them its item depends on. While a change ahead of it in the list of
+// returned changes keeps it from holding, it waits for that one. Its two hours
+// of holding being used, a record of its hold that cannot be read, and a queue
+// that cannot be read each end the wait, because starting costs one attempt and
+// loses no work.
 //
 // The wait is asked about each time the hand-back is tried again, which is every
 // pass of the queue and, while a candidate is verified, every targetWatchEvery
 // (handBackConflictsUnder). The run has ended and holds no developer slot
 // meanwhile. Its record is written before what it decides
-// (runstate.ConflictWait), and two hours from the hand-back end it.
+// (runstate.ConflictWait).
 //
 // Once nothing is waited for, the approved head is merged onto the target as it
 // then stands. Where it merges, the change is admitted to the queue again at
-// that head, and no developer session starts and no attempt is used. Where it
-// does not, the attempt is made, and a change that finds every developer slot
-// taken asks for the next free one on its record, which a pull leaves for it
-// ahead of fresh work (slotsOwedToReturned).
+// that head, its hold goes on, and no developer session starts and no attempt is
+// used. Where it does not, the attempt is made, and a change that finds every
+// developer slot taken asks for the next free one on its record, which a pull
+// leaves for it ahead of fresh work (slotsOwedToReturned).
 
 import (
 	"context"
@@ -63,15 +64,33 @@ type MergeQueueReturns struct {
 	Harness  queuemode.Harness
 }
 
-// Ahead is every entry the queue would take before the returned one that
-// changes any of its conflicting files, in the order it would take them.
-func (r MergeQueueReturns) Ahead(ctx context.Context, returned runstate.MergeQueueEntry, conflict runstate.MergeQueueConflict, now time.Time) ([]runstate.ConflictWaitEntry, error) {
+// conflictHold is where a returned change stands when its attempt to be brought
+// up to date is asked about (mergequeuehold.go).
+type conflictHold struct {
+	// listed says the change stands in the list of returned changes; one that
+	// does not holds nothing, because its record of holding or the files it
+	// changes could not be read.
+	listed  bool
+	holding bool
+	left    time.Duration
+	// wait is the change's hold as its run's record has it once the choice that
+	// worked this out wrote what it had to.
+	wait runstate.ConflictWait
+	// waitsToHold is the change ahead of it in the list it waits for, and ahead
+	// the entries the attempt waits for while it holds: a candidate on its files
+	// already under way, and a waiting entry on them its item depends on.
+	waitsToHold *runstate.ConflictWaitEntry
+	ahead       []runstate.ConflictWaitEntry
+}
+
+// Hold is where the returned change stands in the list, and what its attempt
+// waits for.
+func (r MergeQueueReturns) Hold(ctx context.Context, returned runstate.MergeQueueEntry, now time.Time) (conflictHold, error) {
 	key := returned.Key()
 	entries, err := r.Queue.Entries(key)
 	if err != nil {
-		return nil, err
+		return conflictHold{}, err
 	}
-	conflicting := r.conflictingPaths(ctx, returned, conflict)
 	var candidates []runstate.MergeQueueEntry
 	generations := map[string][]runstate.MergeQueueGeneration{}
 	underWay, unlanded := map[string]bool{}, map[string]bool{}
@@ -95,77 +114,58 @@ func (r MergeQueueReturns) Ahead(ctx context.Context, returned runstate.MergeQue
 		generations[entry.EntryID] = built
 		candidates = append(candidates, entry)
 	}
-	touching := map[string]runstate.ConflictWaitEntry{}
-	for _, entry := range candidates {
-		if paths := r.touches(ctx, entry, conflicting); len(paths) > 0 {
-			kept, _ := runstate.BoundConflictPaths(paths)
-			touching[entry.EntryID] = runstate.ConflictWaitEntry{
-				EntryID: entry.EntryID, Order: entry.Order, WorkItemID: entry.WorkItemID,
-				Title: oneline.Fold(entry.WorkItemTitle, runstate.MaxConflictWaitTextBytes-8), Paths: kept,
-			}
-		}
-	}
-	if ctx.Err() != nil {
-		return nil, ctx.Err()
-	}
-	if len(touching) == 0 {
-		return nil, nil
-	}
 	started := map[string]bool{}
 	onTarget := targetOnce(ctx, r.Git.TargetCommit, key.TargetBranch)
 	for _, entry := range candidates {
 		started[entry.EntryID] = underWay[entry.EntryID] || entryInProgress(generations[entry.EntryID], unlanded, onTarget)
 	}
-	placed := returned
-	placed.AdmittedAt = now.UTC()
 	order := queueOrder{pipeline: r.Pipeline, paths: r.Git.CandidatePaths, now: now.UTC(), lastLandedDocument: lastLandingWasDocument(r.Queue, key, ""), records: r.Queue}
-	choice := order.choose(ctx, append(candidates, placed), started)
+	choice, _ := order.pickOn(ctx, key, candidates, started)
 	if ctx.Err() != nil {
-		return nil, ctx.Err()
+		return conflictHold{}, ctx.Err()
 	}
-	var ahead []runstate.ConflictWaitEntry
+	c, found := choice.holds.find(returned.EntryID)
+	if !found {
+		return conflictHold{}, nil
+	}
+	hold := conflictHold{listed: true, holding: c.holding, left: c.left, wait: c.wait}
+	if c.waitsFor != nil {
+		hold.waitsToHold = c.waitsToHold()
+		return hold, nil
+	}
+	if !c.holding {
+		return hold, nil
+	}
+	byID := map[string]runstate.MergeQueueEntry{}
+	for _, entry := range candidates {
+		byID[entry.EntryID] = entry
+	}
 	for _, id := range choice.Order {
-		if id == returned.EntryID {
-			break
+		entry, waiting := byID[id]
+		depends := entry.WorkItemID != returned.WorkItemID && choice.holds.dependsOn(returned.WorkItemID, entry.WorkItemID)
+		if !waiting || (!started[id] && !depends) {
+			continue
 		}
-		if entry, waited := touching[id]; waited {
-			ahead = append(ahead, entry)
-		}
-	}
-	return ahead, nil
-}
-
-// conflictingPaths is every conflicting file. The hand-back keeps a bounded
-// number of them, so one that dropped some is merged again to name them all.
-func (r MergeQueueReturns) conflictingPaths(ctx context.Context, returned runstate.MergeQueueEntry, conflict runstate.MergeQueueConflict) []string {
-	if conflict.Omitted > 0 && conflict.TargetBase != "" {
-		_, err := r.Git.MergeTree(ctx, conflict.TargetBase, returned.Head())
-		var found *gitworktree.QueueCandidateConflict
-		if errors.As(err, &found) && len(found.Paths) > 0 {
-			return found.Paths
+		if shared := sharedPaths(r.changes(ctx, order, entry), c.files); len(shared) > 0 {
+			kept, _ := runstate.BoundConflictPaths(shared)
+			hold.ahead = append(hold.ahead, runstate.ConflictWaitEntry{
+				EntryID: entry.EntryID, Order: entry.Order, WorkItemID: entry.WorkItemID,
+				Title: oneline.Fold(entry.WorkItemTitle, runstate.MaxConflictWaitTextBytes-8), Paths: kept,
+			})
 		}
 	}
-	return conflict.Paths
+	return hold, nil
 }
 
-// touches is which of the conflicting files an entry's change makes a change
-// to, and none where what it changes cannot be read.
-func (r MergeQueueReturns) touches(ctx context.Context, entry runstate.MergeQueueEntry, conflicting []string) []string {
+// changes is what an entry's change changes, and nothing where that cannot be
+// read.
+func (r MergeQueueReturns) changes(ctx context.Context, order queueOrder, entry runstate.MergeQueueEntry) []string {
 	run, err := r.Pipeline.Store.Load(entry.RunID)
-	if err != nil || run.BaseCommit == "" {
-		return nil
-	}
-	changed, err := r.Git.CandidatePaths(ctx, run.BaseCommit, entry.Head())
 	if err != nil {
 		return nil
 	}
-	var both []string
-	for _, path := range conflicting {
-		if slices.Contains(changed, path) {
-			both = append(both, path)
-		}
-	}
-	return both
+	changed, _ := order.entryPaths(ctx, entry, run)
+	return changed
 }
 
 // Merges reports whether the returned head merges onto the target as it stands.
@@ -213,9 +213,9 @@ func (r MergeQueueReturns) Rejoin(ctx context.Context, returned runstate.MergeQu
 	})
 }
 
-// waitForAhead holds the hand-back while entries ahead touch its conflicting
-// files. It returns the wait as recorded, or MergeQueueCatchUpWaiting while it
-// lasts.
+// waitForAhead holds the attempt to bring the change up to date until it holds
+// its files and nothing it waits for is left. It returns the wait as recorded,
+// or MergeQueueCatchUpWaiting while it lasts.
 func (h MergeQueueRunHandback) waitForAhead(ctx context.Context, entry runstate.MergeQueueEntry, handback runstate.MergeQueueHandback, state runstate.State) (runstate.ConflictWait, error) {
 	now := h.now().UTC()
 	wait, recorded := state.ConflictWaitFor(entry.EntryID)
@@ -230,23 +230,30 @@ func (h MergeQueueRunHandback) waitForAhead(ctx context.Context, entry runstate.
 	case !recorded:
 		wait = fresh
 	}
-	if why == "" && !now.Before(wait.Until) {
-		why = "the two hours it waits at most had passed"
-	}
 	if why == "" {
-		ahead, err := h.Returns.Ahead(ctx, entry, *handback.Conflict, now)
+		hold, err := h.Returns.Hold(ctx, entry, now)
+		if hold.listed {
+			wait.HoldUsed, wait.HoldingSince, wait.Until = hold.wait.HoldUsed, hold.wait.HoldingSince, hold.wait.Until
+		}
 		switch {
 		case ctx.Err() != nil:
 			return wait, ctx.Err()
 		case err != nil:
-			why = "which entries are ahead of it could not be read: " + err.Error()
-		case len(ahead) == 0:
-			why = "no entry ahead of it touches its conflicting files"
+			why = "what it waits for could not be read: " + err.Error()
+		case !hold.listed:
+			why = "it holds no files, because its record of holding them or the files it changes could not be read"
+		case hold.left <= 0:
+			why = "the two hours it holds its files for had been used"
+		case hold.waitsToHold == nil && !hold.holding:
+			why = "its hold on the files it changes could not be recorded"
+		case hold.waitsToHold == nil && len(hold.ahead) == 0:
+			why = "it holds the files it changes, and no candidate on them is under way and no entry its item depends on changes them"
 		default:
+			ahead := hold.ahead
 			omitted := max(len(ahead)-runstate.MaxConflictWaitAhead, 0)
 			ahead = ahead[:len(ahead)-omitted]
-			if !recorded || omitted != wait.Omitted || !slices.EqualFunc(ahead, wait.Ahead, sameWaitedEntry) {
-				wait.Ahead, wait.Omitted = ahead, omitted
+			if !recorded || omitted != wait.Omitted || !slices.EqualFunc(ahead, wait.Ahead, sameWaitedEntry) || !sameHeldFor(hold.waitsToHold, wait.WaitsToHold) {
+				wait.Ahead, wait.Omitted, wait.WaitsToHold = ahead, omitted, hold.waitsToHold
 				if err := h.recordWait(ctx, entry, wait); err != nil {
 					return wait, err
 				}
@@ -256,6 +263,13 @@ func (h MergeQueueRunHandback) waitForAhead(ctx context.Context, entry runstate.
 	}
 	wait.EndedAt, wait.Ended = &now, oneline.Fold(why, runstate.MaxConflictWaitTextBytes-8)
 	return wait, h.recordWait(ctx, entry, wait)
+}
+
+func sameHeldFor(a, b *runstate.ConflictWaitEntry) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return sameWaitedEntry(*a, *b)
 }
 
 func sameWaitedEntry(a, b runstate.ConflictWaitEntry) bool {

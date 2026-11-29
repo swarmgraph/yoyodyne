@@ -307,6 +307,27 @@ type MergeQueueOrder struct {
 	// ordinary words.
 	Rule string `json:"rule"`
 	Why  string `json:"why"`
+	// Held are the waiting entries the choice passed over because a change
+	// handed back for a conflict holds files they change.
+	Held []MergeQueueHeldEntry `json:"held,omitempty"`
+}
+
+// MergeQueueHeldEntry is one waiting entry held for a change handed back for a
+// conflict (decision 2 of docs/designs/approved-changes-that-no-longer-merge.md):
+// the change it is held for, the files they share, and the latest the hold ends.
+type MergeQueueHeldEntry struct {
+	EntryID       string    `json:"entry_id"`
+	ForRunID      string    `json:"for_run_id"`
+	ForWorkItemID string    `json:"for_work_item_id"`
+	ForTitle      string    `json:"for_title"`
+	Files         []string  `json:"files"`
+	Until         time.Time `json:"until"`
+}
+
+// Says is why the entry is held, in ordinary words.
+func (h MergeQueueHeldEntry) Says() string {
+	return fmt.Sprintf("held while %s (%s, run %s), handed back for a conflict, is brought up to date and lands: it changes %s, which that change holds until %s at the latest",
+		h.ForTitle, h.ForWorkItemID, h.ForRunID, strings.Join(h.Files, ", "), h.Until.Local().Format("2006-01-02 15:04 MST"))
 }
 
 // mergeQueuePassHistory is how many of a queue's passes its history keeps,
@@ -338,6 +359,12 @@ func (s *MergeQueueStore) RecordPass(ctx context.Context, key MergeQueueKey, pas
 		order := *pass.Order
 		order.Entries = slices.Clone(order.Entries)
 		order.Rule, order.Why = BoundedMergeQueueText(order.Rule), BoundedMergeQueueText(order.Why)
+		order.Held = slices.Clone(order.Held)
+		for i := range order.Held {
+			held := &order.Held[i]
+			held.Files, _ = BoundConflictPaths(held.Files)
+			held.ForTitle = BoundedMergeQueueText(held.ForTitle)
+		}
 		pass.Order = &order
 	}
 	if pass.GitHubWait != nil {

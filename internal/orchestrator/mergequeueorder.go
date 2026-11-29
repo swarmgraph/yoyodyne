@@ -38,6 +38,9 @@ const (
 	MergeQueueRulePriority    = "code, by priority"
 	MergeQueueRuleUnreadable  = "code whose priority could not be read"
 	MergeQueueRuleOnlyWaiting = "the only entry waiting"
+	// MergeQueueRuleAllHeld is a choice that chose nothing, because every
+	// waiting entry is held for a change handed back for a conflict.
+	MergeQueueRuleAllHeld = "every waiting entry is held"
 )
 
 // MergeQueueChoice is which entry the queue chose, by which rule, and which
@@ -83,6 +86,14 @@ type MergeQueueChoice struct {
 	// SharedWith wait for candidates of their own.
 	SharedWith []runstate.MergeQueueEntry
 	NotShared  []runstate.MergeQueueNotSharedWith
+	// Held are the waiting entries not chosen because a change handed back for
+	// a conflict holds files they change, and FilesUnread the waiting entries
+	// whose files could not be read, which are never held.
+	Held        []runstate.MergeQueueHeldEntry
+	FilesUnread []string
+	// holds is the list of returned changes the choice worked out, which the
+	// attempt to bring one up to date reads (MergeQueueReturns.Hold).
+	holds *queueHolds
 }
 
 // QueueReadings remembers, for each work item the queue holds, what the
@@ -138,6 +149,8 @@ func (c MergeQueueChoice) Why() string {
 	switch c.Rule {
 	case MergeQueueRuleOnlyWaiting:
 		why = "it was the only entry waiting"
+	case MergeQueueRuleAllHeld:
+		why = "nothing was chosen, because every waiting entry changes files a change handed back for a conflict holds while it is brought up to date"
 	case MergeQueueRuleInProgress:
 		why = "its checks or review had already begun, and they are not thrown away for another entry"
 	case MergeQueueRuleReturned:
@@ -181,6 +194,12 @@ func (c MergeQueueChoice) Why() string {
 	why += c.sharing()
 	if c.TrackerUnread != "" {
 		why += "; " + c.TrackerUnread
+	}
+	for _, held := range c.Held {
+		why += fmt.Sprintf("; entry %s was %s", held.EntryID, held.Says())
+	}
+	if len(c.FilesUnread) > 0 {
+		why += "; the files of entries " + strings.Join(c.FilesUnread, ", ") + " could not be read, so no hold was applied to them"
 	}
 	return why
 }
@@ -251,7 +270,7 @@ type queueOrder struct {
 	heldFor func(runstate.MergeQueueEntry) string
 }
 
-func (o queueOrder) choose(ctx context.Context, waiting []runstate.MergeQueueEntry, started map[string]bool) MergeQueueChoice {
+func (o queueOrder) choose(ctx context.Context, waiting []runstate.MergeQueueEntry, started map[string]bool) (MergeQueueChoice, bool) {
 	return o.pick(ctx, waiting, started)
 }
 
@@ -270,22 +289,22 @@ func (o queueOrder) documentKind(ctx context.Context, entry runstate.MergeQueueE
 
 // documentRun is documentKind for an entry whose run has been read.
 func (o queueOrder) documentRun(ctx context.Context, entry runstate.MergeQueueEntry, run runstate.State) bool {
-	changed, read := o.entryPaths(ctx, entry, run)
-	return read && changeIsDocument(o.pipeline.Config, changed)
+	changed, err := o.entryPaths(ctx, entry, run)
+	return err == nil && changeIsDocument(o.pipeline.Config, changed)
 }
 
-// entryPaths is what the entry's change makes against the base its run
-// recorded, and whether that could be read.
-func (o queueOrder) entryPaths(ctx context.Context, entry runstate.MergeQueueEntry, run runstate.State) ([]string, bool) {
+// entryPaths is the paths an entry's change modifies, adds, deletes or renames
+// against its run's base, worked out from Git: what decides whether it is a
+// document, and the files a hold is judged by.
+func (o queueOrder) entryPaths(ctx context.Context, entry runstate.MergeQueueEntry, run runstate.State) ([]string, error) {
 	if o.paths == nil || run.BaseCommit == "" || entry.Head() == "" {
-		return nil, false
+		return nil, errors.New("the entry's base or head is not recorded")
 	}
 	changed, err := o.paths(ctx, run.BaseCommit, entry.Head())
 	if err != nil {
-		return nil, false
+		return nil, err
 	}
-	// A blank line in a listing of paths is no path.
-	return slices.DeleteFunc(slices.Clone(changed), func(changedPath string) bool { return strings.TrimSpace(changedPath) == "" }), true
+	return nonBlankPaths(changed), nil
 }
 
 // entryInProgress is an entry whose newest generation has begun its checks or
@@ -341,30 +360,52 @@ func targetOnce(ctx context.Context, read func(context.Context, string) (string,
 }
 
 // pick is the entry to work next among the waiting ones given in admission
-// order, and the record of why.
-func (o queueOrder) pick(ctx context.Context, waiting []runstate.MergeQueueEntry, started map[string]bool) MergeQueueChoice {
-	if len(waiting) == 1 {
+// order, and the record of why. It reports false where nothing waits, or where
+// every waiting entry is held for a change handed back for a conflict
+// (mergequeuehold.go); the choice then names them.
+func (o queueOrder) pick(ctx context.Context, waiting []runstate.MergeQueueEntry, started map[string]bool) (MergeQueueChoice, bool) {
+	if len(waiting) == 0 {
+		return MergeQueueChoice{}, false
+	}
+	return o.pickOn(ctx, waiting[0].Key(), waiting, started)
+}
+
+// pickOn is pick on key's queue, which works out the holds there even where
+// nothing waits.
+func (o queueOrder) pickOn(ctx context.Context, key runstate.MergeQueueKey, waiting []runstate.MergeQueueEntry, started map[string]bool) (MergeQueueChoice, bool) {
+	returned := o.returnedChanges(ctx, key)
+	if len(waiting) == 1 && len(returned) == 0 {
 		// Whether it is a document is recorded even here, because the choice
 		// made after it lands reads that from this record.
-		return MergeQueueChoice{Entry: waiting[0], Rule: MergeQueueRuleOnlyWaiting, Document: o.documentKind(ctx, waiting[0]), Order: []string{waiting[0].EntryID}}
+		return MergeQueueChoice{Entry: waiting[0], Rule: MergeQueueRuleOnlyWaiting, Document: o.documentKind(ctx, waiting[0]), Order: []string{waiting[0].EntryID}}, true
 	}
-	admitted := map[string]struct{}{}
+	admitted, queued := map[string]struct{}{}, map[string]struct{}{}
 	for _, entry := range waiting {
-		admitted[entry.WorkItemID] = struct{}{}
+		admitted[entry.WorkItemID], queued[entry.WorkItemID] = struct{}{}, struct{}{}
+	}
+	// A returned change's item is followed for what depends on it, though only
+	// an entry waiting in the queue holds another entry back.
+	for _, c := range returned {
+		admitted[c.item()] = struct{}{}
 	}
 	ranked := make([]rankedEntry, 0, len(waiting))
 	blocked := map[string]bool{}
+	blockers := map[string][]string{}
+	files := map[string][]string{}
 	var firstReadError error
 	var remembered, forgotten []string
-	read := o.readEntryItems(ctx, waiting)
+	read := o.readEntryItems(ctx, waiting, returned)
 	turns := conflictTurns{records: o.records}
 	for _, entry := range waiting {
 		r := rankedEntry{entry: entry, inProgress: started[entry.EntryID]}
 		if o.pipeline.Store != nil {
 			if run, err := o.pipeline.Store.Load(entry.RunID); err == nil {
 				r.base = run.BaseCommit
-				r.paths, r.pathsRead = o.entryPaths(ctx, entry, run)
-				r.document = r.pathsRead && changeIsDocument(o.pipeline.Config, r.paths)
+				if changed, err := o.entryPaths(ctx, entry, run); err == nil {
+					files[entry.EntryID] = changed
+					r.paths, r.pathsRead = changed, true
+					r.document = changeIsDocument(o.pipeline.Config, changed)
+				}
 				if !r.document {
 					r.returnedAt = turns.of(entry, run)
 				}
@@ -394,16 +435,29 @@ func (o queueOrder) pick(ctx context.Context, waiting []runstate.MergeQueueEntry
 		}
 		if r.readable {
 			r.priority, r.placed = reading.priority, reading.placed
+			blockers[entry.WorkItemID] = reading.blockers
 			// WaitingOn also names open items that are not in the queue; only
 			// another admitted entry's item holds this one back.
 			for _, id := range reading.blockers {
-				if _, inQueue := admitted[id]; inQueue && id != entry.WorkItemID {
+				if _, inQueue := queued[id]; inQueue && id != entry.WorkItemID {
 					blocked[entry.EntryID] = true
 				}
 			}
 		}
 		ranked = append(ranked, r)
 	}
+	for _, c := range returned {
+		if _, known := blockers[c.item()]; !known {
+			if reading, known := o.readItemOf(ctx, read, c.item(), admitted); known {
+				blockers[c.item()] = reading.blockers
+			}
+		}
+	}
+	dependsOn := itemDependencies(blockers)
+	list := returnedList(returned, dependsOn)
+	decideHolders(list)
+	o.recordHolds(ctx, list)
+	holds := o.heldEntries(list, ranked, files, dependsOn)
 	unread := ""
 	if firstReadError != nil {
 		unread = fmt.Sprintf("the tracker could not be read: %v", firstReadError)
@@ -414,28 +468,57 @@ func (o queueOrder) pick(ctx context.Context, waiting []runstate.MergeQueueEntry
 			unread += "; nothing had been read for entries " + strings.Join(forgotten, ", ") + ", which go last among code, oldest first"
 		}
 	}
-	// An entry waiting on another waiting entry's item waits for it, unless
-	// every entry does, which would be a cycle that nothing could break.
-	var candidates, held []rankedEntry
+	// An entry held for a returned change is not chosen. An entry waiting on
+	// another waiting entry's item waits for it, unless every entry not held
+	// does, which would be a cycle that nothing could break.
+	var candidates, behind, held []rankedEntry
 	for _, r := range ranked {
-		if blocked[r.entry.EntryID] {
+		switch {
+		case holds.held[r.entry.EntryID].by != nil:
 			held = append(held, r)
-		} else {
+		case blocked[r.entry.EntryID]:
+			behind = append(behind, r)
+		default:
 			candidates = append(candidates, r)
 		}
 	}
 	if len(candidates) == 0 {
-		candidates, held = ranked, nil
+		candidates, behind = behind, nil
+	}
+	// The entries held back by another entry's item follow the rest: they can
+	// go only once what holds them has landed. The entries a hold keeps back
+	// follow them.
+	order := append(rankAll(candidates, o.now, o.lastLandedDocument), rankAll(behind, o.now, false)...)
+	order = append(order, rankAll(held, o.now, false)...)
+	choice := MergeQueueChoice{Order: order, TrackerUnread: unread, Held: holds.record(waiting, o.now), FilesUnread: holds.unreadable, holds: holds}
+	if len(candidates) == 0 {
+		choice.Rule = MergeQueueRuleAllHeld
+		return choice, false
 	}
 	chosen, rule, placed, passedOver := rank(candidates, o.now, o.lastLandedDocument)
-	// The entries held back by another entry's item follow the rest: they can
-	// go only once what holds them has landed.
-	order := append(rankAll(candidates, o.now, o.lastLandedDocument), rankAll(held, o.now, false)...)
-	shared, notShared := o.share(ctx, chosen, rule, ranked, order, blocked)
-	return MergeQueueChoice{Entry: chosen.entry, Rule: rule, Passed: queuePassedOver(waiting, chosen.entry), PlacedFirst: placed,
-		Priority: chosen.priority, PriorityKnown: chosen.readable, PriorityLastRead: chosen.lastRead, TrackerUnread: unread,
-		Document: chosen.document, DocumentPassedOver: passedOver, Order: order, HandedBackAt: handedBackAt(chosen, rule),
-		SharedWith: shared, NotShared: notShared}
+	choice.Entry, choice.Rule, choice.Passed, choice.PlacedFirst = chosen.entry, rule, queuePassedOver(waiting, chosen.entry), placed
+	choice.Priority, choice.PriorityKnown, choice.PriorityLastRead = chosen.priority, chosen.readable, chosen.lastRead
+	choice.Document, choice.DocumentPassedOver, choice.HandedBackAt = chosen.document, passedOver, handedBackAt(chosen, rule)
+	// No entry a hold keeps back shares the chosen entry's candidate.
+	o.heldFor = holds.heldFor(o.heldFor)
+	choice.SharedWith, choice.NotShared = o.share(ctx, chosen, rule, ranked, order, blocked)
+	return choice, true
+}
+
+// readItemOf is what the tracker says, now or as last read, of a returned
+// change's item that no waiting entry carries.
+func (o queueOrder) readItemOf(ctx context.Context, read entryItems, id string, admitted map[string]struct{}) (queueReading, bool) {
+	item, err := read.item(ctx, o.pipeline.Tracker, id)
+	if err != nil {
+		return o.pipeline.QueueReadings.recall(id)
+	}
+	reading := queueReading{priority: item.Priority, blockers: item.WaitingOn(admitted), readAt: o.now}
+	if placement := item.PlacedFirst(); placement != nil {
+		at := placement.At
+		reading.placed = &at
+	}
+	o.pipeline.QueueReadings.remember(id, reading)
+	return reading, true
 }
 
 func handedBackAt(chosen rankedEntry, rule string) time.Time {
@@ -569,17 +652,23 @@ type entryItems struct {
 
 // readEntryItems reads the waiting entries' items in one call where the
 // queue's tracker can, and reads nothing ahead where it cannot.
-func (o queueOrder) readEntryItems(ctx context.Context, waiting []runstate.MergeQueueEntry) entryItems {
+func (o queueOrder) readEntryItems(ctx context.Context, waiting []runstate.MergeQueueEntry, returned []*returnedChange) entryItems {
 	batch, ok := o.pipeline.Tracker.(itemBatchReader)
 	if !ok {
 		return entryItems{}
 	}
-	ids := make([]string, 0, len(waiting))
+	ids := make([]string, 0, len(waiting)+len(returned))
 	for _, entry := range waiting {
 		// An id the tracker would refuse to be asked about would refuse the
 		// whole batch; it is read on its own, which says so for that entry.
 		if beads.ValidIssueID(entry.WorkItemID) {
 			ids = append(ids, entry.WorkItemID)
+		}
+	}
+	// A returned change's item is read with them, for what it depends on.
+	for _, c := range returned {
+		if beads.ValidIssueID(c.item()) && !slices.Contains(ids, c.item()) {
+			ids = append(ids, c.item())
 		}
 	}
 	if len(ids) == 0 {

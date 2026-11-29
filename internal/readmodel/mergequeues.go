@@ -385,6 +385,7 @@ func readMergeQueue(queues MergeQueues, key runstate.MergeQueueKey, now time.Tim
 	}
 	if pass := standing.LastPass; pass != nil && pass.Order != nil {
 		open = inChosenOrder(open, pass.Order.Entries)
+		sayHeld(open, pass.Order.Held)
 		if len(open) > 0 && len(pass.Order.Entries) > 0 && open[0].EntryID == pass.Order.Entries[0] {
 			standing.FirstEntry, standing.FirstRule, standing.FirstWhy = open[0].EntryID, pass.Order.Rule, pass.Order.Why
 		}
@@ -399,8 +400,22 @@ func readMergeQueue(queues MergeQueues, key runstate.MergeQueueKey, now time.Tim
 	return standing, strings.Join(problems, "; ")
 }
 
-// sayReturnedWaits adds to each change handed back for a conflict what its run
-// records it waiting for before it is brought up to date, and until when.
+// sayHeld adds to each waiting entry the queue's last choice held for a change
+// handed back for a conflict that change, the files they share, and the latest
+// the hold ends.
+func sayHeld(open []QueueEntryStanding, held []runstate.MergeQueueHeldEntry) {
+	for _, hold := range held {
+		for i := range open {
+			if open[i].EntryID == hold.EntryID {
+				open[i].Why += "; " + hold.Says()
+			}
+		}
+	}
+}
+
+// sayReturnedWaits adds to each change handed back for a conflict, and to each
+// that rejoined the queue since, what it holds or waits to hold and what its
+// run records it waiting for before it is brought up to date.
 func sayReturnedWaits(queues []MergeQueueStanding, runs Runs) {
 	records, ok := runs.(interface {
 		Read(runID string) (runstate.State, error)
@@ -411,7 +426,7 @@ func sayReturnedWaits(queues []MergeQueueStanding, runs Runs) {
 	for q := range queues {
 		for e := range queues[q].Entries {
 			entry := &queues[q].Entries[e]
-			if !entry.returned {
+			if !entry.returned && entry.Finished() {
 				continue
 			}
 			if run, err := records.Read(entry.RunID); err == nil {
@@ -425,6 +440,11 @@ func sayReturnedWaits(queues []MergeQueueStanding, runs Runs) {
 // add to a sentence, and empty where it waits for nothing.
 func returnedWaitSays(run runstate.State, entryID string) string {
 	wait, recorded := run.ConflictWaitFor(entryID)
+	// A change that rejoined, through its own attempt or without one, keeps the
+	// record of the hand-back it rejoined after.
+	if !recorded && run.ConflictWait != nil && (run.ConflictWait.Rejoined == entryID || (run.MergeQueue != nil && run.MergeQueue.EntryID == entryID)) {
+		wait, recorded = *run.ConflictWait, true
+	}
 	if !recorded || wait.Says() == "" {
 		return ""
 	}
