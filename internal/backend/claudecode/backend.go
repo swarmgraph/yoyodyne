@@ -225,6 +225,41 @@ func toolFreeSettings(services string) (string, error) {
 // separately confined by Claude Code's OS-level sandbox settings below.
 var developerTools = []string{"Bash", "Read", "Edit(/**)", "Write(/**)", "Glob", "Grep"}
 
+// developerToolArgs are the tool flags a session that writes its worktree is
+// launched with: --tools naming the tools its rules allow, so the session is
+// offered those and no other, and --allowedTools with the rules themselves.
+//
+// The allow rules alone do not do it. Without --tools the CLI offers every
+// tool it has, and in a session nobody can answer it refuses each one no rule
+// allows, so a developer was offered tools it could only be refused: the web
+// tools, the sub-agent tool and the built-in agents it lists, among them one
+// that reads web pages and whose every read the session refused. Naming the
+// tools takes those out of what the session is offered, and with WebFetch gone
+// the CLI no longer lists that agent at all. The sub-agent tool is named only
+// where the run's sub-agent setting added its rule (subagents.go).
+func developerToolArgs(rules []string) []string {
+	return append([]string{"--tools", strings.Join(toolNames(rules), ","), "--allowedTools"}, rules...)
+}
+
+// toolNames are the tools a list of allow rules names, each once, in order: a
+// rule's scope in parentheses is the rule's, and --tools takes names alone.
+func toolNames(rules []string) []string {
+	seen := map[string]bool{}
+	var names []string
+	for _, rule := range rules {
+		name := rule
+		if open := strings.IndexByte(rule, '('); open >= 0 {
+			name = rule[:open]
+		}
+		if name == "" || seen[name] {
+			continue
+		}
+		seen[name] = true
+		names = append(names, name)
+	}
+	return names
+}
+
 // The session mode a role's invocation runs under, one per posture. Which mode
 // a role gets is settled here and nowhere else: the request carries no mode, so
 // there is no caller who can name one and no path by which a role receives a
@@ -1040,8 +1075,7 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (backend.R
 	toolFree := false
 	switch {
 	case len(allowedTools) > 0:
-		args = append(args, "--allowedTools")
-		args = append(args, allowedTools...)
+		args = append(args, developerToolArgs(allowedTools)...)
 	case request.Role == domain.RoleReviewer:
 		// What the reviewer may run is in its settings, beside the sandbox it runs
 		// in, rather than here: see reviewerTools.

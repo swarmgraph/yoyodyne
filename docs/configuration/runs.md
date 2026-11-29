@@ -273,6 +273,17 @@ On the network, a developer's sandbox permits this much and no more:
   Codex developer's own checks, and is judged by the harness's run of the
   checks afterwards, which no developer sandbox confines.
 
+A Claude Code developer is offered only the tools it may use: `Bash`, `Read`,
+`Edit`, `Write`, `Glob` and `Grep`, passed as `--tools` beside the rules that
+allow them, and the sub-agent tool as well where the run's sub-agent setting is
+on. It is offered no tool that reads a web page or searches the web, and none
+that schedules, sends, or starts work outside its own turn. Without that list
+the CLI offered every tool it has and then refused each one no rule allowed,
+because nobody is there to approve it; a developer that handed a page to the
+CLI's built-in web-reading agent found every read refused. What a page holds
+reaches a developer the same way any other host does: through its shell and
+the filtering proxy above, which this changes nothing about.
+
 No session the harness starts for a role reaches a service the harness runs for itself
 ([the ruling](../decisions/developer-runs-and-local-services.md)). Every socket
 file such a service listens on, and every password or token one checks, is kept

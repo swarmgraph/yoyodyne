@@ -116,8 +116,7 @@ func sandboxProbeArgs(settings string) []string {
 		"--settings", settings,
 	}
 	args = append(args, contextArgs(true)...)
-	args = append(args, "--allowedTools")
-	return append(args, developerTools...)
+	return append(args, developerToolArgs(developerTools)...)
 }
 
 // sandboxProbePrompt is what the CLI is given to send. The stand-in answers it

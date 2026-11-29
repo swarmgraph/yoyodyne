@@ -370,8 +370,7 @@ func settingsCheckArgs(settings string) []string {
 		"--settings", settings,
 	}
 	args = append(args, contextArgs(true)...)
-	args = append(args, "--allowedTools")
-	return append(args, developerTools...)
+	return append(args, developerToolArgs(developerTools)...)
 }
 
 // ask runs the CLI with one argument and returns what it printed. asked is what
