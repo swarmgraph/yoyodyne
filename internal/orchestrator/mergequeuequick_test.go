@@ -205,6 +205,90 @@ func TestWithChecksOnCIACandidateRunsOnlyTheQuickChecksAndLandsOnTheForgesPass(t
 	}
 }
 
+// The candidate is pushed for GitHub's checks as its quick local checks start,
+// not once they pass, and the review waits for the quick checks.
+func TestTheCandidateIsPushedForTheForgesChecksAsItsQuickChecksStart(t *testing.T) {
+	t.Parallel()
+
+	f, forge := quickFixture(t, func(string, string, int) publish.CheckResult { return publish.CheckPassed })
+	var pushedAtStart []string
+	reviewsAtStart := -1
+	f.checks.before = func(call int) {
+		if call == 1 {
+			pushedAtStart, reviewsAtStart = forge.pushed(), f.reviewer.calls()
+		}
+	}
+	verification, err := f.work()
+	if err != nil || !verification.Verified {
+		t.Fatalf("Work() = %#v, %v, want the candidate verified", verification, err)
+	}
+	generation := verification.Generation
+	want := runstate.MergeQueueCandidateBranch(f.entry.EntryID) + "@" + generation.Candidate
+	if !slices.Equal(pushedAtStart, []string{want}) {
+		t.Fatalf("pushes when the quick checks started = %v, want %s already pushed", pushedAtStart, want)
+	}
+	if reviewsAtStart != 0 {
+		t.Fatalf("reviews when the quick checks started = %d, want none before they pass", reviewsAtStart)
+	}
+	if pushed := forge.pushed(); len(pushed) != 1 {
+		t.Fatalf("pushes = %v, want the candidate pushed once", pushed)
+	}
+	if generation.ForgePush == nil || generation.ForgePush.PullRequest != 41 || generation.CheckRun == nil ||
+		generation.ForgePush.PushedAt.After(generation.CheckRun.StartedAt) {
+		t.Fatalf("push %#v and checks %#v, want the pull request recorded as opened no later than the quick checks began", generation.ForgePush, generation.CheckRun)
+	}
+	if f.reviewer.calls() != 1 {
+		t.Fatalf("reviews = %d, want one once the quick checks passed", f.reviewer.calls())
+	}
+	forge.mu.Lock()
+	body := forge.ensured[0].Body
+	forge.mu.Unlock()
+	if strings.Contains(body, "quick local checks passed") {
+		t.Fatalf("pull request body = %q, want it not to claim the quick checks passed before they ran", body)
+	}
+}
+
+// A quick check that fails on a candidate already pushed for GitHub's checks
+// ends it as a failing check does: no review starts, the gate refuses it, and
+// the failure is read as the change's where the check passes at the base.
+func TestAFailingQuickCheckEndsACandidateAlreadyPushed(t *testing.T) {
+	t.Parallel()
+
+	f, forge := quickFixture(t, func(string, string, int) publish.CheckResult { return publish.CheckPending })
+	// The change adds feature.txt, so this passes at the base and fails on the
+	// candidate.
+	failing := "test ! -f feature.txt"
+	p := f.worker.Pipeline
+	p.Config.Checks = append([]string{failing}, queueChecks...)
+	p.Config.Execution.CIChecks.Local = []string{failing}
+
+	verification, err := f.work()
+	if err != nil || verification.Verified || !strings.Contains(verification.Refusal, "did not pass") {
+		t.Fatalf("Work() = %#v, %v, want a refusal for the failing quick check", verification, err)
+	}
+	if pushed := forge.pushed(); len(pushed) != 1 {
+		t.Fatalf("pushes = %v, want the candidate pushed as its quick checks started", pushed)
+	}
+	if f.reviewer.calls() != 0 {
+		t.Fatalf("reviews = %d, want none for a candidate whose quick check failed", f.reviewer.calls())
+	}
+	generations := f.generations()
+	failure, failed, err := ClassifyMergeQueueFailure(MergeQueueFailureEvidence{
+		Generations: generations, Configured: p.mergeQueueChecks(context.Background(), f.worker.Candidates.CandidatePaths, f.entry, generations),
+	})
+	if err != nil || !failed || failure.Class != runstate.MergeQueueCandidateDefect || failure.Check != failing {
+		t.Fatalf("ClassifyMergeQueueFailure() = %#v, %v, %v, want a defect of the change on %q", failure, failed, err, failing)
+	}
+
+	// The next pass pushes nothing more for the failed candidate.
+	if _, err := f.work(); err != nil {
+		t.Fatalf("Work() again = %v", err)
+	}
+	if pushed := forge.pushed(); len(pushed) != 1 {
+		t.Fatalf("pushes after another pass = %v, want the failed candidate not pushed again", pushed)
+	}
+}
+
 // blockingReviewer holds the review until its context ends, and says whether
 // it was ended.
 type blockingReviewer struct {
