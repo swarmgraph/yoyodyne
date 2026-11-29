@@ -10,12 +10,21 @@ revisions:
       by: architect
       at: 2026-11-22T23:31:45.107341Z
       reason: 'Rules the operator''s two questions of November 22 on the merge queue: documents stay in the one queue, with landing them together and taking turns with code finished first; the order running today is not kept and the ruled order stands; GitHub''s merge queue is not adopted now, with what moving would take and the measured wait that would reopen it. Written from reads at main 7d182b7d1.'
+    - action: amended
+      by: architect
+      at: 2026-11-29T00:38:06.07053Z
+      reason: 'yoyodyne-ifd.429.320: decision 2 still began the queue order with four hours by age, which the operator''s November 27 direction to land in backlog order removed, and this record says it decides where it differs from the design. Decision 2 now states the backlog order and why the age rule went; documents landing together and taking turns with code still hold. Alternatives and reviewer checks follow. Reviewer report 29c3f9ec. Read at main 16d3be149e0a.'
 approvals:
     - policy: approvals.designs
       revision: 0
       by: harness
       at: 2026-11-22T23:31:45.107341Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3601, for document-3601.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 1
+      by: harness
+      at: 2026-11-29T00:38:06.07053Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4398, for document-4398.1 under the automatic approval policy
 ---
 # Documents and code in one merge queue, and GitHub's merge queue
 
@@ -49,7 +58,11 @@ What changes the cost is the number of landings documents take. Landing up to ei
 
 ## Decision 2: the ruled order stands, and the order running today is not kept
 
-The operator asked, if the queue stays, about documents ahead of all code that is not priority 0, with code taken by age only after eight hours. That is not kept: it is what held priority 1 code for eight hours. The order is the design's: four hours by age, then priority 0 code, then waiting documents together, never a document candidate twice in a row while ordinary code waits, then other code by priority. The age limit stays a fixed value in code, not a setting.
+The operator asked, if the queue stays, about documents ahead of all code that is not priority 0, with code taken by age only after eight hours. That is not kept: it is what held priority 1 code for eight hours.
+
+The order this record first ruled began with four hours by age, then priority 0 code, then waiting documents together, never a document candidate twice in a row while ordinary code waits, then other code by priority. On November 27, 2026 the operator directed that the queue lands approved changes in the backlog's order: priority first, then placement, then approval time (yoyodyne-ifd.429.320). That day about six hours of approved changes were waiting, so nearly every entry had waited four hours or more and the age rule decided every choice: the queue landed oldest first, and the entries the next day's work depended on stood 14th and 15th. The age rule is removed. No entry goes ahead for having waited long, and there is no age limit, fixed or set.
+
+The rest of this decision still holds: waiting documents land together, and no document candidate lands twice in a row while ordinary code waits. The full order, and how documents take turns within the backlog's order, is the design's section on the order the queue takes entries in.
 
 While the order fix waits, the architect sends no new revisions for the review of every design against the code (yoyodyne-ifd.437.84), so they add nothing to the line.
 
@@ -90,11 +103,11 @@ When it is reconsidered: once the order fix and landing documents together have 
 
 - A separate line for documents, or landing documents without a combined candidate: see decision 1.
 - Documents ahead of all ordinary code with an eight hour age limit: it held priority 1 code for eight hours.
+- Keeping an age rule ahead of the backlog's order: when the queue is long, every entry passes the limit, the rule decides every choice, and the queue lands oldest first whatever the priority.
 - Moving to GitHub's merge queue now: see decision 3.
-- Making the age limit a setting now: nothing shows another project needs a different value.
 
 ## What a reviewer can check
 
-- After the order fix lands, the queue's records show no two document candidates landing in a row while ordinary code waited, and no choice made by an eight hour rule.
+- After the order fix lands, the queue's records show no two document candidates landing in a row while ordinary code waited, and no entry taken ahead of the backlog's order for its age alone.
 - After documents land together, one landing records several document entries.
 - Whether to design the move to GitHub's queue is decided from the daily wait figures in the queue's records, not estimated.
