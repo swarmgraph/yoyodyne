@@ -1,0 +1,194 @@
+package runstate
+
+// A candidate of several entries: docs/designs/integration-through-a-merge-queue.md,
+// "A candidate of several entries". A generation records the entries its
+// candidate carries as an ordered list, in the order their heads are applied on
+// the target, beside the single entry field it always had. That field is kept
+// and always names the first entry of the list, so code that only names one
+// entry keeps working; code that decides what lands, what is confirmed, or what
+// is handed back reads the list (CandidateEntries).
+//
+// A generation recorded before the list was kept has none, and is read as a
+// list of one: the entry its single field names, with its one head. Nothing
+// rewrites such a record.
+//
+// The landing of a candidate of several entries is held on the first entry's
+// landing record, whose completion names every other entry and records the run
+// and the work item of each as they are made (MergeQueueLandedEntry). Each
+// other entry's own landing record says it landed with that candidate
+// (MergeQueueLandedWith), which ends its turn in the queue as a completion does.
+
+import (
+	"errors"
+	"fmt"
+	"time"
+)
+
+// maxMergeQueueCandidateEntries bounds the entries one candidate carries. A
+// document candidate carries at most eight; this leaves room for a code
+// candidate's own limit without letting a record grow without end.
+const maxMergeQueueCandidateEntries = 64
+
+// MergeQueueCandidateEntry is one entry a candidate carries: the entry, its
+// run, its work item, and the head applied for it, which is the resolved head
+// where the entry has one.
+type MergeQueueCandidateEntry struct {
+	EntryID    string `json:"entry_id"`
+	EntryOrder uint64 `json:"entry_order"`
+	// RunID and WorkItemID are empty only on the list of one read from a
+	// generation recorded before the list was kept; the entry's own record
+	// names them.
+	RunID      string `json:"run_id,omitempty"`
+	WorkItemID string `json:"work_item_id,omitempty"`
+	Head       string `json:"head"`
+}
+
+// NewMergeQueueCandidateEntry is the item of a candidate's list for entry,
+// applied at head.
+func NewMergeQueueCandidateEntry(entry MergeQueueEntry, head string) MergeQueueCandidateEntry {
+	return MergeQueueCandidateEntry{EntryID: entry.EntryID, EntryOrder: entry.Order, RunID: entry.RunID, WorkItemID: entry.WorkItemID, Head: head}
+}
+
+// CandidateEntries is every entry the generation's candidate carries, in the
+// order they were applied. A generation recorded before the list was kept is a
+// list of one. A list that is empty, or whose first entry is not the one the
+// generation's single field names, is an error naming the generation, and
+// such a candidate is never landed (Gate).
+func (g MergeQueueGeneration) CandidateEntries() ([]MergeQueueCandidateEntry, error) {
+	if g.Entries == nil {
+		head := ""
+		if len(g.Heads) > 0 {
+			head = g.Heads[0]
+		}
+		return []MergeQueueCandidateEntry{{EntryID: g.EntryID, EntryOrder: g.EntryOrder, Head: head}}, nil
+	}
+	if err := g.validateEntries(); err != nil {
+		return nil, err
+	}
+	return append([]MergeQueueCandidateEntry(nil), g.Entries...), nil
+}
+
+// validateEntries checks that the generation's list holds together with the
+// rest of it. A generation with no list has nothing to check. It is asked
+// before a generation is written and before one is landed, and not when a
+// record is read, so a list that does not hold together is named by the
+// generation it is on rather than making the entry's whole record unreadable.
+func (g MergeQueueGeneration) validateEntries() error {
+	if g.Entries == nil {
+		return nil
+	}
+	refuse := func(format string, args ...any) error {
+		return fmt.Errorf("merge queue generation %d of entry %s: %s", g.Number, g.EntryID, fmt.Sprintf(format, args...))
+	}
+	switch {
+	case len(g.Entries) == 0:
+		return refuse("its list of entries is empty")
+	case len(g.Entries) > maxMergeQueueCandidateEntries:
+		return refuse("its %d entries exceed the %d a candidate carries", len(g.Entries), maxMergeQueueCandidateEntries)
+	case g.Entries[0].EntryID != g.EntryID || g.Entries[0].EntryOrder != g.EntryOrder:
+		return refuse("its first entry is %s (order %d), and its single entry field names %s (order %d)",
+			g.Entries[0].EntryID, g.Entries[0].EntryOrder, g.EntryID, g.EntryOrder)
+	case len(g.Entries) != len(g.Heads):
+		return refuse("it lists %d entries and merges %d heads", len(g.Entries), len(g.Heads))
+	}
+	var problems []error
+	seen := map[string]bool{}
+	for index, entry := range g.Entries {
+		if !mergeQueueEntryIDPattern.MatchString(entry.EntryID) || entry.EntryOrder == 0 {
+			problems = append(problems, fmt.Errorf("entry %d of its list names no merge queue entry", index+1))
+		}
+		if seen[entry.EntryID] {
+			problems = append(problems, fmt.Errorf("entry %s is listed twice", entry.EntryID))
+		}
+		seen[entry.EntryID] = true
+		if !ValidRunID(entry.RunID) || mergeQueueText("work item", entry.WorkItemID, true) != nil {
+			problems = append(problems, fmt.Errorf("entry %s of its list names no run or no work item", entry.EntryID))
+		}
+		if entry.Head != g.Heads[index] {
+			problems = append(problems, fmt.Errorf("entry %s of its list was applied at %s, and head %d it merges is %s", entry.EntryID, entry.Head, index+1, g.Heads[index]))
+		}
+	}
+	if err := errors.Join(problems...); err != nil {
+		return refuse("%v", err)
+	}
+	return nil
+}
+
+// MergeQueueLandedEntry is one other entry a candidate's landing landed, on
+// the completion of the entry whose landing record holds it: which entry, and
+// when its run and its work item were each told.
+type MergeQueueLandedEntry struct {
+	EntryID    string     `json:"entry_id"`
+	EntryOrder uint64     `json:"entry_order"`
+	RunID      string     `json:"run_id"`
+	WorkItemID string     `json:"work_item_id"`
+	RunAt      *time.Time `json:"run_at,omitempty"`
+	WorkItemAt *time.Time `json:"work_item_at,omitempty"`
+	// Carries is set only on the list given to another entry's run, on the
+	// entry whose landing record holds the candidate. It is never stored.
+	Carries bool `json:"-"`
+}
+
+// MergeQueueLandedWith is an entry that landed in another entry's candidate:
+// the entry whose landing record holds the landing, the generation, and the
+// commit that landed. It ends the entry's turn in the queue as a completion
+// does; its run and its work item are recorded on that other entry's
+// completion.
+type MergeQueueLandedWith struct {
+	EntryID     string    `json:"entry_id"`
+	EntryOrder  uint64    `json:"entry_order"`
+	Generation  uint64    `json:"generation"`
+	Landed      string    `json:"landed"`
+	RemoteMerge string    `json:"remote_merge,omitempty"`
+	At          time.Time `json:"at"`
+}
+
+func (w MergeQueueLandedWith) validate(entryID string) []error {
+	var problems []error
+	if !mergeQueueEntryIDPattern.MatchString(w.EntryID) || w.EntryOrder == 0 || w.Generation == 0 || w.EntryID == entryID {
+		problems = append(problems, errors.New("the candidate it landed with names no generation of another entry"))
+	}
+	if !commitPattern.MatchString(w.Landed) || (w.RemoteMerge != "" && !commitPattern.MatchString(w.RemoteMerge)) {
+		problems = append(problems, errors.New("the candidate it landed with names no commit that landed"))
+	}
+	if w.At.IsZero() {
+		problems = append(problems, errors.New("the time it landed with another entry is required"))
+	}
+	return problems
+}
+
+func (c MergeQueueCompletion) validateWith(entryID string) []error {
+	var problems []error
+	if len(c.With) > maxMergeQueueCandidateEntries {
+		problems = append(problems, fmt.Errorf("the completion names %d other entries, past the %d a candidate carries", len(c.With), maxMergeQueueCandidateEntries))
+	}
+	seen := map[string]bool{entryID: true}
+	for _, other := range c.With {
+		if !mergeQueueEntryIDPattern.MatchString(other.EntryID) || other.EntryOrder == 0 || seen[other.EntryID] {
+			problems = append(problems, fmt.Errorf("the completion names entry %q, which is not another entry of its candidate", other.EntryID))
+		}
+		seen[other.EntryID] = true
+		if !ValidRunID(other.RunID) || mergeQueueText("work item", other.WorkItemID, true) != nil {
+			problems = append(problems, fmt.Errorf("the completion names entry %s with no run or no work item", other.EntryID))
+		}
+	}
+	return problems
+}
+
+// sameLandedWith reports two lists of other entries naming the same entries
+// in the same order, with no part once made since withdrawn.
+func sameLandedWith(recorded, revised []MergeQueueLandedEntry) bool {
+	if len(recorded) != len(revised) {
+		return false
+	}
+	for index, was := range recorded {
+		now := revised[index]
+		if now.EntryID != was.EntryID || now.EntryOrder != was.EntryOrder || now.RunID != was.RunID || now.WorkItemID != was.WorkItemID {
+			return false
+		}
+		if (was.RunAt != nil && !sameTime(was.RunAt, now.RunAt)) || (was.WorkItemAt != nil && !sameTime(was.WorkItemAt, now.WorkItemAt)) {
+			return false
+		}
+	}
+	return true
+}

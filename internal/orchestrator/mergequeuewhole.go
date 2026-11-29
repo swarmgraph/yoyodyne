@@ -108,8 +108,16 @@ func mergeQueueWholeBy(entry runstate.MergeQueueEntry, completion runstate.Merge
 	if completion.Path == runstate.MergeQueueLandThroughForgeQueue || completion.Generation == 0 || completion.Landed == "" {
 		return ""
 	}
+	// The generation is the one entry's whose landing record holds the
+	// candidate, which for a change that landed with others may be another's.
+	order, id := entry.Order, entry.EntryID
+	for _, other := range completion.With {
+		if other.Carries {
+			order, id = other.EntryOrder, other.EntryID
+		}
+	}
 	return fmt.Sprintf("the merge queue's checks of entry %d (%s), generation %d: every check the queue ran, the ones this run narrowed among them, passed told the whole module on candidate %s, the commit that landed on %s",
-		entry.Order, entry.EntryID, completion.Generation, completion.Landed, entry.TargetBranch)
+		order, id, completion.Generation, completion.Landed, entry.TargetBranch)
 }
 
 // leftToQueue is the checks a run left to the merge queue's whole check of its

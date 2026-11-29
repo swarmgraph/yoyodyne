@@ -415,7 +415,7 @@ func (p MergeQueuePromoter) next(ctx context.Context, key runstate.MergeQueueKey
 		if !found {
 			landing = runstate.NewMergeQueueLanding(entry)
 		}
-		if landing.Handback != nil || (landing.Completion != nil && landing.Completion.Whole()) {
+		if landing.Handback != nil || landing.LandedWith != nil || (landing.Completion != nil && landing.Completion.Whole()) {
 			continue
 		}
 		landings[entry.EntryID] = landing
@@ -1749,24 +1749,36 @@ func (q *queuePromotion) recordCompletion(ctx context.Context) error {
 		}
 	}
 	attempt = q.attempt()
+	// The landing is recorded on this record first, naming every entry the
+	// candidate carried; then each other entry's turn in the queue is ended;
+	// then each entry's run, and last each work item. They are separate writes,
+	// and a later call makes only the parts still missing
+	// (mergequeuelandedwith.go).
 	if q.landing.Completion == nil {
+		with, err := q.landedWith(attempt.Generation)
+		if err != nil {
+			return fmt.Errorf("read the entries the landed candidate of entry %d carried: %w", q.entry.Order, err)
+		}
 		q.landing.Completion = &runstate.MergeQueueCompletion{
 			Attempt: attempt.Number, Path: attempt.Path, Generation: attempt.Generation, Binding: attempt.Binding,
 			TargetBase: attempt.TargetBase, Landed: attempt.Landed.Commit, RemoteMerge: attempt.Landed.RemoteMerge,
-			PullRequest: attempt.PullRequestURL, QueueAt: q.now(),
+			PullRequest: attempt.PullRequestURL, QueueAt: q.now(), With: with,
 		}
 		if err := q.save(); err != nil {
 			return err
 		}
 	}
 	completion := q.landing.Completion
+	others, err := q.otherEntries(*completion)
+	if err != nil {
+		return err
+	}
+	if err := q.endOtherTurns(*completion, others); err != nil {
+		return err
+	}
 	if completion.RunAt == nil {
-		review, err := q.resolvedApproval(*completion)
-		if err != nil {
-			return fmt.Errorf("record the landing on run %s: %w", q.entry.RunID, err)
-		}
-		if err := q.p.Completion.RecordRun(ctx, q.entry, *completion, review); err != nil {
-			return fmt.Errorf("record the landing on run %s: %w", q.entry.RunID, err)
+		if err := q.recordRun(ctx, q.entry, *completion); err != nil {
+			return err
 		}
 		at := q.now()
 		completion.RunAt = &at
@@ -1774,24 +1786,42 @@ func (q *queuePromotion) recordCompletion(ctx context.Context) error {
 			return err
 		}
 	}
+	for index := range completion.With {
+		other := &completion.With[index]
+		if other.RunAt != nil {
+			continue
+		}
+		if err := q.recordRun(ctx, others[other.EntryID], completionFor(*completion, q.entry, other.EntryID)); err != nil {
+			return err
+		}
+		at := q.now()
+		other.RunAt = &at
+		if err := q.save(); err != nil {
+			return err
+		}
+	}
 	if completion.WorkItemAt == nil {
 		// The work item is the one part of a completion read from the tracker,
 		// so it is bounded, and one not recorded in time is said and left to
-		// the next call rather than holding the queue (Promote).
-		bound := q.p.WorkItemBound
-		if bound <= 0 {
-			bound = mergeQueueWorkItemBound
-		}
-		itemCtx, cancel := context.WithTimeout(ctx, bound)
-		err := q.p.Completion.RecordWorkItem(itemCtx, q.entry, *completion)
-		cancel()
-		if err != nil {
-			if ctx.Err() != nil {
-				return fmt.Errorf("record the landing on %s: %w", q.entry.WorkItemID, err)
+		// the next call rather than holding the queue (Promote). The other
+		// entries' items are recorded first, so this entry's part is made last
+		// and says every item was.
+		for index := range completion.With {
+			other := &completion.With[index]
+			if other.WorkItemAt != nil {
+				continue
 			}
-			q.outcome.Unrecorded = fmt.Sprintf("entry %d landed, and recording that on %s has not finished (%v); it is tried again at the next pass",
-				q.entry.Order, q.entry.WorkItemID, err)
-			return nil
+			if recorded, err := q.recordWorkItem(ctx, others[other.EntryID], completionFor(*completion, q.entry, other.EntryID)); err != nil || !recorded {
+				return err
+			}
+			at := q.now()
+			other.WorkItemAt = &at
+			if err := q.save(); err != nil {
+				return err
+			}
+		}
+		if recorded, err := q.recordWorkItem(ctx, q.entry, *completion); err != nil || !recorded {
+			return err
 		}
 		// The forge is tidied before the completion is written whole, so a
 		// process that stops between the two tidies again rather than never.
@@ -1878,12 +1908,19 @@ func (c MergeQueueRunCompletion) RecordRun(ctx context.Context, entry runstate.M
 	// A run that left checking its change whole to the queue is told which of
 	// the queue's checks stood in for it (mergequeuewhole.go); the update writes
 	// it only onto such a run.
+	// A change that landed in one candidate with others names them, so its run
+	// says what else the same merge carried.
+	var landedWith []runstate.IntegrationLandedWith
+	for _, other := range completion.With {
+		landedWith = append(landedWith, runstate.IntegrationLandedWith{EntryID: other.EntryID, RunID: other.RunID, WorkItemID: other.WorkItemID})
+	}
 	_, err = c.Store.Update(ctx, entry.RunID, runstate.IntegrationRecorded{
 		Integration: runstate.Integration{
 			TargetBranch:         entry.TargetBranch,
 			SourceCommit:         completion.Landed,
 			TargetCommit:         completion.Landed,
 			PreviousTargetCommit: completion.TargetBase,
+			LandedWith:           landedWith,
 		},
 		WholeBy:         mergeQueueWholeBy(entry, completion),
 		CandidateReview: review,
@@ -1892,11 +1929,12 @@ func (c MergeQueueRunCompletion) RecordRun(ctx context.Context, entry runstate.M
 	return err
 }
 
-// resolvedApproval is the review that approved the landed candidate of an
+// resolvedApproval is the review that approved the landed candidate for an
 // entry with a resolved head, which is that resolution's only review, and nil
-// for every other entry.
-func (q *queuePromotion) resolvedApproval(completion runstate.MergeQueueCompletion) (*runstate.MergeQueueReviewEvidence, error) {
-	if q.entry.ResolvedHead == "" {
+// for every other entry. The candidate's generations are on the record of the
+// entry whose landing this call makes, which entry may have landed with.
+func (q *queuePromotion) resolvedApproval(entry runstate.MergeQueueEntry, completion runstate.MergeQueueCompletion) (*runstate.MergeQueueReviewEvidence, error) {
+	if entry.ResolvedHead == "" {
 		return nil, nil
 	}
 	generations, err := q.p.Queue.Generations(q.key, q.entry.EntryID)
@@ -1912,7 +1950,7 @@ func (q *queuePromotion) resolvedApproval(completion runstate.MergeQueueCompleti
 			return &approval, nil
 		}
 	}
-	return nil, fmt.Errorf("no approving review of generation %d is recorded for entry %s, whose resolved head %s has no other review", completion.Generation, q.entry.EntryID, q.entry.ResolvedHead)
+	return nil, fmt.Errorf("no approving review of generation %d is recorded for entry %s, whose resolved head %s has no other review", completion.Generation, entry.EntryID, entry.ResolvedHead)
 }
 
 // RecordWorkItem settles the item on the landing as a run's own settlement
@@ -1929,6 +1967,7 @@ func (c MergeQueueRunCompletion) RecordWorkItem(ctx context.Context, entry runst
 		reason = fmt.Sprintf("Reviewed by Yoyodyne run %s at %s and landed on %s by the forge's merge queue as %s, the combined commit that queue required the project's checks and an independent approval of before landing it.",
 			entry.RunID, entry.Head(), entry.TargetBranch, completion.Landed)
 	}
+	reason += landedWithSentence(completion.With)
 	return c.settleLandedItem(ctx, entry, completion.Landed, reason)
 }
 
