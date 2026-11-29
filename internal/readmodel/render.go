@@ -232,6 +232,7 @@ func (s Standing) renderRunning() string {
 		fmt.Fprintf(&rendered, "%s%s\n", partialRead, s.DispatchingProblem)
 	}
 	rendered.WriteString(s.renderEmptySlots())
+	rendered.WriteString(s.renderEmptySlotsForEpics())
 	// The slots with nothing in them, each with what it prefers, said under the
 	// runs where some slot prefers a label. A free slot that prefers a label is
 	// the one fact about capacity a reader cannot infer from the runs: it says
