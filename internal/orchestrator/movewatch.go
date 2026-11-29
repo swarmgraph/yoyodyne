@@ -80,6 +80,9 @@ func (s Scheduler) watchForMove(ctx context.Context, w *moveWatch) (stop func())
 			case <-ticker.C:
 			}
 			if w.look(s.Deployment, s.now()) {
+				if s.moveFound != nil {
+					s.moveFound()
+				}
 				return
 			}
 		}
