@@ -30,7 +30,7 @@ func heldRunResume(t *testing.T, status string) (*orchestratortest.Tracker, erro
 	pipeline, _ := newPipeline(t, repository, tracker, &orchestratortest.Backend{}, []string{"exit 0"})
 	pipeline.Worktrees = readinessFailureWorktrees{WorktreeManager: pipeline.Worktrees, cause: errors.New("past the item's status")}
 	state := runstate.State{RunID: pipelineRunID, WorkItemID: item.ID, Branch: "yoyodyne/yoyodyne-task/run"}
-	_, err := pipeline.resumeRun(context.Background(), state, item, false, "", false)
+	_, err := pipeline.resumeRun(context.Background(), state, item, false, "", false, nil)
 	return tracker, err
 }
 

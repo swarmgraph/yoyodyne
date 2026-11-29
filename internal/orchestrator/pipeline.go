@@ -2104,10 +2104,10 @@ func (p Pipeline) Continue(ctx context.Context, workItemID, runID string) (Outco
 }
 
 // recordDependencyContinued tells the item a run paused on work it waited on is
-// going again. It is written where the pause is actually lifted rather than by
-// whoever asked for the continuation, so a continuation refused before it got
-// that far writes nothing and one retried writes one note per run that really
-// went on. A note that cannot be written costs the run nothing: the lifted pause
+// going again. It is written once the run is under way (resumeRun) rather than
+// by whoever asked for the continuation or where the slot is taken back, so a
+// continuation refused before it got that far writes nothing and one retried
+// writes one note per run that really went on. A note that cannot be written costs the run nothing: the lifted pause
 // is already durable. state is the run as it stood paused, naming what it waited
 // on.
 func (p Pipeline) recordDependencyContinued(ctx context.Context, state runstate.State) {
@@ -2149,13 +2149,9 @@ func (p Pipeline) reclaimSlot(ctx context.Context, state runstate.State) (runsta
 	if err != nil {
 		return state, fmt.Errorf("reserve developer run: %w", err)
 	}
-	// This is where the pause is lifted, so this is where the item is told the
-	// run is going again — for the reason resumeRun gives for a caller that
-	// lifts it there: a continuation turned away for want of a slot writes
-	// nothing, and one that went on writes one note.
-	if state.DependencyPause != nil {
-		p.recordDependencyContinued(ctx, state)
-	}
+	// The item is not told the run is going again here: resumeRun can still
+	// refuse it, and the take-up then puts the pause back (takeup.go). The
+	// caller writes that note once the run is under way.
 	return p.recordTakenUpSlot(ctx, reclaimed), nil
 }
 
@@ -2254,7 +2250,11 @@ func (p Pipeline) recordTakenUpSlot(ctx context.Context, state runstate.State) r
 // durable state, so the resumed run continues the same change at the attempt it
 // had reached instead of starting a second one against a fresh budget. Its
 // caller holds the run's lease for the whole of it.
-func (p Pipeline) resumeRun(ctx context.Context, state runstate.State, item beads.WorkItem, publishing bool, skipped string, waitedForEpic bool) (Outcome, error) {
+//
+// lifted is the dependency pause the caller lifted as it took the run's slot
+// back (reclaimSlot), or nil; it is what the note saying the run is going
+// again names, written only once the run gets that far.
+func (p Pipeline) resumeRun(ctx context.Context, state runstate.State, item beads.WorkItem, publishing bool, skipped string, waitedForEpic bool, lifted *runstate.DependencyPause) (Outcome, error) {
 	if state.Document != nil {
 		return Outcome{}, errors.New("a document run is resumed from its owning conversation")
 	}
@@ -2539,12 +2539,23 @@ func (p Pipeline) resumeRun(ctx context.Context, state runstate.State, item bead
 	// still waits on unfinished work, because what it waits on was read from a
 	// freshly loaded item before the run was adopted. Both entry points have
 	// already lifted it as they took the run's developer slot back, in
-	// reclaimSlot, so this is only ever a caller that did not.
+	// reclaimSlot, and name it here as lifted; a pause still on the record is
+	// only ever a caller that did not.
+	//
+	// Either way this is where the item is told the run is going again, because
+	// this is the first point at which it is: every refusal above leaves the run
+	// waiting as it was, and a note written before them would have the item's
+	// history show the run restarting at every pull that turned it away.
 	if state.DependencyPause != nil {
 		if err := run.clearDependencyPause(); err != nil {
 			return run.fail(err, runstate.StatusFailed)
 		}
-		p.recordDependencyContinued(ctx, state)
+		lifted = state.DependencyPause
+	}
+	if lifted != nil {
+		continued := state
+		continued.DependencyPause = lifted
+		p.recordDependencyContinued(ctx, continued)
 	}
 	// A recorded tracker park is lifted on the same evidence: the read that went
 	// unanswered is the one the dispatch above has just made for itself, and

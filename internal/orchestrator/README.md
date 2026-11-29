@@ -75,7 +75,9 @@ field holds X" questions are answered in `internal/runstate/state.go`.
    `resumeRun` takes before the run is under way are bounded by
    `Pipeline.TakeUpLimit`, ten minutes by default, past which the take-up is
    ended as `TakeUpTimeoutError` with the run's work kept), `resumeRun` (picks the step
-   to resume at from the record), `resumedDeveloperPrompt`, and the predicates
+   to resume at from the record, and only once the run is under way writes the
+   note telling its item a run paused on its dependencies is going again,
+   `recordDependencyContinued`), `resumedDeveloperPrompt`, and the predicates
    that read a record: `handedBackRepair`, `owesVerification`,
    `resumesAnExistingChange`, `continuableStall`, `stallResumesPastTheAttempt`,
    `owedARepair`, `refuseSubstitutedHandback`.
