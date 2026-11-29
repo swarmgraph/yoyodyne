@@ -24,7 +24,10 @@ import (
 // candidate of all three recorded for the first entry: checked and passed, and
 // not yet reviewed. The first entry's own candidate is set aside because the
 // target is to be read as having moved.
-func threeEntryCandidate(t *testing.T) (*promotionFixture, []runstate.MergeQueueEntry, runstate.MergeQueueGeneration) {
+//
+// A selection given is recorded as the choice that built the candidate of
+// three, such as a document candidate's.
+func threeEntryCandidate(t *testing.T, selection ...*runstate.MergeQueueSelection) (*promotionFixture, []runstate.MergeQueueEntry, runstate.MergeQueueGeneration) {
 	t.Helper()
 	f := newPromotionFixture(t, landLocally)
 	f.worker.Pipeline.Config.Execution.RepairAttemptsBeforeReplan = 2
@@ -65,6 +68,9 @@ func threeEntryCandidate(t *testing.T) (*promotionFixture, []runstate.MergeQueue
 		generation.Paths = &paths
 	}
 	generation.BaseCheck = nil
+	if len(selection) > 0 {
+		generation.Selection = selection[0]
+	}
 	if err := f.queue.RecordGeneration(worker, queueKey, generation); err != nil {
 		t.Fatalf("record the candidate of three entries: %v", err)
 	}

@@ -88,8 +88,15 @@ type MergeQueueChoice struct {
 	// Both are empty where no other entry was considered. The worker still
 	// builds the candidate from the chosen entry alone, so the entries in
 	// SharedWith wait for candidates of their own.
+	//
+	// Where the chosen entry is a document, SharedWith are instead the further
+	// document entries its candidate carries, which the worker builds, checks,
+	// reviews and lands with it (mergequeuedocumentbatch.go), and TriedAlone is
+	// the mark of a failed document candidate that has the chosen entry tried
+	// alone, where one does.
 	SharedWith []runstate.MergeQueueEntry
 	NotShared  []runstate.MergeQueueNotSharedWith
+	TriedAlone *runstate.MergeQueueTryAlone
 	// Held are the waiting entries not chosen because a change handed back for
 	// a conflict holds files they change, and FilesUnread the waiting entries
 	// whose files could not be read, which are never held.
@@ -195,7 +202,11 @@ func (c MergeQueueChoice) Why() string {
 		}
 		why += fmt.Sprintf("; it went ahead of %d %s admitted earlier (%s)", n, noun, strings.Join(c.Passed, ", "))
 	}
-	why += c.sharing()
+	if c.Document {
+		why += c.documentSharing()
+	} else {
+		why += c.sharing()
+	}
 	if c.TrackerUnread != "" {
 		why += "; " + c.TrackerUnread
 	}
@@ -255,6 +266,10 @@ type rankedEntry struct {
 	base      string
 	paths     []string
 	pathsRead bool
+	// alone is the mark that the entry was in a document candidate of several
+	// that failed, and is to be tried as a candidate of its own, where that is
+	// still to be done (mergequeuedocumentbatch.go); nil otherwise.
+	alone *runstate.MergeQueueTryAlone
 }
 
 // queueOrder is what the order is chosen with. The worker that verifies the
@@ -423,6 +438,8 @@ func (o queueOrder) pickOn(ctx context.Context, key runstate.MergeQueueKey, wait
 				}
 				if !r.document {
 					r.returnedAt = turns.of(entry, run)
+				} else {
+					r.alone = o.tryAlone(entry)
 				}
 			}
 		}
@@ -520,7 +537,12 @@ func (o queueOrder) pickOn(ctx context.Context, key runstate.MergeQueueKey, wait
 	choice.Document, choice.DocumentPassedOver, choice.HandedBackAt = chosen.document, passedOver, handedBackAt(chosen, rule)
 	// No entry a hold keeps back shares the chosen entry's candidate.
 	o.heldFor = holds.heldFor(o.heldFor)
-	choice.SharedWith, choice.NotShared = o.share(ctx, chosen, rule, ranked, order, blocked)
+	if chosen.document {
+		choice.SharedWith, choice.NotShared = o.documentBatch(ctx, chosen, rule, ranked, blocked)
+		choice.TriedAlone = chosen.alone
+	} else {
+		choice.SharedWith, choice.NotShared = o.share(ctx, chosen, rule, ranked, order, blocked)
+	}
 	return choice, true
 }
 
@@ -750,6 +772,12 @@ func queuePassedOver(waiting []runstate.MergeQueueEntry, chosen runstate.MergeQu
 // already in progress, nor into a higher rule, because each rule's members are
 // chosen before placement is looked at.
 //
+// Under rule 3 the documents go in the order documentsInOrder gives: an entry
+// still to be tried alone after a failed document candidate first, then those
+// whose items were placed first, then the rest in admission order. The first
+// of them heads the document candidate, which further documents may share
+// (mergequeuedocumentbatch.go).
+//
 // lastDocument says the last candidate the queue landed was a document
 // candidate. Then, where any code entry waits under rule 4 or rule 5, the
 // document rule is passed over for this one choice, so a document candidate
@@ -789,15 +817,12 @@ func rank(candidates []rankedEntry, lastDocument bool) (rankedEntry, string, boo
 	// under rule 4 or rule 5.
 	codeWaits := slices.ContainsFunc(candidates, func(r rankedEntry) bool { return !r.document })
 	passedOver := false
-	for _, r := range candidates {
-		if !r.document {
-			continue
-		}
+	if documents := documentsInOrder(candidates); len(documents) > 0 {
 		if lastDocument && codeWaits {
 			passedOver = true
-			break
+		} else {
+			return documents[0], MergeQueueRuleDocument, documentPlacementDecided(documents), false
 		}
-		return r, MergeQueueRuleDocument, false, false
 	}
 	var code []rankedEntry
 	for _, r := range candidates {
