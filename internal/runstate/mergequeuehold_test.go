@@ -139,6 +139,7 @@ func heldThenFreed(t *testing.T, store *MergeQueueStore, group int) (*Lease, Mer
 	if err := hold.Close(); err != nil {
 		t.Fatal(err)
 	}
+	waitForTheHoldToBeFree(t, store.StageHoldPath(mainQueue, generation, MergeQueueStageChecks))
 	host, err := os.Hostname()
 	if err != nil {
 		t.Fatal(err)
@@ -150,6 +151,50 @@ func heldThenFreed(t *testing.T, store *MergeQueueStore, group int) (*Lease, Mer
 	return lease, generation
 }
 
+// waitForTheHoldToBeFree waits until nothing holds a stage's hold. A process
+// another test in this package starts while the hold is taken carries a copy
+// of it until it replaces itself with the program it was starting, and that
+// copy keeps the hold taken a moment after the stage let go of it. A test that
+// replaces how the group is looked at, and asserts what StageRunning says, has
+// to start from a free hold, or StageRunning answers from the copy instead.
+func waitForTheHoldToBeFree(t *testing.T, path string) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		file, err := os.Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		taken, err := tryLockStateFile(file)
+		_ = releaseStateFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if taken {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the hold %s was still taken 10s after the stage let go of it", path)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// exitedProcessGroup is the process id of a process this test started in a
+// process group of its own and waited for, so neither the process nor the
+// group is running. A test that records a stage or a launch whose processes
+// have gone uses it rather than a fixed number, which some other process on
+// the machine may have.
+func exitedProcessGroup(t *testing.T) int {
+	t.Helper()
+	command := exec.Command("/bin/sh", "-c", "exit 0")
+	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if err := command.Run(); err != nil {
+		t.Fatal(err)
+	}
+	return command.Process.Pid
+}
+
 // The last process of a stage lets go of the hold as it exits, a moment before
 // it leaves its process group. A restart that looks at the group in that
 // moment sees a member, and looks again before believing it: the group gone at
@@ -158,7 +203,7 @@ func TestAStageGroupGoneBetweenTheTwoLooksIsNotRunning(t *testing.T) {
 	t.Parallel()
 
 	store := newMergeQueueStore(t, t.TempDir())
-	_, generation := heldThenFreed(t, store, 999999)
+	_, generation := heldThenFreed(t, store, exitedProcessGroup(t))
 	looks := 0
 	store.signalGroup = func(int) error {
 		looks++
@@ -171,12 +216,8 @@ func TestAStageGroupGoneBetweenTheTwoLooksIsNotRunning(t *testing.T) {
 	if err != nil || running {
 		t.Fatalf("StageRunning() with the group gone at the second look = %t, %q, %v; want it stopped", running, reason, err)
 	}
-	// At least two looks, not exactly two: a process another test in this
-	// package starts can hold a forked copy of the hold for a moment, and
-	// StageRunning then looks at the group once more while it waits that copy
-	// out (settleForkedCopies). The answer is the same either way.
-	if looks < 2 {
-		t.Fatalf("the group was looked at %d times, want at least 2", looks)
+	if looks != 2 {
+		t.Fatalf("the group was looked at %d times, want 2", looks)
 	}
 }
 
@@ -186,18 +227,15 @@ func TestAStageGroupThatCannotBeFoundIsGone(t *testing.T) {
 	t.Parallel()
 
 	store := newMergeQueueStore(t, t.TempDir())
-	_, generation := heldThenFreed(t, store, 999999)
+	_, generation := heldThenFreed(t, store, exitedProcessGroup(t))
 	looks := 0
 	store.signalGroup = func(int) error { looks++; return syscall.ESRCH }
 	running, reason, err := store.StageRunning(mainQueue, generation, MergeQueueStageChecks)
 	if err != nil || running {
 		t.Fatalf("StageRunning() with no group = %t, %q, %v; want it stopped", running, reason, err)
 	}
-	// One look, or two where a forked copy of the hold sent StageRunning
-	// through its wait for that copy first (see the test above); a group found
-	// gone is never looked at again within one of them.
-	if looks < 1 || looks > 2 {
-		t.Fatalf("the group was looked at %d times, want 1, or 2 with a forked copy waited out", looks)
+	if looks != 1 {
+		t.Fatalf("the group was looked at %d times, want 1", looks)
 	}
 }
 
@@ -207,7 +245,7 @@ func TestAStageGroupWithMembersAtBothLooksIsRunning(t *testing.T) {
 	t.Parallel()
 
 	store := newMergeQueueStore(t, t.TempDir())
-	_, generation := heldThenFreed(t, store, 999999)
+	_, generation := heldThenFreed(t, store, exitedProcessGroup(t))
 	looks := 0
 	store.signalGroup = func(int) error { looks++; return nil }
 	running, reason, err := store.StageRunning(mainQueue, generation, MergeQueueStageChecks)
