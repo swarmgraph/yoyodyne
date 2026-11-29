@@ -280,7 +280,7 @@ on. It is offered no tool that reads a web page or searches the web, and none
 that schedules, sends, or starts work outside its own turn. Without that list
 the CLI offered every tool it has and then refused each one no rule allowed,
 because nobody is there to approve it; a developer that handed a page to the
-CLI's built-in web-reading agent found every read refused. What a page holds
+agent the CLI has built in for reading web pages found every read refused. What a page holds
 reaches a developer the same way any other host does: through its shell and
 the filtering proxy above, which this changes nothing about.
 
