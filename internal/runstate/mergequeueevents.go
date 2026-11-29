@@ -14,6 +14,13 @@ import (
 // write to (MergeQueueGeneration.EventStream).
 var mergeQueueStreamPattern = regexp.MustCompile(`^mqe-[a-f0-9]{32}-generation-[0-9]+$`)
 
+// mergeQueueEventsDirectory holds every generation's event log, beside the
+// product's queues.
+const mergeQueueEventsDirectory = "events"
+
+// mergeQueueEventLogName is the file a generation's event stream is kept in.
+func mergeQueueEventLogName(stream string) string { return stream + ".jsonl" }
+
 // AppendEvent appends one event to a generation's own event stream: what its
 // checks, its base check, and its review emitted. The stream is the
 // generation's rather than the run's, because the run that made the change
@@ -37,7 +44,7 @@ func (s *MergeQueueStore) AppendEvent(event execution.Event) error {
 	if err != nil {
 		return fmt.Errorf("resolve the merge queue state root: %w", err)
 	}
-	file, err := root.OpenAppend(path.Join(filepath.ToSlash(s.directory()), "events", event.RunID+".jsonl"), 0o600, 0o700)
+	file, err := root.OpenAppend(path.Join(filepath.ToSlash(s.directory()), mergeQueueEventsDirectory, mergeQueueEventLogName(event.RunID)), 0o600, 0o700)
 	if err != nil {
 		return fmt.Errorf("open the event stream %s: %w", event.RunID, err)
 	}

@@ -719,6 +719,9 @@ func (s *Store) price(workItemID string, states []State) ItemPrice {
 	price := ItemPrice{WorkItemID: workItemID}
 	for _, state := range states {
 		run := s.priceRun(state)
+		// The merge queue's review of the run's change is in the generation's
+		// own log, not the run's (queuereviewprice.go).
+		s.chargeQueueReviews(&run, state)
 		price.Runs = append(price.Runs, run)
 		// The split is merged before the run is judged priceable, which is what
 		// keeps an unpriceable run's waits in the item's total: it spent no money

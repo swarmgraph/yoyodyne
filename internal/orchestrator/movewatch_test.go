@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -15,18 +16,29 @@ import (
 // seenDeployment is a build installed over the session that says when the
 // session first found it installed, which only the session's own timer can
 // do while the pull is held inside a slow tracker write.
+//
+// The timer reads the clock before it asks whether a build is installed, so
+// the first look after the install may carry a moment read before it, when a
+// loaded machine paused the timer between the two. That look is answered "not
+// yet": the next one reads the clock after the install and before the test
+// moves it on, so the moment the timer keeps is the install's own.
 type seenDeployment struct {
 	deployedOver
-	once sync.Once
-	seen chan struct{}
+	looks atomic.Int32
+	once  sync.Once
+	seen  chan struct{}
 }
 
 func (d *seenDeployment) Replaced() (bool, error) {
 	replaced, err := d.deployedOver.Replaced()
-	if replaced {
-		d.once.Do(func() { close(d.seen) })
+	if err != nil || !replaced {
+		return replaced, err
 	}
-	return replaced, err
+	if d.looks.Add(1) == 1 {
+		return false, nil
+	}
+	d.once.Do(func() { close(d.seen) })
+	return true, nil
 }
 
 // A move onto a newly installed build that falls due while a pull is held up

@@ -326,7 +326,8 @@ func (s *Store) CheaperFirstTrialFigures(target int) (CheaperFirstTrialFigures, 
 }
 
 // PriceRun is what one recorded run has cost, read through the tolerant door
-// and priced from its own event log exactly as `yoyo cost` prices it. A run
+// and priced from its own event log and its part of every merge queue review
+// of its change, exactly as `yoyo cost` prices it. A run
 // whose record cannot be read is an error; one whose log cannot price it is a
 // price that says it is unknown.
 func (s *Store) PriceRun(runID string) (RunPrice, error) {
@@ -334,7 +335,9 @@ func (s *Store) PriceRun(runID string) (RunPrice, error) {
 	if err != nil {
 		return RunPrice{}, err
 	}
-	return s.priceRun(state), nil
+	run := s.priceRun(state)
+	s.chargeQueueReviews(&run, state)
+	return run, nil
 }
 
 // RunSpentSoFar is what a run has cost up to now, priced from the run's own
