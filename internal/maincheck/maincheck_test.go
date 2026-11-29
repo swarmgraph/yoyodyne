@@ -502,6 +502,12 @@ func TestATestThatFailsAndThenPassesWhenRunOnceMoreIsReportedAsFailingUnderLoad(
 		t.Fatalf("checks were asked %d times; want the earlier pass, the run and one second run", len(f.checks.requests))
 	}
 	first, again := f.checks.requests[1], f.checks.requests[2]
+	// Both runs take the machine's spare time rather than the tracker's: at
+	// their own priority every tracker call ran about seven times as long
+	// while they ran.
+	if !first.Yield || !again.Yield {
+		t.Fatalf("run yields %v, second run yields %v; want both started at a lower priority", first.Yield, again.Yield)
+	}
 	if len(again.Commands) != 1 || again.Commands[0] != "make race" || again.Directory != first.Directory || again.Permit.Commit != brokenCommit {
 		t.Fatalf("second run = %+v; want make race alone in %s on %s", again, first.Directory, brokenCommit)
 	}
