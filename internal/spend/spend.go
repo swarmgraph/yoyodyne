@@ -114,6 +114,11 @@ type Attribution struct {
 	SideStreamID   string
 	ExchangeID     string
 	BranchReviewID string
+	// Shares, on a call made for a merge queue candidate of several entries,
+	// lists every entry's run with its share of the call, the run above among
+	// them (runstate.EqualSpendShares). It is empty on every other call, which
+	// is charged whole to its run.
+	Shares []runstate.SpendShare
 	// Conflict and ConflictHandback say whether a run's invocation is made for a
 	// hand-back for a merge conflict, and which, read from the run's record
 	// (runstate.State.SpendsForConflict).
@@ -288,6 +293,7 @@ func (m Metered) line(request backend.RunRequest, result backend.RunResult, err 
 		SideStreamID:       m.Attribution.SideStreamID,
 		ExchangeID:         m.Attribution.ExchangeID,
 		BranchReviewID:     m.Attribution.BranchReviewID,
+		Shares:             append([]runstate.SpendShare(nil), m.Attribution.Shares...),
 		Conflict:           m.Attribution.Conflict,
 		ConflictHandback:   m.Attribution.ConflictHandback,
 		Backend:            m.Attribution.Backend,

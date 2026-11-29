@@ -1094,10 +1094,16 @@ func completedItems(lines []runstate.Spend, runs []runstate.State, passes []*man
 			managementPasses[item]++
 		}
 	}
+	// A call made for a merge queue candidate of several entries is listed
+	// under every item it counts to, and counts each its share of it
+	// (runstate.Spend.ItemShareFor).
 	itemLines := map[string][]runstate.Spend{}
 	for _, line := range lines {
-		if !ManagementRole(line.Role) && line.WorkItemID != "" {
-			itemLines[line.WorkItemID] = append(itemLines[line.WorkItemID], line)
+		if ManagementRole(line.Role) {
+			continue
+		}
+		for _, charge := range line.ChargedItems() {
+			itemLines[charge.ID] = append(itemLines[charge.ID], line)
 		}
 	}
 	var completed []CompletedItemCost
@@ -1134,13 +1140,14 @@ func completedItems(lines []runstate.Spend, runs []runstate.State, passes []*man
 				item.Unpriced++
 				continue
 			}
+			amount := line.ItemShareFor(itemID) * line.AmountUSD
 			switch {
 			case line.Phase == runstate.SpendPhaseReview:
-				item.ReviewUSD += line.AmountUSD
+				item.ReviewUSD += amount
 			case line.Phase == runstate.SpendPhaseDevelopment && line.RunID == first:
-				item.DevelopmentUSD += line.AmountUSD
+				item.DevelopmentUSD += amount
 			default:
-				item.RetriesUSD += line.AmountUSD
+				item.RetriesUSD += amount
 			}
 		}
 		item.TotalUSD = item.DevelopmentUSD + item.ReviewUSD + item.RetriesUSD + item.ManagementUSD

@@ -176,8 +176,13 @@ type CostKinds struct {
 
 // Add counts one recorded call. A later estimate that names no call this log
 // holds is not a call and is not counted.
-func (k *CostKinds) Add(line Spend) {
-	if line.Revision() {
+func (k *CostKinds) Add(line Spend) { k.AddPart(line, 1) }
+
+// AddPart adds the part of one line that counts to a run or a work item, as
+// ShareFor and ItemShareFor give it: the call is counted once, and its money at
+// that part. A part of nothing adds nothing.
+func (k *CostKinds) AddPart(line Spend, part float64) {
+	if line.Revision() || part <= 0 {
 		return
 	}
 	figure := line.Figure()
@@ -185,14 +190,14 @@ func (k *CostKinds) Add(line Spend) {
 	switch figure.Kind {
 	case pricing.KindReported:
 		k.ReportedCalls++
-		k.ReportedUSD += figure.USD
+		k.ReportedUSD += part * figure.USD
 	case pricing.KindEstimated:
 		k.EstimateCalls++
-		k.EstimatedUSD += figure.USD
+		k.EstimatedUSD += part * figure.USD
 		k.version(figure.Schedule)
 	case pricing.KindComparison:
 		k.ComparisonCalls++
-		k.ComparisonUSD += figure.USD
+		k.ComparisonUSD += part * figure.USD
 		k.version(figure.Schedule)
 	default:
 		k.UnknownCalls++
@@ -207,7 +212,7 @@ func (k *CostKinds) Add(line Spend) {
 	}
 	if figure.Credits != nil {
 		k.CreditsCalls++
-		k.Credits += *figure.Credits
+		k.Credits += part * *figure.Credits
 	}
 }
 
@@ -421,7 +426,8 @@ func (s Spend) StreamKind() StreamKind {
 
 // Covers reports a recorded call the query selects: by kind, by the one thing
 // it names -- the run, the work item, the conversation, the side thread, the
-// exchange, or the branch review -- and by the local days it covers.
+// exchange, or the branch review, or a run or work item one of its shares
+// names -- and by the local days it covers.
 func (q SpendQuery) Covers(line Spend) bool {
 	if !q.covers(line.StreamKind()) {
 		return false
@@ -434,7 +440,7 @@ func (q SpendQuery) Covers(line Spend) bool {
 				break
 			}
 		}
-		if !named {
+		if !named && !line.namesInShares(match) {
 			return false
 		}
 	}

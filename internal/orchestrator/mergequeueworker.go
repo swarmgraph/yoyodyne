@@ -663,6 +663,8 @@ func (w MergeQueueWorker) build(ctx context.Context, lease *runstate.Lease, key 
 	if len(candidate.Heads) == 1 {
 		generation.Entries = []runstate.MergeQueueCandidateEntry{runstate.NewMergeQueueCandidateEntry(entry, candidate.Heads[0])}
 	}
+	// The candidate's calls are recorded under its first entry's run.
+	generation.CallsRecordedUnder = entry.RunID
 	// The generation is on the record before anything judges it, so whatever
 	// is recorded against it later names a candidate a reader can find. A save
 	// that may not have landed is reported rather than worked past: the next
@@ -1430,6 +1432,13 @@ func (w MergeQueueWorker) ask(ctx context.Context, lease *runstate.Lease, key ru
 		return generation, false, fmt.Errorf("record that generation %d's review began: %w", generation.Number, err)
 	}
 	launched := launches{worker: w, lease: lease, key: key, generation: &generation, hold: hold, stage: runstate.MergeQueueStageReview}
+	// The review is one line of the cost log, recorded under the first entry's
+	// run; a candidate of several entries lists every entry's run on it with a
+	// share of one over their number (spendshares.go in runstate).
+	shares, err := generation.CallShares()
+	if err != nil {
+		return generation, false, fmt.Errorf("share what generation %d's review costs among its entries: %w", generation.Number, err)
+	}
 	developerSummary, summaryContext := candidateDeveloperSummary(run)
 	account := p.accountFor(run.AccountAlias)
 	// The model is chosen by kind of change, documents or code
@@ -1493,6 +1502,7 @@ func (w MergeQueueWorker) ask(ctx context.Context, lease *runstate.Lease, key ru
 				Backend:        reviewBackend,
 				RunID:          entry.RunID,
 				WorkItemID:     entry.WorkItemID,
+				Shares:         shares,
 				Billing:        p.Config.AccountBilling(billingAlias),
 
 				Conflict:         conflict,

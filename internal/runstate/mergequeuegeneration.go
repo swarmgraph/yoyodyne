@@ -191,6 +191,13 @@ type MergeQueueGeneration struct {
 	// generation recorded before it was kept, which is read as a list of one
 	// (CandidateEntries, mergequeuecandidateentries.go).
 	Entries []MergeQueueCandidateEntry `json:"entries,omitempty"`
+	// CallsRecordedUnder is the run whose lines of the cost log hold the
+	// provider calls made for this candidate, such as its review: the first
+	// entry's. A call made for a candidate of several entries lists every
+	// entry's run with its share on that one line (spendshares.go). It is fixed
+	// when the generation is recorded, and absent on one recorded before it was
+	// kept, whose calls were recorded under its entry's run.
+	CallsRecordedUnder string `json:"calls_recorded_under,omitempty"`
 	// Candidate is the commit the checks and the review judge, and Content is
 	// its tree: what a promotion would put on the target.
 	Candidate string `json:"candidate"`
@@ -1178,6 +1185,9 @@ func revisable(recorded, revised MergeQueueGeneration) error {
 	}
 	if !slices.Equal(recorded.Entries, revised.Entries) {
 		return conflict("the entries its candidate carries are fixed when it is recorded")
+	}
+	if recorded.CallsRecordedUnder != revised.CallsRecordedUnder {
+		return conflict("the run its calls are recorded under is fixed when it is recorded")
 	}
 	if (recorded.Selection == nil) != (revised.Selection == nil) || (recorded.Selection != nil && !recorded.Selection.Same(*revised.Selection)) {
 		return conflict("the rule that chose its entry is fixed when it is recorded")
