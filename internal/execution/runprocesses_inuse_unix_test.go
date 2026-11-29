@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -43,15 +44,30 @@ func startHelper(t *testing.T, environment []string, files ...*os.File) (*exec.C
 	return helper, reaped
 }
 
+// cannotSee ends a test that could not see the connections it needs. On macOS
+// it skips: lsof inside a sandbox lists only the processes the sandboxed
+// command started, so a developer run's checks cannot see them, and
+// `make test-macos` runs these tests outside one. On Linux nothing stands in
+// the way of reading them, and these tests are the only proof the Linux
+// readers work, so it fails, saying what it could not see.
+func cannotSee(t *testing.T, format string, args ...any) {
+	t.Helper()
+	if runtime.GOOS == "linux" {
+		t.Fatalf(format, args...)
+	}
+	t.Skipf(format, args...)
+}
+
 // waitConnected waits until the machine's connections show peer at the other
-// end of one of pid's, and skips the test where this machine never shows it.
+// end of one of pid's, and ends the test through cannotSee where this machine
+// never shows it.
 func waitConnected(t *testing.T, pid, peer int) {
 	t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
 	for {
 		connections, err := (systemProcessTable{}).connections()
 		if err != nil {
-			t.Skipf("this machine's local connections cannot be read here (%v), so the test cannot be shown", err)
+			cannotSee(t, "this machine's local connections cannot be read here (%v), so the test cannot be shown", err)
 		}
 		for _, connection := range connections[pid] {
 			for _, found := range connection.Peers {
@@ -61,10 +77,28 @@ func waitConnected(t *testing.T, pid, peer int) {
 			}
 		}
 		if time.Now().After(deadline) {
-			t.Skipf("this machine never showed process %d connected to process %d (got %+v), so the test cannot be shown", peer, pid, connections[pid])
+			cannotSee(t, "this machine never showed process %d connected to process %d (got %+v), so the test cannot be shown", peer, pid, connections[pid])
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
+}
+
+// socketPair is two connected socket files, neither of which a helper inherits
+// unless it is handed it: a helper holding both ends would be connected only to
+// itself, and the tests would show nothing.
+func socketPair(t *testing.T) (*os.File, *os.File) {
+	t.Helper()
+	syscall.ForkLock.RLock()
+	pair, err := syscall.Socketpair(syscall.AF_UNIX, syscall.SOCK_STREAM, 0)
+	if err == nil {
+		syscall.CloseOnExec(pair[0])
+		syscall.CloseOnExec(pair[1])
+	}
+	syscall.ForkLock.RUnlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return os.NewFile(uintptr(pair[0]), "ours"), os.NewFile(uintptr(pair[1]), "theirs")
 }
 
 func stopAndReap(t *testing.T, helper *exec.Cmd, reaped chan struct{}) {
@@ -131,11 +165,7 @@ func waitListening(t *testing.T, record string) string {
 // ends.
 func TestRunProcessesLeavesRunningOneJoinedByASocket(t *testing.T) {
 	const runID = "run-in-use-test-socket"
-	pair, err := syscall.Socketpair(syscall.AF_UNIX, syscall.SOCK_STREAM, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ours, theirs := os.NewFile(uintptr(pair[0]), "ours"), os.NewFile(uintptr(pair[1]), "theirs")
+	ours, theirs := socketPair(t)
 	marked, markedReaped := startHelper(t, WithRunIdentity(unmarkedEnvironment(runProcessHelperVariable+"=hold"), runID), ours)
 	person, personReaped := startHelper(t, unmarkedEnvironment(runProcessHelperVariable+"=hold"), theirs)
 	_ = ours.Close()
@@ -156,5 +186,28 @@ func TestRunProcessesLeavesRunningOneJoinedByASocket(t *testing.T) {
 	case <-markedReaped:
 	case <-time.After(10 * time.Second):
 		t.Fatalf("process %d is still running after nothing was connected to it", marked.Process.Pid)
+	}
+}
+
+// A process of the run whose only connection is a socket file whose other end
+// has been closed is stopped: the closed end is not something alive connected
+// to it, though its own end stays open.
+func TestRunProcessesStopsOneWhoseSocketsOtherEndHasClosed(t *testing.T) {
+	const runID = "run-in-use-test-closed-socket"
+	ours, theirs := socketPair(t)
+	defer theirs.Close()
+	marked, markedReaped := startHelper(t, WithRunIdentity(unmarkedEnvironment(runProcessHelperVariable+"=hold"), runID), ours)
+	_ = ours.Close()
+	waitConnected(t, marked.Process.Pid, os.Getpid())
+	_ = theirs.Close()
+
+	stopper := RunProcesses{TermWait: 5 * time.Second, KillWait: 5 * time.Second}
+	if left := stopper.Stop(context.Background(), RunProcessesRequest{RunID: runID}); len(left) != 0 {
+		t.Fatalf("Stop() after the other end closed left %+v", left)
+	}
+	select {
+	case <-markedReaped:
+	case <-time.After(10 * time.Second):
+		t.Fatalf("process %d is still running though its socket's other end closed", marked.Process.Pid)
 	}
 }

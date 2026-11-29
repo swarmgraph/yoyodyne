@@ -11,7 +11,9 @@ import (
 
 // systemProcessTable reads Linux's processes from /proc: each process's stat
 // file for its parent, state and start time, its environ file for the
-// environment it started with, and its cwd link for where it works.
+// environment it started with, its cwd link for where it works, and its fd
+// directory and net tables for what it listens on (linuxListening). Nothing
+// here runs lsof.
 type systemProcessTable struct{}
 
 func (systemProcessTable) list() ([]processEntry, error) {
@@ -115,7 +117,7 @@ func (systemProcessTable) holding(paths []string) map[int]bool {
 }
 
 func (systemProcessTable) listening(pid int) []string {
-	return lsofListening(pid)
+	return linuxListening(pid)
 }
 
 func sendSignal(pid int, signal syscall.Signal) error {
