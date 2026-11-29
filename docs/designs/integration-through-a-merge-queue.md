@@ -71,6 +71,10 @@ revisions:
       by: architect
       at: 2026-11-28T22:22:14.19095Z
       reason: 'yoyodyne-ifd.429.320 and yoyodyne-ifd.429.267.1: resends the order section after run ce47403a was returned. The age rule is now gone from the trial section, from pieces 1 and 9, and from the reviewer list, conflict and hold rules; a new piece 11 removes it in code. Adds how a candidate of several entries is stored: an ordered list beside the kept single field, old records read as a list of one, landing on every run, equal cost shares. Drops the rejection of landing code together and points to that design. Read whole at main 9f30f5c2a0ba.'
+    - action: amended
+      by: architect
+      at: 2026-11-29T00:21:07.335016Z
+      reason: 'yoyodyne-ifd.429.327 and report 67652711: the original approval now covers a candidate whose files are identical to the approved head''s, as ruled on November 28 and as the invariant revision waiting in the queue says. Adds a subsection with the conditions, the alternatives rejected and the checks a reviewer makes. The promotion step and the draft pull request rules now allow for a reused approval; the rest of the section is copied unchanged from main 16d3be149e0a, read whole.'
 approvals:
     - revision: 0
       by: operator
@@ -151,6 +155,11 @@ approvals:
       by: harness
       at: 2026-11-28T22:22:14.19095Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4388, for document-4388.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 16
+      by: harness
+      at: 2026-11-29T00:21:07.335016Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4395, for document-4395.1 under the automatic approval policy
 ---
 # Purpose
 
@@ -312,24 +321,50 @@ An earlier revision of this design rejected landing code entries together until 
 
 # Harness-run queue
 
-Process entries in the order the previous section gives. Construct a candidate in a harness-managed checkout from the current authoritative target and the admitted head. Keep the source branch and original approval evidence intact. Record a generation containing the exact target base, contributing heads in order, candidate commit, content fingerprint and check configuration.
+Process entries in the order the previous section gives. Construct a candidate in a checkout the harness manages from the current authoritative target and the admitted head. Keep the source branch and original approval evidence intact. Record a generation containing the exact target base, contributing heads in order, candidate commit, content fingerprint and check configuration.
 
-Run deterministic checks and obtain an independent reviewer verdict on that exact candidate. Which checks run follows what the candidate changes:
+Run deterministic checks and obtain an independent reviewer verdict on that exact candidate, except where the next subsection but one lets the approval of a head with identical files stand as that verdict. Which checks run follows what the candidate changes:
 
 - a confirmed document's entry, whose candidate changes nothing against its recorded base outside `docs/product`, `docs/designs` or `docs/decisions` and their directory indexes, runs the project's declared `document_checks`, as rule 3 of [the document landing route](document-landing-route.md) says, and so never the race check; a project that declares no `document_checks` runs its configured checks whole;
 - every other entry, including a run that brings in [pinned outside files](pinned-outside-files.md), runs the configured checks whole, unless GitHub's required checks stand in for them as the section on them below says.
 
 Where [the merge queue pace design](merge-queue-pace.md) declares which checks a candidate runs, that declared list is what the configured checks mean here. An entry recorded as a document whose candidate changes any other path is checked like every other entry. The evidence is bound to the exact candidate and to the digest of the check set that ran, so a pass of the document checks never counts for a candidate that changes code.
 
-The checks and the review run side by side on the candidate, not one after the other. A failing check stops the review. What each costs is charged to the entry's own run and work item, never to the queue; for a candidate of several entries, to their runs in equal shares, as the next subsection says.
+The checks and the review run side by side on the candidate, not one after the other. A failing check stops the review. What each costs is charged to the entry's own run and work item, never to the queue; for a candidate of several entries, to their runs in equal shares, as the subsection on such a candidate says.
 
 A check that the machine running it ended, rather than one that failed on its own, is run once more on the same candidate. If it is ended a second time, the entry is withdrawn from the queue with a report naming that check, and no repair attempt is spent.
 
 After a restart, checks that passed on a generation are kept for that same generation only where the record holds both the candidate commit and the check set's digest. Where either is missing, every check runs again.
 
-Original head approval authorizes admission; it does not authorize a different combined revision. Missing or incomplete checks and verdicts receive no credit.
+Original head approval authorizes admission. It authorizes a different combined revision only where that revision's files are identical to the files of the head the reviewer approved, as the next subsection says; every other candidate earns its own review. Missing or incomplete checks and verdicts receive no credit.
 
 Alternatives rejected: running the race check on every document candidate, because the landing route ruled it out and it would put document landings back behind code work; letting the entry's recorded kind choose the checks, because what a candidate changes is the fact and the kind is only a label.
+
+## A candidate whose files are identical to the approved head
+
+On November 28, 2026 the architect ruled, for the item letting the queue skip review of a candidate with identical files (yoyodyne-ifd.429.327), that the exact candidate revision which [integration requires evidence bound to the revision](../decisions/invariants/integration-requires-revision-bound-evidence.md) speaks of is the candidate's content: its tree, the files the commit carries, and not the commit itself. A candidate built on a target that the approved head already contains carries exactly the files of that head. Its commit differs only in its parent, its time and its message, and no reviewer judges any of those, so a second review of the same files could find nothing the first did not. The item's account counts about 44 such second reviews a week.
+
+These rules hold:
+
+- a candidate of one entry whose tree is identical to the tree of the head the reviewer approved is not reviewed again, and that approval is recorded as the candidate's review;
+- the evidence names the run whose review is reused, the approved head and its tree, the candidate commit and its tree, and the reviewer session that approved, and says the review was reused because the two trees are identical;
+- the harness compares the two trees from Git when it builds the candidate, and again under the promotion lease immediately before landing; a candidate whose tree differs at either comparison earns its own review;
+- the configured checks, or GitHub's required checks where they stand in for them, still run on the candidate commit; reusing the review changes nothing about them;
+- an entry with a resolved head, the confined resolution of a conflict, is never covered: its approval was of an earlier head whose files differ, so its candidate is reviewed itself, as the subsection on a resolved change says;
+- a candidate of several entries is never covered, because its files differ from those of every head approved;
+- a review that is missing, refused, or recorded without the tree it judged is never reused.
+
+Alternatives rejected: reading the exact candidate revision as the exact commit, because it protects nothing the tree does not and buys a second review of unchanged files; reusing the approval where only the change's own difference matches, because the same difference on another base can behave differently, and the whole tree is what lands; comparing the trees only when the candidate is built, because the candidate could be built again before it lands.
+
+Build work: built by the item for it (yoyodyne-ifd.429.327). The code that reuses the approval was not read for this revision.
+
+A reviewer can check:
+
+- a candidate of one entry whose tree equals the approved head's tree lands with that approval recorded as its review, naming the run, both heads, both trees and the reviewer session;
+- a candidate whose tree differs by any file is reviewed itself;
+- the trees are compared again immediately before landing, and a difference found then sends the candidate to review;
+- the checks run on a candidate whose review was reused;
+- a confined resolution and a candidate of several entries are always reviewed themselves.
 
 ## A candidate of several entries
 
@@ -355,18 +390,18 @@ A reviewer can check:
 - a restart after the generation records the landing and before every run does completes the rest without landing again;
 - the cost of a three entry candidate is charged in three equal shares that add up to the whole, and a one entry candidate is charged whole.
 
-Before promotion, acquire the target promotion lease and reread the target and applicable holds, directives, dependencies and approval policy. Promote only if the target still equals the recorded base and the candidate's checks and review are valid for it. Use compare-and-swap or an equivalent protected publication operation; never force the target. Target movement invalidates the generation and its checks and review. Construct and verify a new generation without charging a repair merely for drift.
+Before promotion, acquire the target promotion lease and reread the target and applicable holds, directives, dependencies and approval policy. Promote only if the target still equals the recorded base and the candidate's checks and review are valid for it, and, where its review was reused for identical files, its tree still equals the approved head's. Use compare and swap or an equivalent protected publication operation; never force the target. Target movement invalidates the generation and its checks and review. Construct and verify a new generation without charging a repair merely for drift.
 
-For a protected target, land through its authorized pull-request path and follow the confirmed remote result locally by fast-forward. For an unprotected target, retain the existing local promotion and publication authority. Neither path may rewrite an authoritative branch or bypass repository protection.
+For a protected target, land through its authorized pull request path and follow the confirmed remote result locally by fast forward. For an unprotected target, retain the existing local promotion and publication authority. Neither path may rewrite an authoritative branch or bypass repository protection.
 
 ## A candidate's pull request cannot be merged before the harness is done
 
 On November 18, 2026 the reviewer reported that a candidate's pull request was opened ready to merge while its review was still running, so anyone with merge rights could land it before the harness's review and checks finished (yoyodyne-ifd.429.224). Where landing goes through a pull request, these rules close that path:
 
 - **It opens as a draft.** The harness opens every candidate's pull request as a draft. GitHub refuses to merge a draft, so nobody can merge it early. GitHub's required checks still run on a draft, so the wait for them is unchanged.
-- **The harness marks it ready, and only then.** The harness marks the pull request ready for review only when the reviewer has approved this exact candidate and every required check has passed on its exact commit, as the sections above and below require. It marks it ready and asks GitHub to merge it in one step, naming the candidate commit. No person is ever asked to mark it ready.
+- **The harness marks it ready, and only then.** The harness marks the pull request ready for review only when the reviewer has approved this exact candidate, or that approval was reused because its files are identical as the subsection above says, and every required check has passed on its exact commit, as the sections above and below require. It marks it ready and asks GitHub to merge it in one step, naming the candidate commit. No person is ever asked to mark it ready.
 - **An outage is waited out.** Marking ready and merging are retried through a GitHub outage exactly as the queue's merge step is, and the entry is never handed back for an outage. If GitHub refuses the merge because a required check on the same commit is running again, the harness waits for it as for any check on that commit, and spends no repair.
-- **It goes back to draft before anything changes.** Before the harness pushes a new generation to a candidate's pull request, and when it withdraws an entry, it first returns the pull request to draft and confirms GitHub shows it as a draft. Withdrawal also disables merging when ready and removes the entry from the queue, as before. An approval therefore never covers a commit it did not judge.
+- **It goes back to draft before anything changes.** Before the harness pushes a new generation to a candidate's pull request, and when it withdraws an entry, it first returns the pull request to draft and confirms GitHub shows it as a draft. Withdrawal also disables merging when ready and removes the entry from the queue, as before. An approval therefore never covers a commit whose files it did not judge.
 - **A person's merge.** A person with merge rights may merge a candidate the harness has marked ready. The harness follows that landing exactly as it follows its own: it confirms the merge commit's first parent and files as the section below says, follows the result locally, and records the landing as merged by a person. If a candidate is merged when the harness had not marked it ready, it files a critical report naming the merge and whoever GitHub says merged it, because the landed revision may not be the one that was approved.
 
 This repository's CI jobs must run on draft pull requests and must not start again on the same commit when it is marked ready. A job that skips drafts would leave a required check never started, which the section below treats as a check to ask for once more and then replace with the full local checks. At main e4c9aa75, `.github/workflows/ci.yml` starts its jobs on GitHub's default pull request events, which include drafts and do not include being marked ready, so both already hold; the build piece below keeps them so.
@@ -378,7 +413,7 @@ Build work: one piece, built and checked on its own. Candidate pull requests ope
 A reviewer can check:
 
 - a candidate's pull request is a draft from the moment it opens until the harness marks it ready;
-- the harness marks it ready only after the reviewer approved and every required check passed on the candidate commit, and asks for the merge in the same step;
+- the harness marks it ready only after the reviewer approved, or that approval was reused for identical files, and every required check passed on the candidate commit, and asks for the merge in the same step;
 - a GitHub outage while marking ready or merging is waited out, and the entry is not handed back;
 - a pull request ready for review is returned to draft before a new commit is pushed to it and when its entry is withdrawn;
 - a person's merge of a ready candidate is confirmed and recorded like the harness's own merge;
