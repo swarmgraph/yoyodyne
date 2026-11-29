@@ -6791,7 +6791,10 @@ take, so it records no blocker. The run
 ends cancelled, recorded as ended by something outside the work (cause
 `usage-window`) with the reset it would not wait for; it gives its claim back, keeps its branch
 and worktree, and goes on the development manager's list of stopped runs, which
-holds the item until she decides. It counts toward nothing: not the failure-storm brake, not the
+holds the item until she decides. That holds only while the branch or the
+worktree is still in the repository: once both are gone, the run leaves her list
+and holds nothing, and the item is pulled again in its ordinary priority order
+with nobody deciding anything. It counts toward nothing: not the failure-storm brake, not the
 item's review rounds, repair grant, or re-run, and not a watching session's
 memory of what it has tried. Where the provider named the
 reset, the ended run's record holds more than its own item: a watching session,

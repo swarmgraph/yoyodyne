@@ -8288,8 +8288,12 @@ disagree about one run:
   once the load allows, and the audit leaves it for that.
 - **A run that ended cancelled while it held its item**, with its branch or
   worktree still there, which is on the development manager's list of stopped
-  runs. One that kept nothing is on her list and held too, but its claim is given
-  back, so the item is free to be pulled as soon as she has decided.
+  runs. One that kept neither, whatever stopped it — the operator, a move to a
+  new build, the AI provider's usage limit, or a process that went away — holds
+  nothing: it is not on her list, its claim is given back, and the item is pulled
+  again in its ordinary priority order, neither ahead of fresh work nor behind
+  it. A run already on her list leaves it at the next build of the list once its
+  branch and worktree are both gone, closed by the harness as `nothing kept`.
 
 The death inside a run's own process is what this rule was written for. On 2026-09-22 run-b0b6d18d's
 change on yoyodyne-ifd.436.4 was approved and then stopped at the promotion by a

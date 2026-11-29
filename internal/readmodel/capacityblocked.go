@@ -211,6 +211,11 @@ func ReadCapacityBlocked(runs []runstate.State, refusals []runstate.UsageLimitEx
 		}
 		if len(looks) > 0 && looks[0] != nil {
 			entry.Preserved = looks[0](run).Holds()
+			// Whose move a usage-window stop is follows what the repository holds,
+			// not what the record says it holds (runstate.CancelledHoldingItem).
+			if entry.Remedy == windowRunRemedy || entry.Remedy == cancelledRunRemedy {
+				entry.Remedy = usageWindowRemedy(run, entry.Preserved)
+			}
 		}
 		if refusal, named := stoppedRunRefusal(run, entry); named && entry.State == CapacityStateBlocked && evidence.Lifted(refusal) {
 			continue
@@ -327,11 +332,8 @@ func usageWindowRun(run runstate.State, refused runstate.EnvironmentalRefusal) C
 		Since:         run.UpdatedAt.UTC(),
 		WaitedSeconds: run.UsageLimitPausedSeconds,
 		Preserved:     run.Artifacts().Preserved(),
-		Remedy:        windowRunRemedy,
 	}
-	if run.CancelledHoldingItem(run.Artifacts().Preserved()) {
-		entry.Remedy = cancelledRunRemedy
-	}
+	entry.Remedy = usageWindowRemedy(run, entry.Preserved)
 	if run.CompletedAt != nil {
 		entry.Since = run.CompletedAt.UTC()
 	}
@@ -340,6 +342,16 @@ func usageWindowRun(run runstate.State, refused runstate.EnvironmentalRefusal) C
 		entry.ResetsAt = &resetsAt
 	}
 	return entry
+}
+
+// usageWindowRemedy is what a person can do about a run the usage window
+// stopped: it is on the development manager's list only while it holds its
+// item, which it does only while preserved says its branch or worktree is there.
+func usageWindowRemedy(run runstate.State, preserved bool) string {
+	if run.CancelledHoldingItem(preserved) {
+		return cancelledRunRemedy
+	}
+	return windowRunRemedy
 }
 
 // stoppedRunRefusal is a stopped run as the refusal that stopped it, for the
