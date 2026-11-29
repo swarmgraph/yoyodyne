@@ -85,15 +85,15 @@ type MergeQueueChoice struct {
 	// SharedWith are the further code entries that could share the chosen
 	// entry's candidate, in the order they were chosen, and NotShared each
 	// waiting entry passed over for it with the reason (mergequeueshare.go).
-	// Both are empty where no other entry was considered. The worker still
-	// builds the candidate from the chosen entry alone, so the entries in
-	// SharedWith wait for candidates of their own.
+	// Both are empty where no other entry was considered. The worker builds
+	// one candidate of the chosen entry and the entries in SharedWith, in that
+	// order (MergeQueueWorker.build), and checks, reviews and lands them
+	// together.
 	//
 	// Where the chosen entry is a document, SharedWith are instead the further
-	// document entries its candidate carries, which the worker builds, checks,
-	// reviews and lands with it (mergequeuedocumentbatch.go), and TriedAlone is
-	// the mark of a failed document candidate that has the chosen entry tried
-	// alone, where one does.
+	// document entries its candidate carries (mergequeuedocumentbatch.go), and
+	// TriedAlone is the mark of a failed document candidate that has the chosen
+	// entry tried alone, where one does.
 	SharedWith []runstate.MergeQueueEntry
 	NotShared  []runstate.MergeQueueNotSharedWith
 	TriedAlone *runstate.MergeQueueTryAlone

@@ -138,6 +138,29 @@ func NewMergeQueueCheckConfiguration(commands []string) MergeQueueCheckConfigura
 	return MergeQueueCheckConfiguration{Commands: append([]string(nil), commands...), Digest: checkConfigurationDigest(commands)}
 }
 
+// Adding is the configuration with each of commands it does not already run
+// added after its own, in the order given, and its digest made again. It is
+// how a candidate of several entries runs every check any of its entries
+// needs: each entry's checks are chosen as they would be alone and the first
+// entry's are added to. What the configuration declared, and the forge's
+// required checks, are kept as they were.
+func (c MergeQueueCheckConfiguration) Adding(commands []string) MergeQueueCheckConfiguration {
+	out := c
+	out.Commands = slices.Clone(c.Commands)
+	added := false
+	for _, command := range commands {
+		if !slices.Contains(out.Commands, command) {
+			out.Commands = append(out.Commands, command)
+			added = true
+		}
+	}
+	if !added {
+		return c
+	}
+	out.Digest = out.digest()
+	return out
+}
+
 // Same reports whether two configurations are the same checks in the same
 // order.
 func (c MergeQueueCheckConfiguration) Same(other MergeQueueCheckConfiguration) bool {
@@ -362,12 +385,14 @@ type MergeQueueSelection struct {
 	// passed over for this choice, because the last candidate the queue landed
 	// was a document candidate and ordinary code was waiting.
 	DocumentPassedOver bool `json:"document_passed_over,omitempty"`
-	// SharedWith are the further code entries that could share the chosen
-	// entry's candidate, in the order they were chosen, and NotShared each
-	// waiting entry passed over for it with the reason
-	// (docs/designs/landing-code-changes-together.md). The candidate is still
-	// built, checked and landed from the chosen entry alone, and the entries in
-	// SharedWith wait for candidates of their own. Both are empty on a
+	// SharedWith are the further code entries that share the chosen entry's
+	// candidate, in the order they were chosen, and NotShared each waiting
+	// entry passed over for it with the reason
+	// (docs/designs/landing-code-changes-together.md). The candidate is built,
+	// checked, reviewed and landed with the chosen entry and every entry in
+	// SharedWith together; the generation's Entries list them as applied, and
+	// leaves out one whose head would not merge, which is handed back alone.
+	// Both are empty on a
 	// choice that considered no other entry, which is every choice with
 	// execution.merge_queue_code_batch at 1 and every choice recorded before the
 	// setting existed.
