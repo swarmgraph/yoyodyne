@@ -280,7 +280,7 @@ func (u RaisedForDesignCompleted) apply(state *State) (bool, error) {
 // UnchangedRunCompleted ends a run whose reviewer approved a change with no
 // file differences from its base, once its item is settled: it succeeds,
 // complete, with nothing queued or integrated, and every pause it was carrying
-// is over. LandingBlockedBy and LandingImpedimentProblem are where the
+// is over. LandingBlockedBy, LandingImpedimentProblem and LandingLeftOpen are where the
 // settlement left an item the run did not discharge, which a tracker refusing
 // the dependency moves; Divergence is what the run's workflow observation has
 // to say about ending there, kept only where the run carries none already. It
@@ -288,6 +288,7 @@ func (u RaisedForDesignCompleted) apply(state *State) (bool, error) {
 type UnchangedRunCompleted struct {
 	LandingBlockedBy         string
 	LandingImpedimentProblem string
+	LandingLeftOpen          string
 	Divergence               string
 	At                       time.Time
 }
@@ -302,6 +303,7 @@ func (u UnchangedRunCompleted) apply(state *State) (bool, error) {
 	state.ApprovedWithNoChanges = true
 	state.LandingBlockedBy = u.LandingBlockedBy
 	state.LandingImpedimentProblem = u.LandingImpedimentProblem
+	state.LandingLeftOpen = u.LandingLeftOpen
 	state.ProviderStop = ""
 	state.RedeployStop = nil
 	state.OperatorHeldSince = nil

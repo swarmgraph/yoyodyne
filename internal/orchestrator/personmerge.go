@@ -274,10 +274,12 @@ func (r Reconciler) settlePersonMerged(ctx context.Context, state *runstate.Stat
 		ForgeState:               nonEmpty(observed.State, "MERGED"),
 		LandingBlockedBy:         state.LandingBlockedBy,
 		LandingImpedimentProblem: state.LandingImpedimentProblem,
+		LandingLeftOpen:          state.LandingLeftOpen,
 		At:                       r.clock().Now(),
 	}
 	if arranged != nil {
 		update.LandingBlockedBy, update.LandingImpedimentProblem = arranged.LandingBlockedBy, arranged.LandingImpedimentProblem
+		update.LandingLeftOpen = arranged.LandingLeftOpen
 	}
 	recorded, err := r.Store.Update(ctx, state.RunID, update)
 	if err != nil {

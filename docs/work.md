@@ -936,16 +936,24 @@ instead of parked:
 
 A dependency releases itself — the item is offered again as soon as the
 impediment closes, with nobody having to remember — where a parking waits for a
-person. There is deliberately no third answer: a claim either names what it is
-waiting for or takes the parking, and bare openness is not on offer.
+person. A claim either names what it is waiting for or takes the parking. The
+one time an item goes back open with neither is when there is nothing left for it
+to wait for, described below.
 
 The marker is developer-written text, so the harness resolves it against the
 tracker before it acts on it. It makes the item wait only where the tracker has
 the named work, that work is not the item itself, is not already closed, and does
-not already wait on this item. The first two would be refused as a dependency;
-the third would be written and hold nothing, which is worse, because the item
-would sit in the queue unparked behind a blocker that is already satisfied; the
-fourth is the cycle a follow-on item makes ordinary.
+not already wait on this item. The first two would be refused as a dependency,
+and the fourth is the cycle a follow-on item makes ordinary.
+
+Work that is already closed is what the item was waiting for, and it has
+arrived. Waiting on it would hold nothing, and parking the item would hold it for
+a person to release with nothing left to wait for, so the item goes back open and
+unparked, for a fresh run, and its notes say the named work is already closed.
+The settlement looks again when the change lands, because a note can wait in the
+merge queue for hours: work that was open when the claim was read and has closed
+since leaves the item open the same way. That includes a parent the item was
+split from, which the tracker never lets a child wait on.
 
 Anything else takes the parking. The item is held back either way, and the
 parking reason and the item's notes say which marker was asked for and why it was
@@ -962,6 +970,14 @@ for a run anyway comes back still parked, with the dependency added underneath.
 Where the run parks it instead, the run's reason replaces the one that was there
 and the superseded one is written into the item's notes, because a parking holds
 one value and the decision it replaced still has to be readable.
+
+Nor does a settlement undo a release. A change that waited in the merge queue
+ended its run when it was admitted there, and somebody may release the item from
+parking before the change lands. A release recorded in the item's notes after
+the note the admission wrote was made knowing what the run had found, so landing
+the change leaves the item open and unparked, and says on the item that the
+release still stands. A release recorded while the run was still working came
+before what the run found, and the landing parks the item as usual.
 
 Three things follow from the claim deciding something, which the report and
 amendment channels do not:

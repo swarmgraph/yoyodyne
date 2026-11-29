@@ -1001,12 +1001,15 @@ type Outcome struct {
 	// and is empty for the parking default and for every landing that discharges.
 	// LandingImpedimentProblem is why a marker the landing carried was not one the
 	// item could be made to wait on, which is what put it in the parking instead.
+	// LandingLeftOpen is why the item went back open and unparked for a fresh run
+	// instead (runstate.State's field of the same name).
 	// LandingProblem names a claim that could not be read, which withholds the
 	// closure for the reason its durable twin gives.
 	Landing                  landing.Outcome `json:"landing,omitempty"`
 	LandingReason            string          `json:"landing_reason,omitempty"`
 	LandingBlockedBy         string          `json:"landing_blocked_by,omitempty"`
 	LandingImpedimentProblem string          `json:"landing_impediment_problem,omitempty"`
+	LandingLeftOpen          string          `json:"landing_left_open,omitempty"`
 	LandingProblem           string          `json:"landing_problem,omitempty"`
 	// ReleaseTagOwed is the version of the release this run's item is for, which
 	// keeps the item open after its notes land until the tag is on the remote,
@@ -11269,6 +11272,7 @@ func (a *activeRun) carryReviewEvidence() {
 	a.outcome.LandingReason = state.LandingReason
 	a.outcome.LandingBlockedBy = state.LandingBlockedBy
 	a.outcome.LandingImpedimentProblem = state.LandingImpedimentProblem
+	a.outcome.LandingLeftOpen = state.LandingLeftOpen
 	a.outcome.LandingProblem = state.LandingProblem
 	a.outcome.ReleaseTagOwed = state.ReleaseTagOwed
 	a.outcome.EnvironmentsStillToCheck = environmentNames(state.EnvironmentsStillToCheck())

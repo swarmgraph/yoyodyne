@@ -240,14 +240,12 @@ func TestALandingThatNamesItsImpedimentLeavesTheItemOpenWaitingOnIt(t *testing.T
 }
 
 // The marker is developer-written text, and the shape check it passes proves only
-// that it is identifier-shaped. Two different things go wrong with a name and
-// both end here. A marker the tracker would refuse a dependency for fails the
-// settlement of a run whose change is already integrated, leaving the item
-// claimed with nothing watching it. A marker the tracker would accept and that
-// holds nothing back is worse, because it looks like it worked: the item goes
-// back unparked behind a satisfied dependency and the next pull selects it, which
-// is the loop this whole item exists to close. Each of them takes the parking,
-// which holds the item back without needing anything to be true of the tracker.
+// that it is identifier-shaped. A marker the tracker would refuse a dependency
+// for fails the settlement of a run whose change is already integrated, leaving
+// the item claimed with nothing watching it, and so does one naming work outside
+// what the tracker holds. Each of them takes the parking, which holds the item
+// back without needing anything to be true of the tracker. A marker naming closed
+// work is the other case, below.
 func TestAMarkerTheHarnessCannotUseTakesTheParkingInstead(t *testing.T) {
 	t.Parallel()
 
@@ -269,17 +267,6 @@ func TestAMarkerTheHarnessCannotUseTakesTheParkingInstead(t *testing.T) {
 			name:    "a marker naming work the tracker does not have",
 			marker:  func(*orchestratortest.Tracker) string { return "yoyodyne-never-admitted" },
 			saysWhy: "the tracker did not confirm that item",
-		},
-		{
-			// The dependency would be written and would hold nothing: every gate in
-			// the harness reads a closed blocker as no blocker, so the item would sit
-			// in the queue unparked behind it.
-			name: "a marker naming work that is already closed",
-			marker: func(tracker *orchestratortest.Tracker) string {
-				tracker.HoldsItem(beads.WorkItem{ID: "yoyodyne-already-done", Title: "Done", Status: "closed"})
-				return "yoyodyne-already-done"
-			},
-			saysWhy: "already closed",
 		},
 		{
 			// A follow-on item that depends on the item it follows makes this shape
@@ -335,6 +322,51 @@ func TestAMarkerTheHarnessCannotUseTakesTheParkingInstead(t *testing.T) {
 				t.Errorf("the item's notes do not say why the marker was not used: %q", tracker.Notes)
 			}
 		})
+	}
+}
+
+// A marker naming work that is already closed names what this item was waiting
+// for, and it has arrived. Waiting on it would hold nothing, and parking the item
+// would hold it for a person to release with nothing left to wait for, so the
+// item goes back open and unparked for a fresh run, and its notes say why.
+func TestAMarkerNamingClosedWorkLeavesTheItemOpenForAFreshRun(t *testing.T) {
+	t.Parallel()
+
+	tracker := testharness.NewOutcomeTracker()
+	tracker.HoldsItem(beads.WorkItem{ID: "yoyodyne-already-done", Title: "Done", Status: "closed"})
+	provider := orchestratortest.RoleBackend(testharness.WriteFeature, testharness.ApproveVerdict)
+	provider.DeveloperFinalText = "the diagnosis\n\n" +
+		testharness.LandingBlock(`{"outcome":"evidence","why":"not doable yet","blocked_by":"yoyodyne-already-done"}`)
+	pipeline, store := testharness.NewAutomaticPipeline(t, testharness.PipelineRepository(t), tracker, provider, []string{"exit 0"})
+
+	outcome, err := pipeline.Run(context.Background(), tracker.Item.ID)
+	if err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+	if outcome.Status != runstate.StatusSucceeded || outcome.Integration == nil || tracker.Closed {
+		t.Fatalf("outcome = %#v, closed = %t; want the note integrated and the item left open", outcome, tracker.Closed)
+	}
+	if tracker.Item.Status != "open" || tracker.Item.Parking.Parked() {
+		t.Fatalf("item = %q, parked %q; want it open and unparked for a fresh run", tracker.Item.Status, tracker.Item.Parking)
+	}
+	if len(tracker.Blockers) > 0 {
+		t.Errorf("the item was made to wait on closed work: %v", tracker.Blockers)
+	}
+	if outcome.LandingBlockedBy != "" || outcome.LandingImpedimentProblem != "" || !strings.Contains(outcome.LandingLeftOpen, "already closed") {
+		t.Errorf("outcome = blocked by %q, problem %q, left open %q", outcome.LandingBlockedBy, outcome.LandingImpedimentProblem, outcome.LandingLeftOpen)
+	}
+	if got := outcome.UndischargedDisposition(); !strings.Contains(got, "not parked") {
+		t.Errorf("UndischargedDisposition() = %q, want it to say the item is not parked", got)
+	}
+	if !strings.Contains(tracker.Notes, "yoyodyne-already-done, is already closed, so a fresh run can take this item up now") {
+		t.Errorf("the item's notes do not say why it was left open: %q", tracker.Notes)
+	}
+	recorded, err := store.Load(outcome.RunID)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if recorded.Parks() || recorded.LandingLeftOpen == "" {
+		t.Errorf("the run's record says parks = %t, left open %q", recorded.Parks(), recorded.LandingLeftOpen)
 	}
 }
 

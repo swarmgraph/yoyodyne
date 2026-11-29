@@ -35,11 +35,13 @@ func (a *activeRun) claimLanding(ctx context.Context, text string) string {
 	a.state.LandingReason = ""
 	a.state.LandingBlockedBy = ""
 	a.state.LandingImpedimentProblem = ""
+	a.state.LandingLeftOpen = ""
 	a.state.LandingProblem = ""
 	a.outcome.Landing = ""
 	a.outcome.LandingReason = ""
 	a.outcome.LandingBlockedBy = ""
 	a.outcome.LandingImpedimentProblem = ""
+	a.outcome.LandingLeftOpen = ""
 	a.outcome.LandingProblem = ""
 	// A release item's run lands its notes, and its tag is cut after them, so
 	// the item is left open for the tag whatever the claim says
@@ -79,11 +81,17 @@ func (a *activeRun) claimLanding(ctx context.Context, text string) string {
 	// point the untrusted text is read, is what keeps all of them saying where the
 	// item actually went.
 	if !claim.Discharges() {
-		impediment, problem := a.resolveImpediment(ctx, claim.Impediment())
+		impediment, problem, leftOpen := a.resolveImpediment(ctx, claim.Impediment())
 		a.state.LandingBlockedBy = impediment
 		a.state.LandingImpedimentProblem = problem
 		a.outcome.LandingBlockedBy = impediment
 		a.outcome.LandingImpedimentProblem = problem
+		// Only an evidence landing is left open for a fresh run; an escalation or a
+		// raise for design keeps the parking or label it is held by.
+		if claim.Outcome == landing.OutcomeEvidence {
+			a.state.LandingLeftOpen = leftOpen
+			a.outcome.LandingLeftOpen = leftOpen
+		}
 	}
 	return rest
 }
@@ -94,56 +102,98 @@ func (a *activeRun) claimLanding(ctx context.Context, text string) string {
 // anything to be true of the tracker.
 //
 // The marker arrives having been checked for shape and nothing else, and the
-// shape is not the part that matters here. Two different things go wrong with a
-// name, and both end in the same place. A marker the tracker refuses a
+// shape is not the part that matters here. A marker the tracker refuses a
 // dependency for — work it does not have, work that already waits on this item —
 // fails the settlement of a run whose change is already integrated, leaving the
-// item claimed with nothing watching it. A marker the tracker accepts and that
-// holds nothing back — work that is already closed — is worse than that, because
-// it looks like it worked: the item goes back unparked behind a dependency that
-// is already satisfied, and the next pull selects it for another run of the same
-// diagnosis, which is the loop the parking default exists to close.
+// item claimed with nothing watching it, so it takes the parking. A marker naming
+// work that is already closed would be accepted and hold nothing back, but that
+// work is what the landing said the item waits for: it has arrived, so the item
+// is left open for a fresh run rather than parked for a person to release with
+// nothing left to wait for.
 //
 // So the marker is only usable where the tracker has the work, the work is not
 // this item, the work is not finished, the work does not already wait on this
 // item, and, while epic mode is on, the work is not open outside the named epic
 // this item is in. Anything else takes the parking, which holds the item back whatever is
-// true of the tracker.
+// true of the tracker, with one exception: work that is already finished is
+// what this item was waiting for, so there is nothing left to hold it back for,
+// and the third answer says why the item is left open for a fresh run instead.
 //
 // A tracker that could not answer is treated as a tracker that has no such item,
 // and the wording says only that: the harness cannot tell an item that is absent
 // from a store it could not reach, and both are reasons not to write a dependency
 // on the strength of the name.
-func (a *activeRun) resolveImpediment(ctx context.Context, impediment string) (string, string) {
+func (a *activeRun) resolveImpediment(ctx context.Context, impediment string) (string, string, string) {
 	if impediment == "" {
-		return "", ""
+		return "", "", ""
 	}
 	named := "its landing named " + impediment + " as the impediment"
 	if impediment == a.state.WorkItemID {
-		return "", "its landing named this item itself as the impediment, and nothing waits on itself"
+		return "", "its landing named this item itself as the impediment, and nothing waits on itself", ""
 	}
 	item, err := a.pipeline.Tracker.Show(ctx, impediment)
 	if err != nil {
-		return "", named + " and the tracker did not confirm that item"
+		return "", named + " and the tracker did not confirm that item", ""
 	}
-	// Finished work holds nothing back. Every dependency gate in the harness reads
-	// a closed blocker as no blocker, so a marker naming one is a marker that
-	// leaves the item in the queue — the answer the parking has to take instead.
+	// Finished work holds nothing back, and it is what the landing said this item
+	// waits for, so neither a dependency nor a parking is right: the item goes
+	// back open for a fresh run, which the settlement checks again when it lands.
 	if item.Status == closedStatus {
-		return "", named + " and that work is already closed, so waiting on it would hold this item back for nothing"
+		return "", "", impedimentClosedLeftOpen(impediment)
 	}
 	// Work that already waits on this item cannot also be waited on by it. The
 	// tracker refuses the second edge as a cycle, and follow-on items that depend
 	// on the item they follow make this shape ordinary rather than exotic.
 	if waitsOn(item, a.state.WorkItemID) {
-		return "", named + " and that work already waits on this item, so the two would wait on each other"
+		return "", named + " and that work already waits on this item, so the two would wait on each other", ""
 	}
 	// A member of a named epic waiting on open work outside it would wait for the
 	// operator, so the item is parked and the reason says what would bring it in.
 	if why := a.pipeline.EpicHolding.outsideEpic(a.state.WorkItemID, impediment); why != "" {
-		return "", named + ", but " + why
+		return "", named + ", but " + why, ""
 	}
-	return impediment, ""
+	return impediment, "", ""
+}
+
+// impedimentClosedLeftOpen is why an item is left open rather than parked when
+// what its landing named as the work it waits on is already closed.
+func impedimentClosedLeftOpen(impediment string) string {
+	return "what its landing named as the work this item waits on, " + impediment + ", is already closed, so a fresh run can take this item up now"
+}
+
+// releasedAfterRunEnded names the release from parking recorded on the item
+// after the run ended, and is empty where none was. Only a run whose change
+// waited in the merge queue ends some time before its item is settled, and the
+// note the queue's admission wrote is where it ended; a release recorded after
+// that note was made by somebody who knew what the run had found, so the
+// settlement does not undo it. It reads the most recent release, which is a
+// note of its own and so starts a line.
+func releasedAfterRunEnded(state runstate.State, item beads.WorkItem) string {
+	if state.MergeQueue == nil {
+		return ""
+	}
+	notes := item.Notes
+	ended := strings.LastIndex(notes, queueAdmissionNoteMarker(state.MergeQueue.TargetBranch, state.MergeQueue.Order))
+	if ended < 0 {
+		return ""
+	}
+	since := notes[ended:]
+	opening := "\n" + domain.ReleasedFromParkingNote + " by "
+	at := strings.LastIndex(since, opening)
+	if at < 0 {
+		return ""
+	}
+	line := since[at+1:]
+	if end := strings.IndexByte(line, '\n'); end >= 0 {
+		line = line[:end]
+	}
+	return strings.TrimSuffix(strings.TrimSpace(line), ".")
+}
+
+// releaseKeptLeftOpen is why an item is left open rather than parked when it
+// was released from parking after its run ended.
+func releaseKeptLeftOpen(release string) string {
+	return "the release recorded after this run ended (\"" + release + "\") still stands, and landing this run's change does not undo it"
 }
 
 // applyUndischargedDisposition takes back onto the run what the settlement
@@ -156,8 +206,10 @@ func (a *activeRun) resolveImpediment(ctx context.Context, impediment string) (s
 func (a *activeRun) applyUndischargedDisposition(settled runstate.State) {
 	a.state.LandingBlockedBy = settled.LandingBlockedBy
 	a.state.LandingImpedimentProblem = settled.LandingImpedimentProblem
+	a.state.LandingLeftOpen = settled.LandingLeftOpen
 	a.outcome.LandingBlockedBy = settled.LandingBlockedBy
 	a.outcome.LandingImpedimentProblem = settled.LandingImpedimentProblem
+	a.outcome.LandingLeftOpen = settled.LandingLeftOpen
 }
 
 // judgingDischarge is what a reviewer does with a landing that closes the item,
@@ -225,6 +277,12 @@ func describeLanding(state runstate.State) string {
 			"\nJudge the change on what it is, and say in your summary which of the two it looks like."
 	}
 	described := claimedLanding(state).Describe()
+	// The claim's own wording says an evidence landing without a usable marker is
+	// parked; one the harness leaves open instead is told where it really goes.
+	if leftOpen := strings.TrimSpace(state.LandingLeftOpen); leftOpen != "" {
+		described = strings.Replace(described, " The item is parked with that account as its parking reason.",
+			" The item is left open rather than parked, because "+leftOpen+".", 1)
+	}
 	if version := strings.TrimSpace(state.ReleaseTagOwed); version != "" {
 		described += "\n" + fmt.Sprintf("This item is the release of %s. Approving its notes does not close it: it stays open after the change lands until the %s tag is on the remote, and the release step closes it then.", version, version)
 	}
@@ -355,6 +413,9 @@ func (o Outcome) UndischargedDisposition() string {
 	if impediment := strings.TrimSpace(o.LandingBlockedBy); impediment != "" {
 		return "stays open waiting on " + impediment
 	}
+	if leftOpen := strings.TrimSpace(o.LandingLeftOpen); leftOpen != "" {
+		return "stays open and is not parked, because " + leftOpen
+	}
 	return "is parked until somebody releases it"
 }
 
@@ -386,6 +447,8 @@ func renderLandingNote(outcome Outcome) string {
 	switch {
 	case strings.TrimSpace(outcome.LandingBlockedBy) != "":
 		line += " (left open waiting on " + strings.TrimSpace(outcome.LandingBlockedBy) + ")"
+	case strings.TrimSpace(outcome.LandingLeftOpen) != "":
+		line += " (left open rather than parked: " + strings.TrimSpace(outcome.LandingLeftOpen) + ")"
 	case strings.TrimSpace(outcome.LandingImpedimentProblem) != "":
 		line += " (parked rather than left waiting: " + strings.TrimSpace(outcome.LandingImpedimentProblem) + ")"
 	}
@@ -434,6 +497,10 @@ func undischargedLandingReason(state runstate.State) string {
 			state.RunID, nonEmpty(state.TargetBranch, "the target branch"), state.ReleaseTagOwed)
 	}
 	if state.LandingDischarges() && !state.ApprovalDischarges() {
+		if leftOpen := strings.TrimSpace(state.LandingLeftOpen); leftOpen != "" {
+			return fmt.Sprintf("Yoyodyne run %s integrated a change its independent reviewer approved as evidence rather than as the work this item asked for, so the item stays open with its change integrated. It is not parked, because %s. The reviewer's account: %s",
+				state.RunID, leftOpen, state.ReviewSummary)
+		}
 		return fmt.Sprintf("Yoyodyne run %s integrated a change its independent reviewer approved as evidence rather than as the work this item asked for, so the item stays open with its change integrated and parked. The reviewer's account: %s",
 			state.RunID, state.ReviewSummary)
 	}
@@ -444,6 +511,14 @@ func undischargedLandingReason(state runstate.State) string {
 	if impediment := state.LandingImpediment(); impediment != "" {
 		return fmt.Sprintf("Yoyodyne run %s landed evidence for this item and did not discharge it, so the item stays open with its change integrated, waiting on %s. The developer's account: %s",
 			state.RunID, impediment, state.LandingReason)
+	}
+	if leftOpen := strings.TrimSpace(state.LandingLeftOpen); leftOpen != "" {
+		said := fmt.Sprintf("Yoyodyne run %s landed evidence for this item and did not discharge it, so the item stays open with its change integrated. It is not parked, because %s. The developer's account: %s",
+			state.RunID, leftOpen, state.LandingReason)
+		if problem := strings.TrimSpace(state.LandingImpedimentProblem); problem != "" {
+			said += fmt.Sprintf(" It was not left waiting because %s.", problem)
+		}
+		return said
 	}
 	parked := fmt.Sprintf("Yoyodyne run %s landed evidence for this item and did not discharge it, so the item stays open with its change integrated and parked. The developer's account: %s",
 		state.RunID, state.LandingReason)
@@ -588,11 +663,29 @@ func arrangeUndischarged(ctx context.Context, tracker WorkTracker, state runstat
 	if shown != nil && impediment != "" {
 		return state, beads.WorkItem{}, fmt.Errorf("read work item %s before making it wait on %s: %w", state.WorkItemID, impediment, shown)
 	}
+	// What the landing waits on may have closed between the claim and now, which
+	// for a change that waited in the merge queue can be hours. Closed work holds
+	// nothing back, so the item is left open for a fresh run rather than made to
+	// wait on it or parked for want of the dependency.
+	if impediment != "" {
+		if blocker, err := tracker.Show(ctx, impediment); err == nil && blocker.Status == closedStatus {
+			settled.LandingBlockedBy = ""
+			settled.LandingLeftOpen = impedimentClosedLeftOpen(impediment)
+			return settled, item, nil
+		}
+	}
 	if impediment != "" && !waitsOn(item, impediment) {
 		if err := tracker.AddBlocker(ctx, state.WorkItemID, impediment); err != nil {
 			settled.LandingBlockedBy = ""
 			settled.LandingImpedimentProblem = fmt.Sprintf(
 				"its landing named %s as the impediment and the tracker would not make this item wait on it (%v)", impediment, err)
+		}
+	}
+	// An item somebody released from parking after the run ended is not parked
+	// again by the run's landing: the release was made knowing what the run found.
+	if shown == nil && settled.Parks() && settled.LandsEvidence() && strings.TrimSpace(settled.LandingLeftOpen) == "" && !item.Parking.Parked() {
+		if release := releasedAfterRunEnded(settled, item); release != "" {
+			settled.LandingLeftOpen = releaseKeptLeftOpen(release)
 		}
 	}
 	return settled, item, nil
