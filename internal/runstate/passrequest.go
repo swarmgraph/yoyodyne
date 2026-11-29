@@ -65,9 +65,8 @@ const MaxPassRequestTextBytes = 1 << 10
 // the reader so a record that was written is one that can be read back.
 const maxEncodedPassRequestBytes = 16 << 10
 
-// passRequestLockWait bounds the wait for the log's lock, for the reason the
-// restart requests' wait is bounded.
-const passRequestLockWait = 5 * time.Second
+// passRequestLockWait bounds the wait for the log's lock, as StateLockWait says.
+const passRequestLockWait = StateLockWait
 
 const passRequestFile = "requests.jsonl"
 

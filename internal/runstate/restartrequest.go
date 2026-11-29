@@ -54,9 +54,10 @@ const MaxRestartReasonBytes = 1 << 10
 const maxEncodedRestartRequestBytes = 16 << 10
 
 // restartRequestLockWait bounds the wait for the log's lock. What it waits on is
-// another process's one small append; longer than this is a lock somebody died
-// holding, and the request should fail and be asked again rather than hang.
-const restartRequestLockWait = 5 * time.Second
+// another process's one small append, which StateLockWait says can take
+// seconds; longer than that is a lock somebody died holding, and the request
+// should fail and be asked again rather than hang.
+const restartRequestLockWait = StateLockWait
 
 // RestartRequest is one instance asking the supervisor to restart one part.
 type RestartRequest struct {

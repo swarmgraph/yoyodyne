@@ -31,7 +31,8 @@ const (
 	// maxRefusalsBytes bounds the file for a write and a read alike.
 	maxRefusalsBytes = 8 << 20
 
-	refusalsLockWait = 5 * time.Second
+	// refusalsLockWait is as long as runstate.StateLockWait says.
+	refusalsLockWait = runstate.StateLockWait
 
 	// refusedAgainAfter bounds how often the same refusal moves its time. The
 	// scheduler asks about every item outside at every poll, and each move is a
