@@ -290,11 +290,29 @@ race: cachecheck
 # process and terminal handling that behave differently there. CI runs on
 # Ubuntu and cannot stand in for them (docs/designs/checks-on-ci.md), so with
 # execution.ci_checks on, this target is part of every run's short local check.
-# It runs the packages that hold macOS-only code whole, and the two tests, in
-# internal/beads and internal/backend/claudecode, that reproduce the developer
-# sandbox under sandbox-exec. A failure of any of the three fails the target. On
-# any other system there is nothing to run, and it says so and passes.
-MACOS_TEST_PACKAGES = ./internal/console ./internal/mcpcredential ./internal/maintenancejob ./internal/supervise ./internal/execution ./internal/gitworktree ./internal/runstate
+# It runs the packages MACOS_TEST_PACKAGES names whole, then each MACOS_TESTS
+# entry, and a failure of any of them fails the target. On any other system
+# there is nothing to run, and it says so and passes.
+#
+# Every package with a test that skips itself off macOS or inside a sandbox has
+# to be in one of the two lists, because GitHub's Linux machines and a developer
+# run's sandboxed checks both skip that test, and this target is the one place
+# it runs before landing. A package goes in MACOS_TEST_PACKAGES, whole, by
+# default. Where running the whole package costs far more than its few such
+# tests, as for internal/orchestrator, those tests are named in MACOS_TESTS
+# instead: each entry is a package and the -run pattern naming its tests, as in
+# DOCUMENT_TESTS. MACOS_TESTS also holds the two tests, in internal/beads and
+# internal/backend/claudecode, that reproduce the developer sandbox under
+# sandbox-exec. internal/composition finds every such test in the source and
+# fails, naming the package and the test, when neither list covers it, or when
+# a name in MACOS_TESTS matches no test in its package.
+MACOS_TEST_PACKAGES = ./internal/checks ./internal/console ./internal/mcpcredential ./internal/maintenancejob ./internal/supervise ./internal/execution ./internal/gitworktree ./internal/runstate \
+	./internal/backend/codex ./internal/composition
+
+MACOS_TESTS = \
+	./internal/beads='^(TestTheOperatingSystemProbeTriesTheConnectionUnderTheDeveloperSandbox)$$' \
+	./internal/backend/claudecode='^(TestAServerOnAPortTheSystemChoosesAnswersUnderADevelopersSettings)$$' \
+	./internal/orchestrator='^(TestADeveloperEnvironmentsCheckRunsUnderTheDevelopersRestrictions)$$'
 
 test-macos: cachecheck
 	@if [ "$$(uname -s)" != Darwin ]; then \
@@ -307,8 +325,11 @@ test-macos: cachecheck
 	fi; \
 	echo "$(GO) test -timeout $(TEST_TIMEOUT) $(MACOS_TEST_PACKAGES)"; \
 	$(GO) test -timeout $(TEST_TIMEOUT) $(MACOS_TEST_PACKAGES) || exit 1; \
-	$(GO) test -timeout $(TEST_TIMEOUT) -run TestTheOperatingSystemProbeTriesTheConnectionUnderTheDeveloperSandbox ./internal/beads || exit 1; \
-	$(GO) test -timeout $(TEST_TIMEOUT) -run TestAServerOnAPortTheSystemChoosesAnswersUnderADevelopersSettings ./internal/backend/claudecode
+	for entry in $(MACOS_TESTS); do \
+		package=$${entry%%=*}; pattern=$${entry#*=}; \
+		echo "$(GO) test -timeout $(TEST_TIMEOUT) -run '$$pattern' $$package"; \
+		$(GO) test -timeout $(TEST_TIMEOUT) -run "$$pattern" "$$package" || exit 1; \
+	done
 
 # The race detector over exactly the packages MACOS_TEST_PACKAGES lists, meant
 # for the checks on main once the project configuration names it there. GitHub's
@@ -394,7 +415,7 @@ DOCUMENT_TESTS = $(DOCCHECK_TESTS) \
 	./internal/chat='^(TestHealthRulesAreInLivePersonasTemplatesAndBuiltPrompts|TestTheOperatorsGuidesNameTheReasonsTheResolverAccepts|TestADecodedLaneReportAndDigestCarryCorrectionsToTheirPass|TestAnInteractiveConversationFlagsADigestAsSoonAsItIsFiled|TestConversationPostMortemsAreFlaggedWhetherStreamedOrHeld|TestStreamingFlagsTheWordsShownBeforeATurnIsCutOff|TestTheConversationReportsListingFlagsADigestsWords|TestTheReleaseNotesReadTheAdmissionsThisPackageWrites)$$' \
 	./internal/checks='^(TestTheGettingStartedWalksListCoversTheReadmeAndTheProgram)$$' \
 	./internal/cli='^(TestAFailedOneShotTurnStillFlagsItsCollectedDigest|TestAOneShotConversationFlagsADigestAsSoonAsItIsFiled|TestAReleasesNotesSayWhatLanded|TestCIPassesAtOnceOnlyForChangesMadeOfGovernedDocuments|TestChatResolvesTheConfiguredProductManager|TestEveryConversationOpensThroughTheCallThatCarriesTheDefinitionsToolSet|TestEveryHarnessOpeningIsWrittenByTheHarness|TestEveryReaderOfAgentsLoadsThroughTheActivationRecord|TestNothingOpensTheStateRootUnguarded|TestPipelineGivesChecksTheConfiguredBudget|TestPipelineIsWiredToLandAndToFileARedLanding|TestRepositoryConfigurationEnforcesAutomaticIntegration|TestTheAccountScriptRefusesWithoutAYoyoToAsk|TestTheProductionWiringKeepsWhatEveryDeveloperAndReviewerInvocationIsSent|TestTheAccountScriptSignsInWhereTheHarnessReadsTheAccount|TestTheChecksNarrowOnlyToWhatTheChangeCanReach|TestTheOperatorQuestionsSkillNamesOnlyCommandsThatExist|TestTheOperatorQuestionsSkillNamesWhatADecisionCarries|TestTheEpicModeSkillNamesOnlyCommandsThatExist|TestTheEpicModeSkillNamesTheStatusItReadsFrom|TestTheRaceCheckRunOnceMoreRunsOnlyTheFailingTests|TestTheRaceCheckRunsEveryOrchestratorTestOnceWhenSplit|TestTheRaceCheckSkipsOnlyChangesThatCannotReachGo|TestTheReleaseVerbExcusesOnlyExportsARunAllows|TestTheReleaseVerbRefusesWhatItShould|TestTheReleaseWorkflowPublishesTheCuratedNotesAlone|TestTheReportsCommandFlagsWordsInADigestAndItsHandling|TestTheSetupSkillExampleIsAReportThisBuildCouldHaveProduced|TestTheSetupSkillIsWrittenAgainstTheSchemaThisBuildEmits|TestTheSetupSkillNamesEveryFieldOfTheReportsItActsOn|TestTheSweepListingFlagsTheSummaryQuestionsAndFindings|TestThisRepositoryOwnOperatorsBindTheirNamespaces|TestThisRepositorySlackAllowListDerivesFromItsGrants)$$' \
-	./internal/composition='^(TestEveryShellFileInThisRepositoryParses|TestEveryStructuredFileInThisRepositoryDecodes|TestEveryTestThatReadsThisCheckoutIsAmongTheDocumentTests|TestEveryTestTheDoccheckTargetNamesExists|TestEveryTestTheDocumentTestsNameExists|TestEveryWorkflowInThisRepositoryIsShapedLikeOne|TestEveryWorkflowInThisRepositoryPinsWhatItInstalls|TestFmtcheck|TestNoTestInThisRepositoryMeasuresAFixedDateAgainstTheRealClock|TestTheGettingStartedWalkthroughRefusesAScratchRootInsideARepository|TestTheMacOSRaceCheckRunOnceMoreRunsOnlyTheFailingTests|TestTheMacOSRaceCheckRunsExactlyTheMacOSTestPackages|TestTheMacOSRaceCheckSaysSoAndPassesOffMacOS|TestTheCodexResumeCheckRunsOnlyForTheCodexAdapter|TestTheCodexResumeTargetSaysWhenItCouldNotRun|TestTheDoccheckTargetRunsEveryEntryAndFailsIfAnyFails|TestTheDocumentChecksAreTheDoccheckTarget|TestTheInstallScriptDoesWhatItSaysOnAMachineThatHasNothing|TestTheSessionInstructionFilesAreOneFile|TestTheSessionInstructionsCarryNoGeneratedTrackerSection|TestTheSessionInstructionsSayWhoseTheyAre)$$' \
+	./internal/composition='^(TestEveryShellFileInThisRepositoryParses|TestEveryStructuredFileInThisRepositoryDecodes|TestEveryTestThatReadsThisCheckoutIsAmongTheDocumentTests|TestEveryTestTheDoccheckTargetNamesExists|TestEveryTestTheDocumentTestsNameExists|TestEveryWorkflowInThisRepositoryIsShapedLikeOne|TestEveryWorkflowInThisRepositoryPinsWhatItInstalls|TestEveryPackageWhoseTestsSkipOffMacOSOrInASandboxIsAMacOSTestPackage|TestFmtcheck|TestNoTestInThisRepositoryMeasuresAFixedDateAgainstTheRealClock|TestTheGettingStartedWalkthroughRefusesAScratchRootInsideARepository|TestTheMacOSRaceCheckRunOnceMoreRunsOnlyTheFailingTests|TestTheMacOSRaceCheckRunsExactlyTheMacOSTestPackages|TestTheMacOSRaceCheckSaysSoAndPassesOffMacOS|TestTheCodexResumeCheckRunsOnlyForTheCodexAdapter|TestTheCodexResumeTargetSaysWhenItCouldNotRun|TestTheDoccheckTargetRunsEveryEntryAndFailsIfAnyFails|TestTheDocumentChecksAreTheDoccheckTarget|TestTheInstallScriptDoesWhatItSaysOnAMachineThatHasNothing|TestTheSessionInstructionFilesAreOneFile|TestTheSessionInstructionsCarryNoGeneratedTrackerSection|TestTheSessionInstructionsSayWhoseTheyAre)$$' \
 	./internal/config='^(TestEveryPersonaNamesTheReasonsTheResolverAccepts|TestNothingButTheMigrationNamesTheEarlierConfigurationsHome|TestNothingOnTheLaunchOrInstructionPathReadsTheMCPConfiguration|TestNothingOnTheLaunchRecordOrSurfacePathReadsTheIntakeSection|TestPersonasAndPassPromptsApplyStandingGoals|TestPersonasThatAskTheOperatorAskOneDecisionAndOfferDiscussion|TestPersonasPassPromptsAndRemitWriteForAPerson|TestRemitsApplyStandingGoals|TestReviewerPersonaJudgesEveryChangeAgainstStandingGoals|TestSchemaKeysReadEveryKeyTheTemplateAndThisProjectWrite|TestTheBatchWorkedExampleLoadsThroughOrdinaryConfigurationLoading|TestTheMCPWorkedExampleLoadsIntoAnInitProject|TestThisProjectsArchitectPassUsesPriorityThenAgeEvery45Minutes|TestThisProjectsGoChecksNameTheirFailingTestsWithTheirFiles|TestThisRepositorysPersonasCarryEveryTemplatePassage)$$' \
 	./internal/cost/costevent='^(TestOnlyThisPackageDecodesACostEvent)$$' \
 	./internal/contextbundle='^(TestTheHarnessRecognizesThisRepository)$$' \

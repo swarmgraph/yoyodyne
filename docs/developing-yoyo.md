@@ -91,9 +91,23 @@ is the arithmetic, and [where the whole suite runs](configuration.md#where-the-w
 is the arrangement.
 
 `make test-macos` runs the tests only macOS exercises (the keychain, launchd,
-and file system, process and terminal handling) in the packages that hold them.
-It also runs the two tests that reproduce the developer sandbox under
-`sandbox-exec`, in `internal/beads` and `internal/backend/claudecode`.
+and file system, process and terminal handling). It runs the packages the
+Makefile's `MACOS_TEST_PACKAGES` names whole, then each entry of `MACOS_TESTS`,
+which names single tests by package and `-run` pattern. `MACOS_TESTS` holds the
+two tests that reproduce the developer sandbox under `sandbox-exec`, in
+`internal/beads` and `internal/backend/claudecode`.
+Every test that skips itself off macOS or inside a sandbox has to be in one of
+the two lists, because GitHub's Linux machines and a developer run's sandboxed
+checks both skip it and this is the one place it runs before landing. A package
+is listed whole by default; where running the whole package costs far more than
+its few such tests, those tests are named instead, as `internal/orchestrator`'s
+one is. A test in `internal/composition` finds every such test in the source —
+a test file built only on macOS, a skip inside an `if` comparing `runtime.GOOS`
+with `"darwin"`, or a skip whose message says "sandbox" — and fails, naming the
+package and the test, when neither list covers it. A package listed by name
+passes only when every such test in it is named, and a whole file built only on
+macOS, or a skip in a helper rather than in the test itself, is covered only by
+listing its package whole.
 This repository turns on `execution.ci_checks`, so a run's short local check is
 `make fmtcheck`, `make vet`, `make build` and `make test-macos`, and GitHub's
 required checks cover the rest; CI runs on Ubuntu and cannot stand in for these.
