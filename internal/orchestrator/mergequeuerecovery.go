@@ -820,6 +820,9 @@ func (p MergeQueuePromoter) recover(ctx context.Context, key runstate.MergeQueue
 	if splitsDocumentCandidate(failure) {
 		return recovered, p.splitDocumentCandidate(q, failure)
 	}
+	if splitsCodeCandidate(failure) {
+		return recovered, p.splitCodeCandidate(q, failure)
+	}
 	q.landing.Handback = q.decide(failure)
 	if err := q.save(); err != nil {
 		q.landing.Handback = nil

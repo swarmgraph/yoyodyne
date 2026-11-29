@@ -859,6 +859,12 @@ type MergeQueueLanding struct {
 	// failed, and is to be tried as a candidate of its own before it shares
 	// one again. It does not end the entry's turn in the queue.
 	TryAlone *MergeQueueTryAlone `json:"try_alone,omitempty"`
+	// Split says the entry is in a part of a code candidate of several that
+	// failed and was cut into parts (mergequeuesplit.go): the generation that
+	// carries the split. A part that fails again is cut again, and the mark is
+	// replaced by the newer split's; it is never removed. It does not end the
+	// entry's turn in the queue.
+	Split *MergeQueueSplitMark `json:"split,omitempty"`
 }
 
 // NewMergeQueueLanding is the empty landing record of an entry.
@@ -991,6 +997,9 @@ func (l MergeQueueLanding) validate(productID domain.ProductID, key MergeQueueKe
 	}
 	if t := l.TryAlone; t != nil {
 		problems = append(problems, t.validate()...)
+	}
+	if m := l.Split; m != nil {
+		problems = append(problems, m.validate()...)
 	}
 	if h := l.Handback; h != nil {
 		problems = append(problems, h.validate()...)
@@ -1356,6 +1365,9 @@ func extendsLanding(recorded, revised MergeQueueLanding) error {
 	}
 	if was := recorded.TryAlone; was != nil && (revised.TryAlone == nil || !revised.TryAlone.same(*was)) {
 		return conflict("a mark to try an entry alone after its candidate failed is never withdrawn or rewritten")
+	}
+	if was := recorded.Split; was != nil && (revised.Split == nil || (!revised.Split.same(*was) && !revised.Split.At.After(was.At))) {
+		return conflict("the mark of a split is never withdrawn, and is replaced only by a later split's")
 	}
 	if was := recorded.Handback; was != nil {
 		now := revised.Handback

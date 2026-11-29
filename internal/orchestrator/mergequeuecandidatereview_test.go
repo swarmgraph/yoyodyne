@@ -5,7 +5,7 @@ package orchestrator
 // what follows each of its three verdicts — the candidate approved, the second
 // entry refused by name, the candidate refused as a whole — is exactly that
 // verdict's: only the second entry's run is handed the second's refusal, and a
-// refusal of the whole names every entry and hands it to no one run.
+// refusal of the whole splits the candidate and hands nothing to any run.
 
 import (
 	"context"
@@ -178,12 +178,17 @@ func TestARefusalOfTheSecondOfThreeEntriesHandsBackOnlyThatEntrysRun(t *testing.
 	if set := newest[len(newest)-1]; set.Invalidated == nil || set.Invalidated.Reason != runstate.MergeQueueEntriesRefused {
 		t.Fatalf("candidate = %#v, want it set aside for its refused entry", set.Invalidated)
 	}
+	// The two changes nobody refused are one part, built again together next.
+	if split := f.splitOf(entries[0]); split.Kind != runstate.MergeQueueSplitRefusedEntries || len(split.Parts) != 1 ||
+		!slices.Equal(split.Parts[0], []string{entries[0].EntryID, entries[2].EntryID}) {
+		t.Fatalf("split = %#v, want the first and third entries as one part", split)
+	}
 	if again, err := f.recover(); err != nil || repair.count() != 1 || again.Handback != nil {
 		t.Fatalf("Recover() again = %#v, %v; want nothing handed back twice", again, err)
 	}
 }
 
-func TestARefusalOfAThreeEntryCandidateAsAWholeNamesEveryEntry(t *testing.T) {
+func TestARefusalOfAThreeEntryCandidateAsAWholeSplitsIt(t *testing.T) {
 	t.Parallel()
 
 	f, entries, generation := threeEntryCandidate(t)
@@ -197,13 +202,18 @@ func TestARefusalOfAThreeEntryCandidateAsAWholeNamesEveryEntry(t *testing.T) {
 	if err != nil || recovered.Failure.Class != runstate.MergeQueueCandidateDefect || recovered.Failure.Attributed || len(recovered.Failure.RefusedEntries) != 0 {
 		t.Fatalf("Recover() = %#v, %v; want a defect of the candidate no one entry answers for", recovered, err)
 	}
-	handback := f.landingOf(entries[0]).Handback
-	if handback == nil || handback.Continuation != runstate.MergeQueueUnattributed || repair.count() != 0 {
-		t.Fatalf("handback = %#v, handed to a run %d times; want it for the development manager and given to no run", handback, repair.count())
+	// Nothing names the change at fault, so the candidate is cut into parts and
+	// nobody is handed back or charged.
+	if recovered.Handback != nil || repair.count() != 0 {
+		t.Fatalf("handback = %#v, handed to a run %d times; want the candidate split and nothing charged", recovered.Handback, repair.count())
+	}
+	split := f.splitOf(entries[0])
+	if split.Kind != runstate.MergeQueueSplitReview || !strings.Contains(split.Why, "the first and third rename the same function") {
+		t.Fatalf("split = %#v, want it split for the review's refusal", split)
 	}
 	for _, entry := range entries {
-		if !strings.Contains(handback.Reason, entry.WorkItemID) || !strings.Contains(handback.Reason, entry.RunID) {
-			t.Fatalf("handback reason = %q, want it to name %s and its run", handback.Reason, entry.WorkItemID)
+		if landing := f.landingOf(entry); landing.Handback != nil || landing.Split == nil {
+			t.Fatalf("entry %s = handed back %#v, mark %#v; want it waiting in a part of the split", entry.EntryID, landing.Handback, landing.Split)
 		}
 	}
 }

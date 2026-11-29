@@ -1589,6 +1589,9 @@ var standingWarningAgeSeconds = 5 * 60;
       if (queue.first_rule) {
         row.appendChild(el("p", "held-reason", "First in the queue's order (" + queue.first_rule + "): " + queue.first_why));
       }
+      if (queue.figures && (queue.figures.candidates > 0 || queue.figures.splits > 0)) {
+        row.appendChild(el("p", "held-reason", "Figures: " + queue.figures.says));
+      }
       var entries = el("ul", "held-list");
       (queue.entries || []).forEach(function (entry) {
         var said = entry.place + ". " + namedOr(entry.work_item_id, entry.work_item_id + " " + entry.title) + " \u2014 " + entry.label + ", in " + entry.mode_label + " \u2014 " + entry.why;
@@ -1602,6 +1605,14 @@ var standingWarningAgeSeconds = 5 * 60;
         // the words the read model wrote for every surface.
         if (entry.in_order && entry.in_order.says) {
           item.appendChild(el("p", "held-reason", "In the queue's order: " + entry.in_order.says));
+        }
+        // Every change the entry's candidate carries, and the split of a
+        // failed candidate it is in a part of, in the read model's words.
+        if (entry.carries_says) {
+          item.appendChild(el("p", "held-reason", "Its candidate carries " + entry.carries_says));
+        }
+        if (entry.split && entry.split.says) {
+          item.appendChild(el("p", "held-reason", "Split: " + entry.split.says));
         }
         // GitHub's required checks on the candidate: the wait for GitHub to
         // start them apart from the time they ran, in the read model's words.

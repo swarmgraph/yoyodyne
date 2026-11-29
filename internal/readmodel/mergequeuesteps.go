@@ -156,6 +156,8 @@ func setStep(read *QueueEntryStanding, entry runstate.MergeQueueEntry, landing r
 			read.left = completion.QueueAt
 		} else if handback := landing.Handback; handback != nil {
 			read.left = handback.At
+		} else if with := landing.LandedWith; with != nil {
+			read.left = with.At
 		}
 		return
 	case QueueEntryReleased, QueueEntrySetAside:

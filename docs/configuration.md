@@ -8391,12 +8391,28 @@ work item. When it lands, every entry is recorded as landed by the one merge,
 with the entries landed beside it, and each entry's run and work item are told;
 the cost of the checks and the review is shared equally between the entries'
 runs. Where the candidate lands through a pull request, the pull request names
-each entry and its work item. A review that refuses named entries hands back
-only those, and the rest are built again without them. Cutting a failed
-candidate in two until the failing entry is found is not built yet: until it
-is, a candidate of several entries that fails a check, or that its review
-refuses as a whole, hands its first entry back to the development manager
-with every entry named, and the other entries wait for the next candidate.
+each entry and its work item. A candidate never lands with an entry that left
+the queue after it was built — superseded, withdrawn, or newly held — but is
+built again without it, and nothing is charged.
+
+A review that refuses named entries hands back only those, and the rest are
+built again together as the next candidate, checked and reviewed afresh. A
+candidate of several entries that fails a check, after the reruns any check is
+given, or that changes protected paths, or that its review refuses as a whole,
+is cut in two in its order, the first part taking the larger half. Each part is
+built on the target as it stands at its turn and checked and reviewed afresh; a
+part that passes lands, and a part that fails is cut again. Only an entry that
+fails on a candidate of its own is handed back with a repair charged; the
+entries of parts that pass are charged nothing. The parts take the next
+candidates ahead of everything but priority 0 code and a code entry brought up
+to date after a conflict, and a part never takes a new entry. The split is
+written down before the first part is built, so after a restart the queue goes
+on from the next part; a split whose record cannot be read leaves its entries
+waiting in the order with nothing charged, and the next choice says so. `yoyo
+status` and the dashboard show each entry's part, the candidate it came from
+and why that one was split, the parts still to try, and the queue's figures for
+the last day: entries per landed candidate, splits, and failures that did not
+repeat on any part.
 
 `execution.merge_queue`, `execution.merge_queue_step_overdue_after` and
 `execution.merge_queue_code_batch` are configuration keys, so a running part of

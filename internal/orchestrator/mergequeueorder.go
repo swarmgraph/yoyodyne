@@ -32,8 +32,11 @@ const (
 	// four hours or more first whatever its priority. It is removed and chooses
 	// nothing now; its name is kept so the records of choices it made read as
 	// they did.
-	MergeQueueRuleAged        = "waited four hours or more"
-	MergeQueueRuleUrgent      = "priority 0 code"
+	MergeQueueRuleAged   = "waited four hours or more"
+	MergeQueueRuleUrgent = "priority 0 code"
+	// MergeQueueRuleSplit is a part of a failed code candidate that was split
+	// (mergequeuesplit.go).
+	MergeQueueRuleSplit       = "a part of a split candidate"
 	MergeQueueRuleDocument    = "document"
 	MergeQueueRulePriority    = "code, by priority"
 	MergeQueueRuleUnreadable  = "code whose priority could not be read"
@@ -97,6 +100,12 @@ type MergeQueueChoice struct {
 	SharedWith []runstate.MergeQueueEntry
 	NotShared  []runstate.MergeQueueNotSharedWith
 	TriedAlone *runstate.MergeQueueTryAlone
+	// SplitPart is the part of a split the chosen entry heads, where the split
+	// rule chose it; SharedWith are then the rest of that part
+	// (mergequeuesplit.go). SplitUnread says, for each waiting entry marked as
+	// in a part whose split could not be read, that it waits in the order.
+	SplitPart   *splitPart
+	SplitUnread []string
 	// Held are the waiting entries not chosen because a change handed back for
 	// a conflict holds files they change, and FilesUnread the waiting entries
 	// whose files could not be read, which are never held.
@@ -173,6 +182,8 @@ func (c MergeQueueChoice) Why() string {
 		why = "it had waited four hours or more, and under the age rule, since removed, an entry that had waited that long went ahead of everything else whatever its priority"
 	case MergeQueueRuleUrgent:
 		why = "it is priority 0 code, which goes ahead of documents and other code"
+	case MergeQueueRuleSplit:
+		why = "it is in a part of a code candidate that failed and was split"
 	case MergeQueueRuleDocument:
 		why = "it is a document, and documents go ahead of code that is not priority 0"
 	case MergeQueueRulePriority:
@@ -202,10 +213,16 @@ func (c MergeQueueChoice) Why() string {
 		}
 		why += fmt.Sprintf("; it went ahead of %d %s admitted earlier (%s)", n, noun, strings.Join(c.Passed, ", "))
 	}
-	if c.Document {
+	switch {
+	case c.Document:
 		why += c.documentSharing()
-	} else {
+	case c.SplitPart != nil:
+		why += c.splitSays()
+	default:
 		why += c.sharing()
+	}
+	for _, unread := range c.SplitUnread {
+		why += "; " + unread
 	}
 	if c.TrackerUnread != "" {
 		why += "; " + c.TrackerUnread
@@ -270,6 +287,9 @@ type rankedEntry struct {
 	// that failed, and is to be tried as a candidate of its own, where that is
 	// still to be done (mergequeuedocumentbatch.go); nil otherwise.
 	alone *runstate.MergeQueueTryAlone
+	// split is the part of a split the entry is in, where it is in one
+	// (mergequeuesplit.go); nil otherwise.
+	split *splitPart
 }
 
 // queueOrder is what the order is chosen with. The worker that verifies the
@@ -423,7 +443,7 @@ func (o queueOrder) pickOn(ctx context.Context, key runstate.MergeQueueKey, wait
 	blockers := map[string][]string{}
 	files := map[string][]string{}
 	var firstReadError error
-	var remembered, forgotten []string
+	var remembered, forgotten, splitUnread []string
 	read := o.readEntryItems(ctx, waiting, returned)
 	turns := conflictTurns{records: o.records}
 	for _, entry := range waiting {
@@ -438,6 +458,10 @@ func (o queueOrder) pickOn(ctx context.Context, key runstate.MergeQueueKey, wait
 				}
 				if !r.document {
 					r.returnedAt = turns.of(entry, run)
+					var unread string
+					if r.split, unread = o.splitPart(entry); unread != "" {
+						splitUnread = append(splitUnread, unread)
+					}
 				} else {
 					r.alone = o.tryAlone(entry)
 				}
@@ -526,7 +550,7 @@ func (o queueOrder) pickOn(ctx context.Context, key runstate.MergeQueueKey, wait
 	for _, place := range places {
 		order = append(order, place.EntryID)
 	}
-	choice := MergeQueueChoice{Order: order, Places: places, TrackerUnread: unread, Held: holds.record(waiting, o.now), FilesUnread: holds.unreadable, holds: holds}
+	choice := MergeQueueChoice{Order: order, Places: places, TrackerUnread: unread, Held: holds.record(waiting, o.now), FilesUnread: holds.unreadable, holds: holds, SplitUnread: splitUnread}
 	if len(candidates) == 0 {
 		choice.Rule = MergeQueueRuleAllHeld
 		return choice, false
@@ -537,10 +561,14 @@ func (o queueOrder) pickOn(ctx context.Context, key runstate.MergeQueueKey, wait
 	choice.Document, choice.DocumentPassedOver, choice.HandedBackAt = chosen.document, passedOver, handedBackAt(chosen, rule)
 	// No entry a hold keeps back shares the chosen entry's candidate.
 	o.heldFor = holds.heldFor(o.heldFor)
-	if chosen.document {
+	switch {
+	case chosen.document:
 		choice.SharedWith, choice.NotShared = o.documentBatch(ctx, chosen, rule, ranked, blocked)
 		choice.TriedAlone = chosen.alone
-	} else {
+	case rule == MergeQueueRuleSplit:
+		// A part carries only the entries already in it.
+		choice.SharedWith, choice.SplitPart = splitPartOthers(chosen, candidates), chosen.split
+	default:
 		choice.SharedWith, choice.NotShared = o.share(ctx, chosen, rule, ranked, order, blocked)
 	}
 	return choice, true
@@ -805,13 +833,24 @@ func rank(candidates []rankedEntry, lastDocument bool) (rankedEntry, string, boo
 	}
 	var urgent []rankedEntry
 	for _, r := range candidates {
-		if !r.document && r.readable && r.priority == 0 {
+		if !r.document && r.readable && r.priority == 0 && r.split == nil {
 			urgent = append(urgent, r)
 		}
 	}
 	if len(urgent) > 0 {
 		chosen, placed := placedFirst(urgent)
 		return chosen, MergeQueueRuleUrgent, placed, false
+	}
+	// The parts of a split go next, ahead of every numbered rule left
+	// (mergequeuesplit.go).
+	var part *rankedEntry
+	for index := range candidates {
+		if r := &candidates[index]; r.split != nil && (part == nil || r.split.before(*part.split)) {
+			part = r
+		}
+	}
+	if part != nil {
+		return *part, MergeQueueRuleSplit, false, false
 	}
 	// No priority 0 code is waiting here, so any code entry is ordinary code
 	// under rule 4 or rule 5.
