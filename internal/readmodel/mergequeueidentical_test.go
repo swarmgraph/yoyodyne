@@ -18,7 +18,7 @@ func TestAQueuedCandidateNotReviewedAgainSaysWhyAndNamesTheEarlierReview(t *test
 		t.Fatalf("a candidate its reviewer judged reads %q / %q, want nothing said of a review not run", judged.Why, judged.Step)
 	}
 	generation.Review.SessionID = "earlier-reviewer-session"
-	generation.Review.Identical = &runstate.MergeQueueIdenticalApproval{RunID: entry.RunID, ApprovedHead: entry.ApprovedHead, Content: generation.Content}
+	generation.Review.Identical = &runstate.MergeQueueIdenticalApproval{RunID: entry.RunID, ApprovedHead: entry.ApprovedHead, ApprovedTree: generation.Content, Candidate: generation.Candidate, CandidateTree: generation.Content}
 	read := readQueueOf(t, entry, []runstate.MergeQueueGeneration{generation}, nil, nil)
 	if read.State != QueueEntryVerified {
 		t.Fatalf("state = %q, want verified on the earlier approval", read.State)

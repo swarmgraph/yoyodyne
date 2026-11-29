@@ -531,13 +531,19 @@ type MergeQueueReviewEvidence struct {
 
 // MergeQueueIdenticalApproval names the earlier review a candidate's review
 // stands on where the candidate's files are identical to the head it approved.
+// Only a candidate of one entry is covered: a candidate of several carries
+// files no single approval judged.
 type MergeQueueIdenticalApproval struct {
 	// RunID is the run whose review approved ApprovedHead.
 	RunID string `json:"run_id"`
-	// ApprovedHead is the head that review approved, and Content is its tree,
-	// which is the candidate's tree too.
+	// ApprovedHead is the head that review approved, and ApprovedTree its tree
+	// as Git recorded it when the candidate was built.
 	ApprovedHead string `json:"approved_head"`
-	Content      string `json:"content"`
+	ApprovedTree string `json:"approved_tree"`
+	// Candidate is the candidate commit and CandidateTree its tree, which is
+	// ApprovedTree: the two trees being identical is why no review was run.
+	Candidate     string `json:"candidate"`
+	CandidateTree string `json:"candidate_tree"`
 }
 
 // Says is the review that was not run, in plain words, naming the earlier one.
@@ -554,11 +560,16 @@ func (a *MergeQueueIdenticalApproval) validate(g MergeQueueGeneration, decision 
 	if err := mergeQueueText("run carrying the earlier approval", a.RunID, true); err != nil {
 		problems = append(problems, err)
 	}
-	if !slices.Contains(g.Heads, a.ApprovedHead) {
+	if len(g.Heads) != 1 {
+		problems = append(problems, fmt.Errorf("the candidate merges %d heads, and an earlier approval stands only for a candidate of one", len(g.Heads)))
+	} else if g.Heads[0] != a.ApprovedHead {
 		problems = append(problems, fmt.Errorf("the earlier approval names head %q, which the candidate does not merge", a.ApprovedHead))
 	}
-	if a.Content != g.Content {
-		problems = append(problems, fmt.Errorf("the earlier approval was of files %q, and the candidate's are %q", a.Content, g.Content))
+	if a.Candidate != g.Candidate || a.CandidateTree != g.Content {
+		problems = append(problems, fmt.Errorf("the earlier approval names candidate %q with files %q, and this candidate is %q with files %q", a.Candidate, a.CandidateTree, g.Candidate, g.Content))
+	}
+	if a.ApprovedTree != a.CandidateTree {
+		problems = append(problems, fmt.Errorf("the earlier approval was of files %q, and the candidate's are %q", a.ApprovedTree, a.CandidateTree))
 	}
 	if decision != "approve" {
 		problems = append(problems, fmt.Errorf("an earlier approval is recorded with the decision %q", decision))
@@ -658,10 +669,17 @@ const (
 	// commit, or the target moved some other way. Like a moved target it says
 	// nothing about the change and is never charged to it.
 	MergeQueueBaseNotLanded MergeQueueInvalidationReason = "base_not_landed"
+	// MergeQueueReviewedFilesDiffer is a candidate whose review is an earlier
+	// approval of identical files (MergeQueueIdenticalApproval), found under the
+	// promotion lease, with both trees read from Git again just before landing,
+	// to carry files that differ from the approved head's. The approval does not
+	// answer for it, so it is built again and earns a review of its own; it is
+	// never charged to the change.
+	MergeQueueReviewedFilesDiffer MergeQueueInvalidationReason = "reviewed_files_differ"
 )
 
 func (r MergeQueueInvalidationReason) valid() bool {
-	return r == MergeQueueTargetMoved || r == MergeQueueChecksChanged || r == MergeQueueCandidateLost || r == MergeQueueBaseNotLanded
+	return r == MergeQueueTargetMoved || r == MergeQueueChecksChanged || r == MergeQueueCandidateLost || r == MergeQueueBaseNotLanded || r == MergeQueueReviewedFilesDiffer
 }
 
 // MergeQueueInvalidation is when and why a generation stopped being
