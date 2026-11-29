@@ -451,6 +451,7 @@ func (w MergeQueueWorker) chooseNext(ctx context.Context, key runstate.MergeQueu
 	choice, chosen := order.choose(ctx, waiting, started)
 	if after == "" {
 		queueChose(ctx, choice)
+		w.reportLongWaits(ctx, key, waiting, unlanded, choice)
 	}
 	return choice, chosen, nil
 }

@@ -239,6 +239,12 @@ type QueueEntryStanding struct {
 	// Overdue is set where the entry is a problem: its step has run past the
 	// bound, or GitHub will not make its merge by itself.
 	Overdue *QueueEntryOverdue `json:"overdue,omitempty"`
+	// InOrder is the entry's place in the order the queue's rules last took the
+	// waiting entries in, and what put it there, where that choice ranked it.
+	InOrder *QueueOrderPlace `json:"in_order,omitempty"`
+	// admitted is when the entry joined the queue, which is when its change's
+	// approval was recorded.
+	admitted time.Time
 	// returned says the entry's change was handed back for a conflict and not
 	// yet given to its run, whose record may say what it waits for.
 	returned bool
@@ -254,6 +260,93 @@ type QueueEntryStanding struct {
 	// repeatedStop is the queue's worker stopping on this entry the same way
 	// on its latest passes, where it has (mergequeuesteps.go).
 	repeatedStop *queueRepeatedStop
+}
+
+// QueueOrderPlace is one waiting entry's place in the queue's order: the
+// place, the rule that puts it there, whether the Lead Product Manager's
+// placement of its work item put it ahead, its priority, and how long it has
+// waited, with all of it said in one line.
+type QueueOrderPlace struct {
+	Place            int    `json:"place"`
+	Rule             string `json:"rule"`
+	PlacedFirst      bool   `json:"placed_first,omitempty"`
+	Priority         *int   `json:"priority,omitempty"`
+	PriorityLastRead bool   `json:"priority_last_read,omitempty"`
+	WaitsOnItem      bool   `json:"waits_on_item,omitempty"`
+	// Waited is how long the entry has waited since it joined the queue, and
+	// zero where no time was given to measure it against.
+	Waited time.Duration `json:"waited,omitempty"`
+	// Says is all of the above in ordinary words, as every surface prints it.
+	Says string `json:"says"`
+}
+
+// orderPlaces gives each open entry its place in the queue's last recorded
+// order, where that order ranked it. open is already in that order.
+func orderPlaces(open []QueueEntryStanding, places []runstate.MergeQueueOrderPlace, now time.Time) {
+	byEntry := make(map[string]runstate.MergeQueueOrderPlace, len(places))
+	for _, place := range places {
+		if _, seen := byEntry[place.EntryID]; !seen {
+			byEntry[place.EntryID] = place
+		}
+	}
+	number := 0
+	for i := range open {
+		recorded, ranked := byEntry[open[i].EntryID]
+		if !ranked {
+			continue
+		}
+		number++
+		place := QueueOrderPlace{Place: number, Rule: recorded.Rule, PlacedFirst: recorded.PlacedFirst,
+			Priority: recorded.Priority, PriorityLastRead: recorded.PriorityLastRead, WaitsOnItem: recorded.WaitsOnItem}
+		if !now.IsZero() && !open[i].admitted.IsZero() && now.After(open[i].admitted) {
+			place.Waited = now.Sub(open[i].admitted)
+		}
+		place.Says = place.says()
+		open[i].InOrder = &place
+	}
+}
+
+// says is the place in one line: "place 2 in the queue's order, by the rule
+// code, by priority; priority 1; its work item was placed first, which put it
+// ahead of entries approved earlier; waiting 5 hours 10 minutes".
+func (p QueueOrderPlace) says() string {
+	parts := []string{fmt.Sprintf("place %d in the queue's order, by the rule %s", p.Place, p.Rule)}
+	if p.Priority != nil {
+		priority := fmt.Sprintf("priority %d", *p.Priority)
+		if p.PriorityLastRead {
+			priority += ", as last read, because the tracker could not be read"
+		}
+		parts = append(parts, priority)
+	}
+	if p.PlacedFirst {
+		parts = append(parts, "its work item was placed first, which put it ahead of entries approved earlier")
+	}
+	if p.WaitsOnItem {
+		parts = append(parts, "its work item depends on another waiting entry's item, so it waits for that one to land")
+	}
+	if p.Waited > 0 {
+		parts = append(parts, "waiting "+waitedWords(p.Waited))
+	}
+	return strings.Join(parts, "; ")
+}
+
+// waitedWords is a wait in hours and minutes, in words.
+func waitedWords(waited time.Duration) string {
+	minutes := int(waited / time.Minute)
+	hours, minutes := minutes/60, minutes%60
+	unit := func(n int, one string) string {
+		if n == 1 {
+			return "1 " + one
+		}
+		return fmt.Sprintf("%d %ss", n, one)
+	}
+	switch {
+	case hours == 0:
+		return unit(minutes, "minute")
+	case minutes == 0:
+		return unit(hours, "hour")
+	}
+	return unit(hours, "hour") + " " + unit(minutes, "minute")
 }
 
 // StepSays is the entry's step and since when, as every surface prints it,
@@ -389,6 +482,7 @@ func readMergeQueue(queues MergeQueues, key runstate.MergeQueueKey, now time.Tim
 		if len(open) > 0 && len(pass.Order.Entries) > 0 && open[0].EntryID == pass.Order.Entries[0] {
 			standing.FirstEntry, standing.FirstRule, standing.FirstWhy = open[0].EntryID, pass.Order.Rule, pass.Order.Why
 		}
+		orderPlaces(open, pass.Order.Places, now)
 	}
 	placeTheHead(open, left, standing)
 	overdueSteps(&standing, open, now, overdueAfter)
@@ -479,7 +573,7 @@ func readQueueEntry(queues MergeQueues, key runstate.MergeQueueKey, entry runsta
 	read := QueueEntryStanding{
 		EntryID: entry.EntryID, Order: entry.Order, Place: entry.WorkPlace(), WorkItemID: entry.WorkItemID,
 		Title: entry.WorkItemTitle, RunID: entry.RunID, Mode: entry.Mode, ModeWhy: entry.ModeEvidence.Explanation,
-		Supersedes: entry.Supersedes, State: QueueEntryWaiting,
+		Supersedes: entry.Supersedes, State: QueueEntryWaiting, admitted: entry.AdmittedAt,
 	}
 	landing, landed, err := queues.Landing(key, entry.EntryID)
 	if err != nil {
@@ -663,6 +757,9 @@ func (s Standing) RenderMergeQueues() string {
 		}
 		for _, entry := range queue.Entries {
 			fmt.Fprintf(&rendered, "  %d. %s %s — %s, in %s — %s\n", entry.Place, entry.WorkItemID, entry.Title, entry.Label, entry.ModeLabel, entry.Why)
+			if entry.InOrder != nil {
+				fmt.Fprintf(&rendered, "     in the queue's order: %s\n", entry.InOrder.Says)
+			}
 			if step := entry.StepSays(); step != "" {
 				fmt.Fprintf(&rendered, "     now: %s\n", step)
 			}

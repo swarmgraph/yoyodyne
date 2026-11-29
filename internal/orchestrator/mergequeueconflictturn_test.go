@@ -137,7 +137,7 @@ func TestAChangeBroughtUpToDateAfterAConflictTakesTheNextTurnAheadOfEverything(t
 	if got.Entry.EntryID != "back" || got.Rule != MergeQueueRuleReturned {
 		t.Fatalf("chose %s by %q, want the change brought up to date by its own rule", got.Entry.EntryID, got.Rule)
 	}
-	if strings.Join(got.Order, ",") != "back,aged,p0,doc" {
+	if strings.Join(got.Order, ",") != "back,p0,doc,aged" {
 		t.Fatalf("order %v, want the returned change first and the rest as the numbered rules take them", got.Order)
 	}
 	why := got.Selection().Why
@@ -311,7 +311,7 @@ func TestARestartGoesOnFromTheRecordsAndUnreadableRecordsGiveNoTurn(t *testing.T
 		t.Fatalf("chose %s then %s (orders %v and %v), want y both times", before.Entry.EntryID, after.Entry.EntryID, before.Order, after.Order)
 	}
 	q.down = true
-	if got := q.choose(t); got.Entry.EntryID != "aged" || got.Rule != MergeQueueRuleAged {
-		t.Fatalf("with the queue's records unreadable chose %s by %q, want the aged entry", got.Entry.EntryID, got.Rule)
+	if got := q.choose(t); got.Entry.EntryID != "x" || got.Rule != MergeQueueRulePriority {
+		t.Fatalf("with the queue's records unreadable chose %s by %q, want x, the first priority 1 entry, by the numbered rules", got.Entry.EntryID, got.Rule)
 	}
 }

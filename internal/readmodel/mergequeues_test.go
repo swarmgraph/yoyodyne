@@ -467,3 +467,57 @@ func TestARejoinedChangeSaysWhichChangeItWaitsToHoldFor(t *testing.T) {
 		}
 	}
 }
+
+// Each waiting entry is shown with its place in the queue's order, the rule
+// that puts it there, its priority, whether a placement put it ahead, and how
+// long it has waited (yoyodyne-ifd.429.320).
+func TestEachWaitingEntryIsShownWithItsPlaceAndWhy(t *testing.T) {
+	t.Parallel()
+
+	key := runstate.MergeQueueKey{Repository: "yoyodyne", TargetBranch: "main"}
+	now := time.Date(2026, 11, 28, 18, 0, 0, 0, time.UTC)
+	older := fixtureEntry(1, "yoyodyne-ifd.1", "Older priority 2", runstate.MergeQueueHarness)
+	older.AdmittedAt = now.Add(-6*time.Hour - 10*time.Minute)
+	placed := fixtureEntry(2, "yoyodyne-ifd.2", "Placed first", runstate.MergeQueueHarness)
+	placed.AdmittedAt = now.Add(-time.Hour)
+	two := 2
+	pass := &runstate.MergeQueuePass{
+		At: now, Outcome: runstate.MergeQueuePassWaiting, Says: "waiting",
+		Order: &runstate.MergeQueueOrder{Entries: []string{placed.EntryID, older.EntryID}, Rule: "code, by priority", Why: "placed first",
+			Places: []runstate.MergeQueueOrderPlace{
+				{EntryID: placed.EntryID, Rule: "code, by priority", PlacedFirst: true, Priority: &two},
+				{EntryID: older.EntryID, Rule: "code, by priority", Priority: &two, PriorityLastRead: true},
+			}},
+	}
+	queues := fixtureQueues{
+		keys:    []runstate.MergeQueueKey{key},
+		entries: map[string][]runstate.MergeQueueEntry{"main": {older, placed}},
+		pass:    pass,
+	}
+	standing := ReadStanding(context.Background(), Sources{MergeQueues: queues, Now: func() time.Time { return now }})
+	entries := standing.MergeQueues[0].Entries
+	if len(entries) != 2 || entries[0].EntryID != placed.EntryID || entries[0].InOrder == nil || entries[1].InOrder == nil {
+		t.Fatalf("entries %+v, want both placed in the chosen order", entries)
+	}
+	first, second := *entries[0].InOrder, *entries[1].InOrder
+	if first.Place != 1 || !first.PlacedFirst || first.Waited != time.Hour || second.Place != 2 || second.Waited != 6*time.Hour+10*time.Minute {
+		t.Fatalf("places %+v and %+v, want 1 placed first waiting an hour, and 2", first, second)
+	}
+	rendered := standing.RenderMergeQueues()
+	for _, want := range []string{
+		"in the queue's order: place 1 in the queue's order, by the rule code, by priority; priority 2; its work item was placed first, which put it ahead of entries approved earlier; waiting 1 hour",
+		"in the queue's order: place 2 in the queue's order, by the rule code, by priority; priority 2, as last read, because the tracker could not be read; waiting 6 hours 10 minutes",
+	} {
+		if !strings.Contains(rendered, want) {
+			t.Fatalf("rendered queues do not say %q:\n%s", want, rendered)
+		}
+	}
+
+	// A pass recorded before places were kept shows no place line.
+	queues.pass = &runstate.MergeQueuePass{At: now, Outcome: runstate.MergeQueuePassWaiting, Says: "waiting",
+		Order: &runstate.MergeQueueOrder{Entries: []string{placed.EntryID, older.EntryID}, Rule: "code, by priority", Why: "placed first"}}
+	standing = ReadStanding(context.Background(), Sources{MergeQueues: queues, Now: func() time.Time { return now }})
+	if entries := standing.MergeQueues[0].Entries; entries[0].InOrder != nil || strings.Contains(standing.RenderMergeQueues(), "in the queue's order: place") {
+		t.Fatalf("an older pass was shown with places it never recorded")
+	}
+}
