@@ -144,6 +144,7 @@ var starts = map[string]launch{
 	"internal/orchestrator/escalationended.go Reconciler.endEscalation AdoptRun":                        because(writesTheRecord),
 	"internal/orchestrator/mergedisagreement.go Reconciler.findMergeDisagreement AdoptRun":              because(writesTheRecord),
 	"internal/orchestrator/mergequeueworker.go MergeQueueWorker.ask reviewer.Review":                    because("reviews a change already in the merge queue, which carries on to landing"),
+	"internal/orchestrator/mergequeueshadow.go MergeQueueWorker.beginShadowReview reviewer.Review":      because("a second review made inside a merge queue candidate's review and under its hold, which decides nothing"),
 	"internal/orchestrator/personmerge.go Reconciler.refusePersonMergeUpdate AdoptRun":                  because(writesTheRecord),
 	"internal/orchestrator/personmerge.go Reconciler.settlePersonMerge AdoptRun":                        because(writesTheRecord),
 	"internal/orchestrator/pipeline.go activeRun.attemptDevelopment RunRequest{}":                       because(insideARun),

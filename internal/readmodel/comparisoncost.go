@@ -2,7 +2,11 @@ package readmodel
 
 // What each second review of a document publication cost, in the reading of
 // what the spend accomplished (execution.reviewer_models.compare_documents;
-// runstate/reviewcomparison.go).
+// runstate/reviewcomparison.go). A merge queue candidate's second review
+// (execution.reviewer_models.shadow_merge_queue) is marked the same way on the
+// cost log and names its sessions on the merge queue's record, not the run's,
+// so here it is among a run's lines no recorded review names; its own listing
+// is mergequeueshadow.go.
 //
 // A second review decides nothing, so its cost belongs to no verdict. It is
 // matched to the review by identity rather than by time: each of its lines in
@@ -137,12 +141,12 @@ func comparisonsSaid(reviews []SecondReviewCost) (float64, string) {
 	if unpriced > 0 {
 		cost = "at least " + cost
 	}
-	says := fmt.Sprintf("second reviews of documents on the cheaper model cost %s; it is in the reviewer's spend and in no review's cost above", cost)
+	says := fmt.Sprintf("second reviews made only to compare models cost %s; it is in the reviewer's spend and in no review's cost above", cost)
 	if made > 0 {
-		says = fmt.Sprintf("%s of documents on the cheaper model cost %s; it is in the reviewer's spend and in no review's cost above", count(made, "second review"), cost)
+		says = fmt.Sprintf("%s made only to compare models cost %s; it is in the reviewer's spend and in no review's cost above", count(made, "second review"), cost)
 	}
 	if unattributedCalls > 0 {
-		says += fmt.Sprintf(". %s costing $%.2f could not be tied to one second review, because the run's record names no session they ran in", count(unattributedCalls, "provider call"), unattributedUSD)
+		says += fmt.Sprintf(". %s costing $%.2f could not be tied to one document's second review, because the run's record names no session they ran in; a merge queue candidate's second review is named on the merge queue's record instead, and `yoyo model-trial merge-queue` lists it with its cost", count(unattributedCalls, "provider call"), unattributedUSD)
 	}
 	return total, says
 }

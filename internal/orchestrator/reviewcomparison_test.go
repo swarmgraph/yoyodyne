@@ -170,7 +170,7 @@ func TestASecondDocumentReviewThatDisagreesIsRecordedAndChangesNothing(t *testin
 		seconds[0].Model != "sonnet" || seconds[0].Decision != "repair" || seconds[0].CostUSD != 0.25 || seconds[0].Invocations != 1 {
 		t.Fatalf("second reviews = %+v, want the one on sonnet at its own cost", seconds)
 	}
-	if accomplished.ComparisonCostUSD != 0.25 || accomplished.CostUSD != 1.25 || !strings.Contains(accomplished.ComparisonsSays, "1 second review of documents on the cheaper model cost $0.25") {
+	if accomplished.ComparisonCostUSD != 0.25 || accomplished.CostUSD != 1.25 || !strings.Contains(accomplished.ComparisonsSays, "1 second review made only to compare models cost $0.25") {
 		t.Fatalf("second reviews cost %v of %v in all, said %q; want 0.25 of 1.25", accomplished.ComparisonCostUSD, accomplished.CostUSD, accomplished.ComparisonsSays)
 	}
 }
