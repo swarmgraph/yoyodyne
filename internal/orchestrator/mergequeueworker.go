@@ -218,6 +218,13 @@ type MergeQueueVerification struct {
 	// as it stands, so no candidate could be built. It is a defect of the
 	// change, handed back by the promoter (HandBackConflict).
 	Conflict *gitworktree.QueueCandidateConflict
+	// ConflictEntry is the entry whose head Conflict names: Entry, or another
+	// entry the candidate was to carry. Only that entry is handed back, exactly
+	// as it would be alone; the next candidate is built without it.
+	ConflictEntry runstate.MergeQueueEntry
+	// Others are the entries after Entry that the candidate carries, in the
+	// order it applied them, and none for a candidate of one entry.
+	Others []runstate.MergeQueueEntry
 	// UnreadableReview is why the entry is to be handed back because its
 	// reviewer answered maxMergeQueueUnreadableReviews times with no verdict that
 	// could be read, and empty otherwise. The driver hands it back
@@ -279,15 +286,7 @@ func (w MergeQueueWorker) Work(ctx context.Context, key runstate.MergeQueueKey) 
 	var ahead aheadCheck
 	defer func() { result = ahead.collect(result) }()
 	for {
-		// The checks are chosen again for each candidate, because a candidate
-		// whose forge checks could not settle has the next one run the full
-		// local checks (mergequeuequick.go).
-		generations, err := w.Queue.Generations(key, entry.EntryID)
-		if err != nil {
-			return outcome, err
-		}
-		configured := w.Pipeline.mergeQueueChecks(ctx, w.Candidates.CandidatePaths, entry, generations)
-		outcome, err = w.verify(ctx, lease, key, entry, run, author, configured, outcome, &ahead)
+		outcome, err = w.verify(ctx, lease, key, entry, run, author, outcome, &ahead)
 		var wait mergeQueueWait
 		if errors.As(err, &wait) {
 			outcome.Waiting = wait.reason
@@ -296,6 +295,7 @@ func (w MergeQueueWorker) Work(ctx context.Context, key runstate.MergeQueueKey) 
 		var conflict *gitworktree.QueueCandidateConflict
 		if errors.As(err, &conflict) {
 			outcome.Conflict = conflict
+			outcome.ConflictEntry = conflictedEntry(entry, outcome.Others, conflict.Head)
 			return outcome, nil
 		}
 		var unreadable mergeQueueUnreadableReview
@@ -312,8 +312,12 @@ func (w MergeQueueWorker) Work(ctx context.Context, key runstate.MergeQueueKey) 
 // verify takes one generation as far as it goes: to a gate it passes or
 // refuses, to a wait, or to the target moving under it, which is reported by
 // returning with neither a verdict nor a refusal so the caller builds again.
-func (w MergeQueueWorker) verify(ctx context.Context, lease *runstate.Lease, key runstate.MergeQueueKey, entry runstate.MergeQueueEntry, run runstate.State, author mergeQueueAuthors, configured runstate.MergeQueueCheckConfiguration, outcome MergeQueueVerification, ahead *aheadCheck) (MergeQueueVerification, error) {
-	generation, err := w.current(ctx, lease, key, entry, author, configured, outcome.Choice, &outcome.CheckoutRetries, &outcome.Resumed)
+//
+// The checks are chosen again for each candidate (current), because a
+// candidate whose forge checks could not settle has the next one run the full
+// local checks (mergequeuequick.go).
+func (w MergeQueueWorker) verify(ctx context.Context, lease *runstate.Lease, key runstate.MergeQueueKey, entry runstate.MergeQueueEntry, run runstate.State, author mergeQueueAuthors, outcome MergeQueueVerification, ahead *aheadCheck) (MergeQueueVerification, error) {
+	generation, configured, err := w.current(ctx, lease, key, entry, author, outcome.Choice, &outcome.Others, &outcome.CheckoutRetries, &outcome.Resumed)
 	outcome.Generation = generation
 	if err != nil {
 		return outcome, err
@@ -484,19 +488,34 @@ func (w MergeQueueWorker) now() time.Time {
 // added to retried. Where the standing generation's checks were cut off, what
 // was done about them, and why, is added to resumed.
 //
-// A new candidate carries the further document entries the choice chose to
-// share it (mergequeuedocumentbatch.go) as well as entry.
-func (w MergeQueueWorker) current(ctx context.Context, lease *runstate.Lease, key runstate.MergeQueueKey, entry runstate.MergeQueueEntry, author mergeQueueAuthors, configured runstate.MergeQueueCheckConfiguration, choice MergeQueueChoice, retried, resumed *[]string) (runstate.MergeQueueGeneration, error) {
+// A new candidate carries the further entries the choice chose to share it
+// as well as entry: code entries (mergequeueshare.go) or documents
+// (mergequeuedocumentbatch.go).
+//
+// It also answers the checks the candidate is verified by: every check any
+// entry it carries would run alone (Pipeline.candidateQueueChecks). The
+// entries besides entry that the candidate carries are set in others: the
+// standing generation's own where it is kept, and where one is built, those
+// candidateOthers gives.
+func (w MergeQueueWorker) current(ctx context.Context, lease *runstate.Lease, key runstate.MergeQueueKey, entry runstate.MergeQueueEntry, author mergeQueueAuthors, choice MergeQueueChoice, others *[]runstate.MergeQueueEntry, retried, resumed *[]string) (runstate.MergeQueueGeneration, runstate.MergeQueueCheckConfiguration, error) {
+	*others = nil
 	generations, err := w.Queue.Generations(key, entry.EntryID)
 	if err != nil {
-		return runstate.MergeQueueGeneration{}, err
+		return runstate.MergeQueueGeneration{}, runstate.MergeQueueCheckConfiguration{}, err
 	}
+	paths := w.Candidates.CandidatePaths
+	configured := w.Pipeline.mergeQueueChecks(ctx, paths, entry, generations)
+	var standingOthers []runstate.MergeQueueEntry
+	if count := len(generations); count > 0 && generations[count-1].Invalidated == nil {
+		standingOthers = listedOthers(generations[count-1])
+	}
+	*others = standingOthers
 	// A stage an earlier worker started and never finished may still be
 	// running, and its checkout with it, so it is looked for before anything is
 	// started, set aside, rebuilt, or restored.
 	if count := len(generations); count > 0 {
 		if err := w.awaitUnfinished(key, generations[count-1]); err != nil {
-			return generations[count-1], err
+			return generations[count-1], configured, err
 		}
 	}
 	// Checks cut off part-way are taken up again only on a candidate that still
@@ -509,12 +528,12 @@ func (w MergeQueueWorker) current(ctx context.Context, lease *runstate.Lease, ke
 	if count := len(generations); count > 0 && checksToResume(generations[count-1]) {
 		resuming = true
 		if read, err = w.fetchBeforeResuming(ctx, key); err != nil {
-			return generations[count-1], err
+			return generations[count-1], configured, err
 		}
 	}
 	target, err := w.Candidates.TargetCommit(ctx, key.TargetBranch)
 	if err != nil {
-		return runstate.MergeQueueGeneration{}, fmt.Errorf("read where %s stands: %w", key.TargetBranch, err)
+		return runstate.MergeQueueGeneration{}, configured, fmt.Errorf("read where %s stands: %w", key.TargetBranch, err)
 	}
 	if count := len(generations); count > 0 && generations[count-1].Invalidated == nil {
 		standing := generations[count-1]
@@ -529,7 +548,7 @@ func (w MergeQueueWorker) current(ctx context.Context, lease *runstate.Lease, ke
 		default:
 			held, err := w.Candidates.HoldsCommit(ctx, standing.Candidate)
 			if err != nil {
-				return standing, err
+				return standing, configured, err
 			}
 			if !held {
 				reason = runstate.MergeQueueCandidateLost
@@ -539,20 +558,64 @@ func (w MergeQueueWorker) current(ctx context.Context, lease *runstate.Lease, ke
 			if resuming {
 				*resumed = append(*resumed, resumedSays(key, standing, target, read, reason))
 			}
-			return w.reconcile(ctx, lease, key, standing)
+			generation, err := w.reconcile(ctx, lease, key, standing)
+			return generation, configured, err
 		}
 		if _, err := w.invalidate(lease, key, standing, reason, target); err != nil {
-			return standing, err
+			return standing, configured, err
 		}
 		if resuming {
 			*resumed = append(*resumed, resumedSays(key, standing, target, read, reason))
 		}
 	}
-	var with []runstate.MergeQueueEntry
-	if choice.Document {
-		with = choice.SharedWith
+	built, err := w.candidateOthers(key, choice, standingOthers)
+	if err != nil {
+		return runstate.MergeQueueGeneration{}, configured, err
 	}
-	return w.build(ctx, lease, key, entry, with, author, configured, uint64(len(generations)+1), nil, choice.Selection(), retried)
+	*others = built
+	configured = w.Pipeline.candidateQueueChecks(ctx, paths, entry, built, generations)
+	generation, err := w.build(ctx, lease, key, entry, built, author, configured, uint64(len(generations)+1), nil, choice.Selection(), retried)
+	return generation, configured, err
+}
+
+// candidateOthers is the entries besides the first that a candidate built now
+// carries. A candidate whose first entry was already being checked or reviewed
+// was chosen with no entries to share it (queueOrder.share), so where the
+// candidate it stood on carried others and is built again, after the target
+// moved under it, it carries those of them still waiting; any other candidate
+// carries those the choice chose to share it.
+func (w MergeQueueWorker) candidateOthers(key runstate.MergeQueueKey, choice MergeQueueChoice, standing []runstate.MergeQueueEntry) ([]runstate.MergeQueueEntry, error) {
+	if choice.Rule != MergeQueueRuleInProgress || len(standing) == 0 {
+		return slices.Clone(choice.SharedWith), nil
+	}
+	entries, err := w.Queue.Entries(key)
+	if err != nil {
+		return nil, fmt.Errorf("read the entries the candidate being built again carried: %w", err)
+	}
+	byID := make(map[string]runstate.MergeQueueEntry, len(entries))
+	for _, entry := range entries {
+		byID[entry.EntryID] = entry
+	}
+	var still []runstate.MergeQueueEntry
+	for _, listed := range standing {
+		entry, found := byID[listed.EntryID]
+		if !found || entry.Head() != listed.ApprovedHead || (w.Waiting != nil && !w.Waiting(entry)) {
+			continue
+		}
+		still = append(still, entry)
+	}
+	return still, nil
+}
+
+// conflictedEntry is the entry of a candidate whose head would not merge: the
+// first entry, or the one of others applied at head.
+func conflictedEntry(first runstate.MergeQueueEntry, others []runstate.MergeQueueEntry, head string) runstate.MergeQueueEntry {
+	for _, other := range others {
+		if other.Head() == head {
+			return other
+		}
+	}
+	return first
 }
 
 // checksToResume reports a standing generation whose checks were started and
@@ -624,18 +687,28 @@ func resumedSays(key runstate.MergeQueueKey, standing runstate.MergeQueueGenerat
 
 // build builds the entry's candidate and records it as generation number: on
 // the target as it stands, or, for a candidate checked ahead, on the candidate
-// of the entry ahead of it. with are further entries the candidate carries
-// after entry, applied in that order (a document candidate of several,
-// mergequeuedocumentbatch.go). Each checkout attempt that failed outside the
+// of the entry ahead of it. Each checkout attempt that failed outside the
 // change and was tried again is added to retried.
+//
+// with are the entries after entry that the candidate carries, applied in
+// order after it ("One candidate, checked and reviewed once" in
+// docs/designs/landing-code-changes-together.md, and a document candidate of
+// several, mergequeuedocumentbatch.go). The generation lists every entry with
+// the head applied for it, and the session that wrote each entry's change is
+// among those its reviewer must not be.
+//
+// A head that will not merge is reported as the conflict it is, naming that
+// head, and nothing is recorded; for a code candidate the caller hands back
+// the entry it belongs to (conflictedEntry). A further document that will not
+// merge instead leaves the candidate, which is built again without it.
 func (w MergeQueueWorker) build(ctx context.Context, lease *runstate.Lease, key runstate.MergeQueueKey, entry runstate.MergeQueueEntry, with []runstate.MergeQueueEntry, author mergeQueueAuthors, configured runstate.MergeQueueCheckConfiguration, number uint64, ahead *runstate.MergeQueueAhead, selection *runstate.MergeQueueSelection, retried *[]string) (runstate.MergeQueueGeneration, error) {
 	for {
 		generation, err := w.buildOnce(ctx, lease, key, entry, with, author, configured, number, ahead, selection, retried)
 		var conflict *gitworktree.QueueCandidateConflict
-		if !errors.As(err, &conflict) || conflict.Head == entry.Head() {
+		if !errors.As(err, &conflict) || conflict.Head == entry.Head() || selection == nil || !selection.Document {
 			return generation, err
 		}
-		// A further entry that does not merge onto the target leaves this
+		// A further document that does not merge onto the target leaves this
 		// candidate, which is built again without it. It waits for a candidate
 		// of its own, where its conflict is handed back exactly as it would be
 		// alone; the entries of a document candidate change no file in common,
@@ -665,25 +738,20 @@ func withoutConflicting(with []runstate.MergeQueueEntry, dropped int, selection 
 
 // buildOnce is one attempt of build with the entries it is given.
 func (w MergeQueueWorker) buildOnce(ctx context.Context, lease *runstate.Lease, key runstate.MergeQueueKey, entry runstate.MergeQueueEntry, with []runstate.MergeQueueEntry, author mergeQueueAuthors, configured runstate.MergeQueueCheckConfiguration, number uint64, ahead *runstate.MergeQueueAhead, selection *runstate.MergeQueueSelection, retried *[]string) (runstate.MergeQueueGeneration, error) {
+	carried := append([]runstate.MergeQueueEntry{entry}, with...)
+	heads := make([]string, 0, len(carried))
+	for _, one := range carried {
+		heads = append(heads, one.Head())
+	}
+	authors, err := w.candidateAuthors(author, with)
+	if err != nil {
+		return runstate.MergeQueueGeneration{}, err
+	}
 	request := gitworktree.QueueCandidateRequest{
 		Entry:        entry.EntryID,
 		TargetBranch: key.TargetBranch,
-		Heads:        []string{entry.Head()},
-		Message: fmt.Sprintf("yoyodyne: merge queue candidate for %s %s\n\nEntry: %s (order %d)\nRun: %s\n%s",
-			entry.WorkItemID, entry.WorkItemTitle, entry.EntryID, entry.Order, entry.RunID, headLines(entry)),
-	}
-	if len(with) > 0 {
-		request.Message = fmt.Sprintf("yoyodyne: merge queue candidate carrying %d documents\n\nEntry: %s (order %d), %s %s\nRun: %s\n%s",
-			len(with)+1, entry.EntryID, entry.Order, entry.WorkItemID, entry.WorkItemTitle, entry.RunID, headLines(entry))
-		for _, other := range with {
-			request.Heads = append(request.Heads, other.Head())
-			request.Message += fmt.Sprintf("\nEntry: %s (order %d), %s %s\nRun: %s\n%s",
-				other.EntryID, other.Order, other.WorkItemID, other.WorkItemTitle, other.RunID, headLines(other))
-		}
-		var err error
-		if author, err = w.authorsWith(author, with); err != nil {
-			return runstate.MergeQueueGeneration{}, err
-		}
+		Heads:        heads,
+		Message:      candidateMessage(carried),
 	}
 	if ahead != nil {
 		request.Base = ahead.Candidate
@@ -695,7 +763,6 @@ func (w MergeQueueWorker) buildOnce(ctx context.Context, lease *runstate.Lease, 
 	// round. Each attempt that failed is said on the call's outcome; none is
 	// charged to the change, because nothing about the change was judged.
 	var candidate gitworktree.QueueCandidate
-	var err error
 	for attempt := 1; ; attempt++ {
 		candidate, err = w.Candidates.BuildQueueCandidate(gitworktree.WithQueueCheckoutRetry(ctx, attempt-1), request)
 		if err == nil || !gitworktree.QueueCheckoutRetryable(err) || attempt >= maxMergeQueueCheckoutAttempts || ctx.Err() != nil {
@@ -725,20 +792,20 @@ func (w MergeQueueWorker) buildOnce(ctx context.Context, lease *runstate.Lease, 
 		Candidate:     candidate.Commit,
 		Content:       candidate.Tree,
 		Checks:        configured,
-		AuthorSession: author.Session,
-		OtherAuthors:  author.Others,
+		AuthorSession: authors.Session,
+		OtherAuthors:  authors.Others,
 		CreatedAt:     w.now(),
 		BuiltAhead:    ahead,
 		Selection:     selection,
 		Checkout:      candidate.Path,
 	}
-	// The list names every entry the candidate carries, in the order their
-	// heads were applied (mergequeuecandidateentries.go in runstate).
-	if len(candidate.Heads) == len(with)+1 {
-		generation.Entries = []runstate.MergeQueueCandidateEntry{runstate.NewMergeQueueCandidateEntry(entry, candidate.Heads[0])}
-		for index, other := range with {
-			generation.Entries = append(generation.Entries, runstate.NewMergeQueueCandidateEntry(other, candidate.Heads[index+1]))
-		}
+	// The list names every entry with the head merged for it, in the order
+	// they were merged (mergequeuecandidateentries.go in runstate).
+	if len(candidate.Heads) != len(carried) {
+		return runstate.MergeQueueGeneration{}, fmt.Errorf("build the candidate for merge queue entry %d: it merged %d heads for %d entries", entry.Order, len(candidate.Heads), len(carried))
+	}
+	for index, one := range carried {
+		generation.Entries = append(generation.Entries, runstate.NewMergeQueueCandidateEntry(one, candidate.Heads[index]))
 	}
 	// The candidate's calls are recorded under its first entry's run.
 	generation.CallsRecordedUnder = entry.RunID
@@ -752,31 +819,46 @@ func (w MergeQueueWorker) buildOnce(ctx context.Context, lease *runstate.Lease, 
 	return generation, nil
 }
 
-// authorsWith is author with the sessions that wrote each of with's changes
-// added, so no reviewer of a candidate carrying them wrote any of them.
-func (w MergeQueueWorker) authorsWith(author mergeQueueAuthors, with []runstate.MergeQueueEntry) (mergeQueueAuthors, error) {
-	others := slices.Clone(author.Others)
+// candidateAuthors is who wrote the changes a candidate carries: the first
+// entry's author, with the developer session of every other entry's run among
+// the others, so no reviewer of the candidate wrote any change it carries.
+func (w MergeQueueWorker) candidateAuthors(first mergeQueueAuthors, others []runstate.MergeQueueEntry) (mergeQueueAuthors, error) {
+	authors := mergeQueueAuthors{Session: first.Session, Others: slices.Clone(first.Others)}
 	add := func(session string) {
-		if session != "" && session != author.Session && !slices.Contains(others, session) {
-			others = append(others, session)
+		if session != "" && session != authors.Session && !slices.Contains(authors.Others, session) {
+			authors.Others = append(authors.Others, session)
 		}
 	}
-	for _, other := range with {
+	for _, other := range others {
 		run, err := w.Pipeline.Store.Load(other.RunID)
 		if err != nil {
-			return author, fmt.Errorf("read run %s, which merge queue entry %d was admitted for: %w", other.RunID, other.Order, err)
+			return authors, fmt.Errorf("read run %s, which merge queue entry %d was admitted for: %w", other.RunID, other.Order, err)
 		}
-		wrote := mergeQueueAuthor(run)
-		if wrote.Session == "" {
-			return author, fmt.Errorf("run %s records no session that wrote its change, so no reviewer can be shown to be independent of it", other.RunID)
+		author := mergeQueueAuthor(run)
+		if author.Session == "" {
+			return authors, fmt.Errorf("run %s records no session that wrote its change, so no reviewer can be shown to be independent of it", other.RunID)
 		}
-		add(wrote.Session)
-		for _, session := range wrote.Others {
+		add(author.Session)
+		for _, session := range author.Others {
 			add(session)
 		}
 	}
-	author.Others = others
-	return author, nil
+	return authors, nil
+}
+
+// candidateMessage is the candidate commit's message: the first entry's work
+// item, and every entry the candidate carries with its run and head.
+func candidateMessage(carried []runstate.MergeQueueEntry) string {
+	first := carried[0]
+	message := fmt.Sprintf("yoyodyne: merge queue candidate for %s %s\n\n", first.WorkItemID, first.WorkItemTitle)
+	if len(carried) == 1 {
+		return message + fmt.Sprintf("Entry: %s (order %d)\nRun: %s\n%s", first.EntryID, first.Order, first.RunID, headLines(first))
+	}
+	message += fmt.Sprintf("It carries %d changes, landed together:\n", len(carried))
+	for _, one := range carried {
+		message += fmt.Sprintf("\nEntry: %s (order %d)\nWork item: %s %s\nRun: %s\n%s", one.EntryID, one.Order, one.WorkItemID, one.WorkItemTitle, one.RunID, headLines(one))
+	}
+	return message
 }
 
 // awaitUnfinished reports a wait where a stage of the generation was started

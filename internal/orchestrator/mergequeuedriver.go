@@ -506,7 +506,11 @@ func (d MergeQueueDriver) pass(ctx context.Context, key runstate.MergeQueueKey) 
 		}
 		switch {
 		case verified.Conflict != nil:
-			if _, err := d.Promoter.HandBackConflict(ctx, key, verified.Entry.EntryID, *verified.Conflict); err != nil && !passOver(err) {
+			conflicted := verified.ConflictEntry.EntryID
+			if conflicted == "" {
+				conflicted = verified.Entry.EntryID
+			}
+			if _, err := d.Promoter.HandBackConflict(ctx, key, conflicted, *verified.Conflict); err != nil && !passOver(err) {
 				return stopped(verified.Entry, err)
 			}
 			handedBack++

@@ -87,7 +87,49 @@ type MergeQueueAdmissions interface {
 // (quickQueueChecks, mergequeuequick.go), until one of its candidates finds the
 // forge's checks unable to settle; generations is the entry's candidates so
 // far, which say whether one has.
+//
+// A candidate that carries other entries besides entry runs every check any of
+// them would run alone, added after entry's own (candidateQueueChecks). The
+// other entries are those the entry's newest generation lists; the worker,
+// which chooses them before that generation is built, names them itself.
 func (p *Pipeline) mergeQueueChecks(ctx context.Context, paths changedPathReader, entry runstate.MergeQueueEntry, generations []runstate.MergeQueueGeneration) runstate.MergeQueueCheckConfiguration {
+	var others []runstate.MergeQueueEntry
+	if count := len(generations); count > 0 {
+		others = listedOthers(generations[count-1])
+	}
+	return p.candidateQueueChecks(ctx, paths, entry, others, generations)
+}
+
+// candidateQueueChecks is entry's checks with every check each of others would
+// run alone added after them.
+func (p *Pipeline) candidateQueueChecks(ctx context.Context, paths changedPathReader, entry runstate.MergeQueueEntry, others []runstate.MergeQueueEntry, generations []runstate.MergeQueueGeneration) runstate.MergeQueueCheckConfiguration {
+	configured := p.entryQueueChecks(ctx, paths, entry, generations)
+	for _, other := range others {
+		configured = configured.Adding(p.entryQueueChecks(ctx, paths, other, nil).Commands)
+	}
+	return configured
+}
+
+// listedOthers is every entry after the first that the generation's candidate
+// carries, as much of each as the generation records: its id, order, run,
+// work item and the head applied for it, which is all choosing its checks
+// reads. A generation of one entry, or one whose list does not hold together,
+// has none.
+func listedOthers(generation runstate.MergeQueueGeneration) []runstate.MergeQueueEntry {
+	listed, err := generation.CandidateEntries()
+	if err != nil || len(listed) < 2 {
+		return nil
+	}
+	others := make([]runstate.MergeQueueEntry, 0, len(listed)-1)
+	for _, one := range listed[1:] {
+		others = append(others, runstate.MergeQueueEntry{EntryID: one.EntryID, Order: one.EntryOrder, RunID: one.RunID, WorkItemID: one.WorkItemID, ApprovedHead: one.Head})
+	}
+	return others
+}
+
+// entryQueueChecks is the checks entry's candidate runs where it carries that
+// entry alone.
+func (p *Pipeline) entryQueueChecks(ctx context.Context, paths changedPathReader, entry runstate.MergeQueueEntry, generations []runstate.MergeQueueGeneration) runstate.MergeQueueCheckConfiguration {
 	if len(p.Config.DocumentChecks) > 0 && (queueOrder{pipeline: p, paths: paths}).documentKind(ctx, entry) {
 		return runstate.NewMergeQueueCheckConfiguration(p.Config.DocumentChecks)
 	}
