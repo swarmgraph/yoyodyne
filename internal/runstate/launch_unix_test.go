@@ -673,7 +673,7 @@ func TestUnreadableExecutionEvidenceWaitsWithItsReasonRecorded(t *testing.T) {
 			t.Parallel()
 			f := newLaunchFixture(t)
 			f.store.signalGroup = tc.signal
-			identity := f.recordExecution(t, "att-1", 999999)
+			identity := f.recordExecution(t, "att-1", exitedProcessGroup(t))
 			if tc.spoil != nil {
 				tc.spoil(t, f, identity)
 			}
@@ -704,7 +704,7 @@ func TestUnreadableExecutionEvidenceWaitsWithItsReasonRecorded(t *testing.T) {
 	t.Run("an unreadable machine identity", func(t *testing.T) {
 		t.Parallel()
 		f := newLaunchFixture(t)
-		identity := f.recordExecution(t, "att-1", 999999)
+		identity := f.recordExecution(t, "att-1", exitedProcessGroup(t))
 		if err := os.WriteFile(filepath.Join(f.store.Root(), machineFileName), []byte("not a record"), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -732,7 +732,7 @@ func TestAGroupGoneBetweenTheTwoLooksIsStopped(t *testing.T) {
 		}
 		return syscall.ESRCH
 	}
-	f.recordExecution(t, "att-1", 999999)
+	f.recordExecution(t, "att-1", exitedProcessGroup(t))
 	found, err := f.store.ReconcileLaunch(context.Background(), f.runID, "op-1", LaunchRecovery{})
 	if err != nil {
 		t.Fatal(err)
@@ -753,7 +753,7 @@ func TestAGroupWithMembersAtBothLooksStaysUncertain(t *testing.T) {
 	f := newLaunchFixture(t)
 	looks := 0
 	f.store.signalGroup = func(int) error { looks++; return nil }
-	f.recordExecution(t, "att-1", 999999)
+	f.recordExecution(t, "att-1", exitedProcessGroup(t))
 	found, err := f.store.ReconcileLaunch(context.Background(), f.runID, "op-1", LaunchRecovery{})
 	if err != nil {
 		t.Fatal(err)
@@ -782,7 +782,8 @@ func TestAHostNameChangeBetweenLaunchAndRecoveryStillRecoversTheAttempt(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := launch.register(execution.StartedProcess{PID: 999999, ProcessGroup: 999999, StartedAt: routingAt}); err != nil {
+	gone := exitedProcessGroup(t)
+	if err := launch.register(execution.StartedProcess{PID: gone, ProcessGroup: gone, StartedAt: routingAt}); err != nil {
 		t.Fatal(err)
 	}
 	// The launcher dies, letting go of the hold, before it records a result.
@@ -833,7 +834,7 @@ func TestAnAttemptRecordedUnderTheHostNameAloneIsStillRecognised(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			f.recordExecutionAs(t, "att-1", 999999, func(identity *ExecutionIdentity) {
+			f.recordExecutionAs(t, "att-1", exitedProcessGroup(t), func(identity *ExecutionIdentity) {
 				identity.Machine = ""
 				identity.Host = tc.recorded
 			})
@@ -874,7 +875,7 @@ func TestAnAttemptFromAnotherMachineStillWaitsForAPerson(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			f := newLaunchFixture(t)
-			identity := f.recordExecutionAs(t, "att-1", 999999, tc.edit)
+			identity := f.recordExecutionAs(t, "att-1", exitedProcessGroup(t), tc.edit)
 			f.store.signalGroup = func(int) error { return syscall.ESRCH }
 			found, err := f.store.ReconcileLaunch(context.Background(), f.runID, "op-1", LaunchRecovery{})
 			if err != nil {
@@ -1037,7 +1038,7 @@ func TestAnExecutionFromAnEarlierBootIsStopped(t *testing.T) {
 		t.Skip("this platform, or the sandbox this test runs in, will not name the current boot, so a restart is recognised only by the execution's hold being free")
 	}
 	f := newLaunchFixture(t)
-	identity := f.recordExecution(t, "att-1", 999999)
+	identity := f.recordExecution(t, "att-1", exitedProcessGroup(t))
 	identity.Boot = "an-earlier-boot"
 	found, _, settle := f.store.observeExecution(f.runID, identity)
 	settle(false)
