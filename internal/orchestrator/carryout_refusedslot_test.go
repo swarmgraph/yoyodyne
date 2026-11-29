@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/triage"
 )
@@ -299,5 +300,50 @@ func TestADecisionUnheardInTheWalkStillCountsAgainstTheLimit(t *testing.T) {
 	}
 	if strings.Join(order, " ") != "yoyodyne-first yoyodyne-decided" {
 		t.Fatalf("started = %v, want no third start past a limit of 2", order)
+	}
+}
+
+// Closing an item leaves its parking in place. A re-run decided on an item
+// already closed, and still parked by somebody other than the stopped run, is
+// offered by the sweep rather than held for the parking, refused once for good
+// because the item is closed, kept on the development manager's list although
+// the item is closed, and not tried again.
+func TestARerunOfAClosedItemSomebodyElseParkedIsRefusedForGood(t *testing.T) {
+	t.Parallel()
+
+	harness := newRerunHarness(t, stoppedState())
+	carrying := harness.carryOut()
+	carrying.Notes = harness
+	task := theOneOutstanding(t, carrying)
+	harness.item.Parking = domain.WorkItemParking("held until the Slack route is decided")
+	harness.item.Notes = "Parked by the Lead Product Manager in conversation chat-91253e0e, after turn 5747.\n\nReason: held until the Slack route is decided"
+	// Closed before the decision, so nothing sets the recovery aside as no longer
+	// applying: the decision was made past the close.
+	harness.item.Status = "closed"
+	harness.item.ClosedAt = task.DecidedAt.Add(-time.Hour)
+	if outstanding, err := carrying.Outstanding(); err != nil || len(outstanding) != 1 {
+		t.Fatalf("Outstanding() = %v, %v; want the decision offered rather than held for the parking", outstanding, err)
+	}
+
+	carried, _, err := carrying.Carry(context.Background(), task)
+	if err != nil || carried.Carried || carried.Cause != triage.CarryOutItemClosed || len(harness.started) != 0 {
+		t.Fatalf("Carry() = %+v, %v, started %v; want the closed item refused for good", carried, err, harness.started)
+	}
+	later := harness.carryOutAt(24 * time.Hour)
+	later.Notes = harness
+	if outstanding, err := later.Outstanding(); err != nil || len(outstanding) != 0 {
+		t.Fatalf("Outstanding() a day later = %v, %v; want the refused decision not tried again", outstanding, err)
+	}
+
+	built, err := docketerDeciding(nil, harness.docket, harness.runs.Triage(), harness.reruns).Build()
+	if err != nil || len(built.Entries) != 1 {
+		t.Fatalf("Build() = %+v, %v", built.Entries, err)
+	}
+	if shown := built.Entries[0].CarryOut; shown == nil || shown.Cause != triage.CarryOutItemClosed || shown.Attempts != 1 {
+		t.Fatalf("docketed refusal = %+v, want the one refusal for good", shown)
+	}
+	live := triage.Live(built.Entries, func(string) bool { return true }, docketedNow.Add(time.Hour))
+	if len(live.Stoppages) != 1 || live.Dead != 0 {
+		t.Fatalf("live = %d listed, %d left out; want the refusal on her list although the item is closed", len(live.Stoppages), live.Dead)
 	}
 }

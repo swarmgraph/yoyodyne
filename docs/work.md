@@ -2137,7 +2137,8 @@ onto the run's own request as not carried out, so it is not asked again. A
 recovery she decides after the replacement was made is her deciding past it,
 and is carried out as before. A re-run or a repair she decides after the close
 is not set aside: while the item stays closed it is refused once and put to her,
-as above, and one recorded after the item is reopened is carried out. A child item that builds on the
+as above, even where the item is still parked, since closing an item leaves its
+parking in place and a re-run of a closed item does not wait for an unparking, and one recorded after the item is reopened is carried out. A child item that builds on the
 run's change, or only cites the run, sets nothing aside.
 
 This holds whatever became of the docket entry for the decision's run. A
@@ -2155,8 +2156,8 @@ and a re-run is attempted even where a later decision about another of the
 item's runs, such as a wait, came after it, because the re-run still holds the
 item.
 Until the pass starts it, the item's hold says it waits on the harness; a re-run
-refused for a cause that will not clear, other than its item being closed, over
-a run that left no branch or worktree, releases the item and says so on it, as
+refused for a cause that will not clear, over a run that left no branch or
+worktree, releases the item and says so on it, as
 [a refused carry-out](run-stops.md#permanent-carry-out-refusals) does. A run of the item started since the
 decision answers it, so it is not started a second time. What such a run cannot take
 is a repair, because a repair re-enters a docketed stoppage's worktree. A repair
@@ -2173,6 +2174,9 @@ on 2026-09-26 was refused thirty-nine times this way while every entry she read
 was silent;
 [its diagnosis](diagnoses/yoyodyne-ifd-428-52-decision-on-an-undocketed-run.md)
 is how.
+A re-run refused because its item is closed releases nothing: no pull starts a
+closed item, and the refusal says the item has to be reopened first or another
+decision recorded.
 
 [Deciding what becomes of stopped
 work](conversation.md#deciding-what-becomes-of-stopped-work) is the decision

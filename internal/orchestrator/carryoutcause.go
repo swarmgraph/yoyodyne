@@ -76,3 +76,13 @@ func (c CarryOut) refusedOnClosedItem(ctx context.Context, task CarryOutTask, er
 	}
 	return permanentCarryOut(triage.CarryOutItemClosed, fmt.Errorf("work item %s is closed, and the attempt was refused: %w", task.WorkItemID, err))
 }
+
+// closedBeforeDecided reports a decision recorded against an item the tracker
+// holds as closed since before the decision was made: the one case a closed
+// item's recovery is not set aside as no longer applying (closedSinceDecided),
+// and is refused for good instead. An item that cannot be read is not taken as
+// closed.
+func closedBeforeDecided(ctx context.Context, task CarryOutTask, itemOf func(context.Context, string) (beads.WorkItem, bool)) bool {
+	item, read := itemOf(ctx, task.WorkItemID)
+	return read && item.ID == task.WorkItemID && item.Status == closedStatus && !closedSinceDecided(item, task.DecidedAt)
+}

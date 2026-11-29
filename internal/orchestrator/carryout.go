@@ -561,6 +561,25 @@ func (c CarryOut) read() (carryOutReading, error) {
 		if !outstanding {
 			return
 		}
+		// A re-run decided on an item already closed is offered to the action at
+		// once, which refuses it once for good (itemClosed), ahead of anything
+		// further down that holds a decision back for something a closed item no
+		// longer waits on. Closing an item leaves its parking in place, and a hold
+		// for that parking would keep the decision back for ever and off the
+		// development manager's list. One its closed item has settled is set aside
+		// as the next check sets it aside.
+		if task.Decision == runstate.TriageDecisionRerun && !task.Recover && closedBeforeDecided(context.Background(), task, itemOf) {
+			if _, busy := inFlight[entry.WorkItemID]; !busy {
+				if recorded, err := history(); err == nil {
+					if account, settled := c.recoverySettled(context.Background(), task, entry.Closed, item.counters, recorded, itemOf, unfinishedOf); settled {
+						reading.settled = append(reading.settled, settledTask{task: task, notApplying: account})
+						return
+					}
+				}
+				reading.tasks = append(reading.tasks, task)
+				return
+			}
+		}
 		// A recovery of work its closed item has already settled is not offered:
 		// offering it is what had a merged item's older run repaired, refused, and
 		// handed back to the development manager as a decision to make again.
