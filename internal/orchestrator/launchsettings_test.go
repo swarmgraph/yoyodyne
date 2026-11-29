@@ -14,6 +14,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/backend/claudecode"
+	"github.com/mason-bryant/yoyodyne/internal/backend/claudecode/claudecodetest"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
@@ -37,9 +38,13 @@ func recordedClaudeCodeFile(name string) string {
 
 // answerLaunchSettingsCheck answers the check made before a developer is
 // started, as a CLI that applied the developer's settings or as one that
-// dropped them, and reports whether command was part of the check at all.
+// dropped them, and reports whether command was part of the check at all. The
+// check's sandbox probe is played as a sandbox that refuses the write, either
+// way: what a dropped payload fails is the settings questions.
 func answerLaunchSettingsCheck(command execution.Command, applied bool) (execution.ProcessResult, bool) {
 	switch {
+	case claudecodetest.IsSandboxProbe(command):
+		return claudecodetest.AnswerSandboxProbe(command, claudecodetest.SandboxRefusing), true
 	case slices.Equal(command.Args, []string{"--help"}):
 		return execution.ProcessResult{Status: execution.ProcessSucceeded, Stdout: recordedClaudeCodeFile("cli-help/claude-2.1.286.txt")}, true
 	case !slices.Contains(command.Args, "--input-format"):
@@ -91,7 +96,9 @@ func (d *droppingCLI) Run(_ context.Context, command execution.Command, _ execut
 		return execution.ProcessResult{Status: execution.ProcessSucceeded, Stdout: `{"loggedIn":true,"authMethod":"claude.ai"}` + "\n"}, nil
 	}
 	if answered, ok := answerLaunchSettingsCheck(command, false); ok {
-		d.checks++
+		if slices.Contains(command.Args, "--input-format") {
+			d.checks++
+		}
 		return answered, nil
 	}
 	d.launched++

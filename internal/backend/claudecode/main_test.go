@@ -19,6 +19,9 @@ func TestMain(m *testing.M) {
 	if handled := actAsLocalServiceProbe(); handled {
 		return
 	}
+	if handled := actAsSandboxProbeCLI(); handled {
+		return
+	}
 	state, err := os.MkdirTemp("", "yoyodyne-claudecode-test-")
 	if err == nil {
 		testState = state

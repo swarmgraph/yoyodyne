@@ -14,6 +14,7 @@ import (
 	"time"
 
 	backendapi "github.com/mason-bryant/yoyodyne/internal/backend"
+	"github.com/mason-bryant/yoyodyne/internal/backend/claudecode/claudecodetest"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 )
@@ -30,11 +31,16 @@ const (
 // help, and its answers to the settings questions, which a test supplies as a
 // function of the settings it was launched with.
 type scriptedCLI struct {
-	version  string
-	help     string
-	answers  func(settings string) string
-	commands []execution.Command
-	stdin    []string
+	version string
+	help    string
+	answers func(settings string) string
+	// probe is what its Bash tool does with the sandbox probe's command, which
+	// is a working sandbox's refusal where it is nil; probeResult, where set, is
+	// what the probe's launch comes to instead of any exchange with the stand-in.
+	probe       probeBehaviour
+	probeResult *execution.ProcessResult
+	commands    []execution.Command
+	stdin       []string
 }
 
 func (s *scriptedCLI) Run(_ context.Context, command execution.Command, _ execution.OutputObserver) (execution.ProcessResult, error) {
@@ -54,6 +60,15 @@ func (s *scriptedCLI) Run(_ context.Context, command execution.Command, _ execut
 	case slices.Contains(command.Args, "--input-format"):
 		settings, _ := optionValue(command.Args, "--settings")
 		return execution.ProcessResult{Status: execution.ProcessSucceeded, Stdout: s.answers(settings)}, nil
+	case isSandboxProbe(command):
+		if s.probeResult != nil {
+			return *s.probeResult, nil
+		}
+		behave := s.probe
+		if behave == nil {
+			behave = sandboxRefusing
+		}
+		return claudecodetest.AnswerSandboxProbe(command, behave), nil
 	}
 	return execution.ProcessResult{}, errors.New("unexpected process call")
 }
@@ -126,7 +141,12 @@ func TestACLIThatAppliedTheDevelopersSettingsIsInForce(t *testing.T) {
 		}
 	}
 
-	launched := cli.commands[len(cli.commands)-1]
+	var launched execution.Command
+	for _, command := range cli.commands {
+		if slices.Contains(command.Args, "--input-format") {
+			launched = command
+		}
+	}
 	if launched.Dir != worktree {
 		t.Fatalf("checked in %q, want the directory a developer would start in", launched.Dir)
 	}
@@ -463,8 +483,14 @@ func TestACLIThatAnswersButHoldsItsOutputOpenIsJudgedOnItsAnswers(t *testing.T) 
 		t.Fatal(err)
 	}
 	binary := filepath.Join(tools, "claude")
+	// The probe's launch is played by this test binary, as a working sandbox.
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
 	script := "#!/bin/sh\n" +
 		"if [ \"$1\" = --version ]; then echo '2.1.286 (Claude Code)'; exit 0; fi\n" +
+		"case \" $* \" in *\" --input-format \"*) ;; *) exec env " + playProbeVariable + "=1 '" + self + "' ;; esac\n" +
 		"cat >/dev/null\n" +
 		"cat '" + answers + "'\n" +
 		"sleep " + strconv.Itoa(int(2*settingsCheckTimeout/time.Second)) + " &\n" +
