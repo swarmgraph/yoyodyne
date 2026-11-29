@@ -3879,6 +3879,17 @@ next interval; the regular schedule is unchanged. Before each run, anything an
 earlier run left at its own checkout path, including a half-written one that
 Git no longer lists, is removed, and the checkout itself is given ten minutes.
 
+Because the worktree is removed, a run in which a check failed keeps the output
+of each failing test, from the first run and from the run of only those tests
+once more, in one file under the product's state directory, in
+`main-check-output`, with secrets masked. One test keeps at most 16 KiB and one
+check at most 64 KiB across both its runs; a check whose output named no
+failing test keeps the end of its output instead. The run's record names the
+file, and so do the critical report and the warning the run files, near their
+start, so work admitted from the report carries the path to whoever fixes it.
+Only the latest 20 runs' files are kept; older ones are removed as each new one
+is written.
+
 The schedule is kept in that record, so the supervisor restarting does not
 start a run early: the next run is due an interval after the latest one
 started. While a run is under way the supervisor waits for it to finish before

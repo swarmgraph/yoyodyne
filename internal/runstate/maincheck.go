@@ -129,6 +129,13 @@ type MainCheckRun struct {
 	// ReportID is the report a failed run, or the first of a stretch of runs that
 	// could not run, filed, where it filed one.
 	ReportID string `json:"report_id,omitempty"`
+	// OutputFile is the file under the product's state directory that keeps
+	// each failing test's output from both runs of every check that failed,
+	// with secrets masked (internal/maincheck, keepOutput). It is empty on a
+	// run where no check failed, and on one whose file could not be written,
+	// which Detail then says. Only the latest runs' files are kept, so an old
+	// record can name a file that has since been removed.
+	OutputFile string `json:"output_file,omitempty"`
 }
 
 func (r MainCheckRun) Validate() error {
@@ -156,6 +163,9 @@ func (r MainCheckRun) Validate() error {
 	}
 	if len(r.Detail) > MaxMainCheckTextBytes {
 		problems = append(problems, fmt.Errorf("a main check run says at most %d bytes in its detail", MaxMainCheckTextBytes))
+	}
+	if len(r.OutputFile) > MaxMainCheckTextBytes {
+		problems = append(problems, fmt.Errorf("a main check run names an output file of at most %d bytes", MaxMainCheckTextBytes))
 	}
 	for _, check := range r.Checks {
 		if !check.Outcome.Valid() {
