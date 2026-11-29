@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/mason-bryant/yoyodyne/internal/oneline"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -110,4 +111,75 @@ func refusedEntryReason(failure MergeQueueFailure, refused runstate.MergeQueueCa
 	}
 	return fmt.Sprintf("the independent reviewer of generation %d's candidate, %s at %s, refused this change (%s, entry %d) by name; %s; the changes it did not refuse are built again without the refused ones, and none of them is charged: %s",
 		generation.Number, generation.TargetBranch, generation.TargetBase, refused.WorkItemID, refused.EntryOrder, generation.CandidateSays(), summary)
+}
+
+// splitsDocumentCandidate reports a failure of a document candidate of
+// several entries that names none of them: a failing check, a refusal of
+// the candidate as a whole, or a protected path. Nothing says which change
+// failed, so each entry is tried alone (splitDocumentCandidate).
+func splitsDocumentCandidate(failure MergeQueueFailure) bool {
+	generation := failure.Generation
+	return failure.Class == runstate.MergeQueueCandidateDefect && len(failure.RefusedEntries) == 0 &&
+		len(generation.Entries) > 1 && selectedDocument(generation.Selection)
+}
+
+// splitDocumentCandidate sets aside a document candidate of several entries
+// that failed with nothing naming the change at fault, and marks every entry
+// it carried to be tried as a candidate of its own, in the order it applied
+// them ("Waiting documents land together" in
+// docs/designs/integration-through-a-merge-queue.md). No entry is handed back
+// and none is charged a repair: only an entry whose own candidate then fails is.
+//
+// Every mark is written before the generation is set aside, because once it
+// is set aside the failure no longer reads as one. A process that stops
+// between the two finds the same failure on the next pass, passes over the
+// marks already written, and finishes the rest.
+func (p MergeQueuePromoter) splitDocumentCandidate(q *queuePromotion, failure MergeQueueFailure) error {
+	generation := failure.Generation
+	entries, err := p.Queue.Entries(q.key)
+	if err != nil {
+		return fmt.Errorf("read the entries of generation %d's document candidate, which failed: %w", generation.Number, err)
+	}
+	byID := map[string]runstate.MergeQueueEntry{}
+	for _, entry := range entries {
+		byID[entry.EntryID] = entry
+	}
+	at := q.now()
+	reason := oneline.Bound(fmt.Sprintf("generation %d's document candidate of %d entries failed, and nothing said which change was at fault: %s",
+		generation.Number, len(generation.Entries), failure.Reason), runstate.MaxMergeQueueTextBytes)
+	for index, listed := range generation.Entries {
+		target := q
+		if listed.EntryID != q.entry.EntryID {
+			entry, found := byID[listed.EntryID]
+			if !found {
+				return fmt.Errorf("entry %s, which generation %d's document candidate carried, is not in the queue's record", listed.EntryID, generation.Number)
+			}
+			landing, found, err := p.Queue.Landing(q.key, entry.EntryID)
+			if err != nil {
+				return fmt.Errorf("read the landing record of entry %d, which generation %d's document candidate carried: %w", entry.Order, generation.Number, err)
+			}
+			if !found {
+				landing = runstate.NewMergeQueueLanding(entry)
+			}
+			target = &queuePromotion{p: p, worker: q.worker, key: q.key, entry: entry, landing: landing}
+		}
+		if !target.landing.Waiting() || target.landing.TryAlone != nil {
+			continue
+		}
+		target.landing.TryAlone = &runstate.MergeQueueTryAlone{
+			EntryID: generation.EntryID, EntryOrder: generation.EntryOrder, Generation: generation.Number,
+			Index: index, Reason: reason, At: at,
+		}
+		if err := target.save(); err != nil {
+			target.landing.TryAlone = nil
+			return err
+		}
+	}
+	if generation.Invalidated == nil {
+		generation.Invalidated = &runstate.MergeQueueInvalidation{Reason: runstate.MergeQueueCandidateSplit, At: at}
+		if err := p.Queue.RecordGeneration(q.worker, q.key, generation); err != nil {
+			return fmt.Errorf("set generation %d aside, whose document candidate of %d entries failed: %w", generation.Number, len(generation.Entries), err)
+		}
+	}
+	return nil
 }

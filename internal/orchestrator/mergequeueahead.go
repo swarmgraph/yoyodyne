@@ -186,7 +186,7 @@ func (w MergeQueueWorker) checkAhead(ctx context.Context, lease *runstate.Lease,
 	if current.Mode != runstate.MergeQueueHarness {
 		return skip("nothing is checked ahead of an entry the forge's own queue lands")
 	}
-	next, found, err := w.nextAhead(ctx, key, current)
+	next, found, err := w.nextAhead(ctx, key, current, base)
 	if err != nil {
 		return stopped(err)
 	}
@@ -265,9 +265,15 @@ func (w MergeQueueWorker) checkAhead(ctx context.Context, lease *runstate.Lease,
 // nextAhead is the entry the queue's order (mergequeueorder.go) would choose
 // next once current has landed: every other entry still waiting, chosen by the
 // same rules the worker chooses by, so the candidate checked ahead is the one
-// the queue takes next rather than the next one admitted.
-func (w MergeQueueWorker) nextAhead(ctx context.Context, key runstate.MergeQueueKey, current runstate.MergeQueueEntry) (runstate.MergeQueueEntry, bool, error) {
-	choice, found, err := w.chooseNext(ctx, key, current.EntryID)
+// the queue takes next rather than the next one admitted. The other entries
+// base's candidate carries land with it, so none of them is chosen either. The
+// entry checked ahead is built alone.
+func (w MergeQueueWorker) nextAhead(ctx context.Context, key runstate.MergeQueueKey, current runstate.MergeQueueEntry, base runstate.MergeQueueGeneration) (runstate.MergeQueueEntry, bool, error) {
+	var carried []string
+	for _, listed := range base.Entries {
+		carried = append(carried, listed.EntryID)
+	}
+	choice, found, err := w.chooseNext(ctx, key, current.EntryID, carried...)
 	if err != nil || !found {
 		return runstate.MergeQueueEntry{}, false, err
 	}
@@ -322,7 +328,7 @@ func (w MergeQueueWorker) aheadGeneration(ctx context.Context, lease *runstate.L
 	// Whether next is a document is recorded with it, as an order rule's choice
 	// records it, so a choice made after it lands knows what landed.
 	document := queueOrder{pipeline: w.Pipeline, paths: w.Candidates.CandidatePaths}.documentKind(ctx, next)
-	generation, err := w.build(ctx, lease, key, next, author, configured, uint64(len(generations)+1), ahead, aheadSelection(base, document), retried)
+	generation, err := w.build(ctx, lease, key, next, nil, author, configured, uint64(len(generations)+1), ahead, aheadSelection(base, document), retried)
 	return generation, err == nil, "", err
 }
 

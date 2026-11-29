@@ -26,6 +26,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
@@ -56,7 +57,13 @@ func (w MergeQueueWorker) checkPaths(ctx context.Context, lease *runstate.Lease,
 	if p.Worktrees != nil {
 		exports = p.Worktrees.CurrentExports()
 	}
-	refused := protectedpath.Protect(p.Config, exports...).Refused(changed, protectedpath.Grants(grantEvidence(item)...))
+	protect := protectedpath.Protect(p.Config, exports...)
+	refused := protect.Refused(changed, protectedpath.Grants(grantEvidence(item)...))
+	if len(generation.Entries) > 1 {
+		if refused, err = p.refusedEach(ctx, w.Candidates.CandidatePaths, protect, generation, changed, item); err != nil {
+			return generation, err
+		}
+	}
 	generation.Paths = &runstate.MergeQueuePathEvidence{
 		Binding: generation.Binding(), CheckedAt: w.now(), Changed: len(changed), Refused: boundedPaths(refused),
 	}
@@ -64,6 +71,58 @@ func (w MergeQueueWorker) checkPaths(ctx context.Context, lease *runstate.Lease,
 		return generation, fmt.Errorf("record generation %d's protected-path check: %w", generation.Number, err)
 	}
 	return generation, nil
+}
+
+// refusedEach is the protected paths a candidate of several entries changes
+// that the entry changing each does not have granted: each entry's own paths,
+// against the base its run recorded, are judged by its own work item's grants,
+// so one item's grant never covers another entry's file. A path of the
+// candidate that no entry's own change names is judged with no grant at all.
+// first is the work item of the generation's first entry, already read.
+// The worker asks it when it checks the candidate, and the promotion again
+// under the promotion lease, each reading paths with its own reader.
+func (p *Pipeline) refusedEach(ctx context.Context, paths changedPathReader, protect protectedpath.Set, generation runstate.MergeQueueGeneration, changed []string, first beads.WorkItem) ([]string, error) {
+	var refused []string
+	owned := map[string]bool{}
+	for index, listed := range generation.Entries {
+		item := first
+		if index > 0 {
+			var err error
+			if item, err = p.Tracker.Show(ctx, listed.WorkItemID); err != nil {
+				return nil, fmt.Errorf("read what %s grants before checking the candidate's paths: %w", listed.WorkItemID, err)
+			}
+		}
+		run, err := p.Store.Load(listed.RunID)
+		if err != nil {
+			return nil, fmt.Errorf("read run %s before checking the paths its change makes in generation %d's candidate: %w", listed.RunID, generation.Number, err)
+		}
+		own, err := paths(ctx, run.BaseCommit, listed.Head)
+		if err != nil {
+			return nil, fmt.Errorf("list the paths entry %d's change makes: %w", listed.EntryOrder, err)
+		}
+		own = nonBlankPaths(own)
+		for _, path := range own {
+			owned[path] = true
+		}
+		refused = appendNew(refused, protect.Refused(own, protectedpath.Grants(grantEvidence(item)...))...)
+	}
+	var unowned []string
+	for _, path := range changed {
+		if !owned[path] {
+			unowned = append(unowned, path)
+		}
+	}
+	return appendNew(refused, protect.Refused(unowned, protectedpath.Grants())...), nil
+}
+
+// appendNew is paths with each of more added that it does not already hold.
+func appendNew(paths []string, more ...string) []string {
+	for _, path := range more {
+		if !slices.Contains(paths, path) {
+			paths = append(paths, path)
+		}
+	}
+	return paths
 }
 
 // boundedPaths keeps what a generation records of a list of paths, and says

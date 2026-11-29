@@ -178,6 +178,52 @@ func (w MergeQueueLandedWith) validate(entryID string) []error {
 	return problems
 }
 
+// MergeQueueTryAlone marks an entry that was in a document candidate of
+// several entries that failed a check or was refused as a whole by its
+// review: the candidate held on EntryID's landing record, generation
+// Generation, which applied this entry at Index (zero for the first). The
+// entry is tried as a candidate of its own, ahead of the other waiting
+// documents and in the failed candidate's order, until a generation of its own
+// is built after At; only a failure of that candidate is charged to it.
+type MergeQueueTryAlone struct {
+	EntryID    string    `json:"entry_id"`
+	EntryOrder uint64    `json:"entry_order"`
+	Generation uint64    `json:"generation"`
+	Index      int       `json:"index"`
+	Reason     string    `json:"reason"`
+	At         time.Time `json:"at"`
+}
+
+func (t MergeQueueTryAlone) validate() []error {
+	var problems []error
+	if !mergeQueueEntryIDPattern.MatchString(t.EntryID) || t.EntryOrder == 0 || t.Generation == 0 || t.Index < 0 || t.Index >= maxMergeQueueCandidateEntries {
+		problems = append(problems, errors.New("the mark to try the entry alone names no generation of a failed candidate"))
+	}
+	if t.At.IsZero() {
+		problems = append(problems, errors.New("the mark to try the entry alone records no time"))
+	}
+	if err := mergeQueueText("reason to try the entry alone", t.Reason, true); err != nil {
+		problems = append(problems, err)
+	}
+	return problems
+}
+
+func (t MergeQueueTryAlone) same(other MergeQueueTryAlone) bool {
+	return t.EntryID == other.EntryID && t.EntryOrder == other.EntryOrder && t.Generation == other.Generation &&
+		t.Index == other.Index && t.Reason == other.Reason && t.At.Equal(other.At)
+}
+
+// Pending reports a mark not yet answered: no generation of the entry's own,
+// among generations, was built after the mark was made.
+func (t MergeQueueTryAlone) Pending(generations []MergeQueueGeneration) bool {
+	for _, generation := range generations {
+		if generation.CreatedAt.After(t.At) {
+			return false
+		}
+	}
+	return true
+}
+
 func (c MergeQueueCompletion) validateWith(entryID string) []error {
 	var problems []error
 	if len(c.With) > maxMergeQueueCandidateEntries {

@@ -855,6 +855,10 @@ type MergeQueueLanding struct {
 	// ends its turn in the queue as a completion does. Its run and its work item
 	// are recorded on that entry's completion.
 	LandedWith *MergeQueueLandedWith `json:"landed_with,omitempty"`
+	// TryAlone says the entry was in a document candidate of several that
+	// failed, and is to be tried as a candidate of its own before it shares
+	// one again. It does not end the entry's turn in the queue.
+	TryAlone *MergeQueueTryAlone `json:"try_alone,omitempty"`
 }
 
 // NewMergeQueueLanding is the empty landing record of an entry.
@@ -984,6 +988,9 @@ func (l MergeQueueLanding) validate(productID domain.ProductID, key MergeQueueKe
 		if l.Completion != nil || l.Handback != nil {
 			problems = append(problems, errors.New("an entry that landed in another entry's candidate has no completion or handback of its own"))
 		}
+	}
+	if t := l.TryAlone; t != nil {
+		problems = append(problems, t.validate()...)
 	}
 	if h := l.Handback; h != nil {
 		problems = append(problems, h.validate()...)
@@ -1346,6 +1353,9 @@ func extendsLanding(recorded, revised MergeQueueLanding) error {
 	}
 	if was := recorded.LandedWith; was != nil && (revised.LandedWith == nil || *revised.LandedWith != *was) {
 		return conflict("a landing with another entry's candidate is never withdrawn or rewritten")
+	}
+	if was := recorded.TryAlone; was != nil && (revised.TryAlone == nil || !revised.TryAlone.same(*was)) {
+		return conflict("a mark to try an entry alone after its candidate failed is never withdrawn or rewritten")
 	}
 	if was := recorded.Handback; was != nil {
 		now := revised.Handback
