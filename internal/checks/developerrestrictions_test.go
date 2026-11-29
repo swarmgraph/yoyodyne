@@ -36,11 +36,18 @@ func runRestricted(t *testing.T, restrictions DeveloperRestrictions, script stri
 }
 
 // A command run under the developer's restrictions cannot reach the network
-// where the developer session cannot: a connection to this machine's own
-// address on another interface, which the same command reaches unrestricted,
-// is refused by the sandbox, while localhost, which the developer's
-// allowLocalBinding permits, is reached. It may write in its worktree and not
-// beside it, and cannot read a folder it is refused.
+// where the developer session cannot. Localhost, which the developer's
+// allowLocalBinding permits, is reached, and so is this machine's own address
+// on another interface: the sandbox's "localhost" is every address of this
+// machine, in a developer's own Bash as here. Any other host is refused by the
+// sandbox, which says "Operation not permitted", and the same connection made
+// unrestricted never says that, so the refusal is the sandbox's and not the
+// network's. Each host is tried both ways: another address on this machine's
+// own network, and an address that is no host at all. The command may write in
+// its worktree and not beside it, and cannot read a folder it is refused.
+//
+// Each step reports on its own rather than stopping the test, so one run names
+// every step that fails.
 func TestACommandUnderTheDevelopersRestrictionsCannotReachTheNetwork(t *testing.T) {
 	t.Parallel()
 	if runtime.GOOS != "darwin" {
@@ -72,49 +79,85 @@ func TestACommandUnderTheDevelopersRestrictionsCannotReachTheNetwork(t *testing.
 	// nc says why a connection failed only when given -v; without it a refused
 	// connection exits 1 and writes nothing, so "Operation not permitted", which
 	// is what tells the sandbox's refusal from the network's, is never seen.
-	if output, ok := runRestricted(t, restrictions, "/usr/bin/nc -v -z -G 5 127.0.0.1 "+port); !ok {
-		t.Fatalf("localhost was not reached under the developer's restrictions: %s", output)
+	connect := func(host, port string) string { return "/usr/bin/nc -v -z -G 2 " + host + " " + port }
+	if output, ok := runRestricted(t, restrictions, connect("127.0.0.1", port)); !ok {
+		t.Errorf("localhost was not reached under the developer's restrictions: %s", output)
 	}
-	if address := machineAddress(t); address != "" {
-		if output, err := exec.Command("/usr/bin/nc", "-v", "-z", "-G", "5", address, port).CombinedOutput(); err != nil {
-			t.Skipf("this machine's own address %s is not reachable unrestricted either, so refusing it proves nothing: %s", address, output)
-		}
-		output, ok := runRestricted(t, restrictions, "/usr/bin/nc -v -z -G 5 "+address+" "+port)
-		if ok || !strings.Contains(output, "Operation not permitted") {
-			t.Fatalf("connecting to %s under the developer's restrictions = %v, %q; want it refused by the sandbox", address, ok, output)
+	own := machineNetwork()
+	if own != nil {
+		address := own.IP.String()
+		if output, err := exec.Command("/bin/sh", "-c", connect(address, port)).CombinedOutput(); err != nil {
+			t.Logf("this machine's own address %s is not reachable unrestricted, so whether it is reached restricted is not asked: %s", address, output)
+		} else if output, ok := runRestricted(t, restrictions, connect(address, port)); !ok {
+			t.Errorf("this machine's own address %s was not reached under the developer's restrictions, which a developer's own Bash reaches: %s", address, output)
 		}
 	}
-	// An address that is no host at all is refused at once rather than timing
-	// out, which is the sandbox and not the network answering.
-	if output, ok := runRestricted(t, restrictions, "/usr/bin/nc -v -z -G 5 192.0.2.1 80"); ok || !strings.Contains(output, "Operation not permitted") {
-		t.Fatalf("connecting off the machine = %v, %q; want it refused by the sandbox", ok, output)
+
+	// Another host is refused by the sandbox at once, whether or not anything
+	// answers there. Unrestricted, the same connection is answered by the
+	// network, refused, timed out or unreachable, and never "Operation not
+	// permitted"; where it is, something besides the sandbox refuses it and
+	// the refusal below would prove nothing.
+	offMachine := []string{"192.0.2.1"}
+	if neighbour := neighbourAddress(own); neighbour != "" {
+		offMachine = append(offMachine, neighbour)
+	}
+	for _, host := range offMachine {
+		if output, _ := exec.Command("/bin/sh", "-c", connect(host, "80")).CombinedOutput(); strings.Contains(string(output), "Operation not permitted") {
+			t.Logf("%s is refused unrestricted too, so its refusal is not asked about: %s", host, output)
+			continue
+		}
+		if output, ok := runRestricted(t, restrictions, connect(host, "80")); ok || !strings.Contains(output, "Operation not permitted") {
+			t.Errorf("connecting to %s under the developer's restrictions = %v, %q; want it refused by the sandbox", host, ok, output)
+		}
 	}
 
 	if output, ok := runRestricted(t, restrictions, "echo x > inside"); !ok {
-		t.Fatalf("writing in the worktree was refused: %s", output)
-	}
-	if _, err := os.Stat(filepath.Join(worktree, "inside")); err != nil {
-		t.Fatalf("the write in the worktree did not land: %v", err)
+		t.Errorf("writing in the worktree was refused: %s", output)
+	} else if _, err := os.Stat(filepath.Join(worktree, "inside")); err != nil {
+		t.Errorf("the write in the worktree did not land: %v", err)
 	}
 	if output, ok := runRestricted(t, restrictions, "echo x > "+strconv.Quote(filepath.Join(outside, "beside"))); ok {
-		t.Fatalf("writing beside the worktree was allowed: %s", output)
+		t.Errorf("writing beside the worktree was allowed: %s", output)
 	}
 	if output, ok := runRestricted(t, restrictions, "cat "+strconv.Quote(filepath.Join(refused, "secret"))); ok {
-		t.Fatalf("reading the refused folder was allowed: %s", output)
+		t.Errorf("reading the refused folder was allowed: %s", output)
 	}
 }
 
-// machineAddress is one IPv4 address of this machine other than loopback, or
-// empty where it has none.
-func machineAddress(t *testing.T) string {
-	t.Helper()
+// machineNetwork is one IPv4 address of this machine other than loopback,
+// with its network's mask, or nil where it has none.
+func machineNetwork() *net.IPNet {
 	addresses, err := net.InterfaceAddrs()
 	if err != nil {
-		return ""
+		return nil
 	}
 	for _, address := range addresses {
-		if network, ok := address.(*net.IPNet); ok && !network.IP.IsLoopback() && network.IP.To4() != nil {
-			return network.IP.String()
+		if network, ok := address.(*net.IPNet); ok && !network.IP.IsLoopback() && !network.IP.IsLinkLocalUnicast() && network.IP.To4() != nil {
+			mask := network.Mask
+			if len(mask) == net.IPv6len {
+				mask = mask[12:]
+			}
+			return &net.IPNet{IP: network.IP.To4(), Mask: mask}
+		}
+	}
+	return nil
+}
+
+// neighbourAddress is an address on own's network other than own's, or empty
+// where the network has room for no other host.
+func neighbourAddress(own *net.IPNet) string {
+	if own == nil {
+		return ""
+	}
+	if ones, bits := own.Mask.Size(); bits != 32 || ones > 30 {
+		return ""
+	}
+	for last := byte(1); last <= 2; last++ {
+		candidate := own.IP.Mask(own.Mask)
+		candidate[3] |= last
+		if !candidate.Equal(own.IP) {
+			return candidate.String()
 		}
 	}
 	return ""
