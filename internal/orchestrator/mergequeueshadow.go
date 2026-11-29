@@ -67,7 +67,7 @@ func (w MergeQueueWorker) beginShadowReview(ctx context.Context, launched launch
 	}}
 	choosing, ok := reviewer.(modelChoosingReviewer)
 	if !ok {
-		shadow.finish(w.now(), "the shadow review was not made: this reviewer cannot be asked to review on another model")
+		shadow.settleRecord(w.now(), "the shadow review was not made: this reviewer cannot be asked to review on another model")
 		close(shadow.done)
 		return shadow
 	}
@@ -86,7 +86,7 @@ func (w MergeQueueWorker) beginShadowReview(ctx context.Context, launched launch
 		defer close(shadow.done)
 		gate, err := launched.gate("")
 		if err != nil {
-			shadow.finish(w.now(), "the shadow review was not made: "+err.Error())
+			shadow.settleRecord(w.now(), "the shadow review was not made: "+err.Error())
 			return
 		}
 		request.LaunchGate = gate
@@ -98,23 +98,23 @@ func (w MergeQueueWorker) beginShadowReview(ctx context.Context, launched launch
 		shadow.record.ResolvedModel = result.ResolvedModel
 		switch {
 		case err != nil:
-			shadow.finish(w.now(), "the shadow review failed: "+err.Error())
+			shadow.settleRecord(w.now(), "the shadow review failed: "+err.Error())
 		case !result.Decision.Valid():
-			shadow.finish(w.now(), "the shadow review returned no verdict the contract accepts")
+			shadow.settleRecord(w.now(), "the shadow review returned no verdict the contract accepts")
 		case result.RequestedModel != model:
-			shadow.finish(w.now(), "the shadow reviewer ran with model "+result.RequestedModel+", not "+model)
+			shadow.settleRecord(w.now(), "the shadow reviewer ran with model "+result.RequestedModel+", not "+model)
 		default:
 			shadow.record.Decision = string(result.Decision)
 			shadow.record.Summary = boundedReviewSummary(result.Verdict.Summary)
 			shadow.record.Findings = durableFindings(result.Verdict.Findings)
-			shadow.finish(w.now(), "")
+			shadow.settleRecord(w.now(), "")
 		}
 	}()
 	return shadow
 }
 
-// finish ends the record, with why it reached no verdict where it did not.
-func (s *shadowAsking) finish(at time.Time, problem string) {
+// settleRecord ends the record, with why it reached no verdict where it did not.
+func (s *shadowAsking) settleRecord(at time.Time, problem string) {
 	finished := at.UTC()
 	s.record.FinishedAt = &finished
 	if problem = strings.TrimSpace(problem); problem != "" {
@@ -138,7 +138,7 @@ func (s *shadowAsking) settle(countingReached bool) *runstate.MergeQueueShadowRe
 		s.cancel()
 	}
 	if s.stopped && !s.record.Reached() {
-		s.finish(*s.record.FinishedAt, shadowStoppedProblem)
+		s.settleRecord(*s.record.FinishedAt, shadowStoppedProblem)
 	}
 	record := s.record
 	return &record
