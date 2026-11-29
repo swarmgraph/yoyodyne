@@ -1,6 +1,7 @@
 package execution
 
 import (
+	"encoding/binary"
 	"encoding/hex"
 	"net"
 	"strconv"
@@ -167,10 +168,12 @@ func uniquePIDs(pids []int) []int {
 }
 
 // procTCPSocket is one line of Linux's /proc/net/tcp or tcp6: its two ends,
-// whether it is established, and the inode of the socket that holds it.
+// whether it is established or listening, and the inode of the socket that
+// holds it.
 type procTCPSocket struct {
 	Local, Remote string
 	Established   bool
+	Listening     bool
 	Inode         uint64
 }
 
@@ -190,7 +193,7 @@ func parseProcNetTCP(content []byte) []procTCPSocket {
 		if !okLocal || !okRemote || err != nil {
 			continue
 		}
-		sockets = append(sockets, procTCPSocket{Local: local, Remote: remote, Established: fields[3] == "01", Inode: inode})
+		sockets = append(sockets, procTCPSocket{Local: local, Remote: remote, Established: fields[3] == "01", Listening: fields[3] == "0A", Inode: inode})
 	}
 	return sockets
 }
@@ -241,13 +244,91 @@ func procConnections(tcp []procTCPSocket, unixPeers map[uint64]uint64, owners ma
 		}
 	}
 	for inode, peer := range unixPeers {
-		var peers []int
-		if peer != 0 {
-			peers = owners[peer]
+		if peer == 0 {
+			// The other end has closed (parseUnixDiagMessage).
+			continue
 		}
+		peers := owners[peer]
 		for _, pid := range uniquePIDs(owners[inode]) {
 			connections[pid] = append(connections[pid], localConnection{Over: socketFileOver(""), Peers: uniquePIDs(peers)})
 		}
 	}
 	return connections
+}
+
+// procListening is every address the sockets held lists as listening, said as
+// lsof says it: a host and port, and "*" for the host of a socket listening on
+// every address. A socket listening on every IPv4 and IPv6 address at once is
+// listed in both files and said once.
+func procListening(sockets []procTCPSocket, held map[uint64]bool) []string {
+	var addresses []string
+	seen := map[string]bool{}
+	for _, socket := range sockets {
+		if !socket.Listening || !held[socket.Inode] {
+			continue
+		}
+		address := socket.Local
+		if host, port, err := net.SplitHostPort(address); err == nil {
+			if ip := net.ParseIP(host); ip != nil && ip.IsUnspecified() {
+				address = "*:" + port
+			}
+		}
+		if !seen[address] {
+			seen[address] = true
+			addresses = append(addresses, address)
+		}
+	}
+	return addresses
+}
+
+// The attributes of the kernel's socket diagnostics for socket files
+// (linux/unix_diag.h) that are read, and the size of the record before them.
+const (
+	unixDiagPeer       = 2  // UNIX_DIAG_PEER
+	unixDiagShutdown   = 6  // UNIX_DIAG_SHUTDOWN
+	unixDiagMessageLen = 16 // struct unix_diag_msg
+	unixShutdownBoth   = 3  // RCV_SHUTDOWN | SEND_SHUTDOWN
+)
+
+// parseUnixDiagMessage reads one connected socket file's record from the
+// kernel's socket diagnostics: the inode of this end, and the inode of the
+// socket at the other end. A record that is not a live connection gives
+// nothing: one too short to read, and one whose other end has closed. When one
+// end of a connected socket file closes, the kernel shuts the other end down
+// both ways and keeps it listed as connected, naming as its peer a socket that
+// no longer has an inode, or one that no process holds; such an end is no more
+// connected than a TCP socket in CLOSE_WAIT, and reading it as an end that
+// cannot be read would leave its process running for ever.
+func parseUnixDiagMessage(data []byte) (inode, peer uint64, live bool) {
+	if len(data) < unixDiagMessageLen {
+		return 0, 0, false
+	}
+	order := binary.NativeEndian
+	inode = uint64(order.Uint32(data[4:8]))
+	shutdown := byte(0)
+	for attributes := data[unixDiagMessageLen:]; len(attributes) >= 4; {
+		length := int(order.Uint16(attributes[0:2]))
+		if length < 4 || length > len(attributes) {
+			break
+		}
+		switch order.Uint16(attributes[2:4]) {
+		case unixDiagPeer:
+			if length >= 8 {
+				peer = uint64(order.Uint32(attributes[4:8]))
+			}
+		case unixDiagShutdown:
+			if length >= 5 {
+				shutdown = attributes[4]
+			}
+		}
+		aligned := (length + 3) &^ 3
+		if aligned > len(attributes) {
+			break
+		}
+		attributes = attributes[aligned:]
+	}
+	if peer == 0 || shutdown&unixShutdownBoth == unixShutdownBoth {
+		return inode, 0, false
+	}
+	return inode, peer, true
 }

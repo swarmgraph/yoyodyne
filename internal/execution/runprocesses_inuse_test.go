@@ -2,6 +2,7 @@ package execution
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"os"
@@ -171,15 +172,15 @@ func TestProcConnectionsFindsEachOtherEnd(t *testing.T) {
 		"   1: 0100007F:EE48 0100007F:1F90 01 00000000:00000000 00:00000000 00000000  1000        0 222 1 0 20 4 30 10 -1\n" +
 		"   2: 0100007F:1F91 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 333 1 0 20 4 30 10 -1\n")
 	tcp := parseProcNetTCP(content)
-	if len(tcp) != 3 || tcp[0].Local != "127.0.0.1:8080" || tcp[0].Remote != "127.0.0.1:61000" || !tcp[0].Established || tcp[2].Established {
+	if len(tcp) != 3 || tcp[0].Local != "127.0.0.1:8080" || tcp[0].Remote != "127.0.0.1:61000" || !tcp[0].Established || tcp[2].Established || tcp[0].Listening || !tcp[2].Listening {
 		t.Fatalf("parseProcNetTCP() = %+v", tcp)
 	}
 	six := parseProcNetTCP([]byte("header\n   0: 00000000000000000000000001000000:1F90 00000000000000000000000001000000:EE48 01 0:0 0:0 0 1000 0 444\n"))
 	if len(six) != 1 || six[0].Local != "[::1]:8080" {
 		t.Fatalf("parseProcNetTCP(tcp6) = %+v", six)
 	}
-	owners := map[uint64][]int{111: {100}, 222: {200}, 333: {100}, 555: {100}, 556: {300}, 557: {100}}
-	got := procConnections(tcp, map[uint64]uint64{555: 556, 556: 555, 557: 9999}, owners)
+	owners := map[uint64][]int{111: {100}, 222: {200}, 333: {100}, 555: {100}, 556: {300}, 557: {100}, 558: {100}}
+	got := procConnections(tcp, map[uint64]uint64{555: 556, 556: 555, 557: 9999, 558: 0}, owners)
 	want100 := []localConnection{
 		{Over: "TCP between 127.0.0.1:8080 and 127.0.0.1:61000", Peers: []int{200}},
 		{Over: "a local socket", Peers: []int{300}},
@@ -210,4 +211,82 @@ func connectionsEqual(got, want []localConnection) bool {
 	slices.Sort(a)
 	slices.Sort(b)
 	return slices.Equal(a, b)
+}
+
+// unixDiagRecord is one record of the kernel's socket diagnostics for a socket
+// file: the inode of this end, then each attribute given as its type and
+// value, padded as the kernel pads them.
+func unixDiagRecord(inode uint32, attributes ...[]byte) []byte {
+	order := binary.NativeEndian
+	record := make([]byte, unixDiagMessageLen)
+	record[0], record[2] = 1, 1 // AF_UNIX, connected
+	order.PutUint32(record[4:], inode)
+	for _, attribute := range attributes {
+		header := make([]byte, 4)
+		order.PutUint16(header[0:], uint16(4+len(attribute)-2))
+		copy(header[2:], attribute[:2])
+		record = append(record, header...)
+		record = append(record, attribute[2:]...)
+		for len(record)%4 != 0 {
+			record = append(record, 0)
+		}
+	}
+	return record
+}
+
+func unixDiagPeerAttribute(peer uint32) []byte {
+	value := make([]byte, 6)
+	binary.NativeEndian.PutUint16(value, unixDiagPeer)
+	binary.NativeEndian.PutUint32(value[2:], peer)
+	return value
+}
+
+func unixDiagShutdownAttribute(shutdown byte) []byte {
+	value := make([]byte, 3)
+	binary.NativeEndian.PutUint16(value, unixDiagShutdown)
+	value[2] = shutdown
+	return value
+}
+
+// A socket file whose other end has closed is not a live connection, however
+// the kernel names its peer, so its process is not kept running for it; one
+// whose peer is open, or shut down one way only, is.
+func TestParseUnixDiagMessageLeavesOutAClosedOtherEnd(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		record []byte
+		peer   uint64
+		live   bool
+	}{
+		{"connected", unixDiagRecord(555, unixDiagPeerAttribute(556), unixDiagShutdownAttribute(0)), 556, true},
+		{"shut down for writing only", unixDiagRecord(555, unixDiagPeerAttribute(556), unixDiagShutdownAttribute(2)), 556, true},
+		{"other end closed, peer still named", unixDiagRecord(555, unixDiagPeerAttribute(556), unixDiagShutdownAttribute(3)), 0, false},
+		{"other end closed, peer has no inode", unixDiagRecord(555, unixDiagPeerAttribute(0), unixDiagShutdownAttribute(3)), 0, false},
+		{"no peer named", unixDiagRecord(555, unixDiagShutdownAttribute(0)), 0, false},
+		{"too short", []byte{1, 1, 1, 0}, 0, false},
+	} {
+		inode, peer, live := parseUnixDiagMessage(test.record)
+		if live != test.live || peer != test.peer || (live && inode != 555) {
+			t.Errorf("%s: parseUnixDiagMessage() = %d, %d, %v, want peer %d, %v", test.name, inode, peer, live, test.peer, test.live)
+		}
+	}
+}
+
+// Linux's listening ports are the listening lines of /proc/<pid>/net/tcp and
+// tcp6 whose socket the process holds, said as lsof says them.
+func TestProcListeningSaysWhatTheProcessListensOn(t *testing.T) {
+	four := parseProcNetTCP([]byte("header\n" +
+		"   0: 0100007F:1F90 00000000:0000 0A 0:0 0:0 0 1000 0 111\n" +
+		"   1: 00000000:1F91 00000000:0000 0A 0:0 0:0 0 1000 0 222\n" +
+		"   2: 0100007F:1F92 00000000:0000 0A 0:0 0:0 0 1000 0 333\n" +
+		"   3: 0100007F:1F90 0100007F:EE48 01 0:0 0:0 0 1000 0 444\n"))
+	six := parseProcNetTCP([]byte("header\n" +
+		"   0: 00000000000000000000000000000000:1F91 00000000000000000000000000000000:0000 0A 0:0 0:0 0 1000 0 555\n" +
+		"   1: 00000000000000000000000001000000:1F93 00000000000000000000000000000000:0000 0A 0:0 0:0 0 1000 0 666\n"))
+	held := map[uint64]bool{111: true, 222: true, 444: true, 555: true, 666: true}
+	got := procListening(append(four, six...), held)
+	want := []string{"127.0.0.1:8080", "*:8081", "[::1]:8083"}
+	if !slices.Equal(got, want) {
+		t.Errorf("procListening() = %q, want %q", got, want)
+	}
 }

@@ -76,7 +76,8 @@ type LeftProcess struct {
 	PID     int    `json:"pid"`
 	Command string `json:"command,omitempty"`
 	// Listening is every address and port the process listens on, as lsof
-	// names them.
+	// names them: read with lsof on macOS, and on Linux from /proc in the
+	// same form (linuxListening).
 	Listening []string `json:"listening,omitempty"`
 	// Unmarked is a process found only by its working directory, which the
 	// harness never stops because only a person can say whether it is theirs.

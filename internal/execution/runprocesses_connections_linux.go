@@ -48,40 +48,75 @@ func linuxSocketOwners() map[uint64][]int {
 		if err != nil {
 			continue
 		}
-		descriptors := filepath.Join("/proc", name.Name(), "fd")
-		open, err := os.ReadDir(descriptors)
-		if err != nil {
-			continue
-		}
-		for _, descriptor := range open {
-			target, err := os.Readlink(filepath.Join(descriptors, descriptor.Name()))
-			if err != nil {
-				continue
-			}
-			number, found := strings.CutPrefix(target, "socket:[")
-			if !found {
-				continue
-			}
-			if inode, err := strconv.ParseUint(strings.TrimSuffix(number, "]"), 10, 64); err == nil {
-				owners[inode] = append(owners[inode], pid)
-			}
+		for _, inode := range linuxSocketInodes(pid) {
+			owners[inode] = append(owners[inode], pid)
 		}
 	}
 	return owners
 }
 
-// The kernel's socket diagnostics for socket files (linux/unix_diag.h).
+// linuxSocketInodes is the inode of every socket pid holds, from its fd
+// directory, whose links name a socket "socket:[N]". A process whose fd
+// directory cannot be read holds none the harness can see.
+func linuxSocketInodes(pid int) []uint64 {
+	descriptors := filepath.Join("/proc", strconv.Itoa(pid), "fd")
+	open, err := os.ReadDir(descriptors)
+	if err != nil {
+		return nil
+	}
+	var inodes []uint64
+	for _, descriptor := range open {
+		target, err := os.Readlink(filepath.Join(descriptors, descriptor.Name()))
+		if err != nil {
+			continue
+		}
+		number, found := strings.CutPrefix(target, "socket:[")
+		if !found {
+			continue
+		}
+		if inode, err := strconv.ParseUint(strings.TrimSuffix(number, "]"), 10, 64); err == nil {
+			inodes = append(inodes, inode)
+		}
+	}
+	return inodes
+}
+
+// linuxListening is every TCP address and port pid listens on, without
+// running lsof: the sockets it holds, from its fd directory, found among the
+// listening sockets of its own network, from its /proc/<pid>/net/tcp and tcp6.
+// Those files are the kernel's table for the network the process is in, which
+// need not be the harness's.
+func linuxListening(pid int) []string {
+	inodes := linuxSocketInodes(pid)
+	if len(inodes) == 0 {
+		return nil
+	}
+	held := make(map[uint64]bool, len(inodes))
+	for _, inode := range inodes {
+		held[inode] = true
+	}
+	var tcp []procTCPSocket
+	for _, name := range []string{"tcp", "tcp6"} {
+		if content, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "net", name)); err == nil {
+			tcp = append(tcp, parseProcNetTCP(content)...)
+		}
+	}
+	return procListening(tcp, held)
+}
+
+// The kernel's socket diagnostics for socket files (linux/unix_diag.h). The
+// attributes read from its answer are in runprocesses_connections.go.
 const (
 	unixDiagShowPeer   = 0x4 // UDIAG_SHOW_PEER
-	unixDiagPeer       = 2   // UNIX_DIAG_PEER
 	unixEstablished    = 1   // TCP_ESTABLISHED, which socket files share
 	unixDiagRequestLen = 24  // struct unix_diag_req
-	unixDiagMessageLen = 16  // struct unix_diag_msg
 )
 
-// linuxUnixPeers is the inode of the socket at the other end of every
+// linuxUnixPeers is the inode of the socket at the other end of every live
 // connected socket file, by the inode of this end, asked of the kernel over a
-// netlink socket. /proc/net/unix names no peer.
+// netlink socket. /proc/net/unix names no peer. A socket file whose other end
+// has closed is left out (parseUnixDiagMessage). The shutdown state the kernel
+// adds to every record unasked is what tells that.
 func linuxUnixPeers() (map[uint64]uint64, error) {
 	fd, err := unix.Socket(unix.AF_NETLINK, unix.SOCK_DGRAM|unix.SOCK_CLOEXEC, unix.NETLINK_SOCK_DIAG)
 	if err != nil {
@@ -127,24 +162,8 @@ func linuxUnixPeers() (map[uint64]uint64, error) {
 				}
 				return nil, errors.New("the kernel refused the request")
 			}
-			if len(message.Data) < unixDiagMessageLen {
-				continue
-			}
-			inode := uint64(order.Uint32(message.Data[4:8]))
-			peers[inode] = 0
-			for attributes := message.Data[unixDiagMessageLen:]; len(attributes) >= 4; {
-				length := int(order.Uint16(attributes[0:2]))
-				if length < 4 || length > len(attributes) {
-					break
-				}
-				if order.Uint16(attributes[2:4]) == unixDiagPeer && length >= 8 {
-					peers[inode] = uint64(order.Uint32(attributes[4:8]))
-				}
-				aligned := (length + 3) &^ 3
-				if aligned > len(attributes) {
-					break
-				}
-				attributes = attributes[aligned:]
+			if inode, peer, live := parseUnixDiagMessage(message.Data); live {
+				peers[inode] = peer
 			}
 		}
 	}
