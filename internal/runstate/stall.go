@@ -288,8 +288,9 @@ func (s *StallStore) lock() (func(), error) {
 		return nil, fmt.Errorf("open stall log lock: %w", err)
 	}
 	// Bounded, because what this waits on is another process's one small append.
-	// A wait longer than that is a lock somebody died holding, and a check that
-	// cannot record should fail and be asked again rather than hang a poll loop.
+	// A wait longer than StateLockWait is a holder that is not coming back, and a
+	// check that cannot record should fail and be asked again rather than hang a
+	// poll loop.
 	ctx, cancel := context.WithTimeout(context.Background(), stallLockWait)
 	defer cancel()
 	if err := lockStateFile(ctx, file); err != nil {
@@ -299,8 +300,8 @@ func (s *StallStore) lock() (func(), error) {
 	return func() { _ = releaseStateFile(file) }, nil
 }
 
-// stallLockWait bounds the wait for the stall log's lock.
-const stallLockWait = 5 * time.Second
+// stallLockWait bounds the wait for the stall log's lock, as StateLockWait says.
+const stallLockWait = StateLockWait
 
 // Record appends one entry. Opening a stall and closing it are both appends, so
 // two readers of this log never see a half-written record and a crash between

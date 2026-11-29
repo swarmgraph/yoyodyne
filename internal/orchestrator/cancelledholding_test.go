@@ -92,7 +92,8 @@ func TestTheListAndTheHoldNameTheSameCancelledRuns(t *testing.T) {
 		"a process that went away":    {ending: func(s *runstate.State) { s.StopClass = runstate.StopDeadClaim }, listed: true, says: "did not come back"},
 		"nothing recorded":            {ending: func(*runstate.State) {}, listed: true, says: "does not name"},
 		"no failure recorded":         {ending: func(s *runstate.State) { s.Failure = "" }, listed: true, says: "does not name"},
-		"nothing kept":                {ending: func(s *runstate.State) { s.StopClass = runstate.StopCancelled; gone(s) }, listed: true, says: "told to stop"},
+		"nothing kept":                {ending: func(s *runstate.State) { s.StopClass = runstate.StopCancelled; gone(s) }},
+		"a usage limit, nothing kept": {ending: func(s *runstate.State) { s.StopClass = runstate.CauseUsageWindow.StopClass(); gone(s) }},
 		"a dead claim, nothing kept":  {ending: func(s *runstate.State) { s.StopClass = runstate.StopDeadClaim; gone(s) }},
 		"a run that never claimed":    {ending: func(s *runstate.State) { s.WorkItemClaimedAt = nil }},
 		"a later run of the item":     {ending: func(s *runstate.State) { s.StopClass = runstate.StopCancelled }, later: true},
@@ -185,7 +186,7 @@ func TestADeadClaimsReleaseSaysWhoMovesNext(t *testing.T) {
 }
 
 // A cancelled run that kept nothing never strands its item: the claim is given
-// back whatever has been decided, and the hold alone says when it may be pulled.
+// back to be pulled again whatever has been decided, and nothing holds it.
 func TestACancelledRunThatKeptNothingNeverStrandsItsItem(t *testing.T) {
 	t.Parallel()
 
@@ -194,7 +195,7 @@ func TestACancelledRunThatKeptNothingNeverStrandsItsItem(t *testing.T) {
 		decide func(*testing.T, *runstate.Store, runstate.State)
 		held   bool
 	}{
-		"nothing decided": {decide: func(*testing.T, *runstate.Store, runstate.State) {}, held: true},
+		"nothing decided": {decide: func(*testing.T, *runstate.Store, runstate.State) {}},
 		"a re-scope decided": {decide: func(t *testing.T, store *runstate.Store, state runstate.State) {
 			if _, err := store.Triage().RecordDecision(ctx, state.WorkItemID, triageDecided(runstate.TriageDecisionRescope, state.RunID), docketedNow); err != nil {
 				t.Fatalf("RecordDecision() error = %v", err)
@@ -228,8 +229,8 @@ func TestACancelledRunThatKeptNothingNeverStrandsItsItem(t *testing.T) {
 			if err != nil || len(sweep.Released) != 1 {
 				t.Fatalf("Audit() = %#v, %v; want the claim given back", sweep, err)
 			}
-			if !strings.Contains(tracker.ReleaseReason, "nothing pulls the item until she has") {
-				t.Fatalf("release note = %q, want it to say whose decision the item waits on", tracker.ReleaseReason)
+			if !strings.Contains(tracker.ReleaseReason, "released to be pulled again") || strings.Contains(tracker.ReleaseReason, "nothing pulls the item") {
+				t.Fatalf("release note = %q, want it to say the item is pulled again", tracker.ReleaseReason)
 			}
 			holds, err := readmodel.HeldForAPerson(ctx, fixture.store, fixture.store.Triage(), fixture.worktrees, nil)
 			if err != nil {
@@ -263,5 +264,64 @@ func TestACancelledRunHoldingItsChangeKeepsItsClaim(t *testing.T) {
 	}
 	if _, held := holds.Reason(state.WorkItemID); !held {
 		t.Fatal("the item is not held, want the cancelled run's change held for the development manager")
+	}
+}
+
+// A run the provider's usage limit stopped holds its item only while the
+// repository still has its branch or its checkout, whatever its record says
+// about either. One already on the development manager's list from before its
+// branch went leaves the list and the hold at the next build, so its item is
+// pulled in the ordinary order with nobody deciding anything.
+func TestAUsageLimitStopHoldsItsItemOnlyWhileItsBranchOrCheckoutIsThere(t *testing.T) {
+	t.Parallel()
+
+	for name, test := range map[string]struct {
+		kept bool
+	}{
+		"no branch and no checkout": {},
+		"its branch kept":           {kept: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			fixture := newFlaggedFixture(t)
+			state := fixture.flaggedRun(t, "yoyodyne-flagged.7", 7, runstate.StatusCancelled)
+			state.StopClass = runstate.CauseUsageWindow.StopClass()
+			// The record says the opposite of the repository in both cases.
+			state.BranchRemoved, state.WorktreeRemoved = test.kept, test.kept
+			if !test.kept {
+				state.ArtifactsRetiredBy = ""
+			}
+			if err := fixture.store.Save(state); err != nil {
+				t.Fatalf("Save() error = %v", err)
+			}
+			docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
+			if err != nil {
+				t.Fatalf("NewDocketStore() error = %v", err)
+			}
+			docketer := docketerOverStore(docket, fixture.store, rearmConfig())
+			docketer.Remains, docketer.Clock = fixture.worktrees, fixedClock{at: fixture.now}
+			// On her list while the branch was there, as the October stops were.
+			if recorded, err := docketer.RecordStoppedRun(state); err != nil || !recorded {
+				t.Fatalf("RecordStoppedRun() = %t, %v; want the stop listed while its branch is there", recorded, err)
+			}
+			if !test.kept {
+				runPipelineGit(t, fixture.repository, "branch", "-D", state.Branch)
+			}
+
+			built, err := docketer.Build()
+			if err != nil {
+				t.Fatalf("Build() error = %v", err)
+			}
+			listed := slices.ContainsFunc(built.Entries, func(entry triage.Entry) bool { return entry.RunID == state.RunID })
+			holds, err := readmodel.HeldForAPerson(context.Background(), fixture.store, fixture.store.Triage(), fixture.worktrees, nil)
+			if err != nil {
+				t.Fatalf("HeldForAPerson() error = %v", err)
+			}
+			reason, held := holds.Reason(state.WorkItemID)
+			if listed != test.kept || held != test.kept {
+				t.Fatalf("listed = %t, held = %t (%q); want both %t", listed, held, reason, test.kept)
+			}
+		})
 	}
 }

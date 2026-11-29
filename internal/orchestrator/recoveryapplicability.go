@@ -165,11 +165,12 @@ func recordedSupersession(counters runstate.TriageCounters, runID string) (runst
 
 // harnessSettlement reports a closure the harness made because the question an
 // entry asked was answered elsewhere: its item closed, its publication
-// settled, or a later run of its item holds or landed the approved change.
+// settled, a later run of its item holds or landed the approved change, or a
+// cancelled run kept nothing to decide about.
 // Every other closure is somebody's decision.
 func harnessSettlement(decision string) bool {
 	switch strings.TrimSpace(decision) {
-	case triage.ItemClosedDecision, settledPublicationDecision, triage.SupersededByLaterRunDecision:
+	case triage.ItemClosedDecision, settledPublicationDecision, triage.SupersededByLaterRunDecision, triage.NothingKeptDecision:
 		return true
 	default:
 		return false

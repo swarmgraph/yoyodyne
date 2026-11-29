@@ -33,9 +33,9 @@ import (
 // FirstSeenSchemaVersion is 1 and has never changed.
 const FirstSeenSchemaVersion = 1
 
-// firstSeenLockWait bounds the wait for the record's lock, for the reason the
-// restart request log's is bounded: what it waits on is one small rewrite.
-const firstSeenLockWait = 5 * time.Second
+// firstSeenLockWait bounds the wait for the record's lock, as StateLockWait
+// says: what it waits on is one small rewrite.
+const firstSeenLockWait = StateLockWait
 
 // FirstSeenRecord is the whole of the record: each instance by its agent name,
 // and when a load of the configuration first carried it.

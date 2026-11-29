@@ -18,12 +18,9 @@ import (
 )
 
 // LockWait bounds the wait for this record's lock, and for the epics' progress
-// lock a join takes inside it. What it waits on is a few small writes, but each
-// is flushed to disk, and while many test packages or runs write at once one
-// such write has been measured holding the lock for nearly five seconds, and a
-// first join makes three. A holder that dies lets go of the lock with it, so
-// the wait is long only behind a holder that is alive and still writing.
-const LockWait = 30 * time.Second
+// lock a join takes inside it, as runstate.StateLockWait says; a first join
+// makes three of the writes it waits on.
+const LockWait = runstate.StateLockWait
 
 // Operator makes the operator's own acts on the record. Each act reads the file
 // and replaces it whole while holding the lock, so two acts at once lose
