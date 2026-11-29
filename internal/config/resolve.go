@@ -643,6 +643,7 @@ func (r *resolution) apply(applied layer) error {
 			setValue(r.origins, "execution.reviewer_models.documents", reviewers.Documents, &r.config.Execution.ReviewerModels.Documents, applied.origin)
 			setValue(r.origins, "execution.reviewer_models.code", reviewers.Code, &r.config.Execution.ReviewerModels.Code, applied.origin)
 			setValue(r.origins, "execution.reviewer_models.compare_documents", reviewers.CompareDocuments, &r.config.Execution.ReviewerModels.CompareDocuments, applied.origin)
+			setValue(r.origins, "execution.reviewer_models.shadow_merge_queue", reviewers.ShadowMergeQueue, &r.config.Execution.ReviewerModels.ShadowMergeQueue, applied.origin)
 		}
 		setValue(r.origins, "execution.conflict_resolution_model", execution.ConflictResolutionModel, &r.config.Execution.ConflictResolutionModel, applied.origin)
 		if ask := execution.RepositoryAsk; ask != nil {

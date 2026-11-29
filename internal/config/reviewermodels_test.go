@@ -174,3 +174,42 @@ execution:
 		}
 	}
 }
+
+func TestTheMergeQueueShadowReviewIsOffByDefaultAndNamesItsKindsModelWhenOn(t *testing.T) {
+	t.Parallel()
+
+	off := loadProject(t, minimalProjectConfig, nil).Config
+	reviewer := off.Agents["reviewer"]
+	if model, ok := off.MergeQueueShadowModel(reviewer.Backend, reviewer.Model); ok {
+		t.Fatalf("a project stating nothing shadows merge queue reviews on %q", model)
+	}
+
+	resolved := loadProject(t, minimalProjectConfig+`execution:
+  reviewer_models:
+    shadow_merge_queue: cheaper
+`, nil)
+	on := resolved.Config
+	reviewer = on.Agents["reviewer"]
+	model, ok := on.MergeQueueShadowModel(reviewer.Backend, reviewer.Model)
+	if !ok || model != "sonnet" {
+		t.Fatalf("MergeQueueShadowModel = %q, %v; want Claude Code's cheaper model sonnet", model, ok)
+	}
+	if model, ok := on.MergeQueueShadowModel(reviewer.Backend, "sonnet"); ok {
+		t.Fatalf("a counting review already on sonnet is shadowed on %q, which compares it with itself", model)
+	}
+	if origin := resolved.Origins["execution.reviewer_models.shadow_merge_queue"]; origin == "" {
+		t.Fatalf("origins = %v, want the file that switched the shadow review on named", resolved.Origins)
+	}
+}
+
+func TestTheMergeQueueShadowReviewRefusesTheStrongerKindAndAnUnnamedKind(t *testing.T) {
+	t.Parallel()
+
+	_, err := loadProjectError(t, minimalProjectConfig+`execution:
+  reviewer_models:
+    shadow_merge_queue: stronger
+`, nil)
+	if err == nil || !strings.Contains(err.Error(), `execution.reviewer_models.shadow_merge_queue is "stronger"`) {
+		t.Fatalf("refusal = %v, want the stronger kind refused", err)
+	}
+}

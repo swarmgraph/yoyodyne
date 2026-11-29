@@ -5111,6 +5111,7 @@ execution:
     documents: stronger   # stronger (the default) or cheaper
     code: stronger        # stronger only, which is the default
     compare_documents: false  # default false; see the trial below
+    shadow_merge_queue: cheaper  # cheaper or lightest; default not set (off)
 ```
 
 **What it does.** A run that publishes a document is reviewed on the model
@@ -5168,9 +5169,43 @@ The file refuses `compare_documents` on while `documents` is `cheaper`, which
 leaves no stronger review to compare with, and while a reviewer agent's
 provider names no cheaper model.
 
-`reviewer_models` and `reviewer_models.compare_documents` are new keys: a part
-of the product still running a build from before them refuses a file that
-carries them until it moves onto a newer build.
+**The trial: `shadow_merge_queue`.** With it naming a model kind, every review
+of a merge queue candidate is made twice at once: the review that counts, as
+always, and a second, shadow review on the model that `model_kinds` names for
+that kind and the reviewer's provider, which is `sonnet` for `cheaper` on
+Claude Code. The shadow is the same reviewer role, on the same provider and
+account as the counting review, over the same candidate and the same evidence,
+in a session of its own. Its verdict, findings and the sessions it ran in are
+recorded on the candidate's record beside the counting review, and nothing
+reads them to decide anything: what the queue does with the candidate, land it,
+send it back or hold it, is the counting review's verdict alone, and a shadow
+that fails is recorded as reaching no verdict. What it costs is recorded in the
+cost log against the run and its item as a review, on a line marked as a
+comparison, so it is in the reviewer's spend and the run's, and
+[what the spend accomplished](reporting.md#what-the-spend-accomplished) does not
+count it as a review. A candidate gets at most one shadow verdict; a counting
+review that ends with no verdict stops its shadow, and both are asked again
+together. The queue waits for the slower of the two, which is usually the
+counting review. A candidate whose files are identical to the approved head is
+not reviewed again, so it has no shadow either, and a counting review already
+made on the kind's model is not shadowed. The developer run's own review is
+never shadowed.
+
+`yoyo model-trial merge-queue` lists each shadowed candidate: both verdicts,
+whether they agree on approve, repair or escalate, how many times the shadow
+sent back a candidate the counting review approved and approved one it sent
+back, and what each of the two reviews cost. Moving the merge queue's review
+onto the cheaper model on those figures is the development manager's decision,
+and so is switching the trial on and off.
+
+The file refuses `shadow_merge_queue` set to anything but `cheaper` or
+`lightest`, and set while a reviewer agent's provider names no model of that
+kind.
+
+`reviewer_models`, `reviewer_models.compare_documents` and
+`reviewer_models.shadow_merge_queue` are new keys: a part of the product still
+running a build from before them refuses a file that carries them until it
+moves onto a newer build.
 
 ### The model a small first conflict is resolved on
 

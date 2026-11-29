@@ -37,6 +37,12 @@ type ReviewerModels struct {
 	// for the trial section 5 of the design asks for. The second verdict is
 	// recorded beside the deciding one and decides nothing. Off by default.
 	CompareDocuments bool `yaml:"compare_documents,omitempty" json:"compare_documents,omitempty"`
+	// ShadowMergeQueue names a model kind, cheaper or lightest, on which every
+	// merge queue candidate's review is made a second time, beside the review
+	// that counts, for a trial of moving that review to the kind named. The
+	// shadow verdict is recorded beside the counting one and decides nothing.
+	// Empty is off, which is the default.
+	ShadowMergeQueue ModelKind `yaml:"shadow_merge_queue,omitempty" json:"shadow_merge_queue,omitempty"`
 }
 
 // reviewerModelKinds is which kinds each kind of change may be reviewed on.
@@ -110,12 +116,36 @@ func (c Config) DocumentComparisonModel(reviewer AgentConfig) (string, bool) {
 	return model, true
 }
 
+// shadowMergeQueueKinds is which kinds a merge queue candidate's shadow review
+// may be made on. The stronger kind is the counting review's own, and a review
+// compared with itself says nothing.
+var shadowMergeQueueKinds = []ModelKind{ModelKindCheaper, ModelKindLightest}
+
+// MergeQueueShadowModel is the model a merge queue candidate's shadow review is
+// made on (ShadowMergeQueue), for a counting review made on provider with model
+// counting. False where the trial is off, where the provider names no model of
+// the kind, or where that model is the counting review's own.
+func (c Config) MergeQueueShadowModel(provider domain.Backend, counting string) (string, bool) {
+	kind := ModelKind(strings.TrimSpace(string(c.Execution.ReviewerModels.ShadowMergeQueue)))
+	if kind == "" || !containsKind(shadowMergeQueueKinds, kind) {
+		return "", false
+	}
+	model, named := c.Execution.ModelOfKind(provider, kind)
+	model = strings.TrimSpace(model)
+	if !named || model == "" || model == strings.TrimSpace(counting) {
+		return "", false
+	}
+	return model, true
+}
+
 // reviewerModelProblems refuses a kind that is not one of the three, a code
 // review below the stronger model, a document review on the lightest, and a
 // kind the reviewer agent's provider does not name. With compare_documents on
 // it also refuses document reviews already made on the cheaper model, which
 // leaves nothing stronger to compare the second review with, and a reviewer
 // agent whose provider names no cheaper model to make the second review on.
+// shadow_merge_queue must be cheaper or lightest, named by every reviewer
+// agent's provider.
 func reviewerModelProblems(c Config) []string {
 	var problems []string
 	setting := c.Execution.ReviewerModels
@@ -130,6 +160,21 @@ func reviewerModelProblems(c Config) []string {
 			}
 			if _, named := c.Execution.ModelOfKind(agent.Backend, ModelKindCheaper); !named {
 				problems = append(problems, fmt.Sprintf("execution.reviewer_models.compare_documents is on, but provider %s, which reviewer agent %q runs on, names no cheaper model in execution.model_kinds", agent.Backend, name))
+			}
+		}
+	}
+	if raw := strings.TrimSpace(string(setting.ShadowMergeQueue)); raw != "" {
+		if !containsKind(shadowMergeQueueKinds, ModelKind(raw)) {
+			problems = append(problems, fmt.Sprintf("execution.reviewer_models.shadow_merge_queue is %q; it must be %s", raw, describeKinds(shadowMergeQueueKinds)))
+		} else {
+			for _, name := range sortedConfigAgentNames(c.Agents) {
+				agent := c.Agents[name]
+				if agent.Role != domain.RoleReviewer {
+					continue
+				}
+				if _, named := c.Execution.ModelOfKind(agent.Backend, ModelKind(raw)); !named {
+					problems = append(problems, fmt.Sprintf("execution.reviewer_models.shadow_merge_queue names the %s model, but provider %s, which reviewer agent %q runs on, names no %s model in execution.model_kinds", raw, agent.Backend, name, raw))
+				}
 			}
 		}
 	}

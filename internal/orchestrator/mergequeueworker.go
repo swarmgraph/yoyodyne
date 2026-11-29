@@ -63,6 +63,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/checks"
@@ -784,6 +785,10 @@ type launches struct {
 	generation *runstate.MergeQueueGeneration
 	hold       *runstate.MergeQueueStageHold
 	stage      runstate.MergeQueueStage
+	// recording, where set, serialises the launch records of processes a stage
+	// starts side by side, such as a review and its shadow
+	// (mergequeueshadow.go), which write onto the one generation.
+	recording *sync.Mutex
 }
 
 func (l launches) gate(command string) (*execution.LaunchGate, error) {
@@ -797,6 +802,10 @@ func (l launches) gate(command string) (*execution.LaunchGate, error) {
 		return nil, fmt.Errorf("name this host for the launch record: %w", err)
 	}
 	return &execution.LaunchGate{Hold: inherited, Register: func(process execution.StartedProcess) error {
+		if l.recording != nil {
+			l.recording.Lock()
+			defer l.recording.Unlock()
+		}
 		recorded := *l.generation
 		recorded.Launches = append(append([]runstate.MergeQueueLaunch(nil), recorded.Launches...), runstate.MergeQueueLaunch{
 			Stage: l.stage, Command: command, Host: host,
@@ -1450,7 +1459,7 @@ func (w MergeQueueWorker) ask(ctx context.Context, lease *runstate.Lease, key ru
 	if err := w.Queue.RecordGeneration(lease, key, generation); err != nil {
 		return generation, false, fmt.Errorf("record that generation %d's review began: %w", generation.Number, err)
 	}
-	launched := launches{worker: w, lease: lease, key: key, generation: &generation, hold: hold, stage: runstate.MergeQueueStageReview}
+	launched := launches{worker: w, lease: lease, key: key, generation: &generation, hold: hold, stage: runstate.MergeQueueStageReview, recording: &sync.Mutex{}}
 	// The review is one line of the cost log, recorded under the first entry's
 	// run; a candidate of several entries lists every entry's run on it with a
 	// share of one over their number (spendshares.go in runstate).
@@ -1478,60 +1487,65 @@ func (w MergeQueueWorker) ask(ctx context.Context, lease *runstate.Lease, key ru
 	if reask != nil && reask.Backend == "" && !routed {
 		reask.Backend, reask.AccountAlias = reviewBackend, account.Alias
 	}
+	request := review.Request{
+		RunID: generation.EventStream(),
+		// What the reviewer is sent is kept with the run whose change this
+		// candidate carries, since the generation's stream is no run.
+		InvocationRunID:  entry.RunID,
+		InvocationCommit: generation.Candidate,
+		WorkItemID:       entry.WorkItemID,
+		Context:          candidateReviewContext(entry, generation, item.Title, item.Description, item.Design, item.AcceptanceCriteria) + intent,
+		Invariants:       selected.Text(),
+		// A queued publication of the architect's own invariant is reviewed as
+		// one here too, said from the run's record.
+		ArchitectInvariant: architectInvariant(run),
+		// What the run's record holds of the developer's account and of the
+		// review that approved it, or that it holds none
+		// (mergequeuesummaries.go).
+		DeveloperSummary:                 developerSummary,
+		DeveloperSummaryContext:          summaryContext,
+		EarlierDeveloperSummaries:        recordedEarlierSummaries(run),
+		EarlierDeveloperSummariesDropped: run.EarlierDeveloperSummariesDropped,
+		ApprovingReview:                  candidateApprovingReview(entry, run),
+		WorktreePath:                     generation.Checkout,
+		Changes:                          change.Changes,
+		Repository:                       reviewedRepository(ctx, w.Candidates, generation.Candidate, item, change.Changes),
+		Checks:                           candidateCheckResults(generation),
+		RedactValues:                     p.RedactValues,
+		LastSequence:                     generation.LastSequence,
+		EventSink:                        w.Events,
+		Spend: spend.Attribution{
+			ProductID:      p.Config.Product.ID,
+			Agent:          p.agentNameForRole(domain.RoleReviewer),
+			Phase:          runstate.SpendPhaseReview,
+			AccountAlias:   billingAlias,
+			ConfigRevision: run.ConfigRevision,
+			Backend:        reviewBackend,
+			RunID:          entry.RunID,
+			WorkItemID:     entry.WorkItemID,
+			Shares:         shares,
+			Billing:        p.Config.AccountBilling(billingAlias),
+
+			Conflict:         conflict,
+			ConflictHandback: conflictHandback,
+		},
+		AccountAlias:     account.Alias,
+		AccountConfigDir: account.Directory,
+	}
+	// The shadow review, where the trial is on, starts beside the counting one
+	// and is settled before anything is read from the generation again, since
+	// both write their launches onto it (mergequeueshadow.go).
+	shadow := w.beginShadowReview(ctx, launched, generation, reviewer, reviewModel, reviewBackend, account.Alias, request)
 	var result review.Result
 	var reviewErr error
 	for {
 		var gate *execution.LaunchGate
 		if gate, err = launched.gate(""); err != nil {
+			shadow.settle(false)
 			return generation, false, err
 		}
-		result, reviewErr = reviewer.Review(ctx, review.Request{
-			RunID: generation.EventStream(),
-			// What the reviewer is sent is kept with the run whose change this
-			// candidate carries, since the generation's stream is no run.
-			InvocationRunID:  entry.RunID,
-			InvocationCommit: generation.Candidate,
-			WorkItemID:       entry.WorkItemID,
-			Context:          candidateReviewContext(entry, generation, item.Title, item.Description, item.Design, item.AcceptanceCriteria) + intent,
-			Invariants:       selected.Text(),
-			// A queued publication of the architect's own invariant is reviewed as
-			// one here too, said from the run's record.
-			ArchitectInvariant: architectInvariant(run),
-			// What the run's record holds of the developer's account and of the
-			// review that approved it, or that it holds none
-			// (mergequeuesummaries.go).
-			DeveloperSummary:                 developerSummary,
-			DeveloperSummaryContext:          summaryContext,
-			EarlierDeveloperSummaries:        recordedEarlierSummaries(run),
-			EarlierDeveloperSummariesDropped: run.EarlierDeveloperSummariesDropped,
-			ApprovingReview:                  candidateApprovingReview(entry, run),
-			WorktreePath:                     generation.Checkout,
-			Changes:                          change.Changes,
-			Repository:                       reviewedRepository(ctx, w.Candidates, generation.Candidate, item, change.Changes),
-			Checks:                           candidateCheckResults(generation),
-			RedactValues:                     p.RedactValues,
-			LastSequence:                     generation.LastSequence,
-			EventSink:                        w.Events,
-			Spend: spend.Attribution{
-				ProductID:      p.Config.Product.ID,
-				Agent:          p.agentNameForRole(domain.RoleReviewer),
-				Phase:          runstate.SpendPhaseReview,
-				AccountAlias:   billingAlias,
-				ConfigRevision: run.ConfigRevision,
-				Backend:        reviewBackend,
-				RunID:          entry.RunID,
-				WorkItemID:     entry.WorkItemID,
-				Shares:         shares,
-				Billing:        p.Config.AccountBilling(billingAlias),
-
-				Conflict:         conflict,
-				ConflictHandback: conflictHandback,
-			},
-			AccountAlias:     account.Alias,
-			AccountConfigDir: account.Directory,
-			LaunchGate:       gate,
-			Reask:            reask,
-		})
+		request.LaunchGate, request.Reask = gate, reask
+		result, reviewErr = reviewer.Review(ctx, request)
 		if gate != nil && gate.Hold != nil {
 			// The gate closes its copy once the provider has started; one the
 			// provider never started is closed here, and closing twice is harmless.
@@ -1549,6 +1563,9 @@ func (w MergeQueueWorker) ask(ctx context.Context, lease *runstate.Lease, key ru
 			continue
 		}
 		break
+	}
+	if shadow != nil {
+		generation.ShadowReview = shadow.settle(reviewErr == nil && result.Decision.Valid() && result.RequestedModel == reviewModel)
 	}
 	finished := w.now()
 	if result.LastSequence > generation.LastSequence {

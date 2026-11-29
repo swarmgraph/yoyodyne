@@ -265,6 +265,10 @@ type MergeQueueGeneration struct {
 	// has no fallback, and a new generation, which is a new candidate, starts
 	// without it.
 	ReviewRouting *MergeQueueReviewRouting `json:"review_routing,omitempty"`
+	// ShadowReview is the candidate's review made a second time on another
+	// model for the trial execution.reviewer_models.shadow_merge_queue runs. It
+	// decides nothing and is never evidence (mergequeueshadow.go).
+	ShadowReview *MergeQueueShadowReview `json:"shadow_review,omitempty"`
 	// Launches are the processes the generation's checks and review were
 	// started as, each written down before it could do any work. They are what
 	// a later worker reads, beside the stage's hold, to tell whether a process
