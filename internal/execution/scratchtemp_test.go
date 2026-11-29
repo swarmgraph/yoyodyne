@@ -1,12 +1,14 @@
 package execution
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 // scratchTemporaryFixture is a run's scratch folder under a state directory
@@ -40,19 +42,35 @@ func requireMktemp(t *testing.T) {
 	}
 }
 
+// mktempLimit bounds one call of mktemp in these tests, so a program that
+// never returns fails its test rather than the whole package at Go's limit.
+const mktempLimit = 30 * time.Second
+
 // runMktemp runs mktemp with arguments the way a project's script would, by
 // name through a shell, in the environment a developer session is given.
 func runMktemp(t *testing.T, temporary ScratchTemporary, directory string, arguments ...string) (string, error) {
+	t.Helper()
+	return runMktempIn(t, temporary.Environment(os.Environ()), directory, arguments...)
+}
+
+// runMktempIn is runMktemp in the environment given, within mktempLimit.
+func runMktempIn(t *testing.T, environment []string, directory string, arguments ...string) (string, error) {
 	t.Helper()
 
 	script := "mktemp"
 	for _, argument := range arguments {
 		script += " '" + argument + "'"
 	}
-	command := exec.Command("sh", "-c", script)
+	ctx, cancel := context.WithTimeout(context.Background(), mktempLimit)
+	defer cancel()
+	command := exec.CommandContext(ctx, "sh", "-c", script)
 	command.Dir = directory
-	command.Env = temporary.Environment(os.Environ())
+	command.Env = environment
+	command.WaitDelay = time.Second
 	output, err := command.CombinedOutput()
+	if ctx.Err() != nil {
+		t.Fatalf("mktemp %q did not finish within %s: %s", arguments, mktempLimit, output)
+	}
 	return strings.TrimSpace(string(output)), err
 }
 
@@ -166,6 +184,27 @@ func TestMktempPutsAFileWithNoPlaceInTheRunsTemporaryFolder(t *testing.T) {
 		if filepath.Dir(resolve(t, made)) != tc.in {
 			t.Errorf("mktemp %q made %s, want it in %s", tc.arguments, made, tc.in)
 		}
+	}
+}
+
+// A test or a check that prepares a run's scratch can itself run inside a
+// developer session, whose PATH already starts with that session's own mktemp
+// program. The two programs then each see the other as the next mktemp on
+// PATH; the call has to pass through both once and end at the real one, in the
+// temporary folder of the program found first.
+func TestMktempFinishesWhenAnotherRunsProgramIsAlsoOnThePath(t *testing.T) {
+	t.Parallel()
+	requireMktemp(t)
+
+	_, outer := scratchTemporaryFixture(t)
+	_, inner := scratchTemporaryFixture(t)
+	environment := inner.Environment(outer.Environment(os.Environ()))
+	made, err := runMktempIn(t, environment, resolve(t, t.TempDir()), "-d")
+	if err != nil {
+		t.Fatalf("mktemp -d with two programs on PATH error = %v: %s", err, made)
+	}
+	if filepath.Dir(resolve(t, made)) != inner.Folder {
+		t.Fatalf("mktemp -d made %s, want it in the first program's temporary folder %s", made, inner.Folder)
 	}
 }
 
