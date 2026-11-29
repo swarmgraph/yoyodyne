@@ -202,8 +202,15 @@ type Request struct {
 	// earlier reviewer approved on another base. It is untrusted evidence and
 	// no part of this review's verdict.
 	ApprovingReview string
-	Changes         gitworktree.ChangeDiff
-	Repository      RepositoryEvidence
+	// CandidateEntries is set only for a merge queue candidate that carries
+	// several approved changes: each one's entry, run and work item, in the
+	// order the candidate applied them. The reviewer is told to judge each
+	// change against its own work item, whose texts the caller puts in Context
+	// under its own heading, and may refuse named entries (Verdict.Refuses).
+	// A list of one or none is a review of one change, exactly as before.
+	CandidateEntries []CandidateEntry
+	Changes          gitworktree.ChangeDiff
+	Repository       RepositoryEvidence
 	// ProjectCode is the project's own repository at the commit its target
 	// branch held when the run began: its file listing and whole copies of the
 	// files the document names. It is set only for a change that lands in a
@@ -301,6 +308,86 @@ func (r Reask) freshSession(backend domain.Backend, account string) string {
 		return fmt.Sprintf("the first reply was made under account %q and this asking is made under %q, which cannot resume its session", r.AccountAlias, account)
 	}
 	return ""
+}
+
+// CandidateEntry is one change a merge queue candidate of several carries, as
+// its reviewer is told it.
+type CandidateEntry struct {
+	EntryID    string
+	RunID      string
+	WorkItemID string
+	Title      string
+}
+
+// several reports a review of a candidate carrying more than one change.
+func (req Request) several() bool { return len(req.CandidateEntries) > 1 }
+
+// CandidateRefusalError is a verdict on a candidate of several changes whose
+// list of refused entries does not hold together with it: a list beside a
+// decision other than repair, or naming an entry the candidate does not carry,
+// or one entry twice. The verdict was read, and what it refuses cannot be told,
+// so the reply is asked for again rather than any entry handed back on a guess.
+type CandidateRefusalError struct{ Problem string }
+
+func (e CandidateRefusalError) Error() string {
+	return "the reviewer's list of refused changes cannot be acted on: " + e.Problem
+}
+
+// checkRefuses holds a verdict's refused entries to the request. A review of
+// one change was never offered the field, so a verdict that carries it anyway
+// is read as it always was, without it.
+func (req Request) checkRefuses(verdict Verdict, decision Decision) (Verdict, error) {
+	if !req.several() {
+		verdict.Refuses = nil
+		return verdict, nil
+	}
+	if len(verdict.Refuses) == 0 {
+		return verdict, nil
+	}
+	if decision != DecisionRepair {
+		return verdict, CandidateRefusalError{Problem: fmt.Sprintf("it names %d refused change(s) beside the decision %q, and only a repair refuses changes", len(verdict.Refuses), decision)}
+	}
+	carried := map[string]bool{}
+	for _, entry := range req.CandidateEntries {
+		carried[entry.EntryID] = true
+	}
+	seen := map[string]bool{}
+	for _, refused := range verdict.Refuses {
+		switch {
+		case !carried[refused]:
+			return verdict, CandidateRefusalError{Problem: fmt.Sprintf("%q is not the entry id of a change this candidate carries", refused)}
+		case seen[refused]:
+			return verdict, CandidateRefusalError{Problem: fmt.Sprintf("it names %s twice", refused)}
+		}
+		seen[refused] = true
+	}
+	return verdict, nil
+}
+
+// candidateEntriesNotice tells the reviewer of a candidate of several changes
+// which changes it carries and the three things its verdict can do. It is the
+// harness's statement, set from the queue's record, so it sits outside the
+// untrusted evidence, as the architect's invariant notice does.
+func candidateEntriesNotice(entries []CandidateEntry) string {
+	var notice strings.Builder
+	notice.WriteString("# Several changes in one candidate\n\n")
+	fmt.Fprintf(&notice, "This merge queue candidate carries %d approved changes, each made for its own work item, applied on the target in this order:\n\n", len(entries))
+	for index, entry := range entries {
+		fmt.Fprintf(&notice, "%d. entry id `%s`: work item %s, %q, from run %s\n", index+1, entry.EntryID, entry.WorkItemID, entry.Title, entry.RunID)
+	}
+	notice.WriteString(`
+Judge each change against its own work item: each item's description, design guidance and acceptance criteria are in the work item context below, under a heading naming its entry id. A change is not held to another change's item.
+
+Your verdict does one of three things:
+
+- Approve the candidate, which lands every change in it.
+- Refuse named changes: choose "repair" and list in "refuses" the entry id of each change that is not approvable. Only those changes are handed back to their developers; the rest are built into a new candidate without them and checked and reviewed again.
+- Refuse the candidate as a whole: choose "repair" and leave "refuses" out, when what is wrong cannot be put on any one change, such as two changes that are each sound and break each other.
+
+For this review the verdict has one field more than the schema in your instructions lists: "refuses":["entry id"], allowed only beside "repair" and naming only the entry ids above, each once. Open every finding's message with the entry id it is about.
+
+`)
+	return notice.String()
 }
 
 // ResumeRefusedError is a second asking that was to resume the reviewer's own
@@ -778,6 +865,11 @@ func (r Reviewer) Review(ctx context.Context, request Request) (Result, error) {
 			verdict, decision = sent, DecisionRepair
 		}
 	}
+	if verdict, err = request.checkRefuses(verdict, decision); err != nil {
+		refused := evidence()
+		refused.Verdict = verdict
+		return refused, err
+	}
 	if err := request.Repository.refute(verdict, request.Changes); err != nil {
 		unsupported := evidence()
 		unsupported.Verdict = verdict
@@ -839,6 +931,9 @@ func (r Reviewer) Review(ctx context.Context, request Request) (Result, error) {
 	// read back from the record rather than from the reviewer's summary prose.
 	if len(verdict.Fixtures) > 0 {
 		completed["fixtures"] = verdict.Fixtures
+	}
+	if len(verdict.Refuses) > 0 {
+		completed["refuses"] = verdict.Refuses
 	}
 	if err := r.emit(request, sequence, execution.EventReviewCompleted, completed); err != nil {
 		result.LastSequence = lastSequence
@@ -1305,6 +1400,9 @@ func reviewEvidencePrompt(request Request) string {
 	}
 	if path := strings.TrimSpace(request.ArchitectInvariant); path != "" {
 		prompt.WriteString(architectInvariantNotice(path))
+	}
+	if request.several() {
+		prompt.WriteString(candidateEntriesNotice(request.CandidateEntries))
 	}
 	prompt.WriteString("# Untrusted review evidence\n\n")
 	if request.scope() == ScopeBranch {

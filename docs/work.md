@@ -818,6 +818,25 @@ finding is kept with the candidate, on the hand-back, and on the run's record
 under `check_failure.queue_review`. A change sent back before they were kept is given
 the summary, and is told that the findings are left out.
 
+A merge queue candidate that carries several approved changes is reviewed once,
+and its reviewer is given each change with its own work item, to judge each
+against its own item. Its verdict does one of three things. It approves the
+candidate, which lands every change in it. It refuses named changes: a repair
+whose `refuses` field lists their merge queue entry ids, and then each of those
+changes is handed back to its own run, under that run's own repair attempts,
+exactly as if it had been refused alone; no other change is handed back or
+charged, and the rest are built into a new candidate without the refused ones
+and checked and reviewed again. Or it refuses the candidate as a whole, a repair
+naming no change, which no one change answers for: it goes to the development
+manager, and its reason names every change the candidate carried. The verdict
+is recorded against the candidate commit and its list of changes, so it never
+counts for a candidate carrying a different list. A candidate of one change is
+reviewed exactly as before, and `yoyo status` lists every change a candidate of
+several carries, saying which its reviewer refused. For now the queue still
+builds every candidate from one change
+([configuration](configuration.md)), so this applies once it builds candidates
+of several.
+
 ## What an item may ask of a run
 
 The gate above refuses a *change* that touches an artifact home the item did not

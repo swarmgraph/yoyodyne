@@ -242,6 +242,12 @@ type QueueEntryStanding struct {
 	// InOrder is the entry's place in the order the queue's rules last took the
 	// waiting entries in, and what put it there, where that choice ranked it.
 	InOrder *QueueOrderPlace `json:"in_order,omitempty"`
+	// Carries is every change the entry's candidate carries, in the order it
+	// applied them, where that candidate carries several; and CarriedIn says,
+	// for an entry carried in another entry's candidate, which one
+	// (mergequeuecandidates.go).
+	Carries   []QueueCandidateEntry `json:"carries,omitempty"`
+	CarriedIn string                `json:"carried_in,omitempty"`
 	// GitHubChecks is GitHub's required checks on the entry's newest
 	// candidate, with the wait for GitHub to start them apart from the time
 	// they ran, where the candidate was pushed for them and nothing has begun
@@ -489,6 +495,7 @@ func readMergeQueue(queues MergeQueues, key runstate.MergeQueueKey, now time.Tim
 		}
 		orderPlaces(open, pass.Order.Places, now)
 	}
+	sayCarried(open)
 	placeTheHead(open, left, standing)
 	overdueSteps(&standing, open, now, overdueAfter)
 	standing.Open, standing.Finished = len(open), len(finished)
@@ -586,6 +593,7 @@ func readQueueEntry(queues MergeQueues, key runstate.MergeQueueKey, entry runsta
 		return read, fmt.Sprintf("the landing record of %s could not be read: %v", entry.EntryID, err)
 	}
 	if landed && placedByLanding(&read, landing) {
+		carriesOnLanding(queues, key, &read, landing)
 		if read.State != QueueEntryForgeHolds && read.State != QueueEntryAwaitsForge {
 			setStep(&read, entry, landing, nil, nil)
 			return read, ""
@@ -697,9 +705,12 @@ func placeByCandidate(read *QueueEntryStanding, generations []runstate.MergeQueu
 	latest := generations[len(generations)-1]
 	read.Generation = latest.Number
 	configured := latest.Checks
+	if latest.Invalidated == nil {
+		read.Carries = candidateEntriesOf(latest)
+	}
 	switch {
 	case latest.Invalidated != nil:
-		read.Why = fmt.Sprintf("candidate %d stopped being one that could land (%s); it is built again on the target as it stands", latest.Number, latest.Invalidated.Reason)
+		read.Why = fmt.Sprintf("candidate %d stopped being one that could land (%s); it is built again on the target as it stands", latest.Number, invalidationWords(latest.Invalidated.Reason))
 	case latest.WaitsOnTarget():
 		base := latest.BaseCheck
 		read.State = QueueEntryTargetRed
@@ -720,6 +731,8 @@ func placeByCandidate(read *QueueEntryStanding, generations []runstate.MergeQueu
 		read.State, read.Why = QueueEntryFailed, fmt.Sprintf("candidate %d did not pass its checks: %s", latest.Number, latest.Gate(configured))
 	case latest.Review == nil || latest.Review.FinishedAt == nil:
 		read.State, read.Why = QueueEntryVerifying, fmt.Sprintf("candidate %d passed its checks and its review has not finished", latest.Number)
+	case latest.Review.Problem == "" && latest.Review.Decision != "approve" && len(latest.Review.RefusedEntries) > 0:
+		read.State, read.Why = QueueEntryFailed, fmt.Sprintf("candidate %d's reviewer refused %d of the %d changes it carries by name", latest.Number, len(latest.Review.RefusedEntries), len(latest.Entries))
 	case latest.Review.Problem == "" && latest.Review.Decision != "approve":
 		read.State, read.Why = QueueEntryFailed, fmt.Sprintf("candidate %d's reviewer decided %q", latest.Number, latest.Review.Decision)
 	default:
@@ -768,6 +781,9 @@ func (s Standing) RenderMergeQueues() string {
 		}
 		for _, entry := range queue.Entries {
 			fmt.Fprintf(&rendered, "  %d. %s %s — %s, in %s — %s\n", entry.Place, entry.WorkItemID, entry.Title, entry.Label, entry.ModeLabel, entry.Why)
+			if carries := carriesSays(entry.Carries); carries != "" {
+				fmt.Fprintf(&rendered, "     its candidate carries %s\n", carries)
+			}
 			if entry.InOrder != nil {
 				fmt.Fprintf(&rendered, "     in the queue's order: %s\n", entry.InOrder.Says)
 			}

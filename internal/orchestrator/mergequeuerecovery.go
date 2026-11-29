@@ -146,6 +146,10 @@ type MergeQueueFailure struct {
 	// tests and the end of its output, where one is what failed and its record
 	// keeps them.
 	FailedCheck *runstate.MergeQueueFailedCheck
+	// RefusedEntries are the entries of a candidate of several that its review
+	// refused by name, which are handed back and no other
+	// (mergequeuerefusedentries.go). It is empty for every other failure.
+	RefusedEntries []runstate.MergeQueueCandidateEntry
 }
 
 // MergeQueueFailureEvidence is what a failed candidate is classified from.
@@ -317,6 +321,21 @@ func ClassifyMergeQueueFailure(evidence MergeQueueFailureEvidence) (MergeQueueFa
 	failure.Reason = fmt.Sprintf("the independent reviewer decided %q on generation %d's candidate, %s at %s with %s merged onto it: %s",
 		verdict.Decision, generation.Number, generation.TargetBranch, generation.TargetBase, strings.Join(generation.Heads, ", "), nonEmpty(verdict.Summary, "no summary was given"))
 	failure.Review = &runstate.ReviewBefore{Decision: verdict.Decision, Summary: verdict.Summary, ReviewedCommit: generation.Candidate, Findings: verdict.Findings}
+	// A review that refused named entries of a candidate of several says which
+	// changes failed, so the failure is theirs alone.
+	refused, err := generation.RefusedCandidateEntries()
+	if err != nil {
+		failure.Class, failure.Review = runstate.MergeQueueUnreadableEvidence, nil
+		failure.Reason = fmt.Sprintf("generation %d's review refuses entries that cannot be read against its candidate (%v), so it says nothing either way", generation.Number, err)
+		return failure, true, nil
+	}
+	if len(refused) > 0 {
+		failure.Class, failure.Attributed, failure.Mover = runstate.MergeQueueCandidateDefect, true, ownership.MoverOf(domain.RoleDeveloper)
+		failure.RefusedEntries = refused
+		failure.Reason = fmt.Sprintf("the independent reviewer refused %d of the %d changes in generation %d's candidate by name, %s; %s: %s",
+			len(refused), len(generation.Entries), generation.Number, runstate.DescribeCandidateEntries(refused), generation.CandidateSays(), nonEmpty(verdict.Summary, "no summary was given"))
+		return failure, true, nil
+	}
 	return defect(failure, generation, evidence.SuspectedHeads), true, nil
 }
 
@@ -338,6 +357,9 @@ func defect(failure MergeQueueFailure, generation runstate.MergeQueueGeneration,
 	if !failure.Attributed {
 		failure.Mover = ownership.MoverDevelopmentManager
 		failure.Reason += "; the candidate combines more than one head, and nothing attributes the failure to one of them"
+		if says := generation.CandidateSays(); says != "" {
+			failure.Reason += "; " + says
+		}
 	}
 	if len(suspected) > 0 {
 		failure.Reason += fmt.Sprintf("; the forge's account names %s, which is evidence of where to look and not proof of the cause", strings.Join(suspected, ", "))
@@ -791,6 +813,9 @@ func (p MergeQueuePromoter) recover(ctx context.Context, key runstate.MergeQueue
 	}
 	if refusal := q.landing.HeadRewriteRefusal(); refusal != "" {
 		return recovered, fmt.Errorf("merge queue entry %d is withdrawn and still refuses its hand-back: %s", entry.Order, refusal)
+	}
+	if len(failure.RefusedEntries) > 0 {
+		return recovered, p.handBackRefused(ctx, q, failure, &recovered)
 	}
 	q.landing.Handback = q.decide(failure)
 	if err := q.save(); err != nil {
