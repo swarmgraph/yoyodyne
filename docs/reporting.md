@@ -24,7 +24,14 @@ dollars across a rejected attempt and a successful one; a per-run view shows two
 numbers and this shows the truth.
 
 Every figure in the price itself is the provider's own report of what an
-invocation cost, read from the run's event log. Where a provider reports usage
+invocation cost, read from the run's event log. The merge queue's review of a
+run's change is the one exception: it is made after the run has ended and is
+recorded in the candidate's own event log under the product's merge queues, so
+the price reads it from there and adds it to the run's review. A candidate that
+carries several runs' changes charges each run an equal share of its review,
+and the shares add up to what the review cost once. A queue review that started
+a session but whose cost cannot be read makes the run's price a floor rather
+than leaving it out. Where a provider reports usage
 but no cost, as Codex does, the price leaves that invocation out rather than
 guessing at it, and the spend ledger says what kind of cost it was instead: see
 [cost by kind](#cost-by-kind) below.
