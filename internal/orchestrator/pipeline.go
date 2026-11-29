@@ -3552,7 +3552,11 @@ func (a *activeRun) handOverApproved(ctx context.Context) (Outcome, error) {
 		}
 	}
 	if err := push(ctx); err != nil {
-		if !parksTheRun(err) {
+		// A stop for a restart onto a new build is not the publication's ending
+		// either: the run may be kept in flight for the session that comes back,
+		// and pauseForRedeploy ends the instance itself where it cannot be
+		// (stoppedForRestart).
+		if !parksTheRun(err) && !stoppedForRestart(ctx) {
 			a.observe(ctx, deliveryPublish, "stopped")
 		}
 		return a.stop(ctx, stoppedBy(runstate.StopPublish, err))
@@ -9396,7 +9400,7 @@ func (a *activeRun) stop(ctx context.Context, cause error) (Outcome, error) {
 	// here reports it as the step failing, and what it is instead is a run owed a
 	// continuation by the session that comes back.
 	if drained, forRedeploy := drainedForRedeploy(ctx); forRedeploy {
-		return a.pauseForRedeploy(drained, cause)
+		return a.pauseForRedeploy(ctx, drained, cause)
 	}
 	// A stop the operator asked for is the one ending here that is not a pause and
 	// not a failure of the work. It is recorded as cancelled, which is exactly
