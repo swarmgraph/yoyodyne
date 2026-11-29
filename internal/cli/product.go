@@ -1031,12 +1031,14 @@ func (p *product) mainCheck(repository string, log func(format string, args ...a
 		return nil, err
 	}
 	return &maincheck.Check{
-		Every:      cfg.Execution.MainCheckEvery(),
-		Commands:   append([]string(nil), cfg.MainChecks...),
-		Repository: repository,
-		Remote:     cfg.Execution.Remote,
-		WorkRoot:   filepath.Join(home.ProductDirectory(p.stateRoot, string(cfg.Product.ID)), "main-check"),
-		Git:        p.runner,
+		Every:        cfg.Execution.MainCheckEvery(),
+		Commands:     append([]string(nil), cfg.MainChecks...),
+		Repository:   repository,
+		Remote:       cfg.Execution.Remote,
+		WorkRoot:     filepath.Join(home.ProductDirectory(p.stateRoot, string(cfg.Product.ID)), "main-check"),
+		OutputRoot:   filepath.Join(home.ProductDirectory(p.stateRoot, string(cfg.Product.ID)), "main-check-output"),
+		RedactValues: execution.SensitiveEnvironmentValues(p.environ),
+		Git:          p.runner,
 		Checks: checks.Runner{
 			Process:           p.runner,
 			Timeout:           cfg.Execution.LandingCheckTimeout.Duration(),

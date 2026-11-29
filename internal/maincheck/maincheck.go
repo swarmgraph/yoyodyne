@@ -20,7 +20,10 @@
 // only under load, and is reported at warning as that; one that fails again,
 // or a failure that names no test, files a critical report naming the commit,
 // both runs' failing tests, the last commit that passed and the commits
-// between. Either way the next run waits for the branch to move.
+// between. Before the worktree goes, each failing test's output from both runs
+// is kept, masked, in one file per run that the record and either report name
+// (keepOutput, in output.go). Either way the next run waits for the branch to
+// move.
 //
 // The schedule is kept in that record rather than in memory, so the supervisor
 // restarting into a new build neither starts a run early nor forgets one is
@@ -112,6 +115,12 @@ type Check struct {
 	// WorkRoot is the directory under the product's state the run's worktree
 	// is made in.
 	WorkRoot string
+	// OutputRoot is the directory under the product's state each run's file of
+	// failing test output is kept in (keepOutput), and empty keeps none.
+	// RedactValues are the values masked in that output, the ones the checks
+	// runner masks; every secret recognized by its shape is masked as well.
+	OutputRoot   string
+	RedactValues []string
 	// Git runs Git, and Checks runs the checks.
 	Git    execution.ProcessRunner
 	Checks CheckRunner
@@ -280,13 +289,19 @@ func (c *Check) run(ctx context.Context, startedAt time.Time) Outcome {
 		return Outcome{Said: fmt.Sprintf("the checks on main did not run: %s is still at %s, which they %s on at %s", branch, short(commit), last.Outcome.Words(), runstate.LocalStamp(last.StartedAt))}
 	}
 	run := runstate.MainCheckRun{Branch: branch, Commit: commit, StartedAt: startedAt, Detail: readFrom}
-	ended, err := c.checkOut(ctx, commit)
+	ended, kept, err := c.checkOut(ctx, commit)
 	if err != nil {
 		run.Outcome = runstate.MainCheckCouldNotRun
 		run.Detail = joinDetail(run.Detail, err.Error())
 		return c.record(ctx, run)
 	}
 	run.Checks, run.Outcome = ended, overall(ended)
+	// The file is written before any report, so the report can name it.
+	if path, err := c.keepOutput(run, kept); err != nil {
+		run.Detail = joinDetail(run.Detail, fmt.Sprintf("the failing tests' output could not be kept: %v", err))
+	} else {
+		run.OutputFile = path
+	}
 	switch {
 	case run.Outcome == runstate.MainCheckFailed:
 		id, err := c.report(ctx, run, standing)
@@ -439,12 +454,17 @@ func overall(ended []runstate.MainCheckResult) runstate.MainCheckOutcome {
 // that fails there and passes on its own is reported at warning as failing
 // under load (reportUnderLoad) rather than as a broken branch. A test that
 // fails both times is the critical failure it always was.
-func (c *Check) runFailingAgain(ctx context.Context, path, commit string, ended []runstate.MainCheckResult) {
+func (c *Check) runFailingAgain(ctx context.Context, path, commit string, ended []runstate.MainCheckResult, kept *failingOutput) {
 	for i, check := range ended {
 		if check.Outcome != runstate.MainCheckFailed || len(check.FailingTests) == 0 {
 			continue
 		}
 		first := runstate.MainCheckFirstRun{Took: check.Took, FailingTests: append([]string(nil), check.FailingTests...)}
+		budget := MaxOutputPerCheck
+		if output := kept.find(check.Command); output != nil {
+			budget -= output.first.spent()
+		}
+		captured := newOutputCaptures(c.redactor(), budget)
 		results, _, err := c.Checks.Run(ctx, checks.Request{
 			RunID:     "main-check-" + short(commit) + "-again",
 			Directory: path,
@@ -453,7 +473,7 @@ func (c *Check) runFailingAgain(ctx context.Context, path, commit string, ended 
 			Timeout:   c.CheckTimeout,
 			Unbounded: true,
 			Permit:    checks.PermitRequest{Commit: commit},
-		}, nil)
+		}, captured.sink)
 		// A second run that could not be made leaves the first run's failure
 		// standing, with the reason it was not run again.
 		again := check
@@ -468,6 +488,9 @@ func (c *Check) runFailingAgain(ctx context.Context, path, commit string, ended 
 		default:
 			again = ending(results[0])
 			again.Command = check.Command
+			if output := kept.find(check.Command); output != nil {
+				output.second = captured.result(results[0])
+			}
 		}
 		again.FirstRun = &first
 		ended[i] = again
@@ -499,10 +522,10 @@ func (c *Check) reportUnderLoad(run runstate.MainCheckRun) (string, error) {
 		said = append(said, fmt.Sprintf("%q failed in %s naming %s, and passed in %s when only those tests were run once more",
 			check.Command, check.FirstRun.Took.Round(time.Second), strings.Join(check.FirstRun.FailingTests, ", "), check.Took.Round(time.Second)))
 	}
-	message := fmt.Sprintf("Tests failing under load on %s at commit %s, in the run of the checks on main started at %s: %s. "+
+	message := fmt.Sprintf("Tests failing under load on %s at commit %s, in the run of the checks on main started at %s%s: %s. "+
 		"They passed on the same commit when run again, so the branch is not broken by them, and the next run of the checks on main is at its usual time. "+
 		"Each still fails when the machine is busy and is a reliability fix of its own.",
-		run.Branch, run.Commit, runstate.LocalStamp(run.StartedAt), strings.Join(said, "; "))
+		run.Branch, run.Commit, runstate.LocalStamp(run.StartedAt), outputPointer(run), strings.Join(said, "; "))
 	id, err := report.NewID()
 	if err != nil {
 		return "", err
@@ -560,8 +583,8 @@ func (c *Check) failureMessage(ctx context.Context, run runstate.MainCheckRun, s
 				check.Command, first.Took.Round(time.Second), strings.Join(first.FailingTests, ", "), check.Took.Round(time.Second), named))
 		}
 	}
-	message := fmt.Sprintf("The checks run on %s failed on commit %s, in the run started at %s: %s.",
-		run.Branch, run.Commit, runstate.LocalStamp(run.StartedAt), strings.Join(failed, "; "))
+	message := fmt.Sprintf("The checks run on %s failed on commit %s, in the run started at %s%s: %s.",
+		run.Branch, run.Commit, runstate.LocalStamp(run.StartedAt), outputPointer(run), strings.Join(failed, "; "))
 	if subject := c.subject(ctx, run.Commit); subject != "" {
 		message += fmt.Sprintf(" That commit is %q.", subject)
 	}
@@ -585,6 +608,18 @@ func (c *Check) failureMessage(ctx context.Context, run runstate.MainCheckRun, s
 	}
 	message += " It blocks reliable execution, so it is reliability work at priority 0, and more work landing on this branch lands on it."
 	return message
+}
+
+// outputPointer is the clause a failure's report names the run's file of
+// failing test output in, and empty where none was kept. It comes straight
+// after the commit and the time, so it survives the cut an admission makes of
+// a report's words into the notes of the work admitted from it, which are
+// what the developer run that takes that work is given.
+func outputPointer(run runstate.MainCheckRun) string {
+	if run.OutputFile == "" {
+		return ""
+	}
+	return fmt.Sprintf(" (each failing test's output from both runs is kept in %s)", run.OutputFile)
 }
 
 // between lists the commits after clean up to and including failed.
@@ -673,8 +708,8 @@ func (c *Check) head(ctx context.Context, branch string) (string, string, error)
 // checkOut runs the checks in a worktree of the commit's own, runs the
 // failing tests of any that failed once more there (runFailingAgain), and
 // removes the worktree afterwards however they ended.
-func (c *Check) checkOut(ctx context.Context, commit string) ([]runstate.MainCheckResult, error) {
-	return c.RunOn(ctx, commit, "main")
+func (c *Check) checkOut(ctx context.Context, commit string) ([]runstate.MainCheckResult, *failingOutput, error) {
+	return c.runOn(ctx, commit, "main")
 }
 
 // RunOn runs Commands whole on commit in a worktree of its own named name inside
@@ -682,20 +717,28 @@ func (c *Check) checkOut(ctx context.Context, commit string) ([]runstate.MainChe
 // failed has its failing tests run once more, as on the target branch. Nothing is
 // recorded or reported: that is the caller's.
 func (c *Check) RunOn(ctx context.Context, commit, name string) ([]runstate.MainCheckResult, error) {
+	ended, _, err := c.runOn(ctx, commit, name)
+	return ended, err
+}
+
+// runOn is RunOn, also answering what it kept of each failed check's output
+// from both its runs, which is nil where no check failed.
+func (c *Check) runOn(ctx context.Context, commit, name string) ([]runstate.MainCheckResult, *failingOutput, error) {
 	if err := os.MkdirAll(c.WorkRoot, 0o700); err != nil {
-		return nil, fmt.Errorf("create %s: %w", c.WorkRoot, err)
+		return nil, nil, fmt.Errorf("create %s: %w", c.WorkRoot, err)
 	}
 	path := filepath.Join(c.WorkRoot, name)
 	if err := c.clearLeftover(ctx, path); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if _, err := c.git(ctx, checkoutTimeout, "worktree", "add", "--detach", path, commit); err != nil {
-		return nil, fmt.Errorf("check out %s: %w", short(commit), err)
+		return nil, nil, fmt.Errorf("check out %s: %w", short(commit), err)
 	}
 	defer func() {
 		cleanup := context.WithoutCancel(ctx)
 		_, _ = c.git(cleanup, gitTimeout, "worktree", "remove", "--force", path)
 	}()
+	captured := newOutputCaptures(c.redactor(), maxFirstRunOutput)
 	results, _, err := c.Checks.Run(ctx, checks.Request{
 		RunID:     "main-check-" + short(commit),
 		Directory: path,
@@ -703,15 +746,22 @@ func (c *Check) RunOn(ctx context.Context, commit, name string) ([]runstate.Main
 		Timeout:   c.CheckTimeout,
 		Unbounded: true,
 		Permit:    checks.PermitRequest{Commit: commit},
-	}, nil)
+	}, captured.sink)
 	if err != nil && len(results) == 0 {
-		return nil, fmt.Errorf("the checks could not be run: %w", err)
+		return nil, nil, fmt.Errorf("the checks could not be run: %w", err)
 	}
 	ended := summarize(results)
-	if overall(ended) == runstate.MainCheckFailed {
-		c.runFailingAgain(ctx, path, commit, ended)
+	if overall(ended) != runstate.MainCheckFailed {
+		return ended, nil, nil
 	}
-	return ended, nil
+	kept := &failingOutput{}
+	for index, check := range ended {
+		if check.Outcome == runstate.MainCheckFailed {
+			kept.checks = append(kept.checks, &checkOutput{command: check.Command, first: captured.result(results[index])})
+		}
+	}
+	c.runFailingAgain(ctx, path, commit, ended, kept)
+	return ended, kept, nil
 }
 
 // clearLeftover removes what an earlier run left at the run's own path: a

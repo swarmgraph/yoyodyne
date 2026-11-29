@@ -118,6 +118,7 @@ func newFixture(t *testing.T, root string) *fixture {
 		Commands:     []string{"make race"},
 		Repository:   root,
 		WorkRoot:     root + "/main-check",
+		OutputRoot:   root + "/main-check-output",
 		Git:          f.git,
 		Checks:       f.checks,
 		CheckTimeout: 2 * time.Hour,
