@@ -21,7 +21,8 @@ const (
 	fileName     = "epic-wakes.json"
 	lockName     = fileName + ".lock"
 	maxFileBytes = 4 << 20
-	lockWait     = 5 * time.Second
+	// lockWait is as long as runstate.StateLockWait says.
+	lockWait = runstate.StateLockWait
 )
 
 // Store writes the file, under its own lock, whole. Only the harness opens one:

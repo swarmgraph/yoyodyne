@@ -357,8 +357,8 @@ func (s *IntakeHoldStore) lock() (func(), error) {
 		return nil, fmt.Errorf("open intake hold lock: %w", err)
 	}
 	// Bounded, because what this waits on is another process's one small write:
-	// a wait that outlasts that is a lock somebody died holding, and a hold that
-	// cannot be written should fail where it is rather than hang a poll loop.
+	// a wait that outlasts it is a holder that is not coming back, and a hold
+	// that cannot be written should fail where it is rather than hang a poll loop.
 	ctx, cancel := context.WithTimeout(context.Background(), intakeLockWait)
 	defer cancel()
 	if err := lockStateFile(ctx, file); err != nil {
@@ -369,9 +369,8 @@ func (s *IntakeHoldStore) lock() (func(), error) {
 }
 
 // intakeLockWait bounds the wait for the hold's lock. The writes it serializes
-// are one small file each, so anything longer is a holder that is not coming
-// back.
-const intakeLockWait = 5 * time.Second
+// are one small file each, which StateLockWait says can still take seconds.
+const intakeLockWait = StateLockWait
 
 // Held reports whether intake is held, by whoever placed it. No record is the ordinary
 // answer and means the harness may choose work, which is why it is reported as an
