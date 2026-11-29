@@ -878,7 +878,13 @@ harness runs on.
 The `check` is what finds out whether it is there, by running it. When a
 `machine` environment's check fails, the development manager's notice and the
 note on the item quote `how_to_install` and say that a person has to run it on
-this machine. Once somebody has, the next run's check passes.
+this machine. When a run leaves such an environment still to be checked and
+parks its item, whether its change landed as the work or as evidence, the
+parking reason `yoyo status` shows for the item says that step first, right
+after the run that parked it, saying
+it is one only a person can take, naming the environment and its criteria, and
+quoting `how_to_install`. Once somebody has installed it, the next run's check
+passes.
 
 #### Two complete examples
 

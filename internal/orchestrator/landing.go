@@ -564,8 +564,11 @@ func undischargedParking(state runstate.State) domain.WorkItemParking {
 		return domain.WorkItemParking(singleLine(
 			runstate.RaiseParking(state.RunID, state.EscalationReason()), domain.MaxWorkItemParkingBytes))
 	}
+	// Every parking below says first the steps only a person can take before an
+	// environment the item names can be checked, so status, which shows the
+	// parking, names what to install (runstate.State.ParkingWithPersonsSteps).
 	if leftOnlyForEnvironments(state) {
-		return domain.WorkItemParking(singleLine(environmentsLeftParking(state), domain.MaxWorkItemParkingBytes))
+		return domain.WorkItemParking(singleLine(state.ParkingWithPersonsSteps(environmentsLeftParking(state)), domain.MaxWorkItemParkingBytes))
 	}
 	// An item its reviewer left open is parked in the reviewer's words, because
 	// they are the only account of that decision: the developer claimed the
@@ -587,7 +590,7 @@ func undischargedParking(state runstate.State) domain.WorkItemParking {
 		reason = fmt.Sprintf("yoyodyne run %s integrated a change for this item and claimed a landing outcome that could not be read (%s); a person has to say whether the change discharges it",
 			state.RunID, state.LandingProblem)
 	}
-	return domain.WorkItemParking(singleLine(reason, domain.MaxWorkItemParkingBytes))
+	return domain.WorkItemParking(singleLine(state.ParkingWithPersonsSteps(reason), domain.MaxWorkItemParkingBytes))
 }
 
 // settleUndischarged puts an item back in the backlog in the state its run's
