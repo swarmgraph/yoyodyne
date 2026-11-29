@@ -10760,6 +10760,12 @@ func unsettledReply(err error) (string, bool) {
 	if errors.As(err, &unread) {
 		return unread.Error(), true
 	}
+	// Only the review of a merge queue candidate of several changes is offered
+	// a list of refused changes, so only that review meets this.
+	var refusal review.CandidateRefusalError
+	if errors.As(err, &refusal) {
+		return refusal.Error(), true
+	}
 	return "", false
 }
 

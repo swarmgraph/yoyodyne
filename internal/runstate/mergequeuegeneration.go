@@ -579,6 +579,12 @@ type MergeQueueReviewEvidence struct {
 	// Findings is every finding of the verdict as the reviewer wrote it. A review
 	// recorded before they were kept holds only the summary.
 	Findings []Finding `json:"findings,omitempty"`
+	// RefusedEntries are the entries of a candidate of several that the
+	// reviewer refused by name, in the order the candidate applied them, on a
+	// repair verdict. It is empty on a repair of the candidate as a whole, and
+	// on every review of a candidate of one entry
+	// (mergequeuecandidateentries.go, RefusedCandidateEntries).
+	RefusedEntries []string `json:"refused_entries,omitempty"`
 	// Problem is why the review ended without a verdict.
 	Problem string `json:"problem,omitempty"`
 	// Unreadable is a review the reviewer answered with a reply no verdict could
@@ -741,10 +747,16 @@ const (
 	// answer for it, so it is built again and earns a review of its own; it is
 	// never charged to the change.
 	MergeQueueReviewedFilesDiffer MergeQueueInvalidationReason = "reviewed_files_differ"
+	// MergeQueueEntriesRefused is a candidate of several entries whose review
+	// refused some of them by name and not its first entry. Those entries are
+	// handed back on their own records; the first entry, refused by nobody, is
+	// built again without them and earns its checks and review afresh, and
+	// nothing is charged to it.
+	MergeQueueEntriesRefused MergeQueueInvalidationReason = "entries_refused"
 )
 
 func (r MergeQueueInvalidationReason) valid() bool {
-	return r == MergeQueueTargetMoved || r == MergeQueueChecksChanged || r == MergeQueueCandidateLost || r == MergeQueueBaseNotLanded || r == MergeQueueReviewedFilesDiffer
+	return r == MergeQueueTargetMoved || r == MergeQueueChecksChanged || r == MergeQueueCandidateLost || r == MergeQueueBaseNotLanded || r == MergeQueueReviewedFilesDiffer || r == MergeQueueEntriesRefused
 }
 
 // MergeQueueInvalidation is when and why a generation stopped being
@@ -1009,6 +1021,9 @@ func (g MergeQueueGeneration) validate() error {
 			if err := identical.validate(g, g.Review.Decision); err != nil {
 				problems = append(problems, fmt.Errorf("its review stands on an earlier approval that does not answer for it: %w", err))
 			}
+		}
+		if err := g.validateRefusedEntries(); err != nil {
+			problems = append(problems, err)
 		}
 	}
 	if routing := g.ReviewRouting; routing != nil {

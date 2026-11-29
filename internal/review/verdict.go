@@ -166,6 +166,13 @@ type Verdict struct {
 	// them is asked for once more rather than settled.
 	Fixtures []string  `json:"fixtures,omitempty"`
 	Findings []Finding `json:"findings,omitempty"`
+	// Refuses names, by entry id, the changes of a merge queue candidate of
+	// several entries that a repair refuses, so only those are handed back. It
+	// is offered only to the review of such a candidate (Request.CandidateEntries),
+	// and empty on every other verdict, including a repair of the candidate as a
+	// whole. What it may name is checked against the request, which this type
+	// does not know (checkRefuses).
+	Refuses []string `json:"refuses,omitempty"`
 }
 
 // UndecodableVerdictError reports a reply that could not be read as a verdict at
@@ -332,7 +339,7 @@ func unfence(data []byte) []byte {
 // The closed schema, named once so the decoder and the drift walk below cannot
 // disagree about what the contract defines.
 var (
-	verdictFields  = []string{"decision", "approves", "summary", "fixtures", "findings"}
+	verdictFields  = []string{"decision", "approves", "summary", "fixtures", "findings", "refuses"}
 	findingFields  = []string{"severity", "disposition", "message", "location", "absent"}
 	locationFields = []string{"file", "line"}
 )
