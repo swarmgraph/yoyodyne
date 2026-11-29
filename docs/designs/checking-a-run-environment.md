@@ -10,12 +10,21 @@ revisions:
       by: architect
       at: 2026-11-26T23:00:02.114784Z
       reason: 'The Lead Product Manager widened the environment check item (yoyodyne-ifd.429.314) at about 15:05 PST on November 26 to cover prerequisites installed for the whole machine and tools the developer''s sandbox refuses. This replaces document-4169.1: a person installs a machine prerequisite from a stated instruction the harness never runs, and an environment may run its check and test where the declared checks run. Nothing widens the developer''s sandbox.'
+    - action: amended
+      by: architect
+      at: 2026-11-29T23:28:02.221688Z
+      reason: 'Rules how a where: developer check is given the developer''s restrictions, after an iOS simulator check passed under a copy that started by allowing everything while a real Claude Code developer could not reach the simulator service (reports b5d21940, 5167ca10). Use the provider''s own sandbox where it can run one command; else a copy that starts by refusing everything; else could not confirm, never a pass. Answers yoyodyne-ifd.429.339, whose run is going.'
 approvals:
     - policy: approvals.designs
       revision: 0
       by: harness
       at: 2026-11-26T23:00:02.114784Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4173, for document-4173.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 1
+      by: harness
+      at: 2026-11-29T23:28:02.221688Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4431, for document-4431.1 under the automatic approval policy
 ---
 # Checking a run's environment before implementation starts
 
@@ -99,6 +108,26 @@ The development manager raises it under the reason [who owns what](ownership-and
 Neither choice widens the developer's sandbox. A `harness` environment gets no more network or write access than the declared checks already run with. Build piece 1 establishes what those restrictions are.
 
 I chose this over reporting each such criterion as one the developer cannot verify. Reporting alone would leave the item open until a person checked it by hand, which spends the owner's attention on routine verification.
+
+**How a `developer` check is given the developer's restrictions.** Added November 29, 2026, for the item about a check that passed where a real developer session failed (yoyodyne-ifd.429.339). An iOS simulator check passed under the harness's copy of the developer's restrictions, while a Claude Code developer on the same Mac could not reach the simulator service. The copy started by allowing everything and refused only what it named. Claude Code's sandbox starts by refusing everything and allows only what it names. Anything the real sandbox refuses that the copy never named passed.
+
+A `developer` check or test is run in the first of these ways that exists for the provider the developer runs on:
+
+1. **The provider's own sandbox.** Where the provider offers a way to run one command under its own sandbox with the settings the harness gives a developer, the harness runs the check that way, with those same settings. This is right by construction, and it follows the provider's own changes without the harness noticing them.
+2. **The harness's own copy, starting from refusing everything.** Where the provider offers no such way, the harness may use its own copy only if the copy starts by refusing everything, as the provider's sandbox does, and allows only what the provider's sandbox is recorded as allowing. Each allowance is recorded beside the copy with where it was learned: the provider's published sandbox rules, or a measurement on this machine with its date. A copy that starts by allowing everything is never used to pass a check.
+3. **Neither.** The result is recorded as could not confirm, with the plain reason: the harness cannot run this command under the restrictions a developer on this provider has. It counts as not passed for the outcome in section 5, and it never shows as passed. The item's note says that declaring the environment `where: harness` is the other way to have it checked, which is the operator's declaration to change.
+
+Today a Codex developer's sandbox is not copied at all, so a Codex developer's `developer` check is could not confirm until the first or second way exists for it.
+
+The fix item's run records in its summary, with evidence, which way each provider uses, and which restriction explains the simulator difference.
+
+Rejected:
+
+- **Keeping the copy that allows everything and adding refusals as failures are found.** Each refusal would be added only after a run had paid for it, so the copy is always one failure behind.
+- **Widening the developer's sandbox for the simulator service.** That weakens a real safety boundary for every run to serve some items.
+- **Treating could not confirm as passed with a warning.** A warning on a pass is the false confirmation this section exists to stop.
+
+Enforced in code: a `developer` check passes only through the first or second way, and a test shows a command the developer's sandbox refuses, but the old copy allowed, failing the check.
 
 ### 4. An item names the environments its criteria need
 
