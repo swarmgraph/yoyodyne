@@ -2538,6 +2538,7 @@ func (s *State) recordedTexts() []recordedText {
 	// held to the blocker's bound, so it is held to that bound here too.
 	own("landing_reason", &s.LandingReason, MaxBlockerBytes, truncatedNote(MaxBlockerBytes))
 	own("landing_impediment_problem", &s.LandingImpedimentProblem, MaxRecordedTextBytes, truncatedNote(MaxRecordedTextBytes))
+	own("landing_left_open", &s.LandingLeftOpen, MaxRecordedTextBytes, truncatedNote(MaxRecordedTextBytes))
 	own("landing_problem", &s.LandingProblem, MaxRecordedTextBytes, truncatedNote(MaxRecordedTextBytes))
 	own("release_tag_owed", &s.ReleaseTagOwed, MaxRecordedTextBytes, truncatedNote(MaxRecordedTextBytes))
 	// A finding is the reviewer's own prose, message and file both, and its
@@ -4412,6 +4413,13 @@ type State struct {
 	// operator's line, not the developer's: the run has ended by the time anybody
 	// reads it.
 	LandingImpedimentProblem string `json:"landing_impediment_problem,omitempty"`
+	// LandingLeftOpen is why an item this run did not discharge goes back open
+	// and unparked, for a fresh run, rather than parked: what its landing named
+	// as the work it waits on is already closed, or somebody released the item
+	// from parking after this run ended. It is empty wherever the item takes the
+	// parking or waits on an impediment. It can sit beside the problem above,
+	// which says why the item does not wait; this says why it is not parked.
+	LandingLeftOpen string `json:"landing_left_open,omitempty"`
 	// LandingProblem names a claim that arrived and could not be read. It is
 	// separate from the outcome because the two say different things: no claim is
 	// a developer that made none, and an unreadable one is a developer that tried
@@ -5498,6 +5506,16 @@ func (s State) Validate() error {
 	// waits and is parked at once, which is two different settlements.
 	if strings.TrimSpace(s.LandingBlockedBy) != "" && strings.TrimSpace(s.LandingImpedimentProblem) != "" {
 		problems = append(problems, errors.New("landing_blocked_by and landing_impediment_problem cannot both be recorded"))
+	}
+	// An item left open unparked is one that took neither the parking nor the
+	// dependency, so it is recorded only on evidence, and never beside a marker.
+	if strings.TrimSpace(s.LandingLeftOpen) != "" {
+		if !s.LandsEvidence() {
+			problems = append(problems, errors.New("landing_left_open is only for a run whose change landed as evidence"))
+		}
+		if strings.TrimSpace(s.LandingBlockedBy) != "" {
+			problems = append(problems, errors.New("landing_blocked_by and landing_left_open cannot both be recorded"))
+		}
 	}
 	// Nothing waits on itself. The resolution refuses this before it is stored, so
 	// a record carrying it is one nothing here produced, and the settlement it
@@ -6649,8 +6667,22 @@ func (s State) LandingImpediment() string {
 // holds such an item back. And so does an escalated item, which carries no marker
 // by contract: the parking is what holds it while the development manager
 // decides, and her decision is what releases it.
+//
+// An item whose settlement found a reason to leave it open for a fresh run
+// (LandingLeftOpen) is not parked either.
 func (s State) Parks() bool {
-	return !s.Discharges() && !s.RaisedForDesign() && s.LandingImpediment() == ""
+	return !s.Discharges() && !s.RaisedForDesign() && s.LandingImpediment() == "" && strings.TrimSpace(s.LandingLeftOpen) == ""
+}
+
+// LandsEvidence reports a run that left its item open only because its change
+// is evidence rather than the work: the developer claimed so, or the reviewer
+// approved it so. An escalation, a raise for design, an unreadable claim, and a
+// release still owed its tag are each something else, with their own parking.
+func (s State) LandsEvidence() bool {
+	if s.LandingProblem != "" || s.Escalated() || s.RaisedForDesign() || s.OwesReleaseTag() {
+		return false
+	}
+	return s.LandingOutcome == LandingEvidence || (s.LandingDischarges() && !s.ApprovalDischarges())
 }
 
 // validateIndependentInvocations enforces what an integrated change claims: two

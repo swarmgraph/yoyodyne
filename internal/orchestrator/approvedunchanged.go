@@ -108,7 +108,8 @@ func (a *activeRun) completeUnchanged(ctx context.Context) (Outcome, error) {
 	}
 	ended, err := p.Store.Update(context.WithoutCancel(ctx), a.state.RunID, runstate.UnchangedRunCompleted{
 		LandingBlockedBy: a.state.LandingBlockedBy, LandingImpedimentProblem: a.state.LandingImpedimentProblem,
-		Divergence: divergence, At: p.clock().Now(),
+		LandingLeftOpen: a.state.LandingLeftOpen,
+		Divergence:      divergence, At: p.clock().Now(),
 	})
 	if err != nil {
 		return a.fail(stoppedBy(runstate.StopRecording, fmt.Errorf("save the completed run approved with no file changes: %w", err)), runstate.StatusFailed)
@@ -150,6 +151,9 @@ func unchangedUndischargedReason(state runstate.State) string {
 	if impediment := state.LandingImpediment(); impediment != "" {
 		where = "stays open, waiting on " + impediment
 	}
+	if leftOpen := strings.TrimSpace(state.LandingLeftOpen); leftOpen != "" {
+		where = "stays open and is not parked, because " + leftOpen
+	}
 	account := "The developer's account: " + state.LandingReason
 	switch {
 	case state.LandingProblem != "":
@@ -160,7 +164,11 @@ func unchangedUndischargedReason(state runstate.State) string {
 	said := fmt.Sprintf("Yoyodyne run %s was approved with no file changes from its base, so nothing was put in the merge queue or integrated, and it did not discharge this item, which %s. %s",
 		state.RunID, where, strings.TrimSpace(account))
 	if problem := strings.TrimSpace(state.LandingImpedimentProblem); problem != "" {
-		said += fmt.Sprintf(" It was parked rather than left waiting because %s.", problem)
+		if strings.TrimSpace(state.LandingLeftOpen) != "" {
+			said += fmt.Sprintf(" It was not left waiting because %s.", problem)
+		} else {
+			said += fmt.Sprintf(" It was parked rather than left waiting because %s.", problem)
+		}
 	}
 	return said
 }

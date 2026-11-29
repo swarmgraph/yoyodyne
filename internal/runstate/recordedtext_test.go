@@ -848,7 +848,7 @@ func validStateCarrying(t *testing.T, key string) State {
 	switch key {
 	case "workflow_divergence":
 		state.WorkflowInstanceID = "instance-1"
-	case "landing_impediment_problem":
+	case "landing_impediment_problem", "landing_left_open":
 		state.LandingOutcome = LandingEvidence
 		state.LandingReason = "the work is not doable yet"
 	case "preserved_work_note_undeliverable":

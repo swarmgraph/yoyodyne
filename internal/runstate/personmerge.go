@@ -156,11 +156,12 @@ type PersonMergeMerged struct {
 	MergeCommit string
 	// ForgeState is the request's state as the forge named it.
 	ForgeState string
-	// LandingBlockedBy and LandingImpedimentProblem are the disposition the
+	// LandingBlockedBy, LandingImpedimentProblem and LandingLeftOpen are the disposition the
 	// settlement of an undischarged item arrived at (State's fields of the
 	// same names), carried onto the run as the settlement left them.
 	LandingBlockedBy         string
 	LandingImpedimentProblem string
+	LandingLeftOpen          string
 	At                       time.Time
 }
 
@@ -184,6 +185,7 @@ func (u PersonMergeMerged) apply(state *State) (bool, error) {
 	state.PullRequest = &published
 	state.LandingBlockedBy = u.LandingBlockedBy
 	state.LandingImpedimentProblem = u.LandingImpedimentProblem
+	state.LandingLeftOpen = u.LandingLeftOpen
 	if state.StopClass == StopIntegrationPolicy {
 		state.StopClass = ""
 	}

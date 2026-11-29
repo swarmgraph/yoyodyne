@@ -382,6 +382,14 @@ func (a *activeRun) reportMergeQueueHeld(key runstate.MergeQueueKey, says string
 	}
 }
 
+// queueAdmissionNoteMarker is the part of the admission note below that names
+// the entry, the same in both of its wordings. The note is written as the run
+// ends, so a settlement made when the queue later lands the change finds it in
+// the item's notes as the point the run ended (releasedAfterRunEnded).
+func queueAdmissionNoteMarker(targetBranch string, order uint64) string {
+	return fmt.Sprintf("merge queue for %s as entry %d (", targetBranch, order)
+}
+
 // completeQueued ends a run whose change the queue has taken. The admission is
 // on the run's record before anything else is written, so a process that dies
 // after it finds the run's change in the queue rather than admitting it again;
@@ -411,11 +419,11 @@ func (a *activeRun) completeQueued(ctx context.Context, entry runstate.MergeQueu
 		return a.fail(stoppedBy(runstate.StopRecording, fmt.Errorf("save the run its change was queued by: %w", err)), runstate.StatusFailed)
 	}
 	a.state = ended
-	notes := fmt.Sprintf("Approved and admitted to the merge queue for %s as entry %d (%s queue), at %s. %s The queue builds a candidate from %s as it then stands with this change merged onto it, runs the configured checks on it, has an independent reviewer approve it, and lands exactly that candidate; this item is settled when it lands, or the change is handed back to this run if the candidate fails on the change.",
-		entry.TargetBranch, entry.Order, modeName(entry.Mode), shortCommit(entry.ApprovedHead), entry.ModeEvidence.Explanation, entry.TargetBranch)
+	notes := fmt.Sprintf("Approved and admitted to the %s%s queue), at %s. %s The queue builds a candidate from %s as it then stands with this change merged onto it, runs the configured checks on it, has an independent reviewer approve it, and lands exactly that candidate; this item is settled when it lands, or the change is handed back to this run if the candidate fails on the change.",
+		queueAdmissionNoteMarker(entry.TargetBranch, entry.Order), modeName(entry.Mode), shortCommit(entry.ApprovedHead), entry.ModeEvidence.Explanation, entry.TargetBranch)
 	if entry.ResolvedHead != "" {
-		notes = fmt.Sprintf("Admitted to the merge queue for %s as entry %d (%s queue), at resolved head %s, on the approval of head %s, which it resolves a conflict of. No reviewer has approved the resolved head: the harness compared it with Git's own merge of the approved head onto %s and found %s, so it rejoined without a review of its own. The queue builds a candidate from %s as it then stands with the resolved head merged onto it, runs the configured checks on it, and has an independent reviewer who wrote none of it review the whole candidate, shown the conflicts and how each was resolved; it lands exactly that candidate only if that review approves it, and the change is handed back to this run otherwise.",
-			entry.TargetBranch, entry.Order, modeName(entry.Mode), shortCommit(entry.ResolvedHead), shortCommit(entry.ApprovedHead), shortCommit(entry.Resolution.TargetCommit),
+		notes = fmt.Sprintf("Admitted to the %s%s queue), at resolved head %s, on the approval of head %s, which it resolves a conflict of. No reviewer has approved the resolved head: the harness compared it with Git's own merge of the approved head onto %s and found %s, so it rejoined without a review of its own. The queue builds a candidate from %s as it then stands with the resolved head merged onto it, runs the configured checks on it, and has an independent reviewer who wrote none of it review the whole candidate, shown the conflicts and how each was resolved; it lands exactly that candidate only if that review approves it, and the change is handed back to this run otherwise.",
+			queueAdmissionNoteMarker(entry.TargetBranch, entry.Order), modeName(entry.Mode), shortCommit(entry.ResolvedHead), shortCommit(entry.ApprovedHead), shortCommit(entry.Resolution.TargetCommit),
 			comparedSays(a.state.ConflictResolution), entry.TargetBranch)
 	}
 	// The checks before review were narrowed and this run did not run them again
