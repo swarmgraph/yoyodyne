@@ -2934,6 +2934,9 @@ func (s *State) recordedTexts() []recordedText {
 	if wait := s.ConflictWait; wait != nil {
 		nested("conflict_wait.ended", "conflict_wait.ended", &wait.Ended, MaxConflictWaitTextBytes)
 		nested("conflict_wait.unreadable", "conflict_wait.unreadable", &wait.Unreadable, MaxConflictWaitTextBytes)
+		if held := wait.WaitsToHold; held != nil {
+			nested("conflict_wait.waits_to_hold.title", "conflict_wait.waits_to_hold.title", &held.Title, MaxConflictWaitTextBytes)
+		}
 		for index := range wait.Ahead {
 			nested("conflict_wait.ahead[].title", at("conflict_wait.ahead", index, "title"), &wait.Ahead[index].Title, MaxConflictWaitTextBytes)
 		}
@@ -4719,8 +4722,9 @@ type State struct {
 	// no longer merged, and ConflictSpending which of them the run's spending is
 	// being made for. See conflicthandback.go.
 	ConflictHandbacks []ConflictHandback `json:"conflict_handbacks,omitempty"`
-	// ConflictWait is this run's returned change waiting for the merge queue
-	// entries ahead of it that touch its conflicting files. See conflictwait.go.
+	// ConflictWait is this run's returned change's hold on the files it changes,
+	// and what its attempt to be brought up to date waits for. See
+	// conflictwait.go.
 	ConflictWait *ConflictWait `json:"conflict_wait,omitempty"`
 	// AuthorSessions are the sessions that wrote the change before the current
 	// developer session, and each one that resolved a conflict. It is empty on a

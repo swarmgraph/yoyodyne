@@ -446,8 +446,11 @@ func (p MergeQueuePromoter) next(ctx context.Context, key runstate.MergeQueueKey
 		return runstate.MergeQueueEntry{}, runstate.MergeQueueLanding{}, false, nil
 	}
 	order := queueOrder{pipeline: p.Pipeline, paths: p.Lander.CandidatePaths, now: p.Pipeline.clock().Now().UTC(), lastLandedDocument: lastLandingWasDocument(p.Queue, key, ""), records: p.Queue}
-	choice := order.choose(ctx, waiting, started)
+	choice, chosen := order.choose(ctx, waiting, started)
 	queueChose(ctx, choice)
+	if !chosen {
+		return runstate.MergeQueueEntry{}, runstate.MergeQueueLanding{}, false, nil
+	}
 	entry := choice.Entry
 	return entry, landings[entry.EntryID], true, nil
 }

@@ -115,7 +115,7 @@ func chooseAfter(t *testing.T, tracker, lastDocument bool, entries ...orderEntry
 		// The last landing as the records say it.
 		lastLandedDocument: lastDocument,
 	}
-	return o.choose(context.Background(), waiting, started)
+	return chosenOnly(o.choose(context.Background(), waiting, started))
 }
 
 var (
@@ -472,7 +472,7 @@ func TestTheQueueReadsItsEntriesItemsInOneCall(t *testing.T) {
 			paths:    orderPaths{paths: map[string][]string{"p3": code, "p1": code, "p2": code, "gone": code}}.CandidatePaths,
 			now:      orderNow,
 		}
-		return o.choose(context.Background(), waiting, map[string]bool{}), batches, singles
+		return chosenOnly(o.choose(context.Background(), waiting, map[string]bool{})), batches, singles
 	}
 
 	got, batches, singles := choose(false)
@@ -514,7 +514,7 @@ func TestAnUnreadableTrackerOrdersEntriesByTheirLastReadPriority(t *testing.T) {
 			paths:    orderPaths{paths: map[string][]string{"p1": code, "p0": code}}.CandidatePaths,
 			now:      orderNow,
 		}
-		return o.choose(context.Background(), waiting, map[string]bool{})
+		return chosenOnly(o.choose(context.Background(), waiting, map[string]bool{}))
 	}
 
 	// Nothing has been read yet: admission order, and it says so.
@@ -613,7 +613,7 @@ func TestAnUnreadableTrackerUsesRememberedPlacementAndDependencies(t *testing.T)
 			paths:    orderPaths{paths: map[string][]string{"a": code, "b": code, "c": code}}.CandidatePaths,
 			now:      orderNow,
 		}
-		return o.choose(context.Background(), waiting, map[string]bool{})
+		return chosenOnly(o.choose(context.Background(), waiting, map[string]bool{}))
 	}
 
 	memory := &QueueReadings{}
@@ -643,3 +643,6 @@ func TestAnUnreadableTrackerUsesRememberedPlacementAndDependencies(t *testing.T)
 		t.Fatalf("chose %s (%q), want b ahead of entries with nothing remembered, named", got.Entry.EntryID, got.TrackerUnread)
 	}
 }
+
+// chosenOnly is a choice, whether or not it chose anything.
+func chosenOnly(choice MergeQueueChoice, _ bool) MergeQueueChoice { return choice }

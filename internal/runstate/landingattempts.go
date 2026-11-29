@@ -122,9 +122,11 @@ const MaxReconciliations = 3
 
 // HoldMissed is why holding the entries that change the same files did not
 // keep a conflict from happening again, recorded on every attempt after a run's
-// first. The merge queue holds no entries for a returned change yet, so the
-// only reason there is to record is that no hold applied; the reasons a
-// hold can fail are added with the hold itself (build piece 2 of the design).
+// first. Only that no hold applied is recorded so far: the merge queue now
+// holds entries for a returned change (orchestrator's mergequeuehold.go), but
+// telling apart why a hold missed — its two hours used, a change that came to
+// stand ahead, priority 0 code, and the rest decision 3 of the design lists — is
+// not built yet.
 type HoldMissed string
 
 const (
