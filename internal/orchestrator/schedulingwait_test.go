@@ -46,13 +46,73 @@ func TestSchedulerKeepsTheReasonOnEarlierReadyWork(t *testing.T) {
 	}
 	h.mu.Lock()
 	wait := h.Items[0].SchedulingWait
-	if wait == nil || !strings.Contains(wait.Reason, "Later reliability work (yoyodyne-later)") || wait.FirstPassedOver.IsZero() || wait.Class != string(runstate.PassedOverLeftForAnotherSlot) {
+	if wait == nil || wait.Reason != keptLeftForAnotherSlotReason() || wait.FirstPassedOver.IsZero() || wait.Class != string(runstate.PassedOverLeftForAnotherSlot) {
 		t.Fatalf("wait = %+v", wait)
 	}
 	if h.Items[0].Notes != "Existing notes" {
 		t.Fatal("notes changed")
 	}
 	h.mu.Unlock()
+}
+
+// An item a preferring slot keeps walking past keeps one reason however many
+// different items the slot takes ahead of it, so the tracker is written once
+// for the wait rather than once for every start. The pull's own report still
+// names what the slot took each time. Naming it in the kept reason was the
+// largest single cause of the tracker store's regrowth after its November 19
+// rebuild (docs/diagnoses/yoyodyne-ifd-428-238-store-regrowth.md).
+func TestKeptReasonStaysTheSameWhileAPreferringSlotTakesOtherWork(t *testing.T) {
+	t.Parallel()
+
+	h := newScheduleHarness(
+		labelled("yoyodyne-earlier", 1),
+		labelled("yoyodyne-first", 2, "reliability"),
+		labelled("yoyodyne-second", 3, "reliability"),
+	)
+	h.capacity = 1
+	h.slots = []domain.DeveloperSlot{{Prefer: []string{"reliability"}}}
+	h.Items[0].Title = "Earlier work"
+	h.Items[1].Title = "First reliability work"
+	h.Items[2].Title = "Second reliability work"
+	h.run = func(h *scheduleHarness, id string) (Outcome, error) { return h.complete(id), nil }
+
+	reasons := make([]string, 0, 2)
+	reported := make([]string, 0, 2)
+	for pull := 0; pull < 2; pull++ {
+		schedule, err := (Scheduler{Open: h.open, Limit: 1}).Schedule(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, deferred := range schedule.Deferred {
+			if deferred.WorkItemID == "yoyodyne-earlier" {
+				reported = append(reported, deferred.Reason)
+			}
+		}
+		h.mu.Lock()
+		wait := h.Items[0].SchedulingWait
+		h.mu.Unlock()
+		if wait == nil {
+			t.Fatalf("pull %d kept no reason on the item it walked past", pull+1)
+		}
+		reasons = append(reasons, wait.Reason)
+	}
+	if got := strings.Join(h.pullOrder(), ","); got != "yoyodyne-first,yoyodyne-second" {
+		t.Fatalf("pull order = %v, want both reliability items, one per pull", got)
+	}
+	if reasons[0] != reasons[1] {
+		t.Errorf("kept reason changed between pulls:\n%q\n%q", reasons[0], reasons[1])
+	}
+	if _, changed := beads.NextSchedulingWait(&beads.SchedulingWait{Class: string(runstate.PassedOverLeftForAnotherSlot), Reason: reasons[0]}, string(runstate.PassedOverLeftForAnotherSlot), reasons[1], time.Now()); changed {
+		t.Errorf("the second pull's reason would be written to the tracker again")
+	}
+	for _, reason := range reasons {
+		if strings.Contains(reason, "yoyodyne-first") || strings.Contains(reason, "yoyodyne-second") {
+			t.Errorf("kept reason %q names the item the slot took", reason)
+		}
+	}
+	if len(reported) != 2 || !strings.Contains(reported[0], "yoyodyne-first") || !strings.Contains(reported[1], "yoyodyne-second") {
+		t.Errorf("reported reasons = %q, want each pull's report to name what the slot took", reported)
+	}
 }
 
 func TestDecidedRepairLeftUnstartedKeepsItsCurrentReason(t *testing.T) {

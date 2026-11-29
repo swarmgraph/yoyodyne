@@ -352,16 +352,35 @@ func leftForAnotherSlotReason(slot developerslot.Slot, took string) string {
 // that no slot's labels cover, walked past by a slot taking its own labelled
 // work, where no other slot was free to take it. Both items are named by title
 // with the identifier after it, because this is the line an operator reads to
-// see why top-priority work is not running. The sentence stays the same while
-// the item waits, so the kept reason's first date is when the wait began, and
-// status says how long that has been (readmodel's markSchedulingWait).
+// see why top-priority work is not running.
 func waitingForAnotherSlotReason(slot developerslot.Slot, waiting, took string) string {
 	kept := "prefers"
 	if slot.Dedicated {
 		kept = "is kept for"
 	}
-	return fmt.Sprintf("%s: %s is at priority 0, and no developer slot's labels cover it, so it is waiting for a developer slot with none of its own labelled work ready; developer slot %d %s %s and took %s",
-		runstate.PassedOverLeftForAnotherSlot, waiting, slot.Number, kept, slot.Preference(), took)
+	return fmt.Sprintf("%s; developer slot %d %s %s and took %s",
+		keptWaitingForAnotherSlotReason(waiting), slot.Number, kept, slot.Preference(), took)
+}
+
+// keptLeftForAnotherSlotReason and keptWaitingForAnotherSlotReason are what
+// the tracker keeps on an item left for another slot, where the pull's report
+// says the sentences above. They name neither the slot nor the item it took,
+// which change at nearly every pull while the item itself waits on the same
+// thing: a kept reason naming them was written to the tracker again each time
+// another slot started something, for every item left behind, and that was
+// close to half of every write the tracker took in the week after its
+// November 19 rebuild (docs/diagnoses/yoyodyne-ifd-428-238-store-regrowth.md).
+// Staying the same while the item waits also keeps the reason's first date
+// where the wait began, which status counts how long it has waited from
+// (readmodel's markSchedulingWait).
+func keptLeftForAnotherSlotReason() string {
+	return fmt.Sprintf("%s: every free developer slot took work carrying its own labels ahead of it; a slot with no preference takes this item in the Lead Product Manager's order, and a slot that prefers labels falls back to it once none of its own labelled work is ready",
+		runstate.PassedOverLeftForAnotherSlot)
+}
+
+func keptWaitingForAnotherSlotReason(waiting string) string {
+	return fmt.Sprintf("%s: %s is at priority 0, and no developer slot's labels cover it, so it is waiting for a developer slot with none of its own labelled work ready",
+		runstate.PassedOverLeftForAnotherSlot, waiting)
 }
 
 // titledItem names a work item the way a person reads it: its title with its

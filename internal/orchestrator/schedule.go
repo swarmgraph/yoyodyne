@@ -4523,11 +4523,17 @@ pulling:
 				poll.pass(past.entry.ID, runstate.PassedOverSequencedBehindWork, "")
 				continue
 			}
-			reason := leftForAnotherSlotReason(past.slot, past.took)
+			// The report names the slot and what it took; the tracker keeps a
+			// sentence that stays the same while the item waits (scheduleslots.go).
+			reason, kept := leftForAnotherSlotReason(past.slot, past.took), keptLeftForAnotherSlotReason()
 			if past.entry.Priority == 0 && !coveredBySlot(pull.Capacity, pull.Slots, read.items[past.entry.ID].Labels) {
-				reason = waitingForAnotherSlotReason(past.slot, titledItem(read.items[past.entry.ID], past.entry.ID), titledItem(read.items[past.took], past.took))
+				waiting := titledItem(read.items[past.entry.ID], past.entry.ID)
+				reason = waitingForAnotherSlotReason(past.slot, waiting, titledItem(read.items[past.took], past.took))
+				kept = keptWaitingForAnotherSlotReason(waiting)
 			}
-			keepWait(past.entry.ID, runstate.PassedOverLeftForAnotherSlot, reason)
+			whyPassed[past.entry.ID] = reason
+			passOver(past.entry.ID, reason)
+			keepReason(past.entry.ID, runstate.PassedOverLeftForAnotherSlot, kept)
 			poll.pass(past.entry.ID, runstate.PassedOverLeftForAnotherSlot, "")
 		}
 		keepPassedForLower(queue.Entries, startedNow, outsideEpics, keepOnItem)
