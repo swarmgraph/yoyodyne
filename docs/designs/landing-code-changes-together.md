@@ -11,12 +11,21 @@ revisions:
       by: architect
       at: 2026-11-28T02:17:36.60846Z
       reason: 'Answers yoyodyne-ifd.429.317 and the Lead Product Manager''s report 1075017c: several approved code entries share one merge queue candidate up to a setting (default 4, bounds 1 to 8 held in code), none sharing a file and priority 0 never mixed. One review and one check bind to the combined commit. A failure is halved until one entry fails on its own candidate; every part gets fresh checks and review. It shares the several-entry record with document batching and lifts the merge queue design''s earlier rejection of landing code together.'
+    - action: amended
+      by: architect
+      at: 2026-11-29T15:29:05.38301Z
+      reason: 'Approved amendment-e6514cad30767dcc852d8403c73c418d from the developer on splitting a failing candidate (yoyodyne-ifd.429.317.3): the daily figures were said to ''add'' to figures the queue does not keep. The section now says the split piece builds them. Read at main 573dbb9aaeae.'
 approvals:
     - policy: approvals.designs
       revision: 0
       by: harness
       at: 2026-11-28T02:17:36.60846Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4311, for document-4311.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 1
+      by: harness
+      at: 2026-11-29T15:29:05.38301Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4424, for document-4424.1 under the automatic approval policy
 ---
 # Purpose
 
@@ -142,11 +151,13 @@ yoyo status and the dashboard show:
 - for a candidate made by a split, the candidate it came from and why that one was split, naming the check or the review's refusal, and the parts still to try;
 - for each landed entry, the entries landed with it.
 
-The queue's daily figures add, read from its own records:
+The queue's daily figures, read from its own records, count:
 
 - the number of entries per landed candidate;
 - the number of splits;
 - the number of failures that did not repeat on any part.
+
+The split piece builds these figures. They join no figures the queue already keeps: when that piece was built, the queue kept no such figures in code, so they start with it. The weekly queue figures that [merge queue pace](merge-queue-pace.md) describes are a separate piece of that design; this design neither waits on them nor stands in for them.
 
 # Alternatives rejected
 
