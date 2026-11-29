@@ -1112,7 +1112,10 @@ For a project that lists `main_checks`, the supervisor also runs them whole on
 the head of the branch runs land on, every `execution.main_check_interval`,
 four hours by default, and only when the branch has moved since the last run.
 It works in a worktree of its own under the product's state directory and never
-touches your checkout. `yoyo status` says when the branch last passed them on a
+touches your checkout. Its checks run at a lower priority than the harness's
+own work, so the tracker and the roles are served first while they fill the
+machine ([the checks run on main](configuration.md#the-checks-run-on-main)).
+`yoyo status` says when the branch last passed them on a
 run's first try. A
 check that fails has its failing tests run once more on the same commit. A test
 that passes then fails only when the machine is busy: the run counts as passed

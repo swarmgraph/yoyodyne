@@ -169,6 +169,10 @@ type Request struct {
 	// command under the developer session's restrictions
 	// (DeveloperRestrictions.Wrap). Nil starts every check as it is.
 	Wrap func(execution.Command) (execution.Command, error)
+	// Yield starts every check at a lower priority than the harness's own
+	// processes, so it takes the machine's spare time (yield.go). Only the
+	// supervisor's runs on the branch's head ask for it.
+	Yield bool
 }
 
 type Runner struct {
@@ -409,6 +413,9 @@ func (r Runner) Run(ctx context.Context, request Request, sink func(execution.Ev
 			OutputRecord: execution.EventLogOf(request.RunID),
 			Redactor:     redactor,
 			Gate:         gate,
+		}
+		if request.Yield {
+			launched = yielding(launched)
 		}
 		if request.Wrap != nil {
 			wrapped, wrapErr := request.Wrap(launched)
