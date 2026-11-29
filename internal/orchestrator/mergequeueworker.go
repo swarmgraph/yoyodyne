@@ -331,6 +331,15 @@ func (w MergeQueueWorker) verify(ctx context.Context, lease *runstate.Lease, key
 	if w.CheckAhead && !forge && stagesLeft(generation) {
 		ahead.start(ctx, w, lease, key, entry, generation)
 	}
+	if forge {
+		// GitHub's checks are started as the quick local checks start, not once
+		// they pass (pushBesideQuickChecks); the review still waits for them.
+		generation, err = w.pushBesideQuickChecks(ctx, lease, key, entry, generation)
+		outcome.Generation = generation
+		if err != nil {
+			return outcome, err
+		}
+	}
 	generation, moved, err := w.check(ctx, lease, key, generation)
 	outcome.Generation = generation
 	// A base check that was interrupted, or ended without judging anything,
