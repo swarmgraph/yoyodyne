@@ -199,6 +199,35 @@ func Decide(stateRoot string, product domain.ProductID, start Start) Decision {
 	return decideWith(stateRoot, product, start, epiccost.Read)
 }
 
+// Decider reads the record once and decides every start asked of it against
+// that one reading, as Decide would, for a caller asking about many starts at
+// once: the stall watchdog's count of the ready queue, which would otherwise
+// read the record once for each item. What an epic has spent is read once for
+// each epic. A record that cannot be read is an error rather than an answer, so
+// such a caller can say it could not count instead of counting everything or
+// nothing. Nothing it decides is kept in the record of refused starts.
+func Decider(stateRoot string, product domain.ProductID) (func(Start) Decision, error) {
+	view, err := read(stateRoot, product)
+	if err != nil {
+		return nil, err
+	}
+	type spent struct {
+		standing epiccost.Standing
+		err      error
+	}
+	costs := map[string]spent{}
+	cost := func(epic epicscope.Epic) (epiccost.Standing, error) {
+		key := epic.WorkItemID + "@" + epic.NamedAt.String()
+		if known, read := costs[key]; read {
+			return known.standing, known.err
+		}
+		standing, err := epiccost.Read(stateRoot, product, view, epic)
+		costs[key] = spent{standing: standing, err: err}
+		return standing, err
+	}
+	return func(start Start) Decision { return decideRead(view, start, cost) }, nil
+}
+
 // costReader is what an epic has cost beside its limit (epiccost.Read).
 type costReader func(stateRoot string, product domain.ProductID, view epicprogress.View, epic epicscope.Epic) (epiccost.Standing, error)
 
@@ -212,11 +241,20 @@ func decideWith(stateRoot string, product domain.ProductID, start Start, cost co
 	if err != nil {
 		return couldNotTell("%v", err)
 	}
+	return decideRead(view, start, func(epic epicscope.Epic) (epiccost.Standing, error) {
+		return cost(stateRoot, product, view, epic)
+	})
+}
+
+// decideRead is the answer a reading of the record gives, with an epic's budget
+// asked of a new start that everything else allows.
+func decideRead(view epicprogress.View, start Start, cost func(epicscope.Epic) (epiccost.Standing, error)) Decision {
+	if start.what == operatorConversation || start.what == roleQuestion {
+		return Decision{Answer: May}
+	}
 	decision := decide(view, start)
 	if decision.MayStart() && view.Record.On() && start.what == workItemRun && newStarts[start.path] {
-		return byBudget(view, start.items[0], func(epic epicscope.Epic) (epiccost.Standing, error) {
-			return cost(stateRoot, product, view, epic)
-		})
+		return byBudget(view, start.items[0], cost)
 	}
 	return decision
 }

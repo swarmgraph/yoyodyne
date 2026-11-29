@@ -12,6 +12,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/config"
+	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/notify"
 	"github.com/mason-bryant/yoyodyne/internal/slack"
@@ -332,6 +333,49 @@ func TestTheSinkCountsOnlyTheReadyWorkARunCouldCarry(t *testing.T) {
 	}
 	if count != 2 {
 		t.Fatalf("Ready() = %d, want the two items a developer run could be started for", count)
+	}
+}
+
+// While epic mode is on, ready work outside the epics the operator named is not
+// work anything will pull, so the count the stall watchdog reads leaves it out:
+// a quiet line over only that work is not a stall. A member that is ready is
+// still counted.
+func TestTheCountOfReadyWorkLeavesOutWorkOutsideTheNamedEpics(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	operator, err := epicscope.ForOperator(root, "yoyodyne")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := operator.Start(epicscope.Naming{Epic: "yoyodyne-ifd", From: "terminal", Members: []string{"yoyodyne-ifd.1"}},
+		time.Date(2026, 11, 27, 17, 0, 0, 0, time.UTC)); err != nil {
+		t.Fatal(err)
+	}
+	ready := `[
+	  {"id": "yoyodyne-ifd.1", "title": "a member", "status": "open"},
+	  {"id": "yoyodyne-other.1", "title": "outside the epic", "status": "open"},
+	  {"id": "yoyodyne-other.2", "title": "also outside it", "status": "open"}
+	]`
+	counted := func(backlog readyBacklog) int {
+		t.Helper()
+		count, err := backlog.Ready(context.Background())
+		if err != nil {
+			t.Fatalf("Ready() error = %v", err)
+		}
+		return count
+	}
+	tracker := func() beads.Client {
+		return beads.Client{Runner: &scriptedRunner{outputs: map[string]string{"bd": ready}}, Dir: t.TempDir()}
+	}
+	if count := counted(readyBacklog{tracker: tracker(), stateRoot: root, product: "yoyodyne"}); count != 1 {
+		t.Fatalf("Ready() = %d in epic mode, want only the member counted", count)
+	}
+	if _, err := operator.TurnOff(); err != nil {
+		t.Fatal(err)
+	}
+	if count := counted(readyBacklog{tracker: tracker(), stateRoot: root, product: "yoyodyne"}); count != 3 {
+		t.Fatalf("Ready() = %d with epic mode off, want every ready item counted", count)
 	}
 }
 

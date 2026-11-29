@@ -618,7 +618,7 @@ func openStallWatch(configPath string, threshold time.Duration, stderr io.Writer
 			Outages:        parts.outages,
 			Divergences:    parts.divergences,
 			LaunchSettings: parts.launchSettings,
-			Backlog:        readyBacklog{tracker: parts.tracker()},
+			Backlog:        readyBacklog{tracker: parts.tracker(), stateRoot: parts.stateRoot, product: parts.config.Product.ID},
 			Stalls:         stalls,
 			Threshold:      threshold,
 		},
