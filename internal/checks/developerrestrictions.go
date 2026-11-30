@@ -1,6 +1,8 @@
 package checks
 
 import (
+	_ "embed"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -8,6 +10,7 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 )
 
@@ -24,26 +27,98 @@ import (
 // files. Nothing about how it runs reproduces the developer session, so a
 // check that passes there says nothing about whether the developer can run it.
 //
-// DeveloperRestrictions is that reproduction. A Claude Code developer's Bash
-// runs under the CLI's macOS sandbox with the settings internal/backend/claudecode
-// gives a developer (developerSettings): no network but binding, accepting and
-// connecting on localhost, no socket file connected to or created, writes only
-// to the worktree, the session's temporary directory, the repository's Git
-// directory and the run's scratch folder, the harness's services folder
-// unreadable, and most of the processor's feature flags unreadable. The
-// profile below states those rules for sandbox-exec, the same
-// way internal/beads reproduces the network rules to measure the tracker's
-// server (developerNetworkProfile there). It does not reproduce the CLI's
-// filtering proxy, which a developer run is given no domain through, so a
-// command here reaches no host but localhost, and neither does a developer's.
+// DeveloperRestrictions is that reproduction for a developer on Claude Code,
+// whose CLI has no way to run one command under its own sandbox. A Claude Code
+// developer's Bash runs under the CLI's macOS sandbox with the settings
+// internal/backend/claudecode gives a developer (developerSettings). The
+// profile below is the harness's copy of that sandbox's rules for sandbox-exec,
+// and like the CLI's own it starts by refusing everything and allows only what
+// it names (the design's second way). A copy that started by allowing
+// everything let a check pass for anything the CLI refuses and the copy never
+// named: xcrun simctl reached the simulator service,
+// com.apple.CoreSimulator.CoreSimulatorService, under that copy, while in a
+// developer's own Bash it exits 1 saying "CoreSimulatorService connection
+// became invalid" because the lookup is refused.
+//
+// Where each allowance was learned is said beside it. Most come from the
+// profile Claude Code 2.1.332 builds, read from the installed CLI on November
+// 29, 2026 ("the CLI's profile" below). The rest were measured in a Claude Code
+// developer's own Bash on this machine the same day. The copy leaves out what
+// the CLI allows only for settings the harness never gives a developer: the
+// network with no restriction at all, socket files, Apple Events and opening
+// apps, the certificate service of its weaker network isolation, and terminal
+// devices. Most of the processor's feature flags are refused, as they are in a
+// developer's own Bash, which is why the Android emulator cannot start under
+// either (DeveloperRestrictionsRefusal). It does not reproduce the CLI's filtering proxy, which a developer
+// run is given no domain through, so a command here reaches no host but
+// localhost, and neither does a developer's.
 
 // sandboxExec is macOS's program for running a command under a sandbox
 // profile.
 const sandboxExec = "/usr/bin/sandbox-exec"
 
-// deviceWrites are the device files every command writes to whatever its
-// sandbox, which Claude Code's sandbox allows too.
-var deviceWrites = []string{"/dev/null", "/dev/zero", "/dev/stdout", "/dev/stderr", "/dev/tty", "/dev/dtracehelper"}
+// developerBaseRules are the rules of a developer's sandbox that do not depend
+// on the run, each beside where it was learned. They are kept in a file of
+// sandbox rules rather than in Go because they are rules, not prose.
+//
+//go:embed developer-sandbox.sb
+var developerBaseRules string
+
+// developerMachServices are the macOS system services a developer's Bash may
+// look up: the fixed list the CLI's profile allows every command it confines,
+// before anything a settings file adds with sandbox.network.allowMachLookup.
+// The CLI allows a few more only for settings the harness never gives a
+// developer (Apple Events, opening apps, and the certificate service its
+// weaker network isolation opens), so they are not here. Any other service,
+// the simulator's among them, is refused.
+var developerMachServices = []string{
+	"com.apple.audio.systemsoundserver",
+	"com.apple.distributed_notifications@Uv3",
+	"com.apple.FontObjectsServer",
+	"com.apple.fonts",
+	"com.apple.logd",
+	"com.apple.lsd.mapdb",
+	"com.apple.PowerManagement.control",
+	"com.apple.system.logger",
+	"com.apple.system.notification_center",
+	"com.apple.system.opendirectoryd.libinfo",
+	"com.apple.system.opendirectoryd.membership",
+	"com.apple.bsd.dirhelper",
+	"com.apple.securityd.xpc",
+	"com.apple.coreservices.launchservicesd",
+	"com.apple.SecurityServer",
+}
+
+// ErrDeveloperRestrictionsUnavailable is what a command meant to run under the
+// developer's restrictions is refused with where they cannot be applied, so
+// the command never ran and nothing about whether a developer can run it is
+// known.
+var ErrDeveloperRestrictionsUnavailable = errors.New("the developer session's restrictions could not be applied")
+
+// DeveloperRestrictionsFor says whether a developer environment's command can
+// be run under the restrictions a developer on provider has, and why not where
+// it cannot (docs/designs/checking-a-run-environment.md, section 3). Claude
+// Code's CLI offers no way to run one command under its own sandbox, so a
+// Claude Code developer's restrictions are DeveloperRestrictions, the
+// harness's copy of its rules. No copy of any other provider's sandbox exists,
+// Codex's included, so a command for a developer on one cannot be run under
+// its restrictions: it is not run, and is never counted as passing. The error
+// wraps ErrDeveloperRestrictionsUnavailable.
+func DeveloperRestrictionsFor(provider domain.Backend) error {
+	if provider == domain.BackendClaudeCode {
+		return nil
+	}
+	if strings.TrimSpace(string(provider)) == "" {
+		return fmt.Errorf("%w: the provider the run's developer is on is not known", ErrDeveloperRestrictionsUnavailable)
+	}
+	return fmt.Errorf("%w: the run's developer is on %s, and the harness has no way to run a command under the restrictions a developer on %s has; it has one only for Claude Code", ErrDeveloperRestrictionsUnavailable, provider, provider)
+}
+
+// deviceWrites are the device files a developer's Bash may write: the ones the
+// CLI grants a session for writing, as a developer's own sandbox lists them.
+// Measured in a developer's own Bash: writing /dev/zero, /dev/fd/1 and
+// /dev/stdout is refused, the last because it is a link to /dev/fd/1.
+var deviceWrites = []string{"/dev/stdout", "/dev/stderr", "/dev/null", "/dev/tty", "/dev/dtracehelper", "/dev/autofs_nowait"}
 
 // DeveloperRestrictions are the folders a developer session's restrictions
 // are stated in, for one run.
@@ -59,6 +134,11 @@ type DeveloperRestrictions struct {
 	// Unreadable are folders the command may not read, such as the harness's
 	// services folder.
 	Unreadable []string
+	// MachServices are the system services the project's own settings let a
+	// developer look up beyond developerMachServices
+	// (ProjectMachServices). One ending in "*" names every service whose name
+	// begins with what comes before it, as the CLI reads it.
+	MachServices []string
 }
 
 // Profile is the restrictions as a sandbox-exec profile. Every folder must
@@ -87,27 +167,50 @@ func (r DeveloperRestrictions) Profile() (string, error) {
 		unreadable = append(unreadable, resolved)
 	}
 	var profile strings.Builder
-	profile.WriteString("(version 1)\n(allow default)\n")
-	// The network: nothing but localhost, which is what allowLocalBinding
-	// permits. The sandbox's "localhost" is every address of this machine, its
-	// own address on another interface included, and no other host's. A socket file is a network-outbound or network-bind of its own,
-	// so denying network* refuses connecting to one and creating one alike.
-	profile.WriteString("(deny network*)\n")
-	profile.WriteString("(allow network-bind (local ip \"localhost:*\"))\n")
-	profile.WriteString("(allow network-inbound (local ip \"localhost:*\"))\n")
+	// Everything is refused but what these rules and the ones below allow, as
+	// in the CLI's profile.
+	profile.WriteString(developerBaseRules)
+	profile.WriteString("(allow mach-lookup")
+	for _, service := range developerMachServices {
+		fmt.Fprintf(&profile, " (global-name %s)", sandboxString(service))
+	}
+	for _, service := range r.MachServices {
+		service = strings.TrimSpace(service)
+		switch {
+		case service == "" || service == "*":
+			// An empty name matches no service. A lone "*" is every service to
+			// the CLI; it is not opened here, so such a check fails where the
+			// developer could have worked, and never the other way.
+			continue
+		case strings.HasSuffix(service, "*"):
+			fmt.Fprintf(&profile, " (global-name-prefix %s)", sandboxString(strings.TrimSuffix(service, "*")))
+		default:
+			fmt.Fprintf(&profile, " (global-name %s)", sandboxString(service))
+		}
+	}
+	profile.WriteString(")\n")
+	// The network: what the CLI's profile allows for allowLocalBinding, the one
+	// network setting a developer is given. Binding and accepting on any of
+	// this machine's addresses, and connecting only to localhost, which to the
+	// sandbox is every address of this machine and no other host's. No socket
+	// file may be connected to or created, since no rule allows either.
+	profile.WriteString("(allow network-bind (local ip \"*:*\"))\n")
+	profile.WriteString("(allow network-inbound (local ip \"*:*\"))\n")
 	profile.WriteString("(allow network-outbound (remote ip \"localhost:*\"))\n")
-	profile.WriteString("(deny file-write*)\n(allow file-write*")
+	// Reading: the refused folders, on top of the reading the base rules
+	// allow.
+	for _, folder := range unreadable {
+		fmt.Fprintf(&profile, "(deny file-read* (subpath %s))\n", sandboxString(folder))
+	}
+	// Writing: only the device files and folders a developer may write.
+	profile.WriteString("(allow file-write*")
 	for _, device := range deviceWrites {
 		fmt.Fprintf(&profile, " (literal %s)", sandboxString(device))
 	}
-	profile.WriteString(" (regex #\"^/dev/fd/\")")
 	for _, folder := range writable {
 		fmt.Fprintf(&profile, " (subpath %s)", sandboxString(folder))
 	}
 	profile.WriteString(")\n")
-	for _, folder := range unreadable {
-		fmt.Fprintf(&profile, "(deny file-read* (subpath %s))\n", sandboxString(folder))
-	}
 	// The processor's features: a developer's own Bash may read only those
 	// hw.optional names that begin hw.optional.arm (hw.optional.arm64,
 	// hw.optional.armv8_*, hw.optional.arm.FEAT_*), and is refused the rest,
@@ -115,7 +218,9 @@ func (r DeveloperRestrictions) Profile() (string, error) {
 	// them. A tool that reads one before it starts stops there, as the Android
 	// emulator does (DeveloperRestrictionsRefusal), so the reproduction refuses
 	// the same names rather than letting such a tool pass a check the developer
-	// could never run.
+	// could never run. The base rules already allow no other hw.optional
+	// name, since they refuse every setting they do not list; these two say
+	// it again so the refusal holds whatever that list comes to allow.
 	profile.WriteString("(deny sysctl-read (sysctl-name-prefix \"hw.optional.\"))\n")
 	profile.WriteString("(allow sysctl-read (sysctl-name-prefix \"hw.optional.arm\"))\n")
 	return profile.String(), nil
@@ -141,6 +246,36 @@ func DeveloperRestrictionsRefusal(output string) string {
 	return ""
 }
 
+// ProjectMachServices are the system services the worktree's own Claude Code
+// settings, .claude/settings.json, add to what a developer's Bash may look up
+// with sandbox.network.allowMachLookup. The CLI merges that list into the one
+// the harness gives a developer, so a project that lets its developers reach
+// the simulator service there has its checks run with the same. Settings
+// outside the worktree, such as the person's own, are not read, so a service
+// only they add is refused here even where a developer reaches it: the check
+// can fail where the developer could have worked, and never the other way.
+func ProjectMachServices(worktree string) ([]string, error) {
+	path := filepath.Join(worktree, ".claude", "settings.json")
+	content, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read the settings a developer's worktree carries: %w", err)
+	}
+	var settings struct {
+		Sandbox struct {
+			Network struct {
+				AllowMachLookup []string `json:"allowMachLookup"`
+			} `json:"network"`
+		} `json:"sandbox"`
+	}
+	if err := json.Unmarshal(content, &settings); err != nil {
+		return nil, fmt.Errorf("read the settings a developer's worktree carries in %s: %w", path, err)
+	}
+	return settings.Sandbox.Network.AllowMachLookup, nil
+}
+
 // Wrap is command run under the restrictions: sandbox-exec with the profile,
 // then the command as it was. It is refused off macOS, where the developer
 // session's sandbox is not reproduced. A process that is itself inside a
@@ -148,14 +283,14 @@ func DeveloperRestrictionsRefusal(output string) string {
 // "sandbox_apply: Operation not permitted" and exits 71 (DeveloperSandboxRefused).
 func (r DeveloperRestrictions) Wrap(command execution.Command) (execution.Command, error) {
 	if runtime.GOOS != "darwin" {
-		return execution.Command{}, fmt.Errorf("the developer session's restrictions are reproduced only on macOS, and this is %s", runtime.GOOS)
+		return execution.Command{}, fmt.Errorf("%w: they are reproduced only on macOS, and this is %s", ErrDeveloperRestrictionsUnavailable, runtime.GOOS)
 	}
 	if strings.TrimSpace(command.Name) == "" {
 		return execution.Command{}, errors.New("a command to run under the developer's restrictions names no program")
 	}
 	profile, err := r.Profile()
 	if err != nil {
-		return execution.Command{}, err
+		return execution.Command{}, fmt.Errorf("%w: %w", ErrDeveloperRestrictionsUnavailable, err)
 	}
 	wrapped := command
 	wrapped.Name = sandboxExec

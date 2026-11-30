@@ -834,17 +834,35 @@ commands that run on this machine; a role may recommend one in a report.
 An environment's `check` and its `test` always run in the same place, and
 `where` chooses it.
 
-- **`where: developer`**, the default, runs them under the restrictions a
-  Claude Code developer's own commands run under, which the harness reproduces
-  on macOS with `sandbox-exec`: no network but localhost, no socket file,
-  writes only to the worktree, the repository's Git directory and the run's
-  scratch folder (which is also its `TMPDIR`), the harness's `services/`
-  folder unreadable, and most of the processor's feature flags unreadable, as
-  they are to a developer's own commands. It is never given an install step's network or package
-  cache, because then a passing check would say the environment exists on the
-  machine rather than that the run can use it. Off macOS, where those
-  restrictions are not reproduced, a `developer` check is recorded as failed,
-  saying why.
+- **`where: developer`**, the default, runs them under the restrictions the
+  run's developer's own commands run under. Claude Code has no way to run one
+  command under its own sandbox, so for a Claude Code developer the harness
+  runs the command on macOS with `sandbox-exec` under its own copy of Claude
+  Code's sandbox rules. Like Claude Code's, the copy refuses everything and
+  allows only what it names: no network but localhost, no socket file, writes
+  only to the worktree, the repository's Git directory and the run's scratch
+  folder (which is also its `TMPDIR`), the harness's `services/` folder
+  unreadable, only the system settings and the short list of macOS system
+  services Claude Code's sandbox allows (so most of the processor's feature
+  flags are unreadable, as they are to a developer's own commands), and the rest of its rules as Claude
+  Code 2.1.332 builds them. The rule on system services is why `xcrun simctl`
+  fails there: the simulator service is not on the list, so in a developer's
+  own commands simctl says "CoreSimulatorService connection became invalid".
+  A project whose developers need such a service names it in its own
+  `.claude/settings.json` under `sandbox.network.allowMachLookup` (a trailing
+  `*` matches every name that begins with what comes before it, such as
+  `com.apple.CoreSimulator.*`), which Claude Code adds for its developers and
+  the check adds too; one named only in a person's own settings, or a lone
+  `*`, is not taken, so the check refuses it. It is never given an install
+  step's network or package cache, because then a passing check would say the
+  environment exists on the machine rather than that the run can use it.
+  Where the developer's restrictions cannot be applied, the command is not run
+  and the check is recorded as failed, saying the harness could not confirm
+  the helper works for the developer and that declaring the environment
+  `where: harness` is the other way to have it checked. That is so off macOS,
+  with the harness itself running inside a sandbox, and for a developer on any
+  provider but Claude Code, Codex included, whose sandbox the harness has no
+  copy of.
 - **`where: harness`** runs them exactly as a declared check runs, with no
   sandbox: with the network, writing anywhere the harness's user can, and able
   to use socket files. It is given no more than the declared checks already

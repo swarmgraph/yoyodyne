@@ -2,6 +2,7 @@ package orchestrator
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -23,16 +24,22 @@ import (
 // environmentChecksSeen is the pipeline's check runner with every request it was
 // given kept. A request wrapped in the developer's restrictions is recorded
 // with what the wrap made of a command, then run unwrapped, because a test
-// process inside a sandbox cannot start another.
+// process inside a sandbox cannot start another. With refuseRestrictions set,
+// a wrapped request is refused as the runner refuses one whose restrictions
+// cannot be applied, and nothing is run.
 type environmentChecksSeen struct {
-	runner   CheckRunner
-	requests []checks.Request
-	wrapped  []execution.Command
+	runner             CheckRunner
+	requests           []checks.Request
+	wrapped            []execution.Command
+	refuseRestrictions bool
 }
 
 func (r *environmentChecksSeen) Run(ctx context.Context, request checks.Request, sink func(execution.Event) error) ([]checks.Result, uint64, error) {
 	r.requests = append(r.requests, request)
 	if request.Wrap != nil {
+		if r.refuseRestrictions {
+			return nil, request.LastSequence, fmt.Errorf("prepare check %q to run under its restrictions: %w: they are reproduced only on macOS, and this is plan9", request.Commands[0], checks.ErrDeveloperRestrictionsUnavailable)
+		}
 		wrapped, err := request.Wrap(execution.Command{Name: "/bin/sh", Args: []string{"-c", strings.Join(request.Commands, " ")}})
 		if err != nil {
 			return nil, request.LastSequence, err
@@ -54,7 +61,14 @@ func environmentItem(id, line string) *orchestratortest.Tracker {
 // check runner recorded.
 func environmentPipeline(t *testing.T, tracker *orchestratortest.Tracker, provider *orchestratortest.Backend, environments []config.Environment) (Pipeline, *runstate.Store, *environmentChecksSeen) {
 	t.Helper()
-	repository := npmProjectRepository(t, nil)
+	return environmentPipelineWith(t, tracker, provider, environments, nil)
+}
+
+// environmentPipelineWith is environmentPipeline with files added to the
+// fixture's repository.
+func environmentPipelineWith(t *testing.T, tracker *orchestratortest.Tracker, provider *orchestratortest.Backend, environments []config.Environment, files map[string]string) (Pipeline, *runstate.Store, *environmentChecksSeen) {
+	t.Helper()
+	repository := npmProjectRepository(t, files)
 	pipeline, store := npmProjectPipeline(t, repository, tracker, provider, "sh scripts/npm-ci.sh")
 	pipeline.Config.Environments = environments
 	recorded := &environmentChecksSeen{runner: pipeline.Checks}
@@ -214,7 +228,7 @@ func TestADeveloperEnvironmentsCheckRunsUnderTheDevelopersRestrictions(t *testin
 		t.Fatalf("wrapped commands = %#v, want the environment's check and then its test wrapped", recorded.wrapped)
 	}
 	for _, wrapped := range recorded.wrapped {
-		if wrapped.Name != "/usr/bin/sandbox-exec" || len(wrapped.Args) < 2 || !strings.Contains(wrapped.Args[1], "(deny network*)") || !strings.Contains(wrapped.Args[1], "(deny file-write*)") {
+		if wrapped.Name != "/usr/bin/sandbox-exec" || len(wrapped.Args) < 2 || !strings.Contains(wrapped.Args[1], "(deny default)") || strings.Contains(wrapped.Args[1], "(allow default)") {
 			t.Fatalf("wrapped = %#v, want the developer's sandbox profile", wrapped)
 		}
 	}
@@ -224,6 +238,124 @@ func TestADeveloperEnvironmentsCheckRunsUnderTheDevelopersRestrictions(t *testin
 	}
 	if len(state.Environments) != 1 || !state.Environments[0].Passed() || state.Environments[0].Where != "developer" {
 		t.Fatalf("environments = %#v", state.Environments)
+	}
+}
+
+// A developer environment's check may look up the system services the
+// worktree's own Claude Code settings let its developers look up, as the
+// developer session does, and no others.
+func TestADeveloperEnvironmentsCheckIsGivenTheServicesTheProjectsSettingsAdd(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS != "darwin" {
+		t.Skip("the developer session's restrictions are reproduced only on macOS")
+	}
+
+	tracker := environmentItem("environments-6", "Environments: ios client (criterion 1)")
+	provider := orchestratortest.RoleBackend(func(request backend.RunRequest) error {
+		return os.WriteFile(filepath.Join(request.WorkingDirectory, "src", "farewell.ts"), []byte(nonGoSource("  ")), 0o600)
+	}, approveVerdict)
+	pipeline, _, recorded := environmentPipelineWith(t, tracker, provider, []config.Environment{
+		{Name: "ios client", Check: "echo ready", Test: "true"},
+	}, map[string]string{".claude/settings.json": `{"sandbox":{"network":{"allowMachLookup":["com.apple.CoreSimulator.*"]}}}` + "\n"})
+
+	if _, err := pipeline.Run(context.Background(), tracker.Item.ID); err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+	if len(recorded.wrapped) == 0 {
+		t.Fatal("the environment's check was not wrapped in the developer's restrictions")
+	}
+	if profile := recorded.wrapped[0].Args[1]; !strings.Contains(profile, "(deny default)") || !strings.Contains(profile, `(global-name-prefix "com.apple.CoreSimulator.")`) {
+		t.Fatalf("profile = %s, want the simulator's services the project's settings add, and no others", profile)
+	}
+}
+
+// Where the developer's restrictions cannot be put on a developer
+// environment's check, the check is not run without them: it is recorded as
+// failed, saying in plain words that the harness could not confirm it works
+// for the developer, and never as passed.
+func TestADeveloperEnvironmentsCheckThatCannotBeRestrictedIsNotConfirmed(t *testing.T) {
+	t.Parallel()
+
+	marker := filepath.Join(t.TempDir(), "check-ran")
+	tracker := environmentItem("environments-7", "Environments: ios client (criterion 1)")
+	provider := orchestratortest.RoleBackend(func(backend.RunRequest) error { return nil }, approveVerdict)
+	pipeline, store, recorded := environmentPipeline(t, tracker, provider, []config.Environment{
+		{Name: "ios client", Check: "touch " + marker, Test: "true"},
+	})
+	recorded.refuseRestrictions = true
+
+	outcome, _ := pipeline.Run(context.Background(), tracker.Item.ID)
+	if got := len(provider.RequestsForRole(domain.RoleDeveloper)); got != 0 {
+		t.Fatalf("developer invocations = %d, want none", got)
+	}
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatalf("the check ran without the developer's restrictions (marker %s: %v)", marker, err)
+	}
+	state, err := store.Load(outcome.RunID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(state.Environments) != 1 || state.Environments[0].Passed() {
+		t.Fatalf("environments = %#v, want the one check recorded as not passing", state.Environments)
+	}
+	if output := state.Environments[0].Output; !strings.Contains(output, "could not confirm this works for the developer") || !strings.Contains(output, "not counted as passing") {
+		t.Fatalf("output = %q, want it to say the helper could not be confirmed", output)
+	}
+	if !strings.Contains(tracker.BlockReason, "could not confirm this works for the developer") || !strings.Contains(tracker.BlockReason, "where: harness") {
+		t.Fatalf("blocker = %q, want it to say the helper could not be confirmed and how else to check it", tracker.BlockReason)
+	}
+}
+
+// A developer environment's check for a run whose developer is on Codex is not
+// run at all: the harness has no way to put a Codex developer's restrictions
+// on a command, so it records that it could not confirm the environment, names
+// the provider, and says declaring it where: harness is the other way, and it
+// never counts as passing.
+func TestADeveloperEnvironmentsCheckForACodexDeveloperIsNotConfirmed(t *testing.T) {
+	t.Parallel()
+
+	marker := filepath.Join(t.TempDir(), "check-ran")
+	tracker := environmentItem("environments-8", "Environments: ios client (criterion 1)")
+	provider := orchestratortest.RoleBackend(func(backend.RunRequest) error { return nil }, approveVerdict)
+	pipeline, store, recorded := environmentPipeline(t, tracker, provider, []config.Environment{
+		{Name: "ios client", Check: "touch " + marker, Test: "true"},
+	})
+	agents := map[string]config.AgentConfig{}
+	for name, agent := range pipeline.Config.Agents {
+		if agent.Role == domain.RoleDeveloper {
+			agent.Backend, agent.Model, agent.Effort = domain.BackendCodex, "gpt-6.1-sol", ""
+		}
+		agents[name] = agent
+	}
+	pipeline.Config.Agents = agents
+
+	outcome, _ := pipeline.Run(context.Background(), tracker.Item.ID)
+	if got := len(provider.RequestsForRole(domain.RoleDeveloper)); got != 0 {
+		t.Fatalf("developer invocations = %d, want none", got)
+	}
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatalf("the check ran for a Codex developer (marker %s: %v)", marker, err)
+	}
+	for _, request := range recorded.requests {
+		if slices.Contains(request.Commands, "touch "+marker) {
+			t.Fatalf("the check runner was given the check for a Codex developer: %#v", request)
+		}
+	}
+	state, err := store.Load(outcome.RunID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(state.Environments) != 1 || state.Environments[0].Passed() {
+		t.Fatalf("environments = %#v, want the one check recorded as not passing", state.Environments)
+	}
+	output := state.Environments[0].Output
+	for _, want := range []string{"could not confirm this works for the developer", "on codex", "where: harness"} {
+		if !strings.Contains(output, want) {
+			t.Errorf("output = %q, want it to say %q", output, want)
+		}
+	}
+	if !strings.Contains(tracker.BlockReason, "where: harness") {
+		t.Fatalf("blocker = %q, want it to say declaring where: harness is the other way", tracker.BlockReason)
 	}
 }
 

@@ -132,6 +132,12 @@ var Classes = []Class{
 		Exercised:  "the lists of what a path check vouches for, which the harness reads to decide whether a change runs that check. internal/checks reads this repository's own through the same parser the harness uses, so a line that is not a pattern fails there rather than at the check stage of whatever run touches it, and holds the getting-started walk's list to covering the README and the program it documents and to leaving out what is neither.",
 	},
 	{
+		ID:         "sandbox-profile",
+		Extensions: []string{".sb"},
+		Checks:     []string{"make test"},
+		Exercised:  "the rules of the harness's copy of a Claude Code developer's macOS sandbox, embedded into internal/checks and given to sandbox-exec for an environment's check declared where: developer. internal/checks's tests hold the profile to starting by refusing everything and to naming each folder and system service it grants, and on macOS outside a sandbox run commands under it, so rules sandbox-exec cannot read fail there.",
+	},
+	{
 		ID:          "jsonl",
 		Extensions:  []string{".jsonl"},
 		Unexercised: "the tracker's derived exports. They are rewritten wholesale by `bd` from a store that is authoritative elsewhere, so a defect in one is fixed in the store rather than in the file, and a gate here would fail on churn nobody authored.",
