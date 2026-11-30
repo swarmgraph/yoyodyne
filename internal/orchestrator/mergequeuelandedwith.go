@@ -116,7 +116,7 @@ func (p MergeQueuePromoter) endLandedTurns(worker *runstate.Lease, key runstate.
 		if err != nil {
 			return err
 		}
-		if !found || landing.Completion == nil || len(landing.Completion.With) == 0 || landing.Completion.Whole() {
+		if !found || landing.PassedOver != nil || landing.Completion == nil || len(landing.Completion.With) == 0 || landing.Completion.Whole() {
 			continue
 		}
 		q := &queuePromotion{p: p, worker: worker, key: key, entry: entry, landing: landing}

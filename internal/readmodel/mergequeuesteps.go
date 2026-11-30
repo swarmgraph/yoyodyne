@@ -150,6 +150,10 @@ func setStep(read *QueueEntryStanding, entry runstate.MergeQueueEntry, landing r
 		}
 	}
 	attempt, attempted := landing.Current()
+	if passed := landing.PassedOver; passed != nil && (read.State == QueueEntryLanded || read.State == QueueEntrySetAside) {
+		read.left = passed.At
+		return
+	}
 	switch read.State {
 	case QueueEntryLanded:
 		if completion := landing.Completion; completion != nil {

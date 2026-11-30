@@ -510,6 +510,7 @@ func (q *queuePromotion) result() MergeQueuePromotion {
 		q.outcome.Landed = attempt.Landed != nil
 	}
 	q.outcome.Completed = q.landing.Completion != nil && q.landing.Completion.Whole()
+	q.outcome.PassedOver = q.landing.PassedOver
 	return q.outcome
 }
 
@@ -883,7 +884,7 @@ func (p MergeQueuePromoter) pendingHandback(key runstate.MergeQueueKey, passedOv
 		}
 		// A landing outside the queue is recorded by the queue itself; every
 		// other handback waits for something to give it to.
-		if found && landing.Handback != nil && handbackOwed(*landing.Handback) &&
+		if found && landing.PassedOver == nil && landing.Handback != nil && handbackOwed(*landing.Handback) &&
 			(p.Repair != nil || landing.Handback.Continuation == runstate.MergeQueueLandedOutside) {
 			return pendingHandback{entry: entry, landing: landing}, true, nil
 		}

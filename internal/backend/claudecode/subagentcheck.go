@@ -133,8 +133,8 @@ func (b Backend) CheckSubagentLaunch(ctx context.Context, directory, runID strin
 		"--settings", settings,
 	}
 	args = append(args, contextArgs(true)...)
-	args = append(args, "--agents", definition, "--forward-subagent-text", "--allowedTools")
-	args = append(args, rules...)
+	args = append(args, "--agents", definition, "--forward-subagent-text")
+	args = append(args, developerToolArgs(rules)...)
 	limit := b.settingsCheckLimitNow()
 	result, err := b.Runner.Run(ctx, execution.Command{
 		Name:    b.binary(),

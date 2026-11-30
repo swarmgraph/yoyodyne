@@ -94,6 +94,21 @@ func TestASetAsideReachesTheQueueAsASetAside(t *testing.T) {
 	}
 }
 
+// "landed" with a "commit" reaches the queue naming that commit, for an entry
+// whose change is on the target in some commit other than its approved one.
+func TestALandedReleaseNamingACommitReachesTheQueueWithIt(t *testing.T) {
+	t.Parallel()
+
+	heads := &fakeQueueHeads{}
+	commit := strings.Repeat("c", 40)
+	action := strings.Replace(queueLandedAction, `"decision":"landed"`, `"decision":"landed","commit":"`+commit+`"`, 1)
+	reply := triageSend(t, queueHeadOptions(t, heads, action))
+	if len(reply.Actions) != 1 || !reply.Actions[0].Applied || len(heads.releases) != 1 ||
+		!heads.releases[0].Landed || heads.releases[0].LandedAt != commit {
+		t.Fatalf("actions = %#v, releases %#v; want one landed release naming the commit", reply.Actions, heads.releases)
+	}
+}
+
 // "readmit" asks the queue to put a set-aside entry's change back, not to
 // release anything.
 func TestAReadmitReachesTheQueueAsAReadmission(t *testing.T) {
@@ -119,10 +134,11 @@ func TestAReleaseIsRefusedWhereItCannotBeCarriedOut(t *testing.T) {
 		action string
 		want   string
 	}{
-		"no entry":      {heads: &fakeQueueHeads{}, action: strings.Replace(queueLandedAction, `"entry":"mqe-49",`, "", 1), want: `requires "entry"`},
-		"bad decision":  {heads: &fakeQueueHeads{}, action: strings.Replace(queueLandedAction, `"decision":"landed"`, `"decision":"skip"`, 1), want: "not a decision"},
-		"no queue":      {heads: nil, action: queueLandedAction, want: "cannot reach the merge queue"},
-		"queue refuses": {heads: &fakeQueueHeads{err: errors.New("main does not hold its approved commit")}, action: queueLandedAction, want: "does not hold"},
+		"no entry":               {heads: &fakeQueueHeads{}, action: strings.Replace(queueLandedAction, `"entry":"mqe-49",`, "", 1), want: `requires "entry"`},
+		"bad decision":           {heads: &fakeQueueHeads{}, action: strings.Replace(queueLandedAction, `"decision":"landed"`, `"decision":"skip"`, 1), want: "not a decision"},
+		"no queue":               {heads: nil, action: queueLandedAction, want: "cannot reach the merge queue"},
+		"commit beside a return": {heads: &fakeQueueHeads{}, action: strings.Replace(queueLandedAction, `"decision":"landed"`, `"decision":"return","commit":"`+strings.Repeat("c", 40)+`"`, 1), want: `"commit" is taken only by the "landed" decision`},
+		"queue refuses":          {heads: &fakeQueueHeads{err: errors.New("main does not hold its approved commit")}, action: queueLandedAction, want: "does not hold"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

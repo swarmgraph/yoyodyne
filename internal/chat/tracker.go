@@ -346,7 +346,7 @@ var trackerActionArguments = map[string][]string{
 	actionWithdraw:       {"proposal"},
 	actionDirective:      {"directive", "decision", "became"},
 	actionAmendment:      {"amendment", "decision"},
-	actionQueue:          {"entry", "decision"},
+	actionQueue:          {"entry", "decision", "commit"},
 	actionHeldDocument:   {"document", "decision"},
 	actionTeamConflict:   {},
 	actionGrant:          {"budget"},
@@ -618,6 +618,10 @@ type TrackerAction struct {
 	// the status shows it (mqe-...), and is taken by that action and by nothing
 	// else.
 	Entry string `json:"entry,omitempty"`
+	// Commit names, by its full id, the commit on the target branch a "queue"
+	// action's "landed" answer says already carries the entry's change, and is
+	// taken by that action and by nothing else.
+	Commit string `json:"commit,omitempty"`
 	// Document names the held document a "held_document" action decides, as the
 	// development manager's list names it: its conversation, a slash, and the
 	// write; and the document an "agree" action says agrees with its item, by its
@@ -1719,6 +1723,9 @@ func (a TrackerAction) arguments() []string {
 	}
 	if strings.TrimSpace(a.Entry) != "" {
 		carried = append(carried, "entry")
+	}
+	if strings.TrimSpace(a.Commit) != "" {
+		carried = append(carried, "commit")
 	}
 	if strings.TrimSpace(a.Document) != "" {
 		carried = append(carried, "document")

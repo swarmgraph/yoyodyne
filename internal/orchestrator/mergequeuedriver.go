@@ -146,6 +146,8 @@ func (d MergeQueueDriver) unfinished(key runstate.MergeQueueKey) (bool, error) {
 		switch {
 		case !found:
 			return true, nil
+		case landing.PassedOver != nil:
+			// The development manager passed it over, so nothing is owed to it.
 		case landing.Handback != nil:
 			if handbackOwed(*landing.Handback) {
 				return true, nil

@@ -81,18 +81,11 @@ const subagentPrompt = "You are a sub-agent of a Yoyodyne developer run. The dev
 // session's to apply, because a sub-agent's tool use is decided under the
 // session's permissions.
 func subagentTools(allowed []string) []string {
-	seen := map[string]bool{}
 	var tools []string
-	for _, rule := range allowed {
-		name := rule
-		if open := strings.IndexByte(rule, '('); open >= 0 {
-			name = rule[:open]
+	for _, name := range toolNames(allowed) {
+		if !isSubagentTool(name) {
+			tools = append(tools, name)
 		}
-		if name == "" || isSubagentTool(name) || seen[name] {
-			continue
-		}
-		seen[name] = true
-		tools = append(tools, name)
 	}
 	return tools
 }

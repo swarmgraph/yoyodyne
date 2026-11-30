@@ -670,6 +670,19 @@ func readQueueEntry(queues MergeQueues, key runstate.MergeQueueKey, entry runsta
 // placedByLanding places an entry from its landing record, and reports false
 // where the record says nothing that places it.
 func placedByLanding(read *QueueEntryStanding, landing runstate.MergeQueueLanding) bool {
+	// The development manager's record passing the entry over ends its turn
+	// whatever else the record says, so it is what places the entry.
+	if passed := landing.PassedOver; passed != nil {
+		if passed.Landed != "" {
+			read.Landed = passed.Landed
+			read.State, read.Why = QueueEntryLanded, fmt.Sprintf("recorded as landed on %s as %s by %s: %s; the queue does nothing more for it, and its run and work item are left for the development manager",
+				landing.TargetBranch, shortened(passed.Landed), passed.By, passed.Reason)
+			return true
+		}
+		read.State, read.SetAsideBy, read.SetAsideWhy = QueueEntrySetAside, passed.By, passed.Reason
+		read.Why = fmt.Sprintf("set aside by %s: %s; the queue does nothing more for it, and its run and work item are left for the development manager", passed.By, passed.Reason)
+		return true
+	}
 	if completion := landing.Completion; completion != nil {
 		read.Landed, read.Generation = completion.Landed, completion.Generation
 		if completion.Whole() {

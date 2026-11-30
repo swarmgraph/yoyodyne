@@ -865,6 +865,44 @@ type MergeQueueLanding struct {
 	// replaced by the newer split's; it is never removed. It does not end the
 	// entry's turn in the queue.
 	Split *MergeQueueSplitMark `json:"split,omitempty"`
+	// PassedOver is the development manager's record that the queue goes past
+	// this entry, written where nothing else the queue can record about it
+	// would hold: a landing whose recording keeps failing, or an entry that
+	// landed in another entry's candidate and whose record refuses anything
+	// more (orchestrator's ReleaseHead). It ends the entry's turn in the queue
+	// whatever else the record says, and the queue builds, lands, records, and
+	// hands back nothing more for it.
+	PassedOver *MergeQueuePassedOver `json:"passed_over,omitempty"`
+}
+
+// MergeQueuePassedOver is who decided the queue goes past an entry, when, and
+// why, and the commit on the target she named as carrying its change, where
+// she named one.
+type MergeQueuePassedOver struct {
+	At     time.Time `json:"at"`
+	By     string    `json:"by"`
+	Reason string    `json:"reason"`
+	// Landed is the commit she named as already carrying the change, which the
+	// target was read to contain before this was written; empty for an entry
+	// she set aside.
+	Landed string `json:"landed,omitempty"`
+}
+
+func (p MergeQueuePassedOver) validate() []error {
+	var problems []error
+	if p.At.IsZero() {
+		problems = append(problems, errors.New("passing over an entry records when"))
+	}
+	if err := mergeQueueText("who passed the entry over", p.By, true); err != nil {
+		problems = append(problems, err)
+	}
+	if err := mergeQueueText("why the entry was passed over", p.Reason, true); err != nil {
+		problems = append(problems, err)
+	}
+	if p.Landed != "" && !commitPattern.MatchString(p.Landed) {
+		problems = append(problems, fmt.Errorf("the commit named as carrying the change of an entry the queue was told to pass over, %q, is not a commit id", p.Landed))
+	}
+	return problems
 }
 
 // NewMergeQueueLanding is the empty landing record of an entry.
@@ -877,10 +915,10 @@ func NewMergeQueueLanding(entry MergeQueueEntry) MergeQueueLanding {
 }
 
 // Waiting reports an entry the queue has not finished with: nothing has
-// recorded its completion, and it has not been handed back, released, or found
-// landed outside the queue.
+// recorded its completion, and it has not been handed back, released, found
+// landed outside the queue, or passed over by the development manager.
 func (l MergeQueueLanding) Waiting() bool {
-	return l.Completion == nil && l.Handback == nil && l.LandedWith == nil
+	return l.Completion == nil && l.Handback == nil && l.LandedWith == nil && l.PassedOver == nil
 }
 
 // HeadRewriteRefusal says why the entry's change may not have its head
@@ -1000,6 +1038,9 @@ func (l MergeQueueLanding) validate(productID domain.ProductID, key MergeQueueKe
 	}
 	if m := l.Split; m != nil {
 		problems = append(problems, m.validate()...)
+	}
+	if p := l.PassedOver; p != nil {
+		problems = append(problems, p.validate()...)
 	}
 	if h := l.Handback; h != nil {
 		problems = append(problems, h.validate()...)
@@ -1368,6 +1409,10 @@ func extendsLanding(recorded, revised MergeQueueLanding) error {
 	}
 	if was := recorded.Split; was != nil && (revised.Split == nil || (!revised.Split.same(*was) && !revised.Split.At.After(was.At))) {
 		return conflict("the mark of a split is never withdrawn, and is replaced only by a later split's")
+	}
+	if was := recorded.PassedOver; was != nil && (revised.PassedOver == nil || !revised.PassedOver.At.Equal(was.At) ||
+		revised.PassedOver.By != was.By || revised.PassedOver.Reason != was.Reason || revised.PassedOver.Landed != was.Landed) {
+		return conflict("the development manager's record passing an entry over is never withdrawn or rewritten")
 	}
 	if was := recorded.Handback; was != nil {
 		now := revised.Handback
