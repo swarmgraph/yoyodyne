@@ -900,7 +900,7 @@ func (p MergeQueuePassedOver) validate() []error {
 		problems = append(problems, err)
 	}
 	if p.Landed != "" && !commitPattern.MatchString(p.Landed) {
-		problems = append(problems, fmt.Errorf("the commit named as carrying a passed-over entry's change, %q, is not a commit id", p.Landed))
+		problems = append(problems, fmt.Errorf("the commit named as carrying the change of an entry the queue was told to pass over, %q, is not a commit id", p.Landed))
 	}
 	return problems
 }
