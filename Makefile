@@ -370,7 +370,7 @@ MACOS_TEST_PACKAGES = ./internal/checks ./internal/console ./internal/mcpcredent
 MACOS_TESTS = \
 	./internal/beads='^(TestTheOperatingSystemProbeTriesTheConnectionUnderTheDeveloperSandbox)$$' \
 	./internal/backend/claudecode='^(TestAServerOnAPortTheSystemChoosesAnswersUnderADevelopersSettings)$$' \
-	./internal/orchestrator='^(TestADeveloperEnvironmentsCheckRunsUnderTheDevelopersRestrictions|TestADeclaredAndroidEmulatorRefusedByTheDevelopersRestrictionsSaysWhy)$$'
+	./internal/orchestrator='^(TestADeveloperEnvironmentsCheckRunsUnderTheDevelopersRestrictions|TestADeclaredAndroidEmulatorRefusedByTheDevelopersRestrictionsSaysWhy|TestADeveloperEnvironmentsCheckIsGivenTheServicesTheProjectsSettingsAdd)$$'
 
 test-macos: cachecheck
 	@if [ "$$(uname -s)" != Darwin ]; then \

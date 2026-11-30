@@ -49,7 +49,7 @@ func TestAnEnvironmentsCheckRunsWhereItsPlaceSays(t *testing.T) {
 			}
 		}
 		if developer {
-			if started.Name != sandboxExec || !strings.Contains(started.Args[1], "(deny network*)") || started.Args[2] != "/bin/sh" || started.Args[len(started.Args)-1] != "scripts/ready-browser.sh" {
+			if started.Name != sandboxExec || !strings.Contains(started.Args[1], "(deny default)") || started.Args[2] != "/bin/sh" || started.Args[len(started.Args)-1] != "scripts/ready-browser.sh" {
 				t.Fatalf("developer check started as %s %q, want it under the developer's restrictions", started.Name, started.Args)
 			}
 		} else if started.Name != "/bin/sh" || started.Args[len(started.Args)-1] != "scripts/ready-browser.sh" {

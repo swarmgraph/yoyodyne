@@ -30,6 +30,7 @@ package orchestrator
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -162,11 +163,23 @@ func (a *activeRun) runEnvironmentCommand(ctx context.Context, environment confi
 		},
 	}
 	if place == config.EnvironmentInDeveloper {
+		notRun := func(why string) (runstate.EnvironmentCheck, checks.Result, error) {
+			record.Result = runstate.EnvironmentFailed
+			record.Output = runstate.InstallOutputTail([]string{couldNotConfirm, why, harnessIsTheOtherWay})
+			return record, checks.Result{Command: command, Process: execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: -1, Stderr: record.Output}}, nil
+		}
+		// The developer's provider decides how its restrictions are put on the
+		// command, and whether they can be at all.
+		_, provider, err := p.developerBackendFor(a.state)
+		if err == nil {
+			err = checks.DeveloperRestrictionsFor(provider)
+		}
+		if err != nil {
+			return notRun("The command was not run: " + err.Error() + ".")
+		}
 		restrictions, err := a.developerRestrictions()
 		if err != nil {
-			record.Result = runstate.EnvironmentFailed
-			record.Output = runstate.InstallOutputTail([]string{"the developer session's restrictions could not be stated for the command, so it was not run: " + err.Error()})
-			return record, checks.Result{Command: command, Process: execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: -1, Stderr: record.Output}}, nil
+			return notRun("the developer session's restrictions could not be stated for the command, so it was not run: " + err.Error())
 		}
 		request.Restrictions = &restrictions
 	}
@@ -210,8 +223,13 @@ func (a *activeRun) runEnvironmentCommand(ctx context.Context, environment confi
 	if runErr != nil {
 		output = append(output, runErr.Error())
 	}
-	if request.Restrictions != nil && checks.DeveloperSandboxRefused(strings.Join(output, "\n")) {
-		output = append(output, "the developer session's restrictions could not be applied, because the harness is itself running inside a sandbox; the command never ran")
+	if request.Restrictions != nil {
+		switch {
+		case checks.DeveloperSandboxRefused(strings.Join(output, "\n")):
+			output = append(output, "the developer session's restrictions could not be applied, because the harness is itself running inside a sandbox; the command never ran", couldNotConfirm, harnessIsTheOtherWay)
+		case errors.Is(runErr, checks.ErrDeveloperRestrictionsUnavailable):
+			output = append(output, couldNotConfirm, harnessIsTheOtherWay)
+		}
 	}
 	if request.Restrictions != nil && !record.Passed() {
 		record.Refusal = checks.DeveloperRestrictionsRefusal(strings.Join(output, "\n"))
@@ -222,6 +240,17 @@ func (a *activeRun) runEnvironmentCommand(ctx context.Context, environment confi
 	}
 	return record, result, nil
 }
+
+// couldNotConfirm is said of a where: developer command that was never run
+// because the developer session's restrictions could not be put on it. It is
+// recorded as failed, never as passed: running it without them would say
+// nothing about whether a developer can use it.
+const couldNotConfirm = "The harness could not confirm this works for the developer: it can only run the command under the developer session's restrictions, and here it could not, so the command was not run without them and is not counted as passing."
+
+// harnessIsTheOtherWay is said beside couldNotConfirm: an environment the
+// developer's restrictions cannot be put on is checked where the declared
+// checks run once the project declares it so.
+const harnessIsTheOtherWay = "The other way to have it checked is to declare the environment with where: harness in the project's configuration, so its check runs where the declared checks run; that declaration is the operator's to change."
 
 // processOutputText is the text of one line a check printed, where event is
 // one.
@@ -240,8 +269,9 @@ func processOutputText(event execution.Event) (string, bool) {
 
 // developerRestrictions are the developer session's restrictions for this run:
 // writes only to its worktree, its scratch folder and the repository's Git
-// directory, and the harness's services folder unreadable, as the developer's
-// own session is given them.
+// directory, the harness's services folder unreadable, and only the system
+// services the developer may look up, with any the worktree's own settings add,
+// as the developer's own session is given them.
 func (a *activeRun) developerRestrictions() (checks.DeveloperRestrictions, error) {
 	p := a.pipeline
 	restrictions := checks.DeveloperRestrictions{Worktree: a.worktree.Path}
@@ -258,6 +288,11 @@ func (a *activeRun) developerRestrictions() (checks.DeveloperRestrictions, error
 		}
 		restrictions.Unreadable = []string{services}
 	}
+	lookups, err := checks.ProjectMachServices(a.worktree.Path)
+	if err != nil {
+		return checks.DeveloperRestrictions{}, err
+	}
+	restrictions.MachServices = lookups
 	return restrictions, nil
 }
 
