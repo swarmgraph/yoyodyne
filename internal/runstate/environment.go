@@ -40,6 +40,11 @@ type EnvironmentCheck struct {
 	// Output is the last InstallOutputLines lines the check printed, at most
 	// MaxInstallOutputBytes.
 	Output string `json:"output,omitempty"`
+	// Refusal says in plain words why a check run under the developer
+	// session's restrictions could not run there and what a person has to
+	// change, where its output showed one of the refusals those restrictions
+	// make (checks.DeveloperRestrictionsRefusal); empty otherwise.
+	Refusal string `json:"refusal,omitempty"`
 	// Commit is the commit an environment's test ran on, the developer's
 	// submitted change as the harness committed it. It is empty on a check made
 	// before a developer turn, which judges the machine rather than a change.
@@ -153,6 +158,9 @@ func (c EnvironmentCheck) Missing() string {
 		} else {
 			said += "; it needs something installed for the whole machine, which a person has to install on this machine"
 		}
+	}
+	if refusal := strings.TrimSpace(c.Refusal); refusal != "" {
+		said += "; " + refusal
 	}
 	return said
 }
