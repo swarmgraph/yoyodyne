@@ -1044,6 +1044,9 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 		EpicCorrections: conversationEpicCorrections(parts),
 		EpicAnswers:     conversationEpicAnswers(parts),
 		EpicLinks:       conversationEpicLinks(parts),
+		// Where a finding the Lead Product Manager admits naming an open epic is
+		// recorded for its judgment.
+		EpicFindings: conversationEpicFindings(parts),
 		// Feedback on a delivered epic's members, which waits on the Lead Product
 		// Manager and is put in front of each of her turns.
 		EpicFeedback: epicFeedbackOf{parts},
@@ -2189,6 +2192,17 @@ func (u unreadableEpicLinks) EpicHolding(string) (string, func(string) bool, err
 }
 
 func conversationEpicCorrections(parts components) chat.EpicCorrections {
+	store, err := parts.epicProgress()
+	if err != nil {
+		return nil
+	}
+	return store
+}
+
+// conversationEpicFindings is the epics' progress, where a finding admitted naming
+// an open epic is recorded, or nil where it cannot be opened, which refuses such a
+// finding.
+func conversationEpicFindings(parts components) chat.EpicFindings {
 	store, err := parts.epicProgress()
 	if err != nil {
 		return nil

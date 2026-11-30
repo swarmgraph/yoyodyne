@@ -192,6 +192,10 @@ type Piece struct {
 	// the one judgment made once more, with that text, of a piece judged outside or
 	// cannot tell before that text was given and whose question had no handling.
 	Reread *Reread `json:"reread,omitempty"`
+	// Finding is the report a finding the Lead Product Manager admitted naming this
+	// epic was admitted from (finding.go). Its question, where its first judgment
+	// does not let it join, is the one the harness puts to the operator.
+	Finding string `json:"finding,omitempty"`
 }
 
 // Reread is a question about scope that a judgment made once more answers. Judged
@@ -388,9 +392,14 @@ type Outcome struct {
 	Answer  Answer    `json:"answer"`
 	Why     string    `json:"why"`
 	Session string    `json:"session,omitempty"`
+	// Blocking is each open item outside the epic a finding reaches by its links,
+	// which kept it from joining without a judgment being made.
+	Blocking []string `json:"blocking,omitempty"`
 }
 
-func (o Outcome) valid() bool { return o.Answer.Valid() && o.Why != "" && !o.At.IsZero() }
+func (o Outcome) valid() bool {
+	return o.Answer.Valid() && o.Why != "" && !o.At.IsZero() && !slices.ContainsFunc(o.Blocking, func(id string) bool { return !beads.ValidIssueID(id) })
+}
 
 // Asked is what is kept of a piece that may join, where anything is.
 func (e Entry) Asked(item string) (Piece, bool) {
@@ -848,7 +857,8 @@ func (e Entry) validate() error {
 	}
 	for _, p := range e.Pieces {
 		part("piece", p.WorkItemID, beads.ValidIssueID(p.WorkItemID) && p.WorkItemID != e.WorkItemID && p.From != "" && p.Judgment != "" && !p.At.IsZero() &&
-			(p.Outcome == nil || p.Outcome.valid()) && (p.Question == "" || p.Outcome != nil && p.Outcome.Answer.Asks()) &&
+			(p.Outcome == nil || p.Outcome.valid()) && (p.Question == "" || p.asksQuestion()) &&
+			(p.Finding == "" || report.ValidID(p.Finding) && p.From == FromFinding(p.Finding)) &&
 			p.Answered.valid() && (p.Answered == nil || p.Question != "") &&
 			!slices.ContainsFunc(p.Earlier, func(earlier EarlierJudgment) bool { return earlier.Judgment == "" || !earlier.Outcome.valid() }) &&
 			!slices.ContainsFunc(p.Seen, func(seen Seen) bool { return seen.Digest == "" || seen.At.IsZero() }) &&

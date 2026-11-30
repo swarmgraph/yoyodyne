@@ -153,7 +153,7 @@ func (s *Store) Judged(naming Naming, item string, outcome Outcome) error {
 			case epic.TakenOut(item):
 				joins = false
 				outcome.Answer, outcome.Why = AnswerTakenOut, "the operator took it out, so it cannot join"
-			case !slices.Contains(view.Items(epic), piece.From) && !entry.correctsFrom(item, piece.From):
+			case piece.Finding == "" && !slices.Contains(view.Items(epic), piece.From) && !entry.correctsFrom(item, piece.From):
 				joins = false
 				outcome.Answer, outcome.Why = AnswerOutside, piece.From+", which it was made from, is no longer in the epic"
 			case entry.Full() != "":
@@ -260,7 +260,7 @@ func (s *Store) CopyLate(naming Naming, item string, text epicscope.Text) (epics
 func (s *Store) Questioned(naming Naming, item, judgment, report string) (string, error) {
 	standing := report
 	err := s.changePiece(naming, item, func(piece *Piece) error {
-		if piece.Judgment != judgment || piece.Outcome == nil || !piece.Outcome.Answer.Asks() {
+		if piece.Judgment != judgment || !piece.asksQuestion() {
 			return fmt.Errorf("the latest judgment of work item %s is not %s of outside or cannot tell", item, judgment)
 		}
 		if piece.Question != "" {

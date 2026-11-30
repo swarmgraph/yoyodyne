@@ -100,6 +100,11 @@ type EpicStanding struct {
 	// reason. It starts nothing; the Lead Product
 	// Manager asks the operator whether to add it.
 	Feedback []EpicFeedback `json:"feedback,omitempty"`
+	// Joined is each item that joined without the operator, by any of the four
+	// acts, counted against the twelve that may (epicjoined.go). Findings is each
+	// finding admitted naming the epic that did not join, which he was asked about.
+	Joined   []EpicJoined          `json:"joined,omitempty"`
+	Findings []EpicFindingQuestion `json:"findings,omitempty"`
 }
 
 // EpicFeedback is one comment left after delivery and the item it became, which
@@ -207,6 +212,7 @@ func (s EpicStanding) render() string {
 	for _, feedback := range s.Feedback {
 		fmt.Fprintf(&rendered, "    Feedback %s\n", feedback.Line(s.epic))
 	}
+	s.renderJoined(&rendered)
 	switch {
 	case s.Cost != nil:
 		fmt.Fprintf(&rendered, "    %s\n", s.Cost.Says(s.epic))
@@ -386,6 +392,7 @@ func (s *epicStandings) of(epic epicscope.Epic) EpicStanding {
 	standing.Cost, standing.CostProblem, standing.epic = cost, costProblem, epic.WorkItemID
 	if entry, _ := s.view.Entry(epicprogress.Of(epic)); epic.Open() && s.view.Unreadable(epicprogress.Of(epic)) == "" {
 		standing.Feedback = feedbackAfterDelivery(epic, entry, s.items)
+		standing.Joined, standing.Findings = s.joinedOf(epic, entry)
 	}
 	return standing
 }
@@ -1270,7 +1277,9 @@ func (s *epicStandings) piecesAsked(epic epicscope.Epic, entry epicprogress.Entr
 	var waits []EpicWait
 	for _, piece := range entry.Pieces {
 		id := piece.WorkItemID
-		if s.done(id) || s.gone(id) || epic.TakenOut(id) {
+		// A finding that did not join is the operator's question, and nothing
+		// waits on it (epicjoined.go).
+		if s.done(id) || s.gone(id) || epic.TakenOut(id) || entry.AsksOperator(piece) {
 			continue
 		}
 		// A piece that joined starts no developer on a text no judgment found inside.

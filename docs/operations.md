@@ -2095,10 +2095,30 @@ is never judged again, so a piece put back to it goes on at once. A piece that j
 before this rule is judged once before its next developer session. An item you named or
 added is never compared.
 
-At most twelve pieces join one naming of an epic, and nothing raises that. A piece you
-took out still counts and cannot join again; an item you add yourself is not counted.
-No other item joins: not one created under the epic itself, moved below it, made a
-prerequisite of a member, or created by another role.
+At most twelve pieces join one naming of an epic, by any of these acts together, and
+nothing raises that. A piece you took out still counts and cannot join again; an item you
+add yourself is not counted. No other item joins: not one created under the epic itself,
+moved below it, made a prerequisite of a member, or created by another role, apart from
+the finding below.
+
+While epic mode is on, the Lead Product Manager may admit work from a report and name,
+with `epic_finding` on the creation, the one open epic the finding may belong to. The
+item is not put under the epic. A reviewer session that neither found it nor wrote it is
+given the epic's description as you named it, each member's text as copied, the items you
+took out with your words, the finding's text and the report it came from. Judged inside,
+and while fewer than twelve have joined, it joins and may start. Judged outside, or cannot
+tell, or with twelve already joined, or where it waits on open work outside the epic, it
+does not join and starts nothing; the harness asks you once, sent to you directly and
+shown under "Needs your decision", naming the finding, the report and why it did not
+join, with `yoyo epic add <epic> <finding>` built from the identifiers, listing any open
+work it waits on. Nothing waits on your answer and the epic carries on, and the finding
+is never judged again. An item that already existed never joins this way, and the field
+is refused while epic mode is off or where the epic it names is not open. A finding that
+joined is like any other piece that joined.
+
+`yoyo status` shows under each open epic every item that joined without you, by which
+act and from what, with the reviewer's reason and how many of the twelve are used, and
+each finding it asked you about.
 
 A watching scheduler makes the judgments beside its other work. The pause is read
 before each, so none is sent while `yoyo pause` stands. Each is written down before it is sent. After a restart its record

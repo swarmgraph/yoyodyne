@@ -61,9 +61,19 @@ smaller pieces, or replace it. Such a piece joins the epic without you only afte
 reviewer session that wrote none of it judges that it asks for nothing more than the
 epic's description or the member it came from. A piece judged to ask for more does
 not start: it becomes a question for the Lead Product Manager, who may in turn ask
-you whether to add it. At most twelve pieces join one epic this way. Anything else
-filed under a member, by you or another role, does not join until you add it with
-`yoyo epic add`. See [what joins a named epic](operations.md#what-joins-a-named-epic).
+you whether to add it. Anything else filed under a member, by you or another role,
+does not join until you add it with `yoyo epic add`.
+
+**Findings.** When the Lead Product Manager admits work from a report and names an
+open epic it may belong to, a reviewer session that neither found nor wrote it judges
+whether the epic already asks for it. If it does, it joins and may start. If not, it
+starts nothing and you are asked once, under "Needs your decision", with the
+`yoyo epic add` that would put it in; the epic carries on meanwhile.
+
+At most twelve pieces join one epic without you, counting split pieces, corrections and
+findings together, and `yoyo status` shows each one, where it came from, the reviewer's
+reason, and how many of the twelve are used. See
+[what joins a named epic](operations.md#what-joins-a-named-epic).
 
 To take an item out, give your reason:
 
