@@ -12,8 +12,10 @@ package orchestrator
 // back to its run with a reason, so the entries behind it go on; set the head
 // entry aside, writing nothing to its run's record, for one that cannot be
 // handed back; or, for the head entry whose approved commit the target already
-// holds, record it as landed outside the queue. None moves a target or pushes
-// anything itself, and
+// holds, record it as landed outside the queue. The last two are also taken,
+// with a commit the target contains named for a landing, for an entry that is
+// not the head but that a pass cannot get past (passOver). None moves a target
+// or pushes anything itself, and
 // each refuses where something the queue asked for could still land the
 // change.
 
@@ -114,6 +116,11 @@ type MergeQueueRelease struct {
 	// nothing to its run's record (setAsideStopped). It is refused beside
 	// Landed.
 	SetAside bool
+	// LandedAt is a full commit id the target contains, named as already
+	// carrying the entry's change, and records the entry as landed there. It
+	// implies Landed, is refused beside SetAside, and is refused where the
+	// target does not contain it.
+	LandedAt string
 	// Reason is why, and By who released it, in words a person reads on the
 	// queue entry and the work item.
 	Reason string
@@ -136,21 +143,29 @@ type MergeQueueRelease struct {
 // settled as its run's claim says, so an item already closed stays closed and
 // no repair is offered.
 //
-// Only the head is released, because that is the entry that holds every other
-// one back; an entry behind it is not stopped, only waiting. Whatever the queue
-// asked the forge for is withdrawn first, as a hand-back's is, and the release
-// is refused while that is not confirmed, so nothing released can still be
-// landed by a request the queue made. The next pass of the queue goes on to the
-// entry behind it.
+// Only the head is handed back, or recorded as landed at its approved commit,
+// because that is the entry that holds every other one back; an entry behind
+// it is not stopped, only waiting. Setting an entry aside, or recording it as
+// landed at a commit she names (LandedAt), is also taken for an entry whose
+// record shows a landing or a hand-back not yet finished, or that another
+// entry's landing names as landed with it, wherever it stands, because the
+// entry a pass cannot get past is not always the head (passOver). Whatever the queue asked the forge for is withdrawn first, as a
+// hand-back's is, and the release is refused while that is not confirmed, so
+// nothing released can still be landed by a request the queue made. The next
+// pass of the queue goes on to the entry behind it.
 func (p MergeQueuePromoter) ReleaseHead(ctx context.Context, key runstate.MergeQueueKey, release MergeQueueRelease) (MergeQueuePromotion, error) {
 	if strings.TrimSpace(release.By) == "" {
 		return MergeQueuePromotion{}, errors.New("releasing the head of a merge queue says who released it")
 	}
-	if release.Landed && release.SetAside {
+	landedAt := strings.TrimSpace(release.LandedAt)
+	if (release.Landed || landedAt != "") && release.SetAside {
 		return MergeQueuePromotion{}, errors.New("an entry is either recorded as landed or set aside, not both")
 	}
+	if landedAt != "" && !fullCommitID.MatchString(landedAt) {
+		return MergeQueuePromotion{}, fmt.Errorf("%q is not a full commit id; name the commit the entry landed in by its whole id, as git rev-parse prints it", landedAt)
+	}
 	why := fmt.Sprintf("released from the head of the queue by %s: %s", strings.TrimSpace(release.By), strings.TrimSpace(release.Reason))
-	q, unlock, err := p.stoppedEntry(ctx, key, release.EntryID, release.Reason)
+	q, unlock, err := p.lockedEntry(ctx, key, release.EntryID, release.Reason)
 	if err != nil {
 		return MergeQueuePromotion{}, err
 	}
@@ -158,30 +173,141 @@ func (p MergeQueuePromoter) ReleaseHead(ctx context.Context, key runstate.MergeQ
 	refuse := func(format string, args ...any) (MergeQueuePromotion, error) {
 		return q.result(), MergeQueueEntryRefusal{EntryID: release.EntryID, Reason: fmt.Sprintf(format, args...)}
 	}
-	head, found, err := p.head(ctx, key)
-	if err != nil {
-		return q.result(), err
-	}
-	if !found || head.EntryID != q.entry.EntryID {
-		if !found {
-			return refuse("the queue for %s has no unfinished entry at its head", key.TargetBranch)
-		}
-		return refuse("it is entry %d, and the head of the queue for %s is entry %d (%s, for %s); only the head holds the queue back, so only the head is released",
-			q.entry.Order, key.TargetBranch, head.Order, head.EntryID, MergeQueueEntryItem(head))
-	}
 	if want := strings.TrimSpace(release.WorkItemID); want != "" && want != q.entry.WorkItemID {
 		return refuse("it is the entry of %s, not of %s, the item the release named; nothing was recorded", MergeQueueEntryItem(q.entry), want)
+	}
+	// Setting an entry aside, or recording it as landed at a named commit, is
+	// taken for whichever entry the queue cannot move past, and that is not
+	// always the head its order names (passOver).
+	if release.SetAside || landedAt != "" {
+		return p.passOver(ctx, q, refuse, strings.TrimSpace(release.By), strings.TrimSpace(release.Reason), landedAt, why)
+	}
+	if q.landing.Completion != nil {
+		return refuse("its change has landed")
+	}
+	if refused, err := p.notHead(ctx, q); refused != "" || err != nil {
+		if err != nil {
+			return q.result(), err
+		}
+		return refuse("%s", refused)
 	}
 	if q.landing.Handback != nil {
 		return refuse("it already left the queue (%s): %s", q.landing.Handback.Continuation, q.landing.Handback.Reason)
 	}
-	switch {
-	case release.SetAside:
-		return p.setAsideStopped(ctx, q, refuse, strings.TrimSpace(release.By), strings.TrimSpace(release.Reason))
-	case !release.Landed:
+	if !release.Landed {
 		return p.handBackStopped(ctx, q, refuse, why)
 	}
-	return p.releaseLandedOutside(ctx, q, refuse, why)
+	return p.releaseLandedOutside(ctx, q, refuse, why, "")
+}
+
+// landedInCandidate reports another entry's recorded landing naming this one
+// as landed with it, where this entry's own record may not say so yet
+// (mergequeuelandedwith.go).
+func (p MergeQueuePromoter) landedInCandidate(q *queuePromotion) (bool, error) {
+	entries, err := p.Queue.Entries(q.key)
+	if err != nil {
+		return false, err
+	}
+	for _, entry := range entries {
+		if entry.EntryID == q.entry.EntryID {
+			continue
+		}
+		landing, found, err := p.Queue.Landing(q.key, entry.EntryID)
+		if err != nil {
+			return false, err
+		}
+		if !found || landing.Completion == nil {
+			continue
+		}
+		for _, with := range landing.Completion.With {
+			if with.EntryID == q.entry.EntryID {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
+}
+
+// notHead says why an entry is not the one at the head of its queue, and is
+// empty where it is.
+func (p MergeQueuePromoter) notHead(ctx context.Context, q *queuePromotion) (string, error) {
+	head, found, err := p.head(ctx, q.key)
+	switch {
+	case err != nil:
+		return "", err
+	case !found:
+		return fmt.Sprintf("the queue for %s has no unfinished entry at its head", q.key.TargetBranch), nil
+	case head.EntryID != q.entry.EntryID:
+		return fmt.Sprintf("it is entry %d, and the head of the queue for %s is entry %d (%s, for %s); only the head holds the queue back, so only the head is released",
+			q.entry.Order, q.key.TargetBranch, head.Order, head.EntryID, MergeQueueEntryItem(head)), nil
+	}
+	return "", nil
+}
+
+// passOver sets aside, or records as landed at a named commit the target
+// contains, an entry the queue cannot move past, whichever entry that is. The
+// head the queue's order names is not always the entry a pass stops on: an
+// entry that landed in another entry's candidate, or whose landing is
+// recorded and not yet finished, is not the head, yet the pass that cannot
+// finish recording it stops there every time, and the fix for that stop may be
+// the head, queued behind it. So such an entry is taken wherever it stands,
+// and so is one another entry's landing names as landed with it while its own
+// record still reads as waiting, because writing that is what can fail.
+//
+// Any other entry still waiting has to be the head, since one behind the head
+// holds nothing back. It leaves the queue as setAsideStopped or releaseLandedOutside
+// leave it, which also write its run and its item and keep their refusals
+// while something the queue asked the forge for could still land the change.
+// An entry whose record already says more than that — a
+// landing not yet recorded whole, a landing in another entry's candidate, or a
+// hand-back still being given — cannot take a hand-back, so only the
+// development manager's record is written on it (runstate.MergeQueuePassedOver):
+// the queue then builds, lands, records, and hands back nothing more for it,
+// and its run and its item are left as they stand for her. The one refusal for
+// a named commit is a target that does not contain it.
+func (p MergeQueuePromoter) passOver(ctx context.Context, q *queuePromotion, refuse func(string, ...any) (MergeQueuePromotion, error), by, reason, landedAt, why string) (MergeQueuePromotion, error) {
+	target := q.key.TargetBranch
+	switch landing := q.landing; {
+	case landing.PassedOver != nil:
+		return refuse("%s already passed it over: %s", landing.PassedOver.By, landing.PassedOver.Reason)
+	case landing.Completion != nil && landing.Completion.Whole():
+		return refuse("its landing at %s is already recorded in full, so it holds nothing back", landing.Completion.Landed)
+	case landing.Handback != nil && !handbackOwed(*landing.Handback):
+		return refuse("it already left the queue (%s): %s", landing.Handback.Continuation, landing.Handback.Reason)
+	}
+	if landedAt != "" {
+		held, err := p.Lander.TargetHolds(ctx, target, landedAt)
+		if err != nil {
+			return q.result(), fmt.Errorf("read whether %s contains the commit %s named as carrying merge queue entry %d: %w", target, landedAt, q.entry.Order, err)
+		}
+		if !held {
+			return refuse("%s does not contain the commit %s, so the entry cannot be recorded as landed there; nothing was recorded", target, landedAt)
+		}
+	}
+	inCandidate, err := p.landedInCandidate(q)
+	if err != nil {
+		return q.result(), err
+	}
+	if q.landing.Waiting() && !inCandidate {
+		if refused, err := p.notHead(ctx, q); refused != "" || err != nil {
+			if err != nil {
+				return q.result(), err
+			}
+			return refuse("%s", refused)
+		}
+		if landedAt != "" {
+			return p.releaseLandedOutside(ctx, q, refuse, why, landedAt)
+		}
+		return p.setAsideStopped(ctx, q, refuse, by, reason)
+	}
+	q.landing.PassedOver = &runstate.MergeQueuePassedOver{
+		At: q.now(), By: oneline.Fold(by, 1500), Reason: oneline.Fold(reason, 1500), Landed: landedAt,
+	}
+	if err := q.save(); err != nil {
+		q.landing.PassedOver = nil
+		return q.result(), err
+	}
+	return q.result(), nil
 }
 
 // setAsideStopped sets the head entry aside for the development manager. It
@@ -396,15 +522,20 @@ func (q *queuePromotion) catchUpTarget(ctx context.Context) string {
 // releaseLandedOutside ends the turn of an entry whose approved commit the
 // target already holds as landed outside the queue. The target is read first,
 // and a commit it does not hold is refused, so nothing is recorded as landed on
-// a guess.
-func (p MergeQueuePromoter) releaseLandedOutside(ctx context.Context, q *queuePromotion, refuse func(string, ...any) (MergeQueuePromotion, error), why string) (MergeQueuePromotion, error) {
+// a guess. Where the development manager named the commit carrying the change
+// (landedAt), that is the commit read and recorded, which passOver has already
+// found on the target: a change merged by squashing, or in a commit of its own,
+// is on the target without its approved commit.
+func (p MergeQueuePromoter) releaseLandedOutside(ctx context.Context, q *queuePromotion, refuse func(string, ...any) (MergeQueuePromotion, error), why, landedAt string) (MergeQueuePromotion, error) {
 	target := q.key.TargetBranch
-	held, err := p.Lander.TargetHolds(ctx, target, q.entry.Head())
-	if err != nil {
-		return q.result(), fmt.Errorf("read whether %s holds the commit %s it admitted: %w", target, q.entry.Head(), err)
-	}
-	if !held {
-		return refuse("%s does not hold its admitted commit %s, so it has not landed; hand it back instead", target, q.entry.Head())
+	if landedAt == "" {
+		held, err := p.Lander.TargetHolds(ctx, target, q.entry.Head())
+		if err != nil {
+			return q.result(), fmt.Errorf("read whether %s holds the commit %s it admitted: %w", target, q.entry.Head(), err)
+		}
+		if !held {
+			return refuse("%s does not hold its admitted commit %s, so it has not landed; hand it back instead, or name the commit on %s that carries it", target, q.entry.Head(), target)
+		}
 	}
 	if err := q.withdraw(ctx, why, ownership.MoverDevelopmentManager); err != nil {
 		return q.result(), err
@@ -420,9 +551,13 @@ func (p MergeQueuePromoter) releaseLandedOutside(ctx context.Context, q *queuePr
 	}
 	q.outcome.Refusal, q.outcome.Unresolved, q.outcome.Waiting = "", "", ""
 	q.outcome.UnresolvedBy = nil
-	carrying, err := p.Lander.TargetCommit(ctx, target)
-	if err != nil {
-		return q.result(), fmt.Errorf("read where %s stands to record merge queue entry %d as landed outside the queue: %w", target, q.entry.Order, err)
+	carrying, because := landedAt, fmt.Sprintf("the development manager named %s, which %s contains, as carrying it", landedAt, target)
+	if landedAt == "" {
+		tip, err := p.Lander.TargetCommit(ctx, target)
+		if err != nil {
+			return q.result(), fmt.Errorf("read where %s stands to record merge queue entry %d as landed outside the queue: %w", target, q.entry.Order, err)
+		}
+		carrying, because = tip, fmt.Sprintf("%s already carries its admitted commit %s, at %s", target, q.entry.Head(), tip)
 	}
 	// It leaves the queue the way an entry the queue itself finds already on
 	// the target leaves it (mergequeueoutside.go), so the run records the
@@ -430,8 +565,8 @@ func (p MergeQueuePromoter) releaseLandedOutside(ctx context.Context, q *queuePr
 	// reason differs, naming who released it and why.
 	q.landing.Handback = &runstate.MergeQueueHandback{
 		At: q.now(), Continuation: runstate.MergeQueueLandedOutside, Mover: ownership.MoverHarness,
-		Reason: oneline.Fold(fmt.Sprintf("%s; recorded as landed outside the queue because %s already carries its admitted commit %s, at %s",
-			why, target, q.entry.Head(), carrying), 1500),
+		Reason: oneline.Fold(fmt.Sprintf("%s; recorded as landed outside the queue because %s",
+			why, because), 1500),
 		TargetBase: carrying, ApprovedHead: q.entry.ApprovedHead, ResolvedHead: q.entry.ResolvedHead,
 	}
 	if err := q.save(); err != nil {
@@ -469,6 +604,20 @@ func (p MergeQueuePromoter) head(ctx context.Context, key runstate.MergeQueueKey
 // stoppedEntry takes the queue's worker lease and reads one unfinished entry,
 // for a request about it that says why it is made.
 func (p MergeQueuePromoter) stoppedEntry(ctx context.Context, key runstate.MergeQueueKey, entryID, reason string) (*queuePromotion, func(), error) {
+	q, release, err := p.lockedEntry(ctx, key, entryID, reason)
+	if err != nil {
+		return nil, nil, err
+	}
+	if q.landing.Completion != nil {
+		release()
+		return nil, nil, MergeQueueEntryRefusal{EntryID: entryID, Reason: "its change has landed"}
+	}
+	return q, release, nil
+}
+
+// lockedEntry takes the queue's worker lease and reads one entry, whatever
+// its record says, for a request about it that says why it is made.
+func (p MergeQueuePromoter) lockedEntry(ctx context.Context, key runstate.MergeQueueKey, entryID, reason string) (*queuePromotion, func(), error) {
 	if err := p.validate(); err != nil {
 		return nil, nil, err
 	}
@@ -487,10 +636,6 @@ func (p MergeQueuePromoter) stoppedEntry(ctx context.Context, key runstate.Merge
 	if err != nil {
 		release()
 		return nil, nil, err
-	}
-	if landing.Completion != nil {
-		release()
-		return nil, nil, MergeQueueEntryRefusal{EntryID: entryID, Reason: "its change has landed"}
 	}
 	q := &queuePromotion{p: p, worker: worker, key: key, entry: entry, landing: landing}
 	q.outcome.Entry = entry

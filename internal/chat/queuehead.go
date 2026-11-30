@@ -37,7 +37,8 @@ const (
 	queueReturn = "return"
 	// queueLanded records the entry as landed outside the queue, which the
 	// harness refuses unless the target branch already holds its approved
-	// commit.
+	// commit, or, where the action names a "commit", unless the target branch
+	// contains that commit.
 	queueLanded = "landed"
 	// queueSetAside sets the entry aside for an entry that cannot be handed
 	// back, whatever the cause: only the queue's record of the entry is
@@ -64,6 +65,9 @@ type QueueHeadRelease struct {
 	WorkItemID string
 	Landed     bool
 	SetAside   bool
+	// LandedAt is the commit a "landed" answer names as carrying the change,
+	// and empty where it names none.
+	LandedAt string
 	// Readmit puts a set-aside entry's change back in the queue, and names an
 	// entry that was set aside rather than the head.
 	Readmit bool
@@ -90,6 +94,9 @@ func (a TrackerAction) queueProblems() []error {
 	case decision != queueReturn && decision != queueLanded && decision != queueSetAside && decision != queueReadmit:
 		problems = append(problems, fmt.Errorf("queue decision %q is not a decision; the decisions are %s", decision, strings.Join(queueDecisions, ", ")))
 	}
+	if strings.TrimSpace(a.Commit) != "" && strings.TrimSpace(a.Decision) != queueLanded {
+		problems = append(problems, fmt.Errorf("queue \"commit\" is taken only by the %q decision, which it says the change landed in", queueLanded))
+	}
 	return problems
 }
 
@@ -107,6 +114,7 @@ func (s *Session) releaseQueueHead(ctx context.Context, outcome *TrackerOutcome)
 		WorkItemID: strings.TrimSpace(action.ID),
 		Landed:     strings.TrimSpace(action.Decision) == queueLanded,
 		SetAside:   strings.TrimSpace(action.Decision) == queueSetAside,
+		LandedAt:   strings.TrimSpace(action.Commit),
 		Readmit:    strings.TrimSpace(action.Decision) == queueReadmit,
 		Reason:     strings.TrimSpace(action.Reason),
 		By:         fmt.Sprintf("the %s in conversation %s, turn %d", RoleTitle(s.state.Role), s.state.ConversationID, s.state.Turns),

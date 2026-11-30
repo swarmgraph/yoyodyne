@@ -291,6 +291,9 @@ type MergeQueuePromotion struct {
 	// change given back to its run: a push the remote refused, or a person
 	// handing it back (HandBack). The driver goes on to the next entry.
 	HandedBack *runstate.MergeQueueHandback
+	// PassedOver is the development manager's record that the queue goes past
+	// the entry, where the entry's record says so (ReleaseHead).
+	PassedOver *runstate.MergeQueuePassedOver
 	// GitHubWait is set beside Waiting where a step could not reach GitHub, or
 	// the queue's wait for it has its next try still to come
 	// (mergequeuegithubwait.go). Nothing is handed back or refused for it.
@@ -434,7 +437,7 @@ func (p MergeQueuePromoter) next(ctx context.Context, key runstate.MergeQueueKey
 		if !found {
 			landing = runstate.NewMergeQueueLanding(entry)
 		}
-		if landing.Handback != nil || landing.LandedWith != nil || (landing.Completion != nil && landing.Completion.Whole()) {
+		if landing.Handback != nil || landing.LandedWith != nil || landing.PassedOver != nil || (landing.Completion != nil && landing.Completion.Whole()) {
 			continue
 		}
 		landings[entry.EntryID] = landing

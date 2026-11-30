@@ -3223,7 +3223,10 @@ a queue from her own conversation, handing it back, setting it aside without
 writing to its run's record where it cannot be handed back, or, where its
 approved commit is already on the target branch, recording it as landed outside
 the queue; a change she set aside goes back in the queue, at the same approved
-commit, with her `readmit` answer.
+commit, with her `readmit` answer. An entry whose landing the queue recorded but
+cannot finish can stop every pass without being the head; she sets it aside, or
+records it as landed at a commit the target branch contains, wherever it stands,
+and the next pass goes on.
 `yoyo status` and the dashboard
 show every queue and where each change in it stands.
 [The configuration guide](configuration.md#integrating-through-a-merge-queue)
