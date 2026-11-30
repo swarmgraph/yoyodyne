@@ -2,6 +2,7 @@ package checks
 
 import (
 	"bytes"
+	"errors"
 	"net"
 	"os"
 	"os/exec"
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 )
 
@@ -185,7 +187,13 @@ func TestTheDevelopersRestrictionsNameEveryFolder(t *testing.T) {
 			t.Fatalf("profile never names %s:\n%s", resolved, profile)
 		}
 	}
-	for _, want := range []string{"(deny network*)", `(allow network-outbound (remote ip "localhost:*"))`, "(deny file-write*)", "(deny file-read* (subpath"} {
+	if strings.Contains(profile, "(allow default)") || strings.Contains(profile, "(allow network*)") || strings.Contains(profile, "(allow file-write*)\n") {
+		t.Fatalf("profile allows everything of a kind, which a developer's sandbox never does:\n%s", profile)
+	}
+	if refuse, allow := strings.Index(profile, "\n(deny default)\n"), strings.Index(profile, "(allow "); refuse < 0 || allow < refuse {
+		t.Fatalf("profile does not start by refusing everything before it allows anything:\n%s", profile)
+	}
+	for _, want := range []string{"(version 1)", `(allow network-outbound (remote ip "localhost:*"))`, "(allow process-exec)", "(allow file-read*)", "(deny file-read* (subpath"} {
 		if !strings.Contains(profile, want) {
 			t.Fatalf("profile never says %s:\n%s", want, profile)
 		}
@@ -235,6 +243,12 @@ func TestSandboxExecReadsTheDevelopersRestrictions(t *testing.T) {
 // The sysctl tool can exit zero having printed nothing when the sandbox
 // refuses a read, so what is judged is whether the value it prints
 // unrestricted is printed under the restrictions, not how the tool exits.
+// Under a developer's own Bash the tool is refused for every setting, the
+// processor count included ("sysctl fmt -1 1024 1: Operation not permitted",
+// measured in a Claude Code developer's Bash on November 29, 2026), because it
+// first asks the system how the setting is written, which the sandbox does not
+// allow. So the processor count is read under the restrictions with getconf,
+// which asks for hw.ncpu by name, as a developer's own Bash can.
 func TestACommandUnderTheDevelopersRestrictionsCannotReadTheProcessorsFeatures(t *testing.T) {
 	t.Parallel()
 	if runtime.GOOS != "darwin" {
@@ -256,7 +270,7 @@ func TestACommandUnderTheDevelopersRestrictionsCannotReadTheProcessorsFeatures(t
 	if output, _ := runRestricted(t, restrictions, "/usr/sbin/sysctl -n hw.optional.neon 2>/dev/null"); strings.TrimSpace(output) == neon {
 		t.Errorf("hw.optional.neon was read under the developer's restrictions: %q", output)
 	}
-	if output, ok := runRestricted(t, restrictions, "/usr/sbin/sysctl -n hw.ncpu"); !ok || strings.TrimSpace(output) != ncpu {
+	if output, ok := runRestricted(t, restrictions, "/usr/bin/getconf _NPROCESSORS_CONF"); !ok || strings.TrimSpace(output) != ncpu {
 		t.Errorf("hw.ncpu under the developer's restrictions = %q, %v; want %q, which a developer's own Bash reads", output, ok, ncpu)
 	}
 }
@@ -276,5 +290,135 @@ func TestTheEmulatorsRefusalUnderTheDevelopersRestrictionsIsNamed(t *testing.T) 
 	}
 	if said := DeveloperRestrictionsRefusal("emulator: command not found"); said != "" {
 		t.Errorf("refusal for a missing emulator = %q, want none", said)
+	}
+}
+
+// The profile lets a command look up only the system services a developer's
+// Bash may, and those the worktree's own settings add: a name ending in "*"
+// as every name beginning with what comes before it, and a lone "*" as none.
+func TestTheDevelopersRestrictionsNameOnlyTheServicesADeveloperMayLookUp(t *testing.T) {
+	t.Parallel()
+
+	worktree := t.TempDir()
+	profile, err := DeveloperRestrictions{Worktree: worktree, MachServices: []string{"com.apple.CoreSimulator.*", "com.example.one", "*", " "}}.Profile()
+	if err != nil {
+		t.Fatalf("Profile() error = %v", err)
+	}
+	for _, want := range []string{
+		"(deny default)",
+		`(global-name "com.apple.logd")`,
+		`(global-name "com.apple.SecurityServer")`,
+		`(global-name-prefix "com.apple.CoreSimulator.")`,
+		`(global-name "com.example.one")`,
+	} {
+		if !strings.Contains(profile, want) {
+			t.Errorf("profile never says %s:\n%s", want, profile)
+		}
+	}
+	for _, refused := range []string{`(global-name-prefix "")`, `(global-name "*")`, `(global-name "")`, `"com.apple.CoreSimulator.CoreSimulatorService"`} {
+		if strings.Contains(profile, refused) {
+			t.Errorf("profile says %s, which a developer is not given:\n%s", refused, profile)
+		}
+	}
+	plain, err := DeveloperRestrictions{Worktree: worktree}.Profile()
+	if err != nil {
+		t.Fatalf("Profile() error = %v", err)
+	}
+	if strings.Contains(plain, "CoreSimulator") {
+		t.Fatalf("a profile with nothing added names the simulator service:\n%s", plain)
+	}
+}
+
+// The services a worktree's own .claude/settings.json adds with
+// sandbox.network.allowMachLookup are read from it, a worktree with no such
+// file adds none, and one that cannot be read is an error rather than none.
+func TestTheServicesAWorktreesOwnSettingsAddAreRead(t *testing.T) {
+	t.Parallel()
+
+	empty := t.TempDir()
+	if services, err := ProjectMachServices(empty); err != nil || len(services) != 0 {
+		t.Fatalf("ProjectMachServices(no settings) = %q, %v; want none", services, err)
+	}
+	worktree := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(worktree, ".claude"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	settings := filepath.Join(worktree, ".claude", "settings.json")
+	if err := os.WriteFile(settings, []byte(`{"sandbox":{"network":{"allowLocalBinding":true,"allowMachLookup":["com.apple.CoreSimulator.*"]}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	services, err := ProjectMachServices(worktree)
+	if err != nil || len(services) != 1 || services[0] != "com.apple.CoreSimulator.*" {
+		t.Fatalf("ProjectMachServices() = %q, %v; want the simulator's services", services, err)
+	}
+	if err := os.WriteFile(settings, []byte(`{"sandbox":`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ProjectMachServices(worktree); err == nil {
+		t.Fatal("ProjectMachServices(unreadable settings) = nil error, want it refused")
+	}
+}
+
+// A helper that needs something a developer's Bash is refused fails under the
+// developer's restrictions where it works without them, as xcrun simctl does
+// in a developer's own Bash; and a helper that needs nothing the developer is
+// refused runs. Every refused helper here passed under the copy that started
+// by allowing everything, and each was measured refused in a developer's own
+// Bash on November 29, 2026. Each is asked only where it works unrestricted,
+// since otherwise its failure under the restrictions would prove nothing.
+func TestAHelperThatNeedsAServiceTheDeveloperIsRefusedFailsUnderTheDevelopersRestrictions(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS != "darwin" {
+		t.Skip("the developer session's restrictions are reproduced only on macOS")
+	}
+
+	worktree := t.TempDir()
+	restrictions := DeveloperRestrictions{Worktree: worktree}
+	if output, ok := runRestricted(t, restrictions, "uname -s > helper-ran && cat helper-ran"); !ok || !strings.Contains(output, "Darwin") {
+		t.Fatalf("a helper needing nothing the developer is refused did not run: %v, %q", ok, output)
+	}
+
+	// Each of these the copy that started by allowing everything let through,
+	// and a developer's own Bash refuses: a system setting the CLI's profile
+	// does not list, a device file it does not grant for writing, and the
+	// pasteboard and simulator services.
+	helpers := []string{"/usr/sbin/sysctl -n kern.boottime", "echo x > /dev/zero", "/usr/bin/pbpaste > /dev/null"}
+	if err := exec.Command("/usr/bin/xcrun", "--find", "simctl").Run(); err == nil {
+		helpers = append(helpers, "/usr/bin/xcrun simctl list runtimes")
+	}
+	asked := 0
+	for _, helper := range helpers {
+		if output, err := exec.Command("/bin/sh", "-c", helper).CombinedOutput(); err != nil {
+			t.Logf("%q does not work unrestricted here, so whether it is refused restricted is not asked: %s", helper, output)
+			continue
+		}
+		asked++
+		if output, ok := runRestricted(t, restrictions, helper); ok {
+			t.Errorf("%q ran under the developer's restrictions, which refuse the service it looks up: %s", helper, output)
+		}
+	}
+	if asked == 0 {
+		t.Skip("no helper the developer's sandbox refuses works on this machine unrestricted")
+	}
+}
+
+// A command can be put under a Claude Code developer's restrictions, through
+// the harness's copy, and under no other provider's: a Codex developer's, or
+// one whose provider is not known, is refused with the reason, so its check is
+// never run and never passes.
+func TestOnlyAClaudeCodeDevelopersRestrictionsCanBeApplied(t *testing.T) {
+	t.Parallel()
+
+	if err := DeveloperRestrictionsFor(domain.BackendClaudeCode); err != nil {
+		t.Fatalf("DeveloperRestrictionsFor(claude-code) = %v, want the copy used", err)
+	}
+	for _, provider := range []domain.Backend{domain.BackendCodex, "my-openai-harness", ""} {
+		err := DeveloperRestrictionsFor(provider)
+		if err == nil || !errors.Is(err, ErrDeveloperRestrictionsUnavailable) {
+			t.Fatalf("DeveloperRestrictionsFor(%q) = %v, want it refused as restrictions that cannot be applied", provider, err)
+		}
+		if provider != "" && !strings.Contains(err.Error(), string(provider)) {
+			t.Fatalf("DeveloperRestrictionsFor(%q) = %v, want it to name the provider", provider, err)
+		}
 	}
 }
