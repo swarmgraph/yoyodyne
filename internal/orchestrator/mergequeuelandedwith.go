@@ -72,8 +72,12 @@ func (q *queuePromotion) otherEntries(completion runstate.MergeQueueCompletion) 
 }
 
 // endOtherTurns marks each other entry's landing record as landed with this
-// candidate, where it is not marked already, so the queue never builds or
-// lands any of them again.
+// candidate, where its turn has not ended already, so the queue never builds or
+// lands any of them again. An entry whose turn some other way ended first, such
+// as one found landed outside the queue because its own pull request shows as
+// merged once the candidate carrying it lands, keeps that record: a record
+// refuses both, and its run and work item are told of this landing whichever
+// it carries.
 func (q *queuePromotion) endOtherTurns(completion runstate.MergeQueueCompletion, others map[string]runstate.MergeQueueEntry) error {
 	for _, other := range completion.With {
 		landing, found, err := q.p.Queue.Landing(q.key, other.EntryID)
@@ -83,7 +87,7 @@ func (q *queuePromotion) endOtherTurns(completion runstate.MergeQueueCompletion,
 		if !found {
 			landing = runstate.NewMergeQueueLanding(others[other.EntryID])
 		}
-		if landing.LandedWith != nil {
+		if !landing.Waiting() {
 			continue
 		}
 		landing.LandedWith = &runstate.MergeQueueLandedWith{
@@ -92,6 +96,36 @@ func (q *queuePromotion) endOtherTurns(completion runstate.MergeQueueCompletion,
 		}
 		if err := q.p.Queue.RecordLanding(q.worker, q.key, landing); err != nil {
 			return fmt.Errorf("record entry %d as landed with entry %d: %w", other.EntryOrder, q.entry.Order, err)
+		}
+	}
+	return nil
+}
+
+// endLandedTurns ends the turn of every entry a landed candidate carried whose
+// own record does not say so yet. The landing is written on the candidate's
+// first entry before it is written on each other entry's record
+// (recordCompletion), so a process that stops between the two leaves those
+// entries looking as if they still waited. It runs before a pass looks at any
+// entry on its own account, so none of them is built, checked, handed back, or
+// taken as landed outside the queue when it landed inside it. Each run and work
+// item is still told by the first entry's completion, which the promoter
+// finishes as it finishes any other.
+func (p MergeQueuePromoter) endLandedTurns(worker *runstate.Lease, key runstate.MergeQueueKey, entries []runstate.MergeQueueEntry) error {
+	for _, entry := range entries {
+		landing, found, err := p.Queue.Landing(key, entry.EntryID)
+		if err != nil {
+			return err
+		}
+		if !found || landing.Completion == nil || len(landing.Completion.With) == 0 || landing.Completion.Whole() {
+			continue
+		}
+		q := &queuePromotion{p: p, worker: worker, key: key, entry: entry, landing: landing}
+		others, err := q.otherEntries(*landing.Completion)
+		if err != nil {
+			return err
+		}
+		if err := q.endOtherTurns(*landing.Completion, others); err != nil {
+			return err
 		}
 	}
 	return nil
