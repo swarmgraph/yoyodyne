@@ -243,6 +243,12 @@ func TestSandboxExecReadsTheDevelopersRestrictions(t *testing.T) {
 // The sysctl tool can exit zero having printed nothing when the sandbox
 // refuses a read, so what is judged is whether the value it prints
 // unrestricted is printed under the restrictions, not how the tool exits.
+// Under a developer's own Bash the tool is refused for every setting, the
+// processor count included ("sysctl fmt -1 1024 1: Operation not permitted",
+// measured in a Claude Code developer's Bash on November 29, 2026), because it
+// first asks the system how the setting is written, which the sandbox does not
+// allow. So the processor count is read under the restrictions with getconf,
+// which asks for hw.ncpu by name, as a developer's own Bash can.
 func TestACommandUnderTheDevelopersRestrictionsCannotReadTheProcessorsFeatures(t *testing.T) {
 	t.Parallel()
 	if runtime.GOOS != "darwin" {
@@ -264,7 +270,7 @@ func TestACommandUnderTheDevelopersRestrictionsCannotReadTheProcessorsFeatures(t
 	if output, _ := runRestricted(t, restrictions, "/usr/sbin/sysctl -n hw.optional.neon 2>/dev/null"); strings.TrimSpace(output) == neon {
 		t.Errorf("hw.optional.neon was read under the developer's restrictions: %q", output)
 	}
-	if output, ok := runRestricted(t, restrictions, "/usr/sbin/sysctl -n hw.ncpu"); !ok || strings.TrimSpace(output) != ncpu {
+	if output, ok := runRestricted(t, restrictions, "/usr/bin/getconf _NPROCESSORS_CONF"); !ok || strings.TrimSpace(output) != ncpu {
 		t.Errorf("hw.ncpu under the developer's restrictions = %q, %v; want %q, which a developer's own Bash reads", output, ok, ncpu)
 	}
 }
