@@ -14,6 +14,10 @@ revisions:
       by: architect
       at: 2026-11-29T23:28:02.221688Z
       reason: 'Rules how a where: developer check is given the developer''s restrictions, after an iOS simulator check passed under a copy that started by allowing everything while a real Claude Code developer could not reach the simulator service (reports b5d21940, 5167ca10). Use the provider''s own sandbox where it can run one command; else a copy that starts by refusing everything; else could not confirm, never a pass. Answers yoyodyne-ifd.429.339, whose run is going.'
+    - action: amended
+      by: architect
+      at: 2026-11-30T12:36:46.555324Z
+      reason: 'Restores the two sentences in section 3 that the test helper item (yoyodyne-ifd.429.314) quotes, which document-4431.1 dropped. Carries the ruling of November 29 on how a developer check is given the developer''s restrictions: the provider''s own sandbox, else a copy that starts by refusing everything with each allowance sourced, else could not confirm, never passed. Records the Android emulator measurement from amendment-7e4d55585ce4f661740d99cb8fddaaf0 and the iOS simulator case.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -25,6 +29,11 @@ approvals:
       by: harness
       at: 2026-11-29T23:28:02.221688Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4431, for document-4431.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 2
+      by: harness
+      at: 2026-11-30T12:36:46.555324Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4435, for document-4435.1 under the automatic approval policy
 ---
 # Checking a run's environment before implementation starts
 
@@ -48,9 +57,9 @@ The reviewer approved the evidence only, so the item was rightly left open, but 
 The operator then raised two more cases of the same gap:
 
 - **Prerequisites that install outside the repository.** Phone simulators for iOS and Android, an Android system image, and a test browser downloaded into the user's caches install for the whole machine. An install step may only produce ignored folders inside the checkout, so none can provide them.
-- **Tools that are installed but refused at run time.** A developer run measured on September 19, 2026 showed headless Chrome stopping when it tried to create the socket file it makes on start, because the developer's sandbox refuses every socket file. Whether a simulator, which talks to the system's simulator service, can run inside that sandbox at all has not been measured.
+- **Tools that are installed but refused at run time.** A developer run measured on September 19, 2026 showed headless Chrome stopping when it tried to create the socket file it makes on start, because the developer's sandbox refuses every socket file. On November 29, 2026, two more were measured under real developer sessions on this machine. The Android emulator stops at start, with exit status 132, because the sandbox refuses reading the processor's feature flags; `adb` still runs. An iOS simulator check passed under the harness's copy of the developer's restrictions, while a real developer session could not use the system's simulator service (yoyodyne-ifd.429.339).
 
-The gap is before implementation, not at review.
+The gap is before implementation, not at review. The iOS case showed a second gap: a check that claims the developer's restrictions has to actually have them.
 
 ## Decision
 
@@ -77,7 +86,7 @@ environments:
 - `machine`, false by default, says the environment needs something installed for the whole machine rather than in the checkout. Section 2 says what follows.
 - `how_to_install` is the plain instruction a person follows to install a `machine` prerequisite. The harness shows it as written and never runs it.
 - `where` is `developer` by default, or `harness`. Section 3 says what each means.
-- `check` is a short command that exits zero when the environment is usable. It must run the tool, not only find it: a browser check opens a page, and a simulator check boots a device and runs one command on it. It changes no state outside the folders section 6 gives it.
+- `check` is a short command that exits zero when the environment is usable. It must run the tool, not only find it: a browser check opens a page, and a simulator check boots a device and runs one command on it. Reaching a helper command alone, such as `adb` for the Android emulator, is not running the tool. It changes no state outside the folders section 6 gives it.
 - `test` is the integration test that judges the criteria this environment serves.
 - `time_limit` bounds one run of `check` or `test`. It defaults to 15 minutes.
 
@@ -100,34 +109,24 @@ The development manager raises it under the reason [who owns what](ownership-and
 
 ### 3. Where the check and the test run
 
-- **`where: developer`.** The check and the test run under exactly the restrictions the developer session's own commands run under, with no network and no place to write beyond what that session has. This is what makes a passing check true for the developer: the developer can run the same test itself before submitting.
+- **`where: developer`.** The check and the test run under the same restrictions the developer session's own commands run under, with no network and no place to write beyond what that session has. This is what makes a passing check true for the developer: the developer can run the same test itself before submitting.
 - **`where: harness`.** The check and the test run where the project's declared checks run, outside the developer's sandbox, through the same runner and under its limits on how many run at once. The developer cannot run them. The developer is told the environment exists and which criteria it serves, and is given each result after submitting.
 
-`where: harness` is for a tool the developer's sandbox refuses, such as a browser that needs a socket file, or a simulator that needs the system's simulator service.
+`where: harness` is for a tool the developer's sandbox refuses: a browser that needs a socket file, the Android emulator, which needs the processor's feature flags, or a simulator that needs the system's simulator service.
 
 Neither choice widens the developer's sandbox. A `harness` environment gets no more network or write access than the declared checks already run with. Build piece 1 establishes what those restrictions are.
 
 I chose this over reporting each such criterion as one the developer cannot verify. Reporting alone would leave the item open until a person checked it by hand, which spends the owner's attention on routine verification.
 
-**How a `developer` check is given the developer's restrictions.** Added November 29, 2026, for the item about a check that passed where a real developer session failed (yoyodyne-ifd.429.339). An iOS simulator check passed under the harness's copy of the developer's restrictions, while a Claude Code developer on the same Mac could not reach the simulator service. The copy started by allowing everything and refused only what it named. Claude Code's sandbox starts by refusing everything and allows only what it names. Anything the real sandbox refuses that the copy never named passed.
+**How a `developer` check is given the developer's restrictions.** The harness uses the first of these that is available:
 
-A `developer` check or test is run in the first of these ways that exists for the provider the developer runs on:
+1. Where the developer's provider can run one command under its own sandbox, with the settings the harness gives the developer session, the check and the test run that way. That is the same restrictions by construction, and it follows the provider's own changes.
+2. Where it cannot, the harness's own copy of the restrictions may pass a check only if the copy starts by refusing everything. Each thing it allows is one the provider's sandbox is recorded as allowing, and the record kept beside the copy says where each was learned: the provider's documentation, or a measurement under a real developer session with its date.
+3. With neither, the result is "could not confirm". It counts as not passed and is shown in those words. Today this is the case for a Codex developer unless Codex's own sandbox command serves. The notice says that declaring the environment `where: harness` is the other way to have it checked.
 
-1. **The provider's own sandbox.** Where the provider offers a way to run one command under its own sandbox with the settings the harness gives a developer, the harness runs the check that way, with those same settings. This is right by construction, and it follows the provider's own changes without the harness noticing them.
-2. **The harness's own copy, starting from refusing everything.** Where the provider offers no such way, the harness may use its own copy only if the copy starts by refusing everything, as the provider's sandbox does, and allows only what the provider's sandbox is recorded as allowing. Each allowance is recorded beside the copy with where it was learned: the provider's published sandbox rules, or a measurement on this machine with its date. A copy that starts by allowing everything is never used to pass a check.
-3. **Neither.** The result is recorded as could not confirm, with the plain reason: the harness cannot run this command under the restrictions a developer on this provider has. It counts as not passed for the outcome in section 5, and it never shows as passed. The item's note says that declaring the environment `where: harness` is the other way to have it checked, which is the operator's declaration to change.
+A copy that starts by allowing everything and refuses only what it names is never used to pass a check. Anything the real sandbox refuses that such a copy does not name still passes, which is how the iOS simulator check passed where the developer could not work.
 
-Today a Codex developer's sandbox is not copied at all, so a Codex developer's `developer` check is could not confirm until the first or second way exists for it.
-
-The fix item's run records in its summary, with evidence, which way each provider uses, and which restriction explains the simulator difference.
-
-Rejected:
-
-- **Keeping the copy that allows everything and adding refusals as failures are found.** Each refusal would be added only after a run had paid for it, so the copy is always one failure behind.
-- **Widening the developer's sandbox for the simulator service.** That weakens a real safety boundary for every run to serve some items.
-- **Treating could not confirm as passed with a warning.** A warning on a pass is the false confirmation this section exists to stop.
-
-Enforced in code: a `developer` check passes only through the first or second way, and a test shows a command the developer's sandbox refuses, but the old copy allowed, failing the check.
+I chose this over keeping a copy that allows everything and adding refusals as failures turn up, because that copy is always one failure behind the provider. Widening the developer's sandbox to match the copy was not open: that sandbox is a real safety boundary.
 
 ### 4. An item names the environments its criteria need
 
@@ -151,19 +150,19 @@ A `developer` check is never given the network access an install step has. That 
 Each environment's result is recorded on the run apart from the others:
 
 - its name;
-- passed, failed or did not finish in time;
-- where it ran;
+- passed, failed, could not confirm, or did not finish in time;
+- where it ran, and for a `developer` check which of the three ways in section 3 gave it the developer's restrictions;
 - the criteria it serves;
 - the last 200 lines of its output, at most 16 KiB, with secrets removed.
 
-The outcome follows from those results:
+The outcome follows from those results, where could not confirm counts as not passed:
 
 - **Every named environment passes.** The run goes on as today.
 - **None passes.** The run ends before any developer turn, with no repair attempt and no developer attempt spent. The item is held for the development manager, naming each missing environment, the criteria it blocks, the check's output, and for a `machine` environment the instruction from section 2. She decides what follows:
   - Where the project's declaration is wrong, that is the operator's to write, and she raises it in a report.
   - Where a person has to install something, she raises it as section 2 says.
   - Otherwise she parks the item or has it split.
-- **Some pass.** The run goes on. Each environment that failed is recorded as still to be checked, with its criteria, and is shown so on the run, on yoyo status, in the reviewer's evidence and in the item's notes. One environment passing never hides another.
+- **Some pass.** The run goes on. Each environment that did not pass is recorded as still to be checked, with its criteria, and is shown so on the run, on yoyo status, in the reviewer's evidence and in the item's notes. One environment passing never hides another.
 
 A resumed or continued run runs the checks again before its next developer turn, because a machine can change between turns. An environment that now passes stops being recorded as still to be checked.
 
@@ -198,6 +197,7 @@ This design gives no developer session, reviewer session or check any network ac
 
 - The only network access stays the install step's, outside every agent session, exactly as its design gives it.
 - A `harness` environment runs with what the declared checks already run with, and no more.
+- A `developer` check runs with no more than the developer session has, and a result that cannot be shown to have run under those restrictions is could not confirm, never passed.
 - Nothing installs software for the whole machine.
 
 The rule that [a developer verifies before submitting](../decisions/invariants/developer-verifies-before-submitting.md) is unchanged. The developer runs every check it can run, including each `developer` environment's test. A `harness` environment's test is a check the developer cannot run, and like the merge candidate's checks it is the harness's to run after submitting.
@@ -206,9 +206,10 @@ The rule that [a developer verifies before submitting](../decisions/invariants/d
 
 - **Checking at review.** That is where the gap was found, after a whole run's cost. Approving evidence only already keeps such an item open.
 - **Running a `developer` check with the install step's network access.** It would say the environment exists on the machine, not that the run can use it, which is the question the operator's run got wrong.
-- **A check that only finds the tool.** Headless Chrome was installed and still could not start, so only running it answers the question.
+- **A check that only finds the tool.** Headless Chrome was installed and still could not start, and `adb` runs where the Android emulator cannot, so only running the tool answers the question.
+- **A copy of the developer's restrictions that starts by allowing everything, with refusals added as failures turn up.** It is always one failure behind the provider's sandbox, and it passed an iOS simulator check the developer could not use.
 - **The harness installing machine prerequisites, through a declared command run outside the sandbox.** An unattended factory would change software for the whole machine, outside every boundary it keeps for its own writes.
-- **Widening the developer's sandbox for socket files or the simulator service.** It would weaken a safety boundary for every run to serve some items.
+- **Widening the developer's sandbox for socket files, the processor's feature flags or the simulator service.** It would weaken a safety boundary for every run to serve some items.
 - **Reporting a criterion the sandbox refuses as one the developer cannot verify, and stopping there.** The item would wait on a person for routine verification.
 - **Holding the run when any environment is missing.** Work that one environment can judge would wait on another nobody can supply yet, and the slot would sit idle.
 - **Closing the item on landing and admitting a follow up for each pending environment.** The criteria belong to the item, and closing it says they were met.
@@ -217,7 +218,8 @@ The rule that [a developer verifies before submitting](../decisions/invariants/d
 
 ## What is enforced in code
 
-- A `developer` check or test runs under the developer session's own restrictions, never with an install step's network access.
+- A `developer` check or test runs under the provider's own sandbox where the provider can run one command under it, otherwise under a copy that starts by refusing everything with each allowance recorded with where it was learned, and otherwise is recorded as could not confirm. It never runs with an install step's network access, and it is never passed under a copy that starts by allowing everything.
+- Could not confirm counts as not passed wherever a result is used.
 - A `harness` check or test runs through the declared checks' runner, with no more access than those checks have.
 - No command in `how_to_install` is ever run by the harness.
 - A run whose named environments all fail ends before any developer turn, spending no attempt.
@@ -236,13 +238,15 @@ The rule that [a developer verifies before submitting](../decisions/invariants/d
 - With two environments named and one available, the run goes on, and the other's criteria are shown as still to be checked after the first passes and after landing; the item stays open.
 - A fresh run decided for an item that landed with pending environments runs only their tests at main's head, and closes the item with no developer turn when they pass.
 - A test shows that a `developer` check cannot reach the network where the developer session cannot.
+- A test shows that, under the harness's own copy, a `developer` check whose tool needs something the copy does not explicitly allow fails, and that with no way to give the developer's restrictions the result is could not confirm and the run treats it as not passed.
+- Each recorded `developer` result says which of the three ways gave it the developer's restrictions.
 
 ## Build pieces, in order
 
 Each is sized to [the size of a work item](../decisions/work-item-size.md). The Lead Product Manager owns admission and order; this design creates no items.
 
-1. **The setting and the line.** The `environments` setting with all its fields, its validation, its refusal for a role's write, and yoyo doctor showing it; reading the `Environments:` line and refusing admission for an undeclared name. This piece first reads the code that runs the declared checks and records, in the piece's notes, what restrictions it runs commands under, and whether it can run a command under the developer session's restrictions. If it cannot, building that is its first part.
+1. **The setting and the line.** The `environments` setting with all its fields, its validation, its refusal for a role's write, and yoyo doctor showing it; reading the `Environments:` line and refusing admission for an undeclared name. This piece first reads the code that runs the declared checks and records, in the piece's notes, what restrictions it runs commands under, and whether it can run a command under the developer session's restrictions in one of the three ways section 3 gives. If it cannot, building that is its first part.
 2. **The check before the first turn.** Running each check in the place its `where` gives, recording each result apart, ending the run with nothing spent when none passes, holding the item for the development manager with the `how_to_install` text where it applies, and the plain wording on status and the dashboard. Needs piece 1.
 3. **The tests at the submitted head.** Running each passing environment's test before review, the scratch folder for each run of a check or test, sending a failure back as a failed check, and giving the reviewer each result with its commit and where it ran. Needs piece 2.
 4. **Landing with environments still to be checked.** Leaving the item open with its note, putting it on the development manager's list, and the fresh run that runs only the pending tests at main's head and closes the item when they pass. Needs piece 3.
-5. **The guide.** The setting, the line, the two places a check can run, and machine prerequisites described in the runs guide, with one example for a browser test and one for a simulator. Needs piece 4.
+5. **The guide.** The setting, the line, the two places a check can run, how a `developer` check is given the developer's restrictions, and machine prerequisites described in the runs guide, with one example for a browser test and one for a simulator. Needs piece 4.
