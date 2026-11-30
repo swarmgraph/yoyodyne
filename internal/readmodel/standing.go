@@ -1633,6 +1633,9 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	sayReturnedWaits(standing.MergeQueues, sources.Runs)
 	standing.LandingHolds, standing.LandingHoldsProblem = ReadLandingHolds(sources.LandingHolds, sources.now())
 	standing.Epics = readEpics(ctx, sources, standing, slices.Concat(needs, Gated(queue)), needsProblem, listed, listedErr)
+	// A finding admitted naming an epic that did not join is a question the harness
+	// put to the operator, so it is among what needs his decision.
+	needs = append(needs, standing.Epics.findingAttention()...)
 	if runningProblem == "" {
 		standing.settleEmptySlotsForEpics(slots.free)
 	}
