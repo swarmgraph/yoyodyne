@@ -105,6 +105,30 @@ type EpicStanding struct {
 	// finding admitted naming the epic that did not join, which he was asked about.
 	Joined   []EpicJoined          `json:"joined,omitempty"`
 	Findings []EpicFindingQuestion `json:"findings,omitempty"`
+	// Landed is each closed member counted done because a commit recorded for
+	// one of its runs is on its target branch, naming that commit, so a member
+	// whose change no run of it landed itself is seen to be done and why.
+	Landed []EpicLandedCommit `json:"landed_by_commit,omitempty"`
+}
+
+// EpicLandedCommit is the commit on its target branch that counted a closed
+// member done, and the run it was recorded for.
+type EpicLandedCommit struct {
+	WorkItemID string `json:"work_item_id"`
+	RunID      string `json:"run_id"`
+	Commit     string `json:"commit"`
+	Branch     string `json:"branch"`
+	// name is the member as status names it.
+	name string
+}
+
+// Line is the status line for it.
+func (l EpicLandedCommit) Line() string {
+	name := l.name
+	if name == "" {
+		name = l.WorkItemID
+	}
+	return fmt.Sprintf("%s is done: commit %s, recorded for its run %s, is on %s", name, l.Commit, l.RunID, l.Branch)
 }
 
 // EpicFeedback is one comment left after delivery and the item it became, which
@@ -212,6 +236,9 @@ func (s EpicStanding) render() string {
 	for _, feedback := range s.Feedback {
 		fmt.Fprintf(&rendered, "    Feedback %s\n", feedback.Line(s.epic))
 	}
+	for _, landed := range s.Landed {
+		fmt.Fprintf(&rendered, "    %s\n", landed.Line())
+	}
 	s.renderJoined(&rendered)
 	switch {
 	case s.Cost != nil:
@@ -257,8 +284,14 @@ type epicStandings struct {
 	ctx context.Context
 	// contents is asked whether a commit recorded for a member is on its target
 	// branch, and carried is each answer, by branch and commit.
-	contents   TargetContents
-	carried    map[[2]string]bool
+	contents TargetContents
+	carried  map[[2]string]bool
+	// onBranch is each closed item counted done by a commit recorded for one of
+	// its runs being on its target branch, with that commit.
+	onBranch map[string]EpicLandedCommit
+	// onBranchAt is the same for an ended epic's members, as they stood when
+	// the operator ended it; ended fills it afresh for each epic.
+	onBranchAt map[string]EpicLandedCommit
 	runs       itemRuns
 	recorded   map[string][]runstate.State
 	groups     map[string]WaitGroup
@@ -288,7 +321,7 @@ type epicStandings struct {
 func newEpicStandings(ctx context.Context, facts epicFacts, sources Sources, standing Standing, needs []Attention, needsProblem, problem string, progressErr error) *epicStandings {
 	s := &epicStandings{epicFacts: facts, needs: needs, needsProblem: needsProblem, conversations: sources.Conversations, problem: problem, recorded: map[string][]runstate.State{}, groups: map[string]WaitGroup{},
 		held: map[string]Refused{}, capacity: map[string]bool{}, paused: map[string]bool{}, unfinished: map[string]struct{}{}}
-	s.ctx, s.carried = ctx, map[[2]string]bool{}
+	s.ctx, s.carried, s.onBranch, s.onBranchAt = ctx, map[[2]string]bool{}, map[string]EpicLandedCommit{}, map[string]EpicLandedCommit{}
 	s.contents, _ = sources.Remains.(TargetContents)
 	s.runs, _ = sources.Runs.(itemRuns)
 	s.budgets, _ = sources.Epics.(EpicBudgets)
@@ -435,6 +468,12 @@ func (s *epicStandings) stateOf(epic epicscope.Epic, cost *epiccost.Standing, co
 		ended := EpicStanding{State: state}
 		if ended.delivered() {
 			ended.TakenOut = takenOut(epic)
+			for _, id := range s.view.Items(epic) {
+				if found, counted := s.onBranchAt[id]; counted {
+					found.name = s.name(id, "")
+					ended.Landed = append(ended.Landed, found)
+				}
+			}
 		}
 		return ended
 	}
@@ -450,6 +489,10 @@ func (s *epicStandings) stateOf(epic epicscope.Epic, cost *epiccost.Standing, co
 		member, err := s.member(epic, entry, id, standing.Budget != "", map[string]bool{})
 		if err != nil {
 			return fail(err.Error())
+		}
+		if found, counted := s.onBranch[id]; counted && member.done && !member.handed {
+			found.name = s.name(id, "")
+			standing.Landed = append(standing.Landed, found)
 		}
 		questions := s.questions(id)
 		allDone = allDone && member.done && len(questions) == 0
@@ -536,6 +579,7 @@ func (s *epicStandings) ended(epic epicscope.Epic, entry epicprogress.Entry, ope
 		return EpicCancelled, nil
 	}
 	state := EpicIntegrated
+	s.onBranchAt = map[string]EpicLandedCommit{}
 	for _, id := range s.view.Items(epic) {
 		done, handed, err := s.doneAt(epic, entry, id, at, map[string]bool{})
 		if err != nil {
@@ -697,11 +741,20 @@ func (s *epicStandings) doneAt(epic epicscope.Epic, entry epicprogress.Entry, id
 			standing && run.Integration != nil && (run.PullRequest == nil || run.PullRequest.Merged):
 			return true, false, nil
 		}
-		// A commit on the target branch says nothing of when it got there, so it
-		// counts only for an item the tracker had closed by the moment.
-		if closedBy {
-			if carried, err := s.onTarget(run); err != nil || carried {
-				return carried, false, err
+	}
+	// A commit on the target branch says nothing of when it got there, so it
+	// counts only for an item the tracker had closed by the moment. It is read
+	// from every run started by then, as onTarget says, and not only from the
+	// runs that discharged the item.
+	if closedBy {
+		for _, run := range runs {
+			commit, err := s.onTarget(run)
+			if err != nil {
+				return false, false, err
+			}
+			if commit != "" {
+				s.onBranchAt[id] = EpicLandedCommit{WorkItemID: id, RunID: run.RunID, Commit: commit, Branch: run.TargetBranch}
+				return true, false, nil
 			}
 		}
 	}
@@ -1090,7 +1143,8 @@ func landed(run runstate.State) bool {
 
 // finished reports a closed item whose work is done by its own runs: a landing
 // the tracker or a run recorded, a summary the reviewer approved, or a commit
-// recorded for it that is on its target branch however it got there.
+// recorded for any of its runs that is on its target branch however it got
+// there. Which commit counted it is kept in onBranch for status to name.
 func (s *epicStandings) finished(id string) (bool, error) {
 	runs, err := s.runsOf(id)
 	if err != nil {
@@ -1100,8 +1154,13 @@ func (s *epicStandings) finished(id string) (bool, error) {
 		return true, nil
 	}
 	for _, run := range runs {
-		if carried, err := s.onTarget(run); err != nil || carried {
-			return carried, err
+		commit, err := s.onTarget(run)
+		if err != nil {
+			return false, err
+		}
+		if commit != "" {
+			s.onBranch[id] = EpicLandedCommit{WorkItemID: id, RunID: run.RunID, Commit: commit, Branch: run.TargetBranch}
+			return true, nil
 		}
 	}
 	return false, nil
@@ -1133,14 +1192,22 @@ func recordedCommits(run runstate.State) []string {
 	})
 }
 
-// onTarget reports a run that is the item's work and one of whose recorded
-// commits is on its target branch: through the merge queue, merged on the forge
+// onTarget is the first of a run's recorded commits that is on its target
+// branch, and empty where none is: through the merge queue, merged on the forge
 // outside it, or merged by hand. A merge the forge reports counts only through
 // the commit it names being on the branch: the forge's word alone is not
 // enough, and nothing is asked of the forge here.
-func (s *epicStandings) onTarget(run runstate.State) (bool, error) {
-	if s.contents == nil || !run.Discharges() || run.TargetBranch == "" {
-		return false, nil
+//
+// It is asked only of an item the tracker holds closed, so it reads every run
+// of the item, not only one that discharged it: a run whose landing was
+// claimed as evidence, or one the item was later run again after, still put
+// its change on the branch, and that change being there is the first way a
+// member is done (docs/designs/epic-mode-second-part.md, "When a member is
+// done"). Work that reached the branch only by a squash, rebase or cherry-pick
+// the harness recorded no commit for is not seen here, and stays named.
+func (s *epicStandings) onTarget(run runstate.State) (string, error) {
+	if s.contents == nil || run.TargetBranch == "" {
+		return "", nil
 	}
 	for _, commit := range recordedCommits(run) {
 		key := [2]string{run.TargetBranch, commit}
@@ -1148,15 +1215,15 @@ func (s *epicStandings) onTarget(run runstate.State) (bool, error) {
 		if !asked {
 			var err error
 			if carried, err = s.contents.ContainsCommit(s.ctx, commit, run.TargetBranch); err != nil {
-				return false, fmt.Errorf("whether %s of %s is on %s could not be read: %w", commit, run.RunID, run.TargetBranch, err)
+				return "", fmt.Errorf("whether %s of %s is on %s could not be read: %w", commit, run.RunID, run.TargetBranch, err)
 			}
 			s.carried[key] = carried
 		}
 		if carried {
-			return true, nil
+			return commit, nil
 		}
 	}
-	return false, nil
+	return "", nil
 }
 
 // mergeUnconfirmed reports a run that is the item's work whose pull request the
