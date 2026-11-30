@@ -8267,6 +8267,22 @@ pass goes on to the entry behind it. Only the head is released, because only the
 head holds the others back, and the release is refused while anything the queue
 asked the forge for could still land the change. `yoyo status` shows an entry
 released as landed as landed outside the queue, with who released it and why.
+Where the change is on the target branch in a commit other than its approved
+one, such as a squash merge or another entry's merge, her `landed` answer names
+that commit by its full id, and is refused only where the target branch does not
+contain it.
+
+One kind of entry can stop every pass without being the head `yoyo status`
+names: one whose landing or hand-back the queue recorded but cannot finish, such
+as an entry that landed in another entry's merge and whose record will not take
+that, and the fix for the stop can be the head, queued behind it. Her
+`set-aside`, or her `landed` answer with a commit, is taken for such an entry
+wherever it stands. It writes only her record on the queue's entry, with who
+decided it, why, and the commit where she named one: the queue then builds,
+lands, records and hands back nothing more for it, its run and its work item are
+left as they stand for her, and the next pass goes on with nobody else acting.
+`yoyo status` and the dashboard show the entry as landed at that commit or set
+aside, with who decided it and why.
 
 Her third answer, `set-aside`, is for an entry that cannot be handed back
 whatever the cause, such as a run whose own record refuses what a hand-back

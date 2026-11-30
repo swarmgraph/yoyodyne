@@ -269,7 +269,7 @@ func (c conversationQueueRelease) ReleaseHead(ctx context.Context, release chat.
 	}
 	result, err := mergeQueueDriverFrom(c.parts).Promoter.ReleaseHead(ctx, key, orchestrator.MergeQueueRelease{
 		EntryID: release.EntryID, WorkItemID: release.WorkItemID, Landed: release.Landed,
-		SetAside: release.SetAside, Reason: release.Reason, By: release.By,
+		SetAside: release.SetAside, LandedAt: release.LandedAt, Reason: release.Reason, By: release.By,
 	})
 	if errors.Is(err, orchestrator.ErrMergeQueueWorkerBusy) {
 		return "", errors.New("a pass of that merge queue is running right now, so nothing was released; ask again on your next turn, once it ends")
@@ -310,7 +310,13 @@ func queueReleaseSays(result orchestrator.MergeQueuePromotion) string {
 	entry := result.Entry
 	item := orchestrator.MergeQueueEntryItem(entry)
 	handback := result.HandedBack
-	switch {
+	switch passed := result.PassedOver; {
+	case passed != nil && passed.Landed != "":
+		return fmt.Sprintf("recorded entry %d (%s) of the merge queue for %s as landed in %s, which %s contains, with your reason: the queue builds, lands, records and hands back nothing more for it, and its next pass goes on to the entry behind it; nothing was written to run %s or to %s, which are left as they stand for you",
+			entry.Order, entry.EntryID, entry.TargetBranch, passed.Landed, entry.TargetBranch, entry.RunID, item)
+	case passed != nil:
+		return fmt.Sprintf("set aside entry %d (%s) of the merge queue for %s with your reason: the queue builds, lands, records and hands back nothing more for it, and its next pass goes on to the entry behind it; nothing was written to run %s or to %s, which are left as they stand for you",
+			entry.Order, entry.EntryID, entry.TargetBranch, entry.RunID, item)
 	case handback != nil && handback.DecidedSetAside() && handback.DocketedAt != nil:
 		return fmt.Sprintf("set aside entry %d (%s) from the head of the merge queue for %s with your reason: nothing was written to run %s, which keeps its approved commit %s and its approval and is on your list of stopped runs, %s says so, and the next pass goes on to the entry behind it; the \"readmit\" answer naming this entry puts the same change back in the queue",
 			entry.Order, entry.EntryID, entry.TargetBranch, entry.RunID, entry.ApprovedHead, item)
@@ -318,8 +324,8 @@ func queueReleaseSays(result orchestrator.MergeQueuePromotion) string {
 		return fmt.Sprintf("set aside entry %d (%s) from the head of the merge queue for %s with your reason, writing nothing to run %s; putting the run on your list of stopped runs is not finished, the next pass of the queue finishes it, and that pass goes on to the entry behind it",
 			entry.Order, entry.EntryID, entry.TargetBranch, entry.RunID)
 	case handback != nil && handback.Continuation == runstate.MergeQueueLandedOutside && handback.HandedBackAt != nil:
-		return fmt.Sprintf("released entry %d (%s) from the head of the merge queue for %s as landed: its admitted commit %s is on %s, the landing is recorded on run %s and on %s with your reason, and the next pass goes on to the entry behind it",
-			entry.Order, entry.EntryID, entry.TargetBranch, entry.Head(), entry.TargetBranch, entry.RunID, item)
+		return fmt.Sprintf("released entry %d (%s) from the head of the merge queue for %s as landed: %s carries its change at %s, the landing is recorded on run %s and on %s with your reason, and the next pass goes on to the entry behind it",
+			entry.Order, entry.EntryID, entry.TargetBranch, entry.TargetBranch, handback.TargetBase, entry.RunID, item)
 	case handback != nil && handback.Continuation == runstate.MergeQueueLandedOutside:
 		return fmt.Sprintf("released entry %d (%s) from the head of the merge queue for %s as landed; recording it on run %s and on %s is not finished, and the next pass of the queue finishes it",
 			entry.Order, entry.EntryID, entry.TargetBranch, entry.RunID, item)

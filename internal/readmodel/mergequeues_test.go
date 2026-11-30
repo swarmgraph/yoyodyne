@@ -588,3 +588,29 @@ func TestEachWaitingEntryIsShownWithItsPlaceAndWhy(t *testing.T) {
 		t.Fatalf("an older pass was shown with places it never recorded")
 	}
 }
+
+// An entry the development manager passed over is shown as she recorded it,
+// landed at the commit she named or set aside, whatever else its record says.
+func TestAPassedOverEntryIsShownAsTheDevelopmentManagerRecordedIt(t *testing.T) {
+	t.Parallel()
+
+	at := time.Date(2026, 11, 29, 20, 0, 0, 0, time.UTC)
+	commit := strings.Repeat("c", 40)
+	recording := &runstate.MergeQueueCompletion{Landed: strings.Repeat("d", 40)}
+	for _, test := range []struct {
+		name   string
+		passed runstate.MergeQueuePassedOver
+		state  QueueEntryState
+		says   string
+	}{
+		{"landed", runstate.MergeQueuePassedOver{At: at, By: "the development manager", Reason: "it landed by hand", Landed: commit}, QueueEntryLanded, "recorded as landed on main as " + shortened(commit)},
+		{"set aside", runstate.MergeQueuePassedOver{At: at, By: "the development manager", Reason: "its record refuses the landing"}, QueueEntrySetAside, "set aside by the development manager: its record refuses the landing"},
+	} {
+		read := QueueEntryStanding{RunID: "run-1"}
+		passed := test.passed
+		landing := runstate.MergeQueueLanding{TargetBranch: "main", Completion: recording, PassedOver: &passed}
+		if !placedByLanding(&read, landing) || read.State != test.state || !strings.Contains(read.Why, test.says) {
+			t.Errorf("%s: placed as %q, %q; want %q saying %q", test.name, read.State, read.Why, test.state, test.says)
+		}
+	}
+}

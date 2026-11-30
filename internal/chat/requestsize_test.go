@@ -71,7 +71,10 @@ func TestProviderRequestSizeShortensAnOversizedCompactionAndKeepsDurableRecords(
 			options := testOptions(t, provider)
 			options.Role, options.Agent = domain.RoleDevelopmentManager, string(domain.RoleDevelopmentManager)
 			options.Provider, options.Model = domain.BackendCodex, "gpt-6.1-sol"
-			options.Briefing.Text = "Current product instructions.\n" + strings.Repeat("b", 740<<10)
+			// The briefing fills the request so only the newest of the 40 KiB
+			// earlier answers fits beside it, with a few KiB left for the
+			// development manager's own instructions to grow.
+			options.Briefing.Text = "Current product instructions.\n" + strings.Repeat("b", 736<<10)
 			root := t.TempDir()
 			memories, err := runstate.NewMemoryStore(root, options.ProductID)
 			if err != nil {

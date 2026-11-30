@@ -63,8 +63,9 @@ func (p MergeQueuePromoter) handBackRefused(ctx context.Context, q *queuePromoti
 			}
 			target = &queuePromotion{p: p, worker: q.worker, key: q.key, entry: entry, landing: landing}
 		}
-		if target.landing.Completion != nil || target.landing.LandedWith != nil {
-			// An entry that landed has nothing to hand back.
+		if target.landing.Completion != nil || target.landing.LandedWith != nil || target.landing.PassedOver != nil {
+			// An entry that landed, or that the development manager passed over,
+			// has nothing to hand back.
 			continue
 		}
 		if target.landing.Handback == nil {

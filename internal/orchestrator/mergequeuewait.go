@@ -114,6 +114,15 @@ func (r Reconciler) settleMergeQueueWait(ctx context.Context, state runstate.Sta
 			return reconciliationOf(state, ActionUnsettled), true, fmt.Errorf("read the landing record of merge queue entry %d: %w", listed.Order, err)
 		}
 		reason = waiting + ", and the queue let the entry go without landing it and without handing the change back to this run; the change is still on the run's branch"
+		if found && landing.PassedOver != nil {
+			// The development manager passed the entry over, writing only the
+			// queue's record of it; what becomes of the run is hers to decide, so
+			// stopping it here would decide it for her.
+			result := reconciliationOf(state, ActionBlocked)
+			result.Detail = fmt.Sprintf("%s, and %s passed the entry over (%s); the run is left as it recorded itself",
+				waiting, landing.PassedOver.By, landing.PassedOver.Reason)
+			return result, true, nil
+		}
 		if found && landing.Handback != nil {
 			handback := *landing.Handback
 			if handbackOwed(handback) {
