@@ -2550,9 +2550,15 @@ request a person closed unmerged, waits on the Lead Product Manager until it is
 admitted again, replaced by a piece that is done, or taken out with `yoyo epic remove`.
 A member whose run ended complete with no change, and whose summary the reviewer
 approved, counts as done. A closed member counts as landed when a commit the harness
-recorded for it, the head the reviewer approved or the merge commit of its pull request,
-is on its target branch in this repository, however it got there: through the merge
-queue, merged on the forge outside it, or fast-forwarded by hand. For a pull request
+recorded for any of its runs, the head the reviewer approved or the merge commit of its
+pull request, is on its target branch in this repository, however it got there: through
+the merge queue, merged on the forge outside it, or fast-forwarded by hand. That holds
+for an earlier run of the item as much as its last, and for a run whose landing was
+claimed as evidence, and status names the commit and the run, as `<member> is done:
+commit <commit>, recorded for its run <run>, is on main`. Work that reached the target
+only by a squash, rebase or cherry-pick the harness recorded no commit for cannot be
+seen this way, and the member stays with the Lead Product Manager; the words an item
+was closed with never count. For a pull request
 somebody merged on the forge outside the harness, the commit the forge names as its merge
 counts too, which is what a squash or rebase merge leaves on the target: the sweep that
 asks the forge about pull requests records it, and asks once more about a merge it
