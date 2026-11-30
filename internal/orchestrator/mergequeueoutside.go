@@ -81,6 +81,13 @@ func (p MergeQueuePromoter) settleOutside(ctx context.Context, key runstate.Merg
 	if err != nil {
 		return MergeQueueOutside{}, err
 	}
+	// An entry that landed in another entry's candidate looks merged from its
+	// own pull request, which the forge marks merged once the candidate carries
+	// its head; it is recorded as landed with that candidate first, so it is
+	// never taken as landed outside the queue (mergequeuelandedwith.go).
+	if err := p.endLandedTurns(worker, key, entries); err != nil {
+		return MergeQueueOutside{}, err
+	}
 	for _, entry := range runstate.MergeQueueWorkOrder(entries) {
 		if looked[entry.EntryID] {
 			continue
@@ -92,7 +99,7 @@ func (p MergeQueuePromoter) settleOutside(ctx context.Context, key runstate.Merg
 		if !found {
 			landing = runstate.NewMergeQueueLanding(entry)
 		}
-		if landing.Handback != nil || landing.Completion != nil {
+		if !landing.Waiting() {
 			continue
 		}
 		if looked != nil {
@@ -119,8 +126,12 @@ func (p MergeQueuePromoter) settleOutside(ctx context.Context, key runstate.Merg
 
 // settleOutside ends the entry's turn where its change reached the target, or
 // its pull request was closed, outside the queue, and leaves it waiting
-// otherwise.
+// otherwise. An entry whose turn already ended, by landing in another entry's
+// candidate among other ways, is left as it is.
 func (q *queuePromotion) settleOutside(ctx context.Context) error {
+	if !q.landing.Waiting() {
+		return nil
+	}
 	target := q.key.TargetBranch
 	run, err := q.p.Pipeline.Store.Load(q.entry.RunID)
 	if published := run.PullRequest; err == nil && published != nil && published.Number > 0 &&

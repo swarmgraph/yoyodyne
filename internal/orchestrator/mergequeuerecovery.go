@@ -445,7 +445,7 @@ const withdrawnUnaskedLead = "it was withdrawn before any merge was asked for: "
 // the development manager as who decides next is released to her whatever the
 // caller names, since the caller may be a later call that only finished it.
 func (q *queuePromotion) release(why string, transferTo runstate.MergeQueueMode, mover ownership.Mover) error {
-	if q.landing.Handback != nil || q.landing.Completion != nil {
+	if !q.landing.Waiting() {
 		return nil
 	}
 	if refusal := q.landing.HeadRewriteRefusal(); refusal != "" {

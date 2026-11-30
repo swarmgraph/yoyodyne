@@ -321,6 +321,17 @@ func (p MergeQueuePromoter) Promote(ctx context.Context, key runstate.MergeQueue
 	}
 	defer func() { _ = worker.Release() }()
 
+	// An entry a landed candidate carried is recorded as landed with it before
+	// anything is chosen, so it is never chosen to be landed again
+	// (mergequeuelandedwith.go).
+	entries, err := p.Queue.Entries(key)
+	if err != nil {
+		return MergeQueuePromotion{}, err
+	}
+	if err := p.endLandedTurns(worker, key, entries); err != nil {
+		return MergeQueuePromotion{}, err
+	}
+
 	// An entry that landed and whose work item could not be recorded in time
 	// is passed over for the rest of this call, so a slow or failing tracker
 	// never holds the entries behind it; the next call tries it again first.
@@ -868,7 +879,7 @@ func (q *queuePromotion) refusedPush(ctx context.Context, detail string) error {
 // has made sure nothing the queue asked for can still land the change
 // (HeadRewriteRefusal). An entry already handed back keeps what it was given.
 func (q *queuePromotion) handBackEntry(ctx context.Context, why string) error {
-	if q.landing.Handback != nil || q.landing.Completion != nil {
+	if !q.landing.Waiting() {
 		return nil
 	}
 	// The attempt is set aside in the same write, because an entry is handed
