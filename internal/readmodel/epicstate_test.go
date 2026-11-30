@@ -468,8 +468,12 @@ func TestAMemberWhoseRecordedCommitIsOnTheTargetBranchHasLanded(t *testing.T) {
 			"Waiting on the Lead Product Manager: Title " + stateTwo + " (" + stateTwo + ") was closed without its change having landed"},
 		"only the commit it was cut from is on main": {func(*runstate.State) {}, targetBranch{cutFrom: true}, EpicWorking,
 			"was closed without its change having landed"},
+		// The item was closed and the change is on main: the run claiming its
+		// landing as evidence says what the run thought, not where the change is.
 		"its head is on main and its landing was claimed evidence": {func(run *runstate.State) { run.LandingOutcome = runstate.LandingEvidence },
-			targetBranch{approvedHead: true}, EpicWorking, "was closed without its change having landed"},
+			targetBranch{approvedHead: true}, EpicIntegrated, "is done: commit " + approvedHead + ", recorded for its run run-" + stateTwo + ", is on main"},
+		"its landing was claimed evidence and nothing of it is on main": {func(run *runstate.State) { run.LandingOutcome = runstate.LandingEvidence },
+			targetBranch{}, EpicWorking, "was closed without its change having landed"},
 		"its head is on main and the reviewer did not approve it": {func(run *runstate.State) { run.ReviewDecision = runstate.ReviewRepair },
 			targetBranch{approvedHead: true}, EpicWorking, "was closed without its change having landed"},
 		"its head is on another branch": {func(run *runstate.State) { run.TargetBranch = "release" }, targetBranch{approvedHead: true}, EpicWorking,
@@ -483,6 +487,70 @@ func TestAMemberWhoseRecordedCommitIsOnTheTargetBranchHasLanded(t *testing.T) {
 			b.unlanded(stateTwo, test.change)
 			b.check(epicprogress.FoundAllMet, hours(2))
 			b.wants(test.want, test.says)
+		})
+	}
+}
+
+// A closed member counts done when a commit recorded for any of its runs is on
+// main, not only its last run's, and status names that commit and run. Nothing
+// is read from the words the item was closed with.
+func TestAClosedMemberIsDoneByAnyOfItsRunsCommitsOnTheTargetBranch(t *testing.T) {
+	t.Parallel()
+	const later = "run-later"
+	given := func(t *testing.T, branch targetBranch, earlier, last func(*runstate.State)) *stateBench {
+		b := newStateBench(t)
+		b.sources.Remains = branch
+		b.landed(stateOne)
+		b.unlanded(stateTwo, earlier)
+		b.run(stateTwo, 3, func(run *runstate.State) {
+			run.RunID, run.TargetBranch, run.BaseCommit, run.ReviewHeadCommit = later, "main", cutFrom, rebasedTip
+			last(run)
+		})
+		b.set(stateTwo, func(item *beads.WorkItem) {
+			item.CloseReason = "Closed as done by the Lead Product Manager: its change is on main"
+		})
+		b.check(epicprogress.FoundAllMet, hours(4))
+		return b
+	}
+	evidence := func(run *runstate.State) {
+		run.LandingOutcome, run.ReviewApproves = runstate.LandingEvidence, runstate.ApprovesEvidence
+	}
+	stoppedBeforeLanding := func(run *runstate.State) {
+		run.Status, run.Failure = runstate.StatusFailed, "the merge queue refused it"
+	}
+	for name, test := range map[string]struct {
+		branch        targetBranch
+		earlier, last func(*runstate.State)
+		want          EpicState
+		says          string
+	}{
+		// The earlier run's change merged; the item was run again, and the later
+		// run's change never reached main.
+		"an earlier run's approved head is on main and the last run's is not": {targetBranch{approvedHead: true}, evidence, stoppedBeforeLanding,
+			EpicIntegrated, "Title " + stateTwo + " (" + stateTwo + ") is done: commit " + approvedHead + ", recorded for its run run-" + stateTwo + ", is on main"},
+		"an earlier run's pull request was merged through the merge queue": {targetBranch{squashCommit: true}, func(run *runstate.State) {
+			evidence(run)
+			run.PullRequest = &runstate.PullRequest{Number: 3240, State: "MERGED", Merged: true, ForgeMergeCommit: squashCommit}
+		}, stoppedBeforeLanding, EpicIntegrated, "is done: commit " + squashCommit + ", recorded for its run run-" + stateTwo + ", is on main"},
+		"a run that stopped was merged by hand keeping its commit": {targetBranch{rebasedTip: true}, func(*runstate.State) {}, stoppedBeforeLanding,
+			EpicIntegrated, "is done: commit " + rebasedTip + ", recorded for its run " + later + ", is on main"},
+		// Work squashed, rebased or picked onto main leaves no recorded commit
+		// there, so it is still the Lead Product Manager's, whatever the close
+		// reason says.
+		"no recorded commit of any run is on main": {targetBranch{mergeCommit: true}, evidence, evidence,
+			EpicWorking, "Waiting on the Lead Product Manager: Title " + stateTwo + " (" + stateTwo + ") was closed without its change having landed"},
+		"a run escalated, so nothing of it was approved, and only its base is on main": {targetBranch{cutFrom: true}, func(run *runstate.State) {
+			run.ReviewDecision = runstate.ReviewEscalate
+		}, func(run *runstate.State) { run.ReviewDecision = runstate.ReviewEscalate },
+			EpicWorking, "was closed without its change having landed"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			b := given(t, test.branch, test.earlier, test.last)
+			standing := b.wants(test.want, test.says)
+			if done := test.want == EpicIntegrated; done != (len(standing.Landed) == 1) {
+				t.Errorf("the members named done by a commit are %+v, want one only where it is done", standing.Landed)
+			}
 		})
 	}
 }
