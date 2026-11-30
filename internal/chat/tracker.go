@@ -2668,7 +2668,7 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 		}
 		outcome.applied("unlinked %s from %s", id, dependsOn)
 	case actionClose:
-		if _, err := s.options.Tracker.Complete(ctx, id, s.trackerProvenance("Closed as done", action.Reason)); err != nil {
+		if _, err := s.options.Tracker.Complete(ctx, id, s.trackerProvenance(beads.ClosedAsDone, action.Reason)); err != nil {
 			outcome.fail(err)
 			return
 		}

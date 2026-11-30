@@ -390,6 +390,76 @@ func TestAMemberIsJudgedByItsSummaryOnlyOnACompleteApprovedRunWithNoChange(t *te
 	}
 }
 
+// A member whose run landed evidence, and which a role then closed as done by
+// its own decision, counts as done and is said to be, naming who closed it. One
+// closed with any other reason is still put to the Lead Product Manager.
+func TestAMemberARoleClosedAsDoneCountsAsDoneAndSaysWho(t *testing.T) {
+	t.Parallel()
+	given := func(reason string) *stateBench {
+		b := newStateBench(t)
+		b.landed(stateOne)
+		b.status(stateTwo, "closed")
+		b.run(stateTwo, 1, func(run *runstate.State) {
+			run.LandingOutcome, run.Integration = runstate.LandingEvidence, &runstate.Integration{}
+		})
+		b.set(stateTwo, func(item *beads.WorkItem) { item.CloseReason = reason })
+		b.check(epicprogress.FoundAllMet, hours(2))
+		return b
+	}
+	decided := beads.ClosedAsDone + " by the Lead Product Manager in conversation chat-1, after turn 507.\n\nReason: Its evidence landed and main's check passed."
+	standing := given(decided).wants(EpicIntegrated, "Counted done by a role's decision, with no change recorded as finishing it: Title "+stateTwo+" ("+stateTwo+
+		") was closed as done by the Lead Product Manager in conversation chat-1, after turn 507")
+	if len(standing.ClosedAsDone) != 1 || standing.ClosedAsDone[0].WorkItemID != stateTwo {
+		t.Errorf("closed as done = %+v, want only %s", standing.ClosedAsDone, stateTwo)
+	}
+	if said := standing.render(); strings.Contains(said, "closed without its change having landed") {
+		t.Errorf("a member closed as done is still put to the Lead Product Manager:\n%s", said)
+	}
+
+	for name, reason := range map[string]string{
+		"no reason":   "",
+		"retired":     "Retired from the backlog without being done by the Lead Product Manager in conversation chat-1, after turn 507.",
+		"other words": "closed by hand",
+		"quoted":      "Reason: " + decided,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			b := given(reason)
+			b.t = t
+			standing := b.wants(EpicWorking, "Waiting on the Lead Product Manager: Title "+stateTwo+" ("+stateTwo+") was closed without its change having landed: admit it again")
+			if len(standing.ClosedAsDone) != 0 {
+				t.Errorf("closed as done = %+v, want none", standing.ClosedAsDone)
+			}
+		})
+	}
+}
+
+// An epic the operator ended counts a member a role closed as done before the
+// end as done then.
+func TestAnEndedEpicCountsAMemberARoleClosedAsDone(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct {
+		reason string
+		want   EpicState
+	}{
+		"closed as done by a role": {beads.ClosedAsDone + " by the development manager in conversation chat-2, after turn 9.", EpicIntegrated},
+		"closed any other way":     {"closed by hand", EpicCancelled},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			b := newStateBench(t)
+			b.landed(stateOne)
+			b.set(stateTwo, func(item *beads.WorkItem) {
+				item.Status, item.CloseReason, item.ClosedAt = "closed", test.reason, hours(1)
+			})
+			b.run(stateTwo, 1, func(run *runstate.State) { run.LandingOutcome = runstate.LandingEvidence })
+			b.deliver(hours(2))
+			b.end(hours(3))
+			b.wants(test.want)
+		})
+	}
+}
+
 // targetBranch is the local target branch as the repository answers for it: the
 // commits it holds.
 type targetBranch map[string]bool

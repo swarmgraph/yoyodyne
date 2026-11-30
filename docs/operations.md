@@ -2548,7 +2548,10 @@ states it and when the handling was recorded, and the development manager's piec
 giving it joins the same way. A member that was closed with nothing landed, or whose pull
 request a person closed unmerged, waits on the Lead Product Manager until it is
 admitted again, replaced by a piece that is done, or taken out with `yoyo epic remove`.
-A member whose run ended complete with no change, and whose summary the reviewer
+A member a role closed as done in its own conversation, such as the Lead Product Manager
+closing one whose run landed evidence, counts as done instead: that role already decided
+it, and status names it on a line of its own saying who closed it and in which
+conversation. A member whose run ended complete with no change, and whose summary the reviewer
 approved, counts as done. A closed member counts as landed when a commit the harness
 recorded for it, the head the reviewer approved or the merge commit of its pull request,
 is on its target branch in this repository, however it got there: through the merge

@@ -105,6 +105,17 @@ type EpicStanding struct {
 	// finding admitted naming the epic that did not join, which he was asked about.
 	Joined   []EpicJoined          `json:"joined,omitempty"`
 	Findings []EpicFindingQuestion `json:"findings,omitempty"`
+	// ClosedAsDone is each member counted done because a role closed it as done
+	// by its own decision, with no change recorded as finishing it having landed.
+	// It waits for nothing; it says why the member counts.
+	ClosedAsDone []EpicClosedAsDone `json:"closed_as_done,omitempty"`
+}
+
+// EpicClosedAsDone is one member a role closed as done, and what status says
+// of it: the member, and who closed it in which conversation.
+type EpicClosedAsDone struct {
+	WorkItemID string `json:"work_item_id"`
+	Says       string `json:"says"`
 }
 
 // EpicFeedback is one comment left after delivery and the item it became, which
@@ -213,6 +224,9 @@ func (s EpicStanding) render() string {
 		fmt.Fprintf(&rendered, "    Feedback %s\n", feedback.Line(s.epic))
 	}
 	s.renderJoined(&rendered)
+	for _, closed := range s.ClosedAsDone {
+		fmt.Fprintf(&rendered, "    Counted done by a role's decision, with no change recorded as finishing it: %s\n", closed.Says)
+	}
 	switch {
 	case s.Cost != nil:
 		fmt.Fprintf(&rendered, "    %s\n", s.Cost.Says(s.epic))
@@ -373,6 +387,8 @@ type epicMember struct {
 	waits                                   []EpicWait
 	// heads is each approved head handed over for a person to merge.
 	heads []string
+	// decided is each item counted done because a role closed it as done.
+	decided []EpicClosedAsDone
 }
 
 // of is where an epic stands, with what it has cost.
@@ -455,6 +471,7 @@ func (s *epicStandings) stateOf(epic epicscope.Epic, cost *epiccost.Standing, co
 		allDone = allDone && member.done && len(questions) == 0
 		handed = handed || member.handed
 		heads = append(heads, member.heads...)
+		standing.ClosedAsDone = append(standing.ClosedAsDone, member.decided...)
 		underway = underway || member.underway
 		refused = refused || member.refusedByBudget
 		if !member.done {
@@ -717,6 +734,9 @@ func (s *epicStandings) doneAt(epic epicscope.Epic, entry epicprogress.Entry, id
 		pieces++
 		handed = handed || pieceHanded
 	}
+	if pieces == 0 && closedBy && s.items[id].ClosedAsDoneBy() != "" {
+		return true, false, nil
+	}
 	if pieces == 0 && closedBy {
 		return s.childrenDoneAt(epic, entry, id, at, seen)
 	}
@@ -964,6 +984,11 @@ func (s *epicStandings) member(epic epicscope.Epic, entry epicprogress.Entry, id
 		if slices.ContainsFunc(runs, mergeUnconfirmed) {
 			return waits(MoverHarness, "has a pull request the forge reports merged, and the harness has not yet confirmed that merge on the target branch")
 		}
+		// A role that closed it as done decided that question already: asking the
+		// Lead Product Manager to admit, replace or remove it has no right answer.
+		if by := s.items[id].ClosedAsDoneBy(); by != "" {
+			return epicMember{done: true, decided: []EpicClosedAsDone{{WorkItemID: id, Says: s.name(id, "") + " was closed as done " + by}}}, nil
+		}
 		held, notDone, err := s.children(id, map[string]bool{})
 		if err != nil || held > 0 && len(notDone) == 0 {
 			return epicMember{done: err == nil}, err
@@ -1168,8 +1193,8 @@ func mergeUnconfirmed(run runstate.State) bool {
 }
 
 // children is how many child items a closed item holds in the tracker, and each
-// one, at any depth, that is not done: closed with its own work finished, or
-// closed with every child it holds done in turn. Children are never members;
+// one, at any depth, that is not done: closed with its own work finished,
+// closed as done by a role, or closed with every child it holds done in turn. Children are never members;
 // this says only whether the item's own work is finished.
 func (s *epicStandings) children(id string, seen map[string]bool) (held int, notDone []string, err error) {
 	seen[id] = true
@@ -1187,6 +1212,7 @@ func (s *epicStandings) children(id string, seen map[string]bool) (held int, not
 			if done, err = s.finished(child); err != nil {
 				return 0, nil, err
 			}
+			done = done || s.items[child].ClosedAsDoneBy() != ""
 		}
 		if s.done(child) && !done {
 			below, belowNotDone, err := s.children(child, seen)
@@ -1229,6 +1255,7 @@ func (s *epicStandings) replaced(epic epicscope.Epic, entry epicprogress.Entry, 
 		pieces++
 		whole.done, whole.handed = whole.done && stands.done, whole.handed || stands.handed
 		whole.heads = append(whole.heads, stands.heads...)
+		whole.decided = append(whole.decided, stands.decided...)
 	}
 	if pieces > 0 {
 		// What the pieces wait for is said of them.
