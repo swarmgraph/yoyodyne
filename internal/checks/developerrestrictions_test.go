@@ -191,3 +191,90 @@ func TestTheDevelopersRestrictionsNameEveryFolder(t *testing.T) {
 		}
 	}
 }
+
+// The profile refuses the processor's feature flags a developer's own Bash is
+// refused, and still allows the hw.optional.arm names it is allowed, in that
+// order, since a sandbox profile's later rule wins.
+func TestTheDevelopersRestrictionsRefuseTheProcessorsFeatureFlags(t *testing.T) {
+	t.Parallel()
+
+	profile, err := DeveloperRestrictions{Worktree: t.TempDir()}.Profile()
+	if err != nil {
+		t.Fatalf("Profile() error = %v", err)
+	}
+	deny := strings.Index(profile, `(deny sysctl-read (sysctl-name-prefix "hw.optional."))`)
+	allow := strings.Index(profile, `(allow sysctl-read (sysctl-name-prefix "hw.optional.arm"))`)
+	if deny < 0 || allow < deny {
+		t.Fatalf("profile does not refuse hw.optional and then allow hw.optional.arm:\n%s", profile)
+	}
+}
+
+// sandbox-exec reads the whole profile before it applies it, so a profile it
+// cannot read is reported even where this process is inside a sandbox already
+// and the profile could never be applied.
+func TestSandboxExecReadsTheDevelopersRestrictions(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS != "darwin" {
+		t.Skip("the developer session's restrictions are reproduced only on macOS")
+	}
+	restrictions := DeveloperRestrictions{Worktree: t.TempDir()}
+	wrapped, err := restrictions.Wrap(execution.Command{Name: "/usr/bin/true"})
+	if err != nil {
+		t.Fatalf("Wrap() error = %v", err)
+	}
+	output, err := exec.Command(wrapped.Name, wrapped.Args...).CombinedOutput()
+	if err != nil && !DeveloperSandboxRefused(string(output)) {
+		t.Fatalf("sandbox-exec with the developer's restrictions: %v: %s", err, output)
+	}
+}
+
+// A command under the developer's restrictions is refused the processor's
+// NEON flag, as a developer's own Bash is, and still reads the processor count.
+// It asks only on a machine whose processor reports the flag unrestricted.
+//
+// The sysctl tool can exit zero having printed nothing when the sandbox
+// refuses a read, so what is judged is whether the value it prints
+// unrestricted is printed under the restrictions, not how the tool exits.
+func TestACommandUnderTheDevelopersRestrictionsCannotReadTheProcessorsFeatures(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS != "darwin" {
+		t.Skip("the developer session's restrictions are reproduced only on macOS")
+	}
+	read := func(name string) (string, error) {
+		output, err := exec.Command("/usr/sbin/sysctl", "-n", name).Output()
+		return strings.TrimSpace(string(output)), err
+	}
+	neon, err := read("hw.optional.neon")
+	if err != nil || neon == "" {
+		t.Skipf("this machine does not report hw.optional.neon unrestricted, so its refusal is not asked about: %v %q", err, neon)
+	}
+	ncpu, err := read("hw.ncpu")
+	if err != nil || ncpu == "" {
+		t.Fatalf("hw.ncpu unrestricted = %q, %v; want this machine's processor count", ncpu, err)
+	}
+	restrictions := DeveloperRestrictions{Worktree: t.TempDir()}
+	if output, _ := runRestricted(t, restrictions, "/usr/sbin/sysctl -n hw.optional.neon 2>/dev/null"); strings.TrimSpace(output) == neon {
+		t.Errorf("hw.optional.neon was read under the developer's restrictions: %q", output)
+	}
+	if output, ok := runRestricted(t, restrictions, "/usr/sbin/sysctl -n hw.ncpu"); !ok || strings.TrimSpace(output) != ncpu {
+		t.Errorf("hw.ncpu under the developer's restrictions = %q, %v; want %q, which a developer's own Bash reads", output, ok, ncpu)
+	}
+}
+
+// What the Android emulator prints when it is refused the processor's
+// features is named in plain words with the person's step, and other failures
+// are not.
+func TestTheEmulatorsRefusalUnderTheDevelopersRestrictionsIsNamed(t *testing.T) {
+	t.Parallel()
+
+	output := "INFO | Android emulator version 37.2.13.0\nIncompatible processor. This Qt build requires the following features:\n    neon\n"
+	said := DeveloperRestrictionsRefusal(output)
+	for _, want := range []string{"Android emulator", "processor's features", "where: harness", "a person has to change"} {
+		if !strings.Contains(said, want) {
+			t.Errorf("refusal = %q, want it to say %q", said, want)
+		}
+	}
+	if said := DeveloperRestrictionsRefusal("emulator: command not found"); said != "" {
+		t.Errorf("refusal for a missing emulator = %q, want none", said)
+	}
+}
