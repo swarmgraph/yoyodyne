@@ -621,23 +621,47 @@ func TestAClosedParentWhoseChildrenLandedIsDone(t *testing.T) {
 // when it got there.
 func TestAnEndedEpicCountsACommitOnTheTargetOnlyForAMemberClosedBeforeTheEnd(t *testing.T) {
 	t.Parallel()
+	evidence := func(run *runstate.State) {
+		run.LandingOutcome, run.ReviewApproves = runstate.LandingEvidence, runstate.ApprovesEvidence
+	}
+	named := "Title " + stateTwo + " (" + stateTwo + ") is done: commit " + approvedHead + ", recorded for its run run-" + stateTwo + ", is on main"
 	for name, test := range map[string]struct {
-		closed time.Time
-		want   EpicState
+		closed  time.Time
+		earlier func(*runstate.State)
+		later   bool
+		want    EpicState
+		says    []string
 	}{
-		"closed before the end": {hours(1), EpicIntegrated},
-		"closed after the end":  {hours(4), EpicCancelled},
+		"closed before the end": {hours(1), func(*runstate.State) {}, false, EpicIntegrated, []string{named}},
+		"closed after the end":  {hours(4), func(*runstate.State) {}, false, EpicCancelled, nil},
+		// The item was run again after its first change merged; the first run's
+		// landing was claimed as evidence, and the later run never landed.
+		"an earlier run whose landing was claimed evidence has its head on main": {hours(1), evidence, true, EpicIntegrated, []string{named}},
+		"a run that escalated had its pull request merged": {hours(1), func(run *runstate.State) {
+			run.ReviewDecision, run.ReviewHeadCommit = runstate.ReviewEscalate, ""
+			run.PullRequest = &runstate.PullRequest{Number: 3240, State: "MERGED", Merged: true, ForgeMergeCommit: approvedHead}
+		}, false, EpicIntegrated, []string{named}},
+		"a run started after the end is not looked at": {hours(1), func(run *runstate.State) { run.StartedAt = hours(4) }, false, EpicCancelled, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			b := newStateBench(t)
 			b.sources.Remains = targetBranch{approvedHead: true}
 			b.landed(stateOne)
-			b.unlanded(stateTwo, func(*runstate.State) {})
+			b.unlanded(stateTwo, test.earlier)
+			if test.later {
+				b.run(stateTwo, 2, func(run *runstate.State) {
+					run.RunID, run.TargetBranch, run.ReviewHeadCommit = "run-later", "main", rebasedTip
+					run.Status, run.Failure = runstate.StatusFailed, "the merge queue refused it"
+				})
+			}
 			b.set(stateTwo, func(item *beads.WorkItem) { item.ClosedAt = test.closed })
 			b.deliver(hours(2))
 			b.end(hours(3))
-			b.wants(test.want)
+			standing := b.wants(test.want, test.says...)
+			if counted := len(test.says) > 0; counted != (len(standing.Landed) == 1) {
+				t.Errorf("the members named done by a commit are %+v", standing.Landed)
+			}
 		})
 	}
 }

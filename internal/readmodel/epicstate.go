@@ -288,7 +288,10 @@ type epicStandings struct {
 	carried  map[[2]string]bool
 	// onBranch is each closed item counted done by a commit recorded for one of
 	// its runs being on its target branch, with that commit.
-	onBranch   map[string]EpicLandedCommit
+	onBranch map[string]EpicLandedCommit
+	// onBranchAt is the same for an ended epic's members, as they stood when
+	// the operator ended it; ended fills it afresh for each epic.
+	onBranchAt map[string]EpicLandedCommit
 	runs       itemRuns
 	recorded   map[string][]runstate.State
 	groups     map[string]WaitGroup
@@ -318,7 +321,7 @@ type epicStandings struct {
 func newEpicStandings(ctx context.Context, facts epicFacts, sources Sources, standing Standing, needs []Attention, needsProblem, problem string, progressErr error) *epicStandings {
 	s := &epicStandings{epicFacts: facts, needs: needs, needsProblem: needsProblem, conversations: sources.Conversations, problem: problem, recorded: map[string][]runstate.State{}, groups: map[string]WaitGroup{},
 		held: map[string]Refused{}, capacity: map[string]bool{}, paused: map[string]bool{}, unfinished: map[string]struct{}{}}
-	s.ctx, s.carried, s.onBranch = ctx, map[[2]string]bool{}, map[string]EpicLandedCommit{}
+	s.ctx, s.carried, s.onBranch, s.onBranchAt = ctx, map[[2]string]bool{}, map[string]EpicLandedCommit{}, map[string]EpicLandedCommit{}
 	s.contents, _ = sources.Remains.(TargetContents)
 	s.runs, _ = sources.Runs.(itemRuns)
 	s.budgets, _ = sources.Epics.(EpicBudgets)
@@ -465,6 +468,12 @@ func (s *epicStandings) stateOf(epic epicscope.Epic, cost *epiccost.Standing, co
 		ended := EpicStanding{State: state}
 		if ended.delivered() {
 			ended.TakenOut = takenOut(epic)
+			for _, id := range s.view.Items(epic) {
+				if found, counted := s.onBranchAt[id]; counted {
+					found.name = s.name(id, "")
+					ended.Landed = append(ended.Landed, found)
+				}
+			}
 		}
 		return ended
 	}
@@ -570,6 +579,7 @@ func (s *epicStandings) ended(epic epicscope.Epic, entry epicprogress.Entry, ope
 		return EpicCancelled, nil
 	}
 	state := EpicIntegrated
+	s.onBranchAt = map[string]EpicLandedCommit{}
 	for _, id := range s.view.Items(epic) {
 		done, handed, err := s.doneAt(epic, entry, id, at, map[string]bool{})
 		if err != nil {
@@ -731,11 +741,20 @@ func (s *epicStandings) doneAt(epic epicscope.Epic, entry epicprogress.Entry, id
 			standing && run.Integration != nil && (run.PullRequest == nil || run.PullRequest.Merged):
 			return true, false, nil
 		}
-		// A commit on the target branch says nothing of when it got there, so it
-		// counts only for an item the tracker had closed by the moment.
-		if closedBy {
-			if commit, err := s.onTarget(run); err != nil || commit != "" {
-				return commit != "", false, err
+	}
+	// A commit on the target branch says nothing of when it got there, so it
+	// counts only for an item the tracker had closed by the moment. It is read
+	// from every run started by then, as onTarget says, and not only from the
+	// runs that discharged the item.
+	if closedBy {
+		for _, run := range runs {
+			commit, err := s.onTarget(run)
+			if err != nil {
+				return false, false, err
+			}
+			if commit != "" {
+				s.onBranchAt[id] = EpicLandedCommit{WorkItemID: id, RunID: run.RunID, Commit: commit, Branch: run.TargetBranch}
+				return true, false, nil
 			}
 		}
 	}
