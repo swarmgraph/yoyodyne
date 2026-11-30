@@ -247,6 +247,52 @@ func TestTheParkingReasonStaysInsideWhatTheTrackerHolds(t *testing.T) {
 	}
 }
 
+// An item parked by a run that left a whole-machine environment still to be
+// checked says, in the parking status shows, the step only a person can take
+// with the project's instruction, whether the change landed as the work or as
+// evidence, and inside what the tracker holds even with a long account.
+func TestAParkingNamesTheStepOnlyAPersonCanTakeForAnEnvironment(t *testing.T) {
+	t.Parallel()
+	instruction := "Pair the test iPhone, install Minecraft, and enroll its signed Appium XCUITest session as described in docs/testing/bedrock-iphone.md"
+	base := runstate.State{
+		RunID: "run-abcdef0123456789abcdef0123456789", WorkItemID: "minecraft-task", Status: runstate.StatusSucceeded,
+		Integration: &runstate.Integration{TargetCommit: strings.Repeat("e", 40)},
+		Environments: []runstate.EnvironmentCheck{
+			{Name: "ios simulator", Result: runstate.EnvironmentPassed, Where: "harness", Criteria: []int{1}},
+			{Name: "bedrock client", Result: runstate.EnvironmentFailed, Where: "harness", Criteria: []int{3, 4}, Machine: true, HowToInstall: instruction},
+		},
+	}
+	evidence := base
+	evidence.LandingOutcome = runstate.LandingEvidence
+	evidence.LandingReason = strings.Repeat("the tap criteria are untested on a phone ", 40)
+	for name, state := range map[string]runstate.State{"landed as the work": base, "landed as evidence": evidence} {
+		parking := undischargedParking(state)
+		reason := parking.Reason()
+		if says := map[string]string{"landed as the work": "were still to be checked", "landed as evidence": "landed evidence"}[name]; !strings.Contains(reason, says) {
+			t.Fatalf("%s: parking = %q, want the parking its landing calls for, saying %q", name, reason, says)
+		}
+		if !parking.Parked() || len(reason) > domain.MaxWorkItemParkingBytes || strings.ContainsAny(reason, "\r\n") {
+			t.Fatalf("%s: parking = %q, want one line the tracker holds", name, reason)
+		}
+		if run, byRun := runstate.ParkingRun(reason); !byRun || run != state.RunID {
+			t.Fatalf("%s: parking %q does not open with its run", name, reason)
+		}
+		for _, want := range []string{"a step only a person can take on this machine", `"bedrock client"`, instruction} {
+			if !strings.Contains(reason, want) {
+				t.Fatalf("%s: parking = %q, want %q", name, reason, want)
+			}
+		}
+	}
+	// An environment that needs nothing installed for the whole machine is no
+	// person's step, and the parking says none.
+	unattended := base
+	unattended.Environments = append([]runstate.EnvironmentCheck(nil), base.Environments...)
+	unattended.Environments[1].Machine, unattended.Environments[1].HowToInstall = false, ""
+	if reason := undischargedParking(unattended).Reason(); strings.Contains(reason, "only a person") {
+		t.Fatalf("parking = %q names a person's step for an environment that needs none", reason)
+	}
+}
+
 // The derivation the closure reads is one derivation, so a run cannot be closed
 // by the process that made it and left open by the sweep that settles it.
 func TestTheClosureDerivationReadsTheSameRecordEverywhere(t *testing.T) {

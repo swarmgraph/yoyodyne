@@ -75,6 +75,49 @@ func TestAMissingMachineEnvironmentQuotesItsInstruction(t *testing.T) {
 	}
 }
 
+// Only an environment still to be checked that needs something installed for
+// the whole machine is a step for a person, said with its instruction; a
+// parking reason opening with the run says it first and keeps its opening, and
+// one that does not open with the run is left alone.
+func TestOnlyAMachineEnvironmentStillToCheckIsAPersonsStep(t *testing.T) {
+	t.Parallel()
+	state := State{RunID: "run-0123456789abcdef0123456789abcdef", Environments: []EnvironmentCheck{
+		{Name: "ios simulator", Result: EnvironmentPassed, Where: "harness", Criteria: []int{1}, Machine: true, HowToInstall: "Install Xcode."},
+		{Name: "java client", Result: EnvironmentFailed, Where: "developer", Criteria: []int{2}},
+		{Name: "bedrock client", Result: EnvironmentFailed, Where: "harness", Criteria: []int{3, 4}, Machine: true, HowToInstall: "Pair the test iPhone and install Minecraft."},
+	}}
+	steps := state.PersonsStepsSays()
+	for _, want := range []string{"a step only a person can take on this machine", `"bedrock client"`, "criteria 3, 4", "Pair the test iPhone and install Minecraft"} {
+		if !strings.Contains(steps, want) {
+			t.Fatalf("steps = %q, want %q", steps, want)
+		}
+	}
+	for _, unwanted := range []string{"ios simulator", "java client"} {
+		if strings.Contains(steps, unwanted) {
+			t.Fatalf("steps = %q names %q, which is no person's step", steps, unwanted)
+		}
+	}
+	reason := "yoyodyne run " + state.RunID + " landed evidence for this item rather than the work, and did not discharge it: untested on a phone"
+	parked := state.ParkingWithPersonsSteps(reason)
+	if run, byRun := ParkingRun(parked); !byRun || run != state.RunID {
+		t.Fatalf("parking %q no longer opens with its run", parked)
+	}
+	if !strings.Contains(parked, "left this item waiting on "+steps+". It landed evidence") || !strings.HasSuffix(parked, "untested on a phone") {
+		t.Fatalf("parking = %q, want the step first and the account kept", parked)
+	}
+	if other := "parked by the development manager"; state.ParkingWithPersonsSteps(other) != other {
+		t.Fatal("a parking that is not the run's was changed")
+	}
+	state.Environments[2].Result = EnvironmentPassed
+	if state.PersonsStepsSays() != "" || state.ParkingWithPersonsSteps(reason) != reason {
+		t.Fatal("a run with no machine environment still to check names a person's step")
+	}
+	state.Environments[2] = EnvironmentCheck{Name: "bedrock client", Result: EnvironmentTimedOut, Where: "harness", Machine: true}
+	if steps := state.PersonsStepsSays(); !strings.Contains(steps, "does not say how") {
+		t.Fatalf("steps = %q, want it to say the project gives no instruction", steps)
+	}
+}
+
 // A run that leaves an environment still to be checked does not discharge its
 // item, and its account names the environment, its criteria and the commit the
 // change landed at.

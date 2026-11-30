@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -65,5 +67,28 @@ func TestAnItemHeldForItsEnvironmentsSaysWhichAreMissing(t *testing.T) {
 	reason := heldReason(t, held, "yoyodyne-env2")
 	if !strings.Contains(reason, `"ios client"`) || !strings.Contains(reason, "criterion 2") || !strings.Contains(reason, "before any developer turn") {
 		t.Fatalf("held for %q, want the missing environment and what it blocks", reason)
+	}
+}
+
+// An item a run parked with a whole-machine environment still to be checked is
+// shown on status with the step only a person can take, in the words of the
+// parking that run placed (runstate.State.ParkingWithPersonsSteps).
+func TestAParkedItemShowsTheStepOnlyAPersonCanTakeOnStatus(t *testing.T) {
+	t.Parallel()
+	run := runstate.State{RunID: "run-0123456789abcdef0123456789abcdef", Environments: []runstate.EnvironmentCheck{
+		{Name: "bedrock client", Result: runstate.EnvironmentFailed, Where: "harness", Criteria: []int{3}, Machine: true, HowToInstall: "Pair the test iPhone and install Minecraft"},
+	}}
+	parking := run.ParkingWithPersonsSteps("yoyodyne run " + run.RunID + " landed evidence for this item rather than the work, and did not discharge it: untested on a phone")
+	sources := quietSources()
+	sources.Tracker = statusTracker{fakeTracker{
+		byStatus: map[string][]beads.WorkItem{"open": {{ID: "minecraft-env", Status: "open", Parking: domain.WorkItemParking(parking)}}},
+		ready:    []beads.WorkItem{{ID: "minecraft-env"}},
+	}}
+	standing := ReadStanding(context.Background(), sources)
+	rendered := standing.Render()
+	for _, want := range []string{"minecraft-env", "a step only a person can take on this machine", `"bedrock client"`, "Pair the test iPhone and install Minecraft"} {
+		if !strings.Contains(rendered, want) {
+			t.Fatalf("status:\n%s\nwant it to say %q", rendered, want)
+		}
 	}
 }

@@ -185,6 +185,47 @@ func (s State) EnvironmentsStillToCheckSays() string {
 	return "environments still to be checked, because their checks did not pass: " + strings.Join(missing, "; ")
 }
 
+// PersonsStepsSays is, for each environment still to be checked that needs
+// something installed for the whole machine, the step only a person can take
+// before it can be checked: the environment, the criteria it serves and the
+// project's how_to_install as written, which the harness never runs. It is
+// empty where no such environment is still to be checked, because every other
+// environment is one the harness or the project's own declaration can make
+// usable (docs/designs/checking-a-run-environment.md, section 2).
+func (s State) PersonsStepsSays() string {
+	var steps []string
+	for _, check := range s.EnvironmentsStillToCheck() {
+		if !check.Machine {
+			continue
+		}
+		instruction := strings.TrimSpace(check.HowToInstall)
+		if instruction == "" {
+			instruction = "install what it needs for the whole machine; the project's configuration does not say how"
+		}
+		steps = append(steps, fmt.Sprintf("for the environment %q (%s): %s", check.Name, check.Serves(), strings.TrimRight(instruction, ".")))
+	}
+	if len(steps) == 0 {
+		return ""
+	}
+	return "a step only a person can take on this machine, " + strings.Join(steps, "; and ")
+}
+
+// ParkingWithPersonsSteps is the parking reason a run places on its own item,
+// with the steps only a person can take (PersonsStepsSays) said first after the
+// run that parked it, so a reason cut to the tracker's length keeps them and
+// every surface that shows the parking names them. The reason keeps its opening,
+// which is what says the parking is this run's (ParkingRun). A reason that does
+// not open with this run, or a run with no such step, is returned as it is.
+func (s State) ParkingWithPersonsSteps(reason string) string {
+	steps := s.PersonsStepsSays()
+	opening := runParkingOpening + s.RunID + " "
+	body, found := strings.CutPrefix(reason, opening)
+	if steps == "" || !found {
+		return reason
+	}
+	return opening + "left this item waiting on " + steps + ". It " + body
+}
+
 // LeavesEnvironmentsToCheck reports a run whose latest checks left any
 // environment its item names still to be checked. Such a run does not
 // discharge its item even where its change lands: the criteria those
