@@ -546,9 +546,11 @@ func (f *HarnessFeed) Poll(ctx context.Context, cursors Cursors) (Batch, error) 
 	// item outside the epic that could block a member", point 5).
 	// So is the one question the harness puts to the operator about a piece of a
 	// named epic once the Lead Product Manager's answer named him ("What records
-	// the answer on scope", point 6).
+	// the answer on scope", point 6), and the one it puts to him about a finding
+	// admitted naming an epic that did not join ("A finding admitted while epic
+	// mode is on", point 6).
 	for at := range reported {
-		if runID := reported[at].Notification.Event.Refs.RunID; strings.HasPrefix(runID, report.OutsideEpicBlockerRun) || strings.HasPrefix(runID, report.ScopeOperatorQuestionRun) {
+		if runID := reported[at].Notification.Event.Refs.RunID; strings.HasPrefix(runID, report.OutsideEpicBlockerRun) || strings.HasPrefix(runID, report.ScopeOperatorQuestionRun) || strings.HasPrefix(runID, report.FindingOperatorQuestionRun) {
 			reported[at].Direct = true
 		}
 	}

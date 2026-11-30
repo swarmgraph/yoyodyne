@@ -206,6 +206,12 @@ func (b *stateBench) write() {
 
 func (b *stateBench) read() *Epics {
 	b.t.Helper()
+	return b.standing().Epics
+}
+
+// standing is the whole reading the epic lines are part of.
+func (b *stateBench) standing() Standing {
+	b.t.Helper()
 	b.write()
 	tracker := statusTracker{fakeTracker{byStatus: map[string][]beads.WorkItem{}}}
 	for _, id := range slices.Sorted(maps.Keys(b.items)) {
@@ -218,7 +224,7 @@ func (b *stateBench) read() *Epics {
 	b.sources.Tracker = tracker
 	b.sources.Runs = runsOfItems{fakeRuns{incomplete: b.inFlight, recorded: slices.Concat(b.inFlight)}, b.runs}
 	b.sources.Epics = budgetedRecords{NewEpicRecords(b.root, "yoyodyne"), b.budget, b.followUps}
-	return ReadStanding(context.Background(), b.sources).Epics
+	return ReadStanding(context.Background(), b.sources)
 }
 
 // wants reads the state of the epic, and what is said of it.

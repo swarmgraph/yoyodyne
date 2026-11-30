@@ -321,7 +321,7 @@ const (
 var trackerActionArguments = map[string][]string{
 	actionRead:           {"report", "offset"},
 	actionSurvey:         {},
-	actionCreate:         {"title", "description", "goal", "parent", "priority", "class", "kind", "executor", "parked", "directive", "report", "labels", "distinct_from", "relevant_goals", "corrects", "epic_check", "epic_comment"},
+	actionCreate:         {"title", "description", "goal", "parent", "priority", "class", "kind", "executor", "parked", "directive", "report", "labels", "distinct_from", "relevant_goals", "corrects", "epic_check", "epic_comment", "epic_finding"},
 	actionAttribute:      {"goal"},
 	actionUpdate:         {"title", "description", "note", "executor", "relevant_goals", "kind", "corrects"},
 	actionLabel:          {"add", "remove"},
@@ -606,6 +606,11 @@ type TrackerAction struct {
 	// creation alone, the parent is the epic, and the harness refuses it where no
 	// correction is owed for the comment or one has been written for it already.
 	EpicComment string `json:"epic_comment,omitempty"`
+	// EpicFinding names the one open epic a finding the Lead Product Manager admits
+	// from a report may belong to, while epic mode is on, and is taken by a creation
+	// alone. A reviewer session then judges whether that epic already asks for it,
+	// and it joins only where it does (epicfinding.go).
+	EpicFinding string `json:"epic_finding,omitempty"`
 	// Proposal names the undecided proposal a withdrawal takes back, exactly as
 	// it was listed, and is taken by a withdrawal and by nothing else.
 	Proposal string `json:"proposal,omitempty"`
@@ -1414,6 +1419,7 @@ func (a TrackerAction) validateArguments() []error {
 		}
 		problems = append(problems, a.correctionProblems()...)
 		problems = append(problems, a.epicCheckProblems()...)
+		problems = append(problems, a.epicFindingProblems()...)
 	case actionWithdraw:
 		problems = append(problems, proposalReferenceProblems(a.Proposal)...)
 	case actionAgree:
@@ -1704,6 +1710,9 @@ func (a TrackerAction) arguments() []string {
 	}
 	if strings.TrimSpace(a.EpicComment) != "" {
 		carried = append(carried, "epic_comment")
+	}
+	if strings.TrimSpace(a.EpicFinding) != "" {
+		carried = append(carried, "epic_finding")
 	}
 	if strings.TrimSpace(a.Proposal) != "" {
 		carried = append(carried, "proposal")
@@ -2330,6 +2339,12 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 			outcome.Failure = refusal
 			return
 		}
+		// A finding naming an epic is refused before it exists where epic mode is
+		// off or the epic it names is not open.
+		if refusal := s.mayAdmitFinding(action); refusal != "" {
+			outcome.Failure = refusal
+			return
+		}
 		// Work created under an item in a named epic is outside that epic, so it is
 		// refused unless it is a piece judged for joining in this same act.
 		if !s.createsJoiningPiece(action) {
@@ -2404,7 +2419,7 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 		// that happened rather than as one that did not: the item is in the queue
 		// either way, and saying otherwise would be worse than saying nothing.
 		s.recordDirectiveOutcome(ctx, outcome, prompting, creation, created)
-		linked := s.linkCorrection(ctx, action, created.ID)
+		linked := s.linkCorrection(ctx, action, created.ID) + s.linkFinding(action, created)
 		// A child of work whose change is still on a preserved branch is told where
 		// that change is, whatever the role decomposing believed about where the
 		// substrate is, and the result says whether the child is held for it. The
