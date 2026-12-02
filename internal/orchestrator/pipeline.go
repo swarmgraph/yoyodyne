@@ -1890,7 +1890,7 @@ func (a *activeRun) claim(ctx context.Context) error {
 		return fmt.Errorf("assemble claimed work item context: %w", err)
 	}
 	a.state.IntentCommit = intentCommit
-	bundle, err := contextbundle.Assemble(contextbundle.Request{RepositoryRoot: a.pipeline.Repository, WorkItem: item, Specifications: a.pipeline.Config.Product.Specifications, IntentRoot: a.pipeline.Config.Product.IntentRoot(a.pipeline.Repository), IntentRevision: intentRevision, Withheld: a.pipeline.Config.Intake.RulesPaths()})
+	bundle, err := contextbundle.Assemble(contextbundle.Request{RepositoryRoot: a.pipeline.Repository, WorkItem: item, Specifications: a.pipeline.Config.Product.Specifications, IntentRoot: a.pipeline.Config.Product.IntentRoot(a.pipeline.Repository), IntentRevision: intentRevision, Withheld: a.pipeline.Config.Intake.RulesPaths(), Covering: a.pipeline.itemCovering(a.pipeline.Repository, item)})
 	if err != nil {
 		return fmt.Errorf("assemble claimed work item context: %w", err)
 	}
@@ -1904,7 +1904,7 @@ func (a *activeRun) claim(ctx context.Context) error {
 // assembled from, with the files the intake section holds back withheld. A run
 // that does not claim its item (teambranchresolve.go) assembles it the same way.
 func (p Pipeline) contextRequest(item beads.WorkItem) contextbundle.Request {
-	return contextbundle.Request{RepositoryRoot: p.Repository, WorkItem: item, Specifications: p.Config.Product.Specifications, IntentRoot: p.Config.Product.IntentRoot(p.Repository), Withheld: p.Config.Intake.RulesPaths()}
+	return contextbundle.Request{RepositoryRoot: p.Repository, WorkItem: item, Specifications: p.Config.Product.Specifications, IntentRoot: p.Config.Product.IntentRoot(p.Repository), Withheld: p.Config.Intake.RulesPaths(), Covering: p.itemCovering(p.Repository, item)}
 }
 
 // recordedContextTruncation carries what an item's notes lost to the context
@@ -2297,7 +2297,7 @@ func (p Pipeline) resumeRun(ctx context.Context, state runstate.State, item bead
 		return Outcome{}, ended(fmt.Errorf("assemble resumed work item context: %w", err))
 	}
 	state.IntentCommit = intentCommit
-	bundle, err := contextbundle.Assemble(contextbundle.Request{RepositoryRoot: p.Repository, WorkItem: item, Specifications: p.Config.Product.Specifications, IntentRoot: p.Config.Product.IntentRoot(p.Repository), IntentRevision: intentRevision, Withheld: p.Config.Intake.RulesPaths()})
+	bundle, err := contextbundle.Assemble(contextbundle.Request{RepositoryRoot: p.Repository, WorkItem: item, Specifications: p.Config.Product.Specifications, IntentRoot: p.Config.Product.IntentRoot(p.Repository), IntentRevision: intentRevision, Withheld: p.Config.Intake.RulesPaths(), Covering: p.itemCovering(p.Repository, item)})
 	if err != nil {
 		return Outcome{}, ended(fmt.Errorf("assemble resumed work item context: %w", err))
 	}
@@ -10804,7 +10804,10 @@ func (a *activeRun) reviewedContext(ctx context.Context, baseCommit string) (str
 	if err != nil {
 		return "", fmt.Errorf("assemble reviewed work item context at %s: %w", baseCommit, err)
 	}
-	bundle, err := contextbundle.Assemble(contextbundle.Request{RepositoryRoot: a.worktree.Path, WorkItem: a.item, Revision: revision, Specifications: p.Config.Product.Specifications, IntentRoot: p.Config.Product.IntentRoot(a.worktree.Path), IntentRevision: intentRevision, Withheld: p.Config.Intake.RulesPaths()})
+	// The reviewer is handed the documents covering what the change touches,
+	// part descriptions first, read at the base like every other reference
+	// (coveringdocuments.go).
+	bundle, err := contextbundle.Assemble(contextbundle.Request{RepositoryRoot: a.worktree.Path, WorkItem: a.item, Revision: revision, Specifications: p.Config.Product.Specifications, IntentRoot: p.Config.Product.IntentRoot(a.worktree.Path), IntentRevision: intentRevision, Withheld: p.Config.Intake.RulesPaths(), Covering: a.changeCovering(ctx)})
 	if err != nil {
 		return "", fmt.Errorf("assemble reviewed work item context at %s: %w", baseCommit, err)
 	}
@@ -11752,6 +11755,8 @@ The work backlog is upstream in the same way. The Lead Product Manager decides w
 Your worktree is yours alone, and so is the scratch directory the harness cut for this run, at ` + scratchDirectoryPlaceholder + ` — anything your work needs that your change must not carry goes there. The log you redirect a check into is the ordinary case. No other run is given that directory, so nothing you write in it can be read back by a run working beside you, and nothing in it can enter your change or leave your worktree dirty. Neither of the two obvious alternatives is one you can use: a scratch file inside the worktree is untracked content every reviewer is then shown, and the machine's temporary directory is one directory every run on this machine is handed at once — two runs redirecting a check into the same name there is one file both of them write, which on 2026-09-01 is how a run came to report a broken toolchain over another run's compile error while its own checks were passing.
 
 Documentation that describes behavior you change is part of the assigned work, not a follow-up: leave no document asserting what your change has made false. Update the ones you may edit in this same change, and for a stale upstream artifact you may not edit, propose the correction it needs.
+
+A part description, filed under ` + "`" + config.DefaultParts + "`" + `, says how one part of the product works now, and the ones covering the code your item touches are handed to you with it. If your change makes one untrue, correct it in this same change: what the part does, what it connects to, where its code is, how to test it, and its known traps are yours to correct. Its section "` + artifact.RulesSection + `" records design decisions and is not: leave it as it stands, and propose the correction to the architect. Leave its header as it stands too, except to drop from its covers a path your change removes.
 
 A change that adds a configuration key — to the configuration's schema, and so to what the shipped template or a project's file may carry — says so in its summary, naming the key. Every part of the product still running a build from before the key goes on without it until it moves onto a newer build, and a part whose build predates leaving out newer settings refuses the whole file, so whoever lands the change needs to know a restart follows; ` + "`yoyo config validate`" + ` and ` + "`yoyo doctor`" + ` name each running part that cannot read it.
 

@@ -939,8 +939,7 @@ None asks a provider anything or changes anything:
   where `product.code_folders` names folders or files, only those
   ([the configuration guide](configuration.md#where-the-code-is)). Only part descriptions count, because a
   design covering a folder says how a feature was meant to be built rather than
-  how its part works now; until the artifact contract has a part kind, every
-  code file is listed.
+  how its part works now ([part descriptions](#part-descriptions)).
 - `yoyo document behind` lists each document that covers code as **needs
   review** where a commit after its last check changed code it covers, or where
   it was never checked, with how many days late it is; and says how many are
@@ -949,6 +948,53 @@ None asks a provider anything or changes anything:
 
 Each takes `--json`. The dashboard's Design Documents page lists the same
 states ([the operations guide](operations.md#the-design-documents-page)).
+
+## Part descriptions
+
+A part description is a short account of how one part of the product works
+now, for a developer or reviewer about to change it. Where a design says why
+something was built and what was rejected, a part description says what is true
+today. It is a document of the kind `part`, filed in `docs/parts`, and owned by
+the architect, who writes one through the same write action as her designs and
+decides what it covers. It traces to the code it covers rather than to a goal,
+so it need not name anything under `supports`.
+
+Below its header it has these six sections, in this order, each a heading at
+any level; other headings may stand between them:
+
+1. What the part does
+2. Rules that must hold
+3. What it connects to
+4. Where its code is
+5. How to test it
+6. Known traps
+
+It is at most 16 KiB below its header; a part that cannot be described within
+that is split into two parts. One missing a section, with its sections out of
+order, or over the limit is refused when the documents are loaded, naming what
+is wrong, so `yoyo artifact check` and `make test` fail on it, and the write
+action refuses it before anything lands.
+
+A developer whose change makes a part description untrue corrects it in that
+same change, and the reviewer judges the correction with the rest of the
+change. The developer may correct what the part does, what it connects to,
+where its code is, how to test it, and its known traps. The section on rules
+that must hold records design decisions: a developer leaves it alone and
+proposes the correction to the architect, and a change to it, or to the
+header beyond dropping from `covers` a path the change removes, is a major
+finding for the reviewer. Because `docs/parts` is a folder a developer's change
+may touch, a part description the change leaves broken fails that change's
+`make test` rather than being sent to the architect.
+
+Every run is handed the documents covering the code its item touches, and no
+others, part descriptions first and then the designs nearest that code, under
+a heading saying what they are; any that does not fit is named as left out.
+Before a run has a change, the code its item touches is the paths its text
+names and the code covered by the documents it names, by path or by an id of
+more than one word, which is how the document answering an item is found. The
+reviewer is handed the documents covering the paths the change touches, read
+at the change's base. Invariants are not among them, because every run is
+handed those already.
 
 ## What a change upstream leaves stale
 

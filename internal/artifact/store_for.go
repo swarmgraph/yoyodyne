@@ -7,16 +7,16 @@ import "github.com/mason-bryant/yoyodyne/internal/config"
 // commands and by the repository tests, so a home added to the configuration
 // cannot be read by one and silently unknown to the other.
 //
-// What it assembles is the three artifact homes, and the invariants directory
-// excluded from them because its files carry the identity scheme this one was
-// modeled on rather than this one. The homes are read in the repository the
+// What it assembles is the four artifact homes, the parts folder among them,
+// and the invariants directory excluded from them because its files carry the
+// identity scheme this one was modeled on rather than this one. The homes are read in the repository the
 // product's intent is kept in — the companion intent repository where the
 // configuration names one, and repositoryRoot otherwise (config.Product.IntentRoot).
 func StoreFor(repositoryRoot string, product config.Product) Store {
 	return Store{
 		RepositoryRoot:  product.IntentRoot(repositoryRoot),
 		CompanionIntent: product.HasIntentRepository(),
-		Homes:           []string{product.Specifications, product.Designs, product.Decisions},
+		Homes:           []string{product.Specifications, product.Designs, product.Decisions, product.PartsHome()},
 		Excluded:        []string{product.Invariants},
 		// Which home each kind is filed in, which the list above cannot say: three
 		// directories in configuration order do not tell anything which of them a
@@ -32,6 +32,7 @@ func StoreFor(repositoryRoot string, product config.Product) Store {
 			KindDesign:        product.Designs,
 			KindSpecification: product.Designs,
 			KindDecision:      product.Decisions,
+			KindPart:          product.PartsHome(),
 			// An invariant is filed in its own directory rather than in an artifact
 			// home, and that directory is also the invariants store this one writes
 			// an invariant through (invariantStore).
