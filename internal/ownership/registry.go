@@ -183,6 +183,11 @@ type Record struct {
 	// Capacity is where a run or conversation parked or held on the provider's
 	// capacity stands, on a capacity-blocked entry.
 	Capacity CapacityStand
+
+	// WriterPassEnded is a document epic mode keeps waiting whose writer's
+	// first pass after the harness woke it about the document has ended with
+	// the document still waiting.
+	WriterPassEnded bool
 }
 
 // HoldSwitch is which of the three switches a hold entry is about.
@@ -237,6 +242,7 @@ var registry = map[Kind]Rule{
 	KindFollowUp:          followUpRule,
 	KindEmptySlot:         emptySlotRule,
 	KindStaleBuild:        staleBuildRule,
+	KindHeldDocument:      heldDocumentRule,
 }
 
 // HasRule reports whether the registry keeps a rule for a kind.

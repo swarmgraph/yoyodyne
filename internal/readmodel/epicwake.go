@@ -34,7 +34,9 @@ import (
 //     manager is not an event, because it is delivered to her as a pass of its
 //     own as every critical report is;
 //   - each comment left after an epic was delivered, for the Lead Product
-//     Manager, while some epic is open and not delivered.
+//     Manager, while some epic is open and not delivered;
+//   - each document kept waiting because it serves none of the open epics whose
+//     writer has not been woken about it, for that writer (heldDocumentEvents).
 //
 // A step owed by the operator, the reviewer, the harness or something outside
 // is no role's event, so an epic that waits only on those starts nobody. A
@@ -95,6 +97,7 @@ func EpicWakeEvents(epics *Epics, record epicscope.Record, view epicprogress.Vie
 			}
 		}
 	}
+	events = append(events, heldDocumentEvents(epics.HeldDocuments, record, view)...)
 	for _, reported := range report.ByFiling(report.Unhandled(reports, handlings)) {
 		if reported.PassFailureTask != "" || stepReports[reported.ID] {
 			continue
@@ -174,4 +177,53 @@ func followUpItems(due followup.FollowUp) []string {
 		}
 	}
 	return items
+}
+
+// maxHeldDocumentMembers bounds the members a held document's wake lists.
+const maxHeldDocumentMembers = 20
+
+// heldDocumentEvents wakes the writer of each document kept waiting for the
+// epics, once: an event is owed only until the wake is recorded on the
+// document's entry in the record of what epic mode did not start
+// (maystart.DocumentsWoken), so a restart never repeats it. The event is for
+// every open epic, so the pass is told each epic and the members it can name,
+// at most maxHeldDocumentMembers of them, in the epics' order. A program
+// manager's document wakes the Lead Product Manager, whom every event a program
+// manager would owe goes to; a document whose writer is not recorded wakes
+// nobody until the next refusal of it records one.
+func heldDocumentEvents(held []HeldDocument, record epicscope.Record, view epicprogress.View) []epicwake.Event {
+	var namings []epicprogress.Naming
+	var members []string
+	for _, epic := range record.OpenEpics() {
+		namings = append(namings, epicprogress.Of(epic))
+		for _, item := range view.Items(epic) {
+			if len(members) < maxHeldDocumentMembers && !slices.Contains(members, item) {
+				members = append(members, item)
+			}
+		}
+	}
+	var events []epicwake.Event
+	for _, document := range held {
+		if document.Woken != nil {
+			continue
+		}
+		role := document.Writer
+		if role == domain.RoleProgramManager {
+			role = domain.RoleProductManager
+		}
+		if !slices.Contains(epicwake.Roles, role) {
+			continue
+		}
+		confirmed := ""
+		if !document.ConfirmedAt.IsZero() {
+			confirmed = " on " + document.ConfirmedAt.Local().Format("2006-01-02")
+		}
+		events = append(events, epicwake.Event{
+			Key:  epicwake.HeldDocumentEvent + document.DocumentID + ":" + document.WriteID,
+			Role: role, Namings: slices.Clone(namings), Items: slices.Clone(members),
+			Says: fmt.Sprintf("document %s (%s), written by the %s and confirmed%s, is kept waiting because it serves none of the open epics: tie it to the member it serves, withdraw it, or leave it",
+				document.WriteID, singleLine(document.Title, maxCitedTitleBytes), document.Writer.Title(), confirmed),
+		})
+	}
+	return events
 }

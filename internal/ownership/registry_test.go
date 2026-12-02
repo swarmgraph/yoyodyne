@@ -91,6 +91,7 @@ func fixtureRecords() []Record {
 		func(r *Record) { r.Capacity = CapacityRunStopped },
 		func(r *Record) { r.Capacity = CapacityTurnRefused },
 		func(r *Record) { r.Capacity = "something-else" },
+		func(r *Record) { r.WriterPassEnded = true },
 	}
 	holds := []HoldSwitch{"", OperatorHold, IntakeHold, CapacityHold, "something-else"}
 	stalls := append([]StallReason{"", "something-nobody-named"}, StallReasons()...)
@@ -315,6 +316,9 @@ func TestTheRulesFollowTheDesignsTable(t *testing.T) {
 		{"a merge queue stop naming no act only a person can take is the development manager's", KindMergeQueueOverdue, Record{Reason: OperatorHumanGate}, MoverDevelopmentManager, ""},
 		{"a merge queue stop on a credential the forge refused is the operator's", KindMergeQueueOverdue, Record{Reason: OperatorCredential}, MoverOperator, OperatorCredential},
 		{"a merge queue stop on a repository setting is the operator's", KindMergeQueueOverdue, Record{Reason: OperatorRepositorySetting}, MoverOperator, OperatorRepositorySetting},
+		{"a document kept waiting for the epics is its writer's", KindHeldDocument, Record{Role: domain.RoleArchitect}, MoverArchitect, ""},
+		{"a document kept waiting after its writer's pass is the operator's, as his own hold", KindHeldDocument, Record{Role: domain.RoleArchitect, WriterPassEnded: true}, MoverOperator, OperatorOwnHold},
+		{"a document kept waiting naming no writer is the Lead Product Manager's to classify", KindHeldDocument, Record{}, MoverProductManager, ""},
 	}
 	for _, c := range cases {
 		got := Resolve(c.kind, c.record)

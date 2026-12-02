@@ -25,6 +25,11 @@ func documentsFixture() readmodel.DesignDocuments {
 				CompareURL: "https://github.com/o/r/compare/b...a", OpenURL: "vscode://file/state/document-reading-copy/a/docs/designs/merge-queue.md"},
 			{ID: "lease", Title: "The lease", Kind: "design", Path: "docs/designs/lease.md", State: doccoverage.StateCurrent},
 		},
+		Held: []readmodel.HeldDocument{
+			{DocumentID: "a-design", WriteID: "document-1.1", Title: "A design", Writer: "architect",
+				Next: "waiting on the architect, to tie it to the epic member it serves, withdraw it, or leave it waiting",
+				Line: "A design (a-design), written by the architect and confirmed on 2026-12-01; waiting on the architect, to tie it to the epic member it serves, withdraw it, or leave it waiting"},
+		},
 	}
 }
 
@@ -77,7 +82,7 @@ func TestServesTheDocumentsReadingToTheTokenAlone(t *testing.T) {
 	if response.StatusCode != http.StatusOK || !strings.HasPrefix(response.Header.Get("Content-Type"), "application/json") {
 		t.Fatalf("documents with the token: %d %s", response.StatusCode, body)
 	}
-	for _, expected := range []string{`"due":1`, `"state":"needs review"`, `"state":"current"`, `"late_days":4`, `"changes":3`, `"compare_url":"https://github.com/o/r/compare/b...a"`, `"open_url":"vscode://file/`, `"snapshot":`} {
+	for _, expected := range []string{`"due":1`, `"held":[{"document_id":"a-design"`, `"says":"A design (a-design), written by the architect`, `"state":"needs review"`, `"state":"current"`, `"late_days":4`, `"changes":3`, `"compare_url":"https://github.com/o/r/compare/b...a"`, `"open_url":"vscode://file/`, `"snapshot":`} {
 		if !strings.Contains(body, expected) {
 			t.Fatalf("the documents reading lacks %s: %s", expected, body)
 		}
@@ -121,5 +126,16 @@ func TestTheDocumentsPageLoadsNothingFromAnywhereElseAndNamesEveryStateInWords(t
 	}
 	if !strings.Contains(script, `make("span", "document-state", each.state)`) || !strings.Contains(script, `state === "current" && !showCurrent.checked`) {
 		t.Fatal("documents.js does not write each state as words, or does not hide current until asked")
+	}
+	// The documents kept waiting for the epics are a group of their own, drawn
+	// before needs update, with their state and who has to act next in words.
+	drawn, update := strings.Index(script, "drawHeld();"), strings.Index(script, `["needs update", "needs review", "current"].forEach`)
+	if drawn < 0 || update < 0 || drawn > update {
+		t.Fatal("documents.js does not draw the documents kept waiting above needs update")
+	}
+	for _, words := range []string{`make("span", "document-state", "kept waiting")`, `make("p", "", each.says + ".")`, "reading.held_problem"} {
+		if !strings.Contains(script, words) {
+			t.Fatalf("documents.js does not carry %s", words)
+		}
 	}
 }

@@ -2445,6 +2445,18 @@ landing.
 A refusal that could not be recorded is still a refusal: it says so in its
 reason, and the failure is printed on standard error.
 
+A document kept waiting this way is told about once. The first time the
+harness finds one, it wakes the role that wrote it, or the Lead Product Manager
+for a program manager's document, with the open epics and up to twenty of their
+members, and records that pass on the document's entry in `not-started.json`,
+so a restart never wakes it again. If that pass ends with the document still
+waiting, you are asked one question, said to you directly once and handled by
+the Lead Product Manager: its title, who wrote it and when, that it serves none
+of the open epics, and whether to let it land now or keep it until epic mode
+ends. The question is kept on the same entry, so it is never asked twice, and no
+answer keeps the document waiting. A newer revision of the document starts
+afresh.
+
 For a product that has named one, `yoyo status` says the mode under its four
 lines, and `yoyo status --json` carries the same under `standing.epics`. With
 epic mode on it also says:
@@ -2458,6 +2470,13 @@ epic mode on it also says:
 - how many ready items are outside every open epic, with when the first of them
   was refused a start where one was, and how many role passes were not started,
   since when;
+- the documents kept waiting for the epics: each confirmed document whose
+  publishing was refused because it serves none of the open epics, at most ten
+  by name, each with its title, the role that wrote it, the day it was
+  confirmed, and who has to act next, with how many more past ten. Who has to
+  act next is the role that wrote it until that role's pass after the wake
+  below has ended, and you after that. The JSON carries them all under
+  `held_documents`;
 - whether the review of unmet goals and the reading of outside messages may
   start, and why not;
 - each problem: an epic whose progress cannot be read, with the files; one whose
@@ -9180,6 +9199,13 @@ own copy of the documents as the target branch holds them, kept under the
 state root and replaced when the branch moves, never your checkout. The
 summary at the top also says how many code files no part description covers,
 which are due a part description and which `yoyo document uncovered` lists.
+
+While epic mode is on, a group above needs update lists the documents kept
+waiting for the epics, each with **kept waiting** written beside it and who has
+to act next, as `yoyo status` lists them (see
+[which epics the factory works on](#which-epics-the-factory-works-on)). It is read from the harness's own
+record of what epic mode did not start, beside the headers and history, and
+still changes nothing.
 
 `yoyo document behind` lists the same states in a terminal, `yoyo status`
 counts them and the code with no part description in one line, and

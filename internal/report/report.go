@@ -343,6 +343,14 @@ const ScopeOperatorQuestionRun = "epic-operator-question:"
 // "A finding admitted while epic mode is on", point 6).
 const FindingOperatorQuestionRun = "epic-finding-question:"
 
+// HeldDocumentQuestionRun opens the run identifier of the one question the
+// harness puts to the operator about a document epic mode keeps waiting because
+// it serves none of the open epics, once its writer's pass after being woken
+// about it ended with it still waiting. It is said to the operators directly,
+// once, as the questions above are (docs/designs/design-document-upkeep.md,
+// section 7, "A document already confirmed and kept waiting").
+const HeldDocumentQuestionRun = "epic-document-question:"
+
 var (
 	idPattern = regexp.MustCompile(`^report-[a-f0-9]{32}$`)
 	// buildPattern is what a recorded build may look like: a Git object name,

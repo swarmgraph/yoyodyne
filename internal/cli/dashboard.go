@@ -555,6 +555,8 @@ func (r dashboardReader) DesignDocuments(ctx context.Context) (readmodel.DesignD
 	// reading says, and nothing else.
 	if stateRoot, err := productStateRoot(resolved); err == nil {
 		sources.StateRoot = stateRoot
+		product := resolved.Config.Product.ID
+		sources.Held = func() ([]readmodel.HeldDocument, error) { return readmodel.ReadHeldDocuments(stateRoot, product) }
 	}
 	return readmodel.ReadDesignDocuments(ctx, sources)
 }

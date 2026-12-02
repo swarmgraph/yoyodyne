@@ -10,6 +10,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/epicwake"
+	"github.com/mason-bryant/yoyodyne/internal/maystart"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/report"
@@ -61,6 +62,11 @@ func (e epicWakes) Owed(ctx context.Context) (orchestrator.EpicWakeDue, error) {
 	store, err := epicwake.Open(e.parts.stateRoot, product, time.Now)
 	if err != nil {
 		return on, err
+	}
+	// A question owed the operator about a document kept waiting is filed before
+	// the events are read; one that could not be filed is tried at the next pull.
+	if err := e.askHeldDocuments(standing.Epics.HeldDocuments, reports); err != nil {
+		on.Problems = append(on.Problems, fmt.Sprintf("the question to you about a document kept waiting for the epics could not be filed, and is tried again at the next pull: %v", err))
 	}
 	events := readmodel.EpicWakeEvents(standing.Epics, record, view, reports, handlings)
 	on.Due, err = store.Owed(events)
@@ -120,7 +126,10 @@ func (e epicWakes) Woken(role domain.AgentRole, pass string, events []epicwake.K
 	if err != nil {
 		return err
 	}
-	return store.Woken(role, pass, events)
+	if err := store.Woken(role, pass, events); err != nil {
+		return err
+	}
+	return e.heldDocumentsWoken(pass, events)
 }
 
 func (e epicWakes) Ended(pass string, fired orchestrator.Fired) error {
@@ -128,5 +137,6 @@ func (e epicWakes) Ended(pass string, fired orchestrator.Fired) error {
 	if err != nil {
 		return err
 	}
-	return store.EndedWith(pass, epicwake.Ended{CostUSD: fired.CostUSD, Known: orchestrator.EpicWakeKnown(fired), Turns: fired.Turns, SentBytes: fired.SentBytes})
+	ended := store.EndedWith(pass, epicwake.Ended{CostUSD: fired.CostUSD, Known: orchestrator.EpicWakeKnown(fired), Turns: fired.Turns, SentBytes: fired.SentBytes})
+	return errors.Join(ended, maystart.DocumentPassEnded(e.parts.stateRoot, e.parts.config.Product.ID, pass, time.Now()))
 }
