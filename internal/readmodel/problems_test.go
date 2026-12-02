@@ -299,3 +299,30 @@ func TestLeftoversOfFinishedWorkAreNotCountedAsStalled(t *testing.T) {
 		}
 	}
 }
+
+// A run whose every clean-up handed to the development manager she has
+// stopped is taken off the list entirely, and one she asked to have tried
+// again says so among the leftovers.
+func TestACleanUpTheDevelopmentManagerStoppedClearsItsEntry(t *testing.T) {
+	t.Parallel()
+	handedAt := moment.Add(-time.Hour)
+	entry := func(run string) Attention {
+		return owedStepAttention(runstate.State{RunID: run, WorkItemID: "yoyodyne-open", Status: runstate.StatusFailed, Phase: runstate.PhaseComplete,
+			ReconcileFindings: []runstate.ReconcileFinding{{Step: runstate.ReconcileRun, Problem: "move the worktree failed"}}})
+	}
+	task := func(run, decision string) runstate.MaintenanceTask {
+		return runstate.MaintenanceTask{RunID: run, WorkItemID: "yoyodyne-open", Step: runstate.ReconcileRun, Problem: "move the worktree failed",
+			Passes: 3, LatestAt: handedAt, HandedOnAt: &handedAt, ReportID: "report-0123456789",
+			Decision: &runstate.MaintenanceTaskDecision{Decision: decision, Reason: "decided so", At: moment}}
+	}
+	standing := Standing{
+		ObservedAt:    moment,
+		NeedsHuman:    []Attention{entry("run-stopped"), entry("run-retried")},
+		HandedOnTasks: []runstate.MaintenanceTask{task("run-stopped", runstate.MaintenanceDecisionStop), task("run-retried", runstate.MaintenanceDecisionRetry)},
+	}
+	problems := DeriveProblems(standing, nil)
+	if len(problems) != 1 || problems[0].Entry.ID != "run-retried" || problems[0].Kind != ProblemLeftover ||
+		!strings.Contains(problems[0].Leftover, "asked for it to be tried again at the next pass") {
+		t.Fatalf("problems = %+v, want only the retried run, saying it is tried at the next pass", problems)
+	}
+}

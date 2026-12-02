@@ -160,7 +160,7 @@ const (
 
 // triageDecisions lists the vocabulary in the order the contract states it, so a
 // refusal names exactly what was available.
-var triageDecisions = append(runstate.TriageDecisionVocabulary(), decisionRepairFromFeedback, decisionCross, decisionRetryDocument, decisionRetireDocument, decisionGiveBackClaim, decisionLeaveClaimSpent)
+var triageDecisions = append(runstate.TriageDecisionVocabulary(), decisionRepairFromFeedback, decisionCross, decisionRetryDocument, decisionRetireDocument, decisionGiveBackClaim, decisionLeaveClaimSpent, decisionRetryCleanup, decisionStopCleanup)
 
 // triageSettles is which docketed stoppage each decision is an answer to, and
 // therefore which entry it closes. It is a map from the vocabulary rather than a
@@ -287,6 +287,11 @@ var triageVerbs = map[string]string{
 	// entries the vocabulary check reads and nothing more.
 	decisionRetryDocument:  "Triaged: its document landed again through a fresh run",
 	decisionRetireDocument: "Triaged: its document publication retired, its pull request closed",
+	// A clean-up handed on has no item to write a note on either: the decision
+	// is recorded with the failing count, and these are the entries the
+	// vocabulary check reads.
+	decisionRetryCleanup: "Triaged: a clean-up handed on to be tried again at the next maintenance pass",
+	decisionStopCleanup:  "Triaged: a clean-up handed on never to be tried again",
 	// A decision about a spent re-run claim is recorded on the claim, and these
 	// are the sentences its note on the item opens with.
 	decisionRepairFromFeedback: "Triaged: repaired from feedback on the pull request into the team's branch that carries it",
@@ -472,6 +477,8 @@ func (a TrackerAction) triageProblems() []error {
 	switch run := strings.TrimSpace(a.Run); {
 	case run == "" && a.decidesDocument():
 		problems = append(problems, fmt.Errorf("triage %q requires \"run\", the stopped document publication's run the docket entry names", strings.TrimSpace(a.Decision)))
+	case run == "" && a.decidesCleanup():
+		problems = append(problems, fmt.Errorf("triage %q requires \"run\", the run the report handing you the clean-up names", strings.TrimSpace(a.Decision)))
 	case run == "" && !runlessDecisions[strings.TrimSpace(a.Decision)]:
 		problems = append(problems, fmt.Errorf("triage requires \"run\", the run the docket entry names; only %q and %q may leave it out, for an attempt that never became a run, which names none",
 			decisionWait, decisionEscalate))
@@ -879,6 +886,10 @@ func (s *Session) carryOutTriage(ctx context.Context, outcome *TrackerOutcome) {
 	}
 	if action.decidesDocument() {
 		s.carryOutDocumentDecision(ctx, outcome, decision, run)
+		return
+	}
+	if action.decidesCleanup() {
+		s.carryOutCleanupDecision(outcome, decision, run)
 		return
 	}
 	if err := s.refuseDocumentRun(ctx, decision, run); err != nil {

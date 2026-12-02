@@ -325,6 +325,11 @@ func DeriveProblems(s Standing, items []beads.WorkItem) []Problem {
 			continue
 		}
 		kind := problemKindOf(entry)
+		if leftovers.stoppedRun(entry) {
+			// The development manager stopped every clean-up of this run that was
+			// handed to her, so its entry clears: nothing is left to move.
+			continue
+		}
 		leftover, nextTry := leftovers.of(entry)
 		if leftover != "" {
 			kind = ProblemLeftover
@@ -495,6 +500,9 @@ func (l leftoverReading) of(entry Attention) (string, *time.Time) {
 		var next time.Time
 		for _, task := range tasks {
 			says = append(says, task.Says())
+			if task.Stopped() {
+				continue
+			}
 			if next.IsZero() || task.NextTry().Before(next) {
 				next = task.NextTry()
 			}
@@ -505,4 +513,23 @@ func (l leftoverReading) of(entry Attention) (string, *time.Time) {
 		return fmt.Sprintf("Left over from finished work: %s is closed and this run has ended, so nothing here is work that should be moving; who clears it is said beside it.", entry.WorkItemID), nil
 	}
 	return "", nil
+}
+
+// stoppedRun reports an ended run's entry whose every clean-up handed to the
+// development manager she has stopped. An entry the operator owns is never
+// dropped, so his line and his slice of the problems stay one set.
+func (l leftoverReading) stoppedRun(entry Attention) bool {
+	if entry.Kind != AttentionOwedStep && entry.Kind != AttentionPublication || entry.Mover.IsOperator() {
+		return false
+	}
+	tasks := l.handed[entry.ID]
+	if len(tasks) == 0 {
+		return false
+	}
+	for _, task := range tasks {
+		if !task.Stopped() {
+			return false
+		}
+	}
+	return true
 }

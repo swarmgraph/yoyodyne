@@ -306,6 +306,7 @@ not be paired with its concern instead.
 | `steer.go`, `work.go`, `milestone.go` | console slash commands: `/work`, `/stop`, `commandMenu` (the list a slash opens at the prompt, read out of `commandHelp`), surveys (`SurveyWork`), `StartWork`, `StopWork` |
 | `turncommand.go` | a command typed while a turn is being answered: carried out at once on a copy of the conversation, what it would write kept and written when the turn ends |
 | `triage.go`, `triagestop.go`, `repair.go` | development manager decisions on stopped runs |
+| `cleanupdecision.go` | the development manager's `retry-cleanup` and `stop-cleanup` on a clean-up of a finished run the maintenance pass handed her, recorded through `Options.Cleanups` (`runstate.MaintenanceTaskStore`) |
 | `proposal.go`, `admission.go`, `resemblance.go`, `condition.go`, `concern.go`, `decision.go`, `withdraw.go` | proposals, admission without asking, duplicates, concerns, the grammar a single message decides proposals in |
 | `askone.go` | the console's one-at-a-time question about each proposal and document: `readOneAnswer` (approve, decline, ask first, or leave waiting), what deciding it unblocks, the question asked before deciding (`followUp`, taken by `converse` as the next message) and the items put again after the next message (`putAgain`) |
 | `amendment.go`, `amendmentdecision.go` | changes other roles proposed to this role's documents, delivered into its turns, and the `amendment` tracker action that decides one under the owner's authority (carried out without a tracker, from `applyTrackerAction`) |

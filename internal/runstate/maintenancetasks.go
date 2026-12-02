@@ -13,15 +13,18 @@ package runstate
 // a row it has failed with the same kind of error. The third such pass hands it
 // to the development manager in a report, and from then on it is tried once a
 // day, or at once when its run or item changes or the harness moves to a new
-// build. A success removes it; a different error starts its count again.
+// build. A success removes it; a different error starts its count again. The
+// development manager may decide about one handed to her: "retry-cleanup" has
+// the next pass try it, and "stop-cleanup" has the harness never try it again.
 //
 // The kept changes of closed items (ReconcileSuperseded) and the forge's side of
 // a publication are not counted here: what clears those is the other half of the
 // same design.
 //
-// The reconcile sweep is the only writer, and one sweep runs at a time, but the
-// write still takes a lock so a sweep typed by hand beside the pass's cannot
-// interleave with it.
+// Two things write it: the reconcile sweep, with what it counted, and the
+// development manager's conversation, with her decision. Each write reads,
+// changes and writes the record under one lock, and the sweep's keeps any
+// decision recorded while it ran.
 
 import (
 	"context"
@@ -139,6 +142,39 @@ type MaintenanceTask struct {
 	// the report that did; both absent until then.
 	HandedOnAt *time.Time `json:"handed_on_at,omitempty"`
 	ReportID   string     `json:"report_id,omitempty"`
+	// Decision is the development manager's latest decision about a clean-up
+	// handed to her, absent until she takes one.
+	Decision *MaintenanceTaskDecision `json:"decision,omitempty"`
+}
+
+// The two decisions the development manager takes on a clean-up handed to her.
+const (
+	// MaintenanceDecisionRetry has the next pass try it, whatever the day's wait.
+	MaintenanceDecisionRetry = "retry-cleanup"
+	// MaintenanceDecisionStop has the harness never try it again, and takes its
+	// run off the leftovers of finished work.
+	MaintenanceDecisionStop = "stop-cleanup"
+)
+
+// MaintenanceTaskDecision is one decision of the development manager about a
+// clean-up handed to her: which, why, who took it, and when.
+type MaintenanceTaskDecision struct {
+	Decision  string    `json:"decision"`
+	Reason    string    `json:"reason"`
+	DecidedBy string    `json:"decided_by"`
+	At        time.Time `json:"at"`
+}
+
+// Stopped reports a clean-up the development manager decided is never to be
+// tried again.
+func (t MaintenanceTask) Stopped() bool {
+	return t.Decision != nil && t.Decision.Decision == MaintenanceDecisionStop
+}
+
+// retryAsked reports a clean-up the development manager asked to have tried
+// again, and that has not been tried since she asked.
+func (t MaintenanceTask) retryAsked() bool {
+	return t.Decision != nil && t.Decision.Decision == MaintenanceDecisionRetry && t.Decision.At.After(t.LatestAt)
 }
 
 // HandedOn reports a clean-up that was handed to the development manager.
@@ -149,10 +185,14 @@ func (t MaintenanceTask) HandedOn() bool { return t.HandedOnAt != nil }
 func (t MaintenanceTask) NextTry() time.Time { return t.LatestAt.Add(MaintenanceTaskRetryEvery) }
 
 // Due reports whether the sweep should try the clean-up this pass: always while
-// it has not been handed on, and after that once a day or at once when
-// something it depends on has changed.
+// it has not been handed on; after that once a day, at once when something it
+// depends on has changed, and at the next pass after the development manager
+// asks for it; and never once she has stopped it.
 func (t MaintenanceTask) Due(now time.Time, current MaintenanceTaskSeen) bool {
-	return !t.HandedOn() || !now.Before(t.NextTry()) || current.ChangedFrom(t.Seen)
+	if t.Stopped() {
+		return false
+	}
+	return !t.HandedOn() || t.retryAsked() || !now.Before(t.NextTry()) || current.ChangedFrom(t.Seen)
 }
 
 // Says is the clean-up as a person reads it on a surface: what it is for, how
@@ -164,8 +204,14 @@ func (t MaintenanceTask) Says() string {
 	if !t.HandedOn() {
 		return says
 	}
-	return says + fmt.Sprintf("; it was handed to the development manager in report %s, and the harness now tries it once a day, or at once when its run or item changes or the harness moves to a new build",
-		t.ReportID)
+	says += fmt.Sprintf("; it was handed to the development manager in report %s", t.ReportID)
+	switch {
+	case t.Stopped():
+		return says + fmt.Sprintf(", who stopped it, so the harness never tries it again: %s", t.Decision.Reason)
+	case t.retryAsked():
+		return says + fmt.Sprintf(", who asked for it to be tried again at the next pass: %s", t.Decision.Reason)
+	}
+	return says + ", and the harness now tries it once a day, or at once when its run or item changes or the harness moves to a new build, until it succeeds or she decides to try it again now or to stop trying it"
 }
 
 // MaintenanceTasks is every clean-up that is failing, one per run and step.
@@ -185,6 +231,49 @@ func (m MaintenanceTasks) Find(runID string, step ReconcileStep) (MaintenanceTas
 		return m.Tasks[index], true
 	}
 	return MaintenanceTask{}, false
+}
+
+// Decide records the development manager's decision about every clean-up of
+// one run that was handed to her, and returns those it was recorded on. A run
+// with none handed on is refused, since there is nothing for her to decide.
+func (m *MaintenanceTasks) Decide(runID string, decision MaintenanceTaskDecision) ([]MaintenanceTask, error) {
+	if decision.Decision != MaintenanceDecisionRetry && decision.Decision != MaintenanceDecisionStop {
+		return nil, fmt.Errorf("a decision about a clean-up is %q or %q, not %q", MaintenanceDecisionRetry, MaintenanceDecisionStop, decision.Decision)
+	}
+	if strings.TrimSpace(decision.Reason) == "" {
+		return nil, errors.New("a decision about a clean-up is recorded with its reason, and none was given")
+	}
+	decision.Reason = oneline.Fold(decision.Reason, maxMaintenanceProblemBytes)
+	decision.DecidedBy = oneline.Fold(decision.DecidedBy, maxMaintenanceProblemBytes)
+	decision.At = decision.At.UTC()
+	var decided []MaintenanceTask
+	for index := range m.Tasks {
+		if m.Tasks[index].RunID == runID && m.Tasks[index].HandedOn() {
+			recorded := decision
+			m.Tasks[index].Decision = &recorded
+			decided = append(decided, m.Tasks[index])
+		}
+	}
+	if len(decided) == 0 {
+		return nil, fmt.Errorf("no clean-up of run %s was handed to the development manager, so there is nothing to decide about it", runID)
+	}
+	return decided, nil
+}
+
+// carryDecisions keeps on each clean-up here the decision a newer copy of the
+// record holds for the same clean-up, so a sweep writing what it counted never
+// drops a decision taken while it ran.
+func (m *MaintenanceTasks) carryDecisions(newer MaintenanceTasks) {
+	for _, task := range newer.Tasks {
+		index := m.find(task.RunID, task.Step)
+		if index < 0 || task.Decision == nil || !m.Tasks[index].HandedOn() {
+			continue
+		}
+		if current := m.Tasks[index].Decision; current == nil || task.Decision.At.After(current.At) {
+			decided := *task.Decision
+			m.Tasks[index].Decision = &decided
+		}
+	}
 }
 
 // HandedOn is every clean-up that was handed to the development manager.
@@ -307,19 +396,30 @@ func (s *MaintenanceTaskStore) Read() (MaintenanceTasks, error) {
 	return record, nil
 }
 
-// Write replaces the record under its lock.
+// Write replaces the record under its lock with what a sweep counted, keeping
+// any decision the development manager recorded since the sweep read it.
 func (s *MaintenanceTaskStore) Write(record MaintenanceTasks) error {
-	record.SchemaVersion, record.ProductID = MaintenanceTasksSchemaVersion, s.productID
-	if record.Tasks == nil {
-		record.Tasks = []MaintenanceTask{}
-	}
-	encoded, err := encodeRecord("maintenance task record", record)
-	if err != nil {
-		return err
-	}
-	if len(encoded) > maxEncodedStateBytes {
-		return fmt.Errorf("encoded maintenance task record is %d bytes, limit is %d", len(encoded), maxEncodedStateBytes)
-	}
+	return s.update(func(current MaintenanceTasks) (MaintenanceTasks, error) {
+		record.carryDecisions(current)
+		return record, nil
+	})
+}
+
+// Decide records the development manager's decision about the clean-ups of one
+// run that were handed to her, and returns those it was recorded on.
+func (s *MaintenanceTaskStore) Decide(runID string, decision MaintenanceTaskDecision) ([]MaintenanceTask, error) {
+	var decided []MaintenanceTask
+	err := s.update(func(current MaintenanceTasks) (MaintenanceTasks, error) {
+		var err error
+		decided, err = current.Decide(runID, decision)
+		return current, err
+	})
+	return decided, err
+}
+
+// update reads the record, changes it, and writes it back, all under its lock,
+// so two writers never lose each other's change.
+func (s *MaintenanceTaskStore) update(change func(MaintenanceTasks) (MaintenanceTasks, error)) error {
 	root, err := pinStateRoot(s.stateRoot, s.anchor)
 	if err != nil {
 		return fmt.Errorf("pin the maintenance task record's state root: %w", err)
@@ -338,6 +438,27 @@ func (s *MaintenanceTaskStore) Write(record MaintenanceTasks) error {
 		return fmt.Errorf("lock the maintenance task record: %w", err)
 	}
 	defer unlockStateFile(lock)
+	current, err := s.Read()
+	if err != nil {
+		// A record this build cannot read is replaced rather than left to stop
+		// every later pass from counting.
+		current = MaintenanceTasks{SchemaVersion: MaintenanceTasksSchemaVersion, ProductID: s.productID}
+	}
+	record, err := change(current)
+	if err != nil {
+		return err
+	}
+	record.SchemaVersion, record.ProductID = MaintenanceTasksSchemaVersion, s.productID
+	if record.Tasks == nil {
+		record.Tasks = []MaintenanceTask{}
+	}
+	encoded, err := encodeRecord("maintenance task record", record)
+	if err != nil {
+		return err
+	}
+	if len(encoded) > maxEncodedStateBytes {
+		return fmt.Errorf("encoded maintenance task record is %d bytes, limit is %d", len(encoded), maxEncodedStateBytes)
+	}
 	if err := root.WriteFile(filepath.Join(directory, maintenanceTasksFile), encoded, 0o600, false); err != nil {
 		return fmt.Errorf("write the maintenance task record: %w", err)
 	}

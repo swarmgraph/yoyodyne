@@ -352,7 +352,7 @@
       },
       "identity": "leftover:owed-step:run-cleanup:yoyodyne-ifd.222",
       "kind": "leftover",
-      "leftover": "Left over: the maintenance pass's clean-up to settle what the run left once it ended of run run-cleanup has failed the same way on 3 passes in a row: clean up reconciled run run-cleanup: worktree path is not a registered worktree; it was handed to the development manager in report report-0123456789abcdef0123456789abcdef, and the harness now tries it once a day, or at once when its run or item changes or the harness moves to a new build.",
+      "leftover": "Left over: the maintenance pass's clean-up to settle what the run left once it ended of run run-cleanup has failed the same way on 3 passes in a row: clean up reconciled run run-cleanup: worktree path is not a registered worktree; it was handed to the development manager in report report-0123456789abcdef0123456789abcdef, and the harness now tries it once a day, or at once when its run or item changes or the harness moves to a new build, until it succeeds or she decides to try it again now or to stop trying it.",
       "next_try": "2026-09-22T13:00:00Z",
       "sources": [
         "run-cleanup",

@@ -17,6 +17,9 @@ package orchestrator
 // report to the development manager, and a success removes the clean-up and,
 // where it had been handed on, tells its item. A clean-up already done — its
 // run's finding gone without the sweep trying it — is removed the same way.
+// A clean-up the development manager stopped ("stop-cleanup") is put off on
+// every pass, and one she asked to have tried again ("retry-cleanup") is due
+// at the next pass (runstate's MaintenanceTask.Due).
 
 import (
 	"context"
@@ -81,6 +84,9 @@ type MaintenanceTaskPass struct {
 	HandedOn []string `json:"handed_on,omitempty"`
 	PutOff   []string `json:"put_off,omitempty"`
 	Cleared  []string `json:"cleared,omitempty"`
+	// Stopped is each clean-up the development manager decided is never to be
+	// tried again, which this pass did not try.
+	Stopped []string `json:"stopped,omitempty"`
 	// Failing is how many cleanups are failing after this pass.
 	Failing int    `json:"failing"`
 	Problem string `json:"problem,omitempty"`
@@ -168,6 +174,9 @@ func (r Reconciler) putOff(runID string, step runstate.ReconcileStep) string {
 	if !held {
 		return ""
 	}
+	if task.Stopped() {
+		return fmt.Sprintf("not tried: the development manager stopped trying it (%s), so the harness never tries it again", task.Decision.Reason)
+	}
 	return fmt.Sprintf("not tried this pass: it failed the same way on %d passes in a row and was handed to the development manager in report %s; it is next tried after %s, or at once when its run or item changes",
 		task.Passes, task.ReportID, task.NextTry().Local().Format("2006-01-02 15:04 MST"))
 }
@@ -239,16 +248,15 @@ func (r Reconciler) FinishMaintenanceTasks(ctx context.Context) MaintenanceTaskP
 		tasks.tasks.HandOff(task.RunID, task.Step, id, now)
 		pass.HandedOn = append(pass.HandedOn, fmt.Sprintf("%s (%s)", describeTask(task), id))
 	}
-	// A clean-up neither tried nor put off this pass is one the sweep no longer
-	// reaches; where its run's record holds no finding at that step any more,
-	// what it was for is done.
+	// A clean-up not tried this pass — put off, stopped, or one the sweep no
+	// longer reaches — is checked before it is tried again: where its run's
+	// record holds no finding at that step any more, what it was for is done, and
+	// it is cleared without trying it.
+	done := map[string]bool{}
 	if reader, ok := r.Store.(runReader); ok {
 		for _, task := range slices.Clone(tasks.tasks.Tasks) {
 			key := maintenanceKey(task.RunID, task.Step)
 			if _, tried := tasks.tried[key]; tried {
-				continue
-			}
-			if _, held := tasks.putOff[key]; held {
 				continue
 			}
 			state, err := reader.Read(task.RunID)
@@ -256,6 +264,7 @@ func (r Reconciler) FinishMaintenanceTasks(ctx context.Context) MaintenanceTaskP
 				continue
 			}
 			tasks.tasks.Succeeded(task.RunID, task.Step)
+			done[key] = true
 			if task.HandedOn() {
 				pass.Cleared = append(pass.Cleared, describeTask(task))
 				if problem := r.tellCleared(ctx, task, "what it was for is already done"); problem != "" {
@@ -264,10 +273,17 @@ func (r Reconciler) FinishMaintenanceTasks(ctx context.Context) MaintenanceTaskP
 			}
 		}
 	}
-	for _, task := range tasks.putOff {
-		pass.PutOff = append(pass.PutOff, describeTask(task))
+	for key, task := range tasks.putOff {
+		switch {
+		case done[key]:
+		case task.Stopped():
+			pass.Stopped = append(pass.Stopped, describeTask(task))
+		default:
+			pass.PutOff = append(pass.PutOff, describeTask(task))
+		}
 	}
 	slices.Sort(pass.PutOff)
+	slices.Sort(pass.Stopped)
 	if err := tasks.Record.Write(tasks.tasks); err != nil {
 		problems = append(problems, fmt.Sprintf("the count of failing cleanups could not be written, so this pass is counted again by the next: %v", err))
 	}
@@ -292,6 +308,7 @@ func (m *MaintenanceTasks) handOff(task runstate.MaintenanceTask, now time.Time)
 	}
 	message := fmt.Sprintf("The maintenance pass's clean-up to %s of run %s, for %s, has failed the same way on %d passes in a row since %s: %s. "+
 		"The harness now tries it once a day instead of on every pass, and at once when the run or its item changes or the harness moves to a new build; a success clears it and says so on the item. "+
+		"Two decisions are yours, each a triage action naming this run and a reason: \"retry-cleanup\" has the next pass try it, and \"stop-cleanup\" has the harness never try it again and takes the run off the leftovers of finished work. "+
 		"Nothing here needs the operator: what fails is named above, and the run's finding in yoyo status carries the rest.",
 		runstate.MaintenanceTaskPurpose(task.Step), task.RunID, item, task.Passes, task.FirstAt.Local().Format("2006-01-02 15:04 MST"), task.Problem)
 	attribution := m.Attribution

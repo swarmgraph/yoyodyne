@@ -554,7 +554,12 @@ Each pass takes sixteen steps, in this order, and each is recorded:
   process number or identifier it names) is handed to the development manager
   in one warning report, and from then on is tried once a day, or at once when
   its run or item changes or the harness moves to a new build, rather than on
-  every pass. A success clears it and says so on the item. The count is kept
+  every pass. A success clears it and says so on the item, and so does finding,
+  before trying it, that its run no longer holds the finding. The development
+  manager decides about one handed to her with a `triage` action naming its
+  run and her reason: `retry-cleanup` has the next pass try it, and
+  `stop-cleanup` has the harness never try it again and takes the run off the
+  leftovers of finished work. The count, and her decisions, are kept
   in `maintenance-tasks.json` in the product's state directory
   ([the design](designs/clearing-leftovers-of-finished-work.md), section 2),
   and each pass's `yoyo reconcile` output names what it handed on, put off, or

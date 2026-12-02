@@ -63,7 +63,8 @@ func TestACleanUpFailingTheSameWayIsHandedOnAndNotTriedEveryPass(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	runs := &maintenanceRuns{run: runstate.State{RunID: "run-0123abcd", WorkItemID: "yoyodyne-ifd.430.72", Status: runstate.StatusFailed}}
+	runs := &maintenanceRuns{run: runstate.State{RunID: "run-0123abcd", WorkItemID: "yoyodyne-ifd.430.72", Status: runstate.StatusFailed,
+		ReconcileFindings: []runstate.ReconcileFinding{{Step: runstate.ReconcileRun, Problem: "move the worktree failed"}}}}
 	tracker := &maintenanceTracker{}
 	reports := &maintenanceReports{}
 	start := time.Date(2026, 12, 2, 20, 0, 0, 0, time.UTC)
@@ -123,5 +124,74 @@ func TestACleanUpFailingTheSameWayIsHandedOnAndNotTriedEveryPass(t *testing.T) {
 	result, _ = pass(start.Add(4*time.Hour+runstate.MaintenanceTaskRetryEvery), "", false)
 	if len(result.Cleared) != 1 || result.Failing != 0 || len(tracker.notes) != 1 || !strings.Contains(tracker.notes[0], "no longer fails") {
 		t.Fatalf("the success after the run changed = %+v, notes %v, want it cleared and its item told", result, tracker.notes)
+	}
+}
+
+// The development manager's two decisions reach the sweep: after
+// "retry-cleanup" the next pass tries the clean-up within its day's wait, and
+// after "stop-cleanup" no pass tries it again, even a day later. A decision
+// recorded while a sweep runs is kept by the count that sweep writes.
+func TestTheDevelopmentManagersDecisionsDecideWhetherAHandedOnCleanUpIsTried(t *testing.T) {
+	t.Parallel()
+	store, err := runstate.NewMaintenanceTaskStore(t.TempDir(), "yoyodyne")
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := time.Date(2026, 12, 2, 20, 0, 0, 0, time.UTC)
+	var handed runstate.MaintenanceTasks
+	for range runstate.MaintenanceTaskPassesBeforeHandOff {
+		handed.Failed("run-0123abcd", "yoyodyne-ifd.430.72", runstate.ReconcileRun, "move the worktree failed", runstate.MaintenanceTaskSeen{}, start)
+	}
+	handed.HandOff("run-0123abcd", runstate.ReconcileRun, "report-0123456789", start)
+	if err := store.Write(handed); err != nil {
+		t.Fatal(err)
+	}
+	runs := &maintenanceRuns{run: runstate.State{RunID: "run-0123abcd", WorkItemID: "yoyodyne-ifd.430.72", Status: runstate.StatusFailed,
+		ReconcileFindings: []runstate.ReconcileFinding{{Step: runstate.ReconcileRun, Problem: "move the worktree failed"}}}}
+	reconcilerAt := func(at time.Time) Reconciler {
+		return Reconciler{Tracker: &maintenanceTracker{}, Store: runs, Worktrees: maintenanceWorktrees{}, Clock: fixedClock{at: at},
+			MaintenanceTasks: &MaintenanceTasks{Record: store, Reports: &maintenanceReports{}}}
+	}
+	decide := func(decision string, at time.Time) {
+		t.Helper()
+		if _, err := store.Decide("run-0123abcd", runstate.MaintenanceTaskDecision{Decision: decision, Reason: "decided", DecidedBy: "the development manager", At: at}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Asked to try again while a sweep is running: that sweep writes its count,
+	// and the decision is still there for the next.
+	sweeping := reconcilerAt(start.Add(time.Hour))
+	sweeping.BeginMaintenanceTasks(context.Background())
+	decide(runstate.MaintenanceDecisionRetry, start.Add(time.Hour))
+	if pass := sweeping.FinishMaintenanceTasks(context.Background()); len(pass.PutOff) != 1 || pass.Problem != "" {
+		t.Fatalf("the sweep running as she decided = %+v, want it put off", pass)
+	}
+	next := reconcilerAt(start.Add(2 * time.Hour))
+	next.BeginMaintenanceTasks(context.Background())
+	if detail := next.putOff("run-0123abcd", runstate.ReconcileRun); detail != "" {
+		t.Fatalf("the pass after her retry put it off: %s", detail)
+	}
+	next.noteTry("run-0123abcd", "yoyodyne-ifd.430.72", runstate.ReconcileRun, "move the worktree failed")
+	next.FinishMaintenanceTasks(context.Background())
+	after := reconcilerAt(start.Add(3 * time.Hour))
+	after.BeginMaintenanceTasks(context.Background())
+	if after.putOff("run-0123abcd", runstate.ReconcileRun) == "" {
+		t.Fatal("a retry was taken again on the pass after the one it asked for")
+	}
+	after.FinishMaintenanceTasks(context.Background())
+
+	decide(runstate.MaintenanceDecisionStop, start.Add(4*time.Hour))
+	stopped := reconcilerAt(start.Add(5 * 24 * time.Hour))
+	stopped.BeginMaintenanceTasks(context.Background())
+	results, err := stopped.Reconcile(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runs.adopted != 0 || len(results) != 1 || results[0].Action != ActionPutOff || !strings.Contains(results[0].Detail, "stopped trying it") {
+		t.Fatalf("five days after she stopped it the sweep settled %+v and adopted the run %d times, want it never tried", results, runs.adopted)
+	}
+	if pass := stopped.FinishMaintenanceTasks(context.Background()); len(pass.Stopped) != 1 || len(pass.PutOff) != 0 {
+		t.Fatalf("the stopped clean-up's pass = %+v, want it listed as stopped", pass)
 	}
 }

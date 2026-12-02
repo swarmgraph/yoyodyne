@@ -1292,6 +1292,13 @@ func (a TrackerAction) validateSubject() error {
 			return errors.New("held_document does not take an id; it names the held document it decides in \"document\", and a document is not a work item")
 		}
 		return nil
+	case a.decidesCleanup():
+		// A clean-up handed on is decided on its run, and recorded with the
+		// failing count rather than on an item.
+		if id != "" && id != strings.TrimSpace(a.Run) {
+			return fmt.Errorf("triage %q takes no id: it answers a clean-up handed on, which is decided on its run, so it names the run alone", strings.TrimSpace(a.Decision))
+		}
+		return nil
 	case a.decidesDocument():
 		// A document publication has no work item: the decision names its run and
 		// is recorded there. An id naming the run's own record is accepted, since
@@ -1313,7 +1320,7 @@ func (a TrackerAction) actsOnExistingItem() bool {
 	if a.readsReport() {
 		return false
 	}
-	if a.decidesDocument() {
+	if a.decidesDocument() || a.decidesCleanup() {
 		return false
 	}
 	switch a.Action {

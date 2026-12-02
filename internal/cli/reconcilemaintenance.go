@@ -5,6 +5,8 @@ import (
 	"io"
 
 	"github.com/mason-bryant/yoyodyne/internal/buildinfo"
+	"github.com/mason-bryant/yoyodyne/internal/chat"
+	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
@@ -39,10 +41,28 @@ func printMaintenanceTasks(stdout, stderr io.Writer, pass orchestrator.Maintenan
 	for _, putOff := range pass.PutOff {
 		fmt.Fprintf(stdout, "not tried this pass, because it was handed to the development manager and is tried once a day: %s\n", putOff)
 	}
+	for _, stopped := range pass.Stopped {
+		fmt.Fprintf(stdout, "not tried, because the development manager stopped trying it: %s\n", stopped)
+	}
 	for _, cleared := range pass.Cleared {
 		fmt.Fprintf(stdout, "no longer failing, so it waits on nobody: %s\n", cleared)
 	}
 	if pass.Problem != "" {
 		fmt.Fprintf(stderr, "the count of failing cleanups: %s\n", pass.Problem)
 	}
+}
+
+// conversationCleanups is where the development manager's decision about a
+// clean-up the maintenance pass handed to her is recorded, for her
+// conversation and no other: the same record the sweep counts in, so the next
+// pass reads it.
+func conversationCleanups(parts components, role domain.AgentRole) chat.HandedOnCleanups {
+	if role != domain.RoleDevelopmentManager {
+		return nil
+	}
+	store, err := runstate.NewMaintenanceTaskStore(parts.stateRoot, parts.config.Product.ID)
+	if err != nil {
+		return nil
+	}
+	return store
 }
