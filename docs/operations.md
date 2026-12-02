@@ -9172,10 +9172,12 @@ landed since, a link to the forge's comparison of those commits where the
 remote is on GitHub, and an Open link. The Open link opens the document in the
 editor `services.dashboard.editor` names, VS Code by default, in the harness's
 own copy of the documents as the target branch holds them, kept under the
-state root and replaced when the branch moves, never your checkout.
+state root and replaced when the branch moves, never your checkout. The
+summary at the top also says how many code files no part description covers,
+which are due a part description and which `yoyo document uncovered` lists.
 
 `yoyo document behind` lists the same states in a terminal, `yoyo status`
-counts them in one line, and
+counts them and the code with no part description in one line, and
 [the artifacts guide](artifacts.md#what-a-document-covers) says how a
 document records the code it covers and how the quick check after each landing
 decides its state.

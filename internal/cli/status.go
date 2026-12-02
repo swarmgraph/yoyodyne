@@ -546,6 +546,10 @@ func statusDocumentsDue(ctx context.Context, configPath string) (*readmodel.Desi
 		Documents: func() ([]doccoverage.Document, error) { return loaded.documents, nil },
 		Checks:    func() (map[string]doccoverage.CheckResult, error) { return loaded.checks, nil },
 		Git:       loaded.git,
+		// Code no part description covers is due a part description, and is
+		// counted on the same list.
+		CodeFolders:   loaded.codeFolders,
+		DocumentHomes: loaded.homes,
 	})
 	if err != nil {
 		return nil, "the documents due could not be read: " + err.Error()

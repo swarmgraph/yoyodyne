@@ -544,8 +544,12 @@ func (r dashboardReader) DesignDocuments(ctx context.Context) (readmodel.DesignD
 		Documents: func() ([]doccoverage.Document, error) { return loaded.documents, nil },
 		Checks:    func() (map[string]doccoverage.CheckResult, error) { return loaded.checks, nil },
 		Git:       loaded.git,
-		Editor:    resolved.Config.Services.Dashboard.Editor,
-		Remote:    resolved.Config.Execution.Remote,
+		// Code no part description covers is due a part description, and is
+		// counted on the same list.
+		CodeFolders:   loaded.codeFolders,
+		DocumentHomes: loaded.homes,
+		Editor:        resolved.Config.Services.Dashboard.Editor,
+		Remote:        resolved.Config.Execution.Remote,
 	}
 	// A state root that cannot be resolved costs the Open links, which the
 	// reading says, and nothing else.

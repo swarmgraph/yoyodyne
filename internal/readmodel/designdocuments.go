@@ -27,6 +27,11 @@ type DesignDocumentSources struct {
 	Checks func() (map[string]doccoverage.CheckResult, error)
 	// Git reads the target branch: the primary checkout, whose HEAD is it.
 	Git doccoverage.Git
+	// CodeFolders is product.code_folders and DocumentHomes the document
+	// homes: together they say which tracked files are code, for the count of
+	// code no part description covers (doccoverage.Uncovered).
+	CodeFolders   []string
+	DocumentHomes []string
 	// StateRoot is the harness's state folder, where the reading copy of the
 	// documents is kept. Empty, the page offers no Open links.
 	StateRoot string
@@ -48,6 +53,9 @@ type DesignDocuments struct {
 	NeedsUpdate int `json:"needs_update"`
 	NeedsReview int `json:"needs_review"`
 	Current     int `json:"current"`
+	// UncoveredCode is how many code files no part description covers. Each
+	// is due a part description, and `yoyo document uncovered` lists them.
+	UncoveredCode int `json:"uncovered_code"`
 	// Documents is every document that covers code, or that a check or the
 	// review of every design put on the list: needs update first, then needs
 	// review, then current, the latest first within each.
@@ -111,11 +119,16 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 	if err != nil {
 		return DesignDocuments{}, err
 	}
+	files, err := sources.Git.TrackedFiles(ctx, head)
+	if err != nil {
+		return DesignDocuments{}, err
+	}
+	uncovered := len(doccoverage.Uncovered(documents, files, sources.CodeFolders, sources.DocumentHomes))
 	editor := sources.Editor
 	if editor == "" {
 		editor = doccoverage.DefaultEditor
 	}
-	reading := DesignDocuments{ObservedAt: now(), Commit: head, Editor: editor, Documents: []DesignDocument{}}
+	reading := DesignDocuments{ObservedAt: now(), Commit: head, Editor: editor, UncoveredCode: uncovered, Documents: []DesignDocument{}}
 	copyFolder := ""
 	if sources.StateRoot == "" {
 		reading.LinkProblem = "no state folder is configured, so there is no reading copy to open"
@@ -188,21 +201,31 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 }
 
 // Line is the reading in one line for `yoyo status`: how many documents need
-// an update and how many a review, and the one that has waited longest.
+// an update and how many a review, the one that has waited longest, and how
+// many code files no part description covers.
 func (d DesignDocuments) Line() string {
-	if d.Due == 0 {
-		if d.Current == 0 {
-			return "documents due: none; no document records the code it covers yet"
+	var said string
+	switch {
+	case d.Due == 0 && d.Current == 0:
+		said = "documents due: none; no document records the code it covers yet"
+	case d.Due == 0:
+		said = fmt.Sprintf("documents due: none; all %d that cover code are current", d.Current)
+	default:
+		said = fmt.Sprintf("documents due: %d need an update, %d need a review", d.NeedsUpdate, d.NeedsReview)
+		if d.Oldest != nil {
+			since := "with no record of when it was last true"
+			if !d.Oldest.DueSince.IsZero() {
+				since = "since " + d.Oldest.DueSince.Local().Format("Jan 2, 2006 15:04 MST")
+			}
+			said += fmt.Sprintf("; the longest waiting is %s, %s (%s)", d.Oldest.ID, d.Oldest.State, since)
 		}
-		return fmt.Sprintf("documents due: none; all %d that cover code are current", d.Current)
+		said += "; `yoyo document behind` lists them"
 	}
-	said := fmt.Sprintf("documents due: %d need an update, %d need a review", d.NeedsUpdate, d.NeedsReview)
-	if d.Oldest != nil {
-		since := "with no record of when it was last true"
-		if !d.Oldest.DueSince.IsZero() {
-			since = "since " + d.Oldest.DueSince.Local().Format("Jan 2, 2006 15:04 MST")
-		}
-		said += fmt.Sprintf("; the longest waiting is %s, %s (%s)", d.Oldest.ID, d.Oldest.State, since)
+	switch d.UncoveredCode {
+	case 0:
+		return said
+	case 1:
+		return said + "; 1 code file has no part description, which `yoyo document uncovered` names"
 	}
-	return said + "; `yoyo document behind` lists them"
+	return said + fmt.Sprintf("; %d code files have no part description, which `yoyo document uncovered` lists", d.UncoveredCode)
 }

@@ -944,12 +944,16 @@ None asks a provider anything or changes anything:
   **current**. A document is **needs update** where the last check found it
   untrue, and **needs review** where the last check could not tell, where a
   commit after its last check changed code it covers, or where it was never
-  checked, with how many days late it is.
+  checked, with how many days late it is. Code no part description covers is
+  due a part description, so it closes by counting those code files, which
+  `yoyo document uncovered` names.
 
 Each takes `--json`. The dashboard's Design Documents page lists the same
-states ([the operations guide](operations.md#the-design-documents-page)), and
+states and the same count of code with no part description
+([the operations guide](operations.md#the-design-documents-page)), and
 `yoyo status` says in one line how many documents need an update and how many
-a review, and which has waited longest.
+a review, which has waited longest, and how many code files no part
+description covers.
 
 ### The quick check after each landing
 

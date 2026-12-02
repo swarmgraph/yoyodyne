@@ -200,12 +200,26 @@ func documentBehind(ctx context.Context, loaded documentMap, _ []string, jsonOut
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
+	// Code no part description covers is due a part description, so the list
+	// counts it beside the documents and `yoyo document uncovered` names it.
+	files, err := loaded.git.TrackedFiles(ctx, head)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	uncovered := len(doccoverage.Uncovered(loaded.documents, files, loaded.codeFolders, loaded.homes))
 	if jsonOutput {
 		return writeJSON(stdout, stderr, struct {
-			Commit    string                 `json:"commit"`
-			Documents []doccoverage.Standing `json:"documents"`
-		}{Commit: head, Documents: standings})
+			Commit        string                 `json:"commit"`
+			Documents     []doccoverage.Standing `json:"documents"`
+			UncoveredCode int                    `json:"uncovered_code"`
+		}{Commit: head, Documents: standings, UncoveredCode: uncovered})
 	}
+	defer func() {
+		if uncovered > 0 {
+			fmt.Fprintf(stdout, "%s no part description covers; `yoyo document uncovered` lists them\n", countOf(uncovered, "code file"))
+		}
+	}()
 	now := time.Now()
 	printed := 0
 	for _, standing := range standings {
