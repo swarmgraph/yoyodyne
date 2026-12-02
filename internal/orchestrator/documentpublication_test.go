@@ -1570,3 +1570,37 @@ func TestARevisionAgainstANewerCopyRestartsACountSavedWithoutItsLastReturnedRun(
 		t.Fatalf("returns = %d, want 1", got)
 	}
 }
+
+// A document that covers code lands recording, as the commit it was last
+// checked against, the target branch commit its publishing run started from;
+// the role that wrote it never typed one.
+func TestAPublishedDocumentRecordsTheCommitItsRunStartedFrom(t *testing.T) {
+	t.Parallel()
+
+	repository, _, _, pipeline, runs := automaticFixture(t)
+	store := artifact.StoreFor(repository, pipeline.Config.Product)
+	if _, err := store.Create(domain.RoleArchitect, artifact.Draft{ID: "covering-design", Kind: artifact.KindDesign, Title: "Covering design", Directory: "docs/designs", Covers: []string{"internal/queue"}, Body: "# Covering\n\nHow the queue works.", Reason: "written by the architect"}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	publicationGit(t, repository, "add", ".")
+	publicationGit(t, repository, "commit", "-m", "add a design")
+	started := publicationGit(t, repository, "rev-parse", "main")
+	if before := publicationGit(t, repository, "show", "main:docs/designs/covering-design.md"); strings.Contains(before, "checked_at") {
+		t.Fatalf("the written document already records a check:\n%s", before)
+	}
+
+	if _, delivery, err := pipeline.PublishStandingApproval(context.Background(), "covering-design", "approved by the operator on the command line", time.Now()); err != nil || !delivery.Landed {
+		t.Fatalf("delivery = %+v, %v", delivery, err)
+	}
+	recorded, err := runs.Recorded()
+	if err != nil || len(recorded) != 1 || recorded[0].Status != runstate.StatusSucceeded {
+		t.Fatalf("runs = %+v, %v", recorded, err)
+	}
+	after := publicationGit(t, repository, "show", "main:docs/designs/covering-design.md")
+	if !strings.Contains(after, "checked_at: "+started) || !strings.Contains(after, "- internal/queue") {
+		t.Fatalf("the landed document does not record the commit its run started from (%s):\n%s", started, after)
+	}
+	if recorded[0].Document.Candidate.Artifact.CheckedAt != started || after != strings.TrimSpace(recorded[0].Document.Candidate.Content) {
+		t.Fatalf("the run's record and the landed file disagree:\n%s", recorded[0].Document.Candidate.Content)
+	}
+}

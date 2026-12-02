@@ -985,6 +985,29 @@ func TestShippedDocumentationIsConfinedAndMarkdown(t *testing.T) {
 	}
 }
 
+// The code folders are read from the project file, and each has to be a path
+// inside the repository.
+func TestCodeFoldersAreReadAndConfinedToTheRepository(t *testing.T) {
+	t.Parallel()
+
+	named := loadProject(t, minimalProjectConfig+"  code_folders:\n    - cmd\n    - internal\n", nil)
+	if got := named.Config.Product.CodeFolders; len(got) != 2 || got[0] != "cmd" || got[1] != "internal" {
+		t.Fatalf("code folders = %v", got)
+	}
+	if origin := named.Origins["product.code_folders"]; origin == OriginDefault {
+		t.Errorf("code folders origin = %q, want the project file", origin)
+	}
+	if inherited := loadProject(t, minimalProjectConfig, nil).Config; len(inherited.Product.CodeFolders) != 0 {
+		t.Fatalf("code folders = %v, want none for a project that named none", inherited.Product.CodeFolders)
+	}
+	for _, folder := range []string{"\"\"", "..", "../elsewhere", "/etc"} {
+		_, err := loadProjectError(t, minimalProjectConfig+"  code_folders:\n    - "+folder+"\n", nil)
+		if err == nil || !strings.Contains(err.Error(), "product.code_folders") {
+			t.Errorf("LoadResolved() code_folders %q error = %v", folder, err)
+		}
+	}
+}
+
 // A remote name reaches a Git command line, so anything that could read as an
 // option is refused before it gets there.
 func TestRemoteMustBeAPlainRemoteName(t *testing.T) {

@@ -152,6 +152,27 @@ func (r fixtureReader) Backlog(ctx context.Context) (readmodel.Backlog, error) {
 	return answer, nil
 }
 
+// DesignDocuments answers from `documents.json` where the fixtures hold one,
+// and with an empty reading where they do not, so every scenario serves the
+// route.
+func (r fixtureReader) DesignDocuments(ctx context.Context) (readmodel.DesignDocuments, error) {
+	if r.pending {
+		<-ctx.Done()
+		return readmodel.DesignDocuments{}, ctx.Err()
+	}
+	if r.refused != nil {
+		return readmodel.DesignDocuments{}, r.refused
+	}
+	var answer readmodel.DesignDocuments
+	if err := load(r.dir, "documents", &answer); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return readmodel.DesignDocuments{Documents: []readmodel.DesignDocument{}}, nil
+		}
+		return readmodel.DesignDocuments{}, err
+	}
+	return answer, nil
+}
+
 // Delivery answers no scenario's delivery page yet: that page is drawn by its
 // own work, and until then every scenario's delivery reading is the empty one.
 func (r fixtureReader) Delivery(ctx context.Context) (readmodel.Delivery, error) {

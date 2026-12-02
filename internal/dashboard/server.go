@@ -38,7 +38,8 @@
 //     last good one, with the failure beside its age.
 //
 // What is served without a token is the page shell, the backlog page's shell
-// at /backlog, the delivery page's at /delivery, and their own script and
+// at /backlog, the delivery page's at /delivery, the Design Documents page's
+// at /documents, and their own script and
 // style — the chart library both pages draw with included, where the build
 // carries it (chartlib.go): static
 // text compiled into the binary, with nothing of the read model in it, which
@@ -50,7 +51,9 @@
 // what the page opens a card from, and one program manager instance's lane
 // report at a time at /api/program-managers/<agent>, and every work item the
 // tracker holds, open and closed, at /api/backlog, which is what the backlog
-// page charts. The page never reads the tracker; the card and the backlog are
+// page charts, and every document that covers code and where it stands
+// against the target branch at /api/documents, which is what the Design
+// Documents page lists. The page never reads the tracker; the card and the backlog are
 // the read model's projections of it, served here like the rest.
 //
 // Who it accepts can change while it runs: the people bound to their own
@@ -108,6 +111,10 @@ var backlogShell = template.Must(template.ParseFS(assets, "assets/backlog.html")
 
 // deliveryShell is the delivery page, parsed once and escaped the same way.
 var deliveryShell = template.Must(template.ParseFS(assets, "assets/delivery.html"))
+
+// documentsShell is the Design Documents page, parsed once and escaped the
+// same way.
+var documentsShell = template.Must(template.ParseFS(assets, "assets/documents.html"))
 
 // tokenBytes is the entropy behind one token. Thirty-two bytes is more than any
 // guess on a loopback port could ever cover, and it renders as sixty-four hex
@@ -183,6 +190,12 @@ type Reader interface {
 	// polled, because it lists the whole tracker. An error refuses the whole
 	// answer; a tracker that could not be listed is said inside it.
 	Backlog(ctx context.Context) (readmodel.Backlog, error)
+	// DesignDocuments reads every document that covers code and where it
+	// stands against the target branch, for the Design Documents page and the
+	// count beside the main page's link to it. It reads document headers and
+	// the target branch's history and spends nothing; the page asks for it
+	// once a minute. The same rule holds.
+	DesignDocuments(ctx context.Context) (readmodel.DesignDocuments, error)
 }
 
 // Server is one dashboard process: the token it generated or was handed, the
@@ -212,6 +225,8 @@ type Server struct {
 	delivery   *snapshot
 	// accomplishment is the same, on a slower clock (snapshot.go).
 	accomplishment *snapshot
+	// documents is the Design Documents page's reading, every minute.
+	documents *snapshot
 	// hosts is every Host header that names the bound address or an allowed
 	// host, and origins every Origin header that does, lower-cased. The bound
 	// address is fixed at Listen; the allowed hosts (allowed) are replaced by
@@ -290,6 +305,7 @@ func withSnapshots(s *Server) *Server {
 	s.spend = newSnapshot(minuteInterval, func(ctx context.Context) (any, error) { return s.reader.Spend(ctx) })
 	s.delivery = newSnapshot(minuteInterval, func(ctx context.Context) (any, error) { return s.reader.Delivery(ctx) })
 	s.accomplishment = newSnapshot(accomplishmentInterval, func(ctx context.Context) (any, error) { return s.reader.Accomplishment(ctx) })
+	s.documents = newSnapshot(minuteInterval, func(ctx context.Context) (any, error) { return s.reader.DesignDocuments(ctx) })
 	return s
 }
 
@@ -476,7 +492,7 @@ func (s *Server) Serve(ctx context.Context) error {
 	}
 	// The readings are built under the server's lifetime, so stopping the
 	// server stops their building with it.
-	for _, reading := range []*snapshot{s.standing, s.throughput, s.spend, s.delivery, s.accomplishment} {
+	for _, reading := range []*snapshot{s.standing, s.throughput, s.spend, s.delivery, s.accomplishment, s.documents} {
 		reading.live(ctx)
 	}
 	// The standing is the page's main view and the reading a restarted
@@ -513,7 +529,7 @@ func (s *Server) Serve(ctx context.Context) error {
 		// was under way is waited for within the same grace, so nothing this
 		// dashboard started is still reading or writing once Serve returns. A
 		// build still running when the grace ends is left to its own bound.
-		for _, reading := range []*snapshot{s.standing, s.throughput, s.spend, s.delivery, s.accomplishment} {
+		for _, reading := range []*snapshot{s.standing, s.throughput, s.spend, s.delivery, s.accomplishment, s.documents} {
 			if !reading.settled(grace.Done()) {
 				break
 			}
@@ -615,9 +631,11 @@ func (s *Server) serve(writer http.ResponseWriter, request *http.Request) {
 		s.serveBacklogPage(writer)
 	case request.URL.Path == "/delivery":
 		s.serveDeliveryPage(writer)
+	case request.URL.Path == "/documents":
+		s.serveDocumentsPage(writer)
 	case strings.HasPrefix(request.URL.Path, "/assets/"):
 		s.serveAsset(writer, request)
-	case request.URL.Path == "/api/standing", request.URL.Path == summaryPath, request.URL.Path == "/api/throughput", request.URL.Path == "/api/spend", request.URL.Path == "/api/backlog", request.URL.Path == "/api/delivery", request.URL.Path == "/api/accomplishment", request.URL.Path == sessionPath, strings.HasPrefix(request.URL.Path, "/api/items/"), strings.HasPrefix(request.URL.Path, "/api/program-managers/"):
+	case request.URL.Path == "/api/standing", request.URL.Path == summaryPath, request.URL.Path == "/api/throughput", request.URL.Path == "/api/spend", request.URL.Path == "/api/backlog", request.URL.Path == "/api/delivery", request.URL.Path == "/api/accomplishment", request.URL.Path == "/api/documents", request.URL.Path == sessionPath, strings.HasPrefix(request.URL.Path, "/api/items/"), strings.HasPrefix(request.URL.Path, "/api/program-managers/"):
 		// The routes that read state, and so the ones the token guards. A
 		// person's own token reads everything the shared one does.
 		person, accepted := s.presenter(request)
@@ -636,6 +654,8 @@ func (s *Server) serve(writer http.ResponseWriter, request *http.Request) {
 			s.serveSnapshot(writer, request, s.delivery)
 		case request.URL.Path == "/api/accomplishment":
 			s.serveSnapshot(writer, request, s.accomplishment)
+		case request.URL.Path == "/api/documents":
+			s.serveSnapshot(writer, request, s.documents)
 		case request.URL.Path == "/api/standing":
 			s.serveSnapshot(writer, request, s.standing)
 		case request.URL.Path == summaryPath:
@@ -719,6 +739,15 @@ func (s *Server) serveDeliveryPage(writer http.ResponseWriter) {
 		Product      string
 		ChartLibrary bool
 	}{Product: s.Product, ChartLibrary: chartLibraryLoads(s.assetFiles())})
+}
+
+// serveDocumentsPage is the Design Documents page's shell, served without a
+// token as the other pages' are: static text its script fills from
+// /api/documents, which is behind the token.
+func (s *Server) serveDocumentsPage(writer http.ResponseWriter) {
+	writer.Header().Set("Content-Type", "text/html; charset=utf-8")
+	writer.WriteHeader(http.StatusOK)
+	_ = documentsShell.Execute(writer, struct{ Product string }{Product: s.Product})
 }
 
 // serveReading is one reading of the read model as JSON, whole or refused. What

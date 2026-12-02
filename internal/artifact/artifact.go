@@ -46,6 +46,8 @@ package artifact
 import (
 	"errors"
 	"fmt"
+	"path"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -161,6 +163,10 @@ const (
 	MaxTitleBytes    = 200
 	MaxReasonBytes   = 1 << 10
 	MaxSupportsCount = 20
+	MaxCoversCount   = 50
+	// MaxCoverPathBytes bounds one covered path, so every string the header
+	// carries is bounded and a run record holding it stays a known size.
+	MaxCoverPathBytes = 512
 )
 
 // Revision is one recorded change to an artifact: what happened, which role's
@@ -192,7 +198,20 @@ type Artifact struct {
 	// traversable rather than inferred from prose that happens to mention
 	// something. The brief supports nothing, being the root.
 	Supports []string `yaml:"supports,omitempty" json:"supports,omitempty"`
-	Status   Status   `yaml:"status" json:"status"`
+	// Covers names the code this document describes: repository paths, each a
+	// file or a folder, where a folder covers everything under it. A document
+	// that describes no code leaves it out. CheckedAt is the full id of the
+	// commit on the target branch the document was last checked against. It
+	// is recorded only beside Covers, and is empty from the moment a role
+	// writes the document until the run that publishes it sets it
+	// (ConfirmedDocument.CheckedAgainst). Together they are what tells the
+	// harness which documents a change to the code may have made untrue,
+	// without asking anybody (internal/doccoverage). Only their shape is held
+	// here; whether a path exists and whether the commit is on the target
+	// branch needs the repository, and doccoverage.CheckHeaders answers it.
+	Covers    []string `yaml:"covers,omitempty" json:"covers,omitempty"`
+	CheckedAt string   `yaml:"checked_at,omitempty" json:"checked_at,omitempty"`
+	Status    Status   `yaml:"status" json:"status"`
 	// Revisions is the append-only record of what changed and why. It carries at
 	// least the creation, so an artifact always says where it came from.
 	Revisions []Revision `yaml:"revisions" json:"revisions"`
@@ -247,6 +266,7 @@ func (a Artifact) Validate() error {
 		problems = append(problems, fmt.Errorf("status %q must be one of %s", a.Status, renderStatuses()))
 	}
 	problems = append(problems, a.supportsProblems()...)
+	problems = append(problems, a.coversProblems()...)
 	if len(a.Revisions) == 0 {
 		problems = append(problems, errors.New("revisions must record at least the creation of this artifact"))
 	}
@@ -298,6 +318,73 @@ func (a Artifact) supportsProblems() []error {
 	}
 	return problems
 }
+
+// describesNoCode reports the kinds that state intent or rules rather than how
+// code is built, and so never carry the code they cover.
+func describesNoCode(kind Kind) bool {
+	switch kind {
+	case KindBrief, KindGoals, KindNonGoals, KindRules:
+		return true
+	}
+	return false
+}
+
+// coversProblems reports what makes the covered code and the last-checked
+// commit unusable as written. Each path is held to one spelling — relative,
+// cleaned, with no trailing slash — so the same folder is never two entries
+// that the map has to reconcile.
+func (a Artifact) coversProblems() []error {
+	var problems []error
+	if len(a.Covers) > 0 && describesNoCode(a.Kind) {
+		problems = append(problems, fmt.Errorf("covers names code, and a %s describes no code; leave covers out", a.Kind))
+	}
+	problems = append(problems, coverPathProblems(a.Covers)...)
+	checked := strings.TrimSpace(a.CheckedAt)
+	switch {
+	case len(a.Covers) == 0 && checked != "":
+		problems = append(problems, errors.New("checked_at is recorded only beside covers, and this document covers no code"))
+	case checked != "" && !commitID.MatchString(checked):
+		problems = append(problems, fmt.Errorf("checked_at %q must be a full commit id, 40 or 64 lowercase hexadecimal characters", a.CheckedAt))
+	}
+	return problems
+}
+
+// coverPathProblems reports what makes a list of covered paths unusable: too
+// many, or one that is empty, too long, outside the repository, or not in its
+// plainest spelling.
+func coverPathProblems(covers []string) []error {
+	var problems []error
+	if len(covers) > MaxCoversCount {
+		problems = append(problems, fmt.Errorf("covers names %d paths, limit is %d", len(covers), MaxCoversCount))
+	}
+	for index, entry := range covers {
+		trimmed := strings.TrimSpace(entry)
+		clean := path.Clean(trimmed)
+		switch {
+		case trimmed == "":
+			problems = append(problems, fmt.Errorf("covers[%d] is empty", index))
+		case len(trimmed) > MaxCoverPathBytes:
+			problems = append(problems, fmt.Errorf("covers[%d] is %d bytes, limit is %d", index, len(trimmed), MaxCoverPathBytes))
+		case strings.HasPrefix(trimmed, "/"), clean == ".", clean == "..", strings.HasPrefix(clean, "../"):
+			problems = append(problems, fmt.Errorf("covers[%d] %q must be a path inside the repository, written relative to its root", index, entry))
+		case clean != trimmed:
+			problems = append(problems, fmt.Errorf("covers[%d] %q must be written as %q", index, entry, clean))
+		}
+	}
+	return problems
+}
+
+// coveredList is a write's covered paths as the header records them: trimmed,
+// and nil where none is given.
+func coveredList(covers *[]string) []string {
+	if covers == nil {
+		return nil
+	}
+	return trimmedList(*covers)
+}
+
+// commitID is a full Git object name, SHA-1 or SHA-256.
+var commitID = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64})$`)
 
 // Validate reports every contract violation in the revision at once.
 func (r Revision) Validate() error {

@@ -1552,3 +1552,68 @@ input[type="checkbox"]:focus-visible {
   color: var(--muted);
   overflow-wrap: anywhere;
 }
+
+/* ---- the Design Documents page (documents.js) ------------------------------ */
+
+.documents-group h3 {
+  margin: 1.2rem 0 0.4rem;
+}
+
+.documents-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.document-entry {
+  border: 1px solid var(--rule);
+  border-left-width: 4px;
+  border-radius: var(--radius);
+  background: var(--panel);
+  margin: 0 0 0.6rem;
+  padding: 0.6rem 0.8rem;
+}
+
+.document-entry p {
+  margin: 0.2rem 0;
+}
+
+.document-state {
+  display: inline-block;
+  font-weight: 600;
+  border-radius: 4px;
+  padding: 0 0.4rem;
+  margin-right: 0.4rem;
+}
+
+.document-needs-update {
+  border-left-color: var(--attention);
+}
+
+.document-needs-update .document-state {
+  color: var(--attention);
+  background: var(--attention-paper);
+}
+
+.document-needs-review {
+  border-left-color: var(--held);
+}
+
+.document-needs-review .document-state {
+  color: var(--held);
+  background: var(--held-paper);
+}
+
+.document-current {
+  border-left-color: var(--landed);
+}
+
+.document-current .document-state {
+  color: var(--landed);
+  background: var(--landed-paper);
+}
+
+.document-path {
+  font-family: var(--mono);
+  color: var(--muted);
+}

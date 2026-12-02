@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Product}} — design documents — yoyo dashboard</title>
+<link rel="stylesheet" href="/assets/dashboard.css">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span class="mark" aria-hidden="true">yoyo</span>
+    <h1>{{.Product}}: design documents</h1>
+  </div>
+  <p class="observed"><a class="page-link" href="/">Back to the dashboard</a> · read <time id="observed-at">—</time></p>
+  <p class="switch-token"><button type="button" id="switch-token" class="switch-token-button" hidden>Use a different token</button></p>
+</header>
+<main id="page" data-state="signin">
+  <section class="state state-signin" aria-labelledby="signin-heading">
+    <h2 id="signin-heading">This dashboard needs its token</h2>
+    <p>The token was printed once, in the terminal where <code>yoyo dashboard</code> was started. Paste it here; it is kept in this browser's local storage for this address and port alone, so every tab and window on this dashboard uses it, and is never put in a URL or a cookie.</p>
+    <p id="signin-note" role="alert" class="note"></p>
+    <form id="signin">
+      <label for="token">Token</label>
+      <input id="token" name="token" type="password" autocomplete="off" required>
+      <button type="submit">Open the design documents</button>
+    </form>
+  </section>
+  <section class="state state-loading" aria-live="polite">
+    <p class="waiting"><span class="pulse" aria-hidden="true"></span>Reading the documents' headers and the target branch's history…</p>
+  </section>
+  <section class="state state-error" role="alert">
+    <h2>The design documents could not be read</h2>
+    <p id="problem" class="problem"></p>
+    <p id="remedy" class="remedy"></p>
+  </section>
+  <div class="state state-ready">
+    <section id="documents" class="panel" aria-labelledby="documents-heading">
+      <div class="panel-head">
+        <h2 id="documents-heading">Do the documents still say what the code does?</h2>
+        <p class="panel-note">Read from the documents' headers and the target branch's history only. Nothing on this page spends anything or changes anything.</p>
+      </div>
+      <p id="documents-summary"></p>
+      <p id="documents-stale" class="banner" role="status" hidden></p>
+      <p id="documents-links" class="footnote" hidden></p>
+      <form id="documents-controls" class="backlog-controls">
+        <label class="check"><input id="documents-current" type="checkbox"> show the documents that are current</label>
+      </form>
+      <div id="documents-groups"></div>
+    </section>
+  </div>
+</main>
+<script src="/assets/documents.js"></script>
+</body>
+</html>

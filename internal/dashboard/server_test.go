@@ -50,7 +50,9 @@ type stubReader struct {
 	// one the read model knows no instance under.
 	reports map[string]readmodel.ProgramManagerReport
 	backlog readmodel.Backlog
-	failure error
+	// documents is what DesignDocuments answers.
+	documents readmodel.DesignDocuments
+	failure   error
 }
 
 func (r stubReader) Standing(context.Context) (readmodel.Standing, error) {
@@ -97,6 +99,10 @@ func (r stubReader) ProgramManagerReport(_ context.Context, agent string) (readm
 
 func (r stubReader) Backlog(context.Context) (readmodel.Backlog, error) {
 	return r.backlog, r.failure
+}
+
+func (r stubReader) DesignDocuments(context.Context) (readmodel.DesignDocuments, error) {
+	return r.documents, r.failure
 }
 
 // world is one server, bound in name only, and the handler that answers for it.

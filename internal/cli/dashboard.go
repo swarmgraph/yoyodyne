@@ -47,6 +47,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/buildinfo"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/dashboard"
+	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
@@ -391,7 +392,7 @@ func dashboardTokenStores(stateRoot string) dashboard.TokenStores {
 
 // dashboardHeaderLine is said whichever way the token came, because it is
 // about how the token is presented rather than where it came from.
-const dashboardHeaderLine = "the page asks for the token and keeps it in this browser's local storage for the dashboard's address, shared by its tabs and windows; a tool sends it as `Authorization: Bearer <token>` to /api/standing, /api/summary?since=today or ?since=week, /api/throughput, /api/spend, /api/backlog, /api/delivery, /api/accomplishment, /api/items/<work-item-id>, /api/program-managers/<agent>, and /api/session, and a person's own token posts the operator's approve, decline, and ask to /api/acts/decide and /api/acts/ask"
+const dashboardHeaderLine = "the page asks for the token and keeps it in this browser's local storage for the dashboard's address, shared by its tabs and windows; a tool sends it as `Authorization: Bearer <token>` to /api/standing, /api/summary?since=today or ?since=week, /api/throughput, /api/spend, /api/backlog, /api/delivery, /api/accomplishment, /api/documents, /api/items/<work-item-id>, /api/program-managers/<agent>, and /api/session, and a person's own token posts the operator's approve, decline, and ask to /api/acts/decide and /api/acts/ask"
 
 // dashboardServer makes the server under the token the entry names, and says
 // what the command prints about it. Under `generated` the server makes its own
@@ -523,6 +524,34 @@ func (r dashboardReader) Backlog(ctx context.Context) (readmodel.Backlog, error)
 		return readmodel.Backlog{}, err
 	}
 	return readmodel.ReadBacklog(ctx, standingSources(r.configPath)), nil
+}
+
+// DesignDocuments is every document that covers code and where it stands
+// against the target branch, for the Design Documents page. It is read from
+// the same documents and the same repository `yoyo document behind` reads, so
+// the page and the command cannot disagree. The configuration is read afresh
+// each time, so a changed editor is used at the next reading.
+func (r dashboardReader) DesignDocuments(ctx context.Context) (readmodel.DesignDocuments, error) {
+	resolved, err := loadConfiguration(r.configPath)
+	if err != nil {
+		return readmodel.DesignDocuments{}, err
+	}
+	loaded, err := loadDocumentMap(r.configPath)
+	if err != nil {
+		return readmodel.DesignDocuments{}, err
+	}
+	sources := readmodel.DesignDocumentSources{
+		Documents: func() ([]doccoverage.Document, error) { return loaded.documents, nil },
+		Git:       loaded.git,
+		Editor:    resolved.Config.Services.Dashboard.Editor,
+		Remote:    resolved.Config.Execution.Remote,
+	}
+	// A state root that cannot be resolved costs the Open links, which the
+	// reading says, and nothing else.
+	if stateRoot, err := productStateRoot(resolved); err == nil {
+		sources.StateRoot = stateRoot
+	}
+	return readmodel.ReadDesignDocuments(ctx, sources)
 }
 
 // workItemSources opens the tracker and the run store one work item is read
