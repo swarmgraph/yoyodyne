@@ -461,7 +461,9 @@ rebuilds its prompt with `resumedDeveloperPrompt`. Both then carry the
 development manager's decision and the item as it stands (`handBackForRepair`
 and `repairContext`, `repaircontext.go`), and a change the merge queue's reviewer
 sent back carries every finding (`writeQueueReview`, `mergequeuefindings.go`). Relevant goals and the
-context bundle come from `internal/contextbundle`.
+context bundle come from `internal/contextbundle`. The documents covering the
+code an item names (`itemCovering`) or a change touches (`changeCovering`,
+for `reviewedContext`) are chosen in `coveringdocuments.go`.
 
 ## Sibling files these questions lead to
 

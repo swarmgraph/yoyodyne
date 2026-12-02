@@ -351,7 +351,7 @@ func documentRoots(product config.Product, repository string) []string {
 }
 
 func documentHomes(product config.Product) []string {
-	return []string{product.Specifications, product.Designs, product.Decisions, product.Invariants}
+	return []string{product.Specifications, product.Designs, product.Decisions, product.PartsHome(), product.Invariants}
 }
 
 // Read is the section a pass's turn carries and the items it names, in the

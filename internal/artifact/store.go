@@ -316,6 +316,9 @@ func (s Store) prepareCreate(role domain.AgentRole, draft Draft, now time.Time) 
 	if body == "" {
 		return Artifact{}, "", fmt.Errorf("artifact %q has no document below its frontmatter; identity is attached to a document rather than standing on its own", created.ID)
 	}
+	if err := checkPart(created.Kind, body); err != nil {
+		return Artifact{}, "", fmt.Errorf("artifact %q: %w", created.ID, err)
+	}
 	path, relative, err := s.path(created.ID, draft.Directory)
 	if err != nil {
 		return Artifact{}, "", err
@@ -423,6 +426,9 @@ func (s Store) prepareAmend(role domain.AgentRole, id string, amendment Amendmen
 	})
 	if err := amended.Validate(); err != nil {
 		return Artifact{}, "", err
+	}
+	if err := checkPart(amended.Kind, body); err != nil {
+		return Artifact{}, "", fmt.Errorf("amending artifact %q: %w", id, err)
 	}
 	return amended, body, nil
 }
@@ -773,6 +779,17 @@ func (s Store) read(path, relative string) (Artifact, error) {
 	// developer is delivered.
 	if parsed.Kind == KindInvariant {
 		return Artifact{}, unreadableError{reason: "its kind is invariant, and an invariant is a file in the invariants directory in that directory's own form rather than an artifact"}
+	}
+	// A part description's sections and size are its contract as much as its
+	// header is, so one that breaks them is refused the same way (part.go).
+	if parsed.Kind == KindPart {
+		_, body, err := splitDocument(string(content))
+		if err != nil {
+			return Artifact{}, unreadableError{reason: err.Error()}
+		}
+		if err := PartProblems(body); err != nil {
+			return Artifact{}, unreadableError{reason: err.Error()}
+		}
 	}
 	return parsed, nil
 }

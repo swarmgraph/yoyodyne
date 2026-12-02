@@ -1443,7 +1443,7 @@ The document itself, unchanged by any of the above.
 | Field | Meaning |
 | --- | --- |
 | `id` | The stable identity, and the file's own name: `v1-goals` lives in `v1-goals.md`. Lower-case letters, digits, and hyphens. |
-| `kind` | `brief`, `goals`, `non-goals`, `design`, `specification`, or `decision`. |
+| `kind` | `brief`, `goals`, `non-goals`, `design`, `specification`, `decision`, or `part`. A `part` is a part description, filed in `docs/parts` ([part descriptions](artifacts.md#part-descriptions)). |
 | `title` | One line naming what the document is. |
 | `supports` | The artifacts upstream of this one, by id: the goal a design serves, the brief a goal serves. Optional — the brief is the root and supports nothing. |
 | `status` | `draft` (written, not yet active), `active` (what the product currently intends), `superseded` (replaced by a later artifact), or `retired` (stopped applying, not replaced). |
@@ -1452,7 +1452,8 @@ The document itself, unchanged by any of the above.
 
 Everything below the frontmatter is the document, and nothing about it is
 prescribed here: a brief, a goals document, and a decision record have nothing in
-common structurally. A specification's own prose contract is the
+common structurally. The one exception is a part description, which has six
+sections and a size limit ([part descriptions](artifacts.md#part-descriptions)). A specification's own prose contract is the
 [introduction-then-goals shape](#product-specifications), which is checked
 separately.
 
@@ -1839,7 +1840,7 @@ weaken.
 | Kind | Owner | Every other role |
 | --- | --- | --- |
 | `brief`, `goals`, `non-goals` | Lead Product Manager | Asks questions and [proposes amendments](#proposing-a-change-to-a-document-you-do-not-own) |
-| `design`, `specification`, `decision` | Architect | Identifies risks, asks questions, and [proposes amendments](#proposing-a-change-to-a-document-you-do-not-own) |
+| `design`, `specification`, `decision`, `part` | Architect | Identifies risks, asks questions, and [proposes amendments](#proposing-a-change-to-a-document-you-do-not-own); a developer whose change makes a part description untrue corrects it in that change, all but its rules ([part descriptions](artifacts.md#part-descriptions)) |
 
 The development manager appears in neither row, because it owns no repository
 document: its decomposition is Beads work rather than Markdown. Nothing here

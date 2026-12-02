@@ -12,6 +12,7 @@ package doccoverage
 
 import (
 	"path"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -27,10 +28,8 @@ const KindInvariant = string(artifact.KindInvariant)
 // kindPart is the kind of a part description: a short account of how one part
 // of the product works now. Only part descriptions count when the map says
 // which code nothing covers, because a design covering a whole folder says how
-// a feature was meant to be built rather than how its part works today. The
-// artifact contract does not accept the kind yet, so until it does no document
-// counts and every code file is reported as covered by none.
-const kindPart = "part"
+// a feature was meant to be built rather than how its part works today.
+const kindPart = string(artifact.KindPart)
 
 // Document is one document that may describe code, as its header states it.
 type Document struct {
@@ -180,4 +179,136 @@ func inAny(file string, folders []string) bool {
 		}
 	}
 	return false
+}
+
+// ForPaths returns the documents that cover any of paths, in the order a run
+// or a reviewer is handed them: part descriptions first, then every other
+// document, each nearest the paths first and then in id order. A path may be a
+// file or a folder. A document covers a folder it names, one inside it, or one
+// holding it, so an item that names a whole folder is handed what describes
+// the code inside it. Invariants are left out: every run is handed those
+// already, whatever it touches.
+//
+// The nearness of a document is the longest of its entries that holds one of
+// the paths, or of the paths that holds one of its entries; a longer entry is
+// a narrower one, describing that code more closely.
+func ForPaths(documents []Document, paths []string) []Document {
+	type match struct {
+		document Document
+		depth    int
+	}
+	var matches []match
+	for _, document := range documents {
+		if document.Kind == KindInvariant {
+			continue
+		}
+		best := -1
+		for _, entry := range document.Covers {
+			for _, touched := range paths {
+				touched = path.Clean(strings.TrimSpace(touched))
+				if touched == "" || touched == "." {
+					continue
+				}
+				switch {
+				case within(touched, entry) && len(entry) > best:
+					best = len(entry)
+				case within(entry, touched) && len(touched) > best:
+					best = len(touched)
+				}
+			}
+		}
+		if best >= 0 {
+			matches = append(matches, match{document: document, depth: best})
+		}
+	}
+	sort.SliceStable(matches, func(i, j int) bool {
+		partI, partJ := matches[i].document.Kind == kindPart, matches[j].document.Kind == kindPart
+		if partI != partJ {
+			return partI
+		}
+		if matches[i].depth != matches[j].depth {
+			return matches[i].depth > matches[j].depth
+		}
+		return matches[i].document.ID < matches[j].document.ID
+	})
+	covering := make([]Document, 0, len(matches))
+	for _, each := range matches {
+		covering = append(covering, each.document)
+	}
+	return covering
+}
+
+// namedPath is a run of characters a repository path is written in. Only a run
+// holding a slash is read as a path, so the ordinary words of an item's prose
+// are never taken for files at the repository's top.
+var namedPath = regexp.MustCompile(`[A-Za-z0-9._/-]+`)
+
+// NamedPaths returns the code an item touches before it has a change: every
+// path written in texts that exists, as exists says, and the code covered by
+// each document the texts name, by its path or, for an id of more than one
+// word, by its id. A document that answers an item is named in the item's
+// notes, so what that document covers is code the item touches too. The paths
+// are in the order first found, without repeats.
+func NamedPaths(texts []string, documents []Document, exists func(string) bool) []string {
+	joined := strings.Join(texts, "\n")
+	var paths []string
+	seen := map[string]bool{}
+	add := func(candidate string) {
+		if candidate == "" || candidate == "." || seen[candidate] {
+			return
+		}
+		seen[candidate] = true
+		paths = append(paths, candidate)
+	}
+	written := map[string]bool{}
+	for _, token := range namedPath.FindAllString(joined, -1) {
+		token = strings.TrimRight(strings.TrimPrefix(token, "./"), ".-")
+		if !strings.Contains(token, "/") {
+			continue
+		}
+		clean := path.Clean(strings.Trim(token, "/"))
+		if clean == "." || clean == ".." || strings.HasPrefix(clean, "../") {
+			continue
+		}
+		written[clean] = true
+		if exists(clean) {
+			add(clean)
+		}
+	}
+	for _, document := range documents {
+		if document.Kind == KindInvariant || !document.DescribesCode() {
+			continue
+		}
+		if !written[path.Clean(document.Path)] && !namesID(joined, document.ID) {
+			continue
+		}
+		for _, entry := range document.Covers {
+			add(entry)
+		}
+	}
+	return paths
+}
+
+// namesID reports text naming a document by an id of more than one word, as a
+// whole word: a one-word id is as likely to be the word as the document.
+func namesID(text, id string) bool {
+	if !strings.Contains(id, "-") {
+		return false
+	}
+	for start := 0; ; {
+		index := strings.Index(text[start:], id)
+		if index < 0 {
+			return false
+		}
+		index += start
+		end := index + len(id)
+		if (index == 0 || !idCharacter(text[index-1])) && (end == len(text) || !idCharacter(text[end])) {
+			return true
+		}
+		start = index + 1
+	}
+}
+
+func idCharacter(b byte) bool {
+	return b == '-' || b == '_' || ('0' <= b && b <= '9') || ('a' <= b && b <= 'z') || ('A' <= b && b <= 'Z')
 }

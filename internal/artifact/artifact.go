@@ -69,6 +69,11 @@ const (
 	KindDesign        Kind = "design"
 	KindSpecification Kind = "specification"
 	KindDecision      Kind = "decision"
+	// KindPart is a part description: a short account of how one part of the
+	// product works now, for a developer or reviewer about to change it. It is
+	// the architect's, filed in config.DefaultParts, and is held to six sections
+	// and a size limit that no other kind carries; see part.go.
+	KindPart Kind = "part"
 	// KindInvariant is an architectural invariant. It is a kind a role writes
 	// rather than one an artifact file carries: an invariant keeps the scheme of
 	// its own directory (internal/invariant), where the file name is the id and
@@ -81,7 +86,7 @@ const (
 
 func (k Kind) Valid() bool {
 	switch k {
-	case KindBrief, KindGoals, KindNonGoals, KindRules, KindDesign, KindSpecification, KindDecision, KindInvariant:
+	case KindBrief, KindGoals, KindNonGoals, KindRules, KindDesign, KindSpecification, KindDecision, KindPart, KindInvariant:
 		return true
 	default:
 		return false
@@ -91,7 +96,7 @@ func (k Kind) Valid() bool {
 // Kinds lists every artifact kind, so a message that has to name them stays
 // equal to what is accepted.
 func Kinds() []Kind {
-	return []Kind{KindBrief, KindGoals, KindNonGoals, KindRules, KindDesign, KindSpecification, KindDecision, KindInvariant}
+	return []Kind{KindBrief, KindGoals, KindNonGoals, KindRules, KindDesign, KindSpecification, KindDecision, KindPart, KindInvariant}
 }
 
 // Status is where an artifact is in its lifecycle. It is explicit for the same

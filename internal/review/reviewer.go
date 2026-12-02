@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/checks"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
@@ -1133,6 +1134,8 @@ Judge the change against the relevant goals recorded on the item as goals it mus
 Judge every change against the standing goals stated in the authoritative product intent as well as the goal the work item serves. The standing set applies whichever goal the item names; meeting the item's criteria never excuses breaking a standing goal. Use the delivered set, not a set inferred from the item's attribution. When the set includes a plain-language goal, examine words put in front of a person, including retired terms. When it includes an autonomy goal, examine decisions or routine work routed to the operator. A change that breaks a standing goal is not approvable: choose repair and give a major finding naming the goal and the place it is broken, with an actionable correction within the item's grant. Do not mark that finding out of scope merely because the item serves another goal. If the correction needs an ungranted upstream edit, name that boundary rather than directing the developer to cross it. In "summary", name each standing goal you actually checked and any evidence limitation; do not claim an unread goal was checked. If no standing set is supplied, say so rather than inventing one.
 
 Reconcile the change against the documentation you can see, in the patch and in the ` + contextNoun + `. A change that leaves a document asserting something the change has made false is incomplete: report each contradiction as a finding that names the document and the claim, at major severity or higher, because the documentation is what everyone downstream reads instead of the diff. Name the documents you actually inspected; never report documentation you did not inspect as consistent.
+
+The part descriptions covering the code the change touches are in the ` + contextNoun + ` under the heading on documents covering the code this work touches; a part description says how one part of the product works now. A change that makes one untrue and does not correct it is incomplete, as above. A developer may correct a part description in the same change, but not its section "` + artifact.RulesSection + `", which records design decisions, and not its header beyond dropping from its covers a path the change removes: a change to either is a major finding, and the correction is proposed to the architect instead. A part description the change adds or corrects must keep its six sections in order and stay within its size limit, or the document check refuses it.
 ` + grantScrutiny(scope) + landingScrutiny(scope) + liveCopyScrutiny(scope) + executionScrutiny(scope) + testPlacementScrutiny + approvalScrutiny(scope) + escalationScrutiny(scope) + `
 Your verdict is a decision your role's authority covers, and it is never put to the operator for approval. ` + terms.StandingGoals + `
 
