@@ -794,6 +794,7 @@ writing it still passes.
 - `resolve-then-write`
 - `restart-requests`
 - `restart-surviving`
+- `retire-kept-change`
 - `retire-raise`
 - `review-independence`
 - `review-input`

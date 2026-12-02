@@ -32,6 +32,24 @@ package orchestrator
 //   - A retired item's request with neither is closed only once that finding
 //     has been shown, saying the item was retired; its branches are kept.
 //
+// A request kept for a closed item is not kept for ever. Following the design
+// for clearing leftovers of finished work
+// (docs/designs/clearing-leftovers-of-finished-work.md, section 1), it is
+// closed with its branch and checkout kept, at the first sweep where one of
+// these holds:
+//
+//   - the item's closing names a commit on the target branch, or another item
+//     that has landed;
+//   - the development manager recorded "retire-kept-change" on the run;
+//   - the item has been closed more than a week and no run is going on it.
+//
+// The same holds for a closed item's run whose change was promoted and whose
+// merge the forge dropped or was never asked to make, which the harness owes
+// nothing further (keptChangeCandidate). Every one of those facts is read
+// again on each sweep, so a sweep stopped after deciding and before closing
+// decides the same at the next one, and a request already closed on the forge
+// is closed again without a second comment.
+//
 // A closed request's remote branch, local branch and checkout are let go where
 // the work landed or was replaced: the checkout's uncommitted work is kept on a
 // run-scoped ref first, and each branch is deleted only at the exact commit the
@@ -45,7 +63,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
+	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
@@ -87,11 +107,14 @@ type ClosedItemPublication struct {
 	BranchDeleted bool   `json:"branch_deleted,omitempty"`
 	// Released lists what of the run's own copy was let go: its checkout, its
 	// local branch. ReleaseKept says why something was not.
-	Released      []string `json:"released,omitempty"`
-	ReleaseKept   string   `json:"release_kept,omitempty"`
-	PreservedWork string   `json:"preserved_work,omitempty"`
-	Failure       string   `json:"failure,omitempty"`
-	ItemProblem   string   `json:"item_problem,omitempty"`
+	Released    []string `json:"released,omitempty"`
+	ReleaseKept string   `json:"release_kept,omitempty"`
+	// KeptOn is the branch that keeps the change of a request closed without
+	// letting anything go.
+	KeptOn        string `json:"kept_on,omitempty"`
+	PreservedWork string `json:"preserved_work,omitempty"`
+	Failure       string `json:"failure,omitempty"`
+	ItemProblem   string `json:"item_problem,omitempty"`
 }
 
 // closedItemAction is what to do with one request.
@@ -113,6 +136,12 @@ type requestDecision struct {
 	replacedBy string
 	// release says the run's branches and checkout may be let go.
 	release bool
+	// vehicle is what the run's record keeps as what ended the request, where
+	// that is not replacedBy.
+	vehicle string
+	// clearing says the request is a closed item's kept change being cleared,
+	// which a forge that already merged it leaves nothing to say about.
+	clearing bool
 }
 
 // closedItemCandidate reports a run holding a pull request this step may
@@ -140,6 +169,149 @@ func closedItemCandidate(state runstate.State) bool {
 		return false
 	}
 	return true
+}
+
+// keptChangeCandidate reports a run closedItemCandidate leaves out whose
+// request this step may still clear once its item is closed: a run whose change
+// was promoted and whose merge the forge dropped, or was never asked to make,
+// and which the harness owes nothing further. A merge the forge still holds is
+// left to the sweeps that read its checks, and a run in the harness's merge
+// queue to that queue.
+func keptChangeCandidate(state runstate.State) bool {
+	published := state.PullRequest
+	if published == nil || state.Document != nil || state.Retirement != nil || state.MergeQueue != nil || state.Integration == nil {
+		return false
+	}
+	if published.Merged || published.MergeQueued || published.HandedBack != nil || strings.TrimSpace(published.Superseded) != "" || !stillOpen(*published) {
+		return false
+	}
+	return state.Status.Terminal() && !state.Outstanding() && !state.WaitingForPersonMerge()
+}
+
+// keptChangeWeek is how long a closed item's kept change is left for somebody
+// to want it before the harness clears it by itself.
+const keptChangeWeek = 7 * 24 * time.Hour
+
+// keptChangeClearing is what decides whether a closed item's kept change is
+// cleared: read by the sweep, and decided by clearKeptChange apart from the
+// forge and Git.
+type keptChangeClearing struct {
+	// named is what the item's closing names as having replaced the change,
+	// checked: a commit on the target branch, or another item that has landed.
+	named string
+	// retired is the development manager's decision to retire the kept change.
+	retired *runstate.TriageDecision
+	// runGoing says some run of the item has not ended.
+	runGoing bool
+	now      time.Time
+}
+
+// clearKeptChange decides whether a closed item's kept change is cleared, and
+// if it is, closes the request and keeps its branch and checkout. A replacement
+// the closing names comes first, then the development manager's decision, then
+// the week.
+func clearKeptChange(state runstate.State, item *beads.WorkItem, clearing keptChangeClearing) (requestDecision, bool) {
+	if item == nil || item.Status != "closed" {
+		return requestDecision{}, false
+	}
+	kept := "its change is kept on branch " + state.PullRequest.Branch
+	switch {
+	case clearing.named != "":
+		return requestDecision{
+			action:     closeRequest,
+			why:        "the work item is closed and its closing names what replaced this change, " + clearing.named + ", so this pull request will not be merged",
+			replacedBy: clearing.named,
+			clearing:   true,
+		}, true
+	case clearing.retired != nil:
+		return requestDecision{
+			action:   closeRequest,
+			why:      fmt.Sprintf("the work item is closed and the development manager retired this kept change, %s: %s", clearing.retired.Cite(), singleLine(clearing.retired.Reason, 400)),
+			vehicle:  "retired by the development manager's decision; " + kept,
+			clearing: true,
+		}, true
+	case !clearing.runGoing && !item.ClosedAt.IsZero() && clearing.now.Sub(item.ClosedAt) > keptChangeWeek:
+		return requestDecision{
+			action:   closeRequest,
+			why:      fmt.Sprintf("the work item has been closed since %s, more than a week, and no run is going on it, so this pull request will not be merged", item.ClosedAt.UTC().Format(time.RFC3339)),
+			vehicle:  "cleared by the harness a week after its work item closed; " + kept,
+			clearing: true,
+		}, true
+	}
+	return requestDecision{}, false
+}
+
+// closingCommit and closingItem find what an item's closing may name as having
+// replaced its change: a full commit identifier, and a work item identifier.
+var (
+	closingCommit = regexp.MustCompile(`\b[0-9a-f]{40}\b`)
+	closingItem   = regexp.MustCompile(`\b[a-z][a-z0-9]*-[a-z0-9]+(?:\.[0-9]+)*\b`)
+)
+
+// TargetCommits is the repository read naming a replacement needs: whether a
+// commit is on the target branch. It is satisfied by gitworktree.Manager.
+type TargetCommits interface {
+	ContainsCommit(ctx context.Context, commit, branch string) (bool, error)
+}
+
+// namedReplacement is what the item's closing names as having replaced the
+// run's change, where what it names holds: a commit the target branch carries,
+// or another work item that is closed and was not retired without being done.
+// It is empty where the closing names nothing that holds.
+func (r Reconciler) namedReplacement(ctx context.Context, state runstate.State, item beads.WorkItem, closed map[string]beads.WorkItem) string {
+	reason := item.CloseReason
+	if commits, ok := r.Worktrees.(TargetCommits); ok && state.TargetBranch != "" {
+		for _, commit := range closingCommit.FindAllString(reason, -1) {
+			if on, err := commits.ContainsCommit(ctx, commit, state.TargetBranch); err == nil && on {
+				return fmt.Sprintf("commit %s on %s", commit, state.TargetBranch)
+			}
+		}
+	}
+	for _, id := range closingItem.FindAllString(reason, -1) {
+		other, found := closed[id]
+		if !found || id == state.WorkItemID || strings.HasPrefix(strings.TrimSpace(other.CloseReason), retiredWithoutBeingDone) {
+			continue
+		}
+		return "work item " + id + ", which has landed"
+	}
+	return ""
+}
+
+// keptChangeRetired is the development manager's standing decision to retire
+// the run's kept change, and nil where she recorded none or it cannot be read.
+func (r Reconciler) keptChangeRetired(state runstate.State) *runstate.TriageDecision {
+	if r.Store == nil {
+		return nil
+	}
+	ledger := r.Store.Triage()
+	if ledger == nil {
+		return nil
+	}
+	counters, err := ledger.Counters(state.WorkItemID)
+	if err != nil {
+		return nil
+	}
+	decision, found := counters.DecisionOf(state.RunID)
+	if !found || decision.Decision != runstate.TriageDecisionRetireKeptChange {
+		return nil
+	}
+	return &decision
+}
+
+// keptChangeClearingOf reads what clearKeptChange decides from.
+func (r Reconciler) keptChangeClearingOf(ctx context.Context, state runstate.State, item beads.WorkItem, closed map[string]beads.WorkItem, recorded []runstate.State) keptChangeClearing {
+	clearing := keptChangeClearing{
+		named:   r.namedReplacement(ctx, state, item, closed),
+		retired: r.keptChangeRetired(state),
+		now:     r.clock().Now(),
+	}
+	for _, other := range recorded {
+		if other.WorkItemID == state.WorkItemID && !other.Status.Terminal() {
+			clearing.runGoing = true
+			break
+		}
+	}
+	return clearing
 }
 
 // decideClosedItemPublication decides one request. item is nil where the
@@ -235,7 +407,7 @@ func (r Reconciler) sweepClosedItemPublications(ctx context.Context, recorded []
 	results := make([]ClosedItemPublication, 0)
 	candidates := make([]runstate.State, 0)
 	for _, state := range recorded {
-		if !handled[state.RunID] && closedItemCandidate(state) {
+		if !handled[state.RunID] && (closedItemCandidate(state) || keptChangeCandidate(state)) {
 			candidates = append(candidates, state)
 		}
 	}
@@ -251,6 +423,24 @@ func (r Reconciler) sweepClosedItemPublications(ctx context.Context, recorded []
 		var item *beads.WorkItem
 		if found, ok := closed[state.WorkItemID]; ok {
 			item = &found
+		}
+		// A promoted run whose merge the forge dropped is decided only by the
+		// rules for clearing a kept change: its change may be on the local target
+		// through its own promotion, which is not a replacement, and nothing about
+		// it is let go.
+		if !closedItemCandidate(state) {
+			if item == nil {
+				continue
+			}
+			decision, clear := clearKeptChange(state, item, r.keptChangeClearingOf(ctx, state, *item, closed, recorded))
+			if !clear {
+				continue
+			}
+			if result, acted := r.actOnClosedItemPublication(ctx, state, item, decision, landings); acted {
+				result.Finding, result.FindingProblem = r.recordReconcileFinding(ctx, result.RunID, runstate.ReconcileSuperseded, result.Failure)
+				results = append(results, result)
+			}
+			continue
 		}
 		var landing *gitworktree.ChangeLanding
 		var landingProblem string
@@ -268,6 +458,11 @@ func (r Reconciler) sweepClosedItemPublications(ctx context.Context, recorded []
 		decision := decideClosedItemPublication(state, item, landing, recordedReplacement(state, recorded))
 		if decision.action == leaveRequest {
 			continue
+		}
+		if decision.action == keepRequest {
+			if cleared, clear := clearKeptChange(state, item, r.keptChangeClearingOf(ctx, state, *item, closed, recorded)); clear {
+				decision = cleared
+			}
 		}
 		if decision.action == keepRequest && landingProblem != "" {
 			decision.why += "; whether its change is on " + state.TargetBranch + " could not be read: " + landingProblem
@@ -355,7 +550,7 @@ func (r Reconciler) actOnClosedItemPublication(ctx context.Context, recorded run
 		return result, true
 	}
 	defer lease.Release()
-	if !closedItemCandidate(state) {
+	if !closedItemCandidate(state) && !keptChangeCandidate(state) {
 		return ClosedItemPublication{}, false
 	}
 	published := *state.PullRequest
@@ -368,6 +563,11 @@ func (r Reconciler) actOnClosedItemPublication(ctx context.Context, recorded run
 	if err != nil {
 		result.Failure = closeFailure(published.Number, err)
 		return result, true
+	}
+	if closure.Merged && decision.clearing {
+		// Nothing is left to clear: the sweep that refreshes publications records
+		// the merge, and that settles the entry.
+		return ClosedItemPublication{}, false
 	}
 	if closure.Merged {
 		result.Failure = fmt.Sprintf("pull request #%d %s: the forge says it is merged, so its own work reached the remote; the sweep that refreshes publications records the merge on run %s", published.Number, ownership.PublicationNotClosed, state.RunID)
@@ -400,6 +600,8 @@ func (r Reconciler) actOnClosedItemPublication(ctx context.Context, recorded run
 	}
 	if decision.release {
 		r.releaseReplacedRun(ctx, &state, landings, &result)
+	} else {
+		result.KeptOn = published.Branch
 	}
 	result.ItemProblem = r.noteClosedItemPublication(ctx, state, result)
 	return result, true
@@ -418,6 +620,9 @@ func hasKeptFinding(state runstate.State, why string) bool {
 
 // closedVehicle is what the run's record keeps as what ended its request.
 func closedVehicle(decision requestDecision) string {
+	if decision.vehicle != "" {
+		return decision.vehicle
+	}
 	if decision.replacedBy != "" {
 		return decision.replacedBy
 	}
@@ -526,6 +731,9 @@ func renderClosedItemNote(state runstate.State, result ClosedItemPublication) st
 	}
 	if result.ReleaseKept != "" {
 		lines = append(lines, "Kept: "+result.ReleaseKept+".")
+	}
+	if result.KeptOn != "" {
+		lines = append(lines, "The change is kept on branch "+result.KeptOn+"; reopening the item does not reopen the pull request, and whoever takes the item next can start from that branch.")
 	}
 	return strings.Join(lines, "\n")
 }

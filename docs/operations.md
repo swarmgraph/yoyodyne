@@ -6108,6 +6108,21 @@ whether a replacement is on record — and the rules are these:
 - A retired item's request with neither is kept the same way on the first pass,
   and closed on a later pass once the development manager has been shown it, with
   a comment saying the item was retired; its branches are kept.
+- A kept request on a closed item is not kept for ever. It is closed, with its
+  branch and checkout still kept, at the first pass where the item's closing
+  names a commit on the target branch or another item that has landed (not one
+  retired without being done), where the development manager has recorded
+  `retire-kept-change` on the run, or where the item has been closed more than
+  a week with no run going on it. The same holds for a promoted run whose merge
+  the forge dropped, or was never asked to make, once its item is closed; a
+  merge the forge still holds is left to the sweeps that read its checks. The
+  close comment says the branch is kept, the run records what ended the request
+  and which branch keeps the change, and the item's note says so and that
+  reopening the item does not reopen the pull request. A request the forge
+  already closed is recorded without a second comment, and one it already
+  merged is left for the sweep that records merges. The entry on the
+  development manager's list clears once the request is closed. This follows
+  [clearing leftovers of finished work](designs/clearing-leftovers-of-finished-work.md).
 
 Every close comment names the work item by its title and identifier and says
 why, the close is recorded on the run's `pull_request` and as a note on the item,

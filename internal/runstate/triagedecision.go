@@ -82,6 +82,13 @@ const (
 	// and nothing else — a stopped run has no raise to retire — and it spends
 	// nothing, because it buys no attempt.
 	TriageDecisionRetireRaise = "retire-raise"
+	// TriageDecisionRetireKeptChange clears the kept change of a run whose work
+	// item is closed: the harness closes the run's pull request at its next
+	// maintenance pass and keeps its branch
+	// (docs/designs/clearing-leftovers-of-finished-work.md, section 1). It spends
+	// nothing and starts no run; the harness does the same by itself once the
+	// item has been closed a week, so this is how she clears one sooner.
+	TriageDecisionRetireKeptChange = "retire-kept-change"
 )
 
 // TriageDecisionVocabulary lists the decisions in the order the development
@@ -91,6 +98,7 @@ func TriageDecisionVocabulary() []string {
 		TriageDecisionRepair, TriageDecisionRerun, TriageDecisionRescope,
 		TriageDecisionRearm, TriageDecisionWait, TriageDecisionEscalate,
 		TriageDecisionStop, TriageDecisionProceed, TriageDecisionRetireRaise,
+		TriageDecisionRetireKeptChange,
 	}
 }
 
@@ -441,7 +449,8 @@ func (c TriageCounters) AwaitingCarryOutOf(run State) bool {
 }
 
 // RecordDecision records a triage decision that spends nothing: a re-scope, a
-// wait, an escalation, a stop, a proceed, or a raise retired. The three that buy another attempt are recorded by the
+// wait, an escalation, a stop, a proceed, a raise retired, or a kept change
+// retired. The three that buy another attempt are recorded by the
 // operation that spends their budget, in the same write, so that a decision and
 // the spend it authorizes can never be one without the other.
 func (s *TriageStore) RecordDecision(ctx context.Context, workItemID string, decision TriageDecision, at time.Time) (TriageCounters, error) {
@@ -623,7 +632,8 @@ func validTriageDecision(decision string) error {
 	switch decision {
 	case TriageDecisionRepair, TriageDecisionRerun, TriageDecisionRescope,
 		TriageDecisionRearm, TriageDecisionWait, TriageDecisionEscalate,
-		TriageDecisionStop, TriageDecisionProceed, TriageDecisionRetireRaise:
+		TriageDecisionStop, TriageDecisionProceed, TriageDecisionRetireRaise,
+		TriageDecisionRetireKeptChange:
 		return nil
 	default:
 		return fmt.Errorf("%q is not a triage decision; the decisions are %s",

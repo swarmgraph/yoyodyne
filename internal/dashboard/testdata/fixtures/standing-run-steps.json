@@ -149,7 +149,7 @@
         }
       },
       "what": "merge of pull request 732 for yoyodyne-ifd.435.1 was dropped by the forge: build failed",
-      "whose": "the development manager's — the forge dropped the merge: build failed; she decides a repair, re-run, or re-arm, which the harness carries out; `yoyo reconcile` settles it once the forge records the merge"
+      "whose": "the development manager's — the forge dropped the merge: build failed; she decides a repair, re-run, or re-arm, which the harness carries out; `yoyo reconcile` settles it once the forge records the merge; if its item is closed, the harness closes this pull request and keeps its branch at its next maintenance pass once the item's closing names a commit on the target branch or another item that has landed, or once the item has been closed a week with no run going on it, or sooner on her \"retire-kept-change\" decision"
     }
   ],
   "reports": {
@@ -332,7 +332,7 @@
           "target_branch": "main"
         },
         "what": "merge of pull request 732 for yoyodyne-ifd.435.1 was dropped by the forge: build failed",
-        "whose": "the development manager's — the forge dropped the merge: build failed; she decides a repair, re-run, or re-arm, which the harness carries out; `yoyo reconcile` settles it once the forge records the merge",
+        "whose": "the development manager's — the forge dropped the merge: build failed; she decides a repair, re-run, or re-arm, which the harness carries out; `yoyo reconcile` settles it once the forge records the merge; if its item is closed, the harness closes this pull request and keeps its branch at its next maintenance pass once the item's closing names a commit on the target branch or another item that has landed, or once the item has been closed a week with no run going on it, or sooner on her \"retire-kept-change\" decision",
         "work_item_id": "yoyodyne-ifd.435.1"
       },
       "identity": "stalled:publication:run-dropped:yoyodyne-ifd.435.1",
