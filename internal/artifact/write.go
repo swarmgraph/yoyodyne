@@ -107,6 +107,13 @@ type Write struct {
 	// link in the chain, and on a revision leaving it out keeps what the document
 	// already declares.
 	Supports []string `json:"supports,omitempty"`
+	// Covers names the code the document describes: repository paths, each a
+	// file or a folder. A creation that gives it puts it in the header. On a
+	// revision, leaving it out keeps what the header already covers, and an
+	// empty list removes it. The commit the document was last checked against
+	// is never written here: the run that publishes the document sets it
+	// (ConfirmedDocument.CheckedAgainst).
+	Covers *[]string `json:"covers,omitempty"`
 	// Directory is the repository-relative directory a new document lands in: an
 	// artifact home, or a directory beneath one. It is required on a creation and
 	// refused on a revision, where the document is already somewhere and a
@@ -200,6 +207,9 @@ func (w Write) Validate() error {
 			problems = append(problems, err)
 		}
 	}
+	if w.Covers != nil {
+		problems = append(problems, coverPathProblems(*w.Covers)...)
+	}
 	if len(w.EstablishedBy) > MaxSupportsCount {
 		problems = append(problems, fmt.Errorf("established_by names %d entries, limit is %d", len(w.EstablishedBy), MaxSupportsCount))
 	}
@@ -273,6 +283,9 @@ func (w Write) perActionProblems() []error {
 			}
 			if len(w.Supports) > 0 {
 				problems = append(problems, errors.New("supports is refused on an invariant; what established it is established_by"))
+			}
+			if w.Covers != nil {
+				problems = append(problems, errors.New("covers is refused on an invariant; the paths it constrains are its scope"))
 			}
 		} else if len(w.EstablishedBy) > 0 || w.Scope != nil {
 			problems = append(problems, fmt.Errorf("established_by and scope are an invariant's, and are refused on a %s", w.Kind))
@@ -520,6 +533,7 @@ func (w Write) Draft() Draft {
 		Kind:      w.Kind,
 		Title:     strings.TrimSpace(w.Title),
 		Supports:  trimmedList(w.Supports),
+		Covers:    coveredList(w.Covers),
 		Directory: strings.TrimSpace(w.Directory),
 		Body:      strings.TrimSpace(w.Body),
 		Reason:    strings.TrimSpace(w.Reason),
@@ -539,6 +553,10 @@ func (w Write) Amendment() Amendment {
 	if len(w.Supports) > 0 {
 		supports := trimmedList(w.Supports)
 		amendment.Supports = &supports
+	}
+	if w.Covers != nil {
+		covers := coveredList(w.Covers)
+		amendment.Covers = &covers
 	}
 	return amendment
 }
@@ -789,7 +807,7 @@ To write one, end your reply with exactly one block of this shape:
 {"documents":[{"action":"create","id":"artifact-id","kind":"` + string(filing[0].Kind) + `","title":"one line","supports":["upstream-artifact-id"],"directory":"` + filing[0].Directory + `","body":"the whole document, in Markdown, below the frontmatter","reason":"why you are recording it"}]}
 ` + "```" + `
 
-A revision replaces what an existing document says: ` + "`" + `{"action":"revise","id":"artifact-id","body":"the whole document","reason":"why it is changing"}` + "`" + `.` + intentField + ` It carries the document whole rather than the part that changed, and it takes "title" and "supports" only where those change too. A document longer than you can read whole is revised one section at a time: add "section":"the heading, as the document writes it", and the body is then the new text under that heading, its subsections included, without the heading line itself. The rest of the document is left exactly as it is; a heading the document does not have, or has twice, is refused. "kind" and "directory" are refused on a revision — the kind decides who owns the document, and the file has already been referred to by where it is.
+A revision replaces what an existing document says: ` + "`" + `{"action":"revise","id":"artifact-id","body":"the whole document","reason":"why it is changing"}` + "`" + `.` + intentField + ` It carries the document whole rather than the part that changed, and it takes "title" and "supports" only where those change too. A design, specification or decision that describes code names it in "covers": a list of repository paths, each a file or a folder, such as ` + "`" + `"covers":["internal/publish","cmd/yoyo/main.go"]` + "`" + `. A revision that leaves "covers" out keeps what the document already covers, and "covers":[] removes it. The harness records the commit the document was checked against when it publishes it; never write one. A document longer than you can read whole is revised one section at a time: add "section":"the heading, as the document writes it", and the body is then the new text under that heading, its subsections included, without the heading line itself. The rest of the document is left exactly as it is; a heading the document does not have, or has twice, is refused. "kind" and "directory" are refused on a revision — the kind decides who owns the document, and the file has already been referred to by where it is.
 
 The kinds you may write, and where this project files each of them, are ` + strings.Join(kinds, ", ") + `. Any other kind is refused and nothing is written, and so is a document filed anywhere but the directory its own kind belongs in — being inside one of this project's ` + strings.Join(directories, " or ") + ` is not enough. The id is the file name without its extension, so it also has to be one: an id that already answers to a document is a revision rather than a creation.
 ` + invariants + `

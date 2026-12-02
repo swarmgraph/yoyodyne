@@ -327,6 +327,11 @@ type Product struct {
 	// adopting project's unrelated docs/work.md to its product manager labeled
 	// "what the product ships" is exactly the mistake a default would make.
 	ShippedDocumentation []string `yaml:"shipped_documentation,omitempty" json:"shipped_documentation,omitempty"`
+	// CodeFolders are the repository paths, each a folder or a file, whose
+	// tracked files count as code when the harness says which code no part
+	// description covers (internal/doccoverage). Empty, every tracked file
+	// outside the document homes counts. Each is confined to the repository.
+	CodeFolders []string `yaml:"code_folders,omitempty" json:"code_folders,omitempty"`
 	// IntentRepository is the companion intent repository the configuration's
 	// intent.repository names, made absolute where the configuration was loaded.
 	// It is never written in a file: the key is Intent.Repository, and this is
@@ -1423,6 +1428,13 @@ func (c Config) productProblems() []string {
 	for _, documentPath := range c.Product.ShippedDocumentation {
 		if err := validateShippedDocument(documentPath); err != nil {
 			problems = append(problems, err.Error())
+		}
+	}
+	for _, folder := range c.Product.CodeFolders {
+		trimmed := strings.TrimSpace(folder)
+		clean := filepath.Clean(trimmed)
+		if trimmed == "" || filepath.IsAbs(trimmed) || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
+			problems = append(problems, fmt.Sprintf("product.code_folders %q must be a path inside the repository, written relative to its root", folder))
 		}
 	}
 	return problems

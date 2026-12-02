@@ -1354,6 +1354,25 @@ quietly carries less than it says it does — and a project that named none is
 told *that*, in different words, because a setting nobody wrote and a document
 nobody wrote are two different things to go and do something about.
 
+### Where the code is
+
+**`product.code_folders`** lists the repository paths, each a folder or a file,
+whose tracked files count as code when the harness says which code no part
+description covers (`yoyo document uncovered`):
+
+```yaml
+product:
+  id: example
+  repository: .
+  code_folders:
+    - cmd
+    - internal
+```
+
+Left out, every tracked file outside the document homes counts as code. Each
+entry has to be a path inside the repository, written relative to its root. The
+setting is read each time the question is asked, so a change needs no restart.
+
 ## Artifact identity and metadata
 
 The canonical documents upstream of a work item — the brief, the goals, the

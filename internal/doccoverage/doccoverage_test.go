@@ -128,13 +128,18 @@ func TestUncoveredCountsOnlyPartDescriptionsAndSkipsTheDocumentHomes(t *testing.
 		{ID: "queue-part", Kind: kindPart, Covers: []string{"internal/queue"}},
 	}
 	files := []string{"internal/queue/order.go", "internal/lease/lease.go", "docs/designs/queue.md", "README.md"}
-	got := Uncovered(documents, files, []string{"docs/designs"})
+	got := Uncovered(documents, files, nil, []string{"docs/designs"})
 	if strings.Join(got, ",") != "internal/lease/lease.go,README.md" {
 		t.Fatalf("uncovered = %v", got)
 	}
+	// Where the project names its code folders, only files in them are code.
+	got = Uncovered(documents, files, []string{"internal"}, []string{"docs/designs"})
+	if strings.Join(got, ",") != "internal/lease/lease.go" {
+		t.Fatalf("uncovered within the code folders = %v", got)
+	}
 	// With no part description, a design covering the code does not make it
 	// covered.
-	got = Uncovered(documents[:1], files, []string{"docs/designs"})
+	got = Uncovered(documents[:1], files, nil, []string{"docs/designs"})
 	if strings.Join(got, ",") != "internal/queue/order.go,internal/lease/lease.go,README.md" {
 		t.Fatalf("uncovered with no part description = %v", got)
 	}

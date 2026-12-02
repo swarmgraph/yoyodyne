@@ -376,3 +376,66 @@ func (d ConfirmedDocument) Validate() error {
 	}
 	return nil
 }
+
+// CheckedAgainst is the confirmed document with checked_at set to commit, the
+// target branch commit the run publishing it started from. The run calls it
+// as it builds the document's commit, so a role never writes a commit id and
+// the store that keeps a waiting document never needs to know the target
+// branch. It changes nothing for a document that covers no code, for an
+// invariant, whose file keeps its own form, or for one already checked at
+// commit, and reports whether it changed anything.
+//
+// If a landing between the run's start and its merge changed a covered path,
+// the document shows as behind the code, which is the safe way to be wrong.
+func (d ConfirmedDocument) CheckedAgainst(commit string) (ConfirmedDocument, bool, error) {
+	if d.Artifact.Kind == KindInvariant || len(d.Artifact.Covers) == 0 || d.Artifact.CheckedAt == commit {
+		return d, false, nil
+	}
+	if !commitID.MatchString(commit) {
+		return d, false, fmt.Errorf("document %s is checked against a full commit id, and %q is not one", d.Artifact.ID, commit)
+	}
+	_, body, err := splitDocument(d.Content)
+	if err != nil {
+		return d, false, fmt.Errorf("read the confirmed document %s: %w", d.Artifact.ID, err)
+	}
+	checked := d.Artifact
+	checked.CheckedAt = commit
+	content, err := render(checked, body)
+	if err != nil {
+		return d, false, err
+	}
+	if len(content) > MaxFileBytes {
+		return d, false, fmt.Errorf("confirmed document exceeds %d bytes", MaxFileBytes)
+	}
+	stamped := d
+	stamped.Artifact, stamped.Content = checked, content
+	if err := stamped.Validate(); err != nil {
+		return d, false, err
+	}
+	return stamped, true, nil
+}
+
+// LandedAsConfirmed reports whether landed is the confirmed document's
+// content, allowing for the one difference its publishing run makes: the
+// commit it records as checked_at (CheckedAgainst). Anything else that
+// differs is another form of the document.
+func LandedAsConfirmed(landed []byte, confirmed string) bool {
+	if strings.TrimSpace(string(landed)) == strings.TrimSpace(confirmed) {
+		return true
+	}
+	expected, err := parse(confirmed)
+	if err != nil || len(expected.Covers) == 0 {
+		return false
+	}
+	found, err := parse(string(landed))
+	if err != nil || found.CheckedAt == expected.CheckedAt {
+		return false
+	}
+	_, body, err := splitDocument(string(landed))
+	if err != nil {
+		return false
+	}
+	found.CheckedAt = expected.CheckedAt
+	unstamped, err := render(found, body)
+	return err == nil && strings.TrimSpace(unstamped) == strings.TrimSpace(confirmed)
+}

@@ -900,16 +900,29 @@ checked_at: 105530dcb8a4c1e1f0e2b3c4d5e6f708192a3b4c
 
 `covers` lists repository paths, each a file or a folder, written relative to
 the repository's root with no trailing slash; a folder covers everything under
-it. `checked_at` is the full id of the commit on the target branch the document
-was last checked against. The two are recorded together or not at all, and a
-document that describes no code, such as a decision about process, leaves both
-out. The brief, the goals, the non-goals, and the operating rules describe no
+it, and at most 50 paths of at most 512 bytes each are recorded. `checked_at`
+is the full id of the commit on the target branch the document was last checked
+against, and is recorded only beside `covers`. A document that describes no
+code, such as a decision about process, leaves both out. The brief, the goals, the non-goals, and the operating rules describe no
 code, and one that names `covers` is refused. An invariant keeps its own header,
 and the paths under its `scope` are read as what it covers.
 
+Nobody types either field into a document the harness writes. A role writing
+a document gives `covers` with the write, beside `title` and `supports`:
+`"covers":["internal/publish"]`. A revision that leaves `covers` out keeps
+what the document already covers, and `"covers":[]` removes it, and its
+`checked_at` with it. `checked_at` is set by the run that publishes the
+document, as it builds the document's commit, to the target branch commit that
+run started from; until then a written document covers its code with no
+`checked_at`, and is listed as never checked. If a change to the covered code
+lands while that run is going, the document shows as behind it, which is the
+safe way to be wrong. A person editing a document by hand may set both, and
+they are held to the same rules.
+
 A header written the wrong way is refused when the document is loaded, naming
-the field: a path outside the repository or not in its plainest spelling, a
-commit id that is not a full one, or one field without the other. Whether each
+the field: a path outside the repository, too long, or not in its plainest
+spelling, more than 50 paths, a commit id that is not a full one, or
+`checked_at` without `covers`. Whether each
 path exists, and whether the commit is on the target branch, needs the
 repository, so `yoyo artifact check` asks Git and fails on either, naming the
 path or the commit. The same reading runs under `make test`, where a path the
@@ -922,7 +935,9 @@ None asks a provider anything or changes anything:
 - `yoyo document covers <path>` lists the documents covering a file or folder,
   the nearest first: one naming the file itself before one naming its folder.
 - `yoyo document uncovered` lists the code files, outside the document homes,
-  that no part description covers. Only part descriptions count, because a
+  that no part description covers. The code is every tracked file there, or,
+  where `product.code_folders` names folders or files, only those
+  ([the configuration guide](configuration.md#where-the-code-is)). Only part descriptions count, because a
   design covering a folder says how a feature was meant to be built rather than
   how its part works now; until the artifact contract has a part kind, every
   code file is listed.

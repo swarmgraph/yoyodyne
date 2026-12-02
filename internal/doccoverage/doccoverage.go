@@ -139,9 +139,11 @@ func Covering(documents []Document, file string) []Document {
 }
 
 // Uncovered returns the code files no part description covers, in the order
-// given. The code is every file given that lies outside the document homes,
-// which is where the documents themselves are filed.
-func Uncovered(documents []Document, files, documentHomes []string) []string {
+// given. The code is every file given that lies in one of codeFolders, the
+// project's product.code_folders, or every file where it names none; and in
+// either case outside the document homes, where the documents themselves are
+// filed.
+func Uncovered(documents []Document, files, codeFolders, documentHomes []string) []string {
 	var parts []Document
 	for _, document := range documents {
 		if document.Kind == kindPart {
@@ -150,7 +152,7 @@ func Uncovered(documents []Document, files, documentHomes []string) []string {
 	}
 	var uncovered []string
 	for _, file := range files {
-		if inAny(file, documentHomes) {
+		if inAny(file, documentHomes) || (len(codeFolders) > 0 && !inAny(file, codeFolders)) {
 			continue
 		}
 		covered := false

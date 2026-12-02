@@ -223,6 +223,9 @@ type Draft struct {
 	// brief, which is the root, and for a decision record, which is a record of
 	// how something was decided rather than a link in the intent chain.
 	Supports []string
+	// Covers names the code the document describes, empty for one that
+	// describes none.
+	Covers []string
 	// Directory is the repository-relative directory the document lands in: one
 	// of the homes, or a directory beneath one, because the product files its
 	// goals below its brief. An artifact written outside every home is a document
@@ -253,6 +256,9 @@ type Draft struct {
 type Amendment struct {
 	Title    *string
 	Supports *[]string
+	// Covers replaces the code the document covers; an empty list removes it,
+	// and with it the commit it was last checked against.
+	Covers *[]string
 	// Body replaces the document below the frontmatter. Leaving it unset amends
 	// the metadata and carries the prose through untouched.
 	Body *string
@@ -293,6 +299,7 @@ func (s Store) prepareCreate(role domain.AgentRole, draft Draft, now time.Time) 
 		Kind:     draft.Kind,
 		Title:    strings.TrimSpace(draft.Title),
 		Supports: trimmedList(draft.Supports),
+		Covers:   trimmedList(draft.Covers),
 		Status:   StatusActive,
 		Revisions: []Revision{{
 			Action: ActionCreated,
@@ -386,6 +393,12 @@ func (s Store) prepareAmend(role domain.AgentRole, id string, amendment Amendmen
 	if amendment.Supports != nil {
 		amended.Supports = trimmedList(*amendment.Supports)
 	}
+	if amendment.Covers != nil {
+		amended.Covers = trimmedList(*amendment.Covers)
+		if len(amended.Covers) == 0 {
+			amended.Covers, amended.CheckedAt = nil, ""
+		}
+	}
 	if amendment.Body != nil {
 		replacement := strings.TrimSpace(*amendment.Body)
 		if replacement == "" {
@@ -417,7 +430,7 @@ func (s Store) prepareAmend(role domain.AgentRole, id string, amendment Amendmen
 // changesNothing reports an amendment that names no change at all, which is a
 // recorded revision with nothing to record.
 func (a Amendment) changesNothing() bool {
-	return a.Title == nil && a.Supports == nil && a.Body == nil
+	return a.Title == nil && a.Supports == nil && a.Covers == nil && a.Body == nil
 }
 
 // Supersede records that a later artifact replaced this one, and Retire that it

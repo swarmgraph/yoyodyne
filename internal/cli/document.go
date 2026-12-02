@@ -59,7 +59,10 @@ spends nothing. Options: --config <path>, --json.`)
 type documentMap struct {
 	documents []doccoverage.Document
 	homes     []string
-	git       doccoverage.Git
+	// codeFolders is product.code_folders: where the code is, empty for every
+	// tracked file outside the document homes.
+	codeFolders []string
+	git         doccoverage.Git
 }
 
 func documentCommand(ctx context.Context, name string, args []string, positional int, stdout, stderr io.Writer,
@@ -107,9 +110,10 @@ func loadDocumentMap(configPath string) (documentMap, error) {
 		}
 	}
 	return documentMap{
-		documents: doccoverage.Documents(artifacts, invariants),
-		homes:     readHomes(artifacts.Homes, product),
-		git:       doccoverage.Git{Process: execution.OSProcessRunner{}, Directory: repository},
+		documents:   doccoverage.Documents(artifacts, invariants),
+		homes:       readHomes(artifacts.Homes, product),
+		codeFolders: product.CodeFolders,
+		git:         doccoverage.Git{Process: execution.OSProcessRunner{}, Directory: repository},
 	}, nil
 }
 
@@ -143,7 +147,7 @@ func documentUncovered(ctx context.Context, loaded documentMap, _ []string, json
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
-	uncovered := doccoverage.Uncovered(loaded.documents, files, loaded.homes)
+	uncovered := doccoverage.Uncovered(loaded.documents, files, loaded.codeFolders, loaded.homes)
 	if jsonOutput {
 		return writeJSON(stdout, stderr, struct {
 			Commit string   `json:"commit"`

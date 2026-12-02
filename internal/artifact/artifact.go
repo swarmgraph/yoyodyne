@@ -201,8 +201,10 @@ type Artifact struct {
 	// Covers names the code this document describes: repository paths, each a
 	// file or a folder, where a folder covers everything under it. A document
 	// that describes no code leaves it out. CheckedAt is the full id of the
-	// commit on the target branch the document was last checked against, and
-	// is recorded exactly when Covers is. Together they are what tells the
+	// commit on the target branch the document was last checked against. It
+	// is recorded only beside Covers, and is empty from the moment a role
+	// writes the document until the run that publishes it sets it
+	// (ConfirmedDocument.CheckedAgainst). Together they are what tells the
 	// harness which documents a change to the code may have made untrue,
 	// without asking anybody (internal/doccoverage). Only their shape is held
 	// here; whether a path exists and whether the commit is on the target
@@ -336,10 +338,26 @@ func (a Artifact) coversProblems() []error {
 	if len(a.Covers) > 0 && describesNoCode(a.Kind) {
 		problems = append(problems, fmt.Errorf("covers names code, and a %s describes no code; leave covers out", a.Kind))
 	}
-	if len(a.Covers) > MaxCoversCount {
-		problems = append(problems, fmt.Errorf("covers names %d paths, limit is %d", len(a.Covers), MaxCoversCount))
+	problems = append(problems, coverPathProblems(a.Covers)...)
+	checked := strings.TrimSpace(a.CheckedAt)
+	switch {
+	case len(a.Covers) == 0 && checked != "":
+		problems = append(problems, errors.New("checked_at is recorded only beside covers, and this document covers no code"))
+	case checked != "" && !commitID.MatchString(checked):
+		problems = append(problems, fmt.Errorf("checked_at %q must be a full commit id, 40 or 64 lowercase hexadecimal characters", a.CheckedAt))
 	}
-	for index, entry := range a.Covers {
+	return problems
+}
+
+// coverPathProblems reports what makes a list of covered paths unusable: too
+// many, or one that is empty, too long, outside the repository, or not in its
+// plainest spelling.
+func coverPathProblems(covers []string) []error {
+	var problems []error
+	if len(covers) > MaxCoversCount {
+		problems = append(problems, fmt.Errorf("covers names %d paths, limit is %d", len(covers), MaxCoversCount))
+	}
+	for index, entry := range covers {
 		trimmed := strings.TrimSpace(entry)
 		clean := path.Clean(trimmed)
 		switch {
@@ -353,16 +371,16 @@ func (a Artifact) coversProblems() []error {
 			problems = append(problems, fmt.Errorf("covers[%d] %q must be written as %q", index, entry, clean))
 		}
 	}
-	checked := strings.TrimSpace(a.CheckedAt)
-	switch {
-	case len(a.Covers) > 0 && checked == "":
-		problems = append(problems, errors.New("checked_at is required beside covers: it is the commit the document was last checked against, and without it nobody can say whether the code moved since"))
-	case len(a.Covers) == 0 && checked != "":
-		problems = append(problems, errors.New("checked_at is recorded only beside covers, and this document covers no code"))
-	case checked != "" && !commitID.MatchString(checked):
-		problems = append(problems, fmt.Errorf("checked_at %q must be a full commit id, 40 or 64 lowercase hexadecimal characters", a.CheckedAt))
-	}
 	return problems
+}
+
+// coveredList is a write's covered paths as the header records them: trimmed,
+// and nil where none is given.
+func coveredList(covers *[]string) []string {
+	if covers == nil {
+		return nil
+	}
+	return trimmedList(*covers)
 }
 
 // commitID is a full Git object name, SHA-1 or SHA-256.
