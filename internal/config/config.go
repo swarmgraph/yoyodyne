@@ -61,6 +61,14 @@ const (
 	DefaultDecisions = "docs/decisions"
 )
 
+// DefaultParts is where part descriptions are filed: short accounts of how one
+// part of the product works now, owned by the architect and corrected by a
+// developer whose change makes one untrue (docs/designs/design-document-upkeep.md,
+// section 3). It is one fixed folder rather than a setting, as that design
+// assumes, and it is deliberately not among the protected homes: a developer's
+// change may touch it. Product.PartsHome is how a reader names it.
+const DefaultParts = "docs/parts"
+
 type Config struct {
 	Version int `yaml:"version" json:"version"`
 	// Extends names the built-in bundle this configuration inherits from, and

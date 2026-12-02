@@ -69,9 +69,12 @@ func (p ReferenceProblem) String() string {
 // intent downstream of them, and requiring every architectural decision to name
 // a goal would report the whole decisions directory as broken on the day this
 // check arrived, over a relationship nobody has been asked to record.
+//
+// A part description is the third: it says how a part of the code works now,
+// and the code it covers is what it answers to, not a goal.
 func mustTraceToTheBrief(kind Kind) bool {
 	switch kind {
-	case KindBrief, KindDecision:
+	case KindBrief, KindDecision, KindPart:
 		return false
 	default:
 		return true

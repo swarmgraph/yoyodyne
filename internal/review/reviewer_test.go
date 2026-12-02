@@ -398,6 +398,10 @@ func TestReviewAsksForDocumentationTheChangeContradicts(t *testing.T) {
 		// The limit is part of the instruction: a diff-scoped reviewer must not
 		// claim the documentation it never saw is consistent.
 		"never report documentation you did not inspect as consistent",
+		// A developer corrects a part description the change makes untrue, but
+		// never the section recording design decisions.
+		"The part descriptions covering the code the change touches are in the",
+		`but not its section "Rules that must hold", which records design decisions`,
 	} {
 		if !strings.Contains(provider.request.SystemPrompt, want) {
 			t.Errorf("review contract is missing %q: %q", want, provider.request.SystemPrompt)

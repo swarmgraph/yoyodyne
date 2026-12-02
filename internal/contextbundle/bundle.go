@@ -105,6 +105,14 @@ type Request struct {
 	// documents the project's intake queries name (config.Intake.RulesPaths),
 	// which the message reader reads and no other role is given.
 	Withheld []string
+	// Covering are the documents that cover the code this work touches, in the
+	// order they are to be carried: part descriptions first, then designs
+	// nearest the code (doccoverage.ForPaths). They are carried after the
+	// product intent and before what the item names, under one heading saying
+	// what they are, and each that does not fit is named as left out. A path
+	// that names no file at the revision read is dropped, as a document the
+	// change itself creates. Empty carries none.
+	Covering []string
 }
 
 // Revision is a recorded commit references are read at.
@@ -277,13 +285,20 @@ func Assemble(request Request) (Bundle, error) {
 	if err != nil {
 		return Bundle{}, err
 	}
+	// The covering documents keep the order they were given in, which is the
+	// order the budget is spent on them, rather than being sorted with the rest.
+	coveringPlans, err := planReferences(source, implicitReferenceCandidates(source, uniqueInOrder(request.Covering)), nil)
+	if err != nil {
+		return Bundle{}, err
+	}
+	coveringIntro := renderCoveringIntro(coveringPlans)
 
 	// What the statements of omission can cost is reserved before any reference is
 	// read and released as each one is decided. Without it the reference that
 	// filled the budget would be the one whose omission there was no room left to
 	// state, which is the one thing this context must never be silent about.
-	pendingNotes := 0
-	for _, plan := range plans {
+	pendingNotes := len(coveringIntro)
+	for _, plan := range append(append([]plannedReference(nil), coveringPlans...), plans...) {
 		pendingNotes += len(plan.note())
 	}
 	// The least the specification home can say is reserved the same way, so an
@@ -329,10 +344,13 @@ func Assemble(request Request) (Bundle, error) {
 		}
 	}
 
-	for _, plan := range plans {
+	pendingNotes -= len(coveringIntro)
+	output.WriteString(coveringIntro)
+	bundle.Bytes += len(coveringIntro)
+	for _, plan := range append(coveringPlans, plans...) {
 		pendingNotes -= len(plan.note())
-		// A document the item names that the specification home already carried
-		// is not carried twice.
+		// A document the item names that the specification home or the
+		// documents covering its code already carried is not carried twice.
 		if plan.omission == "" && carried[plan.resolved.path] {
 			continue
 		}
@@ -350,10 +368,42 @@ func Assemble(request Request) (Bundle, error) {
 		if reference.Path != "" {
 			bundle.References = append(bundle.References, reference)
 		}
+		carried[plan.resolved.path] = true
 	}
 	bundle.Text = output.String()
 	bundle.Bytes = len(bundle.Text)
 	return bundle, nil
+}
+
+// renderCoveringIntro heads the documents covering the code the work touches,
+// naming each one, so a reader knows why they are here and which of them follow
+// as referenced files. It is empty where there are none.
+func renderCoveringIntro(plans []plannedReference) string {
+	if len(plans) == 0 {
+		return ""
+	}
+	var intro strings.Builder
+	intro.WriteString("\n## Documents covering the code this work touches\n\n")
+	intro.WriteString("These documents say how the code this work touches is built and how it works now, part descriptions first. Each follows as a referenced file, or is named as left out where it did not fit. A change that makes one of them untrue corrects a part description in the same change, except its section on rules that must hold, and proposes the correction any other document needs.\n\n")
+	for _, plan := range plans {
+		fmt.Fprintf(&intro, "- %s\n", plan.path)
+	}
+	return intro.String()
+}
+
+// uniqueInOrder is values with blanks and repeats dropped, in the order given.
+func uniqueInOrder(values []string) []string {
+	seen := make(map[string]bool, len(values))
+	var unique []string
+	for _, value := range values {
+		value = strings.TrimSpace(value)
+		if value == "" || seen[value] {
+			continue
+		}
+		seen[value] = true
+		unique = append(unique, value)
+	}
+	return unique
 }
 
 func ExtractMarkdownReferences(item beads.WorkItem) []string {

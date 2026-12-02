@@ -69,6 +69,10 @@ func (p Product) IntentRoot(projectRepository string) string {
 	return projectRepository
 }
 
+// PartsHome is the folder part descriptions are filed in, relative to the
+// root IntentRoot names. It is DefaultParts for every project; see there.
+func (p Product) PartsHome() string { return DefaultParts }
+
 // HasIntentRepository reports whether the governed documents are kept outside
 // the project's repository.
 func (p Product) HasIntentRepository() bool { return p.IntentRepository != "" }

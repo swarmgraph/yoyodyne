@@ -275,6 +275,10 @@ func TestDeveloperPromptKeepsTheHarnessContractAboveAnyPersona(t *testing.T) {
 		// Documentation the change falsifies is part of the work item itself, so
 		// it does not depend on a persona or on the bead author remembering it.
 		"Documentation that describes behavior you change is part of the assigned work",
+		// A part description the change makes untrue is the developer's to
+		// correct, all but the section recording design decisions.
+		"If your change makes one untrue, correct it in this same change",
+		`Its section "Rules that must hold" records design decisions and is not`,
 		// A key a landing adds is not read by any part still running an older
 		// build, so the run that adds one says so.
 		"A change that adds a configuration key",
