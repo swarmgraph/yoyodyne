@@ -782,7 +782,9 @@ func renderScaffoldServices(builder *strings.Builder, services Services) {
 # them needs no restart; a changed port, bind, or token source is applied by
 # the supervisor replacing the dashboard. The token itself is never written in
 # this file. hide_summary: true leaves the summary that opens the page off it,
-# and the supervisor replaces the dashboard to apply a change to it.
+# and the supervisor replaces the dashboard to apply a change to it. editor is
+# the editor the Design Documents page's Open links open a document in, vscode
+# or cursor; the page reads it afresh, so a change needs no restart.
 #
 # The maintenance pass is the supervisor's own: every "every", it runs
 # yoyo reconcile, which settles what interrupted runs left behind and catches
@@ -813,6 +815,7 @@ services:
     allowed_hosts: %s
     token: %s
     hide_summary: %t
+    editor: %s
   scheduler:
     enabled: %t
   maintenance:
@@ -833,6 +836,7 @@ services:
 		renderScaffoldList(services.Dashboard.AllowedHosts),
 		services.Dashboard.Token,
 		services.Dashboard.HideSummary,
+		services.Dashboard.Editor,
 		services.Scheduler.Enabled,
 		services.Maintenance.Enabled,
 		renderScaffoldDuration(services.Maintenance.Every),

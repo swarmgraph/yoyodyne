@@ -369,6 +369,7 @@ type dashboardServiceDocument struct {
 	AllowedHosts *[]string             `yaml:"allowed_hosts"`
 	Token        *DashboardTokenSource `yaml:"token"`
 	HideSummary  *bool                 `yaml:"hide_summary"`
+	Editor       *string               `yaml:"editor"`
 }
 
 type agentDocument struct {

@@ -452,6 +452,7 @@ func newResolution() *resolution {
 			"services.dashboard.allowed_hosts":                     OriginDefault,
 			"services.dashboard.token":                             OriginDefault,
 			"services.dashboard.hide_summary":                      OriginDefault,
+			"services.dashboard.editor":                            OriginDefault,
 			"services.scheduler.enabled":                           OriginDefault,
 			"services.maintenance.enabled":                         OriginDefault,
 			"services.maintenance.every":                           OriginDefault,
@@ -797,6 +798,10 @@ func (r *resolution) apply(applied layer) error {
 				r.origins["services.dashboard.token"] = applied.origin
 			}
 			setValue(r.origins, "services.dashboard.hide_summary", dashboard.HideSummary, &r.config.Services.Dashboard.HideSummary, applied.origin)
+			if dashboard.Editor != nil {
+				r.config.Services.Dashboard.Editor = strings.TrimSpace(*dashboard.Editor)
+				r.origins["services.dashboard.editor"] = applied.origin
+			}
 		}
 		if scheduler := services.Scheduler; scheduler != nil {
 			setValue(r.origins, "services.scheduler.enabled", scheduler.Enabled, &r.config.Services.Scheduler.Enabled, applied.origin)

@@ -611,6 +611,8 @@ func render(recorded Artifact, body string) (string, error) {
 		Kind:      recorded.Kind,
 		Title:     recorded.Title,
 		Supports:  recorded.Supports,
+		Covers:    recorded.Covers,
+		CheckedAt: recorded.CheckedAt,
 		Status:    recorded.Status,
 		Revisions: recorded.Revisions,
 		Approvals: recorded.Approvals,
@@ -770,6 +772,8 @@ type frontmatter struct {
 	Kind      Kind       `yaml:"kind"`
 	Title     string     `yaml:"title"`
 	Supports  []string   `yaml:"supports,omitempty"`
+	Covers    []string   `yaml:"covers,omitempty"`
+	CheckedAt string     `yaml:"checked_at,omitempty"`
 	Status    Status     `yaml:"status"`
 	Revisions []Revision `yaml:"revisions"`
 	Approvals []Approval `yaml:"approvals,omitempty"`
@@ -794,6 +798,8 @@ func parse(content string) (Artifact, error) {
 		Kind:      decoded.Kind,
 		Title:     strings.TrimSpace(decoded.Title),
 		Supports:  trimmedList(decoded.Supports),
+		Covers:    trimmedList(decoded.Covers),
+		CheckedAt: strings.TrimSpace(decoded.CheckedAt),
 		Status:    decoded.Status,
 		Revisions: decoded.Revisions,
 		Approvals: decoded.Approvals,

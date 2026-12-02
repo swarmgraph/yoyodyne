@@ -285,6 +285,7 @@ services:           # the parts of the product, each on or off; see Services
     allowed_hosts: []
     token: generated
     hide_summary: false
+    editor: vscode
   scheduler:
     enabled: true
   maintenance:
@@ -10775,6 +10776,7 @@ services:
     allowed_hosts: []
     token: generated
     hide_summary: false
+    editor: vscode
   scheduler:
     enabled: true
   maintenance:
@@ -10921,6 +10923,11 @@ web-security conventions made configuration:
   `false`, the page shows it. It hides the section only: `/api/summary` still
   answers and `yoyo status` still opens with the same summary. A change to it is
   applied by the supervisor replacing the dashboard.
+- **`editor`** is the editor the Design Documents page's Open links open a
+  document in: `vscode`, the default, or `cursor`. The link opens the harness's
+  own copy of the documents as the target branch holds them, kept under the
+  state root and refreshed when the branch moves, never the project's checkout.
+  The page reads the setting on every reading, so a change needs no restart.
 
 **A bind outside loopback with a generated token is refused when the file
 loads**, with the reason, because a token printed to this terminal is exactly
