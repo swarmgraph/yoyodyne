@@ -590,9 +590,57 @@ func (s *SpendStore) Append(line Spend) error {
 	return nil
 }
 
-// List returns every recorded spend in the order it was recorded. A log that
-// does not exist yet is a product nothing has been spent on, which is not a
-// failure to read.
+// UnreadableSpend is one line of the cost log that could not be read: where it
+// is, counting from one, and why it was left out.
+type UnreadableSpend struct {
+	Line    int    `json:"line"`
+	Problem string `json:"problem"`
+}
+
+// SpendLog is the cost log as read: every line that could be read, and every
+// line that could not.
+type SpendLog struct {
+	Lines      []Spend
+	Unreadable []UnreadableSpend
+}
+
+// SkippedText says in words how many lines of the log named were left out,
+// and is empty where none were. Every surface that shows spend says it the
+// same way.
+func (l SpendLog) SkippedText(log string) string {
+	return SkippedSpendText(len(l.Unreadable), log)
+}
+
+// SkippedSpendText is SkippedText for a count already taken off a SpendLog.
+func SkippedSpendText(skipped int, log string) string {
+	switch skipped {
+	case 0:
+		return ""
+	case 1:
+		return fmt.Sprintf("1 line of %s could not be read and is not counted", log)
+	default:
+		return fmt.Sprintf("%d lines of %s could not be read and are not counted", skipped, log)
+	}
+}
+
+// List returns every recorded spend that could be read, in the order it was
+// recorded. It is Read without the lines left out, for a caller that adds
+// nothing up for a person to see.
+func (s *SpendStore) List() ([]Spend, error) {
+	log, err := s.Read()
+	return log.Lines, err
+}
+
+// Read returns every recorded spend in the order it was recorded, and the lines
+// it left out. A log that does not exist yet is a product nothing has been
+// spent on, which is not a failure to read.
+//
+// A line that will not decode, fails validation, or is longer than any line the
+// writer makes is left out and named in Unreadable, and every other line is
+// still returned. One damaged line, or a line of a kind a newer build writes and
+// this one does not know, would otherwise take every surface showing spend down
+// with it. What was left out is counted rather than dropped quietly, so a surface
+// that adds the lines up says its figure is short by them.
 //
 // It returns the lines and nothing derived from them. What they add up to is the
 // operator's question and belongs to whoever asks it.
@@ -606,40 +654,88 @@ func (s *SpendStore) Append(line Spend) error {
 // was written and every reader of it sees one kind of amount. A line that
 // already carries a reported total was corrected when it was written and is
 // returned as it stands.
-func (s *SpendStore) List() ([]Spend, error) {
+func (s *SpendStore) Read() (SpendLog, error) {
 	file, err := os.Open(s.Path())
 	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
+		return SpendLog{}, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("open spend log: %w", err)
+		return SpendLog{}, fmt.Errorf("open spend log: %w", err)
 	}
 	defer file.Close()
 
 	var (
+		read  SpendLog
 		lines []Spend
 		costs SessionCosts
 	)
-	scanner := bufio.NewScanner(file)
-	scanner.Buffer(make([]byte, 8*1024), maxEncodedSpendBytes)
-	for scanner.Scan() {
-		text := strings.TrimSpace(scanner.Text())
-		if text == "" {
+	reader := bufio.NewReaderSize(file, 8*1024)
+	for number := 1; ; number++ {
+		raw, overlong, err := readSpendLine(reader)
+		if err != nil {
+			return SpendLog{}, fmt.Errorf("read spend log: %w", err)
+		}
+		if raw == nil && !overlong {
+			break
+		}
+		if overlong {
+			read.Unreadable = append(read.Unreadable, UnreadableSpend{
+				Line:    number,
+				Problem: fmt.Sprintf("the line is longer than the %d bytes a spend is written in", maxEncodedSpendBytes),
+			})
+			continue
+		}
+		text := bytes.TrimSpace(raw)
+		if len(text) == 0 {
 			continue
 		}
 		var decoded Spend
-		if err := json.Unmarshal([]byte(text), &decoded); err != nil {
-			return nil, fmt.Errorf("decode spend log: %w", err)
+		if err := json.Unmarshal(text, &decoded); err != nil {
+			read.Unreadable = append(read.Unreadable, UnreadableSpend{Line: number, Problem: err.Error()})
+			continue
 		}
 		if err := s.validate(decoded); err != nil {
-			return nil, fmt.Errorf("decode spend log: %w", err)
+			read.Unreadable = append(read.Unreadable, UnreadableSpend{Line: number, Problem: err.Error()})
+			continue
 		}
 		lines = append(lines, correctSpend(&costs, decoded))
 	}
-	if err := scanner.Err(); err != nil {
-		return nil, fmt.Errorf("read spend log: %w", err)
+	read.Lines = foldRevisions(lines)
+	return read, nil
+}
+
+// readSpendLine reads the next line, without its newline. An empty result with
+// overlong false is the end of the log. A line longer than any the writer makes
+// is read to its end and discarded, and reported as overlong, so the lines after
+// it are still read.
+func readSpendLine(reader *bufio.Reader) (line []byte, overlong bool, err error) {
+	for {
+		chunk, prefix, err := reader.ReadLine()
+		if errors.Is(err, io.EOF) {
+			if overlong {
+				return nil, true, nil
+			}
+			return line, false, nil
+		}
+		if err != nil {
+			return nil, false, err
+		}
+		if !overlong {
+			line = append(line, chunk...)
+			if len(line) >= maxEncodedSpendBytes {
+				line, overlong = nil, true
+			}
+		}
+		if !prefix {
+			if overlong {
+				return nil, true, nil
+			}
+			if line == nil {
+				line = []byte{}
+			}
+			return line, false, nil
+		}
 	}
-	return foldRevisions(lines), nil
 }
 
 // correctSpend is one recorded line as its amount should now be read. A line
@@ -674,9 +770,10 @@ func correctSpend(costs *SessionCosts, line Spend) Spend {
 //
 // A session nothing has recorded is not an error and not a zero: the two are
 // opposite facts to the rule that prices the next invocation, so the answer says
-// which. Lines that could not be read fail rather than being skipped, for the
-// reason List fails on one -- a total taken over a log with a hole in it is a
-// figure nobody can attribute.
+// which. A line naming the session that could not be decoded fails rather than
+// being skipped, unlike in Read: the total is the price of the session's next
+// invocation, and one taken over a hole where that session's last figure was
+// would charge the next invocation for what was already counted.
 func (s *SpendStore) ReportedSessionTotal(sessionID string) (float64, bool, error) {
 	session := strings.TrimSpace(sessionID)
 	if session == "" {
@@ -728,8 +825,8 @@ func (s *SpendStore) ReportedSessionTotal(sessionID string) (float64, bool, erro
 // the record of last resort for a run whose own record lost the model it was
 // developed with: an attempt refused before this was fixed wrote an empty
 // model over it, and the line each earlier attempt left here is the only place
-// that model is still named. Lines that could not be read fail rather than
-// being skipped, for the reason ReportedSessionTotal fails on one.
+// that model is still named. A line naming the run that could not be decoded
+// fails rather than being skipped, as in ReportedSessionTotal.
 func (s *SpendStore) LastDeveloperModel(runID string, named domain.Backend) (string, error) {
 	run := strings.TrimSpace(runID)
 	if s == nil || run == "" || named == "" {

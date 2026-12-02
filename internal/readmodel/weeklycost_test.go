@@ -225,3 +225,35 @@ func TestAccomplishmentCarriesTheWeeklyCostForItsWeeks(t *testing.T) {
 		t.Fatalf("last week = %+v", last)
 	}
 }
+
+// skippingSpend is a spend log some of whose lines could not be read.
+type skippingSpend runstate.SpendLog
+
+func (s skippingSpend) Read() (runstate.SpendLog, error) { return runstate.SpendLog(s), nil }
+
+// A line of the spend log that could not be read is in no week, every line that
+// could still is, and the reading says how many were left out.
+func TestWeeklyCostCountsEveryReadableLineAndSaysHowManyWereSkipped(t *testing.T) {
+	reading := ReadWeeklyCost(context.Background(), WeeklyCostSources{
+		Spend: skippingSpend{
+			Lines:      []runstate.Spend{weeklySpend(atPacific(t, "2026-11-17 09:00"), domain.RoleDeveloper, "item-a", 30)},
+			Unreadable: []runstate.UnreadableSpend{{Line: 2, Problem: "unexpected end of JSON input"}},
+		},
+		RunsRead: true,
+		Tracker:  fakeWeeklyTracker{},
+		Now:      weeklyNow(t),
+	})
+	if reading.Problem != "" {
+		t.Fatalf("a log with a skipped line refused the reading: %s", reading.Problem)
+	}
+	this := reading.Weeks[len(reading.Weeks)-1]
+	if this.CostUSD != 30 || this.Calls != 1 {
+		t.Fatalf("the week = %+v, want the one readable line counted", this)
+	}
+	if reading.Skipped != 1 || len(reading.NotRead) != 1 || !strings.Contains(reading.NotRead[0], "1 line of the spend log could not be read") {
+		t.Fatalf("skipped = %d, not read = %v", reading.Skipped, reading.NotRead)
+	}
+	if !strings.Contains(reading.Render(), "not read: 1 line of the spend log could not be read and is not counted") {
+		t.Fatalf("it renders as %q", reading.Render())
+	}
+}

@@ -2,6 +2,7 @@ package epiccost_test
 
 import (
 	"context"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -411,5 +412,62 @@ func TestThePassesAnEpicWokeAreInItsCost(t *testing.T) {
 		if !strings.Contains(says, want) {
 			t.Fatalf("%q does not say %q", says, want)
 		}
+	}
+}
+
+// A line of the cost log that could not be read is said beside an epic's cost
+// where the epic has paid calls priced from that log, since it may be one of
+// theirs, and like any cost nobody knows it is never counted toward the limit.
+// Every line that could be read is still in the figure. An epic whose cost is
+// all runs, priced from their own records, says nothing about the log.
+func TestACostLogLineThatCannotBeReadIsSaidBesideTheEpicsCost(t *testing.T) {
+	t.Parallel()
+	b := newBench(t)
+	b.ran(member, 1)
+	log, err := runstate.NewSpendStore(b.root, product)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.ran(otherMember, 1)
+	naming := epicprogress.Naming{WorkItemID: epicID, NamedAt: at}
+	id, err := runstate.NewBranchReviewID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.progress.Call(naming, id, epicprogress.JudgmentFor+"whether "+piece+" joins", nil, func() (string, error) {
+		metered := spend.Metered{Provider: judgingProvider{usd: 0.4, reported: true}, Log: log, Attribution: spend.Attribution{
+			ProductID: product, Agent: "reviewer", Phase: runstate.SpendPhaseReview, AccountAlias: "default",
+			ConfigRevision: "cfg-0123456789ab", Backend: domain.BackendClaudeCode, BranchReviewID: id,
+		}}
+		result, err := metered.Run(context.Background(), backend.RunRequest{RunID: id, Role: domain.RoleReviewer, Model: "a-model"})
+		return result.FinalText, err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	file, err := os.OpenFile(log.Path(), os.O_WRONLY|os.O_APPEND, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := file.WriteString("{\"schema_version\":1,\"phase\":\"document-check\"\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	b.setBudget(epicID, 1.4)
+	standing := b.read(epicID)
+	if !near(standing.KnownUSD, 1.4) || standing.Calls != 1 || standing.UnpricedCalls != 0 || standing.SkippedLines != 1 {
+		t.Fatalf("the standing is %+v, want $1.40 known over 1 run and 1 priced judgment, and 1 line skipped", standing)
+	}
+	if !standing.Refuses() {
+		t.Fatalf("the readable judgment is not counted toward the limit: %+v", standing)
+	}
+	want := "Not in that figure, and not counted toward a limit: 1 line of the cost log could not be read and is not counted, and may belong to its paid calls"
+	if says := standing.Says(epicID); !strings.Contains(says, want) {
+		t.Fatalf("%q does not say %q", says, want)
+	}
+	runsOnly := b.read(otherEpic)
+	if runsOnly.Runs != 1 || runsOnly.SkippedLines != 0 || strings.Contains(runsOnly.Says(epicID), "cost log") {
+		t.Fatalf("an epic with no paid calls speaks of the cost log: %+v", runsOnly)
 	}
 }

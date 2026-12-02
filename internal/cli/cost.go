@@ -31,11 +31,13 @@ type costOutput struct {
 	// CostKinds is the spend ledger's calls by kind of cost -- reported,
 	// estimated, comparison only, and unknown, never added together -- for the
 	// item named, or for everything; ItemCostKinds is the same per work item.
-	// CostKindsProblem is why they are absent, and Repriced how many later
-	// estimates --reprice appended.
+	// CostKindsProblem is why they are absent, CostKindsSkipped how many of the
+	// ledger's lines could not be read and are in none of them, and Repriced
+	// how many later estimates --reprice appended.
 	CostKinds        *runstate.CostKinds           `json:"cost_kinds,omitempty"`
 	ItemCostKinds    map[string]runstate.CostKinds `json:"item_cost_kinds,omitempty"`
 	CostKindsProblem string                        `json:"cost_kinds_problem,omitempty"`
+	CostKindsSkipped int                           `json:"cost_kinds_skipped,omitempty"`
 	Repriced         *int                          `json:"repriced,omitempty"`
 	// Recorded is what was written onto the tracker, and is absent from a report
 	// that only read the records.
@@ -107,7 +109,7 @@ func reportCosts(ctx context.Context, args []string, stdout, stderr io.Writer) i
 		}
 		output.Repriced = &repriced
 	}
-	output.CostKinds, output.ItemCostKinds, output.CostKindsProblem = itemCostKinds(parts, workItemID)
+	output.CostKinds, output.ItemCostKinds, output.CostKindsProblem, output.CostKindsSkipped = itemCostKinds(parts, workItemID)
 	failed := false
 	if *record {
 		recorded, err := recordPrices(ctx, parts, workItemID)
@@ -149,15 +151,17 @@ func repriceCalls(parts components) (int, error) {
 }
 
 // itemCostKinds is the spend ledger's calls by kind of cost: for the one item
-// named, or in all and per work item.
-func itemCostKinds(parts components, workItemID string) (*runstate.CostKinds, map[string]runstate.CostKinds, string) {
+// named, or in all and per work item, and how many of the ledger's lines could
+// not be read and are in none of them.
+func itemCostKinds(parts components, workItemID string) (*runstate.CostKinds, map[string]runstate.CostKinds, string, int) {
 	if parts.spend == nil {
-		return nil, nil, "the spend ledger is not open"
+		return nil, nil, "the spend ledger is not open", 0
 	}
-	lines, err := parts.spend.List()
+	log, err := parts.spend.Read()
 	if err != nil {
-		return nil, nil, fmt.Sprintf("the spend ledger could not be read: %v", err)
+		return nil, nil, fmt.Sprintf("the spend ledger could not be read: %v", err), 0
 	}
+	lines, skipped := log.Lines, len(log.Unreadable)
 	// A call made for a merge queue candidate of several entries counts its
 	// share to each item and once, in full, to the total (spendshares.go).
 	if workItemID != "" {
@@ -165,7 +169,7 @@ func itemCostKinds(parts components, workItemID string) (*runstate.CostKinds, ma
 		for _, line := range lines {
 			kinds.AddPart(line, line.ItemShareFor(workItemID))
 		}
-		return &kinds, nil, ""
+		return &kinds, nil, "", skipped
 	}
 	total := runstate.KindsOf(lines, nil)
 	items := make(map[string]runstate.CostKinds)
@@ -176,7 +180,7 @@ func itemCostKinds(parts components, workItemID string) (*runstate.CostKinds, ma
 			items[charge.ID] = kinds
 		}
 	}
-	return &total, items, ""
+	return &total, items, "", skipped
 }
 
 // printItemCostKinds says what the spend ledger holds by kind of cost. The
@@ -197,6 +201,9 @@ func printItemCostKinds(writer io.Writer, output costOutput, workItemID string) 
 		scope = workItemID + "'s calls"
 	}
 	fmt.Fprintf(writer, "by kind of cost, %s in the spend ledger: %s\n", scope, output.CostKinds.Text())
+	if skipped := runstate.SkippedSpendText(output.CostKindsSkipped, "the spend ledger"); skipped != "" {
+		fmt.Fprintf(writer, "%s\n", skipped)
+	}
 }
 
 func readPrices(parts components, workItemID string) ([]runstate.ItemPrice, error) {

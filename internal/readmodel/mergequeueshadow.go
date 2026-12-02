@@ -106,10 +106,13 @@ func ReadShadowReviews(sources ShadowReviewSources) ShadowReviews {
 	var lines []runstate.Spend
 	if sources.Spend == nil {
 		problems = append(problems, "nothing was wired to read the cost log, so no cost is shown")
-	} else if read, err := sources.Spend.List(); err != nil {
+	} else if read, err := sources.Spend.Read(); err != nil {
 		problems = append(problems, fmt.Sprintf("the cost log could not be read, so no cost is shown: %v", err))
 	} else {
-		lines = read
+		lines = read.Lines
+		if skipped := read.SkippedText("the cost log"); skipped != "" {
+			problems = append(problems, skipped)
+		}
 	}
 	keys, err := sources.Queues.Keys()
 	if err != nil {

@@ -192,20 +192,81 @@ func TestListingSpendsBeforeAnythingWasSpentIsNotAFailure(t *testing.T) {
 	}
 }
 
-func TestASpendLogLineThatCannotBeReadFailsTheReadRatherThanBeingSkipped(t *testing.T) {
+// One line the reader cannot read is left out and counted, and every line
+// around it is still read: a damaged line, a line of a kind a newer build
+// writes, and a line longer than any the writer makes.
+func TestASpendLogLineThatCannotBeReadIsSkippedAndCounted(t *testing.T) {
 	t.Parallel()
 
 	store := newTestSpendStore(t, t.TempDir())
-	if err := store.Append(testSpend(SpendPhaseConversation, 0.0125)); err != nil {
+	if err := store.Append(testSpend(SpendPhaseDevelopment, 1.5)); err != nil {
 		t.Fatalf("Append() error = %v", err)
 	}
-	if err := os.WriteFile(store.Path(), []byte("{\"schema_version\":1}\n"), 0o600); err != nil {
-		t.Fatalf("WriteFile() error = %v", err)
+	// A line of a kind this build does not know: a phase and a subject a newer
+	// build records and this one has never heard of. It decodes, and validation
+	// refuses it.
+	newer := `{"schema_version":1,"product_id":"yoyodyne","at":"2026-12-01T09:30:00Z","role":"architect","phase":"document-check","classification":"known","amount_usd":0.4,"account_alias":"default","config_revision":"cfg-0123456789ab","document_check_id":"check-1","backend":"claude-code"}`
+	damaged := `{"schema_version":1,"product_id":"yoy`
+	overlong := `{"padding":"` + strings.Repeat("x", maxEncodedSpendBytes) + `"}`
+	file, err := os.OpenFile(store.Path(), os.O_WRONLY|os.O_APPEND, 0o600)
+	if err != nil {
+		t.Fatalf("OpenFile() error = %v", err)
 	}
-	// A log that quietly drops what it cannot parse is one nobody can trust to be
-	// complete, which for money is the whole of its value.
-	if _, err := store.List(); err == nil || !strings.Contains(err.Error(), "decode spend log") {
-		t.Fatalf("List() error = %v, want a decode failure", err)
+	if _, err := file.WriteString(newer + "\n" + damaged + "\n" + overlong + "\n"); err != nil {
+		t.Fatalf("WriteString() error = %v", err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatalf("Close() error = %v", err)
+	}
+	if err := store.Append(testSpend(SpendPhaseReview, 0.25)); err != nil {
+		t.Fatalf("Append() error = %v", err)
+	}
+
+	read, err := store.Read()
+	if err != nil {
+		t.Fatalf("Read() error = %v", err)
+	}
+	if len(read.Lines) != 2 || read.Lines[0].AmountUSD != 1.5 || read.Lines[1].Phase != SpendPhaseReview {
+		t.Fatalf("Read() lines = %#v, want the two readable lines on either side of the unreadable ones", read.Lines)
+	}
+	if len(read.Unreadable) != 3 {
+		t.Fatalf("Read() unreadable = %#v, want three", read.Unreadable)
+	}
+	for index, want := range []int{2, 3, 4} {
+		if got := read.Unreadable[index]; got.Line != want || got.Problem == "" {
+			t.Fatalf("unreadable[%d] = %#v, want line %d with its reason", index, got, want)
+		}
+	}
+	if !strings.Contains(read.Unreadable[0].Problem, "document-check") {
+		t.Fatalf("the newer line's reason = %q, want it to name the phase this build does not know", read.Unreadable[0].Problem)
+	}
+	if got, want := read.SkippedText("the spend ledger"), "3 lines of the spend ledger could not be read and are not counted"; got != want {
+		t.Fatalf("SkippedText() = %q, want %q", got, want)
+	}
+
+	listed, err := store.List()
+	if err != nil || len(listed) != 2 {
+		t.Fatalf("List() = %#v, %v, want the two readable lines", listed, err)
+	}
+}
+
+func TestASpendLogWithEveryLineReadableSaysNothingWasSkipped(t *testing.T) {
+	t.Parallel()
+
+	store := newTestSpendStore(t, t.TempDir())
+	if err := store.Append(testSpend(SpendPhaseDevelopment, 1.5)); err != nil {
+		t.Fatalf("Append() error = %v", err)
+	}
+	read, err := store.Read()
+	if err != nil {
+		t.Fatalf("Read() error = %v", err)
+	}
+	if len(read.Lines) != 1 || len(read.Unreadable) != 0 || read.SkippedText("the spend ledger") != "" {
+		t.Fatalf("Read() = %#v, want one line and nothing skipped", read)
+	}
+	one := SpendLog{Unreadable: []UnreadableSpend{{Line: 1, Problem: "damaged"}}}
+	if got, want := one.SkippedText("the spend log"), "1 line of the spend log could not be read and is not counted"; got != want {
+		t.Fatalf("SkippedText() = %q, want %q", got, want)
 	}
 }
 

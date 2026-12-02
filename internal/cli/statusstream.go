@@ -303,9 +303,11 @@ type spendOutput struct {
 	// conversation spend rather than an addition to it.
 	Sweeps []runstate.SweepModelSpend `json:"sweeps,omitempty"`
 	// CostKinds is the same selection's calls in the spend ledger by kind of
-	// cost, and CostKindsProblem why it is absent.
+	// cost, and CostKindsProblem why it is absent. CostKindsSkipped counts the
+	// ledger's lines that could not be read and are not in it.
 	CostKinds        *runstate.CostKinds `json:"cost_kinds,omitempty"`
 	CostKindsProblem string              `json:"cost_kinds_problem,omitempty"`
+	CostKindsSkipped int                 `json:"cost_kinds_skipped,omitempty"`
 	statusHolds
 	Error string `json:"error,omitempty"`
 }
@@ -326,12 +328,12 @@ func reportSpend(store *runstate.StreamStore, sweeps *runstate.SweepStore, calls
 		return reportStreamFailure(stdout, stderr, jsonOutput, spendOutput{Error: err.Error()}, err)
 	}
 	scheduled := sweepSpend(sweeps, options, report, stderr)
-	kinds, kindsProblem := costKinds(calls, runstate.SpendQuery{Kinds: options.kinds, Match: options.match, Days: options.days, Now: now})
+	kinds, kindsProblem, skipped := costKinds(calls, runstate.SpendQuery{Kinds: options.kinds, Match: options.match, Days: options.days, Now: now})
 	if jsonOutput {
 		if report.Rows == nil {
 			report.Rows = []runstate.SpendRow{}
 		}
-		return writeJSON(stdout, stderr, spendOutput{Report: report, Sweeps: scheduled, CostKinds: kinds, CostKindsProblem: kindsProblem, statusHolds: holds})
+		return writeJSON(stdout, stderr, spendOutput{Report: report, Sweeps: scheduled, CostKinds: kinds, CostKindsProblem: kindsProblem, CostKindsSkipped: len(skipped.Unreadable), statusHolds: holds})
 	}
 	if report.Empty() {
 		// Something named but not found is a question that could not be asked,
@@ -363,7 +365,7 @@ func reportSpend(store *runstate.StreamStore, sweeps *runstate.SweepStore, calls
 	}
 	printSpendRows(stdout, report, now)
 	printSpendTotals(stdout, report)
-	printCostKinds(stdout, kinds, kindsProblem)
+	printCostKinds(stdout, kinds, kindsProblem, skipped)
 	printSweepSpend(stdout, scheduled)
 	printUnreadableEvidence(stdout, report)
 	return 0
@@ -498,17 +500,18 @@ func printSpendSubtotal(writer io.Writer, day string, subtotal runstate.SpendRow
 // costKinds is the selection's calls in the spend ledger by kind of cost, by
 // the one summation every surface showing cost by kind reads. A selection of
 // one run or work item counts its share of a call made for several
-// (runstate.SpendQuery.Part).
-func costKinds(calls *runstate.SpendStore, query runstate.SpendQuery) (*runstate.CostKinds, string) {
+// (runstate.SpendQuery.Part). The ledger comes back too, so what says the
+// figures says how many of its lines could not be read and are not in them.
+func costKinds(calls *runstate.SpendStore, query runstate.SpendQuery) (*runstate.CostKinds, string, runstate.SpendLog) {
 	if calls == nil {
-		return nil, "the spend ledger could not be opened"
+		return nil, "the spend ledger could not be opened", runstate.SpendLog{}
 	}
-	lines, err := calls.List()
+	log, err := calls.Read()
 	if err != nil {
-		return nil, fmt.Sprintf("the spend ledger could not be read: %v", err)
+		return nil, fmt.Sprintf("the spend ledger could not be read: %v", err), runstate.SpendLog{}
 	}
-	kinds := runstate.KindsFor(lines, query)
-	return &kinds, ""
+	kinds := runstate.KindsFor(log.Lines, query)
+	return &kinds, "", log
 }
 
 // printCostKinds says what the spend ledger holds for the same selection, each
@@ -516,12 +519,15 @@ func costKinds(calls *runstate.SpendStore, query runstate.SpendQuery) (*runstate
 // spent, and the share whose cost is unknown. The figures above are read from
 // the event logs, which go back further than the ledger does, so the two are
 // labeled rather than set side by side as one total.
-func printCostKinds(writer io.Writer, kinds *runstate.CostKinds, problem string) {
+func printCostKinds(writer io.Writer, kinds *runstate.CostKinds, problem string, log runstate.SpendLog) {
 	if kinds == nil {
 		fmt.Fprintf(writer, "by kind of cost: not shown, because %s\n", problem)
 		return
 	}
 	fmt.Fprintf(writer, "by kind of cost, from the spend ledger: %s\n", kinds.Text())
+	if skipped := log.SkippedText("the spend ledger"); skipped != "" {
+		fmt.Fprintf(writer, "%s\n", skipped)
+	}
 }
 
 // renderSpendMoment is what a row says in its started column. Something whose
