@@ -1195,6 +1195,21 @@ func (a *activeRun) prepareDocument(ctx context.Context) error {
 			}
 		}
 	}
+	// A document that covers code records the target commit this run started
+	// from as the commit it was checked against. It is set here, as the commit
+	// is built, and saved before the file is written, so every later step —
+	// the checks, the review, and adopting an interrupted commit — compares
+	// against the same content.
+	stamped, changed, err := a.state.Document.Candidate.CheckedAgainst(a.worktree.BaseCommit)
+	if err != nil {
+		return err
+	}
+	if changed {
+		a.state.Document.Candidate = stamped
+		if err := a.pipeline.Store.Save(a.state); err != nil {
+			return err
+		}
+	}
 	candidate := a.state.Document.Candidate
 	current, err := os.ReadFile(filepath.Join(a.worktree.Path, candidate.Artifact.Path))
 	if err != nil && !errors.Is(err, os.ErrNotExist) {

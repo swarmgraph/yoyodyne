@@ -8845,7 +8845,7 @@ prints the token to your terminal when it starts:
 ```text
 dashboard for yoyodyne serving at http://127.0.0.1:52341/
 token: 9f2c41ab7e05…
-the page asks for the token and keeps it in this browser's local storage for the dashboard's address, shared by its tabs and windows; a tool sends it as `Authorization: Bearer <token>` to /api/standing, /api/summary?since=today or ?since=week, /api/throughput, /api/spend, /api/backlog, /api/delivery, /api/accomplishment, /api/items/<work-item-id>, /api/program-managers/<agent>, and /api/session, and a person's own token posts the operator's approve, decline, and ask to /api/acts/decide and /api/acts/ask
+the page asks for the token and keeps it in this browser's local storage for the dashboard's address, shared by its tabs and windows; a tool sends it as `Authorization: Bearer <token>` to /api/standing, /api/summary?since=today or ?since=week, /api/throughput, /api/spend, /api/backlog, /api/delivery, /api/accomplishment, /api/documents, /api/items/<work-item-id>, /api/program-managers/<agent>, and /api/session, and a person's own token posts the operator's approve, decline, and ask to /api/acts/decide and /api/acts/ask
 a restarted dashboard prints a new one; stop with ctrl-c
 it is also in …/projects/yoyodyne/state/dashboard/token while this dashboard runs, and `yoyo dashboard token` prints it
 mason approves, declines, and asks from the page with their own token, read from the keychain item yoyo-dashboard.yoyodyne.mason under the account yoyo and not printed
@@ -8871,7 +8871,7 @@ the value:
 ```text
 dashboard for yoyodyne serving at http://127.0.0.1:8765/
 the token was read from the keychain item yoyo-dashboard.yoyodyne under the account yoyo, as services.dashboard.token names, and is not printed
-the page asks for the token and keeps it in this browser's local storage for the dashboard's address, shared by its tabs and windows; a tool sends it as `Authorization: Bearer <token>` to /api/standing, /api/summary?since=today or ?since=week, /api/throughput, /api/spend, /api/backlog, /api/delivery, /api/accomplishment, /api/items/<work-item-id>, /api/program-managers/<agent>, and /api/session, and a person's own token posts the operator's approve, decline, and ask to /api/acts/decide and /api/acts/ask
+the page asks for the token and keeps it in this browser's local storage for the dashboard's address, shared by its tabs and windows; a tool sends it as `Authorization: Bearer <token>` to /api/standing, /api/summary?since=today or ?since=week, /api/throughput, /api/spend, /api/backlog, /api/delivery, /api/accomplishment, /api/documents, /api/items/<work-item-id>, /api/program-managers/<agent>, and /api/session, and a person's own token posts the operator's approve, decline, and ask to /api/acts/decide and /api/acts/ask
 it outlives a restart: a restarted dashboard reads the same one; stop with ctrl-c
 ```
 
@@ -9147,6 +9147,32 @@ whose library is missing or does not match shows every measure as its table,
 open, and says the chart library is not in this build. Each series is told
 apart by its point shape and line pattern as well as its colour, and the charts
 take the page's light or dark colours.
+
+### The Design Documents page
+
+The link "Design Documents" in the top status band, with the number of
+documents due beside it, opens the Design Documents page, at `/documents`,
+which lists `/api/documents`: every design, specification, decision, and
+scoped invariant whose header names the code it covers. It uses the main
+page's token, reads the documents once a minute, and changes nothing. It reads
+only the documents' headers and the target branch's history, so it makes no
+provider call and spends nothing.
+
+Documents are grouped by state, each state written as words beside its
+colour: **needs update**, where the last check found the document untrue;
+**needs review**, where code it covers has changed since it was last checked,
+or it was never checked; and **current**, hidden until you tick "show the
+documents that are current". Each document shows how many days it has been
+behind the code, what the last check found, how many commits to its code
+landed since, a link to the forge's comparison of those commits where the
+remote is on GitHub, and an Open link. The Open link opens the document in the
+editor `services.dashboard.editor` names, VS Code by default, in the harness's
+own copy of the documents as the target branch holds them, kept under the
+state root and replaced when the branch moves, never your checkout.
+
+`yoyo document behind` lists the same states in a terminal, and
+[the artifacts guide](artifacts.md#what-a-document-covers) says how a
+document records the code it covers.
 
 ### The dashboard under the product
 

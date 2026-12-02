@@ -285,6 +285,7 @@ services:           # the parts of the product, each on or off; see Services
     allowed_hosts: []
     token: generated
     hide_summary: false
+    editor: vscode
   scheduler:
     enabled: true
   maintenance:
@@ -1352,6 +1353,25 @@ none of the documentation it named is told so rather than getting a section that
 quietly carries less than it says it does — and a project that named none is
 told *that*, in different words, because a setting nobody wrote and a document
 nobody wrote are two different things to go and do something about.
+
+### Where the code is
+
+**`product.code_folders`** lists the repository paths, each a folder or a file,
+whose tracked files count as code when the harness says which code no part
+description covers (`yoyo document uncovered`):
+
+```yaml
+product:
+  id: example
+  repository: .
+  code_folders:
+    - cmd
+    - internal
+```
+
+Left out, every tracked file outside the document homes counts as code. Each
+entry has to be a path inside the repository, written relative to its root. The
+setting is read each time the question is asked, so a change needs no restart.
 
 ## Artifact identity and metadata
 
@@ -10775,6 +10795,7 @@ services:
     allowed_hosts: []
     token: generated
     hide_summary: false
+    editor: vscode
   scheduler:
     enabled: true
   maintenance:
@@ -10921,6 +10942,11 @@ web-security conventions made configuration:
   `false`, the page shows it. It hides the section only: `/api/summary` still
   answers and `yoyo status` still opens with the same summary. A change to it is
   applied by the supervisor replacing the dashboard.
+- **`editor`** is the editor the Design Documents page's Open links open a
+  document in: `vscode`, the default, or `cursor`. The link opens the harness's
+  own copy of the documents as the target branch holds them, kept under the
+  state root and refreshed when the branch moves, never the project's checkout.
+  The page reads the setting on every reading, so a change needs no restart.
 
 **A bind outside loopback with a generated token is refused when the file
 loads**, with the reason, because a token printed to this terminal is exactly

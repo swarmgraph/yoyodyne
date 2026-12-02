@@ -22,6 +22,7 @@ package cli
 // thing a developer's change cannot do for them.
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"io"
@@ -130,10 +131,15 @@ func checkGovernedDocuments(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return reportGovernedCheckError(stdout, stderr, *jsonOutput, err)
 	}
+	headers, err := documentHeaderDefects(context.Background(), repository, artifacts)
+	if err != nil {
+		return reportGovernedCheckError(stdout, stderr, *jsonOutput, err)
+	}
 
 	defects := governedDefects(artifacts.Problems, artifacts.ReferenceProblems,
 		goal.Collect(intent, artifacts), invariants, links)
 	defects = append(defects, indexes...)
+	defects = append(defects, headers...)
 	routed := governeddoc.Route(resolved.Config, defects...)
 
 	read := readHomes(artifacts.Homes, product)

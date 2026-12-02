@@ -78,10 +78,9 @@ func (s *Session) settleLandedDocuments(ctx context.Context) error {
 		if !file.Found {
 			continue
 		}
-		found := strings.TrimSpace(string(file.Content))
 		var how string
 		switch {
-		case found == strings.TrimSpace(candidate.Content):
+		case artifact.LandedAsConfirmed(file.Content, candidate.Content):
 			how = landedAsConfirmed
 		case candidate.Before != "" && artifact.DocumentIdentity(file.Content) == candidate.Before:
 			continue
@@ -207,7 +206,7 @@ func (s *Session) MarkLanded(ctx context.Context, writeID, commit string) (strin
 		"by":         "operator",
 	}
 	if publication != nil {
-		payload["as_confirmed"] = strings.TrimSpace(string(file.Content)) == strings.TrimSpace(publication.Candidate.Content)
+		payload["as_confirmed"] = artifact.LandedAsConfirmed(file.Content, publication.Candidate.Content)
 	}
 	if err := s.emit(execution.EventDocumentLanded, payload); err != nil {
 		return "", fmt.Errorf("record document landing: %w", err)

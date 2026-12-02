@@ -3559,6 +3559,7 @@ var standingWarningAgeSeconds = 5 * 60;
     generation += 1;
     Object.keys(timers).forEach(function (name) { window.clearTimeout(timers[name]); });
     timers = {};
+    window.clearTimeout(documentsTimer);
   }
 
   // closeEverything closes every pop-up and forgets what opened each, without
@@ -3685,6 +3686,25 @@ var standingWarningAgeSeconds = 5 * 60;
     });
   }
 
+  // documentsDue puts how many design documents need an update or a review
+  // beside the link to their page, as words, asked when the page starts and
+  // every minute after; a reading that fails leaves the link with no number.
+  var documentsTimer = null;
+  function documentsDue(current) {
+    window.clearTimeout(documentsTimer);
+    var due = document.getElementById("documents-due");
+    var again = function () {
+      documentsTimer = window.setTimeout(function () { documentsDue(current); }, 60000);
+    };
+    read("/api/documents", current, function (reading) {
+      due.textContent = "(" + reading.due + " due)";
+      again();
+    }, function () {
+      due.textContent = "";
+      again();
+    });
+  }
+
   function start(current) {
     model = { standing: null, standingError: "", summary: null, summaryError: "", throughput: null, throughputError: "", spend: null, spendError: "", accomplishment: null, accomplishmentError: "" };
     summaryOpen = {};
@@ -3701,6 +3721,7 @@ var standingWarningAgeSeconds = 5 * 60;
     }
     refresh("throughput", current);
     refresh("spend", current);
+    documentsDue(current);
   }
 
   signin.addEventListener("submit", function (event) {

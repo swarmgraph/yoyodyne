@@ -21,6 +21,7 @@ package cli
 // internal/governeddoc says why.
 
 import (
+	"context"
 	"testing"
 
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
@@ -50,6 +51,26 @@ func TestThisRepositoryOwnArtifactsAreReadableByTheHarness(t *testing.T) {
 	for _, problem := range set.ReferenceProblems {
 		detail := string(problem.Kind) + " — " + problem.Reason
 		defects = append(defects, governeddoc.Defect{Path: problem.Path, Detail: detail})
+	}
+	governeddoc.Report(cfg, defects, t.Errorf, governeddoc.Escalate)
+}
+
+// TestThisRepositoryOwnDocumentHeadersHoldAgainstItsHistory reads every
+// document's covered paths and last-checked commit against this checkout's
+// HEAD. A covered path the change in hand removed, or a commit off the target
+// branch, is in a document only its owner may edit, so it is escalated to that
+// owner rather than failing the change: nothing waits on a document.
+func TestThisRepositoryOwnDocumentHeadersHoldAgainstItsHistory(t *testing.T) {
+	t.Parallel()
+
+	repository, cfg := repositoryConfiguration(t)
+	set, err := artifactStore(repository, cfg.Product).Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	defects, err := documentHeaderDefects(context.Background(), repository, set)
+	if err != nil {
+		t.Fatalf("documentHeaderDefects() error = %v", err)
 	}
 	governeddoc.Report(cfg, defects, t.Errorf, governeddoc.Escalate)
 }

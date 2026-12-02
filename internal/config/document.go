@@ -127,6 +127,8 @@ type productDocument struct {
 	// for the reason checks is: a silently merged list is not the description
 	// either layer wrote down.
 	ShippedDocumentation *[]string `yaml:"shipped_documentation"`
+	// CodeFolders is replaced as a whole list, as ShippedDocumentation is.
+	CodeFolders *[]string `yaml:"code_folders"`
 }
 
 type executionDocument struct {
@@ -369,6 +371,7 @@ type dashboardServiceDocument struct {
 	AllowedHosts *[]string             `yaml:"allowed_hosts"`
 	Token        *DashboardTokenSource `yaml:"token"`
 	HideSummary  *bool                 `yaml:"hide_summary"`
+	Editor       *string               `yaml:"editor"`
 }
 
 type agentDocument struct {

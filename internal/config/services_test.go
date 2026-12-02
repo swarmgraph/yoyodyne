@@ -23,6 +23,7 @@ func TestAProjectThatSaysNothingAboutServicesGetsEveryServiceAtItsDefault(t *tes
 			Bind:         DefaultDashboardBind,
 			AllowedHosts: []string{},
 			Token:        DashboardTokenGenerated,
+			Editor:       DefaultDashboardEditor,
 		},
 		Scheduler: Service{Enabled: true},
 		Maintenance: MaintenanceService{Enabled: true, Every: Duration(DefaultMaintenanceInterval), TrackerCleanup: TrackerCleanup{

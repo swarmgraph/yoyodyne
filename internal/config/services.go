@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"net"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -238,7 +239,22 @@ type DashboardService struct {
 	// `yoyo status` still opens with the same summary — so switching it back on
 	// is this one line.
 	HideSummary bool `yaml:"hide_summary" json:"hide_summary"`
+	// Editor is the editor the Design Documents page's Open links open a
+	// document in: one of DashboardEditors, VS Code by default. The link opens
+	// the harness's own reading copy of the target branch, never the project's
+	// checkout, and the page reads it afresh on every request, so a change
+	// needs no restart.
+	Editor string `yaml:"editor" json:"editor"`
 }
+
+// DashboardEditors are the editors an Open link on the Design Documents page
+// can be made for, each by the address it answers to for a file on this
+// machine (internal/doccoverage, OpenURL).
+var DashboardEditors = []string{DefaultDashboardEditor, "cursor"}
+
+// DefaultDashboardEditor is the editor an Open link opens a document in where
+// the project names none.
+const DefaultDashboardEditor = "vscode"
 
 // DashboardTokenSource is where the dashboard's bearer token is read from.
 type DashboardTokenSource string
@@ -309,6 +325,7 @@ func DefaultServices() Services {
 	return Services{
 		Slack: Service{Enabled: false},
 		Dashboard: DashboardService{
+			Editor:  DefaultDashboardEditor,
 			Enabled: false,
 			Port:    DefaultDashboardPort,
 			Bind:    DefaultDashboardBind,
@@ -470,6 +487,9 @@ func (d DashboardService) problems() []string {
 		problems = append(problems, fmt.Sprintf("services.dashboard.bind is required; %s is the loopback default", DefaultDashboardBind))
 	case ip == nil:
 		problems = append(problems, fmt.Sprintf("services.dashboard.bind %q must be an IP address, such as %s for loopback or the address of the interface another device reaches this machine on", d.Bind, DefaultDashboardBind))
+	}
+	if !slices.Contains(DashboardEditors, strings.TrimSpace(d.Editor)) {
+		problems = append(problems, fmt.Sprintf("services.dashboard.editor %q is not an editor the Design Documents page can open a document in; the editors are %s", d.Editor, strings.Join(DashboardEditors, ", ")))
 	}
 	if !d.Token.Valid() {
 		problems = append(problems, fmt.Sprintf("services.dashboard.token %q is not a token source the harness has; the sources are %s", d.Token, describeTokenSources()))
