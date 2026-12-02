@@ -93,6 +93,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/amendment"
 	"github.com/mason-bryant/yoyodyne/internal/backend"
+	"github.com/mason-bryant/yoyodyne/internal/backlog"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
@@ -577,6 +578,13 @@ type Trigger struct {
 	// needsdesignwake.go.
 	NeedsDesign      NeedsDesignItems
 	NeedsDesignWakes NeedsDesignWakeRecord
+	// NeedsDesignQueue is the backlog in the order the scheduler pulls in, and
+	// DeveloperSeats how many developer runs may go at once. With them the wake
+	// lists the labelled items in that order and puts an item near the head to
+	// her again. Optional: a trigger wired without the queue lists them by when
+	// they were labelled and marks none as near the head. See needsdesignorder.go.
+	NeedsDesignQueue func(context.Context) (backlog.Queue, error)
+	DeveloperSeats   int
 	// GoalReview reads what the unmet-goal review goes through, and GoalReviews
 	// records each review. Both are needed, with a recurring task of the Lead
 	// Product Manager's, for the daily review to run; a trigger wired without
