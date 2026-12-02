@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
+	"github.com/mason-bryant/yoyodyne/internal/backlog"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/buildinfo"
 	"github.com/mason-bryant/yoyodyne/internal/chat"
@@ -242,6 +243,15 @@ func recurringTrigger(parts components, configPath string, stderr io.Writer) orc
 		trigger.NeedsDesign = needsDesignItems{repository: parts.repository, refresh: parts.tracker().RefreshExportIfDue}
 		trigger.NeedsDesignWakes = parts.store.NeedsDesignWakes()
 		trigger.NeedsDesignLabelled = parts.store.NeedsDesignLabelled()
+		// The backlog in the order the scheduler pulls in, read as `yoyo status`
+		// reads it, and the developer seats, so the wake lists the labelled items
+		// in that order and puts one near the head to her again
+		// (orchestrator/needsdesignorder.go).
+		trigger.NeedsDesignQueue = func(ctx context.Context) (backlog.Queue, error) {
+			queue, _, err := readmodel.Queue(ctx, standingSources(configPath))
+			return queue, err
+		}
+		trigger.DeveloperSeats = parts.config.Execution.MaxConcurrentDevelopers
 	}
 	// The goals and the work serving them, and the record of each review, so
 	// the daily review of unmet goals runs at 09:00 local time
