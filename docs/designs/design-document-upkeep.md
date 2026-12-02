@@ -11,12 +11,21 @@ revisions:
       by: architect
       at: 2026-12-02T18:23:52.281606Z
       reason: 'yoyodyne-ihd7.1: the design the operator''s design document upkeep epic asked for on December 2, answering its six build pieces. Covered code and last check in headers, a map with no provider call, part descriptions as a new kind, a quick check after landing, one list of documents due, a weekly budget, designs before a developer starts, the epic rule and three commands. States the four pending decisions as assumptions and seeds the first list from the design review''s findings.'
+    - action: amended
+      by: architect
+      at: 2026-12-02T19:01:20.298714Z
+      reason: 'Developer report b3ae6d20 on piece 1 (yoyodyne-ihd7.2): nothing wrote covers or checked_at, because the write action had no field and the store does not know the target branch. Rules that covers is a field of the write action, kept when a revision leaves it out, and checked_at is set by the publishing run to the commit it started from. Both are built in piece 1. Two alternatives rejected.'
 approvals:
     - policy: approvals.designs
       revision: 0
       by: harness
       at: 2026-12-02T18:23:52.281606Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4449, for document-4449.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 1
+      by: harness
+      at: 2026-12-02T19:01:20.298714Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4451, for document-4451.1 under the automatic approval policy
 ---
 # Design document upkeep
 
@@ -47,7 +56,13 @@ Every design, specification, decision and part description that describes code c
 - `covers`: a list of repository paths, each a file or a folder. A folder covers everything under it. A document that describes no code, such as a decision about process, leaves the field out and is never listed as behind.
 - `checked_at`: the commit on the target branch the document was last checked against, as a full commit id.
 
-The harness writes both. When a role writes a document, `covers` is given with the write and `checked_at` is set to the target branch's commit the document was written from. A role never types a commit id.
+The harness writes both, and a role never types a commit id:
+
+- `covers` is a field of the document write action that every role writing documents already uses, beside the title and what the document supports. A write that gives it puts it in the header. A revision that leaves it out keeps the header's existing `covers`, and a revision that gives an empty list removes it.
+- `checked_at` is set by the run that publishes the document, when it builds the document's commit, to the target branch commit that run started from. The store that keeps a waiting document does not know the target branch and does not need to: the publishing run does. If a landing between that run's start and its merge changed a covered path, the document shows as behind, which is the safe direction to be wrong in.
+- A person editing a document by hand may set both; the header check below holds them to the same rules.
+
+Both are built in the first build piece (yoyodyne-ihd7.2), with the header fields themselves; without them every document lists as covering no code and the Design Documents page stays empty. Until the scheduled run of section 5 exists, a design gains `covers` when the architect next revises it, and part descriptions start with it. Two alternatives were rejected: having the store look up the target branch's commit when a document is written, because the store would take on a job only the publishing run needs, and leaving both fields to the scheduled run, because the map and the page would stay empty until the fourth piece.
 
 Invariants keep their own scheme and already name the paths they constrain under scope; the map reads scope as covers and does not ask them to change.
 
