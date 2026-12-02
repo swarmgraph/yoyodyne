@@ -54,6 +54,10 @@ revisions:
       by: architect
       at: 2026-11-24T01:02:19.383043Z
       reason: 'yoyodyne-ifd.437.72 point 6 and yoyodyne-ifd.437.81: point 5 and the enforced list say a revision written against a newer copy of the document on the target branch starts a fresh count of returned runs, and any other revision after the stop is held for the development manager, as built (yoyodyne-fp3.12, read at 7e468aa4487c). Point 1 says a role may revise one section at a time. The rules kind names the rules document a message intake query reads. Written from main at f50a946fb31b.'
+    - action: amended
+      by: architect
+      at: 2026-12-02T21:36:57.366204Z
+      reason: 'Answers the reviewer''s note (report-1474aaa4ab1df1b41ec3599bcb4142f1) on piece 1 of design document upkeep (yoyodyne-ihd7.2): the identity section refused unknown header fields and named neither covers nor checked_at. It now names both as known fields, says who writes each, and when a header is refused for them, pointing to the design for the reasons. Held until that piece lands so the contract never describes fields main does not accept.'
 approvals:
     - policy: approvals.designs
       revision: 4
@@ -95,6 +99,11 @@ approvals:
       by: harness
       at: 2026-11-24T01:02:19.383043Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3783, for document-3783.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 12
+      by: harness
+      at: 2026-12-02T21:36:57.366204Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4457, for document-4457.1 under the automatic approval policy
 ---
 # The artifact contract: specification shape and identity
 
@@ -108,7 +117,14 @@ A goal entry may open with a stable identifier in square brackets — `- [tracea
 
 ## Identity
 
-The file name is the id — lower-case letters, digits, hyphens — and a frontmatter id disagreeing with it is refused. Status: `draft`, `active`, `superseded`, `retired`, agreeing with the revision log, which is append-only and records at least the creation, under the role that owns the kind. Approvals are append-only and name the revision they were given for. Refused, never guessed at: no usable frontmatter, unknown fields, an id claimed by two files (both refused, each naming the other). Ungoverned by design: a `README.md` in any artifact home, and everything in the invariants directory, which carries its own scheme.
+The file name is the id — lower-case letters, digits, hyphens — and a frontmatter id disagreeing with it is refused. Status: `draft`, `active`, `superseded`, `retired`, agreeing with the revision log, which is append-only and records at least the creation, under the role that owns the kind. Approvals are append-only and name the revision they were given for. Refused, never guessed at: no usable frontmatter, an unknown field, an id claimed by two files (both refused, each naming the other). Ungoverned by design: a `README.md` in any artifact home, and everything in the invariants directory, which carries its own scheme.
+
+Two header fields are known fields and are not refused as unknown. They name the code a document describes. What they are for, and why each is written the way it is, is in [design document upkeep](design-document-upkeep.md); this contract states what is checked of them.
+
+- `covers`: a list of repository paths, each a file or a folder, a folder covering everything under it. It is given as a field of the document write action, beside the title and what the document supports. A revision that leaves it out keeps the header's existing list, and a revision that gives an empty list removes it. A document that describes no code leaves it out and is not refused for that.
+- `checked_at`: the full id of the commit on the target branch that the document was last checked against. The run that publishes the document sets it to the target branch commit that run started from. No role types it.
+
+A person editing a header by hand may set either field, and is held to the same check. A header is refused when its `covers` names a path that does not exist at the commit being checked, or when its `checked_at` is not a commit on the target branch. Invariants are not given either field: their scope is read as what they cover.
 
 ## Kinds
 
