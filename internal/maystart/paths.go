@@ -30,6 +30,7 @@ const (
 	JoiningJudgment  Path = "joining-judgment"
 	WholeEpicCheck   Path = "whole-epic-check"
 	CommentJudgment  Path = "comment-judgment"
+	DocumentCheck    Path = "document-check"
 	OperatorReview   Path = "operator-review"
 )
 
@@ -61,6 +62,7 @@ const (
 	startsJoiningJudgment
 	startsWholeEpicCheck
 	startsCommentJudgment
+	startsDocumentCheck
 	// startsByAPerson is an AlwaysStarts path. Nothing that asks is on it.
 	startsByAPerson
 )
@@ -93,6 +95,7 @@ func Paths() []PathEntry {
 		{Path: JoiningJudgment, Says: "the judgment of whether a piece joins a named epic", Wired: true, starts: startsJoiningJudgment},
 		{Path: WholeEpicCheck, Says: "the check of the whole epic", Wired: true, starts: startsWholeEpicCheck},
 		{Path: CommentJudgment, Says: "the judgment of a review comment", Wired: true, starts: startsCommentJudgment},
+		{Path: DocumentCheck, Says: "the quick check of the documents covering what a landing changed", Wired: true, starts: startsDocumentCheck},
 		{Path: OperatorReview, Says: "a review of a branch that a person asks for with yoyo review", Wired: true, AlwaysStarts: true, starts: startsByAPerson},
 	}
 }

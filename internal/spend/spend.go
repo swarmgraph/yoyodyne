@@ -114,6 +114,8 @@ type Attribution struct {
 	SideStreamID   string
 	ExchangeID     string
 	BranchReviewID string
+	// DocumentCheckID names a quick check of a document after a landing.
+	DocumentCheckID string
 	// Shares, on a call made for a merge queue candidate of several entries,
 	// lists every entry's run with its share of the call, the run above among
 	// them (runstate.EqualSpendShares). It is empty on every other call, which
@@ -293,6 +295,7 @@ func (m Metered) line(request backend.RunRequest, result backend.RunResult, err 
 		SideStreamID:       m.Attribution.SideStreamID,
 		ExchangeID:         m.Attribution.ExchangeID,
 		BranchReviewID:     m.Attribution.BranchReviewID,
+		DocumentCheckID:    m.Attribution.DocumentCheckID,
 		Shares:             append([]runstate.SpendShare(nil), m.Attribution.Shares...),
 		Conflict:           m.Attribution.Conflict,
 		ConflictHandback:   m.Attribution.ConflictHandback,

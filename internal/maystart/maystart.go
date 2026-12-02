@@ -101,6 +101,7 @@ const (
 	joiningJudgment
 	wholeEpicCheck
 	commentJudgment
+	documentCheck
 	operatorConversation
 	roleQuestion
 )
@@ -184,6 +185,11 @@ func CheckOfTheEpic(naming epicprogress.Naming) Start {
 func JudgmentOfAComment(naming epicprogress.Naming) Start {
 	return Start{path: CommentJudgment, what: commentJudgment, naming: naming}
 }
+
+// DocumentCheckAfterLanding is the quick check of the documents covering what a
+// landing changed (internal/doccheck). Nothing is kept of a refusal: the
+// documents it would have checked are listed as behind the code.
+func DocumentCheckAfterLanding() Start { return Start{path: DocumentCheck, what: documentCheck} }
 
 // OperatorConversation is the operator's own conversation with a role. It is on
 // no path, because it always may start.
@@ -323,6 +329,8 @@ func decide(view epicprogress.View, start Start) Decision {
 		return mayNot("the review of unmet goals does not start while the factory works only on the epics the operator named")
 	case messageReading:
 		return mayNot("outside messages are not read for work while the factory works only on the epics the operator named")
+	case documentCheck:
+		return mayNot("documents are not checked after a landing while the factory works only on the epics the operator named; the documents the landing touched stay listed as behind the code")
 	case teamBranchUpdate:
 		if openEpic(view, func(string) bool { return true }) {
 			return Decision{Answer: May}
@@ -365,6 +373,8 @@ func (s Start) problem() string {
 		fits = starts == startsWholeEpicCheck
 	case commentJudgment:
 		fits = starts == startsCommentJudgment
+	case documentCheck:
+		fits = starts == startsDocumentCheck
 	}
 	if !fits {
 		return fmt.Sprintf("what is about to start is not something %q starts", s.path)

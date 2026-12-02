@@ -62,6 +62,11 @@ const (
 	// StreamExchange is an inter-role exchange, which has no event stream: it is
 	// priced beside the other three and never listed or followed.
 	StreamExchange StreamKind = "exchange"
+	// StreamDocumentCheck is a quick check of a document after a landing. It
+	// has no event stream and no record the spend report reads, so it is not
+	// among the kinds that report prices: its calls are counted from the cost
+	// log alone, by any query of the log that names no kind (SpendQuery.Covers).
+	StreamDocumentCheck StreamKind = "document-check"
 )
 
 // EveryStreamKind is the kinds that record a stream, which is what a query that
@@ -74,7 +79,7 @@ var EveryStreamKind = []StreamKind{StreamRun, StreamConversation, StreamReview, 
 var EveryPricedKind = append(append([]StreamKind{}, EveryStreamKind...), StreamExchange)
 
 // Followable reports a kind that records an event stream.
-func (k StreamKind) Followable() bool { return k != StreamExchange }
+func (k StreamKind) Followable() bool { return k != StreamExchange && k != StreamDocumentCheck }
 
 // The statuses derived for the two kinds that keep no status of their own. A
 // run records its own and is reported by it; these say what an operator is

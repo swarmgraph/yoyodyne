@@ -1,0 +1,208 @@
+package doccheck
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strconv"
+	"sync"
+	"time"
+
+	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
+	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/home"
+	"github.com/mason-bryant/yoyodyne/internal/repowrite"
+)
+
+// RecordDirectoryName is the folder, under the product's state folder, that
+// holds the record of document checks.
+const RecordDirectoryName = "document-checks"
+
+// RecordSchemaVersion is the version of one line of the record.
+const RecordSchemaVersion = 1
+
+const (
+	maxRecordLineBytes = 16 << 10
+	maxRecordFileBytes = 64 << 20
+)
+
+// Check is one quick check of one document after one landing: one line of
+// the record, written once and never changed.
+type Check struct {
+	SchemaVersion int              `json:"schema_version"`
+	ProductID     domain.ProductID `json:"product_id"`
+	// ID names the check, and the cost line of its provider call names it too.
+	ID         string `json:"id"`
+	DocumentID string `json:"document_id"`
+	Path       string `json:"path"`
+	// Commit is the landing the document was checked against.
+	Commit string             `json:"commit"`
+	At     time.Time          `json:"at"`
+	Answer doccoverage.Answer `json:"answer"`
+	Reason string             `json:"reason"`
+	// Model is the model the check asked for, empty where nothing was sent.
+	Model string `json:"model,omitempty"`
+	// Spent says a provider call was made. CostUSD is what it cost where
+	// CostKnown, and means nothing where the provider did not say.
+	Spent     bool    `json:"spent,omitempty"`
+	CostUSD   float64 `json:"cost_usd"`
+	CostKnown bool    `json:"cost_known,omitempty"`
+}
+
+// Record is the record of document checks for one product, kept in the
+// harness's state folder: one line per check, only ever added to. Each
+// process writes its own file for each day, so two processes never write to
+// one file.
+type Record struct {
+	stateRoot string
+	productID domain.ProductID
+	pid       int
+	mu        sync.Mutex
+}
+
+// NewRecord opens the record under stateRoot, which must be absolute.
+func NewRecord(stateRoot string, productID domain.ProductID) (*Record, error) {
+	if err := domain.ValidateIdentifier("product id", string(productID)); err != nil {
+		return nil, err
+	}
+	if !filepath.IsAbs(stateRoot) {
+		return nil, errors.New("the state root the record of document checks is kept under must be an absolute path")
+	}
+	return &Record{stateRoot: filepath.Clean(stateRoot), productID: productID, pid: os.Getpid()}, nil
+}
+
+// Directory is where the record is kept, so a failure can say where.
+func (r *Record) Directory() string {
+	return filepath.Join(home.ProductDirectory(r.stateRoot, string(r.productID)), RecordDirectoryName)
+}
+
+// Append adds one check to the record.
+func (r *Record) Append(check Check) error {
+	check.SchemaVersion = RecordSchemaVersion
+	check.ProductID = r.productID
+	if check.At.IsZero() || check.DocumentID == "" || check.Commit == "" || !check.Answer.Valid() {
+		return fmt.Errorf("a document check needs a time, a document, a landing and one of the three answers: %+v", check)
+	}
+	encoded, err := json.Marshal(check)
+	if err != nil {
+		return err
+	}
+	if len(encoded) >= maxRecordLineBytes {
+		return fmt.Errorf("the check of %s is %d bytes, and a line may be %d", check.DocumentID, len(encoded), maxRecordLineBytes)
+	}
+	root, err := repowrite.NewRoot(r.stateRoot)
+	if err != nil {
+		return fmt.Errorf("the state folder for the record of document checks: %w", err)
+	}
+	name := check.At.UTC().Format("20060102") + "-" + strconv.Itoa(r.pid) + ".jsonl"
+	relative := path.Join(home.ProductDirectoryWithin(r.stateRoot, string(r.productID)), RecordDirectoryName, name)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	file, err := root.OpenAppend(relative, 0o600, 0o700)
+	if err != nil {
+		return fmt.Errorf("open the record of document checks: %w", err)
+	}
+	_, writeErr := file.Write(append(encoded, '\n'))
+	syncErr := file.Sync()
+	if err := errors.Join(writeErr, syncErr, file.Close()); err != nil {
+		return fmt.Errorf("write the record of document checks: %w", err)
+	}
+	return nil
+}
+
+var recordFile = regexp.MustCompile(`^\d{8}-\d+\.jsonl$`)
+
+// List returns every check recorded, oldest first. A line a killed process
+// left half written is skipped.
+func (r *Record) List() ([]Check, error) {
+	directory := r.Directory()
+	entries, err := os.ReadDir(directory)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read the record of document checks in %s: %w", directory, err)
+	}
+	var checks []Check
+	for _, entry := range entries {
+		if !recordFile.MatchString(entry.Name()) || !entry.Type().IsRegular() {
+			continue
+		}
+		data, err := readBounded(filepath.Join(directory, entry.Name()))
+		if err != nil {
+			return nil, fmt.Errorf("read the record of document checks %s: %w", entry.Name(), err)
+		}
+		scanner := bufio.NewScanner(bytes.NewReader(data))
+		scanner.Buffer(make([]byte, 0, 4<<10), maxRecordLineBytes)
+		for scanner.Scan() {
+			var check Check
+			if err := json.Unmarshal(bytes.TrimSpace(scanner.Bytes()), &check); err != nil ||
+				check.SchemaVersion != RecordSchemaVersion || check.ProductID != r.productID || !check.Answer.Valid() {
+				continue
+			}
+			checks = append(checks, check)
+		}
+	}
+	sortChecks(checks)
+	return checks, nil
+}
+
+// Latest is the latest check of each document, by document id, which is what
+// the list of documents due reads (doccoverage.Stand).
+func (r *Record) Latest() (map[string]doccoverage.CheckResult, error) {
+	checks, err := r.List()
+	if err != nil {
+		return nil, err
+	}
+	return Latest(checks), nil
+}
+
+// Latest folds checks, oldest first, into the latest of each document.
+func Latest(checks []Check) map[string]doccoverage.CheckResult {
+	latest := make(map[string]doccoverage.CheckResult, len(checks))
+	for _, check := range checks {
+		latest[check.DocumentID] = doccoverage.CheckResult{Commit: check.Commit, At: check.At, Answer: check.Answer, Reason: check.Reason}
+	}
+	return latest
+}
+
+// SpentSince is what the checks recorded at or after since cost: the known
+// amount, and how many calls the provider did not price.
+func SpentSince(checks []Check, since time.Time) (float64, int) {
+	known, unknown := 0.0, 0
+	for _, check := range checks {
+		if !check.Spent || check.At.Before(since) {
+			continue
+		}
+		if check.CostKnown {
+			known += check.CostUSD
+		} else {
+			unknown++
+		}
+	}
+	return known, unknown
+}
+
+// sortChecks orders checks by time, keeping each file's order for checks
+// made in the same instant.
+func sortChecks(checks []Check) {
+	sort.SliceStable(checks, func(i, j int) bool { return checks[i].At.Before(checks[j].At) })
+}
+
+func readBounded(file string) ([]byte, error) {
+	handle, err := os.Open(file)
+	if err != nil {
+		return nil, err
+	}
+	defer handle.Close()
+	return io.ReadAll(io.LimitReader(handle, maxRecordFileBytes))
+}

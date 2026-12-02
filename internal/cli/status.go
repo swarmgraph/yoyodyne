@@ -60,6 +60,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/chat"
 	"github.com/mason-bryant/yoyodyne/internal/config"
+	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/intake"
@@ -84,6 +85,13 @@ type statusOutput struct {
 	// the text prints the current week and the one before it. It is absent when
 	// one item was named, as Summary is.
 	WeeklyCost *readmodel.WeeklyCost `json:"weekly_cost,omitempty"`
+	// DocumentsDue is how many documents need an update or a review, and the
+	// one that has waited longest, read as the Design Documents page reads
+	// them; its documents are left out, as `yoyo document behind` lists them.
+	// It is absent when one item was named, as Summary is.
+	DocumentsDue *readmodel.DesignDocuments `json:"documents_due,omitempty"`
+	// DocumentsDueError says why the documents due could not be read.
+	DocumentsDueError string `json:"documents_due_error,omitempty"`
 	// Standing is where the harness stands right now, in the four lines the
 	// operator ratified. It comes first because it is the question this verb is
 	// actually reached for: the run history says what became of attempts that are
@@ -406,6 +414,8 @@ func reportRunStatus(ctx context.Context, args []string, stdout, stderr io.Write
 	var standing *readmodel.Standing
 	var summary *readmodel.OwnerSummary
 	var weekly *readmodel.WeeklyCost
+	var documentsDue *readmodel.DesignDocuments
+	var documentsDueFailure string
 	var stalls []runstate.StallEvent
 	var stallFailure string
 	if workItemID == "" {
@@ -424,6 +434,7 @@ func reportRunStatus(ctx context.Context, args []string, stdout, stderr io.Write
 		// them, for the weekly cost figures' count of code changes landed.
 		runs, runsErr := store.Recorded()
 		weekly = statusWeeklyCost(ctx, *configPath, runs, runsErr)
+		documentsDue, documentsDueFailure = statusDocumentsDue(ctx, *configPath)
 		// What the product recorded about having gone quiet, read for the whole
 		// product for the reason the four lines are: a stall is a fact about the
 		// line rather than about any item, and the item that was not started during
@@ -434,16 +445,18 @@ func reportRunStatus(ctx context.Context, args []string, stdout, stderr io.Write
 	if *jsonOutput {
 		throughput := readmodel.ReadThroughput(ctx, readmodel.ThroughputSources{Runs: store})
 		output := statusOutput{
-			Summary:    summary,
-			WeeklyCost: weekly,
-			Throughput: &throughput,
-			Standing:   standing,
-			Runs:       history.Runs,
-			Matched:    history.Matched,
-			Recorded:   history.Recorded,
-			Triage:     counters,
-			Watch:      watched,
-			Stalls:     stalls,
+			Summary:           summary,
+			WeeklyCost:        weekly,
+			DocumentsDue:      documentsDue,
+			DocumentsDueError: documentsDueFailure,
+			Throughput:        &throughput,
+			Standing:          standing,
+			Runs:              history.Runs,
+			Matched:           history.Matched,
+			Recorded:          history.Recorded,
+			Triage:            counters,
+			Watch:             watched,
+			Stalls:            stalls,
 		}
 		output.ProcessGone = processGone
 		output.ProcessGoneError = processGoneFailure
@@ -480,6 +493,10 @@ func reportRunStatus(ctx context.Context, args []string, stdout, stderr io.Write
 		fmt.Fprint(stdout, weekly.Render())
 		fmt.Fprintln(stdout)
 	}
+	if documentsDue != nil {
+		fmt.Fprintln(stdout, documentsDue.Line())
+		fmt.Fprintln(stdout)
+	}
 	printWatch(stdout, watched)
 	printStalls(stdout, stalls)
 	if heldBy != nil {
@@ -507,10 +524,38 @@ func reportRunStatus(ctx context.Context, args []string, stdout, stderr io.Write
 	if stallFailure != "" {
 		fmt.Fprintln(stderr, stallFailure)
 	}
+	if documentsDueFailure != "" {
+		fmt.Fprintln(stderr, documentsDueFailure)
+	}
 	// A failed run is what this exists to report, so reporting one is this
 	// command working. An exit status that treated the answer as a failure would
 	// make the surface something a script has to guard against reading.
 	return 0
+}
+
+// statusDocumentsDue is the list of documents due, read as the Design
+// Documents page reads it, with the documents themselves left out. A
+// repository whose documents or history cannot be read costs this line and
+// nothing else.
+func statusDocumentsDue(ctx context.Context, configPath string) (*readmodel.DesignDocuments, string) {
+	loaded, err := loadDocumentMap(configPath)
+	if err != nil {
+		return nil, "the documents due could not be read: " + err.Error()
+	}
+	reading, err := readmodel.ReadDesignDocuments(ctx, readmodel.DesignDocumentSources{
+		Documents: func() ([]doccoverage.Document, error) { return loaded.documents, nil },
+		Checks:    func() (map[string]doccoverage.CheckResult, error) { return loaded.checks, nil },
+		Git:       loaded.git,
+		// Code no part description covers is due a part description, and is
+		// counted on the same list.
+		CodeFolders:   loaded.codeFolders,
+		DocumentHomes: loaded.homes,
+	})
+	if err != nil {
+		return nil, "the documents due could not be read: " + err.Error()
+	}
+	reading.Documents = nil
+	return &reading, ""
 }
 
 // statusHolder is who holds the named item now, read through the card's own

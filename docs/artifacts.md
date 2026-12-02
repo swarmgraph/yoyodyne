@@ -940,14 +940,51 @@ None asks a provider anything or changes anything:
   ([the configuration guide](configuration.md#where-the-code-is)). Only part descriptions count, because a
   design covering a folder says how a feature was meant to be built rather than
   how its part works now ([part descriptions](#part-descriptions)).
-- `yoyo document behind` lists each document that covers code as **needs
-  review** where a commit after its last check changed code it covers, or where
-  it was never checked, with how many days late it is; and says how many are
-  **current**. **Needs update** is for a document a check found untrue, and no
-  such check is recorded yet.
+- `yoyo document behind` lists the documents due and how many are
+  **current**. A document is **needs update** where the last check found it
+  untrue, and **needs review** where the last check could not tell, where a
+  commit after its last check changed code it covers, or where it was never
+  checked, with how many days late it is. Code no part description covers is
+  due a part description, so it closes by counting those code files, which
+  `yoyo document uncovered` names.
 
 Each takes `--json`. The dashboard's Design Documents page lists the same
-states ([the operations guide](operations.md#the-design-documents-page)).
+states and the same count of code with no part description
+([the operations guide](operations.md#the-design-documents-page)), and
+`yoyo status` says in one line how many documents need an update and how many
+a review, which has waited longest, and how many code files no part
+description covers.
+
+### The quick check after each landing
+
+When a change lands on the target branch, the supervisor checks each document
+covering a path it changed. It hands one session on the lightest model of the
+architect's provider (`execution.model_kinds`) the document whole and the
+change to the code it covers, with no tools, and the session answers **still
+true**, **untrue**, or **cannot tell**, with at most three sentences saying
+why. The check runs after the landing and nothing waits on it. A landing that
+changes only documents is not checked, nor is a document against the landing
+that revised it. A document over 64 KiB, or a change to its code over 32 KiB,
+is recorded as cannot tell and nothing is sent. One landing makes at most 12
+checks, and the supervisor checks at most the last five landings it finds at
+one look; a provider with no lightest model makes none, and none is made while
+epic mode is on. A document a landing
+was not checked against is simply behind the code, and listed as needs review.
+
+Each answer is added to the record of document checks, one line per check in
+`document-checks/` under the product's state folder; nothing in the repository
+changes. The last check of a document is the later of its header's
+`checked_at` and the record: still true moves it to that landing, so the
+landing no longer counts as behind. A check older than the document's latest
+revision says nothing about it. What each check cost is in the cost log under
+the phase `document-upkeep`, named by the check, and counts in every total of
+that log. The weekly budget for this upkeep is not built yet.
+
+The first list starts from the review of every design against the code
+(yoyodyne-ifd.437.84): each design its summary's verdict table calls partly
+stale or mostly a plan is **needs update**, each it calls current is
+**current**, and every other design is **needs review**, until it is revised
+or checked.
 
 ## Part descriptions
 

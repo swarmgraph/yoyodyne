@@ -11,10 +11,12 @@ import (
 type State string
 
 const (
-	// StateNeedsUpdate is a document the last check found untrue.
+	// StateNeedsUpdate is a document the last check found untrue, or one the
+	// review of every design against the code found built differently or
+	// not built and nobody has revised or checked since.
 	StateNeedsUpdate State = "needs update"
-	// StateNeedsReview is a document behind the code with no check since, or
-	// one never checked against it at all.
+	// StateNeedsReview is a document behind the code with no check since, one
+	// whose last check could not tell, or one never checked against it at all.
 	StateNeedsReview State = "needs review"
 	// StateCurrent is a document with no change to its code since its last
 	// check.
@@ -24,12 +26,17 @@ const (
 // States lists the states in the order a list of documents is grouped in.
 func States() []State { return []State{StateNeedsUpdate, StateNeedsReview, StateCurrent} }
 
-// Standing is one document that covers code, and where it stands.
+// Standing is one document that covers code, or that a check or the design
+// review put on the list, and where it stands.
 type Standing struct {
 	Document Document `json:"document"`
 	State    State    `json:"state"`
 	// Finding says what the last check found, or why there is nothing to say.
 	Finding string `json:"finding"`
+	// CheckedAt is the commit the document was last checked against: the
+	// header's checked_at, or a later quick check's landing. It is empty for a
+	// document never checked.
+	CheckedAt string `json:"checked_at,omitempty"`
 	// Changes are the commits to the covered code since the last check,
 	// newest first. They are empty for a document never checked, whose
 	// changes cannot be counted from any point.
@@ -37,6 +44,10 @@ type Standing struct {
 	// BehindSince is when the first of those commits landed, the zero time
 	// for a document that is not behind.
 	BehindSince time.Time `json:"behind_since,omitzero"`
+	// DueSince is when the document came to need an update or a review: when
+	// it fell behind, or when the check or the review found it so. It is the
+	// zero time for a current document and for one never checked.
+	DueSince time.Time `json:"due_since,omitzero"`
 }
 
 // LateDays is how many whole days the document has been behind the code at
@@ -52,52 +63,138 @@ func (s Standing) LateDays(now time.Time) int {
 // covers.
 func (s Standing) Behind() bool { return len(s.Changes) > 0 }
 
-// Stand works out where each document that covers code stands against head,
-// in the order given. Documents that describe no code are left out.
+// Stand works out where each document stands against head, in the order
+// given, from its header, checks, the latest quick check of each document by
+// id (internal/doccheck), and the review of every design against the code
+// (ReviewSummaryPath). A document that covers no code is listed only where a
+// check or the review put it on the list.
 //
-// The last check is the header's checked_at. A document never checked is
-// listed as needs review, because nothing says it was ever true of the code.
-// No document is listed as needs update yet: only a check that found it untrue
-// puts it there, and no such check is recorded by this package.
-func Stand(ctx context.Context, git Git, documents []Document, head string) ([]Standing, error) {
+// The last check is the later of the header's checked_at and the latest
+// quick check, where that check's landing is on the target branch and the
+// document has not been revised since it. A check that found the document
+// untrue puts it at needs update, and one that could not tell at needs
+// review, until a later check or a revision. Still true, or a header with no
+// check after it, is current unless the covered code changed since, which is
+// needs review. A document never checked takes what the review found of it,
+// where the review read it and it has not been revised since, and is
+// otherwise needs review, because nothing says it was ever true of the code.
+func Stand(ctx context.Context, git Git, documents []Document, head string, checks map[string]CheckResult) ([]Standing, error) {
+	seeds, err := readSeeds(ctx, git, head)
+	if err != nil {
+		return nil, err
+	}
 	var standings []Standing
 	for _, document := range documents {
-		if !document.DescribesCode() {
-			continue
+		check, checked := checks[document.ID]
+		if checked && check.At.Before(document.Revised) {
+			checked = false
 		}
-		standing := Standing{Document: document}
-		if document.CheckedAt == "" {
+		if checked {
+			onBranch, err := git.OnBranch(ctx, check.Commit, head)
+			if err != nil {
+				return nil, fmt.Errorf("read where %s was last checked: %w", document.ID, err)
+			}
+			checked = onBranch
+		}
+		if checked && document.CheckedAt != "" && document.CheckedAt != check.Commit {
+			// The header is later where the check's landing lies below it.
+			later, err := git.OnBranch(ctx, check.Commit, document.CheckedAt)
+			if err != nil {
+				return nil, fmt.Errorf("read where %s was last checked: %w", document.ID, err)
+			}
+			checked = !later
+		}
+		standing := Standing{Document: document, CheckedAt: document.CheckedAt}
+		switch {
+		case checked && check.Answer == AnswerUntrue:
+			standing.State, standing.CheckedAt, standing.DueSince = StateNeedsUpdate, check.Commit, check.At
+			standing.Finding = fmt.Sprintf("the check after the landing of %s found it untrue: %s", short(check.Commit), check.Reason)
+		case checked && check.Answer == AnswerCannotTell:
+			standing.State, standing.CheckedAt, standing.DueSince = StateNeedsReview, check.Commit, check.At
+			standing.Finding = fmt.Sprintf("the check after the landing of %s could not tell: %s", short(check.Commit), check.Reason)
+		case checked:
+			standing.CheckedAt = check.Commit
+		case document.CheckedAt == "":
+			if found, ok := seedFor(seeds, document); ok {
+				standing.State, standing.Finding = found.state, found.finding
+				if found.state != StateCurrent {
+					standing.DueSince = reviewReadBy
+				}
+				standings = append(standings, standing)
+				continue
+			}
+			if !document.DescribesCode() {
+				continue
+			}
 			standing.State = StateNeedsReview
 			standing.Finding = "no check of it against the code is recorded"
 			standings = append(standings, standing)
 			continue
 		}
-		onBranch, err := git.OnBranch(ctx, document.CheckedAt, head)
-		if err != nil {
-			return nil, fmt.Errorf("read where %s was last checked: %w", document.ID, err)
-		}
-		if !onBranch {
-			standing.State = StateNeedsReview
-			standing.Finding = fmt.Sprintf("it was last checked at %s, which is not a commit on the target branch", short(document.CheckedAt))
-			standings = append(standings, standing)
+		if standing.State == "" && !document.DescribesCode() {
 			continue
 		}
-		changes, err := git.ChangesSince(ctx, document.CheckedAt, head, document.Covers)
-		if err != nil {
-			return nil, fmt.Errorf("read what changed under %s: %w", document.ID, err)
-		}
-		standing.Changes = changes
-		if len(changes) == 0 {
-			standing.State = StateCurrent
-			standing.Finding = fmt.Sprintf("nothing it covers has changed since it was last checked at %s", short(document.CheckedAt))
-		} else {
-			standing.State = StateNeedsReview
-			standing.BehindSince = changes[len(changes)-1].At
-			standing.Finding = fmt.Sprintf("%s to the code it covers since it was last checked at %s, and no check since", countCommits(len(changes)), short(document.CheckedAt))
+		if err := standing.measure(ctx, git, head); err != nil {
+			return nil, err
 		}
 		standings = append(standings, standing)
 	}
 	return standings, nil
+}
+
+// measure counts the commits to the covered code since the standing's last
+// check, and, where nothing already put the document on the list, settles it
+// as current or behind.
+func (s *Standing) measure(ctx context.Context, git Git, head string) error {
+	onBranch, err := git.OnBranch(ctx, s.CheckedAt, head)
+	if err != nil {
+		return fmt.Errorf("read where %s was last checked: %w", s.Document.ID, err)
+	}
+	if !onBranch {
+		if s.State == "" {
+			s.State = StateNeedsReview
+			s.Finding = fmt.Sprintf("it was last checked at %s, which is not a commit on the target branch", short(s.CheckedAt))
+		}
+		return nil
+	}
+	if s.Document.DescribesCode() {
+		changes, err := git.ChangesSince(ctx, s.CheckedAt, head, s.Document.Covers)
+		if err != nil {
+			return fmt.Errorf("read what changed under %s: %w", s.Document.ID, err)
+		}
+		s.Changes = changes
+		if len(changes) > 0 {
+			s.BehindSince = changes[len(changes)-1].At
+		}
+	}
+	if s.State != "" {
+		return nil
+	}
+	if len(s.Changes) == 0 {
+		s.State = StateCurrent
+		s.Finding = fmt.Sprintf("nothing it covers has changed since it was last checked at %s", short(s.CheckedAt))
+		return nil
+	}
+	s.State, s.DueSince = StateNeedsReview, s.BehindSince
+	s.Finding = fmt.Sprintf("%s to the code it covers since it was last checked at %s, and no check since", countCommits(len(s.Changes)), short(s.CheckedAt))
+	return nil
+}
+
+// Oldest is the due document that has waited longest, and false where none
+// is due. A document due since no known moment counts as the oldest of all,
+// because nothing says when it was last true.
+func Oldest(standings []Standing) (Standing, bool) {
+	var oldest Standing
+	found := false
+	for _, standing := range standings {
+		if standing.State == StateCurrent {
+			continue
+		}
+		if !found || standing.DueSince.Before(oldest.DueSince) {
+			oldest, found = standing, true
+		}
+	}
+	return oldest, found
 }
 
 // Count is how many of the standings are in each state.

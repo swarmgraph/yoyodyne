@@ -28,6 +28,8 @@ var starts = map[string]launch{
 	"internal/cli/correction.go correctorFrom roleCorrection{}":                             starting(PromptedPass),
 	"internal/cli/correction.go roleCorrection.Wake Send":                                   starting(PromptedPass),
 	"internal/cli/correction.go roleCorrection.Wake openChat":                               starting(PromptedPass),
+	"internal/cli/doccheck.go documentAsker.Ask RunRequest{}":                               starting(DocumentCheck),
+	"internal/cli/doccheck.go documentAsker.Ask provider.Run":                               starting(DocumentCheck),
 	"internal/cli/epicjoin.go epicJoins.judge RunRequest{}":                                 starting(JoiningJudgment, CommentJudgment),
 	"internal/cli/epicjoin.go epicJoins.judge provider.Run":                                 starting(JoiningJudgment, CommentJudgment),
 	"internal/epicjoin/epicjoin.go Joiner.send Judge":                                       starting(JoiningJudgment, CommentJudgment),

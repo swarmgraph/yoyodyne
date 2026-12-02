@@ -784,7 +784,8 @@ func (p *product) retireMaintenanceJob(ctx context.Context, by string) (said, pr
 
 // residents is the work the supervisor hosts beside its children: rebuilding
 // the product's binary when its branch lands, for a product whose binary is
-// built from its own checkout, the factory stall check, the trim of the
+// built from its own checkout, the factory stall check, the quick check of
+// the documents covering what each landing changed, the trim of the
 // shared build cache, and the periodic maintenance pass where the services
 // section enables it, which is returned as well so the supervisor records it as
 // a part.
@@ -813,6 +814,9 @@ func (p *product) residents(host *supervise.Supervisor, log func(format string, 
 	}
 	if mainCheck != nil {
 		residents = append(residents, mainCheck)
+	}
+	if watch, ok := p.documentCheck(repository, log); ok {
+		residents = append(residents, watch)
 	}
 	var server *supervise.TrackerServer
 	if p.runner != nil {

@@ -1,0 +1,88 @@
+package readmodel
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
+	"github.com/mason-bryant/yoyodyne/internal/execution"
+)
+
+// Status says how many documents need an update and a review and which has
+// waited longest, in words, and says plainly when none is due.
+func TestTheDocumentsDueLineCountsBothStatesAndNamesTheOldest(t *testing.T) {
+	t.Parallel()
+	since := time.Date(2026, 11, 22, 8, 0, 0, 0, time.UTC)
+	oldest := DesignDocument{ID: "queue-order", State: doccoverage.StateNeedsUpdate, DueSince: since}
+	due := DesignDocuments{Due: 3, NeedsUpdate: 2, NeedsReview: 1, Documents: []DesignDocument{oldest}, Oldest: &oldest}
+	line := due.Line()
+	for _, says := range []string{"2 need an update, 1 need a review", "the longest waiting is queue-order, needs update (since " + since.Local().Format("Jan 2, 2006"), "`yoyo document behind`"} {
+		if !strings.Contains(line, says) {
+			t.Errorf("line %q does not say %q", line, says)
+		}
+	}
+	unknown := DesignDocument{ID: "lease", State: doccoverage.StateNeedsReview}
+	if line := (DesignDocuments{Due: 1, NeedsReview: 1, Oldest: &unknown}).Line(); !strings.Contains(line, "with no record of when it was last true") {
+		t.Errorf("line = %q", line)
+	}
+	if line := (DesignDocuments{Current: 2}).Line(); line != "documents due: none; all 2 that cover code are current" {
+		t.Errorf("line = %q", line)
+	}
+}
+
+// Code no part description covers is due a part description, so the one list
+// counts it beside the documents, outside the document homes and within the
+// code folders, and the status line points at the command that names it.
+func TestCodeWithNoPartDescriptionIsCountedOnTheListOfDocumentsDue(t *testing.T) {
+	t.Parallel()
+
+	repository := t.TempDir()
+	day := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
+	for name, content := range map[string]string{
+		"internal/queue/order.go": "one\n", "internal/queue/age.go": "one\n", "internal/lease/lease.go": "one\n",
+		"scripts/tool.sh": "echo\n", "docs/parts/lease.md": "the lease\n",
+	} {
+		full := filepath.Join(repository, name)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	designDocumentsGit(t, repository, day, "init", "-q", "-b", "main")
+	designDocumentsGit(t, repository, day, "add", "-A")
+	designDocumentsGit(t, repository, day, "commit", "-q", "-m", "start")
+	checked := designDocumentsGit(t, repository, day, "rev-parse", "HEAD")
+
+	documents := []doccoverage.Document{
+		{ID: "lease", Title: "The lease", Kind: "part", Path: "docs/parts/lease.md", Covers: []string{"internal/lease"}, CheckedAt: checked},
+	}
+	reading, err := ReadDesignDocuments(context.Background(), DesignDocumentSources{
+		Documents:     func() ([]doccoverage.Document, error) { return documents, nil },
+		Git:           doccoverage.Git{Process: execution.OSProcessRunner{}, Directory: repository},
+		CodeFolders:   []string{"internal"},
+		DocumentHomes: []string{"docs/parts"},
+		Now:           func() time.Time { return day },
+	})
+	if err != nil {
+		t.Fatalf("ReadDesignDocuments() error = %v", err)
+	}
+	// The two queue files are code no part description covers; the lease is
+	// covered, the script is outside the code folders, and the part
+	// description itself is in a document home.
+	if reading.UncoveredCode != 2 || reading.Due != 0 || reading.Current != 1 {
+		t.Fatalf("reading = %#v", reading)
+	}
+	want := "documents due: none; all 1 that cover code are current; 2 code files have no part description, which `yoyo document uncovered` lists"
+	if line := reading.Line(); line != want {
+		t.Fatalf("line = %q, want %q", line, want)
+	}
+	if line := (DesignDocuments{Due: 1, NeedsUpdate: 1, UncoveredCode: 1}).Line(); !strings.HasSuffix(line, "`yoyo document behind` lists them; 1 code file has no part description, which `yoyo document uncovered` names") {
+		t.Fatalf("line = %q", line)
+	}
+}

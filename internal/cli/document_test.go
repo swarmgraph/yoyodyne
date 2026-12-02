@@ -66,7 +66,8 @@ func TestDocumentCommandsAnswerFromHeadersAndHistory(t *testing.T) {
 		t.Fatalf("uncovered code = %d, stdout = %q", code, stdout)
 	}
 	stdout, _, code = runCLI(t, "document", "behind", "--config", configPath)
-	if code != 0 || !strings.Contains(stdout, "is current") {
+	// The code no part description covers is counted on the same list.
+	if code != 0 || !strings.Contains(stdout, "is current") || !strings.Contains(stdout, "code files no part description covers; `yoyo document uncovered` lists them") {
 		t.Fatalf("behind before a change code = %d, stdout = %q", code, stdout)
 	}
 
