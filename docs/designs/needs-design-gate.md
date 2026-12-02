@@ -26,6 +26,10 @@ revisions:
       by: architect
       at: 2026-11-22T22:06:37.945387Z
       reason: 'Marks the display half of build 5 built, from a read of the read model at main f50f9e66: the factory problems section lists each item waiting on design as the architect''s, with the time first seen in local time and its age, or says no time is recorded, P0 items first then the longest waiting. The daily digest and build 2 stay unchecked. Every other build is unchanged. Part of the design review against the code.'
+    - action: amended
+      by: architect
+      at: 2026-12-02T20:28:03.898041Z
+      reason: Designs before a developer starts (yoyodyne-ihd7.6) landed on main at 7e3a225f8d94. This section now says, from the landed wake code, that held items are listed in backlog order, the architect is asked to take those nearest the front first, and an item is woken for again once each time it comes within twice the developer seats of the front. It replaces my earlier revision, which the merge queue's reviewer handed back for calling that work unfinished. Build 4 stays as written.
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -52,6 +56,11 @@ approvals:
       by: harness
       at: 2026-11-22T22:06:37.945387Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3590, for document-3590.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 5
+      by: harness
+      at: 2026-12-02T20:28:03.898041Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4460, for document-4460.1 under the automatic approval policy
 ---
 # Holding an item until its design is readable
 
@@ -90,6 +99,14 @@ The revision of October 12 gave the architect two actions on items the architect
 ## Waking the architect
 
 Setting the label wakes the architect's conversation, as admissions and stoppages wake a program manager. The wake travels the background path: when the conversation is busy with another turn, the wake is queued and delivered at the next turn, never refused. The architect's scheduled pass is the backstop for a wake that was lost, not the main route.
+
+The architect takes held items in the order a developer would reach them, so the design needed soonest is written first. Designs before a developer starts (yoyodyne-ihd7.6) added this, and it is built, as read in the code on main at 7e3a225f8d94 on December 2, 2026:
+
+- The wake lists the held items in the backlog's order, not in the order they were labelled.
+- The wake asks the architect to take the items nearest the front of the backlog first.
+- An item already woken for is woken for again when it comes close to the front, meaning fewer ready items stand ahead of it than twice the number of developer seats. It is woken for once each time it comes close, not at every scheduler pull while it stays there.
+
+How wakes are spaced, and what becomes of a wake that falls while another of the architect's passes is running, is build 4 below.
 
 ## Showing the wait
 
