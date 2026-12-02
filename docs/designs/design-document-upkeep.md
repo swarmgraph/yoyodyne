@@ -19,6 +19,10 @@ revisions:
       by: architect
       at: 2026-12-02T21:41:11.622398Z
       reason: 'Developer report and proposal from the quick check piece (yoyodyne-ihd7.4): section 7 said the quick check keeps running in epic mode, but the start tests hold everything to the named epics. Rules one test for section 7: a document is inside an open epic when it answers or covers code a member touches; only those are written or quick checked, through the epic-mode decision; a person''s command is never refused; refused outright until the epic-mode piece (yoyodyne-ihd7.7) lands.'
+    - action: amended
+      by: architect
+      at: 2026-12-02T22:34:23.503749Z
+      reason: 'yoyodyne-icea: the operator''s four additions of Dec 2 about 2:10 PM PST. Section 7 said a document outside the epic waits as before. It now rules: such a write is refused at once with the members it can name, and answers is not required; the exact sentence for the architect''s instructions; a document already kept waiting shows on status and the page, wakes its writer once, then asks the operator one question; a tie action lands it as written. Answers yoyodyne-72un, yoyodyne-xi5w and yoyodyne-vlzr.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -35,6 +39,11 @@ approvals:
       by: harness
       at: 2026-12-02T21:41:11.622398Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4463, for document-4463.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 3
+      by: harness
+      at: 2026-12-02T22:34:23.503749Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4471, for document-4471.1 under the automatic approval policy
 ---
 # Design document upkeep
 
@@ -181,16 +190,83 @@ So an item that is going to wait waits less. No item without a hold is delayed: 
 
 ## 7. Epic mode
 
-While epic mode is on, one test decides everything in this section: whether a document is inside an open epic. A document is inside when it answers a member of an open epic, or when it covers code a member of an open epic touches. The code a member touches is found as in section 3: its description, notes and answering documents before it has a run, and the paths its runs changed after.
+While epic mode is on, one test decides everything in this section: whether a document is inside an open epic. A document is inside when it answers an open epic or a member of one, or when it covers code a member of an open epic touches. The code a member touches is found as in section 3: its description, notes and answering documents before it has a run, and the paths its runs changed after. A document answers an item through the `answers` field of the document write action, or through the first word of its latest revision's reason, as before; both still count, and the instructions name only the field.
 
-- **Writing and landing.** A document inside may be written and landed, as a document answering a member is today. Every other document due is still listed with its state, but the scheduled run does not draft it, and a document written for it waits as documents outside the epic wait today.
-- **The quick check after a landing.** It is made only for documents inside. Which change landed does not matter: work already in flight when epic mode began that changes code a member touches is checked against the documents covering that code. A document outside is not checked; if the landing changed code it covers, it is behind and shows as needs review. When epic mode ends, the checks it skipped are not made up all at once, as after a restart (section 4).
+This section was revised on December 2, 2026 for the operator's four additions of that afternoon (yoyodyne-icea). In another project run in epic mode, three architect revisions were written, confirmed and then kept waiting without anyone being shown, because none named the epic item it served; at least two did serve members. Before this revision, a document written outside the epic waited as such documents had always waited, with no line on status and nobody woken. That no longer holds.
 
-**Asked like any other start.** The harness asks the same epic-mode decision for each quick check that it asks for everything else it starts, so the tests that hold every wired way of starting work to the named epics hold here too. That decision judges work items today; the epic-mode piece (yoyodyne-ihd7.7) teaches it one rule for a document check: the check may start when the document is inside. A person's own command (section 8) is not something the harness starts, and epic mode never refuses it.
+### Writing a document while epic mode is on
 
-**Until the epic-mode piece lands.** The quick check piece (yoyodyne-ihd7.4) refuses every quick check while epic mode is on, and documents behind the code show as needs review. That is the safe direction: a skipped check never shows a document as current.
+- **Refused when written, not kept waiting.** A document write from any role, of any kind, that is not inside is refused when the harness receives the block, before anything is recorded or confirmed and before any check is run. The refusal comes back in the same message, as a word check refusal does, so the text is still in the writer's reply and is written again there with a member named. Nothing is kept for a refused write.
+- **What the refusal lists.** The open epics, each by title and identifier, and up to 20 of their open members, each by title and identifier: first the members waiting on the writer's role (for the architect, items carrying the needs-design label; for any role, items whose executor is that role's conversation), then the rest in backlog order. It says how many members were left out, and that `answers` may name an epic itself.
+- **`answers` is not made a required field.** A write whose `covers` reaches code a member touches is inside without it, and the write's result names the member the covered code matched, so the link from the document to the member is still recorded.
+- **Told before drafting.** While epic mode is on, every turn of a role that writes documents opens with one line naming the open epics and how many open members each has, so a role does not spend drafting on a document it cannot land.
+- **Never refused.** A person's own command (section 8) or edit by hand.
+- **The scheduled run** drafts only documents inside, and names in `answers` the member that made each one inside unless its covered code already does.
 
-**Rejected.** Refusing every quick check in epic mode for good, because the documents covering a member's code are the ones the epic is changing and most need checking. Deciding by which change landed rather than by the document, because writing already decides by the document, and one test keeps this section and the first acceptance criterion of the epic-mode piece saying the same thing. Treating a quick check as something other than a start, because the epic-mode design has one meaning of what may start and this would add a second.
+### What the architect's instructions say
+
+The shipped architect persona, in its How to work list, gains this sentence, exactly:
+
+> While epic mode is on, every document you write names what it serves: put the open epic, or the member of one that it serves, in "answers", or list in "covers" code such a member changes. A document that does neither is refused when you write it, with the members you can name, so write it again in the same reply naming one of them. A document written before epic mode began and kept waiting since is tied to the member it serves with "tie", and then lands as written.
+
+The harness's own instructions for writing a document gain the same rule and the `tie` action in the same words. This repository's own copy of the architect's role definition is beyond what any run may write: the run that changes the shipped persona quotes the sentence in its summary, and a person adds it by hand.
+
+### A document already confirmed and kept waiting
+
+Documents confirmed before epic mode began, or before this was built, that are not inside, are still kept waiting until epic mode ends. Each one is now:
+
+- **Shown.** Status carries a line, Documents kept waiting for the epics, listing up to ten, each with its title, the role that wrote it, the day it was confirmed, and who has to act next; past ten it gives the count. Who has to act next is the role that wrote it, such as the architect, until that role's first pass after the wake below ends, and after that it reads waiting on you. The Design Documents page shows the same list as its own group above needs update, every state a word. To do so the page reads the harness's record of waiting documents beside the headers and main's history; it still changes nothing and spends nothing.
+- **Its writer woken once.** The first time the harness finds a document kept waiting, it wakes the role that wrote it, naming the document by identifier and title and listing the members as the refusal does. The wake is recorded on the document's waiting record, so a restart never repeats it. The role then ties it, withdraws it, or leaves it.
+- **Put to the operator once.** If the writer's first pass after the wake ends with the document still waiting, the operator is asked one question, put the way the epic mode design puts its question about an item that did not join: the title, who wrote it and when, that it serves none of the open epics, and whether to let it land now or keep it until epic mode ends. Letting it land lifts epic mode's hold for that one document; keeping it leaves it waiting and he is asked no more about it; no answer keeps it waiting. Epic mode is a hold he placed, so lifting it for one document is his; nothing else about the document is put to him.
+
+Because writes outside the epics are now refused, this list only ever holds documents written before, and it empties as they land or are withdrawn.
+
+### Tying a waiting document to what it serves
+
+The document block gains a `tie` entry beside `list` and `withdraw`, for example `{"tie":[{"write":"document-12.1","answers":["item-id"],"reason":"why"}]}`.
+
+- It takes only the writer's own documents that are confirmed and kept waiting because they are not inside.
+- Each item it names must be an open epic or an open member of one; any other is refused by name, and nothing in that entry is carried out.
+- It adds the items to the document's `answers`, at most 10 together, writes the document into each item's notes as `answers` does today, and tests the document again. Once inside, its publishing run starts with the confirmed text exactly as written: no new revision, no new confirmation, no second word check, and nothing counted against the three returned runs.
+- It is recorded on the waiting record and in the conversation, and the operator is told afterwards as for any write.
+
+### The quick check after a landing
+
+It is made only for documents inside. Which change landed does not matter: work already in flight when epic mode began that changes code a member touches is checked against the documents covering that code. A document outside is not checked; if the landing changed code it covers, it is behind and shows as needs review. When epic mode ends, the checks it skipped are not made up all at once, as after a restart (section 4).
+
+### Asked like any other start
+
+The harness asks the same epic mode decision for each quick check that it asks for everything else it starts, so the tests that hold every wired way of starting work to the named epics hold here too. That decision judges work items today; the epic mode piece (yoyodyne-ihd7.7) teaches it one rule for a document check: the check may start when the document is inside. A person's own command (section 8) is not something the harness starts, and epic mode never refuses it.
+
+### Until the epic mode piece lands
+
+The quick check piece (yoyodyne-ihd7.4) refuses every quick check while epic mode is on, and documents behind the code show as needs review. That is the safe direction: a skipped check never shows a document as current.
+
+### Build pieces for this section
+
+1. **Refusing a write outside the epics, and tying a waiting document (yoyodyne-72un).** The test for inside, the refusal and its list, the line that opens a writing role's turn, the `tie` action, and the rule in the harness's own instructions for writing a document. About 450 lines. It builds the test for inside; the epic mode piece (yoyodyne-ihd7.7) uses that test rather than building its own.
+2. **Showing a waiting document, one wake, one question (yoyodyne-xi5w).** The status line, the page's group, the recorded wake, and the operator's question. About 400 lines. Needs piece 1, because who has to act next depends on `tie` existing.
+3. **The sentence in the shipped architect persona (yoyodyne-vlzr).** Under 50 lines, below the 150 line floor of the work item size rule; the development manager may combine it with piece 1, which writes the same rule into the harness's instructions.
+
+### What a reviewer can check here
+
+- With epic mode on, a write answering no epic or member and covering no member's code is refused in the same message, nothing is recorded, and the refusal lists epics and at most 20 members, the writer's own first.
+- A write naming a member in `answers`, or naming an epic, is accepted; so is one whose `covers` reaches a member's code, and its result names that member.
+- A person's command is never refused.
+- A document kept waiting appears on status and on the Design Documents page with who has to act next, its writer is woken exactly once across a restart, and the operator is asked once only after that role's next pass leaves it waiting.
+- `tie` on a kept document naming a member starts its publishing run with no new revision and no new confirmation; naming an item outside the epics is refused.
+- The shipped persona carries the sentence above word for word.
+
+### Rejected
+
+- **Refusing every quick check in epic mode for good,** because the documents covering a member's code are the ones the epic is changing and most need checking.
+- **Deciding by which change landed rather than by the document,** because writing already decides by the document, and one test keeps this section and the epic mode piece saying the same thing.
+- **Treating a quick check as something other than a start,** because the epic mode design has one meaning of what may start and this would add a second.
+- **Keeping documents outside the epics waiting silently,** which is the failure the operator's additions fix.
+- **Making `answers` required,** because a correction found through covered code would have to name an item that does not describe it.
+- **Applying the refusal only to the architect's kinds,** because any role's document can wait unseen the same way.
+- **Tying through a tracker action,** because the tracker does not know the record of waiting documents.
+- **Letting the harness guess the member from the text,** because a wrong guess would publish a document silently.
 
 ## 8. Commands, for a project run by hand
 
