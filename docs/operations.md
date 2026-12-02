@@ -6028,7 +6028,8 @@ selection, or as a re-run triage decided — publishes a new branch and opens a 
 request, and nothing revisited the first one: it sat open with a green build and
 no queued merge, indistinguishable from pending work until somebody asked why.
 Thirty of them had accumulated on this project's forge by 2026-09-07. The sweep
-pairs each run that ended without integrating with the latest run of the same
+pairs each run that ended without integrating, or whose merge was dropped,
+with the latest run of the same
 item that did integrate, and where that landing came after the dead run began,
 closes the dead run's pull request with a comment naming the vehicle — the
 superseding pull request where the forge merged one, otherwise the commit that
@@ -6045,7 +6046,11 @@ left alone, because its publication is outstanding rather than superseded and
 the [triage docket](configuration.md#triage-thresholds) is where that goes —
 except one whose publication the development manager handed back for a fresh
 run, which is superseded once that fresh run lands and is closed in its name,
-while its own promotion is never counted as a landing of the item; a request the forge
+while its own promotion is never counted as a landing of the item; and except
+one whose merge the forge dropped, or that waited too long and was withdrawn,
+which stays on the docket until a later run of the same item lands and is then
+closed in that run's name, its own pull request promotion likewise never
+counted as a landing; a request the forge
 reports merged is never touched; a request opened after the landing is pending
 work rather than an orphan; and a request somebody already closed collects no
 second comment — and settles all the same, its remote branch read as already
