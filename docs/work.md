@@ -3058,8 +3058,10 @@ The queue then lands the change on its own, one entry at a time, in the
 backlog's order: priority first, then placement, then approval time. It chooses
 the next entry each time, by these rules, the first that applies deciding: an
 entry already being checked or reviewed; then code brought up to date after a
-conflict at landing; then priority 0 code; then documents; then other code by
-priority; then code whose priority could not be read, oldest first. Within
+conflict at landing; then priority 0 code; then documents, each only once no
+code approved before it is still waiting, so a document never takes the turn of
+code already waiting; then other code by priority; then code whose priority
+could not be read, oldest first. Within
 priority 0 code, and within each other priority, an item the Lead Product
 Manager placed first goes ahead, and the rest follow in the order they were
 approved. How long a change has waited never puts it ahead of another. When the

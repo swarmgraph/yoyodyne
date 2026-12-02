@@ -175,13 +175,14 @@ func TestDocumentsNotAbleToShareAreLeftWithTheirReasons(t *testing.T) {
 	dependent := documentEntry("dep", "docs/designs/d.md")
 	dependent.blocker = "a"
 	got := documentChoice(t, 0, batchRecords{},
-		documentEntry("a", "docs/designs/a.md"), held, dependent, codeEntry("code", 1, "internal/c.go"), documentEntry("b", "docs/designs/b.md"))
+		documentEntry("a", "docs/designs/a.md"), held, dependent, documentEntry("b", "docs/designs/b.md"), codeEntry("code", 1, "internal/c.go"), documentEntry("late", "docs/designs/l.md"))
 	if got.Entry.EntryID != "a" || !slices.Equal(sharedIDs(got), []string{"b"}) {
 		t.Fatalf("first = %s shared with %v, want a with b", got.Entry.EntryID, sharedIDs(got))
 	}
 	for id, want := range map[string]string{
 		"held": "held for the returned change mqe-returned",
 		"dep":  "depends on the work item of an entry not yet landed",
+		"late": "a document never starts ahead of code already waiting",
 	} {
 		if reason := notSharedReason(got, id); !strings.Contains(reason, want) {
 			t.Fatalf("%s's reason = %q, want %q", id, reason, want)
@@ -291,6 +292,10 @@ func threeDesigns(t *testing.T, way landingWay) (*promotionFixture, []runstate.M
 		admitted.others[design.RunID] = withBase(admitted.others[design.RunID], base)
 		designs = append(designs, design)
 	}
+	// The fixture's own code entry, admitted before the designs, waits on the
+	// first design's item, so it is not code already waiting that the
+	// designs may not start ahead of.
+	f.tracker.Item.Dependencies = []beads.Dependency{{ID: "yoyodyne-design-first", Type: beads.BlocksDependency, Status: "open"}}
 	return f, designs
 }
 

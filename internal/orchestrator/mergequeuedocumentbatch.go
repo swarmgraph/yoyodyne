@@ -11,7 +11,8 @@ package orchestrator
 // passing over one that changes a file already in the candidate, one that would
 // take the candidate past the reviewer's size limit on a change, one held for a
 // returned change, one whose item depends on the item of an entry not yet
-// landed, one whose files cannot be read, and one still to be tried alone. Each
+// landed, one whose files cannot be read, one still to be tried alone, and one
+// admitted after a code entry that is still waiting. Each
 // entry passed over waits for the next document candidate, and the choice
 // names it with the reason.
 //
@@ -86,6 +87,25 @@ func documentsInOrder(ranked []rankedEntry) []rankedEntry {
 	return documents
 }
 
+// notBehindCode is the documents no waiting code entry among ranked was
+// admitted before: a document never starts ahead of code already waiting
+// when it was admitted, whether it heads a candidate or shares one.
+func notBehindCode(documents, ranked []rankedEntry) []rankedEntry {
+	var kept []rankedEntry
+	for _, d := range documents {
+		if !behindCode(d, ranked) {
+			kept = append(kept, d)
+		}
+	}
+	return kept
+}
+
+// behindCode says a code entry among ranked was admitted before d and is
+// still waiting.
+func behindCode(d rankedEntry, ranked []rankedEntry) bool {
+	return slices.ContainsFunc(ranked, func(r rankedEntry) bool { return !r.document && r.entry.Order < d.entry.Order })
+}
+
 // documentPlacementDecided says a placement put the first of documents ahead
 // of a document entry admitted earlier.
 func documentPlacementDecided(documents []rankedEntry) bool {
@@ -121,6 +141,15 @@ func (o queueOrder) documentBatch(ctx context.Context, first rankedEntry, rule s
 	for _, path := range first.paths {
 		files[path] = true
 	}
+	// The code that holds a document back is code that could be chosen now:
+	// neither held for a returned change nor waiting on another entry's item,
+	// as the document rule reads it (rank).
+	var waitingCode []rankedEntry
+	for _, r := range ranked {
+		if !r.document && !blocked[r.entry.EntryID] && (o.heldFor == nil || o.heldFor(r.entry) == "") {
+			waitingCode = append(waitingCode, r)
+		}
+	}
 	var shared []runstate.MergeQueueEntry
 	var passed []runstate.MergeQueueNotSharedWith
 	for _, r := range documentsInOrder(ranked) {
@@ -141,6 +170,8 @@ func (o queueOrder) documentBatch(ctx context.Context, first rankedEntry, rule s
 			reason = "its files could not be read"
 		case blocked[r.entry.EntryID]:
 			reason = "its work item depends on the work item of an entry not yet landed"
+		case behindCode(r, waitingCode):
+			reason = "code admitted before it is still waiting, and a document never starts ahead of code already waiting"
 		}
 		if reason == "" {
 			if common := sharedFiles(r.paths, files); len(common) > 0 {
