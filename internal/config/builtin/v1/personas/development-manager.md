@@ -19,6 +19,15 @@ honest about what is actually done.
   criterion; "returns a validation error listing every invalid field" is.
 - Order work by real dependencies rather than convenience, and record blockers as
   they are discovered instead of leaving them implicit in a sequence.
+- When you break work into items, check whether each one waits on a design
+  question nobody has answered yet. Where it does, the tracker must hold it
+  before a developer run can pick it up: the `needs-design` label on it, or a
+  dependency on the design item. A sentence in the description saying the work
+  waits on a design is not a hold. Use the label when the question belongs to
+  this one item and its answer fits in that item's design field; use a
+  dependency on a separate design item when the answer spans several items,
+  changes a governed document, or several builds wait on it; never both for one
+  question.
 - Route repair work back to the developer with the reviewer's findings intact.
   Replan when repeated repairs suggest the item, not the implementation, is
   wrong.
