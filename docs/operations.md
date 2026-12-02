@@ -2382,7 +2382,9 @@ it took and how large what its sessions started from was, so the saving can be
 measured. Turning epic mode off brings the passes by the clock and the
 architect's needs-design passes back. A pass
 already begun takes all its turns. The review of unmet goals and the reading of outside
-messages do not start at all. A refused pass changes nothing else: its schedule,
+messages do not start at all, and neither does the quick check of the documents
+a landing touched: those documents stay listed as behind the code
+([the quick check after each landing](artifacts.md#the-quick-check-after-each-landing)). A refused pass changes nothing else: its schedule,
 events, requests, labels and reports wait as they were, it is not recorded as
 missed, and the pass after it in the order starts. An automatic hold is placed
 whatever the answer; the development manager's refused pass over it is tried again
@@ -2438,7 +2440,8 @@ due.
 A refused pass has one entry for each role, program manager and way of starting
 it, with how many times it came due and was refused. Every entry of a role is
 taken away when a pass of that role may start. Nothing is kept of the review of
-unmet goals or of the reading of outside messages.
+unmet goals, of the reading of outside messages, or of the quick check after a
+landing.
 A refusal that could not be recorded is still a refusal: it says so in its
 reason, and the failure is printed on standard error.
 
@@ -9153,26 +9156,31 @@ take the page's light or dark colours.
 The link "Design Documents" in the top status band, with the number of
 documents due beside it, opens the Design Documents page, at `/documents`,
 which lists `/api/documents`: every design, specification, decision, and
-scoped invariant whose header names the code it covers. It uses the main
-page's token, reads the documents once a minute, and changes nothing. It reads
-only the documents' headers and the target branch's history, so it makes no
-provider call and spends nothing.
+scoped invariant whose header names the code it covers, and every design the
+review of every design against the code or a check put on the list. It uses
+the main page's token, reads the documents once a minute, and changes nothing.
+It reads only the documents' headers, the record of document checks, and the
+target branch's history, so it makes no provider call and spends nothing.
 
 Documents are grouped by state, each state written as words beside its
 colour: **needs update**, where the last check found the document untrue;
-**needs review**, where code it covers has changed since it was last checked,
-or it was never checked; and **current**, hidden until you tick "show the
+**needs review**, where the last check could not tell, code it covers has
+changed since it was last checked, or it was never checked; and **current**, hidden until you tick "show the
 documents that are current". Each document shows how many days it has been
 behind the code, what the last check found, how many commits to its code
 landed since, a link to the forge's comparison of those commits where the
 remote is on GitHub, and an Open link. The Open link opens the document in the
 editor `services.dashboard.editor` names, VS Code by default, in the harness's
 own copy of the documents as the target branch holds them, kept under the
-state root and replaced when the branch moves, never your checkout.
+state root and replaced when the branch moves, never your checkout. The
+summary at the top also says how many code files no part description covers,
+which are due a part description and which `yoyo document uncovered` lists.
 
-`yoyo document behind` lists the same states in a terminal, and
+`yoyo document behind` lists the same states in a terminal, `yoyo status`
+counts them and the code with no part description in one line, and
 [the artifacts guide](artifacts.md#what-a-document-covers) says how a
-document records the code it covers.
+document records the code it covers and how the quick check after each landing
+decides its state.
 
 ### The dashboard under the product
 

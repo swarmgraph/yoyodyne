@@ -10,6 +10,7 @@ package readmodel
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"sort"
 	"time"
@@ -21,8 +22,16 @@ import (
 type DesignDocumentSources struct {
 	// Documents lists the documents in force with their headers.
 	Documents func() ([]doccoverage.Document, error)
+	// Checks is the latest quick check of each document after a landing, from
+	// the record of document checks (internal/doccheck). Nil reads none.
+	Checks func() (map[string]doccoverage.CheckResult, error)
 	// Git reads the target branch: the primary checkout, whose HEAD is it.
 	Git doccoverage.Git
+	// CodeFolders is product.code_folders and DocumentHomes the document
+	// homes: together they say which tracked files are code, for the count of
+	// code no part description covers (doccoverage.Uncovered).
+	CodeFolders   []string
+	DocumentHomes []string
 	// StateRoot is the harness's state folder, where the reading copy of the
 	// documents is kept. Empty, the page offers no Open links.
 	StateRoot string
@@ -44,9 +53,15 @@ type DesignDocuments struct {
 	NeedsUpdate int `json:"needs_update"`
 	NeedsReview int `json:"needs_review"`
 	Current     int `json:"current"`
-	// Documents is every document that covers code: needs update first, then
-	// needs review, then current, the latest first within each.
+	// UncoveredCode is how many code files no part description covers. Each
+	// is due a part description, and `yoyo document uncovered` lists them.
+	UncoveredCode int `json:"uncovered_code"`
+	// Documents is every document that covers code, or that a check or the
+	// review of every design put on the list: needs update first, then needs
+	// review, then current, the latest first within each.
 	Documents []DesignDocument `json:"documents"`
+	// Oldest is the document due that has waited longest, nil where none is.
+	Oldest *DesignDocument `json:"oldest,omitempty"`
 	// Editor is the editor kind the Open links are made for.
 	Editor string `json:"editor"`
 	// LinkProblem says why the Open links are missing, empty where they are
@@ -63,6 +78,9 @@ type DesignDocument struct {
 	State doccoverage.State `json:"state"`
 	// LateDays is how many whole days it has been behind the code.
 	LateDays int `json:"late_days"`
+	// DueSince is when it came to need an update or a review, the zero time
+	// for a current document and for one never checked.
+	DueSince time.Time `json:"due_since,omitzero"`
 	// Finding is what the last check found.
 	Finding string `json:"finding"`
 	// Changes is how many commits to the code it covers have landed since it
@@ -91,15 +109,26 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 	if err != nil {
 		return DesignDocuments{}, err
 	}
-	standings, err := doccoverage.Stand(ctx, sources.Git, documents, head)
+	var checks map[string]doccoverage.CheckResult
+	if sources.Checks != nil {
+		if checks, err = sources.Checks(); err != nil {
+			return DesignDocuments{}, err
+		}
+	}
+	standings, err := doccoverage.Stand(ctx, sources.Git, documents, head, checks)
 	if err != nil {
 		return DesignDocuments{}, err
 	}
+	files, err := sources.Git.TrackedFiles(ctx, head)
+	if err != nil {
+		return DesignDocuments{}, err
+	}
+	uncovered := len(doccoverage.Uncovered(documents, files, sources.CodeFolders, sources.DocumentHomes))
 	editor := sources.Editor
 	if editor == "" {
 		editor = doccoverage.DefaultEditor
 	}
-	reading := DesignDocuments{ObservedAt: now(), Commit: head, Editor: editor, Documents: []DesignDocument{}}
+	reading := DesignDocuments{ObservedAt: now(), Commit: head, Editor: editor, UncoveredCode: uncovered, Documents: []DesignDocument{}}
 	copyFolder := ""
 	if sources.StateRoot == "" {
 		reading.LinkProblem = "no state folder is configured, so there is no reading copy to open"
@@ -125,11 +154,12 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 			Path:     standing.Document.Path,
 			State:    standing.State,
 			LateDays: standing.LateDays(reading.ObservedAt),
+			DueSince: standing.DueSince,
 			Finding:  standing.Finding,
 			Changes:  len(standing.Changes),
 		}
 		if standing.Behind() {
-			document.CompareURL = doccoverage.CompareURL(web, standing.Document.CheckedAt, head)
+			document.CompareURL = doccoverage.CompareURL(web, standing.CheckedAt, head)
 		}
 		if copyFolder != "" && reading.LinkProblem == "" {
 			document.OpenURL = doccoverage.OpenURL(editor, filepath.Join(copyFolder, filepath.FromSlash(standing.Document.Path)))
@@ -145,6 +175,14 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 		reading.Documents = append(reading.Documents, document)
 	}
 	reading.Due = reading.NeedsUpdate + reading.NeedsReview
+	if oldest, found := doccoverage.Oldest(standings); found {
+		for _, document := range reading.Documents {
+			if document.ID == oldest.Document.ID {
+				reading.Oldest = &document
+				break
+			}
+		}
+	}
 	order := map[doccoverage.State]int{}
 	for index, state := range doccoverage.States() {
 		order[state] = index
@@ -160,4 +198,34 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 		return first.ID < second.ID
 	})
 	return reading, nil
+}
+
+// Line is the reading in one line for `yoyo status`: how many documents need
+// an update and how many a review, the one that has waited longest, and how
+// many code files no part description covers.
+func (d DesignDocuments) Line() string {
+	var said string
+	switch {
+	case d.Due == 0 && d.Current == 0:
+		said = "documents due: none; no document records the code it covers yet"
+	case d.Due == 0:
+		said = fmt.Sprintf("documents due: none; all %d that cover code are current", d.Current)
+	default:
+		said = fmt.Sprintf("documents due: %d need an update, %d need a review", d.NeedsUpdate, d.NeedsReview)
+		if d.Oldest != nil {
+			since := "with no record of when it was last true"
+			if !d.Oldest.DueSince.IsZero() {
+				since = "since " + d.Oldest.DueSince.Local().Format("Jan 2, 2006 15:04 MST")
+			}
+			said += fmt.Sprintf("; the longest waiting is %s, %s (%s)", d.Oldest.ID, d.Oldest.State, since)
+		}
+		said += "; `yoyo document behind` lists them"
+	}
+	switch d.UncoveredCode {
+	case 0:
+		return said
+	case 1:
+		return said + "; 1 code file has no part description, which `yoyo document uncovered` names"
+	}
+	return said + fmt.Sprintf("; %d code files have no part description, which `yoyo document uncovered` lists", d.UncoveredCode)
 }

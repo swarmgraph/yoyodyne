@@ -161,7 +161,7 @@ func TestStandSaysWhichDocumentsAreBehindTheCode(t *testing.T) {
 		{ID: "stray", Covers: []string{"internal/lease"}, CheckedAt: strings.Repeat("b", 40)},
 		{ID: "process"},
 	}
-	standings, err := Stand(context.Background(), repo.reader(), documents, head)
+	standings, err := Stand(context.Background(), repo.reader(), documents, head, nil)
 	if err != nil {
 		t.Fatalf("Stand() error = %v", err)
 	}

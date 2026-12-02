@@ -264,6 +264,8 @@ func describe(attribution spend.Attribution, request backend.RunRequest, result 
 		parts = append(parts, "side thread "+attribution.SideStreamID)
 	case attribution.ExchangeID != "":
 		parts = append(parts, "exchange "+attribution.ExchangeID)
+	case attribution.DocumentCheckID != "":
+		parts = append(parts, "document check "+attribution.DocumentCheckID)
 	}
 	if within := strings.TrimSpace(attribution.Within); within != "" {
 		parts = append(parts, within)
@@ -282,9 +284,9 @@ func describe(attribution spend.Attribution, request backend.RunRequest, result 
 }
 
 // owner is the record the report is filed against: the run, conversation, side
-// thread, exchange, or branch review the invocation belongs to.
+// thread, exchange, branch review, or document check the invocation belongs to.
 func owner(attribution spend.Attribution, request backend.RunRequest) string {
-	for _, id := range []string{attribution.RunID, attribution.ConversationID, attribution.SideStreamID, attribution.ExchangeID, attribution.BranchReviewID} {
+	for _, id := range []string{attribution.RunID, attribution.ConversationID, attribution.SideStreamID, attribution.ExchangeID, attribution.BranchReviewID, attribution.DocumentCheckID} {
 		if id != "" {
 			return id
 		}

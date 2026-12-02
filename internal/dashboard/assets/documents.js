@@ -185,7 +185,11 @@
       ? "No document records the code it covers yet, so there is nothing to keep true."
       : plural(reading.needs_update, "document needs", "documents need") + " an update, " +
         plural(reading.needs_review, "needs", "need") + " a review, and " +
-        plural(reading.current, "is", "are") + " current, at commit " + String(reading.commit).slice(0, 12) + ".");
+        plural(reading.current, "is", "are") + " current, at commit " + String(reading.commit).slice(0, 12) + "." +
+        (reading.uncovered_code > 0
+          ? " " + plural(reading.uncovered_code, "code file has", "code files have") +
+            " no part description; yoyo document uncovered lists them."
+          : ""));
     var links = document.getElementById("documents-links");
     links.textContent = reading.link_problem ? "There are no Open links: " + reading.link_problem : "";
     setHidden(links, !reading.link_problem);

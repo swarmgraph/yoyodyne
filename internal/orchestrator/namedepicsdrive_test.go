@@ -56,6 +56,7 @@ var drivenBy = map[maystart.Path][]drive{
 	maystart.JoiningJudgment:  {driveJoiningJudgment},
 	maystart.WholeEpicCheck:   {driveWholeEpicCheck},
 	maystart.CommentJudgment:  {driveCommentJudgment},
+	maystart.DocumentCheck:    {driveDocumentCheck},
 }
 
 // Every path on the closed list that asks is driven with an item outside the

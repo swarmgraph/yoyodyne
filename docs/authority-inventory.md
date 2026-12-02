@@ -255,6 +255,8 @@ to make the same judgement out loud instead of the question never being asked.
 
 | File | Declaration | Why it is not one |
 | --- | --- | --- |
+| `internal/cli/doccheck.go` | `(documentAsker).Ask` | Makes one quick check of a document after a landing, attributed to the architect, whose documents the list of documents due belongs to, and refuses only a call `internal/budget` did not permit. The session runs with no tools at all, so the role it is attributed to chooses its account and model and grants nothing. |
+| `internal/cli/doccheck.go` | `documentChecker` | Names the architect's agent to choose which provider, account and lightest model the quick check after a landing runs on. It permits and refuses nothing any role may do. |
 | `internal/cli/epicjoin.go` | `(epicJoins).judge` | Makes one judgment of whether a piece joins a named epic, as the configured reviewer, and refuses only a call `internal/budget` did not permit. The reviewer is named to choose its account and model; the read-only access its session runs under is the provider adapter's, as for every reviewer session. |
 | `internal/cli/epiccheck.go` | `(epicChecks).judge` | Makes one check of the whole of a named epic, as the configured reviewer, and refuses only a call `internal/budget` did not permit, which it does once six sessions for that check ended without answering. The reviewer is named to choose its account and model; the read-only access its session runs under is the provider adapter's, as for every reviewer session. |
 | `internal/chat/triage.go` | `refusedPastCap` | Rewrites the refusal a raise met at a bound into the words that tell the role what to do next. It refuses nothing itself: the refusals are `triage.delegated-crossing` and `triage.lead-grant`. |

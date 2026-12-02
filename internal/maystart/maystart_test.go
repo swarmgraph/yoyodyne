@@ -121,6 +121,8 @@ func TestEveryRule(t *testing.T) {
 	cases := []driven{
 		{"unmet goal review", GoalReview(), false, out},
 		{"message reading", MessageReading(), false, out},
+		{"document check after a landing", DocumentCheckAfterLanding(), false, out},
+		{"document check by another path", Start{path: MessagesForWork, what: documentCheck}, false, unknown},
 		{"team branch update", UpdateFromTeam("staging"), false, in},
 		{"team branch update of no branch", UpdateFromTeam(""), false, unknown},
 		{"judgment for an open epic", JudgmentOfAPiece(named(openEpicID)), false, in},
@@ -165,7 +167,7 @@ func TestEveryRule(t *testing.T) {
 			if entry.Path == RecurringPass || entry.Path == NeedsDesignPass {
 				passes = out
 			}
-		case startsGoalReview, startsMessageReading, startsTeamBranchUpdate, startsJoiningJudgment, startsWholeEpicCheck, startsCommentJudgment, startsByAPerson:
+		case startsGoalReview, startsMessageReading, startsTeamBranchUpdate, startsJoiningJudgment, startsWholeEpicCheck, startsCommentJudgment, startsDocumentCheck, startsByAPerson:
 		default:
 			t.Fatalf("%s starts nothing this test knows", entry.Path)
 		}
@@ -261,7 +263,7 @@ func TestTheClosedListOfPaths(t *testing.T) {
 		ReadyWork, NamedRun, HoldTest, DecidedRerun, DecidedRepair, FinishMerge, ContinueRun, PickUpRun,
 		FeedbackRepair, PublishDocument, BringUpToDate, ResolveConflict, BringInFile,
 		UpdateQueued, UpdateForPerson, AfterLogin, RecurringPass, PromptedPass, NeedsDesignPass, UnmetGoalReview, MessagesForWork,
-		TeamBranchUpdate, JoiningJudgment, WholeEpicCheck, CommentJudgment, OperatorReview,
+		TeamBranchUpdate, JoiningJudgment, WholeEpicCheck, CommentJudgment, DocumentCheck, OperatorReview,
 	}
 	wired := map[Path]bool{
 		ReadyWork: true, NamedRun: true, HoldTest: true, DecidedRerun: true, DecidedRepair: true, FeedbackRepair: true,
@@ -270,7 +272,7 @@ func TestTheClosedListOfPaths(t *testing.T) {
 		BringUpToDate: true,
 		RecurringPass: true, PromptedPass: true, NeedsDesignPass: true, UnmetGoalReview: true, MessagesForWork: true,
 		FinishMerge: true, ContinueRun: true, PickUpRun: true,
-		TeamBranchUpdate: true, JoiningJudgment: true, WholeEpicCheck: true, CommentJudgment: true, OperatorReview: true,
+		TeamBranchUpdate: true, JoiningJudgment: true, WholeEpicCheck: true, CommentJudgment: true, DocumentCheck: true, OperatorReview: true,
 	}
 
 	got := Paths()

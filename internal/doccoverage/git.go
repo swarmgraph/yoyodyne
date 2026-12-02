@@ -166,3 +166,41 @@ func (g Git) RemoteURL(ctx context.Context, remote string) string {
 	}
 	return strings.TrimSpace(out)
 }
+
+// FirstParents lists the commits after from, up to and including to, along
+// the first-parent line of to, oldest first: one commit for each landing on
+// the target branch, whatever the landing merged.
+func (g Git) FirstParents(ctx context.Context, from, to string) ([]string, error) {
+	out, err := g.run(ctx, "rev-list", "--first-parent", "--reverse", from+".."+to)
+	if err != nil {
+		return nil, err
+	}
+	return strings.Fields(out), nil
+}
+
+// ChangedFiles lists the files commit changed against its first parent. A
+// commit with no parent changed nothing anybody could have described before
+// it, so it lists none.
+func (g Git) ChangedFiles(ctx context.Context, commit string) ([]string, error) {
+	out, err := g.run(ctx, "diff-tree", "--no-commit-id", "--name-only", "-r", "-z", commit+"^1", commit)
+	if errors.Is(err, errNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var files []string
+	for _, name := range strings.Split(out, "\x00") {
+		if name != "" {
+			files = append(files, name)
+		}
+	}
+	return files, nil
+}
+
+// Diff is the change commit made to paths against its first parent, as Git
+// shows a patch.
+func (g Git) Diff(ctx context.Context, commit string, paths []string) (string, error) {
+	args := append([]string{"diff", "--no-color", "--no-ext-diff", commit + "^1", commit, "--"}, paths...)
+	return g.run(ctx, args...)
+}

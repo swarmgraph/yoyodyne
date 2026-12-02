@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/invariant"
@@ -43,6 +44,10 @@ type Document struct {
 	// CheckedAt is the commit the document was last checked against, empty
 	// where no check was ever recorded for it.
 	CheckedAt string `json:"checked_at,omitempty"`
+	// Revised is when the document's last recorded revision was made, the zero
+	// time for one that records none, such as an invariant. A check or a
+	// finding older than it was about text the document no longer holds.
+	Revised time.Time `json:"revised,omitzero"`
 }
 
 // DescribesCode reports a document that names code it covers.
@@ -56,6 +61,10 @@ func (d Document) DescribesCode() bool { return len(d.Covers) > 0 }
 func Documents(set artifact.Set, invariants invariant.Set) []Document {
 	documents := make([]Document, 0, len(set.Artifacts)+len(invariants.Active))
 	for _, recorded := range set.InForce() {
+		var revised time.Time
+		if count := len(recorded.Revisions); count > 0 {
+			revised = recorded.Revisions[count-1].At
+		}
 		documents = append(documents, Document{
 			ID:        recorded.ID,
 			Title:     recorded.Title,
@@ -63,6 +72,7 @@ func Documents(set artifact.Set, invariants invariant.Set) []Document {
 			Path:      recorded.Path,
 			Covers:    cleaned(recorded.Covers),
 			CheckedAt: recorded.CheckedAt,
+			Revised:   revised,
 		})
 	}
 	for _, recorded := range invariants.Active {
