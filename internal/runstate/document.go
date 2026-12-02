@@ -395,6 +395,14 @@ func (d DocumentPublication) Validate() error {
 			return fmt.Errorf("document publication answers %q, which is not a work item identifier", id)
 		}
 	}
+	if len(d.Covering) > artifact.MaxWriteAnswers {
+		return fmt.Errorf("document publication covers the code of %d work items, limit is %d", len(d.Covering), artifact.MaxWriteAnswers)
+	}
+	for _, id := range d.Covering {
+		if !beads.ValidIssueID(id) {
+			return fmt.Errorf("document publication covers the code of %q, which is not a work item identifier", id)
+		}
+	}
 	if d.Retried != nil {
 		if err := d.Retried.Validate(); err != nil {
 			return err

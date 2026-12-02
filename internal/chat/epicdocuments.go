@@ -132,7 +132,9 @@ func (s *Session) refuseOutsideEpics(ctx context.Context, writes []artifact.Writ
 			continue
 		}
 		if len(inside.Covered) > 0 {
-			covering[strings.TrimSpace(write.ID)] = inside.Covered
+			// Bounded as what a document answers is, which its handoff is held to;
+			// one member is enough to place it inside.
+			covering[strings.TrimSpace(write.ID)] = inside.Covered[:min(len(inside.Covered), artifact.MaxWriteAnswers)]
 		}
 	}
 	if len(outside) > 0 {
