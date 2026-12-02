@@ -132,10 +132,11 @@ func (o ReviewOutcome) Describe() string {
 	return string(o)
 }
 
-// AccomplishmentSpend is every recorded provider invocation. It is satisfied by
+// AccomplishmentSpend is every recorded provider invocation, and the lines of
+// the spend log that could not be read. It is satisfied by
 // *runstate.SpendStore.
 type AccomplishmentSpend interface {
-	List() ([]runstate.Spend, error)
+	Read() (runstate.SpendLog, error)
 }
 
 // AccomplishmentRuns is the run records and the events of the named types in
@@ -408,14 +409,14 @@ func ReadAccomplishment(ctx context.Context, sources AccomplishmentSources, span
 	}
 	reading.From, reading.To = from.Format(time.DateOnly), to.AddDate(0, 0, -1).Format(time.DateOnly)
 
-	var lines []runstate.Spend
+	var log runstate.SpendLog
 	switch {
 	case ctx.Err() != nil:
 		reading.Problem = fmt.Sprintf("the spend was not read: %v", ctx.Err())
 	case sources.Spend == nil:
 		reading.Problem = absent("the spend log", sources.SpendProblem)
 	default:
-		lines, err = sources.Spend.List()
+		log, err = sources.Spend.Read()
 		if err != nil {
 			reading.Problem = fmt.Sprintf("the spend log could not be read: %v", err)
 		}
@@ -423,8 +424,14 @@ func ReadAccomplishment(ctx context.Context, sources AccomplishmentSources, span
 	if reading.Problem != "" {
 		return reading
 	}
+	lines := log.Lines
 
 	read := &accomplishmentRead{}
+	// A line that could not be read has no moment to place it in the range, so
+	// every figure here may be short by it, and the reading says so.
+	if skipped := log.SkippedText("the spend log"); skipped != "" {
+		read.notRead = append(read.notRead, skipped)
+	}
 	sweeps := read.passes(sources)
 	runs := read.runs(sources)
 	passes := buildPasses(lines, sweeps)
@@ -511,7 +518,7 @@ func ReadAccomplishment(ctx context.Context, sources AccomplishmentSources, span
 	} else if items, err = listEveryItem(ctx, sources.Tracker, sources.TrackerReadings, sources.TrackerTimeout, sources.Now); err != nil {
 		trackerProblem = fmt.Sprintf("%s could not be read: %v", sourceTracker, err)
 	}
-	reading.WeeklyCost = weeklyCost(lines, runs, read.runsProblem, items, trackerProblem, weekStart(from), weekStart(to.AddDate(0, 0, -1)).AddDate(0, 0, 7), now, zone)
+	reading.WeeklyCost = weeklyCost(log, runs, read.runsProblem, items, trackerProblem, weekStart(from), weekStart(to.AddDate(0, 0, -1)).AddDate(0, 0, 7), now, zone)
 
 	reading.NotRead = read.notRead
 	reading.Floor = len(read.notRead) > 0 || reading.Unpriced > 0

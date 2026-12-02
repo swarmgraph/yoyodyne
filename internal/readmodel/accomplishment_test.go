@@ -19,7 +19,9 @@ import (
 
 type fakeAccomplishmentSpend []runstate.Spend
 
-func (f fakeAccomplishmentSpend) List() ([]runstate.Spend, error) { return f, nil }
+func (f fakeAccomplishmentSpend) Read() (runstate.SpendLog, error) {
+	return runstate.SpendLog{Lines: f}, nil
+}
 
 type fakeAccomplishmentPasses []runstate.Sweep
 
@@ -442,5 +444,31 @@ func TestAccomplishmentRefusesARangeItCannotRead(t *testing.T) {
 	reading := ReadAccomplishment(context.Background(), sources, AccomplishmentRange{})
 	if reading.From != "2026-09-28" || reading.To != "2026-10-25" || len(reading.Weeks) != 4 {
 		t.Fatalf("the default range is %s to %s in %d weeks", reading.From, reading.To, len(reading.Weeks))
+	}
+}
+
+// A spend log with a line that could not be read still gives every figure the
+// readable lines make, says how many were left out, and marks the figures a
+// floor.
+func TestAccomplishmentReadsPastALineItCannotReadAndSaysSo(t *testing.T) {
+	week := AccomplishmentRange{From: "2026-10-17", To: "2026-10-24"}
+	sources := accomplishmentFixture(t)
+	whole := ReadAccomplishment(context.Background(), sources, week)
+	sources.Spend = skippingSpend{
+		Lines:      sources.Spend.(fakeAccomplishmentSpend),
+		Unreadable: []runstate.UnreadableSpend{{Line: 4, Problem: `invalid spend: phase "document-check" must be one of development, review, repair, conversation, exchange`}},
+	}
+	skipped := ReadAccomplishment(context.Background(), sources, week)
+	if skipped.Problem != "" {
+		t.Fatalf("a log with a skipped line refused the reading: %s", skipped.Problem)
+	}
+	if skipped.CostUSD != whole.CostUSD || len(skipped.Passes) != len(whole.Passes) || len(skipped.Completed) != len(whole.Completed) {
+		t.Fatalf("skipped reading cost %v with %d passes and %d items, want %v, %d and %d", skipped.CostUSD, len(skipped.Passes), len(skipped.Completed), whole.CostUSD, len(whole.Passes), len(whole.Completed))
+	}
+	if !skipped.Floor || len(skipped.NotRead) != 1 || skipped.NotRead[0] != "1 line of the spend log could not be read and is not counted" {
+		t.Fatalf("floor = %v, not read = %v", skipped.Floor, skipped.NotRead)
+	}
+	if skipped.WeeklyCost.Skipped != 1 {
+		t.Fatalf("the weekly figures inside it skipped %d lines, want 1", skipped.WeeklyCost.Skipped)
 	}
 }

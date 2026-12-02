@@ -34,7 +34,9 @@ type shadowSpend struct {
 	err   error
 }
 
-func (s shadowSpend) List() ([]runstate.Spend, error) { return s.lines, s.err }
+func (s shadowSpend) Read() (runstate.SpendLog, error) {
+	return runstate.SpendLog{Lines: s.lines}, s.err
+}
 
 func shadowedGeneration(number uint64, at time.Time, counting, shadow, shadowProblem string) runstate.MergeQueueGeneration {
 	finished := at

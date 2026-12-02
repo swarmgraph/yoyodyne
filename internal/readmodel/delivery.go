@@ -114,7 +114,7 @@ type DeliveryRuns interface {
 // DeliveryUsage is the usage the provider reported for each invocation. It is
 // satisfied by *runstate.SpendStore.
 type DeliveryUsage interface {
-	List() ([]runstate.Spend, error)
+	Read() (runstate.SpendLog, error)
 }
 
 // DeliveryHandSteps is the recorded hand steps. It is satisfied by
@@ -454,6 +454,8 @@ type deliveredWork struct {
 }
 
 // deliveryRead is every source as it was read, and what could not be.
+// usageSkipped says how many lines of the usage could not be read, and is
+// empty where every line was.
 type deliveryRead struct {
 	items           map[string]beads.WorkItem
 	itemList        []beads.WorkItem
@@ -462,6 +464,7 @@ type deliveryRead struct {
 	runsErr         string
 	usage           map[string][]runstate.Spend
 	usageErr        string
+	usageSkipped    string
 	steps           []intervention.Event
 	stepsErr        string
 	breakages       []DeliveryBreakage
@@ -605,10 +608,11 @@ func readDeliverySources(ctx context.Context, sources DeliverySources, since tim
 
 	if sources.Usage == nil {
 		read.usageErr = absent(sourceUsage, sources.UsageProblem)
-	} else if rows, err := sources.Usage.List(); err != nil {
+	} else if log, err := sources.Usage.Read(); err != nil {
 		read.usageErr = fmt.Sprintf("%s could not be read: %v", sourceUsage, err)
 	} else {
-		for _, row := range rows {
+		read.usageSkipped = log.SkippedText(sourceUsage)
+		for _, row := range log.Lines {
 			if row.RunID != "" {
 				read.usage[row.RunID] = append(read.usage[row.RunID], row)
 			}
@@ -1058,7 +1062,7 @@ func deliverySourceHealth(read deliveryRead) []DeliverySource {
 		events.Problem = fmt.Sprintf("%d event logs could not be read; the first: %s", len(read.eventsErr), read.eventsErr[0])
 	}
 	health = append(health, events,
-		DeliverySource{Name: sourceUsage, Read: read.usageErr == "", Problem: read.usageErr},
+		DeliverySource{Name: sourceUsage, Read: read.usageErr == "", Problem: firstOf(read.usageErr, read.usageSkipped)},
 		DeliverySource{Name: sourceHandSteps, Read: read.stepsErr == "", Problem: read.stepsErr},
 	)
 	for _, name := range []string{sourcePasses, sourceStalls, sourceFactoryStalls} {
@@ -1327,6 +1331,11 @@ func deliveryTokensOf(merged []*deliveredWork, read deliveryRead) DeliveryTokens
 		measure.NotRecorded = read.usageErr
 		return measure
 	}
+	// A line that could not be read names no run, so any change's tokens may
+	// be short by it, and the figure is a floor.
+	if read.usageSkipped != "" {
+		measure.NotRead = append(measure.NotRead, read.usageSkipped)
+	}
 	totals := map[string]*ModelTokens{}
 	for _, entry := range merged {
 		if len(entry.tokens) == 0 {
@@ -1428,4 +1437,14 @@ func deliveryKeys[V any](values map[string]V) []string {
 	}
 	sort.Strings(keys)
 	return keys
+}
+
+// firstOf is the first of the problems that is set, and empty where none is.
+func firstOf(problems ...string) string {
+	for _, problem := range problems {
+		if problem != "" {
+			return problem
+		}
+	}
+	return ""
 }

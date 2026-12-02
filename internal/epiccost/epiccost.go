@@ -147,6 +147,13 @@ func Of(view epicprogress.View, epic epicscope.Epic, prices Prices) Spend {
 type Standing struct {
 	Spend
 	Budget *epicscope.Budget `json:"budget,omitempty"`
+	// SkippedLines is how many lines of the cost log could not be read, counted
+	// only where the epic has paid calls priced from that log, since a run is
+	// priced from its own record. Nobody can say which call a skipped line
+	// belonged to, so it is unknown cost: like an unpriced call it is said
+	// beside the figure and never counted toward the limit, which the package
+	// comment rules for every cost nobody knows.
+	SkippedLines int `json:"skipped_lines,omitempty"`
 }
 
 // Read is what an open or ended naming has cost and its limit, read from the run
@@ -160,7 +167,7 @@ func Read(stateRoot string, product domain.ProductID, view epicprogress.View, ep
 	if err != nil {
 		return Standing{}, fmt.Errorf("open the cost log: %w", err)
 	}
-	lines, err := spends.List()
+	log, err := spends.Read()
 	if err != nil {
 		return Standing{}, fmt.Errorf("read the cost log: %w", err)
 	}
@@ -168,7 +175,17 @@ func Read(stateRoot string, product domain.ProductID, view epicprogress.View, ep
 	if err != nil {
 		return Standing{}, err
 	}
-	return Standing{Spend: Of(view, epic, SpendPrices{store, lines}).WithPasses(wakes, epicprogress.Of(epic)), Budget: epic.Budget}, nil
+	return standingOf(Of(view, epic, SpendPrices{store, log.Lines}).WithPasses(wakes, epicprogress.Of(epic)), epic.Budget, len(log.Unreadable)), nil
+}
+
+// standingOf is the spend beside its limit, with the cost log's skipped lines
+// where the spend has calls priced from it.
+func standingOf(spend Spend, budget *epicscope.Budget, skipped int) Standing {
+	standing := Standing{Spend: spend, Budget: budget}
+	if spend.Calls > 0 {
+		standing.SkippedLines = skipped
+	}
+	return standing
 }
 
 // Refuses reports a limit the known cost has reached, so that the epic's next
@@ -236,6 +253,9 @@ func (s Standing) Says(epic string) string {
 	}
 	if s.UnpricedPasses > 0 {
 		unknown = append(unknown, passes(s.UnpricedPasses)+" whose cost is unknown in whole or in part")
+	}
+	if s.SkippedLines > 0 {
+		unknown = append(unknown, runstate.SkippedSpendText(s.SkippedLines, "the cost log")+", and may belong to its paid calls")
 	}
 	if len(unknown) > 0 {
 		said += ". Not in that figure, and not counted toward a limit: " + strings.Join(unknown, ", and ")

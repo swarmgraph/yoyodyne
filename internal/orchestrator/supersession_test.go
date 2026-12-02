@@ -164,6 +164,120 @@ func TestConvergeLeavesThePublicationOfAnIntegratedRunAlone(t *testing.T) {
 	}
 }
 
+// Pull request 1543 of yoyodyne-ifd.428.126.4.4: a run queued its merge, the
+// merge never landed and was settled as dropped, and a later run of the same
+// item landed the work through its own pull request. The first request stayed
+// open, because the run had integrated and both sweeps read that as a landing.
+// Once the later landing is on record there is nothing left for anybody to
+// decide, so the sweep closes it in that landing's name. A dropped merge is
+// also never itself a landing that could close another run's request.
+func TestConvergeClosesADroppedMergeALaterRunOfTheItemLanded(t *testing.T) {
+	t.Parallel()
+
+	fixture := newQueuedFixture(t)
+	dropped := fixture.run(t)
+	fixture.forge.DropQueuedMerge()
+	if results := fixture.reconcile(t); len(results) != 1 {
+		t.Fatalf("reconciliation = %#v, want the dropped merge settled", results)
+	}
+	settled, err := fixture.store.Load(dropped.RunID)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if !mergeDropped(settled) {
+		t.Fatalf("record = %#v, want an integrated run with its merge dropped", settled)
+	}
+	// This fixture promotes locally before it asks the forge to merge; the run
+	// behind pull request 1543 promoted onto a protected target, which only the
+	// forge's merge moves, and its record says so.
+	promoted := *settled.Integration
+	promoted.ThroughPullRequest = true
+	settled.Integration = &promoted
+	if err := fixture.store.Save(settled); err != nil {
+		t.Fatalf("Save() error = %v", err)
+	}
+	if settled, err = fixture.store.Load(dropped.RunID); err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+
+	// The later run of the same item, landed through pull request 1569.
+	started := time.Now().UTC().Add(time.Minute)
+	landedAt := started.Add(2 * time.Hour)
+	commit := strings.Repeat("f", 40)
+	// It is the dropped run's own record with what differs replaced, so it carries
+	// everything the store requires of an integrated run.
+	landing := settled
+	landing.Revision = 0
+	landing.RunID = "run-5aa5c5a3ddde6a6db762c164cb888be9"
+	landing.StartedAt = started
+	landing.UpdatedAt = landedAt
+	landing.CompletedAt = &landedAt
+	landing.MergeDrop = nil
+	landing.PublishFailure = ""
+	landing.Blocker = ""
+	landing.Stops = nil
+	landing.Branch = "yoyodyne/yoyodyne-task/5aa5c5a3"
+	landing.WorktreePath = settled.WorktreePath + "-later"
+	landing.Integration = &runstate.Integration{
+		TargetBranch: "main", SourceCommit: commit, TargetCommit: commit,
+		PreviousTargetCommit: settled.Integration.PreviousTargetCommit, ThroughPullRequest: true,
+	}
+	landing.PullRequest = &runstate.PullRequest{
+		Remote: "origin", Branch: "yoyodyne/yoyodyne-task/5aa5c5a3", Number: 1569,
+		URL: "https://example.invalid/pull/1569", HeadCommit: commit, State: "MERGED", Merged: true,
+	}
+	if err := fixture.store.Create(landing); err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	// The forge still holds the dropped run's request open.
+	fixture.forge.Hold(settled.PullRequest.Branch, publish.PullRequest{Number: settled.PullRequest.Number, URL: settled.PullRequest.URL, State: "OPEN"})
+
+	convergence := fixture.converge(t)
+	if len(convergence.Publications) != 1 {
+		t.Fatalf("publications = %#v, want the dropped merge's request swept", convergence.Publications)
+	}
+	swept := convergence.Publications[0]
+	if swept.RunID != dropped.RunID || !swept.Closed || swept.Failure != "" {
+		t.Fatalf("sweep = %#v, want run %s's request closed", swept, dropped.RunID)
+	}
+	if swept.SupersededBy.RunID != landing.RunID || swept.SupersededBy.Number != 1569 {
+		t.Errorf("superseded by = %#v, want pull request 1569 of run %s", swept.SupersededBy, landing.RunID)
+	}
+	if len(fixture.forge.ClosedRequests()) != 1 {
+		t.Fatalf("closed = %#v, want exactly one request closed", fixture.forge.ClosedRequests())
+	}
+	comment := fixture.forge.ClosedRequests()[0].Comment
+	for _, expected := range []string{landing.RunID, "1569", "dropped or withdrawn"} {
+		if !strings.Contains(comment, expected) {
+			t.Errorf("close comment does not say %q:\n%s", expected, comment)
+		}
+	}
+	retired, err := fixture.store.Load(dropped.RunID)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if !strings.Contains(retired.PullRequest.Superseded, landing.RunID) || retired.PullRequest.State != "CLOSED" {
+		t.Errorf("record = %#v, want the request recorded closed in the later landing's name", retired.PullRequest)
+	}
+	if repeated := fixture.converge(t); len(repeated.Publications) != 0 || len(fixture.forge.ClosedRequests()) != 1 {
+		t.Errorf("second convergence = %#v, want nothing closed twice", repeated.Publications)
+	}
+
+	// The other way round: a dropped merge through a pull request is not a
+	// landing, so it closes no other run's request.
+	orphan := runstate.State{
+		RunID: "run-orphan", WorkItemID: "yoyodyne-task", Status: runstate.StatusFailed,
+		StartedAt: settled.StartedAt.Add(-time.Hour), UpdatedAt: settled.StartedAt, CompletedAt: &settled.StartedAt,
+		PullRequest: &runstate.PullRequest{
+			Remote: "origin", Branch: "yoyodyne/yoyodyne-task/orphan", Number: 40,
+			HeadCommit: strings.Repeat("e", 40), State: "OPEN",
+		},
+	}
+	if superseded, _ := partitionPublications([]runstate.State{orphan, settled}); len(superseded) != 0 {
+		t.Errorf("superseded = %#v, want a dropped merge through a pull request to close nothing", superseded)
+	}
+}
+
 // An item worked, closed, reopened and worked again has two runs and only the
 // second one's open request is pending — the landing came first. Nothing about
 // the first run supersedes it, so the ordering is part of the evidence rather

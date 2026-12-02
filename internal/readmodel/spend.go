@@ -82,10 +82,10 @@ func (s SpendSources) now() time.Time {
 	return time.Now()
 }
 
-// SpendCalls is the spend ledger's lines. It is satisfied by
-// *runstate.SpendStore.
+// SpendCalls is the spend ledger's lines and the lines it could not read. It is
+// satisfied by *runstate.SpendStore.
 type SpendCalls interface {
-	List() ([]runstate.Spend, error)
+	Read() (runstate.SpendLog, error)
 }
 
 // SpendWindow is what one window cost, labeled with what it covers.
@@ -170,6 +170,10 @@ type Spend struct {
 	Problem string `json:"problem,omitempty"`
 	// CostKindsProblem is why the windows carry no cost by kind.
 	CostKindsProblem string `json:"cost_kinds_problem,omitempty"`
+	// CostKindsSkipped counts the lines of the spend ledger that could not be
+	// read and are in no window's cost by kind. Each window's CostKindsText says
+	// so too, since a skipped line has no moment to place it in one window.
+	CostKindsSkipped int `json:"cost_kinds_skipped,omitempty"`
 }
 
 // ReadSpend assembles the windows and the month from the recorded spend. One
@@ -245,17 +249,22 @@ func readCostKinds(reading *Spend, sources SpendSources) {
 		reading.CostKindsProblem = absent("the spend ledger", sources.CallsProblem)
 		return
 	}
-	lines, err := sources.Calls.List()
+	log, err := sources.Calls.Read()
 	if err != nil {
 		reading.CostKindsProblem = fmt.Sprintf("the spend ledger could not be read: %v", err)
 		return
 	}
+	reading.CostKindsSkipped = len(log.Unreadable)
+	skipped := log.SkippedText("the spend ledger")
 	for index := range reading.Windows {
 		window := &reading.Windows[index]
 		since := window.Since
-		kinds := runstate.KindsOf(lines, func(line runstate.Spend) bool { return !line.At.Before(since) })
+		kinds := runstate.KindsOf(log.Lines, func(line runstate.Spend) bool { return !line.At.Before(since) })
 		window.CostKinds = &kinds
 		window.CostKindsText = kinds.Text()
+		if skipped != "" {
+			window.CostKindsText += "; " + skipped
+		}
 	}
 }
 

@@ -51,9 +51,14 @@ func (f fakeDeliveryRuns) LoadEvents(runID string) ([]execution.Event, error) {
 	return f.events[runID], nil
 }
 
-type fakeDeliveryUsage struct{ rows []runstate.Spend }
+type fakeDeliveryUsage struct {
+	rows       []runstate.Spend
+	unreadable []runstate.UnreadableSpend
+}
 
-func (f fakeDeliveryUsage) List() ([]runstate.Spend, error) { return f.rows, nil }
+func (f fakeDeliveryUsage) Read() (runstate.SpendLog, error) {
+	return runstate.SpendLog{Lines: f.rows, Unreadable: f.unreadable}, nil
+}
 
 type fakeDeliveryHandSteps struct {
 	steps []intervention.Event
@@ -528,6 +533,35 @@ func TestDeliveryTokensPerMergedChangeByModel(t *testing.T) {
 	}
 	if sonnet.Model != "claude-sonnet-5-5" || sonnet.Changes != 1 || sonnet.PerChange.Output != 20 {
 		t.Fatalf("sonnet on the 19th: %+v", sonnet)
+	}
+}
+
+// A line of the usage that could not be read leaves every readable line's
+// tokens counted, and the tokens measure and the source both say how many were
+// left out.
+func TestDeliveryTokensSayHowManyUsageLinesWereSkipped(t *testing.T) {
+	t.Parallel()
+	sources := deliveryFixture()
+	usage := sources.Usage.(fakeDeliveryUsage)
+	usage.unreadable = []runstate.UnreadableSpend{{Line: 7, Problem: "unexpected end of JSON input"}}
+	sources.Usage = usage
+	reading := ReadDelivery(context.Background(), sources)
+	tokens := deliveryDay(t, reading, "2026-10-19").Tokens
+	if tokens.Recorded != 2 || len(tokens.ByModel) != 2 || tokens.ByModel[0].Tokens.InputTokens != 4000 {
+		t.Fatalf("tokens on the 19th: %+v, want every readable line still counted", tokens)
+	}
+	want := "1 line of the usage the provider reported could not be read and is not counted"
+	if len(tokens.NotRead) != 1 || tokens.NotRead[0] != want {
+		t.Fatalf("tokens not read = %v, want %q", tokens.NotRead, want)
+	}
+	found := false
+	for _, source := range reading.Sources {
+		if source.Name == sourceUsage {
+			found = source.Read && source.Problem == want
+		}
+	}
+	if !found {
+		t.Fatalf("sources = %+v, want the usage read with its skipped line said", reading.Sources)
 	}
 }
 

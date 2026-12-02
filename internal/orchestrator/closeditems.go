@@ -216,7 +216,7 @@ func recordedReplacement(state runstate.State, recorded []runstate.State) string
 	}
 	var latest runstate.State
 	for _, other := range recorded {
-		if other.RunID == state.RunID || other.WorkItemID != state.WorkItemID || other.Integration == nil || handedBack(other) || !landedAfter(other, state.StartedAt) {
+		if other.RunID == state.RunID || other.WorkItemID != state.WorkItemID || other.Integration == nil || handedBack(other) || droppedPullRequestMerge(other) || !landedAfter(other, state.StartedAt) {
 			continue
 		}
 		if latest.RunID == "" || laterLanding(other, latest) {
