@@ -150,16 +150,20 @@ func (s Supersession) Vehicle() string {
 //
 // Every clause is doing work. The run ended, so nothing is still going to
 // promote from it. It integrated nothing, so the request carries work no
-// promotion of its own ever took — a run that did integrate and whose merge the
-// forge then dropped is the opposite case and belongs to a person. The request
+// promotion of its own ever took; an integrated run whose request is still
+// queued, or waits for a person to merge it, is outstanding. The request
 // is not merged, so there is something still open. And nothing has retired it
 // already, which is what keeps a sweep from asking the forge about the same
 // request forever.
 //
-// The one integrated run that qualifies is one whose publication the
-// development manager handed back for a fresh run: nothing ever asked the forge
-// to merge it, the decision gave its change to the fresh run, and so its request
-// is as superseded as a dead run's once that fresh run lands.
+// Two integrated runs qualify. One is a run whose publication the development
+// manager handed back for a fresh run: nothing ever asked the forge to merge it,
+// the decision gave its change to the fresh run, and so its request is as
+// superseded as a dead run's once that fresh run lands. The other is a run whose
+// merge the forge dropped, or that waited past the limit and was withdrawn
+// (stuckmerge.go): its request stays open for the development manager to
+// decide, but once a later run of the same item lands there is nothing left to
+// decide, and partitionPublications closes it in that run's name.
 func retirablePublication(state runstate.State) bool {
 	if state.Retirement != nil {
 		return false
@@ -167,9 +171,26 @@ func retirablePublication(state runstate.State) bool {
 	published := state.PullRequest
 	return state.Status.Terminal() &&
 		published != nil &&
-		(state.Integration == nil || published.HandedBack != nil) &&
+		(state.Integration == nil || published.HandedBack != nil || mergeDropped(state)) &&
 		!published.Merged &&
 		strings.TrimSpace(published.Superseded) == ""
+}
+
+// mergeDropped reports a run that promoted its change and whose merge the forge
+// is no longer going to make: the drop is on the record, and the request is
+// neither merged nor queued again.
+func mergeDropped(state runstate.State) bool {
+	return state.Integration != nil && state.MergeDrop != nil &&
+		state.PullRequest != nil && !state.PullRequest.Merged && !state.PullRequest.MergeQueued
+}
+
+// droppedPullRequestMerge reports a dropped merge of a promotion that could only
+// land by the forge merging its pull request. Its change never reached the
+// target, so it is not a landing of its item and supersedes nothing. A dropped
+// merge of a local promotion is different: the promotion already moved the
+// target, which is a landing whatever became of the request.
+func droppedPullRequestMerge(state runstate.State) bool {
+	return mergeDropped(state) && state.Integration.ThroughPullRequest
 }
 
 // handedBack reports a run whose publication was handed back for a fresh run.
@@ -254,8 +275,9 @@ type OpenPublication struct {
 // anything about.
 //
 // The evidence for a supersession is the harness's own and it is two facts
-// rather than one. The superseded run ended and integrated nothing, so its pull
-// request carries work no promotion ever took. Another run of the same item did
+// rather than one. The superseded run ended and integrated nothing, or its
+// merge was dropped (retirablePublication), so its pull request carries work no
+// promotion ever took. Another run of the same item did
 // integrate, which is a promotion this harness made and recorded — so the work
 // that request was opened for is on the target branch by that other vehicle.
 //
@@ -273,7 +295,7 @@ type OpenPublication struct {
 func partitionPublications(recorded []runstate.State) ([]supersededPublication, []OpenPublication) {
 	landed := make(map[string]runstate.State, len(recorded))
 	for _, state := range recorded {
-		if state.Integration == nil || handedBack(state) {
+		if state.Integration == nil || handedBack(state) || droppedPullRequestMerge(state) {
 			continue
 		}
 		if known, seen := landed[state.WorkItemID]; seen && !laterLanding(state, known) {
@@ -295,6 +317,9 @@ func partitionPublications(recorded []runstate.State) ([]supersededPublication, 
 			// Closed at the forge already, by a person or by something else. There
 			// is nothing open to decide about, and nothing recorded to retire it in
 			// the name of.
+		case mergeDropped(state):
+			// A dropped merge no later landing supersedes is on the development
+			// manager's docket of stopped runs, which already says what it needs.
 		case state.Status == runstate.StatusSucceeded:
 			// A run that succeeded without integrating is one whose integration a
 			// person approves: its open request is the deliverable, waiting on that
@@ -401,8 +426,11 @@ func renderSupersededComment(superseded runstate.State, by Supersession) string 
 		lines = append(lines, "- Superseding pull request: "+by.URL)
 	}
 	account := "Nothing on that branch was promoted — run `" + superseded.RunID + "` ended without integrating anything — and the item's work reached the target branch by the vehicle above."
-	if handedBack(superseded) {
+	switch {
+	case handedBack(superseded):
 		account = "Nothing ever asked the forge to merge this request, and its change was handed back for a fresh run — run `" + by.RunID + "` — whose landing is the vehicle above."
+	case mergeDropped(superseded):
+		account = "The merge of this request was dropped or withdrawn without landing, and a later run of the same item — run `" + by.RunID + "` — landed the work by the vehicle above."
 	}
 	return strings.Join(append(lines, "",
 		"The branch this request carries is being deleted with it. "+account,
