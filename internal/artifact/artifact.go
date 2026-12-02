@@ -164,6 +164,9 @@ const (
 	MaxReasonBytes   = 1 << 10
 	MaxSupportsCount = 20
 	MaxCoversCount   = 50
+	// MaxCoverPathBytes bounds one covered path, so every string the header
+	// carries is bounded and a run record holding it stays a known size.
+	MaxCoverPathBytes = 512
 )
 
 // Revision is one recorded change to an artifact: what happened, which role's
@@ -342,6 +345,8 @@ func (a Artifact) coversProblems() []error {
 		switch {
 		case trimmed == "":
 			problems = append(problems, fmt.Errorf("covers[%d] is empty", index))
+		case len(trimmed) > MaxCoverPathBytes:
+			problems = append(problems, fmt.Errorf("covers[%d] is %d bytes, limit is %d", index, len(trimmed), MaxCoverPathBytes))
 		case strings.HasPrefix(trimmed, "/"), clean == ".", clean == "..", strings.HasPrefix(clean, "../"):
 			problems = append(problems, fmt.Errorf("covers[%d] %q must be a path inside the repository, written relative to its root", index, entry))
 		case clean != trimmed:

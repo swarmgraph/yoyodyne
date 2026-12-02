@@ -81,6 +81,7 @@ func TestAMalformedCoversHeaderIsRefused(t *testing.T) {
 		{name: "absolute", kind: "design", covers: []string{"/etc/passwd"}, checkedAt: checkedCommit, reason: "must be a path inside the repository"},
 		{name: "climbing", kind: "design", covers: []string{"../elsewhere"}, checkedAt: checkedCommit, reason: "must be a path inside the repository"},
 		{name: "unclean", kind: "design", covers: []string{"internal/publish/"}, checkedAt: checkedCommit, reason: `must be written as "internal/publish"`},
+		{name: "too long", kind: "design", covers: []string{strings.Repeat("a", MaxCoverPathBytes+1)}, checkedAt: checkedCommit, reason: "limit is 512"},
 		{name: "no commit", kind: "design", covers: []string{"internal/publish"}, reason: "checked_at is required beside covers"},
 		{name: "commit without covers", kind: "design", checkedAt: checkedCommit, reason: "checked_at is recorded only beside covers"},
 		{name: "short commit", kind: "design", covers: []string{"internal/publish"}, checkedAt: "0123456", reason: "must be a full commit id"},
