@@ -455,6 +455,26 @@ revisions of one document from an older build, the next message keeps every
 revision whose run has started and the latest of the rest, gives the others'
 places back, and tells the owning role which was kept.
 
+While epic mode is on, every document a role writes has to be inside an open
+epic: it names the open epic, or an open member of one, in `"answers"`, or
+lists in `"covers"` code such a member changes — the paths its text and the
+documents answering it name, and the paths its runs changed. A write that does
+neither is refused when the block arrives, before anything is recorded or
+checked, and the refusal lists the open epics and up to twenty of their open
+members, those waiting on the writing role first, so the role writes it again
+in the same reply naming one. A write inside only through the code it covers is
+not made that member's design or ruling: the role is told which member its code
+matched, and that member is kept with the document so its run may start. Every
+turn of a role that writes documents opens with one line naming the open epics
+and how many open members each has. A document confirmed before epic mode began
+and kept waiting since, because it named nothing inside, is tied to what it
+serves with `"tie":[{"write":"document-12.1","answers":["item-id"],"reason":"why"}]`:
+each item named must be an open epic or an open member of one, or nothing in
+that entry is done; the items are added to what the document answers and its
+notes are written on them, and its run then starts with the text as it was
+confirmed — no new revision, no new confirmation and no second check of its
+words. A person's own command or edit by hand is never refused for the epics.
+
 A policy that is not automatic retains operator confirmation. A document of
 the product's intent — anything governed by `approvals.brief` or
 `approvals.goals`, which takes in the non-goals, the operating rules, and every

@@ -495,20 +495,28 @@ func writtenWhen(at time.Time, turn int) string {
 	return fmt.Sprintf("written at turn %d, %s", turn, at.Local().Format("Jan 2 15:04 MST"))
 }
 
-// answerDocumentRequests carries out the block's withdrawals and its request
-// for a list, through the same audit and grant as the role's document writes:
-// a role that may not write a document is refused both, and the refusal is
-// handed back to it rather than ending the turn.
-func (s *Session) answerDocumentRequests(parsed parsedReply) (string, error) {
-	count := len(parsed.Withdraw)
+// answerDocumentRequests carries out the block's withdrawals, its ties and its
+// request for a list, through the same audit and grant as the role's document
+// writes: a role that may not write a document is refused them all, and the
+// refusal is handed back to it rather than ending the turn. A document tied to
+// what it serves has its publishing run started in this message.
+func (s *Session) answerDocumentRequests(ctx context.Context, parsed parsedReply) (string, error) {
+	count := len(parsed.Withdraw) + len(parsed.Tie)
 	if parsed.ListDocuments {
 		count++
 	}
 	if count == 0 {
 		return "", nil
 	}
-	answer, err := auditTool(context.Background(), s, s.writeTool(), map[string]any{"withdraw": len(parsed.Withdraw), "list": parsed.ListDocuments}, count, func() (string, error) {
+	tied := false
+	answer, err := auditTool(context.Background(), s, s.writeTool(), map[string]any{"withdraw": len(parsed.Withdraw), "tie": len(parsed.Tie), "list": parsed.ListDocuments}, count, func() (string, error) {
 		answer, err := s.withdrawWrites(parsed.Withdraw)
+		if err != nil {
+			return answer, err
+		}
+		tiedAnswer, any, err := s.tieWrites(ctx, parsed.Tie)
+		answer += tiedAnswer
+		tied = any
 		if err != nil {
 			return answer, err
 		}
@@ -521,7 +529,12 @@ func (s *Session) answerDocumentRequests(parsed parsedReply) (string, error) {
 		return "", err
 	}
 	if err != nil {
-		return fmt.Sprintf("# Document requests refused\n\nNothing was withdrawn or listed: %v.\n\n", err), nil
+		return fmt.Sprintf("# Document requests refused\n\nNothing was withdrawn, tied or listed: %v.\n\n", err), nil
+	}
+	if tied {
+		if err := s.PublishDocuments(ctx); err != nil {
+			return answer, err
+		}
 	}
 	return answer, nil
 }

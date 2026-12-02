@@ -342,6 +342,10 @@ type Options struct {
 	// the role that handles the reports. It is optional, and a conversation without
 	// one shows none.
 	EpicFeedback EpicFeedback
+	// EpicDocuments is the open epics and their open members a document is judged
+	// against while epic mode is on (epicdocuments.go). It is optional, and a
+	// conversation without one refuses no document for the epics and ties none.
+	EpicDocuments EpicDocuments
 	// EpicLinks says which open epic an item is in, so that a link leaving work in
 	// a named epic waiting on open work outside it is refused when written. It is
 	// optional, and a conversation without one checks no link.
@@ -903,6 +907,10 @@ type Session struct {
 	// no earlier picture for those changes to apply to, so the rebuild carries the
 	// whole picture in front of them.
 	carriedChanges bool
+	// epicCovering is, for the block being recorded, the members of an open epic
+	// whose code each document covers, by document identifier; see
+	// refuseOutsideEpics.
+	epicCovering map[string][]string
 	// activity is what the operator is shown while a turn is being answered. It
 	// is nil outside an interactive conversation: a one-shot message has nobody
 	// watching, and its events are recorded exactly as they always were.
@@ -1922,7 +1930,7 @@ func (s *Session) Send(ctx context.Context, message string) (Reply, error) {
 				return reply, auditErr
 			}
 			documentResult = s.renderDocumentRefusal(err)
-			parsed.Writes, parsed.Withdraw = nil, nil
+			parsed.Writes, parsed.Withdraw, parsed.Tie = nil, nil, nil
 			reply.DocumentRefusals = append(reply.DocumentRefusals, documentResult)
 			if documentHandedBack {
 				if err := s.carryResults(documentResult); err != nil {
@@ -2032,7 +2040,7 @@ func (s *Session) Send(ctx context.Context, message string) (Reply, error) {
 		// A withdrawal and a listing are answered in this message, after the
 		// block's documents are recorded, so the list shows what was just
 		// written and a withdrawal can name any document already waiting.
-		documentAnswer, err := s.answerDocumentRequests(parsed)
+		documentAnswer, err := s.answerDocumentRequests(ctx, parsed)
 		if err != nil {
 			return reply, err
 		}
@@ -3413,6 +3421,9 @@ type parsedReply struct {
 	// (waitingdocuments.go). Both travel in the same block as Writes.
 	Withdraw      []artifact.Withdrawal
 	ListDocuments bool
+	// Tie names what this role's own confirmed documents, kept waiting for the
+	// epics, serve (epicdocuments.go). It travels in the same block as Writes.
+	Tie []artifact.Tie
 	// ReadModel is the one read-model query this reply asked for, or why the
 	// block it carried named none the harness can answer.
 	ReadModel     *ReadModelAsk
@@ -3580,7 +3591,7 @@ func splitReply(role domain.AgentRole, answer string) (parsedReply, error) {
 		prose = next
 	}
 	writes := documents.Writes
-	parsed.Withdraw, parsed.ListDocuments = documents.Withdraw, documents.List
+	parsed.Withdraw, parsed.ListDocuments, parsed.Tie = documents.Withdraw, documents.List, documents.Tie
 	prose, readModelAsk, err := extractReadModelAsk(prose)
 	if err != nil {
 		parsed.Prose = rest
@@ -5583,6 +5594,9 @@ func (s *Session) turnPrompt(message string, picture *PictureAge) string {
 		prompt.WriteString(s.renderPassAccountForOperator())
 	}
 	prompt.WriteString(s.renderNotices())
+	// While epic mode is on, a role that writes documents is told which epics are
+	// open before it drafts one it could not land.
+	prompt.WriteString(s.renderEpicModeLine())
 	// A pass an event of a named epic started is given the reports that are its
 	// event in its message, and none of the rest; see passcontext.go.
 	narrow := s.eventPass && s.pass != ""
