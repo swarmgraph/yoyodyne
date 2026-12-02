@@ -726,6 +726,11 @@ func (r *resolution) apply(applied layer) error {
 		r.config.Intake = resolveIntake(*document.Intake)
 		r.origins["intake"] = applied.origin
 	}
+	if documents := document.Documents; documents != nil && documents.UpkeepWeeklyBudget != nil {
+		budget := *documents.UpkeepWeeklyBudget
+		r.config.Documents.UpkeepWeeklyBudget = &budget
+		r.origins["documents.upkeep_weekly_budget"] = applied.origin
+	}
 	if document.ReviewThreads != nil {
 		r.config.ReviewThreads = copyReviewThreads(*document.ReviewThreads)
 		r.origins["review_threads"] = applied.origin

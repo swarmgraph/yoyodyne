@@ -44,6 +44,8 @@ type configDocument struct {
 	MCP *MCP `yaml:"mcp"`
 	// Intake replaces an inherited section entirely, for the reason mcp does.
 	Intake *intakeDocument `yaml:"intake"`
+	// Documents is merged key by key, as product is.
+	Documents *documentsDocument `yaml:"documents"`
 	// ReviewThreads replaces an inherited section entirely, for the same reason:
 	// a thread assembled half from one layer and half from another is one nobody
 	// declared.

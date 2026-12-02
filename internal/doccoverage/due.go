@@ -108,10 +108,10 @@ func Stand(ctx context.Context, git Git, documents []Document, head string, chec
 		switch {
 		case checked && check.Answer == AnswerUntrue:
 			standing.State, standing.CheckedAt, standing.DueSince = StateNeedsUpdate, check.Commit, check.At
-			standing.Finding = fmt.Sprintf("the check after the landing of %s found it untrue: %s", short(check.Commit), check.Reason)
+			standing.Finding = fmt.Sprintf("%s found it untrue: %s", check.by(), check.Reason)
 		case checked && check.Answer == AnswerCannotTell:
 			standing.State, standing.CheckedAt, standing.DueSince = StateNeedsReview, check.Commit, check.At
-			standing.Finding = fmt.Sprintf("the check after the landing of %s could not tell: %s", short(check.Commit), check.Reason)
+			standing.Finding = fmt.Sprintf("%s could not tell: %s", check.by(), check.Reason)
 		case checked:
 			standing.CheckedAt = check.Commit
 		case document.CheckedAt == "":
