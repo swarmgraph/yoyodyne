@@ -26,6 +26,10 @@ revisions:
       by: architect
       at: 2026-11-22T22:06:37.945387Z
       reason: 'Marks the display half of build 5 built, from a read of the read model at main f50f9e66: the factory problems section lists each item waiting on design as the architect''s, with the time first seen in local time and its age, or says no time is recorded, P0 items first then the longest waiting. The daily digest and build 2 stay unchecked. Every other build is unchanged. Part of the design review against the code.'
+    - action: amended
+      by: architect
+      at: 2026-12-02T19:33:36.527553Z
+      reason: 'Reviewer''s note on designs before a developer starts (yoyodyne-ihd7.6): the wake section described only the wake on setting the label and the daily pass. It now points to section 6 of the design document upkeep design for the backlog order listing and the repeat wake near the head of the backlog, and says that piece has not landed yet, so build 4 still describes what is on main.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -52,6 +56,11 @@ approvals:
       by: harness
       at: 2026-11-22T22:06:37.945387Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3590, for document-3590.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 5
+      by: harness
+      at: 2026-12-02T19:33:36.527553Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4454, for document-4454.1 under the automatic approval policy
 ---
 # Holding an item until its design is readable
 
@@ -90,6 +99,14 @@ The revision of October 12 gave the architect two actions on items the architect
 ## Waking the architect
 
 Setting the label wakes the architect's conversation, as admissions and stoppages wake a program manager. The wake travels the background path: when the conversation is busy with another turn, the wake is queued and delivered at the next turn, never refused. The architect's scheduled pass is the backstop for a wake that was lost, not the main route.
+
+Piece 5 of [design document upkeep](design-document-upkeep.md), designs before a developer starts (yoyodyne-ihd7.6), changes what the wake says and when it repeats. Section 6 of that design is where that behaviour is specified, and this section does not restate it. In outline:
+
+- The wake names every held item in backlog order, with how many ready items stand ahead of it.
+- An item held for a design that comes within twice the number of developer seats of the head of the backlog is put to the architect again at once, marked as next to be picked, even if it was put to the architect before.
+- The architect's pass takes held items nearest the head of the backlog first.
+
+That piece adds no hold of its own and delays no item that has none. Its change has passed review and waits in the merge queue; until it lands on the target branch, the wake behaves as the first paragraph says, and build 4 below describes what is built.
 
 ## Showing the wait
 
