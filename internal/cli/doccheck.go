@@ -1,0 +1,178 @@
+package cli
+
+// The quick check after each landing (internal/doccheck), as the supervisor
+// hosts it: a resident that watches the primary checkout's branch, and the
+// one provider call each check makes, on the lightest model of the
+// architect's provider, metered into the cost log under document upkeep.
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/mason-bryant/yoyodyne/internal/backend"
+	"github.com/mason-bryant/yoyodyne/internal/budget"
+	"github.com/mason-bryant/yoyodyne/internal/config"
+	"github.com/mason-bryant/yoyodyne/internal/doccheck"
+	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
+	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/maystart"
+	"github.com/mason-bryant/yoyodyne/internal/oneline"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/spend"
+)
+
+// documentCheckLimit bounds one quick check's session. It answers one
+// three-way question about one document, so anything slower is stuck.
+const documentCheckLimit = 5 * time.Minute
+
+// documentCheck is the resident that checks documents after each landing, or
+// false for a supervisor with no process runner.
+func (p *product) documentCheck(repository string, log func(format string, args ...any)) (*doccheck.Watch, bool) {
+	if p.runner == nil {
+		return nil, false
+	}
+	configPath := p.resolved.Path
+	return &doccheck.Watch{
+		Git:     doccoverage.Git{Process: p.runner, Directory: repository},
+		Checker: func() (doccheck.Checker, error) { return documentChecker(configPath) },
+		Log:     log,
+	}, true
+}
+
+// documentChecker builds the checker from the configuration and documents as
+// they are now. A provider that names no lightest model makes no check: the
+// design keeps the quick check off the dearer models, and the documents the
+// landing touched are left behind the code.
+func documentChecker(configPath string) (doccheck.Checker, error) {
+	parts, err := buildComponents(configPath)
+	if err != nil {
+		return doccheck.Checker{}, err
+	}
+	cfg := parts.config
+	name := agentNameForRole(cfg, domain.RoleArchitect)
+	architect, ok := cfg.Agents[name]
+	if !ok {
+		return doccheck.Checker{}, errors.New("no agent is configured for the architect, whose provider the quick check runs on")
+	}
+	model, named := cfg.Execution.ModelOfKind(architect.Backend, config.ModelKindLightest)
+	if !named {
+		return doccheck.Checker{}, fmt.Errorf("the architect's provider %s names no lightest model in execution.model_kinds, so no quick check is made", architect.Backend)
+	}
+	account, err := cfg.AgentAccountEndpoint(parts.stateRoot, name)
+	if err != nil {
+		return doccheck.Checker{}, err
+	}
+	record, err := doccheck.NewRecord(parts.stateRoot, cfg.Product.ID)
+	if err != nil {
+		return doccheck.Checker{}, err
+	}
+	loaded, err := loadDocumentMap(configPath)
+	if err != nil {
+		return doccheck.Checker{}, err
+	}
+	return doccheck.Checker{
+		Git:       loaded.git,
+		Documents: func() ([]doccoverage.Document, []string, error) { return loaded.documents, loaded.homes, nil },
+		Asker:     documentAsker{parts: parts, agent: name, model: model, account: account, backend: architect.Backend},
+		Record:    record,
+		MayStart:  documentCheckMayStart(parts),
+	}, nil
+}
+
+// documentCheckMayStart is the decision every quick check after a landing asks
+// first: whether work may start this way for this product, read from the
+// record of the epics the operator named (internal/maystart).
+func documentCheckMayStart(parts components) func(maystart.Start) maystart.Decision {
+	return func(start maystart.Start) maystart.Decision {
+		return maystart.Decide(parts.stateRoot, parts.config.Product.ID, start)
+	}
+}
+
+// documentAsker makes one quick check's call.
+type documentAsker struct {
+	parts   components
+	agent   string
+	model   string
+	account config.AccountEndpoint
+	backend domain.Backend
+}
+
+func (a documentAsker) Ask(ctx context.Context, permit budget.Permission, request doccheck.Request) (doccheck.Reply, error) {
+	if !permit.Granted() {
+		return doccheck.Reply{}, errors.New("nothing permitted this call")
+	}
+	parts, cfg := a.parts, a.parts.config
+	var line *runstate.Spend
+	provider := spend.Metered{
+		Provider: providerBackendIn(cfg, parts.stateRoot, a.backend, parts.runner, a.account.Directory),
+		Log:      parts.spend,
+		ToolUse:  parts.toolUse(),
+		Recorded: func(recorded runstate.Spend) { line = &recorded },
+		Attribution: spend.Attribution{
+			ProductID:       cfg.Product.ID,
+			Agent:           a.agent,
+			Phase:           runstate.SpendPhaseDocumentUpkeep,
+			AccountAlias:    a.account.Alias,
+			ConfigRevision:  cfg.Revision(),
+			Backend:         a.backend,
+			DocumentCheckID: request.ID,
+			Billing:         cfg.AccountBilling(a.account.Alias),
+		},
+	}
+	redactor := execution.NewRedactor(parts.redactValues...)
+	result, err := provider.Run(ctx, backend.RunRequest{
+		RunID:            request.ID,
+		Role:             domain.RoleArchitect,
+		WorkingDirectory: parts.repository,
+		RepositoryRoot:   parts.repository,
+		Prompt:           redactor.Redact(request.Prompt),
+		SystemPrompt:     request.System,
+		Model:            a.model,
+		// No tools: the check reads what it is handed and nothing else.
+		AllowedTools:     []string{},
+		Timeout:          documentCheckLimit,
+		IdleTimeout:      documentCheckLimit,
+		RedactValues:     parts.redactValues,
+		AccountAlias:     a.account.Alias,
+		AccountConfigDir: a.account.Directory,
+		// What the check found is kept in the record of document checks, and
+		// what it cost in the cost log; its events are nobody's log.
+		EventSink: func(execution.Event) error { return nil },
+	})
+	// An exhausted usage limit is recorded where every process outside a run
+	// records one; the check itself is kept as could not tell, and the
+	// document stays behind the code until a later landing is checked.
+	if limit := result.UsageLimit; limit != nil && (err != nil || result.IsError) && parts.usageLimits != nil {
+		refusal := runstate.UsageLimitExhaustion{
+			SchemaVersion: runstate.UsageLimitSchemaVersion,
+			ProductID:     cfg.Product.ID,
+			At:            time.Now().UTC(),
+			Waiting:       "the quick check of a document after a landing, " + request.ID,
+			Kind:          limit.Kind,
+			AccountAlias:  a.account.Alias,
+			Model:         strings.TrimSpace(a.model),
+		}
+		if !limit.ResetsAt.IsZero() {
+			resets := limit.ResetsAt.UTC()
+			refusal.ResetsAt = &resets
+		}
+		if recordErr := parts.usageLimits.Record(refusal); recordErr != nil {
+			err = errors.Join(err, fmt.Errorf("record the provider's refusal: %w", recordErr))
+		}
+	}
+	reply := doccheck.Reply{Text: redactor.Redact(result.FinalText), Model: a.model}
+	if line != nil {
+		reply.CostUSD, reply.CostKnown = line.AmountUSD, line.Known()
+	}
+	if err != nil {
+		return reply, err
+	}
+	if result.IsError {
+		return reply, errors.New("the session ended in an error: " + oneline.Fold(reply.Text, 512))
+	}
+	return reply, nil
+}

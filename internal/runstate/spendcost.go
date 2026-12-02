@@ -420,21 +420,26 @@ func (s Spend) StreamKind() StreamKind {
 		return StreamSide
 	case s.ExchangeID != "":
 		return StreamExchange
+	case s.DocumentCheckID != "":
+		return StreamDocumentCheck
 	}
 	return StreamConversation
 }
 
 // Covers reports a recorded call the query selects: by kind, by the one thing
 // it names -- the run, the work item, the conversation, the side thread, the
-// exchange, or the branch review, or a run or work item one of its shares
-// names -- and by the local days it covers.
+// exchange, the branch review, or the document check, or a run or work item
+// one of its shares names -- and by the local days it covers. A document
+// check is covered by every query that names no kind, so a total of the log
+// counts it.
 func (q SpendQuery) Covers(line Spend) bool {
-	if !q.covers(line.StreamKind()) {
+	kind := line.StreamKind()
+	if !q.covers(kind) && (kind != StreamDocumentCheck || len(q.Kinds) > 0) {
 		return false
 	}
 	if match := strings.TrimSpace(q.Match); match != "" {
 		named := false
-		for _, id := range []string{line.RunID, line.WorkItemID, line.ConversationID, line.SideStreamID, line.ExchangeID, line.BranchReviewID} {
+		for _, id := range []string{line.RunID, line.WorkItemID, line.ConversationID, line.SideStreamID, line.ExchangeID, line.BranchReviewID, line.DocumentCheckID} {
 			if id == match {
 				named = true
 				break

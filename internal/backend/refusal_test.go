@@ -65,6 +65,9 @@ var providerInvocations = map[string]string{
 		"conversation hands it a provider wrapped by chat's usageLimitNoting, which records the refusal " +
 		"against the asking conversation through Session.noteUsageLimit, and the ask ends with the refusal " +
 		"on its answer for the role to be told rather than waiting it out",
+	"internal/cli/doccheck.go": "the quick check of a document after a landing: documentAsker.Ask records the " +
+		"refusal naming the check, which has neither a run to park nor a conversation, and the check is kept as " +
+		"could not tell, leaving the document behind the code until a later landing is checked",
 	"internal/cli/sidestream.go": "a side conversation taking a turn: sideVoice.noteSideUsageLimit records the " +
 		"refusal naming the side thread it stopped and the main conversation that thread is held beside, " +
 		"because a side turn has no run to park and the conversation it is beside is not its own to fail — " +

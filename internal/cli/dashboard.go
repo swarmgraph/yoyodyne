@@ -542,6 +542,7 @@ func (r dashboardReader) DesignDocuments(ctx context.Context) (readmodel.DesignD
 	}
 	sources := readmodel.DesignDocumentSources{
 		Documents: func() ([]doccoverage.Document, error) { return loaded.documents, nil },
+		Checks:    func() (map[string]doccoverage.CheckResult, error) { return loaded.checks, nil },
 		Git:       loaded.git,
 		Editor:    resolved.Config.Services.Dashboard.Editor,
 		Remote:    resolved.Config.Execution.Remote,

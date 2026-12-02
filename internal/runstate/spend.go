@@ -76,6 +76,10 @@ const (
 	// SpendPhaseExchange is one round of an inter-role ask, which is an
 	// invocation with neither a run nor a conversation behind it.
 	SpendPhaseExchange SpendPhase = "exchange"
+	// SpendPhaseDocumentUpkeep is keeping a document true of the code it
+	// covers: the quick check after a landing (internal/doccheck), which
+	// belongs to no run, conversation, or exchange either.
+	SpendPhaseDocumentUpkeep SpendPhase = "document-upkeep"
 )
 
 // SpendPhases lists every phase there is, in the order a refusal names them.
@@ -86,6 +90,7 @@ func SpendPhases() []SpendPhase {
 		SpendPhaseRepair,
 		SpendPhaseConversation,
 		SpendPhaseExchange,
+		SpendPhaseDocumentUpkeep,
 	}
 }
 
@@ -206,6 +211,9 @@ type Spend struct {
 	SideStreamID   string `json:"side_stream_id,omitempty"`
 	ExchangeID     string `json:"exchange_id,omitempty"`
 	BranchReviewID string `json:"branch_review_id,omitempty"`
+	// DocumentCheckID names one quick check of a document after a landing,
+	// which the record of document checks names too (internal/doccheck).
+	DocumentCheckID string `json:"document_check_id,omitempty"`
 	// Conflict says whether a run's invocation was made for a hand-back of its
 	// change because it no longer merged, and ConflictHandback names the one it
 	// was (conflicthandback.go). Conflict is empty on a line written before this
@@ -436,13 +444,13 @@ func (s Spend) Validate() error {
 // two is a spend that would be counted twice by whoever reads it by either.
 func (s Spend) subjectProblem() error {
 	named := 0
-	for _, id := range []string{s.RunID, s.ConversationID, s.SideStreamID, s.ExchangeID, s.BranchReviewID} {
+	for _, id := range []string{s.RunID, s.ConversationID, s.SideStreamID, s.ExchangeID, s.BranchReviewID, s.DocumentCheckID} {
 		if strings.TrimSpace(id) != "" {
 			named++
 		}
 	}
 	if named != 1 {
-		return errors.New("a spend names exactly one of run_id, conversation_id, side_stream_id, exchange_id, and branch_review_id")
+		return errors.New("a spend names exactly one of run_id, conversation_id, side_stream_id, exchange_id, branch_review_id, and document_check_id")
 	}
 	// A work item belongs to a run and to nothing else: an invocation with no run
 	// behind it served no assigned work, and saying it did would put money on an

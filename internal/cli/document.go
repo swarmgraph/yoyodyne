@@ -15,6 +15,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/config"
+	"github.com/mason-bryant/yoyodyne/internal/doccheck"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/governeddoc"
@@ -63,6 +64,9 @@ type documentMap struct {
 	// tracked file outside the document homes.
 	codeFolders []string
 	git         doccoverage.Git
+	// checks is the latest quick check of each document, empty where the
+	// record of document checks is not there to read.
+	checks map[string]doccoverage.CheckResult
 }
 
 func documentCommand(ctx context.Context, name string, args []string, positional int, stdout, stderr io.Writer,
@@ -109,12 +113,32 @@ func loadDocumentMap(configPath string) (documentMap, error) {
 			return documentMap{}, fmt.Errorf("read the invariants in %s: %w", product.Invariants, err)
 		}
 	}
+	checks, err := latestDocumentChecks(resolved)
+	if err != nil {
+		return documentMap{}, err
+	}
 	return documentMap{
 		documents:   doccoverage.Documents(artifacts, invariants),
 		homes:       readHomes(artifacts.Homes, product),
 		codeFolders: product.CodeFolders,
 		git:         doccoverage.Git{Process: execution.OSProcessRunner{}, Directory: repository},
+		checks:      checks,
 	}, nil
+}
+
+// latestDocumentChecks reads the record of document checks in the product's
+// state folder. A state folder that cannot be named has no record to read,
+// which leaves every document where its header puts it.
+func latestDocumentChecks(resolved config.Resolved) (map[string]doccoverage.CheckResult, error) {
+	stateRoot, err := productStateRoot(resolved)
+	if err != nil {
+		return nil, nil
+	}
+	record, err := doccheck.NewRecord(stateRoot, resolved.Config.Product.ID)
+	if err != nil {
+		return nil, err
+	}
+	return record.Latest()
 }
 
 func documentCovers(_ context.Context, loaded documentMap, args []string, jsonOutput bool, stdout, stderr io.Writer) int {
@@ -171,7 +195,7 @@ func documentBehind(ctx context.Context, loaded documentMap, _ []string, jsonOut
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
-	standings, err := doccoverage.Stand(ctx, loaded.git, loaded.documents, head)
+	standings, err := doccoverage.Stand(ctx, loaded.git, loaded.documents, head, loaded.checks)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1

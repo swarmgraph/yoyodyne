@@ -10,6 +10,7 @@ package readmodel
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"sort"
 	"time"
@@ -21,6 +22,9 @@ import (
 type DesignDocumentSources struct {
 	// Documents lists the documents in force with their headers.
 	Documents func() ([]doccoverage.Document, error)
+	// Checks is the latest quick check of each document after a landing, from
+	// the record of document checks (internal/doccheck). Nil reads none.
+	Checks func() (map[string]doccoverage.CheckResult, error)
 	// Git reads the target branch: the primary checkout, whose HEAD is it.
 	Git doccoverage.Git
 	// StateRoot is the harness's state folder, where the reading copy of the
@@ -44,9 +48,12 @@ type DesignDocuments struct {
 	NeedsUpdate int `json:"needs_update"`
 	NeedsReview int `json:"needs_review"`
 	Current     int `json:"current"`
-	// Documents is every document that covers code: needs update first, then
-	// needs review, then current, the latest first within each.
+	// Documents is every document that covers code, or that a check or the
+	// review of every design put on the list: needs update first, then needs
+	// review, then current, the latest first within each.
 	Documents []DesignDocument `json:"documents"`
+	// Oldest is the document due that has waited longest, nil where none is.
+	Oldest *DesignDocument `json:"oldest,omitempty"`
 	// Editor is the editor kind the Open links are made for.
 	Editor string `json:"editor"`
 	// LinkProblem says why the Open links are missing, empty where they are
@@ -63,6 +70,9 @@ type DesignDocument struct {
 	State doccoverage.State `json:"state"`
 	// LateDays is how many whole days it has been behind the code.
 	LateDays int `json:"late_days"`
+	// DueSince is when it came to need an update or a review, the zero time
+	// for a current document and for one never checked.
+	DueSince time.Time `json:"due_since,omitzero"`
 	// Finding is what the last check found.
 	Finding string `json:"finding"`
 	// Changes is how many commits to the code it covers have landed since it
@@ -91,7 +101,13 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 	if err != nil {
 		return DesignDocuments{}, err
 	}
-	standings, err := doccoverage.Stand(ctx, sources.Git, documents, head)
+	var checks map[string]doccoverage.CheckResult
+	if sources.Checks != nil {
+		if checks, err = sources.Checks(); err != nil {
+			return DesignDocuments{}, err
+		}
+	}
+	standings, err := doccoverage.Stand(ctx, sources.Git, documents, head, checks)
 	if err != nil {
 		return DesignDocuments{}, err
 	}
@@ -125,11 +141,12 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 			Path:     standing.Document.Path,
 			State:    standing.State,
 			LateDays: standing.LateDays(reading.ObservedAt),
+			DueSince: standing.DueSince,
 			Finding:  standing.Finding,
 			Changes:  len(standing.Changes),
 		}
 		if standing.Behind() {
-			document.CompareURL = doccoverage.CompareURL(web, standing.Document.CheckedAt, head)
+			document.CompareURL = doccoverage.CompareURL(web, standing.CheckedAt, head)
 		}
 		if copyFolder != "" && reading.LinkProblem == "" {
 			document.OpenURL = doccoverage.OpenURL(editor, filepath.Join(copyFolder, filepath.FromSlash(standing.Document.Path)))
@@ -145,6 +162,14 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 		reading.Documents = append(reading.Documents, document)
 	}
 	reading.Due = reading.NeedsUpdate + reading.NeedsReview
+	if oldest, found := doccoverage.Oldest(standings); found {
+		for _, document := range reading.Documents {
+			if document.ID == oldest.Document.ID {
+				reading.Oldest = &document
+				break
+			}
+		}
+	}
 	order := map[doccoverage.State]int{}
 	for index, state := range doccoverage.States() {
 		order[state] = index
@@ -160,4 +185,24 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 		return first.ID < second.ID
 	})
 	return reading, nil
+}
+
+// Line is the reading in one line for `yoyo status`: how many documents need
+// an update and how many a review, and the one that has waited longest.
+func (d DesignDocuments) Line() string {
+	if d.Due == 0 {
+		if d.Current == 0 {
+			return "documents due: none; no document records the code it covers yet"
+		}
+		return fmt.Sprintf("documents due: none; all %d that cover code are current", d.Current)
+	}
+	said := fmt.Sprintf("documents due: %d need an update, %d need a review", d.NeedsUpdate, d.NeedsReview)
+	if d.Oldest != nil {
+		since := "with no record of when it was last true"
+		if !d.Oldest.DueSince.IsZero() {
+			since = "since " + d.Oldest.DueSince.Local().Format("Jan 2, 2006 15:04 MST")
+		}
+		said += fmt.Sprintf("; the longest waiting is %s, %s (%s)", d.Oldest.ID, d.Oldest.State, since)
+	}
+	return said + "; `yoyo document behind` lists them"
 }
