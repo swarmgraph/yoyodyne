@@ -11087,6 +11087,15 @@ developer's raise. If any item still carries the label a day after her last
 such pass, she is woken once more with all of them listed, which catches a wake
 that was lost; while no item carries it, nothing is taken. While a turn is
 going in her conversation, the wake waits for it rather than being refused.
+The wake lists the labelled items in the backlog's order, each with its
+position and how many ready items stand ahead of it, and asks her to take them
+nearest the head first. An item with fewer ready items ahead of it than twice
+`execution.max_concurrent_developers` is marked next to be picked, and wakes
+her again even if she was woken for it when it was labelled; it does so once
+for each time it comes that near the head. The backlog is read only on a pull
+where the wake could be taken; where it cannot be read, the items are listed by
+when they were labelled and none is marked. No item without the label is held
+or delayed by any of this (docs/designs/design-document-upkeep.md, section 6).
 These passes are recorded under `architect-needs-design`, which `yoyo sweeps
 --task architect-needs-design` reads, and a recurring task may not take that
 name. The wake has no key of its own, so nothing here is needed to turn it on,

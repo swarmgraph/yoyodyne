@@ -84,6 +84,7 @@ type NeedsDesignItems interface {
 type NeedsDesignWakeRecord interface {
 	Load() (runstate.NeedsDesignWakes, bool, error)
 	Record(ctx context.Context, woken, labelled []string, at time.Time) (runstate.NeedsDesignWakes, error)
+	RecordNearHead(ctx context.Context, woken, near []string, at time.Time) (runstate.NeedsDesignWakes, error)
 }
 
 // needsDesignWakeWired reports a trigger that wakes the architect on the label.
@@ -125,9 +126,55 @@ func (t Trigger) needsDesignWake(ctx context.Context, outage runstate.ProviderOu
 	if len(labelled) == 0 {
 		return passDue{}, errors.Join(problems...)
 	}
+
+	last, fired, err := t.Claims.Find(NeedsDesignWakeTask)
+	if err != nil {
+		return passDue{}, errors.Join(append(problems, fmt.Errorf("read when the architect was last woken for the %s label: %w", domain.NeedsDesignLabel, err))...)
+	}
+	// Not sooner than the recurring minimum after her last such pass, for the
+	// reason that minimum exists: every pass is a conversation turn, and a wake
+	// that failed would otherwise be retried every pull.
+	eventsOpen := !away && (!fired || !now.Before(last.FiredAt.Add(config.MinRecurringInterval)))
+	fell, owed, err := t.scheduleDue(NeedsDesignWakeTask, NeedsDesignBackstop)
+	if err != nil {
+		return passDue{}, errors.Join(append(problems, fmt.Errorf("claim the architect's daily pass over the %s label: %w", domain.NeedsDesignLabel, err))...)
+	}
+
+	// The backlog's order is read only where a pass could be taken at this pull,
+	// because it asks the tracker, and a pull that could wake nobody has no use
+	// for it (needsdesignorder.go).
+	var order needsDesignOrder
+	if !away && (eventsOpen || owed) {
+		var orderProblem error
+		order, orderProblem = t.readNeedsDesignOrder(ctx, labelled)
+		if orderProblem != nil {
+			problems = append(problems, orderProblem)
+		}
+		labelled = order.sort(labelled)
+		// An item that dropped back from the head leaves the record now, so one
+		// that comes near again wakes her again.
+		if dropped := order.droppedBack(record); len(dropped) > 0 {
+			write, stopWriting := recordContext(ctx)
+			pruned, err := t.NeedsDesignWakes.RecordNearHead(write, nil, order.nearIDs(labelled), now)
+			stopWriting()
+			if err != nil {
+				problems = append(problems, fmt.Errorf("drop %s from the architect's wakes near the head of the backlog now they have dropped back: %w", strings.Join(dropped, ", "), err))
+			} else {
+				record = pruned
+			}
+		}
+	}
+
+	// An item is due to her when she has not been woken for it since it was
+	// labelled, or when it has come near the head of the backlog and she has not
+	// been woken for it there.
 	var fresh []NeedsDesignItem
+	order.newly = make(map[string]bool, len(labelled))
 	for _, item := range labelled {
 		if !record.Has(item.ID) {
+			order.newly[item.ID] = true
+		}
+		if order.newly[item.ID] || (order.near(item.ID) && !record.HasNearHead(item.ID)) {
 			fresh = append(fresh, item)
 		}
 	}
@@ -139,35 +186,22 @@ func (t Trigger) needsDesignWake(ctx context.Context, outage runstate.ProviderOu
 	// open epic held for design wakes her as an event of that epic (epicwakes.go).
 	start := maystart.Pass(maystart.NeedsDesignPass, domain.RoleArchitect)
 	trigger := runstate.PassTriggerSchedule
-	if len(fresh) > 0 && !away {
-		last, fired, err := t.Claims.Find(NeedsDesignWakeTask)
+	if len(fresh) > 0 && eventsOpen {
+		trigger = runstate.PassTriggerEvents
+		due, err := t.labelDue(fresh)
 		if err != nil {
-			return passDue{}, errors.Join(append(problems, fmt.Errorf("read when the architect was last woken for the %s label: %w", domain.NeedsDesignLabel, err))...)
+			problems = append(problems, err)
 		}
-		// Not sooner than the recurring minimum after her last such pass, for the
-		// reason that minimum exists: every pass is a conversation turn, and a wake
-		// that failed would otherwise be retried every pull.
-		if !fired || !now.Before(last.FiredAt.Add(config.MinRecurringInterval)) {
-			trigger = runstate.PassTriggerEvents
-			due, err := t.labelDue(fresh)
-			if err != nil {
-				problems = append(problems, err)
-			}
-			start = start.Due("label", due)
-		}
+		start = start.Due("label", due)
 	}
 	if trigger == runstate.PassTriggerSchedule {
-		fell, owed, err := t.scheduleDue(NeedsDesignWakeTask, NeedsDesignBackstop)
-		if err != nil {
-			return passDue{}, errors.Join(append(problems, fmt.Errorf("claim the architect's daily pass over the %s label: %w", domain.NeedsDesignLabel, err))...)
-		}
 		if !owed {
 			return passDue{}, errors.Join(problems...)
 		}
 		start = start.Due(scheduleSource(NeedsDesignWakeTask), fell)
 	}
 	return passDue{start: start, unasked: away, claim: func(ctx context.Context) (claimedFiring, bool, error) {
-		return t.claimNeedsDesignWake(ctx, trigger, fresh, labelled, outage, away, now)
+		return t.claimNeedsDesignWake(ctx, trigger, fresh, labelled, order, outage, away, now)
 	}}, errors.Join(problems...)
 }
 
@@ -201,7 +235,7 @@ func (t Trigger) labelDue(fresh []NeedsDesignItem) (string, error) {
 
 // claimNeedsDesignWake claims the pass found due, by the label or by the daily
 // backstop.
-func (t Trigger) claimNeedsDesignWake(ctx context.Context, trigger runstate.PassTrigger, fresh, labelled []NeedsDesignItem, outage runstate.ProviderOutage, away bool, now time.Time) (claimedFiring, bool, error) {
+func (t Trigger) claimNeedsDesignWake(ctx context.Context, trigger runstate.PassTrigger, fresh, labelled []NeedsDesignItem, order needsDesignOrder, outage runstate.ProviderOutage, away bool, now time.Time) (claimedFiring, bool, error) {
 	var claimed runstate.SweepClaim
 	var err error
 	if trigger == runstate.PassTriggerEvents {
@@ -238,7 +272,7 @@ func (t Trigger) claimNeedsDesignWake(ctx context.Context, trigger runstate.Pass
 			pass:      passName(claimed),
 			task:      task,
 			trigger:   trigger,
-			message:   needsDesignMessage(trigger, fresh, labelled, addressed),
+			message:   needsDesignMessage(trigger, fresh, labelled, order, addressed),
 			addressed: addressed,
 			finish: func(answered bool) string {
 				if !answered {
@@ -249,6 +283,12 @@ func (t Trigger) claimNeedsDesignWake(ctx context.Context, trigger runstate.Pass
 				if _, err := t.NeedsDesignWakes.Record(write, ids, ids, now); err != nil {
 					return fmt.Sprintf("the items this pass named could not be recorded as woken for, so the architect is woken for them again: %v", err)
 				}
+				if order.read {
+					near := order.nearIDs(labelled)
+					if _, err := t.NeedsDesignWakes.RecordNearHead(write, near, near, now); err != nil {
+						return fmt.Sprintf("the items this pass named near the head of the backlog could not be recorded as woken for, so the architect is woken for them again: %v", err)
+					}
+				}
 				return ""
 			},
 		})
@@ -256,15 +296,20 @@ func (t Trigger) claimNeedsDesignWake(ctx context.Context, trigger runstate.Pass
 }
 
 // needsDesignMessage is what the harness says when it wakes the architect over
-// the needs-design label: why she was woken, the items, newest to her first,
-// and what lifting the label takes.
+// the needs-design label: why she was woken, the items, and what lifting the
+// label takes. Where the backlog's order was read, the items are listed in that
+// order with how far each is from the head (needsDesignOrderedLines); where it
+// was not, they are listed newest to her first, as before the order was read.
 //
 // A report addressed to her that names one of the items is shown under that
 // item as well as in the section of reports addressed to her, because the item
 // is where she decides: a report listed only at the foot of the message was
 // read past by passes that each decided the item it warned about.
-func needsDesignMessage(trigger runstate.PassTrigger, fresh, labelled []NeedsDesignItem, addressed *addressedReports) string {
+func needsDesignMessage(trigger runstate.PassTrigger, fresh, labelled []NeedsDesignItem, order needsDesignOrder, addressed *addressedReports) string {
 	why := fmt.Sprintf("The harness woke you because the %s label was added to work items you have not been woken for.", domain.NeedsDesignLabel)
+	if trigger == runstate.PassTriggerEvents && order.read {
+		why = order.why(fresh)
+	}
 	if trigger != runstate.PassTriggerEvents {
 		why = fmt.Sprintf("The harness woke you for your daily pass over the work items carrying the %s label, which catches any wake that was lost.", domain.NeedsDesignLabel)
 	}
@@ -273,6 +318,31 @@ func needsDesignMessage(trigger runstate.PassTrigger, fresh, labelled []NeedsDes
 		"Your authority here is exactly the authority your role already holds — this turn grants you nothing extra, and nothing about being woken by a label widens what you may decide or change.",
 		"",
 	}
+	take := "Take them by priority first, then age, and settle as many as this pass can do properly rather than touching all of them."
+	if order.read {
+		lines = append(lines, order.orderedLines(labelled, addressed)...)
+		take = "Take them in the order listed, nearest the head of the backlog first, starting with any marked next to be picked, and settle as many as this pass can do properly rather than touching all of them."
+	} else {
+		lines = append(lines, needsDesignSections(fresh, labelled, addressed)...)
+		if order.problem != "" {
+			lines = append(lines, "", "The backlog's order could not be read for this pass ("+order.problem+"), so the items are listed by when they were labelled rather than by how near each is to being started.")
+		}
+	}
+	lines = append(lines,
+		"",
+		"Each of these is held from every start the harness chooses until a document in docs/designs naming the item among the items it answers lands on the target branch (docs/designs/needs-design-gate.md). You cannot change the item, and nothing asks you to: the harness takes the label off when that document lands, and notes on the item which document and commit did it. A ruling only in the item's notes, or a document written and not yet landed, leaves it on.",
+		"Read each item in full, with the question its notes say the design must answer, and the documents it rests on. "+take+" For each, say plainly what you decided, and write the design as a document of yours in docs/designs, new or revised, that names the item in the write's `answers` list, or whose reason opens with the item's identifier; naming it anywhere else in the reason does not count.",
+	)
+	lines = append(lines, addressedLines(addressed)...)
+	lines = append(lines, "", sweep.Contract())
+	return strings.Join(lines, "\n")
+}
+
+// needsDesignSections lists the newly labelled items, then those still
+// carrying the label from before, which is how the wake lists them where the
+// backlog's order was not read.
+func needsDesignSections(fresh, labelled []NeedsDesignItem, addressed *addressedReports) []string {
+	var lines []string
 	isFresh := make(map[string]bool, len(fresh))
 	for _, item := range fresh {
 		isFresh[item.ID] = true
@@ -296,14 +366,7 @@ func needsDesignMessage(trigger runstate.PassTrigger, fresh, labelled []NeedsDes
 		lines = append(lines, fmt.Sprintf("Still carrying the label from before (%d):", len(waiting)))
 		lines = append(lines, needsDesignLines(waiting, maxPassEventsListed-min(len(listed), maxPassEventsListed), addressed)...)
 	}
-	lines = append(lines,
-		"",
-		"Each of these is held from every start the harness chooses until a document in docs/designs naming the item among the items it answers lands on the target branch (docs/designs/needs-design-gate.md). You cannot change the item, and nothing asks you to: the harness takes the label off when that document lands, and notes on the item which document and commit did it. A ruling only in the item's notes, or a document written and not yet landed, leaves it on.",
-		"Read each item in full, with the question its notes say the design must answer, and the documents it rests on. Take them by priority first, then age, and settle as many as this pass can do properly rather than touching all of them. For each, say plainly what you decided, and write the design as a document of yours in docs/designs, new or revised, that names the item in the write's `answers` list, or whose reason opens with the item's identifier; naming it anywhere else in the reason does not count.",
-	)
-	lines = append(lines, addressedLines(addressed)...)
-	lines = append(lines, "", sweep.Contract())
-	return strings.Join(lines, "\n")
+	return lines
 }
 
 // needsDesignLines lists items one a line, up to a bound, and says how many
