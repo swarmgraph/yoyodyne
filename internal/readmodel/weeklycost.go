@@ -141,8 +141,10 @@ type WeeklyCost struct {
 	ObservedAt time.Time  `json:"observed_at"`
 	Zone       string     `json:"zone"`
 	Weeks      []CostWeek `json:"weeks"`
-	// NotRead names every count whose source could not be read.
+	// NotRead names every count whose source could not be read, and every
+	// line of the spend log that could not be read, which Skipped counts.
 	NotRead []string `json:"not_read,omitempty"`
+	Skipped int      `json:"skipped_lines,omitempty"`
 	// Problem is set where the spend log could not be read at all, and every
 	// figure is then absent.
 	Problem string `json:"problem,omitempty"`
@@ -163,7 +165,7 @@ func ReadWeeklyCost(ctx context.Context, sources WeeklyCostSources) WeeklyCost {
 	today := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, zone)
 	first := weekStart(today).AddDate(0, 0, -7*(weeklyCostWeeks-1))
 
-	var lines []runstate.Spend
+	var log runstate.SpendLog
 	problem := ""
 	switch {
 	case ctx.Err() != nil:
@@ -172,7 +174,7 @@ func ReadWeeklyCost(ctx context.Context, sources WeeklyCostSources) WeeklyCost {
 		problem = absent("the spend log", sources.SpendProblem)
 	default:
 		var err error
-		if lines, err = sources.Spend.List(); err != nil {
+		if log, err = sources.Spend.Read(); err != nil {
 			problem = fmt.Sprintf("the spend log could not be read: %v", err)
 		}
 	}
@@ -201,14 +203,20 @@ func ReadWeeklyCost(ctx context.Context, sources WeeklyCostSources) WeeklyCost {
 		}
 	}
 
-	return weeklyCost(lines, sources.Runs, runsProblem, items, trackerProblem, first, weekStart(today).AddDate(0, 0, 7), now, zone)
+	return weeklyCost(log, sources.Runs, runsProblem, items, trackerProblem, first, weekStart(today).AddDate(0, 0, 7), now, zone)
 }
 
 // weeklyCost makes the figures for every whole week from the Monday first to
 // the Monday end, from records already read. A problem names a source that
 // could not be read, and its counts are then absent.
-func weeklyCost(lines []runstate.Spend, runs []runstate.State, runsProblem string, items []beads.WorkItem, trackerProblem string, first, end time.Time, now time.Time, zone *time.Location) WeeklyCost {
-	reading := WeeklyCost{ObservedAt: now, Zone: zone.String(), Weeks: []CostWeek{}}
+func weeklyCost(log runstate.SpendLog, runs []runstate.State, runsProblem string, items []beads.WorkItem, trackerProblem string, first, end time.Time, now time.Time, zone *time.Location) WeeklyCost {
+	lines := log.Lines
+	reading := WeeklyCost{ObservedAt: now, Zone: zone.String(), Weeks: []CostWeek{}, Skipped: len(log.Unreadable)}
+	// A line of the spend log that could not be read has no moment to place it
+	// in one week, so it is in none of them, and any week may be short by it.
+	if skipped := log.SkippedText("the spend log"); skipped != "" {
+		reading.NotRead = append(reading.NotRead, skipped+", so any week's cost may be a floor")
+	}
 	if runsProblem != "" {
 		reading.NotRead = append(reading.NotRead, runsProblem+", so no code change is known to have landed")
 	}

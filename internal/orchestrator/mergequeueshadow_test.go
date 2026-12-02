@@ -38,6 +38,11 @@ func (l *lockedSpendLog) List() ([]runstate.Spend, error) {
 	return append([]runstate.Spend(nil), l.lines...), nil
 }
 
+func (l *lockedSpendLog) Read() (runstate.SpendLog, error) {
+	lines, err := l.List()
+	return runstate.SpendLog{Lines: lines}, err
+}
+
 // shadowedQueue is a queue fixture whose reviewer answers by model: the
 // counting review on the configured model, the shadow on sonnet. A shadow
 // answer of "" fails the shadow's provider call.

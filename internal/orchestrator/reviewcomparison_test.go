@@ -235,3 +235,7 @@ func (h *changingHolds) Held() (runstate.OperatorHold, bool, error) {
 type recordedSpendLines []runstate.Spend
 
 func (l recordedSpendLines) List() ([]runstate.Spend, error) { return l, nil }
+
+func (l recordedSpendLines) Read() (runstate.SpendLog, error) {
+	return runstate.SpendLog{Lines: l}, nil
+}

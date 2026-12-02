@@ -12,11 +12,14 @@ import (
 )
 
 type fakeCalls struct {
-	lines []runstate.Spend
-	fail  error
+	lines      []runstate.Spend
+	unreadable []runstate.UnreadableSpend
+	fail       error
 }
 
-func (f fakeCalls) List() ([]runstate.Spend, error) { return f.lines, f.fail }
+func (f fakeCalls) Read() (runstate.SpendLog, error) {
+	return runstate.SpendLog{Lines: f.lines, Unreadable: f.unreadable}, f.fail
+}
 
 func call(at time.Time, figure pricing.Figure) runstate.Spend {
 	classification := runstate.SpendUnknown
@@ -69,5 +72,28 @@ func TestALedgerThatCannotBeReadLeavesTheKindsAbsentAndSaysWhy(t *testing.T) {
 	unwired := ReadSpend(context.Background(), SpendSources{Ledger: &fakeLedger{}, Now: func() time.Time { return noon }})
 	if unwired.CostKindsProblem == "" || unwired.Windows[0].CostKinds != nil {
 		t.Fatalf("unwired = %+v", unwired)
+	}
+}
+
+// A line of the ledger that could not be read is in no window, and every window
+// says how many there were beside its figures, which still count every line that
+// could be read.
+func TestEachWindowSaysHowManyLedgerLinesWereSkipped(t *testing.T) {
+	t.Parallel()
+
+	noon := time.Date(2026, 10, 20, 12, 0, 0, 0, time.Local)
+	lines := []runstate.Spend{call(noon.Add(-time.Hour), pricing.Figure{Kind: pricing.KindReported, USD: 1})}
+	unreadable := []runstate.UnreadableSpend{{Line: 2, Problem: "damaged"}, {Line: 3, Problem: "phase \"document-check\" must be one of ..."}}
+	reading := ReadSpend(context.Background(), SpendSources{Ledger: &fakeLedger{}, Calls: fakeCalls{lines: lines, unreadable: unreadable}, Now: func() time.Time { return noon }})
+	if reading.CostKindsSkipped != 2 || reading.CostKindsProblem != "" {
+		t.Fatalf("reading skipped = %d, problem = %q, want 2 and none", reading.CostKindsSkipped, reading.CostKindsProblem)
+	}
+	for _, window := range reading.Windows {
+		if window.CostKinds == nil || window.CostKinds.Calls != 1 || window.CostKinds.ReportedUSD != 1 {
+			t.Fatalf("%s: kinds = %+v, want the one readable call", window.Label, window.CostKinds)
+		}
+		if !strings.HasSuffix(window.CostKindsText, "; 2 lines of the spend ledger could not be read and are not counted") {
+			t.Fatalf("%s: text = %q, want it to say two lines were skipped", window.Label, window.CostKindsText)
+		}
 	}
 }
