@@ -3015,7 +3015,10 @@ or arms one nothing ever asked the forge for, which is also answered by
 `rerun` — `wait` says nothing is to be done yet, `escalate` hands it up the
 escalation ladder (to the Lead Product Manager or the architect, or to you for a
 reason on your closed list), and
-`retire-raise` ends a raise its owner's amendment made moot. Two more answer
+`retire-raise` ends a raise its owner's amendment made moot, and
+`retire-kept-change` has the harness close the pull request a closed item's run
+left open, keeping its branch, before the week after which the harness does
+that by itself. Two more answer
 the re-run claim a fresh run spent where the harness could not prove that run
 bought nothing: `give-back-claim` gives it back, so her re-run decision is
 carried out again, and `leave-claim-spent` leaves it spent. Each names the item

@@ -128,6 +128,11 @@ const (
 	// the queue to start from the target branch, and nothing lifts that change.
 	// It answers a raise and nothing else.
 	decisionRetireRaise = runstate.TriageDecisionRetireRaise
+	// decisionRetireKeptChange clears the kept change of a run whose item is
+	// closed: the harness closes its pull request at its next maintenance pass
+	// and keeps its branch. It is how she clears one before the week after which
+	// the harness clears it by itself.
+	decisionRetireKeptChange = runstate.TriageDecisionRetireKeptChange
 	// decisionStop stops a run still in flight whose work is superseded,
 	// narrowed, or mis-launched, with its change preserved. It names a run that
 	// has not stopped, which is the one way it differs from every decision above.
@@ -214,6 +219,9 @@ var triageSettles = map[string]triageSettlement{
 	// Retiring a raise answers the raise, and only a raise: it is refused on a run
 	// that raised nothing before it gets this far.
 	decisionRetireRaise: {classes: []triage.Class{triage.ClassEscalation}},
+	// Retiring a kept change answers the run and its publication alike: what is
+	// left of either is the pull request the harness is to close.
+	decisionRetireKeptChange: {classes: append(slices.Clone(runEntryClasses), triage.ClassPublication)},
 	// A stopped document publication is docketed as a stopped run and nothing
 	// else, so that is the entry both of its decisions answer.
 	decisionRetryDocument:  {classes: []triage.Class{triage.ClassStoppedRun}},
@@ -277,7 +285,8 @@ var triageVerbs = map[string]string{
 	// A retired raise is written in its own sentence where it is carried out,
 	// because what it did to the item's parking and status is the half a reader
 	// needs; this is the entry the vocabulary check reads.
-	decisionRetireRaise: "Triaged: its unmeetable raise retired, the raising run's change moot under the amended item",
+	decisionRetireRaise:      "Triaged: its unmeetable raise retired, the raising run's change moot under the amended item",
+	decisionRetireKeptChange: "Triaged: its kept change retired; the harness closes its pull request at its next maintenance pass and keeps its branch",
 	// The crossing's own sentence is built where it is recorded rather than taken
 	// from here, because which cap was crossed and which of the five crossings this
 	// was are the whole of what makes the note answerable. This is the fallback
