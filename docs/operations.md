@@ -548,6 +548,19 @@ Each pass takes sixteen steps, in this order, and each is recorded:
   [the forge check](#the-supervisors-forge-check). It runs beside the
   supervisor's looks at the parts rather than holding them up, and is marked
   as the pass's so it is not [counted as a hand step](#counting-your-hand-steps).
+  A clean-up of one finished run — settling what it left, removing its
+  checkout folder or branch, or telling its item that its escalation ended —
+  that fails the same way on three passes in a row (the same refusal, whatever
+  process number or identifier it names) is handed to the development manager
+  in one warning report, and from then on is tried once a day, or at once when
+  its run or item changes or the harness moves to a new build, rather than on
+  every pass. A success clears it and says so on the item. The count is kept
+  in `maintenance-tasks.json` in the product's state directory
+  ([the design](designs/clearing-leftovers-of-finished-work.md), section 2),
+  and each pass's `yoyo reconcile` output names what it handed on, put off, or
+  cleared. On the dashboard such a run, and a finished run's entry on a closed
+  item, is listed under *Leftovers of finished work*, which opens closed and is
+  never counted as stalled.
 - **scratch** — the scratch folders runs were given under the repository's
   `.git` directory before each run's scratch moved to
   `scratch/<run id>/` in the state directory

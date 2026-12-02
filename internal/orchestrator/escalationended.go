@@ -57,7 +57,13 @@ func (r Reconciler) EndEscalations(ctx context.Context) ([]EscalationSettlement,
 		return nil, fmt.Errorf("read the recorded runs to end the escalations nothing waits on: %w", err)
 	}
 	itemProblems := make(map[string]string)
+	putOff := r.putOffItems(runstate.ReconcileEscalation)
 	items := func(workItemID string) readmodel.EscalatedItem {
+		if putOff[workItemID] {
+			// Handed on after failing the same way, and not due this pass: the
+			// escalation stands as it is, read again when it is due.
+			return readmodel.EscalatedItem{Admitted: true}
+		}
 		showCtx, cancel := trackerCallContext(ctx)
 		defer cancel()
 		item, err := r.Tracker.Show(showCtx, workItemID)

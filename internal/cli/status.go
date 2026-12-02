@@ -997,6 +997,12 @@ func standingSources(configPath string) readmodel.Sources {
 	if store, err := runstate.NewForgeCertificateStore(stateRoot, cfg.Product.ID); err == nil {
 		sources.ForgeCertificates = store
 	}
+	// The cleanups the maintenance pass handed to the development manager, so
+	// their runs are listed among the leftovers of finished work rather than as
+	// stalled.
+	if store, err := runstate.NewMaintenanceTaskStore(stateRoot, cfg.Product.ID); err == nil {
+		sources.MaintenanceTasks = store
+	}
 	// The one reading of the tracker every status reading on the machine shares,
 	// so this one, the dashboard's, Slack's, and the passes' do not each hold the
 	// tracker's store for the same two listings (runstate, trackerreading.go).

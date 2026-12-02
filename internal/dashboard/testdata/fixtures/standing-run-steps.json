@@ -159,40 +159,22 @@
   "startable": 0,
   "admitted_items": [],
   "startable_items": [],
-  "problems": [
+  "handed_on_tasks": [
     {
-      "cost": {
-        "money": "not recorded",
-        "runs": 1,
-        "waiting": 0
-      },
-      "count": 1,
-      "entry": {
-        "id": "run-cleanup",
-        "kind": "owed-step",
-        "label": "run not finished",
-        "mover": "harness",
-        "owed_step": {
-          "cleanup_failure": "remove worktree: directory busy",
-          "phase": "cleaning_up",
-          "status": "succeeded"
-        },
-        "ownership": {
-          "capability": "yoyo reconcile",
-          "owner": "harness",
-          "remedy": "settle the run"
-        },
-        "what": "cleanup of the branch and worktree for yoyodyne-ifd.222 is not finished: remove worktree: directory busy",
-        "whose": "the harness's — `yoyo reconcile` finishes the run's cleanup and records it",
-        "work_item_id": "yoyodyne-ifd.222"
-      },
-      "identity": "stalled:owed-step:run-cleanup:yoyodyne-ifd.222",
-      "kind": "stalled",
-      "sources": [
-        "run-cleanup",
-        "yoyodyne-ifd.222"
-      ]
-    },
+      "run_id": "run-cleanup",
+      "work_item_id": "yoyodyne-ifd.222",
+      "step": "run",
+      "failure": "clean up reconciled run run-cleanup: worktree path is not a registered worktree",
+      "problem": "clean up reconciled run run-cleanup: worktree path is not a registered worktree",
+      "passes": 3,
+      "first_at": "2026-09-21T09:00:00Z",
+      "latest_at": "2026-09-21T13:00:00Z",
+      "seen": {"run_status": "succeeded", "run_phase": "cleaning_up"},
+      "handed_on_at": "2026-09-21T13:00:00Z",
+      "report_id": "report-0123456789abcdef0123456789abcdef"
+    }
+  ],
+  "problems": [
     {
       "cost": {
         "money": "not recorded",
@@ -340,6 +322,41 @@
       "sources": [
         "run-dropped",
         "yoyodyne-ifd.435.1"
+      ]
+    },
+    {
+      "cost": {
+        "money": "not recorded",
+        "runs": 1,
+        "waiting": 0
+      },
+      "count": 1,
+      "entry": {
+        "id": "run-cleanup",
+        "kind": "owed-step",
+        "label": "run not finished",
+        "mover": "harness",
+        "owed_step": {
+          "cleanup_failure": "remove worktree: directory busy",
+          "phase": "cleaning_up",
+          "status": "succeeded"
+        },
+        "ownership": {
+          "capability": "yoyo reconcile",
+          "owner": "harness",
+          "remedy": "settle the run"
+        },
+        "what": "cleanup of the branch and worktree for yoyodyne-ifd.222 is not finished: remove worktree: directory busy",
+        "whose": "the harness's — `yoyo reconcile` finishes the run's cleanup and records it",
+        "work_item_id": "yoyodyne-ifd.222"
+      },
+      "identity": "leftover:owed-step:run-cleanup:yoyodyne-ifd.222",
+      "kind": "leftover",
+      "leftover": "Left over: the maintenance pass's clean-up to settle what the run left once it ended of run run-cleanup has failed the same way on 3 passes in a row: clean up reconciled run run-cleanup: worktree path is not a registered worktree; it was handed to the development manager in report report-0123456789abcdef0123456789abcdef, and the harness now tries it once a day, or at once when its run or item changes or the harness moves to a new build.",
+      "next_try": "2026-09-22T13:00:00Z",
+      "sources": [
+        "run-cleanup",
+        "yoyodyne-ifd.222"
       ]
     }
   ]

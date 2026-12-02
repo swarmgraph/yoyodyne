@@ -33,7 +33,9 @@
 //     settles what interrupted runs left behind, converges the checkout and
 //     the worktrees, and takes the stall reading. It is the one slow step, so
 //     it runs beside the supervisor's looks at the children rather than
-//     holding them up.
+//     holding them up. A clean-up of one finished run that fails the same way
+//     three passes in a row is handed to the development manager and tried
+//     once a day after that (orchestrator, maintenancetasks.go).
 //   - scratch: the scratch folders runs were given under the repository's
 //     .git directory before scratch moved to the state directory, removed for
 //     every run that has ended, and what was removed and left said

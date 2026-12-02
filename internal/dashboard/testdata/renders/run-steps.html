@@ -387,37 +387,8 @@
             <ul id="factory-problems" class="degraded" hidden></ul>
             <div id="factory-kinds" class="problem-kinds">
               <div class="problem-kind problem-kind-stalled">
-                <h3 class="problem-kind-heading">Stalled (4): nothing is moving that should</h3>
+                <h3 class="problem-kind-heading">Stalled (3): work on an open item, or a run still going, that should be moving and is not</h3>
                 <ul class="held-list">
-                  <li class="held problem problem-stalled">
-                    <div class="held-head">
-                      <span class="held-kind">run not finished</span>
-                      <span class="held-state">stalled</span>
-                    </div>
-                    <h3 class="held-title">cleanup of the branch and worktree for yoyodyne-ifd.222 is not finished: remove worktree: directory busy</h3>
-                    <dl class="held-facts">
-                      <div class="figure-row">
-                        <dt>Since</dt>
-                        <dd>not recorded</dd>
-                      </div>
-                      <div class="figure-row">
-                        <dt>Covers</dt>
-                        <dd>1</dd>
-                      </div>
-                      <div class="figure-row">
-                        <dt>Cost so far</dt>
-                        <dd>1 run spent on it; how long it has stood is not recorded; money not recorded</dd>
-                      </div>
-                      <div class="figure-row">
-                        <dt>Who acts next</dt>
-                        <dd>the harness's — `yoyo reconcile` finishes the run's cleanup and records it</dd>
-                      </div>
-                      <div class="figure-row">
-                        <dt>Fixed by</dt>
-                        <dd>none admitted yet</dd>
-                      </div>
-                    </dl>
-                  </li>
                   <li class="held problem problem-stalled">
                     <div class="held-head">
                       <span class="held-kind">run not finished</span>
@@ -507,6 +478,44 @@
                   </li>
                 </ul>
               </div>
+              <details class="problem-kind problem-kind-leftover">
+                <summary class="problem-kind-summary">
+                  <h3 class="problem-kind-heading">Leftovers of finished work (1): on closed items, or cleanups handed to the development manager; none of it is counted as stalled</h3>
+                </summary>
+                <ul class="held-list">
+                  <li class="held problem problem-leftover">
+                    <div class="held-head">
+                      <span class="held-kind">run not finished</span>
+                      <span class="held-state">leftover</span>
+                    </div>
+                    <h3 class="held-title">cleanup of the branch and worktree for yoyodyne-ifd.222 is not finished: remove worktree: directory busy</h3>
+                    <dl class="held-facts">
+                      <div class="figure-row">
+                        <dt>Since</dt>
+                        <dd>not recorded</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Covers</dt>
+                        <dd>1</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Cost so far</dt>
+                        <dd>1 run spent on it; how long it has stood is not recorded; money not recorded</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Who acts next</dt>
+                        <dd>the harness's — `yoyo reconcile` finishes the run's cleanup and records it</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Fixed by</dt>
+                        <dd>none admitted yet</dd>
+                      </div>
+                    </dl>
+                    <p class="held-reason">Left over: the maintenance pass's clean-up to settle what the run left once it ended of run run-cleanup has failed the same way on 3 passes in a row: clean up reconciled run run-cleanup: worktree path is not a registered worktree; it was handed to the development manager in report report-0123456789abcdef0123456789abcdef, and the harness now tries it once a day, or at once when its run or item changes or the harness moves to a new build.</p>
+                    <p class="held-reason">Next tried after 2026-09-22 13:00 UTC, unless its run or item changes first.</p>
+                  </li>
+                </ul>
+              </details>
             </div>
           </div>
         </section>

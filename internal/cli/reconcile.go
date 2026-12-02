@@ -87,6 +87,9 @@ type reconcileOutput struct {
 	// ended — its item parked, retired, or closed, or its run's branch and
 	// worktree both gone — with the item it told and what ended it.
 	EscalationsEnded []orchestrator.EscalationSettlement `json:"escalations_ended"`
+	// MaintenanceTasks is what this sweep made of its cleanups that keep failing
+	// the same way: each handed to the development manager, put off, or cleared.
+	MaintenanceTasks orchestrator.MaintenanceTaskPass `json:"maintenance_tasks"`
 	// Supervision is the whole of what this sweep made of the exchanges the roles
 	// have put to each other. Most of it is what was recovered: a round a dead
 	// process asked and never answered, a thread that ran out of rounds. The rest
@@ -166,6 +169,8 @@ type reconcileSweep struct {
 	UnreadReport string
 	// EscalationsEnded is each escalation to the operator the sweep ended.
 	EscalationsEnded []orchestrator.EscalationSettlement
+	// MaintenanceTasks is what the sweep made of its cleanups that keep failing.
+	MaintenanceTasks orchestrator.MaintenanceTaskPass
 	Supervision      []orchestrator.SupervisionResult
 	Stall            *watchdog.Reading
 	StallProblem     string
@@ -267,6 +272,11 @@ func reconcileRuns(ctx context.Context, args []string, stdout, stderr io.Writer)
 	// two steps that need it: see closedlisting.go.
 	closedListing := &orchestrator.ClosedListing{Tracker: parts.tracker()}
 	reconciler.ClosedListing = closedListing
+	// The sweep's cleanups that keep failing the same way are counted, and one
+	// handed to the development manager is put off until it is due
+	// (orchestrator/maintenancetasks.go).
+	reconciler.MaintenanceTasks = maintenanceTasksFrom(parts)
+	reconciler.BeginMaintenanceTasks(ctx)
 	results, err := reconciler.Reconcile(ctx)
 	err = errors.Join(err, trackerExportErr)
 	// A promoted run whose record names no pull request is asked about first, by
@@ -347,6 +357,7 @@ func reconcileRuns(ctx context.Context, args []string, stdout, stderr io.Writer)
 	// whole area of work is done. A new one of either is refused as it is
 	// decided; one recorded before that is put back on the development manager's
 	// docket here as needing a new decision.
+	maintenanceTasks := reconciler.FinishMaintenanceTasks(ctx)
 	neverEndingWaits, neverEndingErr := reconciler.EndNeverEndingWaits(ctx)
 	err = errors.Join(err, neverEndingErr)
 	// The exchanges the roles have put to each other are recovered here for the
@@ -391,6 +402,7 @@ func reconcileRuns(ctx context.Context, args []string, stdout, stderr io.Writer)
 		ListingCut:         listingCut,
 		UnreadReport:       unreadReport,
 		EscalationsEnded:   escalationsEnded,
+		MaintenanceTasks:   maintenanceTasks,
 		Supervision:        supervision,
 		Stall:              stall,
 		StallProblem:       stallProblem,
@@ -787,6 +799,7 @@ func reportReconcileResult(stdout, stderr io.Writer, jsonOutput bool, sweep reco
 			ListingCut:         sweep.ListingCut,
 			UnreadReport:       sweep.UnreadReport,
 			EscalationsEnded:   sweep.EscalationsEnded,
+			MaintenanceTasks:   sweep.MaintenanceTasks,
 			Supervision:        sweep.Supervision,
 			Stall:              sweep.Stall,
 			StallProblem:       sweep.StallProblem,
@@ -911,6 +924,7 @@ func reportReconcileResult(stdout, stderr io.Writer, jsonOutput bool, sweep reco
 			}
 			fmt.Fprintf(stdout, "escalation of %s (%s) to the operator ended, and the item was told: %s\n", ended.RunID, ended.WorkItemID, ended.Why)
 		}
+		printMaintenanceTasks(stdout, stderr, sweep.MaintenanceTasks)
 		for _, result := range results {
 			fmt.Fprintf(stdout, "%s (%s): %s\n", result.RunID, result.WorkItemID, result.Action)
 			// What the sweep did and what became of the run are two different facts,
