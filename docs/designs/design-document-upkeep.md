@@ -15,6 +15,10 @@ revisions:
       by: architect
       at: 2026-12-02T19:01:20.298714Z
       reason: 'Developer report b3ae6d20 on piece 1 (yoyodyne-ihd7.2): nothing wrote covers or checked_at, because the write action had no field and the store does not know the target branch. Rules that covers is a field of the write action, kept when a revision leaves it out, and checked_at is set by the publishing run to the commit it started from. Both are built in piece 1. Two alternatives rejected.'
+    - action: amended
+      by: architect
+      at: 2026-12-02T21:41:11.622398Z
+      reason: 'Developer report and proposal from the quick check piece (yoyodyne-ihd7.4): section 7 said the quick check keeps running in epic mode, but the start tests hold everything to the named epics. Rules one test for section 7: a document is inside an open epic when it answers or covers code a member touches; only those are written or quick checked, through the epic-mode decision; a person''s command is never refused; refused outright until the epic-mode piece (yoyodyne-ihd7.7) lands.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -26,6 +30,11 @@ approvals:
       by: harness
       at: 2026-12-02T19:01:20.298714Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4451, for document-4451.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 2
+      by: harness
+      at: 2026-12-02T21:41:11.622398Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4463, for document-4463.1 under the automatic approval policy
 ---
 # Design document upkeep
 
@@ -172,7 +181,16 @@ So an item that is going to wait waits less. No item without a hold is delayed: 
 
 ## 7. Epic mode
 
-While epic mode is on, a document may be written and landed when it answers a member of an open epic, as built today, or when it covers code that a member of an open epic touches. The code a member touches is found as in section 3: its description, notes and answering documents before it has a run, and the paths its runs changed after. Every other document due is still listed with its state, and the quick check still runs within the budget, but the scheduled run does not draft it, and a document written for it waits as documents outside the epic wait today.
+While epic mode is on, one test decides everything in this section: whether a document is inside an open epic. A document is inside when it answers a member of an open epic, or when it covers code a member of an open epic touches. The code a member touches is found as in section 3: its description, notes and answering documents before it has a run, and the paths its runs changed after.
+
+- **Writing and landing.** A document inside may be written and landed, as a document answering a member is today. Every other document due is still listed with its state, but the scheduled run does not draft it, and a document written for it waits as documents outside the epic wait today.
+- **The quick check after a landing.** It is made only for documents inside. Which change landed does not matter: work already in flight when epic mode began that changes code a member touches is checked against the documents covering that code. A document outside is not checked; if the landing changed code it covers, it is behind and shows as needs review. When epic mode ends, the checks it skipped are not made up all at once, as after a restart (section 4).
+
+**Asked like any other start.** The harness asks the same epic-mode decision for each quick check that it asks for everything else it starts, so the tests that hold every wired way of starting work to the named epics hold here too. That decision judges work items today; the epic-mode piece (yoyodyne-ihd7.7) teaches it one rule for a document check: the check may start when the document is inside. A person's own command (section 8) is not something the harness starts, and epic mode never refuses it.
+
+**Until the epic-mode piece lands.** The quick check piece (yoyodyne-ihd7.4) refuses every quick check while epic mode is on, and documents behind the code show as needs review. That is the safe direction: a skipped check never shows a document as current.
+
+**Rejected.** Refusing every quick check in epic mode for good, because the documents covering a member's code are the ones the epic is changing and most need checking. Deciding by which change landed rather than by the document, because writing already decides by the document, and one test keeps this section and the first acceptance criterion of the epic-mode piece saying the same thing. Treating a quick check as something other than a start, because the epic-mode design has one meaning of what may start and this would add a second.
 
 ## 8. Commands, for a project run by hand
 
