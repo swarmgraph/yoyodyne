@@ -32,6 +32,12 @@ var templateOnlyPassages = map[string]map[string]string{
 	"program-manager.md": {
 		"You own one outcome": "the live copy also names docs/designs/program-manager.md, this repository's own design for the role, which a new project does not have",
 	},
+	"product-manager.md": {
+		"- When you admit work or reorder it": "this repository's Lead Product Manager already reads the same rule in the contract compiled into the harness (internal/chat's designPrerequisiteRule); the live copy carries it once a work item grants .yoyodyne/personas, and this entry goes then",
+	},
+	"development-manager.md": {
+		"- When you break work into items": "this repository's development manager already reads the same rule in the contract compiled into the harness (internal/chat's designPrerequisiteRule); the live copy carries it once a work item grants .yoyodyne/personas, and this entry goes then",
+	},
 }
 
 // TestThisRepositorysPersonasCarryEveryTemplatePassage fails when a passage of a

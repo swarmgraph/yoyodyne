@@ -7,6 +7,8 @@ package chat
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -140,5 +142,59 @@ func TestTheContractsSayWhoSetsAndWhoRemovesTheLabel(t *testing.T) {
 	}
 	if architect := SystemPrompt(domain.RoleArchitect, Admission{}, nil, ""); strings.Contains(architect, `"action":"label"`) {
 		t.Error("the architect's contract offers her a label action")
+	}
+}
+
+// The Lead Product Manager, when admitting or reordering, and the development
+// manager, when breaking work into items, are each told that a known design
+// prerequisite is held by the label or a dependency, that a sentence in the
+// description is not a hold, and which of the two to use. The shipped persona
+// templates for both roles say the same.
+func TestTheContractsRequireAKnownDesignPrerequisiteToBeHeld(t *testing.T) {
+	t.Parallel()
+
+	required := []string{
+		`the tracker must hold it before a developer run can pick it up: put the "` + domain.NeedsDesignLabel + `" label on it, or "link" it to wait on the design item`,
+		"A sentence in the description saying the work waits on a design is not a hold",
+		"Use the label when the question belongs to this one item and its answer fits in that item's design field.",
+		"Use a dependency on a separate design item when the answer spans several items, changes a governed document, or several builds wait on it.",
+		"Never use both for one question.",
+	}
+	for _, tc := range []struct {
+		role domain.AgentRole
+		when string
+	}{
+		{domain.RoleProductManager, "When you admit work or reorder it, check whether the work waits on a design question"},
+		{domain.RoleDevelopmentManager, "When you break work into items, check whether the work waits on a design question"},
+	} {
+		contract := SystemPrompt(tc.role, Admission{}, nil, "")
+		for _, want := range append([]string{tc.when}, required...) {
+			if !strings.Contains(contract, want) {
+				t.Errorf("the %s's built instructions lack %q", tc.role, want)
+			}
+		}
+	}
+
+	for persona, when := range map[string]string{
+		"product-manager.md":     "When you admit work or reorder it, check whether it waits on a design question",
+		"development-manager.md": "When you break work into items, check whether each one waits on a design question",
+	} {
+		raw, err := os.ReadFile(filepath.Join("..", "config", "builtin", "v1", "personas", persona))
+		if err != nil {
+			t.Fatalf("read the shipped %s: %v", persona, err)
+		}
+		text := strings.Join(strings.Fields(string(raw)), " ")
+		for _, want := range []string{
+			when,
+			"the `" + domain.NeedsDesignLabel + "` label on it, or a dependency on the design item",
+			"A sentence in the description saying the work waits on a design is not a hold.",
+			"Use the label when the question belongs to this one item and its answer fits in that item's design field",
+			"use a dependency on a separate design item when the answer spans several items, changes a governed document, or several builds wait on it",
+			"never both for one question",
+		} {
+			if !strings.Contains(text, want) {
+				t.Errorf("the shipped %s lacks %q", persona, want)
+			}
+		}
 	}
 }
