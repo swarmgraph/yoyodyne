@@ -1050,6 +1050,9 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 		// Feedback on a delivered epic's members, which waits on the Lead Product
 		// Manager and is put in front of each of her turns.
 		EpicFeedback: epicFeedbackOf{parts},
+		// The open epics and their members, which a document written while epic
+		// mode is on has to answer or cover the code of.
+		EpicDocuments: conversationEpicDocuments(parts, chatTracker(processRunner, repository)),
 		// Where she records which version of an item stands when two machines'
 		// versions of it could not be merged.
 		TrackerMerge: conversationTrackerMerge(parts),

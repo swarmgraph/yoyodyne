@@ -378,14 +378,36 @@ func ExtractDocumentBlock(reply string) (string, DocumentBlock, error) {
 // even though only one is accepted, so the block reads as the others do and a
 // role that sends two is told the bound rather than silently having one written.
 //
-// Withdraw and List are the block's other two requests, both about the role's
+// Withdraw, Tie and List are the block's other requests, all about the role's
 // own documents still waiting in its conversation: withdraw takes back one whose
-// run has not started, and list asks for every one of them and where it stands.
+// run has not started, tie names what a confirmed one kept waiting for the epics
+// serves, and list asks for every one of them and where it stands.
 type writeDocument struct {
 	Documents []Write      `json:"documents,omitempty"`
 	Withdraw  []Withdrawal `json:"withdraw,omitempty"`
+	Tie       []Tie        `json:"tie,omitempty"`
 	List      bool         `json:"list,omitempty"`
 }
+
+// Tie is a role naming the open epic, or the member of one, that one of its own
+// confirmed documents serves, where the document has been kept waiting since
+// epic mode began because it named none (docs/designs/design-document-upkeep.md,
+// section 7). Answers are added to what the document answers, and the document
+// then lands as it was confirmed. The reason is required, because it is what the
+// operator reads.
+type Tie struct {
+	Write   string   `json:"write"`
+	Answers []string `json:"answers"`
+	Reason  string   `json:"reason"`
+}
+
+// EpicModeRule is the rule every role writing documents is given, in the words
+// the architect's instructions carry it in
+// (docs/designs/design-document-upkeep.md, section 7).
+const EpicModeRule = `While epic mode is on, every document you write names what it serves: put the open epic, or the member of one that it serves, in "answers", or list in "covers" code such a member changes. A document that does neither is refused when you write it, with the members you can name, so write it again in the same reply naming one of them. A document written before epic mode began and kept waiting since is tied to the member it serves with "tie", and then lands as written.`
+
+// MaxTiesPerReply bounds one block's ties, as its withdrawals are bounded.
+const MaxTiesPerReply = MaxWaitingDocuments
 
 // Withdrawal is a role taking back one of its own waiting documents: which
 // write, by the identifier the harness gave it (document-turn.position), and
@@ -415,12 +437,13 @@ const MaxHeldDocuments = 4
 type DocumentBlock struct {
 	Writes   []Write
 	Withdraw []Withdrawal
+	Tie      []Tie
 	List     bool
 }
 
 // Empty reports a block that asks for nothing, which is the same as no block.
 func (b DocumentBlock) Empty() bool {
-	return len(b.Writes) == 0 && len(b.Withdraw) == 0 && !b.List
+	return len(b.Writes) == 0 && len(b.Withdraw) == 0 && len(b.Tie) == 0 && !b.List
 }
 
 // DecodeDocumentBlock strictly decodes the block payload, as DecodeWrites does,
@@ -445,12 +468,50 @@ func DecodeDocumentBlock(payload string) (DocumentBlock, error) {
 	if len(problems) > 0 {
 		return DocumentBlock{}, fmt.Errorf("invalid artifact withdrawals: %w", errors.Join(problems...))
 	}
-	block := DocumentBlock{Withdraw: decoded.Withdraw, List: decoded.List}
+	if err := tieProblems(decoded.Tie); err != nil {
+		return DocumentBlock{}, err
+	}
+	block := DocumentBlock{Withdraw: decoded.Withdraw, Tie: decoded.Tie, List: decoded.List}
 	if len(decoded.Documents) == 0 && !block.Empty() {
 		return block, nil
 	}
 	block.Writes, err = checkWrites(decoded)
 	return block, err
+}
+
+// tieProblems refuses ties that cannot be carried out as written: each names
+// the write, at least one work item and at most MaxWriteAnswers, and a reason.
+func tieProblems(ties []Tie) error {
+	if len(ties) > MaxTiesPerReply {
+		return fmt.Errorf("decode artifact writes: %d ties in one reply, limit is %d", len(ties), MaxTiesPerReply)
+	}
+	var problems []error
+	for index, tie := range ties {
+		if strings.TrimSpace(tie.Write) == "" {
+			problems = append(problems, fmt.Errorf("tie[%d]: write is required, as the document's identifier in this conversation (document-turn.position)", index))
+		}
+		switch {
+		case len(tie.Answers) == 0:
+			problems = append(problems, fmt.Errorf("tie[%d]: answers is required, naming the open epic or the member of one the document serves", index))
+		case len(tie.Answers) > MaxWriteAnswers:
+			problems = append(problems, fmt.Errorf("tie[%d]: answers names %d work items, limit is %d", index, len(tie.Answers), MaxWriteAnswers))
+		}
+		for at, item := range tie.Answers {
+			if err := workItemReference(fmt.Sprintf("tie[%d].answers[%d]", index, at), item); err != nil {
+				problems = append(problems, err)
+			}
+		}
+		switch reason := strings.TrimSpace(tie.Reason); {
+		case reason == "":
+			problems = append(problems, fmt.Errorf("tie[%d]: reason is required", index))
+		case len(reason) > MaxReasonBytes:
+			problems = append(problems, fmt.Errorf("tie[%d]: reason is %d bytes, limit is %d", index, len(reason), MaxReasonBytes))
+		}
+	}
+	if len(problems) > 0 {
+		return fmt.Errorf("invalid artifact ties: %w", errors.Join(problems...))
+	}
+	return nil
 }
 
 // DecodeWrites strictly decodes the block payload. Unknown fields, trailing
@@ -462,7 +523,7 @@ func DecodeWrites(payload string) ([]Write, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(decoded.Withdraw) > 0 || decoded.List {
+	if len(decoded.Withdraw) > 0 || len(decoded.Tie) > 0 || decoded.List {
 		return nil, errors.New("decode artifact writes: this block may carry only documents")
 	}
 	return checkWrites(decoded)
@@ -668,6 +729,21 @@ func (s Store) KindOf(id string) (Kind, bool) {
 	return found.Kind, true
 }
 
+// CoversOf is the code a recorded document's header says it covers, and false
+// where the document cannot be found. A revision that leaves "covers" out keeps
+// these, so they are what it covers.
+func (s Store) CoversOf(id string) ([]string, bool) {
+	set, err := s.Load()
+	if err != nil {
+		return nil, false
+	}
+	found, ok := set.Find(strings.TrimSpace(id))
+	if !ok {
+		return nil, false
+	}
+	return found.Covers, true
+}
+
 // WritePath is the repository-relative file a write lands in: the file a
 // creation names in its directory, or the file the document a revision names
 // is already read from. It is what the document is checked as before it is
@@ -818,6 +894,8 @@ Automatic publication leaves no uncommitted document in the primary checkout. If
 Each document keeps one waiting revision, and you keep at most ` + fmt.Sprintf("%d", MaxWaitingDocuments) + ` waiting documents. One written beyond that is not refused: the harness keeps it, counted with the documents held for sending, at most ` + fmt.Sprintf("%d", MaxHeldDocuments) + ` of both together, and sends it once a waiting place frees, so it does not need writing again. Only a document beyond both limits is refused, with the reason. A new revision of a document whose run has not started replaces the one waiting, and the harness says which it replaced. A new revision of a document whose run is going waits behind that run and is sent once it ends. A revision a run handed back to you — refused by the review, failing a check, or ended without landing — no longer waits, so your next revision of it opens a fresh run at once, unless automatic publication of it has stopped. Every document you write is answered by your next turn: confirmed, refused with the reason, or waiting with the reason. To see your waiting documents and where each stands, put ` + "`" + `"list":true` + "`" + ` in the block; to take one back whose run has not started, or one a run handed back, put ` + "`" + `"withdraw":[{"write":"document-12.1","reason":"why"}]` + "`" + ` in it, naming the write as the harness named it. Either may stand in the block without a document. A document whose run is going cannot be withdrawn, and neither can another role's. A document the operator approves lands the same way, through its own reviewed run with the operator's approval recorded in it, wherever the project integrates automatically from its own repository. Never claim that a document landed until the harness reports it.
 
 Where a document is the design or ruling for work items, name them: ` + "`" + `"answers":["work-item-id"]` + "`" + `, at most ` + fmt.Sprintf("%d", MaxWriteAnswers) + `. The harness writes the document into each item's notes as soon as it is written, so a developer can start from it before it is published. Where sending a document has to wait — for a fix to publication itself, say — finish the document anyway and put the wait on it: ` + "`" + `"hold":{"until_closed":"work-item-id","reason":"why sending waits for it"}` + "`" + `. A hold delays only the sending. The harness keeps the document ready to send, tells you it is held and why, and sends it at the first message after that work item closes; you do not write it again. Never hold back the design or ruling itself because sending is held, and never report an item as ruled while its document is unfinished: an item whose finished document is held is held for sending, not ruled.
+
+` + EpicModeRule + ` To tie one, put ` + "`" + `"tie":[{"write":"document-12.1","answers":["item-id"],"reason":"why"}]` + "`" + ` in the block, naming the write as the harness named it; each item it names must be an open epic or an open member of one, and the document lands as it was confirmed, without being confirmed or checked again.
 
 The body is a JSON string, so the document's own newlines and quotes are escaped in it — a Markdown document with code fences in it is carried perfectly well, and a block that is not valid JSON writes nothing at all. One reply carries ` + maxWritesPerReplyText + ` document, at most ` + fmt.Sprintf("%d", MaxWriteBodyBytes) + ` bytes of it, and leaves the block out entirely when you are not writing one, which is most replies. Never describe a document as written before the harness has told you it was.`
 }
