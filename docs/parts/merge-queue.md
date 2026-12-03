@@ -1,0 +1,81 @@
+---
+id: merge-queue
+kind: part
+title: The merge queue
+supports:
+    - design-document-upkeep
+covers:
+    - internal/orchestrator
+    - internal/runstate
+    - internal/gitworktree
+checked_at: c7fcdb85e04471f56c44de137a9513ed393b87a6
+status: active
+revisions:
+    - action: created
+      by: architect
+      at: 2026-12-03T20:07:15.307806Z
+      reason: The merge queue part description for the part descriptions work (yoyodyne-ufy5), one of the parts the design document upkeep design lists. Written from the orchestrator's code map read whole and the first half of the queue worker's code at main c7fcdb85e044; each rule says which of the two it rests on. Sent again because the first write gave no reason and was refused.
+approvals:
+    - policy: approvals.designs
+      revision: 0
+      by: harness
+      at: 2026-12-03T20:07:15.307806Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4853, for document-4853.1 under the automatic approval policy
+---
+# The merge queue
+
+## What the part does
+
+Where a project switches the merge queue on, a run whose change is approved does not land it. The change is admitted to the harness's merge queue for its target branch, and the run ends, succeeded and waiting. The queue then builds a candidate: the target branch as it stands with the approved change merged on top, and, where the order allows, further waiting changes merged after it. It runs the project's checks and an independent review of exactly that candidate, and lands it. Documents and code wait in the one queue.
+
+The queue has three working pieces. Admission takes an approved change in at the end of its run. The worker builds and verifies candidates. The third piece, which the code calls the promoter, lands a verified candidate, withdraws a merge GitHub holds, and hands a failed change back to its run. A driver works each queue in passes: recovery first, then entries that landed outside the queue, then the look for conflicts, then landing, then verifying, until nothing more can move.
+
+The design it carries out is [integration through a merge queue](../designs/integration-through-a-merge-queue.md). Several changes sharing one candidate is [landing code changes together](../designs/landing-code-changes-together.md).
+
+## Rules that must hold
+
+Each rule says what it rests on: the worker code read at main c7fcdb85e044, or only the orchestrator's code map at the same commit.
+
+1. The worker leaves evidence and nothing else. It never moves a branch, and it never holds the target's promotion turn while checks or reviews run. The promoter reads that evidence again under its own turn before it changes the target. (worker code)
+2. Every candidate is written down before anything judges it, naming the commit it was built on, every entry it carries with the head merged for that entry, and the checks it is to pass. (worker code)
+3. If the target moves while a candidate is checked or reviewed, that candidate can never land. It is built again on the target as it now stands and verified from nothing, and nobody is charged. After three rebuilds in one call the worker stops and says so, and the next call starts from wherever the target then is. (worker code)
+4. The check on protected paths runs over the paths the candidate changes before any other check. A candidate it refuses earns nothing, whatever its checks and review would say. (worker code)
+5. A check that fails on the candidate is run again on the target at the candidate's base. The failure belongs to the change only where the base passes. An entry whose failing check fails at its base too waits for the target to move, and steps aside meanwhile for the entries behind it. (worker code)
+6. No reviewer of a candidate may be a session that wrote any change it carries. A run that records no developer session cannot be reviewed in the queue, and the worker refuses it with that reason. (worker code)
+7. A stage another process started and never finished is waited for, never run beside it. Only once that process has stopped is the stage marked interrupted and run again, on the candidate restored from its commit. Checks that passed before a cut are kept. A cut is never a failure. Before cut checks are taken up again, the target is fetched, and a candidate whose base has gone is built again instead. (worker code)
+8. The operator's pause holds every stage. The review also waits while the provider is unreachable, while a usage limit is known for the reviewer's account and model, and while the provider is not installed or not logged in. A wait is not a failure and charges nothing. (worker code)
+9. A candidate checkout that fails outside the change, stopped at its time limit or refused by Git, is removed and asked for again, up to three times within one call. Each retry is said on the call's account. (worker code)
+10. A head that will not merge onto the target is a conflict, handed back for its own entry only; the rest of the candidate is built again without it. A further document that will not merge leaves the candidate and waits for a candidate of its own. (worker code)
+11. The order is the same for the worker and the promoter, so the entry verified is the entry landed. It runs: an entry already in progress; a code change brought up to date after a conflict; priority 0 code; documents, only where no code admitted before them is waiting; other code by priority; then code whose priority could not be read. After a document lands, waiting ordinary code goes next. Within a priority, an item the Lead Product Manager placed first goes ahead. (code map)
+12. Whether an entry is a document is read from the paths its approved head changes, never from the kind it was recorded as. A change wholly inside the document homes and the parts folder is checked with the declared document checks; every other candidate gets the configured checks whole. (code map)
+13. Only a defect of the change ends its turn and goes back to its run. The target's own known failure, a moved target, a failure of the machinery, or evidence that cannot be read do not. A merge GitHub holds for the queue is withdrawn, and the withdrawal confirmed, before the change is handed anywhere. (code map)
+14. GitHub being unreachable is waited out and recorded, never counted as a failure. (code map)
+15. An entry that has waited 24 hours since admission is reported once to the Lead Product Manager. (code map)
+
+## What it connects to
+
+- Developer runs: admission happens where a run would otherwise land its change. A change handed back returns to its run for repair. A change that stopped merging only because the target moved gets the run's next attempt at catching up, ahead of fresh work.
+- Checks: the project's configured checks, its declared document checks, and an added race check narrowed to the packages a change touches where the approved head has no passing result of it.
+- Independent review: the reviewer judges the exact candidate. A candidate of several entries names each entry, and the reviewer may refuse some by name.
+- The tracker: each waiting entry's item is read when the order is chosen; a note is written on admission; the item is closed when its change lands.
+- GitHub: candidates are pushed and pull requests opened. Where checks run on CI, only quick local checks run here and GitHub's required checks stand in for the rest.
+- The development manager: entries the queue stopped on, changes set aside, and changes withdrawn twice come to her list. She can release the entry at the head, retry, hand back, or admit a set aside change again.
+- Status and the dashboard: they show each queue's entries in the order chosen, with the rule that placed each one, what holds it, and what it waits on.
+- Restarts: a session moving onto a new build gives queue passes a short time to finish their step, and a pass cut short records a wait, not a stop.
+
+## Where its code is
+
+- internal/orchestrator: admission, the worker, the promoter, the driver, the order, sharing a candidate, document candidates, recovery and handing back, conflicts, holds, and the waits on GitHub. The folder's code map lists each file and what it holds.
+- internal/runstate: the queue's own records, each candidate's record, the landing records, the stage holds, and the holds on files for returned changes.
+- internal/gitworktree: building a candidate, restoring one from its commit, and the Git half of a landing.
+
+## How to test it
+
+The tests sit beside the code in the orchestrator folder, one test file per subject. Search test names for the subject rather than reading the files from the top. A change to this part should be shown to keep rules 2, 3, 5, 7 and 10: a candidate written down before it is judged, a moved target rebuilding at no charge, a base check deciding whose failure it is, a cut stage keeping its passed checks, and a conflict handed back for one entry alone. The tests themselves were not read for this description.
+
+## Known traps
+
+1. A candidate is checked ahead of the current one only where a candidate lands as its own commit, that is in a project that does not publish. A candidate whose GitHub checks stand in for the local ones lands through a pull request, and nothing is checked ahead of it. (worker code)
+2. A candidate built again after the target moved under an entry already in progress keeps the entries it carried that still wait; it does not take the sharing the order would choose fresh. (worker code)
+3. Recording a landed change on its work item has a time bound. An item not recorded in time is passed over for the rest of the call so the entry behind it can land, and is tried first at the next call. (code map)
+4. The worker's code is about 96 KiB; only its first half was read for this description, so rules about the review stage and the checks stage beyond what its opening account says rest on the code map.
