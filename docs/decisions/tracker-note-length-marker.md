@@ -4,18 +4,30 @@ kind: decision
 title: Each tracker note the harness writes opens with a line giving its length
 supports:
     - beads-durable-workflow-store
+covers:
+    - internal/beads/noterecords.go
+checked_at: df6954d8aedc6a8e6787447ea5264ece8bcf3791
 status: active
 revisions:
     - action: created
       by: architect
       at: 2026-11-08T23:31:16.048552Z
       reason: 'Answers the reviewer''s reports report-bb1e3b5f and report-70a15869 (the same report filed twice on October 27): the note length marker added by the tracker read fix changed how every tracker note is stored, and nothing recorded the choice or its limits.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T12:19:11.504395Z
+      reason: 'Records the code this decision covers: internal/beads/noterecords.go, which writes the length line on every note the harness appends and removes it before notes are read (read at commit df6954d8aedc). The section is resent word for word to carry that; no wording changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
       by: harness
       at: 2026-11-08T23:31:16.048552Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2489, for document-2489.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 1
+      by: harness
+      at: 2026-12-03T12:19:11.504395Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4534, for document-4534.1 under the automatic approval policy
 ---
 # Each tracker note the harness writes opens with a line giving its length
 
