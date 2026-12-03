@@ -4,6 +4,15 @@ kind: design
 title: 'Forward progress: every admitted item moves or stops with an owner, slots fill when work and capacity exist, recovery ends, and the harness repairs within bounds when management cannot'
 supports:
     - v1-goals
+covers:
+    - internal/readmodel
+    - internal/health
+    - internal/followup
+    - internal/runrecover
+    - internal/developerslot
+    - internal/cli/schedule.go
+    - internal/cli/status.go
+checked_at: cf26a4be719f10258f1298f71e3e10c4d46a2d4d
 status: active
 revisions:
     - action: created
@@ -26,6 +35,10 @@ revisions:
       by: architect
       at: 2026-11-24T02:29:58.979443Z
       reason: 'Part of the architect''s review of every design against the code. The design read as though all of it were built. Its Build section now says, piece by piece, what is built and what remains, and decides where the code and the design differ: the two lists of reasons about empty slots, the continues the harness already makes, the release of a hold by a follow-up check, and the release act that has nothing left to release. Read at main d09aba1e586b.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T22:02:48.834915Z
+      reason: 'yoyodyne-ihd7.8: names the code this design covers, so its header lists the parts it describes: the read model, the health observation, the follow-up store, the run recovery tool, the developer slots, and the scheduler''s pull and status commands. Each path was listed at main e53acf2d0fc5 on December 3. The reviewer checklist is sent back word for word; no text changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -52,6 +65,11 @@ approvals:
       by: harness
       at: 2026-11-24T02:29:58.979443Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3805, for document-3805.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 5
+      by: harness
+      at: 2026-12-03T22:02:48.834915Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4943, for document-4943.1 under the automatic approval policy
 ---
 # Forward progress: every admitted item moves or stops with an owner, slots fill when work and capacity exist, recovery ends, and the harness repairs within bounds when management cannot
 
