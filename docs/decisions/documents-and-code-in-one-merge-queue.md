@@ -4,6 +4,10 @@ kind: decision
 title: Documents and code stay in one merge queue, the ruled order is finished first, and GitHub's merge queue waits on measured waits
 supports:
     - milestone-goals
+covers:
+    - internal/orchestrator/mergequeueorder.go
+    - internal/orchestrator/mergequeuedocumentbatch.go
+checked_at: 0fd4a681cc05ae011e2423b96a6767dac52619e5
 status: active
 revisions:
     - action: created
@@ -18,6 +22,10 @@ revisions:
       by: architect
       at: 2026-12-03T01:44:25.124386Z
       reason: 'Reviewer report 9f2ec2a5 on the scheduled document pass (yoyodyne-ihd7.5): it builds the upkeep design''s rule that a document entry never starts ahead of code already waiting, while decision 2 still said documents take turns with code. Decision 2 and decision 1 now say documents never start ahead of waiting code; taking turns is a rejected alternative, and the reviewer check follows. Held until that item closes, so the record never runs ahead of the code.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T19:39:45.654355Z
+      reason: 'Names the code this decision covers, for naming the code each design covers (yoyodyne-ihd7.8): the queue order file, where the age rule is removed and documents never start ahead of waiting code, and the document batch file, where up to eight waiting documents land together. Both read at main 0fd4a681cc05 and found to match decisions 1 and 2. The section text is unchanged; only the covered code is added.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -34,6 +42,11 @@ approvals:
       by: harness
       at: 2026-12-03T01:44:25.124386Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4483, for document-4483.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 3
+      by: harness
+      at: 2026-12-03T19:39:45.654355Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4821, for document-4821.1 under the automatic approval policy
 ---
 # Documents and code in one merge queue, and GitHub's merge queue
 
