@@ -4,6 +4,11 @@ kind: design
 title: What each developer and reviewer invocation was sent, kept whole and read back exactly
 supports:
     - v1-goals
+covers:
+    - internal/orchestrator/invocations.go
+    - internal/review/invocations.go
+    - internal/backend/invocation.go
+checked_at: eba0f22103255b649cd5cdb5d35ea5b1260c064e
 status: active
 revisions:
     - action: created
@@ -14,6 +19,10 @@ revisions:
       by: architect
       at: 2026-11-22T18:52:10.167083Z
       reason: 'amendment-6e188caa, approved Nov 22: an adapter is handed a recorder with each request and starts the provider only after the record succeeds, sending exactly the bytes recorded, in place of a start that takes a recorded invocation as its argument, which cannot exist because both adapters compose the final text themselves. The check list, the invariant section and the rejected alternatives follow. Written from main a767be20b.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T15:53:24.186964Z
+      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers: where developer and reviewer invocations are recorded and the request the adapter is handed, each listed this morning. The section is resent word for word; nothing the design says changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -25,6 +34,11 @@ approvals:
       by: harness
       at: 2026-11-22T18:52:10.167083Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3517, for document-3517.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 2
+      by: harness
+      at: 2026-12-03T15:53:24.186964Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4642, for document-4642.1 under the automatic approval policy
 ---
 # What each invocation was sent
 
