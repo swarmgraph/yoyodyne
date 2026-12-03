@@ -8,7 +8,7 @@ supports:
 covers:
     - internal/doccoverage
     - internal/doccheck
-checked_at: e169b43271a517ed29a62e734d143ca58b766ccc
+checked_at: 5998dbcc2d032f4ead21fbe7fad84a49f4d21586
 status: active
 revisions:
     - action: created
@@ -47,6 +47,10 @@ revisions:
       by: architect
       at: 2026-12-03T12:08:08.749506Z
       reason: 'yoyodyne-ihd7.8: adds covers to the header, naming the coverage map code and the document check code this design describes. Section 2 is sent unchanged, so only the header and this revision log change. First of the header revisions that item asks for.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T16:43:37.332758Z
+      reason: 'Approves amendment-bcf55bc3d523f4a0276f84a68d1a4f6b from the developer of the history-less checkout fix (yoyodyne-wd2q): where the checkout lacks the target branch''s history, a checked_at the header check cannot find is reported as cannot tell, never as off the branch. The harness''s own document checks, which hold the history, still refuse a header truly off the branch. Two alternatives rejected. Only section 1 changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -93,6 +97,11 @@ approvals:
       by: harness
       at: 2026-12-03T12:08:08.749506Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4520, for document-4520.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 9
+      by: harness
+      at: 2026-12-03T16:43:37.332758Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4651, for document-4651.1 under the automatic approval policy
 ---
 # Design document upkeep
 
@@ -133,7 +142,9 @@ Both are built in the first build piece (yoyodyne-ihd7.2), with the header field
 
 Invariants keep their own scheme and already name the paths they constrain under scope; the map reads scope as covers and does not ask them to change.
 
-The header check, added to the document checks, refuses a header whose `covers` names a path that does not exist at the commit being checked, or whose `checked_at` is not a commit on the target branch. A document with no `covers` is not refused, and is listed by the map as describing no code.
+The header check, added to the document checks, refuses a header whose `covers` names a path that does not exist at the commit being checked, or whose `checked_at` is a commit the checkout holds that is not on the target branch. A document with no `covers` is not refused, and is listed by the map as describing no code.
+
+**A checkout made without its history.** Where the checkout running the check was made without the target branch's history, as GitHub's test job makes it, a `checked_at` the check cannot find in that checkout is not refused. The check reports, naming the document, that it cannot tell whether the commit is on the target branch because the history is missing, and it never reports such a header as off the target branch. On December 3, 2026 GitHub's test job, checking out without history, reported 31 correct headers as wrong; the fix for that (yoyodyne-wd2q) makes the check tell the two apart. The harness's own document checks run in a checkout that holds the history, so a header that is truly off the target branch is still refused before it lands. Two alternatives were rejected: having GitHub's job fetch the whole history, because it lengthens every documents-only job to check one field; and refusing a commit the check cannot find, because correct headers then fail whenever the history is missing.
 
 **Why still true results are not written into the header at once.** A quick check after a landing (section 4) that finds a document still true would, if it moved `checked_at` in the file, make a document landing for nearly every code landing. That breaks the second rule. So the harness records each check's result in its own record of document checks, kept in its state folder, and the header's `checked_at` moves only when the document's text changes, or in the one landing a week that section 5 describes. Wherever the harness says when a document was last checked, it reads the later of the header and that record.
 
