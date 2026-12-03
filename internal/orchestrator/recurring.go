@@ -419,9 +419,9 @@ type Fired struct {
 	Truncated bool `json:"truncated,omitempty"`
 	// OutOfTurns marks the partial passes that ended because all their turns were
 	// spent, rather than because a turn failed, gave no account, or was compacted
-	// twice. With Documents, how many documents the pass recorded, it is what
-	// says a pass an event of a named epic started moved that work forward
-	// (epicwake.Ended.MovedForward).
+	// twice. Documents is how many documents the pass recorded, and is what says
+	// a pass an event of a named epic started moved that work forward, however
+	// many of its turns it used (epicwake.Ended.MovedForward).
 	OutOfTurns bool `json:"out_of_turns,omitempty"`
 	Documents  int  `json:"documents,omitempty"`
 	// Untraced marks a pass that reported findings and left no trace of them
