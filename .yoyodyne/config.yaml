@@ -322,10 +322,13 @@ recurring_tasks:
     # the operator's observation, not a provider guarantee of cache retention.
     every: 45m
     enabled: true
-    # 8, up from 4, at the operator's direction of 2026-10-05. A design took
-    # her several passes at 4 turns each, so P0 designs queued behind one
-    # another for days; the ceiling is MaxRecurringTurns (10).
-    max_turns: 8
+    # 10, up from 8, at the operator's direction of 2026-12-03: a reply carries
+    # one document, so a pass of 8 turns wrote at most 8 of the hundred or so
+    # documents the design document upkeep epic owes. It was 8, up from 4, at
+    # the operator's direction of 2026-10-05, when a design took her several
+    # passes at 4 turns each and P0 designs queued behind one another for
+    # days. 10 is the ceiling, MaxRecurringTurns.
+    max_turns: 10
     prompt: |
       Your recurring pass over what is waiting on you.
 
