@@ -1092,7 +1092,7 @@ func printSupervision(stdout io.Writer, results []orchestrator.SupervisionResult
 // neither side names, so adding one means deciding which it is.
 func supervisionActed(outcome orchestrator.SupervisionOutcome) bool {
 	switch outcome {
-	case orchestrator.SupervisionReclaimed, orchestrator.SupervisionSettled:
+	case orchestrator.SupervisionReclaimed, orchestrator.SupervisionSettled, orchestrator.SupervisionItemsClosed:
 		return true
 	case orchestrator.SupervisionCarried, orchestrator.SupervisionQueued,
 		orchestrator.SupervisionStale, orchestrator.SupervisionUndelivered:

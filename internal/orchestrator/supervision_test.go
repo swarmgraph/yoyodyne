@@ -350,6 +350,10 @@ func (w *watchWhileActing) Exhaust(recorded exchange.Exchange) (exchange.Exchang
 	return w.inner.Exhaust(recorded)
 }
 
+func (w *watchWhileActing) SettleItemsClosed(recorded exchange.Exchange, items []string) (exchange.Exchange, error) {
+	return w.inner.SettleItemsClosed(recorded, items)
+}
+
 // Listing and holding are two moments, and a live carrier can finish in between:
 // it answers its round, releases the lease, and the sweep then finds that lease
 // free while its own listing still shows the round unanswered. Deciding from the
@@ -433,6 +437,71 @@ func (c *carrierFinishesAfterListing) Load(id string) (exchange.Exchange, error)
 
 func (c *carrierFinishesAfterListing) Hold(id string) (exchange.Release, bool, error) {
 	return c.inner.Hold(id)
+}
+
+// An answered question whose work items have all closed is about finished work,
+// and nobody is left who has to close it: the pass closes it, and the record says
+// that is why it ended. One naming an item still open, or one the tracker could
+// not be read for, is left open.
+func TestAPassClosesAnAnsweredQuestionOnceEveryItemItNamesIsClosed(t *testing.T) {
+	t.Parallel()
+
+	store, reports := supervisionStores(t)
+	finished := openExchange("exchange-"+strings.Repeat("d", 32), 3)
+	finished.Question = "do the proposals for yoyodyne-ihd7.7 and yoyodyne-ihd7.5.1 describe what will be built?"
+	finished.Rounds = []exchange.Round{answeredRound(1, "yes")}
+	finished.Rounds[0].Question = finished.Question
+	save(t, store, finished)
+	unfinished := openExchange("exchange-"+strings.Repeat("e", 32), 3)
+	unfinished.Question = "is yoyodyne-ihd7.7 enough without yoyodyne-jrmy, a yoyodyne-specific change?"
+	unfinished.Rounds = []exchange.Round{answeredRound(1, "no")}
+	unfinished.Rounds[0].Question = unfinished.Question
+	save(t, store, unfinished)
+
+	var asked []string
+	loop := supervisionLoop(store, reports)
+	loop.Prefixes = []string{"yoyodyne"}
+	loop.ItemStatuses = func(ids []string) (map[string]string, error) {
+		asked = append(asked, ids...)
+		// yoyodyne-specific is shaped like an id and held by nothing.
+		return map[string]string{"yoyodyne-ihd7.7": "closed", "yoyodyne-ihd7.5.1": "closed", "yoyodyne-jrmy": "in_progress"}, nil
+	}
+	pass, err := loop.Run()
+	if err != nil {
+		t.Fatalf("Run() = %v", err)
+	}
+	if len(asked) != 4 {
+		t.Errorf("asked about %q, want each item named once, in one read", asked)
+	}
+	if !recorded(pass, finished.ID, SupervisionItemsClosed) {
+		t.Fatalf("results = %#v, want the finished question closed", pass.Results)
+	}
+	after := load(t, store, finished.ID)
+	if after.Outcome != exchange.OutcomeResolved || after.ClosedAt == nil {
+		t.Errorf("Outcome = %q, ClosedAt = %v, want it closed as settled", after.Outcome, after.ClosedAt)
+	}
+	if !strings.Contains(after.Settled, "every work item it names is closed") || !strings.Contains(after.Settled, "yoyodyne-ihd7.5.1") {
+		t.Errorf("Settled = %q, want why it ended, naming the items", after.Settled)
+	}
+	if recorded(pass, unfinished.ID, SupervisionItemsClosed) || !load(t, store, unfinished.ID).Open() {
+		t.Errorf("results = %#v, want the question naming an open item left open", pass.Results)
+	}
+	if len(reports.reports) != 0 {
+		t.Errorf("reports = %#v, want nobody told about an ordinary close", reports.reports)
+	}
+
+	// A tracker that cannot be read closes nothing and says why.
+	unread := openExchange("exchange-"+strings.Repeat("f", 32), 3)
+	unread.Question = "is yoyodyne-ihd7.7 done?"
+	save(t, store, unread)
+	loop.ItemStatuses = func([]string) (map[string]string, error) { return nil, fmt.Errorf("bd did not answer") }
+	pass, err = loop.Run()
+	if err == nil || !strings.Contains(err.Error(), "none was closed") {
+		t.Errorf("Run() = %v, want the unread tracker said", err)
+	}
+	if recorded(pass, unread.ID, SupervisionItemsClosed) || !load(t, store, unread.ID).Open() {
+		t.Errorf("results = %#v, want nothing closed on an unread tracker", pass.Results)
+	}
 }
 
 // A product whose roles have never asked each other anything is nothing to

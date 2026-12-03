@@ -169,7 +169,7 @@ func TestEachEventStartsFromItsRecordThroughWhatStatusShows(t *testing.T) {
 		}, architect, "the document the-design (document-9.1), which answers Title " + stateOne + " (" + stateOne + "), was handed back by run run-doc"},
 		"a question between roles naming a member": {func(b *stateBench) {
 			b.ask("Is "+stateOne+" enough?", hours(1))
-		}, architect, "has a question between roles that is not settled"},
+		}, architect, "has a question between roles that is not answered"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

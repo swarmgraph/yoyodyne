@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -1317,8 +1318,21 @@ func supervisionLoopFrom(parts components) (orchestrator.SupervisionLoop, error)
 	if err != nil {
 		return orchestrator.SupervisionLoop{}, err
 	}
+	tracker := parts.tracker()
 	return orchestrator.SupervisionLoop{
 		Store: store,
+		// An exchange every work item of which is closed is closed by the pass, on
+		// one read of the statuses of the items the open exchanges name.
+		Prefixes: []string{string(parts.config.Product.ID)},
+		ItemStatuses: func(ids []string) (map[string]string, error) {
+			ctx, cancel := context.WithTimeout(context.Background(), trackerCommandTimeout)
+			defer cancel()
+			// A work item an asker named under "refers" may be anything it typed; one
+			// no tracker id could be is held by nothing, and is left out rather than
+			// failing the read of the rest.
+			valid := slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return !beads.ValidIssueID(id) })
+			return tracker.Statuses(ctx, valid)
+		},
 		Conductor: exchange.Conductor{
 			Store:           store,
 			ReferenceFinder: referenceFinder(parts),

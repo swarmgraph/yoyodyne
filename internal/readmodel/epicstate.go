@@ -795,14 +795,15 @@ func (s *epicStandings) childrenDoneAt(epic epicscope.Epic, entry epicprogress.E
 	return held > 0, handed, nil
 }
 
-// questionOpenAt reports a question between roles, or a directive, that names an
-// item and was not settled at a moment.
+// questionOpenAt reports a question between roles that names an item and was
+// waiting for its answer at a moment, or a directive that names it and was not
+// settled then. An answered question held nothing, as in questions.
 func (s *epicStandings) questionOpenAt(id string, at time.Time) bool {
 	open := func(since time.Time, settled ...*time.Time) bool {
 		return !since.After(at) && !slices.ContainsFunc(settled, func(end *time.Time) bool { return end != nil && !end.After(at) })
 	}
 	return slices.ContainsFunc(s.exchanges, func(asked exchange.Exchange) bool {
-		return open(asked.OpenedAt, asked.ClosedAt) && namesItem(id, questionsOf(asked)...)
+		return asked.AwaitsAnswerAt(at) && namesItem(id, questionsOf(asked)...)
 	}) || slices.ContainsFunc(s.directives, func(said directive.Directive) bool {
 		return said.Kind.Pauses() && len(said.Scope) > 0 && said.Affects(id) && open(said.ReceivedAt, said.ResolvedAt, said.WithdrawnAt, said.BecameAt)
 	})
@@ -1584,15 +1585,15 @@ func (s *epicStandings) questions(id string) []EpicWait {
 			ask(entry.Ownership.Owner, "person", epicHoldSays[backlog.HeldForAGate]+": "+singleLine(entry.HumanGate.Statement+entry.HumanGate.Unreadable, maxRefusalBytes))
 		}
 	}
+	// A question between roles holds the item only while it waits for its
+	// answer. Once answered, the asker may ask again or close it and owes neither,
+	// so an answered one nobody closed holds nothing; one whose items have all
+	// closed is closed by maintenance (exchange.Conductor.SettleItemsClosed).
 	for _, asked := range s.exchanges {
-		if !asked.Open() || !namesItem(id, questionsOf(asked)...) {
+		if !asked.AwaitsAnswer() || !namesItem(id, questionsOf(asked)...) {
 			continue
 		}
-		owes := asked.Answerer.Role
-		if last := len(asked.Rounds) - 1; last >= 0 && asked.Rounds[last].Answer != "" {
-			owes = asked.Asker.Role
-		}
-		ask(MoverOf(owes), "", "has a question between roles that is not settled: "+singleLine(asked.Question, maxRefusalBytes))
+		ask(MoverOf(asked.Answerer.Role), "", "has a question between roles that is not answered: "+singleLine(asked.Question, maxRefusalBytes))
 	}
 	return waits
 }
