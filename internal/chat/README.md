@@ -203,7 +203,10 @@ waiting on the role and its handed-over reports.
 role to save memories first, built by `memorySaveRequest` and
 `compactionSavePrompt`), `compact`, `measureSession`, `sessionBudget`.
 `memory.go`: `extractMemoryWrites`, `performMemoryWrites`,
-`applyMemoryWrite`, `renderMemories`, `keepsMemory`.
+`applyMemoryWrite`, `renderMemories` (with `memoryFullness`, how full the
+memory is and the warning from `memoryWarnPercent`), `renderMemoryResults` and
+`carryMemoryResults` (a note refused for want of room handed back whole),
+`keepsMemory`.
 
 ### How is a document write proposed, refused, approved?
 `document.go`. A reply's writes are checked by `refuseWrites`, where
