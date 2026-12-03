@@ -20,7 +20,7 @@ covers:
     - internal/cli/epicmerged.go
     - internal/cli/epicwake.go
     - internal/cli/epicdocuments.go
-checked_at: b9e0675fdbb8181e13cda21d07fc0c085a6166eb
+checked_at: ff67eb230966c0e653fd5545736764b25a1378d1
 status: active
 revisions:
     - action: created
@@ -95,6 +95,10 @@ revisions:
       by: architect
       at: 2026-12-03T13:46:55.291126Z
       reason: 'yoyodyne-ihd7.8: names the code this design describes, so it is checked against that code as it changes: the record of named epics, the progress record, joining, the check of the whole epic, epic cost, waking roles for epic events, the one decision, and the operator''s epic commands, each confirmed present on main at b9e0675fdbb8 by listing. The section is resent word for word; no wording changes. The approved pacing change (amendment-1a882a4bc85cacc96257df8e71c80220) is a separate later revision.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T14:38:57.130625Z
+      reason: 'Writes the approved amendment-1a882a4bc85cacc96257df8e71c80220: a pass that ends at its turn limit having recorded a document for its events is followed in about ten minutes and does not count toward moving them up. Held until yoyodyne-c0wj closes, because main does not do this yet; answers the reviewer''s report on that item. The rest of the section is unchanged.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -186,6 +190,11 @@ approvals:
       by: harness
       at: 2026-12-03T13:46:55.291126Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4562, for document-4562.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 18
+      by: harness
+      at: 2026-12-03T14:38:57.130625Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4564, for document-4564.1 under the automatic approval policy
 ---
 # Epic mode, second part
 
@@ -540,7 +549,11 @@ While any epic is open, a critical report that waits on one of the first three r
 
 Events are gathered for ten minutes, so several at once cost one pass. An event is settled when its cause is: the stop decided, the design landed, the question answered. A pass that ends without settling one is started again after an hour. After two such passes the event goes to the next role up, and from the Lead Product Manager to status as a problem.
 
+One exception, ruled on December 3, 2026 for yoyodyne-c0wj. A pass that ends at its turn limit having published or recorded at least one document for the events that woke it is moving that work forward, though it did not finish. The next pass for those events then starts about ten minutes after it ends, not an hour, and it does not count toward the two passes after which an event moves to the next role up or to status. A pass that records no document for them keeps the hourly rule and counts as before. Rejected: counting every pass alike, because a role working through many documents one at a time would be sent up and then to status while it was making progress.
+
 When every open epic waits on the operator or on something outside, no event is owed and nobody runs. A critical report or an automatic hold still starts its pass then. An answer, a landed change or the cleared cause is the event that wakes the roles. With no open epic nothing is started, the review of unmet goals included; what waits is shown in status. The harness's own detection of stops, waits and unhealthy services uses no model and runs as always. The operator's own conversation is never held.
+
+A reviewer can check: a pass that ends at its turn limit having recorded a document for its events is followed after about ten minutes and leaves those events with the same role; a pass that recorded none is followed after an hour and counts toward moving them up.
 
 ### Where each step is recorded
 
