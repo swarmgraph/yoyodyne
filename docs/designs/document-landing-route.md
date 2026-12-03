@@ -18,6 +18,10 @@ revisions:
       by: architect
       at: 2026-11-23T22:38:09.152473Z
       reason: 'amendment-132b496a4dd80ace74a577b0a50a2cc5: point 7 said the development manager''s release of a document stopped after three returned runs, and the hold before it, were not built. Both are in internal/chat/documentreturns.go at e5a1c6223139. The point now says how they work, and that a release allows one run rather than a fresh count. Points 1 to 6 are unchanged.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T15:32:04.361093Z
+      reason: 'amendment-3e867515f57ce462d8a4f430ad12ca60 and reviewer report 72494e3c: rule 2 names the parts folder, which the change for part descriptions landing like designs (yoyodyne-arwd) admits. Held until that item closes, because main at f2768e4fd71c still admits only the product, designs and decisions folders. Points 1 and 3 to 7 are copied unchanged from main.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -34,6 +38,11 @@ approvals:
       by: harness
       at: 2026-11-23T22:38:09.152473Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3751, for document-3751.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 3
+      by: harness
+      at: 2026-12-03T15:32:04.361093Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4608, for document-4608.1 under the automatic approval policy
 ---
 # A route of its own for landing confirmed documents
 
@@ -46,7 +55,7 @@ The ruling was made on October 11 and recorded on yoyodyne-eek; this document is
 ## The rules
 
 1. **Its own count.** A document landing reserves against `execution.document_landings`, default 2, and never against `execution.max_concurrent_developers`. A landing never waits on, takes, or delays a developer slot, and no developer run waits on a landing. A heavy check inside a landing takes a machine-wide permit under the design for capacity for heavy checks (yoyodyne-ifd.429.47), like any run.
-2. **Which changes qualify.** Only a candidate whose every changed path is inside `docs/product`, `docs/designs`, or `docs/decisions` (including its invariants), or one of their directory indexes. Any other candidate is refused from this route before any check runs, and goes the ordinary way.
+2. **Which changes qualify.** Only a candidate whose every changed path is inside `docs/product`, `docs/designs`, `docs/decisions` (including its invariants), or `docs/parts`, where part descriptions are filed, or one of their directory indexes. Part descriptions land through this route under the same approval setting as designs, without asking the operator, as built under yoyodyne-arwd. Any other candidate is refused from this route before any check runs, and goes the ordinary way.
 3. **Checks.** The project declares `document_checks`. In this repository the development manager sets them under section 6 of portable agent configuration: `internal/terms`, `scripts/vocabulary`, `internal/doclink`, `internal/artifact`, `internal/conformance`, and any other test that reads a governed document. The race check is never one of them, carrying forward yoyodyne-au1. A project that declares no `document_checks` runs its full checks. Evidence is bound to the exact candidate and to the digest of the document check set, as the invariant on evidence bound to the reviewed revision requires. A test that reads documents but is missing from the list is caught by the full checks on the target branch: that is a failure on the target branch, the development manager adds the test to the list, and the landing is not reversed.
 4. **Unchanged: review and the protected merge.** An independent reviewer judges every document against the intent it claims to serve. The merge goes through the pull request, and through the merge queue when it is switched on. No document lands on the say of the role that wrote it.
 5. **What replaces the two-document limit.**
