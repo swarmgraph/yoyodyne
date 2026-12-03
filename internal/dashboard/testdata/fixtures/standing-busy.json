@@ -1120,5 +1120,67 @@
         "yoyodyne-ifd.230"
       ]
     }
+  ],
+  "blocked_groups": [
+    {
+      "key": "yours",
+      "name": "Waiting on you",
+      "count": 1,
+      "counted": true,
+      "entries": [
+        {
+          "identity": "blocked:human-gate:signing-key:yoyodyne-ifd.436.1",
+          "step": {
+            "command": "yoyo gate record signing-key --for yoyodyne-ifd.436.1 --by \u003cyou\u003e --did \"\u003cwhat you did\u003e\"",
+            "does": "records that you took the step the item keeps for a person: load the release signing key into the keychain"
+          }
+        }
+      ]
+    },
+    {
+      "key": "product-manager",
+      "name": "Waiting on the Lead Product Manager",
+      "count": 3,
+      "counted": true,
+      "entries": [
+        {
+          "identity": "blocked:report::"
+        },
+        {
+          "identity": "blocked:directive:directive-4f2c:"
+        },
+        {
+          "identity": "blocked:conversation-carried-item:yoyodyne-ifd.188:yoyodyne-ifd.188"
+        }
+      ]
+    },
+    {
+      "key": "architect",
+      "name": "Waiting on the architect",
+      "count": 3,
+      "counted": true,
+      "entries": [
+        {
+          "identity": "blocked:amendment:amendment-3f9a1c2e8b7d4f6a9c1e2b3d4f5a6b7c:yoyodyne-ifd.210"
+        },
+        {
+          "identity": "blocked:amendment:amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d:yoyodyne-ifd.432.5"
+        },
+        {
+          "identity": "blocked:document-approval:chat-a06587022b9caf04cbbb20d8f6fe8c13/document-412.1:"
+        }
+      ]
+    },
+    {
+      "key": "development-manager",
+      "name": "Waiting on the development manager",
+      "count": 1,
+      "counted": true,
+      "entries": [
+        {
+          "identity": "blocked:held-work::"
+        }
+      ]
+    }
   ]
 }

@@ -505,6 +505,15 @@
           <div class="section-ready">
             <ul id="factory-problems" class="degraded" hidden></ul>
             <div id="factory-kinds" class="problem-kinds">
+              <div class="problem-kind problem-kind-blocked">
+                <h3 class="problem-kind-heading">Blocked (0): work waiting on a decision somebody has not made yet</h3>
+                <details class="blocked-group blocked-group-yours blocked-yours" data-blocked-group="yours">
+                  <summary class="problem-kind-summary">
+                    <h4 class="problem-kind-heading">Nothing waits on you</h4>
+                  </summary>
+                  <ul class="held-list"></ul>
+                </details>
+              </div>
               <div class="problem-kind problem-kind-degraded">
                 <h3 class="problem-kind-heading">Degraded (4): work still running, but slower or limited, including work held until the AI provider has capacity for it</h3>
                 <ul class="held-list">

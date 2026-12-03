@@ -1,0 +1,237 @@
+package readmodel
+
+import (
+	"context"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/ownership"
+	"github.com/mason-bryant/yoyodyne/internal/report"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
+)
+
+// blockedStanding is a standing whose line carries the entries given, with its
+// problems and groups derived from them as a reading derives them.
+func blockedStanding(entries ...Attention) Standing {
+	standing := Standing{ObservedAt: moment, NeedsHuman: entries}
+	standing.SetProblems(nil)
+	return standing
+}
+
+func groupKeys(groups []BlockedGroup) []string {
+	keys := make([]string, 0, len(groups))
+	for _, group := range groups {
+		keys = append(keys, group.Key)
+	}
+	return keys
+}
+
+func groupOf(t *testing.T, groups []BlockedGroup, key string) BlockedGroup {
+	t.Helper()
+	for _, group := range groups {
+		if group.Key == key {
+			return group
+		}
+	}
+	t.Fatalf("no group %q among %v", key, groupKeys(groups))
+	return BlockedGroup{}
+}
+
+func addressedTo(id string, role domain.AgentRole, item string) Attention {
+	filed := filedReport(id, report.SeverityWarning, moment.Add(-3*time.Hour))
+	filed.For = role
+	filed.WorkItemID = item
+	return addressedReportAttention(filed)
+}
+
+// What waits on the operator is the first group, and each of its entries says
+// what he can do: the whole command and what it does, or every answer a
+// question takes with the command that gives it and what it causes. An entry
+// naming him that offers fewer answers than its question takes is a fault in
+// the harness, not his.
+func TestTheOperatorsGroupComesFirstAndSaysWhatHeCanDo(t *testing.T) {
+	t.Parallel()
+	hold := operatorHoldAttention(runstate.OperatorHold{HeldAt: moment.Add(-time.Hour)})
+	question := concernAttention(ConcernWait{
+		ConcernID: "c4.1", ConversationID: "chat-1", Agent: "product-manager", Role: domain.RoleProductManager,
+		Kind: "judgement", Subject: "a billing page", Question: "Should hosted billing be built?", Options: []string{"yes", "no"},
+	})
+	onlyYes := operatorActionAttention(OperatorAction{
+		Key: "report:report-00000000000000000000000000000031", Subject: "the meter readers' fix", ReportID: "report-00000000000000000000000000000031",
+		Needs:  "Does the fix for the meter readers belong in the upkeep epic? `yoyo epic add ex-1 ex-2` puts it there.",
+		Reason: ownership.OperatorFundamentalIntent, Since: moment.Add(-5 * time.Hour),
+	})
+	architect := addressedTo("report-00000000000000000000000000000032", domain.RoleArchitect, "ex-7")
+	standing := blockedStanding(hold, question, onlyYes, architect)
+
+	if keys := groupKeys(standing.BlockedGroups); !slices.Equal(keys, []string{BlockedYours, BlockedArchitect, BlockedHarnessFault}) {
+		t.Fatalf("groups = %v, want the operator's first, then the architect's, then the harness's faults", keys)
+	}
+	yours := standing.BlockedGroups[0]
+	if yours.Count != 2 || !yours.Counted || yours.Heading() != "Waiting on you: 2" {
+		t.Fatalf("the operator's group = %+v, want his two entries counted", yours)
+	}
+	steps := map[string][]string{}
+	for _, entry := range yours.Entries {
+		if entry.Step == nil {
+			t.Fatalf("entry %s in his group carries no step", entry.Identity)
+		}
+		steps[entry.Identity] = entry.Step.Lines()
+	}
+	if got := steps["blocked:"+attentionIdentity(hold)]; len(got) != 1 || got[0] != "Type `yoyo resume`: lifts your hold, so the harness starts work again" {
+		t.Errorf("the hold's step = %q", got)
+	}
+	answers := steps["blocked:"+attentionIdentity(question)]
+	if len(answers) != 3 || answers[0] != "It asks: Should hosted billing be built?" ||
+		!strings.Contains(answers[1], `To answer "yes", type `+"`yoyo chat --message \"answer c4.1 yes\"`") ||
+		!strings.Contains(answers[2], `To answer "no", type `+"`yoyo chat --message \"answer c4.1 no\"`") ||
+		!strings.Contains(answers[2], "is told your answer") {
+		t.Errorf("the question's step = %q, want both answers, each with its command and what it causes", answers)
+	}
+	fault := groupOf(t, standing.BlockedGroups, BlockedHarnessFault)
+	if fault.Count != 1 || fault.Entries[0].Identity != "blocked:"+attentionIdentity(onlyYes) || fault.Entries[0].NoStep != BlockedNoStepSays || fault.Entries[0].Step != nil {
+		t.Errorf("the harness's faults = %+v, want the question offering one answer, saying it offers no step", fault)
+	}
+	if BlockedCount(standing.BlockedGroups) != 4 {
+		t.Errorf("BlockedCount = %d, want every entry counted with epic mode off", BlockedCount(standing.BlockedGroups))
+	}
+
+	// Nothing waiting on him is still said, first.
+	empty := blockedStanding(architect)
+	if keys := groupKeys(empty.BlockedGroups); !slices.Equal(keys, []string{BlockedYours, BlockedArchitect}) || empty.BlockedGroups[0].Heading() != "Nothing waits on you" {
+		t.Errorf("groups = %v, heading %q, want his group first saying nothing waits on him", keys, empty.BlockedGroups[0].Heading())
+	}
+}
+
+// An entry leaves the operator's group on the first reading after his answer
+// is recorded: once he lifts his hold, nothing of it is left on the list.
+func TestAnEntryLeavesTheOperatorsGroupOnceHisAnswerIsRecorded(t *testing.T) {
+	t.Parallel()
+	sources := quietSources()
+	sources.OperatorHolds = fakeOperatorHolds{held: true, hold: runstate.OperatorHold{HeldAt: moment.Add(-time.Hour)}}
+	before := ReadStanding(context.Background(), sources)
+	if yours := before.BlockedGroups[0]; yours.Key != BlockedYours || yours.Count != 1 || yours.Entries[0].Step == nil || yours.Entries[0].Step.Command != "yoyo resume" {
+		t.Fatalf("before = %+v, want his hold in his group with the command that lifts it", before.BlockedGroups)
+	}
+	sources.OperatorHolds = fakeOperatorHolds{}
+	after := ReadStanding(context.Background(), sources)
+	if yours := after.BlockedGroups[0]; yours.Key != BlockedYours || yours.Count != 0 {
+		t.Fatalf("after = %+v, want his group empty once the hold is lifted", after.BlockedGroups)
+	}
+}
+
+// While epic mode is on, every entry for work outside every open epic is one
+// group, last, with its sentence, and none of it is counted as blocked. What
+// waits on the operator stays his, a report naming no item is never put
+// outside, and an open epic is never an entry of its own. With epic mode off
+// the group does not exist and the same entries are counted.
+func TestWorkOutsideTheOpenEpicsIsOneUncountedGroupOnlyWhileEpicModeIsOn(t *testing.T) {
+	t.Parallel()
+	outsideItem := carriedItemAttention("ex-out", domain.ConversationWith(domain.RoleArchitect))
+	insideItem := carriedItemAttention("ex-in", domain.ConversationWith(domain.RoleArchitect))
+	epic := carriedItemAttention("ex-epic", domain.ConversationWith(domain.RoleProductManager))
+	outsideReport := addressedTo("report-00000000000000000000000000000041", domain.RoleDevelopmentManager, "ex-out-2")
+	pile := reportsAttention(report.Pile{Collected: 9, Unhandled: 9, Oldest: moment.Add(-200 * time.Hour), Worst: report.SeverityWarning})
+	gate := humanGateAttention("ex-out-3", HumanGateWait{Gate: "signed-off", Statement: "sign the release"})
+	standing := blockedStanding(outsideItem, insideItem, epic, outsideReport, pile, gate)
+	scope := EpicScope{
+		On: true, OpenEpics: []string{"ex-epic"},
+		Outside: func(item string) bool { return item != "ex-in" && item != "ex-epic" },
+	}
+
+	on := GroupBlocked(standing.Problems, scope)
+	keys := groupKeys(on)
+	if keys[0] != BlockedYours || keys[len(keys)-1] != BlockedOutside {
+		t.Fatalf("groups = %v, want the operator's first and the outside group last", keys)
+	}
+	outside := groupOf(t, on, BlockedOutside)
+	if outside.Counted || outside.Count != 2 || outside.Says != BlockedOutsideSays || outside.Heading() != "Outside the open epics: 2" {
+		t.Errorf("outside = %+v, want the item and the report about outside work, uncounted, with its sentence", outside)
+	}
+	for _, entry := range outside.Entries {
+		if entry.Identity != "blocked:"+attentionIdentity(outsideItem) && entry.Identity != "blocked:"+attentionIdentity(outsideReport) {
+			t.Errorf("outside carries %s", entry.Identity)
+		}
+	}
+	if yours := on[0]; yours.Count != 1 || yours.Entries[0].Identity != "blocked:"+attentionIdentity(gate) {
+		t.Errorf("the operator's group = %+v, want his step on outside work kept in it", yours)
+	}
+	if architect := groupOf(t, on, BlockedArchitect); architect.Count != 1 || architect.Entries[0].Identity != "blocked:"+attentionIdentity(insideItem) {
+		t.Errorf("the architect's group = %+v, want only the work inside the epic", architect)
+	}
+	for _, group := range on {
+		for _, entry := range group.Entries {
+			if entry.Identity == "blocked:"+attentionIdentity(epic) {
+				t.Errorf("the open epic is an entry of its own, in %s", group.Key)
+			}
+		}
+	}
+	if pm := groupOf(t, on, BlockedProductManager); pm.Count != 1 || pm.Entries[0].Identity != "blocked:"+attentionIdentity(pile) {
+		t.Errorf("the Lead Product Manager's group = %+v, want the report pile, which names no item, counted", pm)
+	}
+	if BlockedCount(on) != 3 {
+		t.Errorf("BlockedCount = %d with epic mode on, want the 3 entries that are not outside", BlockedCount(on))
+	}
+
+	off := GroupBlocked(standing.Problems, EpicScope{})
+	if slices.Contains(groupKeys(off), BlockedOutside) {
+		t.Errorf("groups with epic mode off = %v, want no outside group", groupKeys(off))
+	}
+	if BlockedCount(off) != 6 {
+		t.Errorf("BlockedCount = %d with epic mode off, want all 6 counted", BlockedCount(off))
+	}
+
+	// The summary's What is blocked leaves out what is outside, as the count does.
+	standing.BlockedGroups = on
+	blocked, _ := summarizeWaiting(SummaryInputs{Standing: &standing}, moment, summaryNames{})
+	for _, entry := range blocked.Entries {
+		if strings.Contains(strings.Join(append([]string{entry.Says}, entry.Detail...), " "), "ex-out") {
+			t.Errorf("the summary's Blocked says %q, which is outside the open epics", entry.Says)
+		}
+	}
+}
+
+// `yoyo status` prints one line for each group with its name and count, every
+// entry of the operator's group with its step, the outside group's sentence on
+// its line, and the other groups' entries only with --blocked; and its words
+// pass the project's word check.
+func TestStatusPrintsTheGroupsAndTheOperatorsStepsInPlainWords(t *testing.T) {
+	t.Parallel()
+	hold := operatorHoldAttention(runstate.OperatorHold{HeldAt: moment.Add(-time.Hour)})
+	outsideItem := carriedItemAttention("ex-out", domain.ConversationWith(domain.RoleArchitect))
+	insideItem := carriedItemAttention("ex-in", domain.ConversationWith(domain.RoleArchitect))
+	standing := blockedStanding(hold, outsideItem, insideItem)
+	standing.BlockedGroups = GroupBlocked(standing.Problems, EpicScope{On: true, Outside: func(item string) bool { return item == "ex-out" }})
+
+	short := standing.RenderBlocked(false)
+	for _, want := range []string{
+		"Blocked (2, not counting 1 outside the open epics):\n",
+		"  >> Waiting on you: 1 <<\n",
+		"      Type `yoyo resume`: lifts your hold, so the harness starts work again\n",
+		"  Waiting on the architect: 1\n",
+		"  Outside the open epics: 1 — " + BlockedOutsideSays + "\n",
+	} {
+		if !strings.Contains(short, want) {
+			t.Errorf("RenderBlocked(false) lacks %q:\n%s", want, short)
+		}
+	}
+	if strings.Contains(short, "ex-in") || strings.Contains(short, "ex-out") {
+		t.Errorf("RenderBlocked(false) prints other groups' entries:\n%s", short)
+	}
+	if strings.Index(short, "Waiting on you") > strings.Index(short, "Waiting on the architect") || strings.Index(short, "Waiting on the architect") > strings.Index(short, "Outside the open epics") {
+		t.Errorf("RenderBlocked(false) prints the groups out of order:\n%s", short)
+	}
+	all := standing.RenderBlocked(true)
+	if !strings.Contains(all, "ex-in") || !strings.Contains(all, "ex-out") {
+		t.Errorf("RenderBlocked(true) does not print every entry:\n%s", all)
+	}
+	words := ReadTextTerms("../..")
+	for _, rendered := range []string{all, BlockedNoStepSays, blockedHarnessFaultSay, blockedOtherWorkSays} {
+		if flagged := words.Render(rendered); flagged != rendered {
+			t.Errorf("the word check flags the Blocked list's wording:\n%s", flagged)
+		}
+	}
+}

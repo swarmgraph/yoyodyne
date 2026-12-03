@@ -578,10 +578,15 @@ func summarizeWaiting(in SummaryInputs, now time.Time, names summaryNames) (Summ
 	// below name with their next step, so it is said once, by the groups,
 	// wherever the groups could be read.
 	groupsRead := standing.NotStartableProblem == ""
+	// Work outside every open epic is waiting by design while epic mode is on,
+	// so it is not said to be blocked here (docs/designs/blocked-list-groups.md).
+	outside := outsideIdentities(standing.BlockedGroups)
 	var mine, theirs []Attention
 	for _, waiting := range standing.NeedsHuman {
 		switch {
 		case waiting.Kind == AttentionHeldWork && groupsRead:
+			continue
+		case outside[string(ProblemBlocked)+":"+attentionIdentity(waiting)]:
 			continue
 		case waiting.Mover.IsOperator(), waiting.Ownership.NeedsHand():
 			mine = append(mine, waiting)

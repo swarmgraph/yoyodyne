@@ -1748,6 +1748,109 @@ var standingWarningAgeSeconds = 5 * 60;
     return row;
   }
 
+  // ---- the Blocked list, in the read model's groups --------------------------
+
+  // The read model puts every blocked entry in one group (blocked_groups), and
+  // the page draws the groups as it is given them, grouping nothing itself
+  // (docs/designs/blocked-list-groups.md). Every group opens and closes and is
+  // closed when the page loads; a closed group still shows its name and count.
+  // openBlockedGroups is the groups the operator opened, kept only until the
+  // page is reloaded, so a poll that draws the list again leaves them open.
+  var openBlockedGroups = {};
+
+  function stepLines(step) {
+    var lines = [];
+    if (!step.question) {
+      lines.push(step.command ? { command: step.command, says: step.does } : { says: "What you can do: " + step.does });
+      return lines;
+    }
+    lines.push({ says: "It asks: " + step.question });
+    (step.answers || []).forEach(function (answer) {
+      lines.push({
+        lead: answer.answer ? "To answer " + answer.answer + ", type" : "Type",
+        command: answer.command,
+        says: answer.causes || ""
+      });
+    });
+    return lines;
+  }
+
+  function stepList(step) {
+    var list = el("ul", "blocked-step");
+    stepLines(step).forEach(function (line) {
+      var item = el("li", "held-reason");
+      if (line.command) {
+        item.appendChild(el("span", null, (line.lead || "Type") + " "));
+        item.appendChild(el("code", "blocked-command", line.command));
+        if (line.says) {
+          item.appendChild(el("span", null, ": " + line.says));
+        }
+      } else {
+        item.textContent = line.says;
+      }
+      list.appendChild(item);
+    });
+    return list;
+  }
+
+  function blockedGroupHeading(group) {
+    if (group.key === "yours") {
+      return group.count === 0 ? "Nothing waits on you" : ">> Waiting on you: " + group.count + " <<";
+    }
+    return group.name + ": " + group.count + (group.says ? ". " + group.says : "");
+  }
+
+  function renderBlockedGroups(groups, problems) {
+    var byIdentity = {};
+    problems.forEach(function (problem) { byIdentity[problem.identity] = problem; });
+    var counted = 0;
+    var outside = 0;
+    groups.forEach(function (group) {
+      if (group.counted) {
+        counted += group.count;
+      } else {
+        outside += group.count;
+      }
+    });
+    var section = el("div", "problem-kind problem-kind-blocked");
+    section.appendChild(el("h3", "problem-kind-heading", "Blocked (" + counted + (outside ? ", not counting " + outside + " outside the open epics" : "") + "): work waiting on a decision somebody has not made yet"));
+    groups.forEach(function (group) {
+      var details = el("details", "blocked-group blocked-group-" + group.key.replace(/[^a-z0-9-]/g, "-") + (group.key === "yours" ? " blocked-yours" : ""));
+      details.setAttribute("data-blocked-group", group.key);
+      if (openBlockedGroups[group.key]) {
+        details.setAttribute("open", "");
+      }
+      details.addEventListener("toggle", function () {
+        if (details.open) {
+          openBlockedGroups[group.key] = true;
+        } else {
+          delete openBlockedGroups[group.key];
+        }
+      });
+      var summary = el("summary", "problem-kind-summary");
+      summary.appendChild(el("h4", "problem-kind-heading", blockedGroupHeading(group)));
+      details.appendChild(summary);
+      var list = el("ul", "held-list");
+      (group.entries || []).forEach(function (entry) {
+        var problem = byIdentity[entry.identity];
+        if (!problem) {
+          return;
+        }
+        var row = problemRow(problem);
+        if (entry.step) {
+          row.appendChild(stepList(entry.step));
+        }
+        if (entry.no_step) {
+          row.appendChild(el("p", "held-reason", entry.no_step));
+        }
+        list.appendChild(row);
+      });
+      details.appendChild(list);
+      section.appendChild(details);
+    });
+    return section;
+  }
+
   function renderFactory() {
     var standing = model.standing;
     if (!standing) {
@@ -1768,6 +1871,10 @@ var standingWarningAgeSeconds = 5 * 60;
     clear(kinds);
     problemKinds.forEach(function (named) {
       var ofKind = problems.filter(function (problem) { return problem.kind === named.kind; });
+      if (named.kind === "blocked" && standing.blocked_groups) {
+        kinds.appendChild(renderBlockedGroups(standing.blocked_groups, ofKind));
+        return;
+      }
       if (ofKind.length === 0) {
         return;
       }

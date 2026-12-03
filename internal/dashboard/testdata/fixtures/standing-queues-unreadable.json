@@ -19,5 +19,14 @@
   "admitted_items": [],
   "startable_items": [],
   "merge_queues_problem": "the merge queues could not all be listed: decode the merge queue 7d2f0c41: unexpected end of JSON input",
-  "problems": []
+  "problems": [],
+  "blocked_groups": [
+    {
+      "key": "yours",
+      "name": "Waiting on you",
+      "count": 0,
+      "counted": true,
+      "entries": []
+    }
+  ]
 }

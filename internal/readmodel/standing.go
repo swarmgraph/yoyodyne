@@ -932,6 +932,10 @@ type Standing struct {
 	// source the list could not read whole.
 	Problems        []Problem `json:"problems"`
 	ProblemsProblem string    `json:"problems_problem,omitempty"`
+	// BlockedGroups is the problems of kind blocked in the groups every surface
+	// shows them in, the operator's first, and while epic mode is on the work
+	// outside every open epic last and uncounted (blockedgroups.go).
+	BlockedGroups []BlockedGroup `json:"blocked_groups"`
 	// HandedOnTasks is each clean-up the maintenance pass handed to the
 	// development manager after it failed the same way three passes in a row,
 	// which puts its run's entries among the leftovers of finished work.
@@ -1886,6 +1890,9 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	}
 	standing.HandedOnTasks, standing.FactoryProblemsProblem = readHandedOnTasks(sources, standing.FactoryProblemsProblem)
 	standing.SetProblems(fixing)
+	// SetProblems groups the Blocked list as if epic mode were off; the reading
+	// knows the epics, so it groups the list again under them.
+	standing.BlockedGroups = GroupBlocked(standing.Problems, epicScopeOf(standing.Epics, sources.Epics))
 	for index := range standing.NeedsHuman {
 		standing.NeedsHuman[index].titles = standing.Titles
 		standing.NeedsHuman[index].wording = standing.wording

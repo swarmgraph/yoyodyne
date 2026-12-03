@@ -32,6 +32,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -789,6 +790,9 @@ func TestARenderWithoutNodeFailsUnlessDeclaredUnavailable(t *testing.T) {
 // of the three pop-ups reaches each of its four and is closed in another, the
 // page reaches its own four, and no scenario sets a style or sends the token
 // anywhere but as a bearer to this origin — render.js refuses both.
+// openGroup is a group of the Blocked list drawn open.
+var openGroup = regexp.MustCompile(`<details class="blocked-group[^>]*\sopen[\s=>]`)
+
 func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 	node := renderer(t)
 	out := t.TempDir()
@@ -935,6 +939,16 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		// why, what approving and declining lead to, and why it is his, and a
 		// button that opens it whole.
 		"decisions": {
+			// The Blocked list in the read model's groups: what waits on the
+			// operator first, set apart in its words, each entry with every
+			// answer it takes; every group closed, its name and count shown.
+			`<details class="blocked-group blocked-group-yours blocked-yours" data-blocked-group="yours">`,
+			"&gt;&gt; Waiting on you: 3 &lt;&lt;",
+			"It asks: Approve or decline the proposed change amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d?",
+			`<code class="blocked-command">yoyo amendment approve amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d</code>`,
+			`<code class="blocked-command">yoyo amendment decline amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d --reason "&lt;why&gt;"</code>`,
+			`<details class="blocked-group blocked-group-architect" data-blocked-group="architect">`,
+			"Waiting on the Lead Product Manager: 2",
 			"What changes: a change to v1-goals: The legibility goal should say",
 			"If you approve: it is recorded, and the Lead Product Manager writes the new text of v1-goals itself",
 			"What changes: whether the Lead Product Manager goes on to propose: A billing page for hosted customers",
@@ -1240,6 +1254,24 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 				t.Errorf("the %s render lacks %q", scenario, expected)
 			}
 		}
+	}
+	// Every group of the Blocked list is closed when the page loads, and what
+	// waits on the operator is the first group, shown even when it is empty.
+	for _, scenario := range []string{"decisions", "busy", "roles", "degraded"} {
+		body := page(scenario)
+		groups := strings.Count(body, `<details class="blocked-group`)
+		if groups == 0 || strings.Count(body, `data-blocked-group="`) != groups {
+			t.Errorf("the %s render draws no Blocked groups, or draws one as something else", scenario)
+		}
+		if openGroup.MatchString(body) {
+			t.Errorf("the %s render opens a Blocked group on load", scenario)
+		}
+		if first := strings.Index(body, `data-blocked-group="`); first < 0 || !strings.HasPrefix(body[first:], `data-blocked-group="yours"`) {
+			t.Errorf("the %s render does not put what waits on the operator first", scenario)
+		}
+	}
+	if !strings.Contains(page("degraded"), ">Nothing waits on you</h4>") {
+		t.Errorf("the degraded render does not say that nothing waits on the operator")
 	}
 	// The held items are listed oldest hold first, in the order the model gave
 	// them. The two held waits are two piles now, so the order is read where

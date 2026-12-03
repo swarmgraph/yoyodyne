@@ -452,6 +452,9 @@ func (s *Standing) SetProblems(items []beads.WorkItem) {
 	s.ProblemsProblem = joinProblems(joinProblems(s.NeedsHumanProblem, s.FactoryProblemsProblem),
 		joinProblems(s.CapacityBlocked.RunsProblem, s.CapacityBlocked.ConversationsProblem))
 	s.reconcileOperatorSlice()
+	// Without the epic records in hand the list is grouped as with epic mode
+	// off; ReadStanding groups it again under the epics it read.
+	s.BlockedGroups = GroupBlocked(s.Problems, EpicScope{})
 }
 
 // reconcileOperatorSlice puts on the needs-a-human line every problem whose

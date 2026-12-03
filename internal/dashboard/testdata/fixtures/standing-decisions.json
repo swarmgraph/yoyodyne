@@ -1073,5 +1073,94 @@
         "yoyodyne-ifd.230"
       ]
     }
+  ],
+  "blocked_groups": [
+    {
+      "key": "yours",
+      "name": "Waiting on you",
+      "count": 3,
+      "counted": true,
+      "entries": [
+        {
+          "identity": "blocked:amendment:amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d:yoyodyne-ifd.432.5",
+          "step": {
+            "question": "Approve or decline the proposed change amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d?",
+            "answers": [
+              {
+                "answer": "approve",
+                "command": "yoyo amendment approve amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d",
+                "causes": "it is recorded, and the Lead Product Manager writes the new text of v1-goals itself; nothing is written for you"
+              },
+              {
+                "answer": "decline",
+                "command": "yoyo amendment decline amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d --reason \"\u003cwhy\u003e\"",
+                "causes": "v1-goals stays as it is, and the developer is told your reason"
+              }
+            ]
+          }
+        },
+        {
+          "identity": "blocked:directive:directive-4f2c:",
+          "step": {
+            "command": "yoyo directive resolve --resolution \"\u003chow it is settled\u003e\" directive-4f2c",
+            "does": "records how the direction is settled, and the work it pauses is pulled"
+          }
+        },
+        {
+          "identity": "blocked:document-approval:chat-91253e0e070c17b0663651cc48602122/document-2328.1:",
+          "step": {
+            "question": "Approve or decline a revision of v1-non-goals (\"V1 non-goals\")?",
+            "answers": [
+              {
+                "answer": "approve",
+                "command": "yoyo chat --message \"approve document-2328.1\"",
+                "causes": "it is published through a reviewed run, as a code change lands, and the Lead Product Manager is told"
+              },
+              {
+                "answer": "decline",
+                "command": "yoyo chat --message \"decline document-2328.1 \u003creason\u003e\"",
+                "causes": "nothing reaches the repository, and the Lead Product Manager is told your reason"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "product-manager",
+      "name": "Waiting on the Lead Product Manager",
+      "count": 2,
+      "counted": true,
+      "entries": [
+        {
+          "identity": "blocked:report::"
+        },
+        {
+          "identity": "blocked:conversation-carried-item:yoyodyne-ifd.188:yoyodyne-ifd.188"
+        }
+      ]
+    },
+    {
+      "key": "architect",
+      "name": "Waiting on the architect",
+      "count": 1,
+      "counted": true,
+      "entries": [
+        {
+          "identity": "blocked:amendment:amendment-3f9a1c2e8b7d4f6a9c1e2b3d4f5a6b7c:yoyodyne-ifd.210"
+        }
+      ]
+    },
+    {
+      "key": "development-manager",
+      "name": "Waiting on the development manager",
+      "count": 1,
+      "counted": true,
+      "entries": [
+        {
+          "identity": "blocked:held-work::"
+        }
+      ]
+    }
   ]
 }
