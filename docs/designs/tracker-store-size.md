@@ -4,6 +4,11 @@ kind: design
 title: 'Keeping the tracker store small: which writes change, when the store is rebuilt from its export, and the limit the harness keeps'
 supports:
     - v1-goals
+covers:
+    - internal/beads
+    - internal/maintain
+    - internal/dolttool
+checked_at: 1c06799f44d9cdb989e43d7acbf0921efc86a47c
 status: active
 revisions:
     - action: created
@@ -42,6 +47,10 @@ revisions:
       by: architect
       at: 2026-11-29T11:24:25.902244Z
       reason: 'yoyodyne-ifd.428.238: amendment-4ced332bfc096e6549f5f4e8d84245a7, approved by the architect. Adds the fourth write change: a kept value describing an item''s present state stays the same while the state does, and an unchanged value is not written again, because a slot reason naming another slot''s item made nearly half the commits after the November 19 rebuild. Rules, rather than leaving open, that bd''s option to keep no past versions is not used for now. Read whole at main 9b3bab1e4c8a; only this section changes.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T15:40:09.225887Z
+      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers: the one tracker reader and writer, the maintenance passes that run the rebuild and clear the backup folder, and the install of the pinned database program, each in the listing of internal this morning. The section is resent word for word; nothing the design says changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -88,6 +97,11 @@ approvals:
       by: harness
       at: 2026-11-29T11:24:25.902244Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4417, for document-4417.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 9
+      by: harness
+      at: 2026-12-03T15:40:09.225887Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4626, for document-4626.1 under the automatic approval policy
 ---
 # Keeping the tracker store small
 
