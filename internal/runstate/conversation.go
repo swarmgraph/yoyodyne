@@ -525,13 +525,19 @@ type PendingWrite struct {
 	// Action is "create" or "revise", kept as text because this record says what
 	// was waiting rather than deciding what is legal; what is legal is the
 	// artifact package's, and it judges this again when the write is carried out.
-	Action    string   `json:"action"`
-	Artifact  string   `json:"artifact"`
-	Kind      string   `json:"kind,omitempty"`
-	Title     string   `json:"title,omitempty"`
-	Supports  []string `json:"supports,omitempty"`
-	Directory string   `json:"directory,omitempty"`
-	Body      string   `json:"body"`
+	Action   string   `json:"action"`
+	Artifact string   `json:"artifact"`
+	Kind     string   `json:"kind,omitempty"`
+	Title    string   `json:"title,omitempty"`
+	Supports []string `json:"supports,omitempty"`
+	// Covers is the code the document says it covers, kept as the role wrote
+	// it: absent where it gave none, and an empty list where it removed the
+	// list (artifact.Write.Covers). A document kept until there is room is sent
+	// from this record, so a write recorded without it would be sent without the
+	// covers list it was written with.
+	Covers    *[]string `json:"covers,omitempty"`
+	Directory string    `json:"directory,omitempty"`
+	Body      string    `json:"body"`
 	// Section is the heading whose section Body replaces on a revision, the rest
 	// of the document kept as it was; empty, Body is the whole document. A record
 	// written before it was kept has none, which is what it meant then.

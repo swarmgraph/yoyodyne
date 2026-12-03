@@ -2,7 +2,9 @@ package chat
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -319,6 +321,118 @@ func TestTheNinthWaitingDocumentIsKeptUntilThereIsRoom(t *testing.T) {
 	}
 	if told := session.state.PendingTrackerResults; !strings.Contains(told, "One of them is settled, so it now takes that place") {
 		t.Fatalf("the role was told %q", told)
+	}
+}
+
+// sendingPublisher reads where each run stands as standingPublisher does, and
+// confirms and sends documents, keeping each one it was handed.
+type sendingPublisher struct {
+	*standingPublisher
+	sent []runstate.DocumentPublication
+}
+
+func (p *sendingPublisher) PublishesDocuments() bool { return true }
+
+func (p *sendingPublisher) PublishDocument(ctx context.Context, document runstate.DocumentPublication) (runstate.DocumentDelivery, error) {
+	p.sent = append(p.sent, document)
+	return p.standingPublisher.PublishDocument(ctx, document)
+}
+
+// A document kept because every waiting place was full is sent from the record
+// the conversation saved, usually by a later process, so it is sent with the
+// covers list it was written with, as one written into a free place is.
+func TestADocumentKeptForRoomIsSentWithTheCoversItWasWrittenWith(t *testing.T) {
+	t.Parallel()
+
+	provider := &fakeBackend{}
+	options, _ := documentOptions(t, provider)
+	options.Role, options.Agent = domain.RoleArchitect, string(domain.RoleArchitect)
+	options.DocumentPolicy = artifact.Policy{Designs: domain.ApprovalAutomatic}
+	publisher := &sendingPublisher{standingPublisher: &standingPublisher{standings: map[string]runstate.DocumentStanding{}}}
+	options.DocumentPublisher = publisher
+	session := openTestSession(t, options)
+	design := func(id string, covers *[]string) artifact.Write {
+		return artifact.Write{Action: artifact.WriteCreate, ID: id, Kind: artifact.KindDesign, Title: "Design " + id, Directory: "docs/designs", Covers: covers, Body: "# Design " + id + "\n\nWhat the code does.\n", Reason: "the header names the code it covers"}
+	}
+	// Every waiting place is taken by a design whose run is going.
+	for index := 1; index <= runstate.MaxPendingWrites; index++ {
+		writeID := fmt.Sprintf("document-%d.1", index)
+		write := design(fmt.Sprintf("design-%d", index), nil)
+		candidate, automatic, err := options.Documents.(confirmationPreparer).PrepareConfirmation(domain.RoleArchitect, write, options.DocumentPolicy, "confirmed under policy", fixedClock{}.Now())
+		if err != nil || !automatic {
+			t.Fatalf("PrepareConfirmation() = %v, %v", automatic, err)
+		}
+		session.writes = append(session.writes, &writeRecord{pending: PendingWrite{
+			ID: writeID, ConversationID: session.state.ConversationID, Turn: 1, Write: write,
+			Publication: &runstate.DocumentPublication{
+				Candidate: candidate, WriteID: writeID, ConversationID: session.state.ConversationID, Turn: 1, Owner: domain.RoleArchitect,
+				AuthorBackend: string(domain.BackendClaudeCode), AuthorModel: "opus",
+			},
+		}})
+		publisher.standings[writeID] = running(fmt.Sprintf("run-%d", index))
+	}
+	if err := session.record(); err != nil {
+		t.Fatal(err)
+	}
+
+	// The role writes the design in a turn of its own, as it does in a
+	// conversation.
+	covers := []string{"internal/chat", "internal/runstate/conversation.go"}
+	block, err := json.Marshal(map[string][]artifact.Write{"documents": {design("kept-design", &covers)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider.results = []backendapi.RunResult{{SessionID: "session-1", ResolvedModel: "opus", FinalText: "Here is the header.\n\n" + artifact.WriteFence + "\n" + string(block) + "\n```\n"}}
+	if _, err := session.Send(context.Background(), "Write the header."); err != nil {
+		t.Fatalf("Send() error = %v", err)
+	}
+	keptID := ""
+	for _, record := range session.writes {
+		if record.pending.Write.ID == "kept-design" && record.keptForRoom() {
+			keptID = record.pending.ID
+		}
+	}
+	if keptID == "" {
+		t.Fatalf("the design was not kept until there is room; the role was told %q", session.state.PendingTrackerResults)
+	}
+
+	// A later process reads the conversation back from its saved record.
+	later := openTestSession(t, options)
+	var kept *writeRecord
+	for _, record := range later.writes {
+		if record.pending.ID == keptID {
+			kept = record
+		}
+	}
+	if kept == nil || !kept.keptForRoom() {
+		t.Fatalf("the saved record does not keep %s until there is room", keptID)
+	}
+	if err := later.PublishDocuments(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if !kept.keptForRoom() {
+		t.Fatal("the kept document was let in while every place was taken")
+	}
+
+	// One place comes free, and the kept document is confirmed and sent.
+	later.writes[0].decided = true
+	if err := later.PublishDocuments(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	var sent *runstate.DocumentPublication
+	for index := range publisher.sent {
+		if publisher.sent[index].WriteID == keptID {
+			sent = &publisher.sent[index]
+		}
+	}
+	if sent == nil {
+		t.Fatalf("the kept document was not sent once a place came free; kept = %+v", kept.pending)
+	}
+	if got := sent.Candidate.Artifact.Covers; !slices.Equal(got, covers) {
+		t.Fatalf("the sent document covers %q, want %q as it was written", got, covers)
+	}
+	if !strings.Contains(sent.Candidate.Content, "covers:\n    - internal/chat\n    - internal/runstate/conversation.go\n") {
+		t.Fatalf("the sent document's header does not carry its covers:\n%s", sent.Candidate.Content)
 	}
 }
 
