@@ -31,6 +31,10 @@ revisions:
       by: architect
       at: 2026-12-03T02:06:57.597564Z
       reason: 'Answers the two questions holding the second half of the scheduled document pass (yoyodyne-ihd7.5.1), decided Dec 2 under amendment-797f816356c950d2d412cd2a193cfda1 and not written until now: revisions are written in an architect upkeep conversation of her own, one fresh turn per document, no tools, own limits; the weekly header landing is the harness''s own reviewed write with no revision entry. The command that writes one document is built there, not in the epic mode piece (yoyodyne-ihd7.7).'
+    - action: amended
+      by: architect
+      at: 2026-12-03T02:44:27.901667Z
+      reason: 'Reviewer report cc116f9c: section 7 recorded the operator''s land or keep answer on the waiting record, which drops a document once it may start, and the land-or-keep item (yoyodyne-p2cp) keeps answers out of the record of named epics so older builds still read it. Rules that each answer goes in a record of its own in the state folder, only added to, which also says when a let it land run started. Fixes the Recorded once line, build piece 4 and the reviewer check; adds two rejected options. Rest unchanged.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -62,6 +66,11 @@ approvals:
       by: harness
       at: 2026-12-03T02:06:57.597564Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4493, for document-4493.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 6
+      by: harness
+      at: 2026-12-03T02:44:27.901667Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4496, for document-4496.1 under the automatic approval policy
 ---
 # Design document upkeep
 
@@ -221,7 +230,7 @@ So an item that is going to wait waits less. No item without a hold is delayed: 
 
 While epic mode is on, one test decides everything in this section: whether a document is inside an open epic. A document is inside when it answers an open epic or a member of one, or when it covers code a member of an open epic touches. The code a member touches is found as in section 3: its description, notes and answering documents before it has a run, and the paths its runs changed after. A document answers an item through the `answers` field of the document write action, or through the first word of its latest revision's reason, as before; both still count, and the instructions name only the field. A document kept waiting that the operator has let land (below) counts as inside for this test alone.
 
-This section was revised on December 2, 2026 for the operator's four additions of that afternoon (yoyodyne-icea). In another project run in epic mode, three architect revisions were written, confirmed and then kept waiting without anyone being shown, because none named the epic item it served; at least two did serve members. Before this revision, a document written outside the epic waited as such documents had always waited, with no line on status and nobody woken. That no longer holds. It was revised again the same evening, after the reviewer of the second build piece found that nothing carried out the operator's answer to the question below; the fourth build piece now does.
+This section was revised on December 2, 2026 for the operator's four additions of that afternoon (yoyodyne-icea). In another project run in epic mode, three architect revisions were written, confirmed and then kept waiting without anyone being shown, because none named the epic item it served; at least two did serve members. Before this revision, a document written outside the epic waited as such documents had always waited, with no line on status and nobody woken. That no longer holds. It was revised again the same evening, after the reviewer of the second build piece found that nothing carried out the operator's answer to the question below; the fourth build piece now does. It was revised a third time later that evening, after the reviewer found that the answer was to be kept on the waiting record, which drops a document as soon as it may start; the answer now has a record of its own.
 
 ### Writing a document while epic mode is on
 
@@ -246,7 +255,7 @@ This repository's own architect persona, the persona file its configuration name
 
 Documents confirmed before epic mode began, or before this was built, that are not inside, are still kept waiting until epic mode ends. Each one is now:
 
-- **Shown.** Status carries a line, Documents kept waiting for the epics, listing up to ten, each with its title, the role that wrote it, the day it was confirmed, and who has to act next; past ten it gives the count. Who has to act next is the role that wrote it, such as the architect, until that role's first pass after the wake below ends, and after that it reads waiting on you. Once the operator has answered keep it, the line reads kept until epic mode ends, by your answer, and names nobody to act. The Design Documents page shows the same list as its own group above needs update, every state a word. To do so the page reads the harness's record of waiting documents beside the headers and main's history; it still changes nothing and spends nothing.
+- **Shown.** Status carries a line, Documents kept waiting for the epics, listing up to ten, each with its title, the role that wrote it, the day it was confirmed, and who has to act next; past ten it gives the count. Who has to act next is the role that wrote it, such as the architect, until that role's first pass after the wake below ends, and after that it reads waiting on you. Once the operator has answered keep it, the line reads kept until epic mode ends, by your answer, and names nobody to act. The Design Documents page shows the same list as its own group above needs update, every state a word. To do so the page reads the harness's record of waiting documents and its record of the operator's answers (below) beside the headers and main's history; it still changes nothing and spends nothing.
 - **Its writer woken once.** The first time the harness finds a document kept waiting, it wakes the role that wrote it, naming the document by identifier and title and listing the members as the refusal does. The wake is recorded on the document's waiting record, so a restart never repeats it. The role then ties it, withdraws it, or leaves it.
 - **Put to the operator once.** If the writer's first pass after the wake ends with the document still waiting, the operator is asked one question, put the way the epic mode design puts its question about an item that did not join: the title, who wrote it and when, that it serves none of the open epics, and whether to let it land now or keep it until epic mode ends. Epic mode is a hold he placed, so lifting it for one document is his; nothing else about the document is put to him.
 
@@ -256,8 +265,8 @@ Because writes outside the epics are now refused, this list only ever holds docu
 
 He answers the way he answers the epic mode design's question about an item that did not join, through the same command and the same dashboard decision. This design has not been checked against that path; the build piece reads it in the epic mode design and its code first and reuses it, adding no second way to answer.
 
-- **Recorded once.** The answer is recorded on the document's waiting record, with who answered and when. A restart neither asks again nor acts twice, and a second answer to the same question is refused, naming the first.
-- **Let it land.** The document counts as inside for the test above, for this document alone; epic mode stays on for everything else. Its publishing run starts as after `tie`: the confirmed text exactly as written, no new revision, no new confirmation, no second word check, and nothing counted against the three returned runs. The writer's conversation is told, and the document leaves the list when its run starts.
+- **Recorded once, in a record of its own.** Each answer is kept in a record of the operator's answers about kept documents, in the harness's state folder beside its other records. That record is only ever added to, one line per answer, naming the document's write identifier, the answer, who gave it and when; for let it land, a later line says when its publishing run was started. It is never kept on the document's waiting record, which drops the document as soon as it may start, and never in the record of named epics, which parts of the product still on an older build read strictly and would refuse whole. Neither of those records changes when an answer is given. A restart reads this record, so it neither asks again nor acts twice, and a second answer to the same question is refused, naming the first.
+- **Let it land.** The document counts as inside for the test above, for this document alone, because that test reads the record of answers; epic mode stays on for everything else. Its publishing run starts as after `tie`: the confirmed text exactly as written, no new revision, no new confirmation, no second word check, and nothing counted against the three returned runs. The start is recorded in the record of answers before the run is handed the document, so a restart between the two finds it already started. The writer's conversation is told, and the document leaves the list when its run starts.
 - **Keep it.** Recorded, and he is asked no more about it. The document stays listed as above until epic mode ends, when it is sent as every waiting document then is. Its writer may still tie it or withdraw it.
 - **No answer.** The document keeps waiting, and he is asked no more about it.
 
@@ -287,7 +296,7 @@ The quick check piece (yoyodyne-ihd7.4) refuses every quick check while epic mod
 1. **Refusing a write outside the epics, and tying a waiting document (yoyodyne-72un).** The test for inside, the refusal and its list, the line that opens a writing role's turn, the `tie` action, and the rule in the harness's own instructions for writing a document. About 450 lines. It builds the test for inside; the epic mode piece (yoyodyne-ihd7.7) uses that test rather than building its own.
 2. **Showing a waiting document, one wake, one question (yoyodyne-xi5w).** The status line, the page's group, the recorded wake, and the operator's question. About 400 lines. Needs piece 1, because who has to act next depends on `tie` existing.
 3. **The sentence in the shipped architect persona and in this repository's own (yoyodyne-vlzr).** Under 50 lines, below the 150 line floor of the work item size rule; the development manager may combine it with piece 1, which writes the same rule into the harness's instructions. The item carries a grant for this repository's architect persona file, naming this design.
-4. **Carrying out the operator's answer (an item the development manager names).** Recording the answer once on the waiting record, starting the publishing run for let it land through the same start `tie` uses, the status wording for keep it, and refusing a second answer. About 200 lines. Needs piece 2, which asks the question. It was named after piece 2 was already in the merge queue, so it stands as its own item rather than widening that one.
+4. **Carrying out the operator's answer (yoyodyne-p2cp).** The record of answers in the state folder, the test for inside reading it, starting the publishing run for let it land through the same start `tie` uses and recording that start, the status wording for keep it, and refusing a second answer. About 250 lines. Needs piece 2, which asks the question. It was named after piece 2 was already in the merge queue, so it stands as its own item rather than widening that one.
 
 ### What a reviewer can check here
 
@@ -296,6 +305,7 @@ The quick check piece (yoyodyne-ihd7.4) refuses every quick check while epic mod
 - A person's command is never refused.
 - A document kept waiting appears on status and on the Design Documents page with who has to act next, its writer is woken exactly once across a restart, and the operator is asked once only after that role's next pass leaves it waiting.
 - An answer to let a kept document land starts its publishing run exactly once, across a restart, with no new revision and no new confirmation, and leaves epic mode on for everything else; an answer to keep it is recorded, asks nothing more, and status says it is kept by his answer; a second answer is refused.
+- Each answer is found in the record of answers in the state folder; a test shows the record of named epics is exactly the same, every byte, before and after each answer, and that nothing about the answer is written on the waiting record.
 - `tie` on a kept document naming a member starts its publishing run with no new revision and no new confirmation; naming an item outside the epics is refused.
 - The shipped persona and this repository's own architect persona both carry the sentence above word for word.
 
@@ -312,6 +322,8 @@ The quick check piece (yoyodyne-ihd7.4) refuses every quick check while epic mod
 - **Leaving this repository's own persona to a person,** because a work item may grant that file, and sending a routine edit to the operator breaks the near autonomy standing goal.
 - **Asking the operator and leaving his answer to a person to carry out,** because a question whose answer changes nothing spends his attention for nothing.
 - **Widening the second piece to carry out the answer,** because it was already in the merge queue, and work in flight is not regrown.
+- **Keeping the answer on the document's waiting record,** because that record drops the document as soon as it may start, so a let it land answer would be lost at the moment it took effect and a restart could act on it twice.
+- **Keeping the answer in the record of named epics,** because parts of the product still on an older build read that record strictly and refuse it whole, so one answer would let nothing start while epic mode is on.
 
 ## 8. Commands, for a project run by hand
 
