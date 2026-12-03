@@ -4,6 +4,12 @@ kind: design
 title: Checking before implementation that a run can reach the environments its work item's criteria need
 supports:
     - v1-goals
+covers:
+    - internal/orchestrator/environments.go
+    - internal/orchestrator/environmentsleft.go
+    - internal/orchestrator/environmenttests.go
+    - internal/config/environments.go
+checked_at: eba0f22103255b649cd5cdb5d35ea5b1260c064e
 status: active
 revisions:
     - action: created
@@ -18,6 +24,10 @@ revisions:
       by: architect
       at: 2026-11-30T12:36:46.555324Z
       reason: 'Restores the two sentences in section 3 that the test helper item (yoyodyne-ifd.429.314) quotes, which document-4431.1 dropped. Carries the ruling of November 29 on how a developer check is given the developer''s restrictions: the provider''s own sandbox, else a copy that starts by refusing everything with each allowance sourced, else could not confirm, never passed. Records the Android emulator measurement from amendment-7e4d55585ce4f661740d99cb8fddaaf0 and the iOS simulator case.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T15:46:25.175253Z
+      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers: the environment check before the first turn, the environments still to be checked, the tests at the submitted head, and the environments setting, each listed this morning. The section is resent word for word; nothing the design says changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -34,6 +44,11 @@ approvals:
       by: harness
       at: 2026-11-30T12:36:46.555324Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4435, for document-4435.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 3
+      by: harness
+      at: 2026-12-03T15:46:25.175253Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4635, for document-4635.1 under the automatic approval policy
 ---
 # Checking a run's environment before implementation starts
 
