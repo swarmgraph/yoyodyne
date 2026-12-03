@@ -77,6 +77,18 @@ func TestDocumentCommandsAnswerFromHeadersAndHistory(t *testing.T) {
 	if code != 0 || !strings.Contains(stdout, "queue: needs review") || !strings.Contains(stdout, "1 commit to the code it covers") {
 		t.Fatalf("behind after a change code = %d, stdout = %q", code, stdout)
 	}
+	// The list of documents due names the same document with what was found of
+	// it, and the week's budget, and spends nothing.
+	stdout, stderr, code = runCLI(t, "document", "due", "--config", configPath)
+	if code != 0 || !strings.Contains(stdout, "queue: needs review") || !strings.Contains(stdout, "0 need an update and 1 need a review") ||
+		!strings.Contains(stdout, "document upkeep budget") || strings.Contains(stdout, "outside the open epics") {
+		t.Fatalf("due code = %d, stdout = %q, stderr = %q", code, stdout, stderr)
+	}
+	// A person's check names the one document it checks.
+	_, stderr, code = runCLI(t, "document", "check", "--config", configPath)
+	if code != 2 || !strings.Contains(stderr, "document check takes 1 argument(s)") {
+		t.Fatalf("check with no document code = %d, stderr = %q", code, stderr)
+	}
 }
 
 // `yoyo artifact check` fails on a header naming a path the repository does

@@ -53,10 +53,15 @@ type UpkeepPass struct {
 	// Budget reads the week's budget for document upkeep; the pass spends
 	// nothing without it.
 	Budget func() (Budget, error)
-	// MayStart is asked once before a pass, as the quick check asks it. Nil
-	// asks nothing.
+	// MayStart is asked of each document due before it is settled, as the
+	// quick check asks it: while epic mode is on, only a document inside an
+	// open epic is settled, and every other stays on the list. Nil asks
+	// nothing.
 	MayStart func(maystart.Start) maystart.Decision
-	Now      func() time.Time
+	// Scope reads the open epics each document is judged against, as the quick
+	// check's does.
+	Scope func(context.Context) (maystart.Scope, error)
+	Now   func() time.Time
 }
 
 // PassResult is what one pass did.
@@ -74,20 +79,15 @@ type PassResult struct {
 	// an earlier pass, with nothing it covers changed since. They stay on the
 	// list for the architect.
 	Left int
-	// Refused says why nothing was checked, where the decision on what may
-	// start refused the pass.
-	Refused string
+	// Outside is how many documents due the pass left on the list because the
+	// decision on what may start refused them: while epic mode is on, those
+	// inside no open epic, which are listed and not settled.
+	Outside int
 }
 
 // Run makes one pass.
 func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 	var result PassResult
-	if p.MayStart != nil {
-		if decision := p.MayStart(maystart.DocumentCheckAfterLanding()); !decision.MayStart() {
-			result.Refused = "the scheduled document pass does not run while the factory works only on the epics the operator named"
-			return result, nil
-		}
-	}
 	documents, err := p.Documents()
 	if err != nil {
 		return result, err
@@ -105,7 +105,15 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 	if err != nil {
 		return result, err
 	}
-	due := DueInOrder(standings)
+	may := mayCheck(ctx, p.MayStart, p.Scope)
+	var due []doccoverage.Standing
+	for _, standing := range DueInOrder(standings) {
+		if may(standing.Document) {
+			due = append(due, standing)
+		} else {
+			result.Outside++
+		}
+	}
 	if p.Budget == nil {
 		result.Waiting = len(due)
 		return result, nil
@@ -155,7 +163,7 @@ func (p UpkeepPass) settle(ctx context.Context, permit budget.Permission, head s
 	if err != nil || len(text) > MaxDocumentBytes {
 		return Check{}, false, nil
 	}
-	change, err := p.evidence(ctx, head, standing)
+	change, err := evidence(ctx, p.Git, head, standing, MaxPassEvidenceBytes)
 	if err != nil || len(change) > MaxPassEvidenceBytes {
 		return Check{}, false, nil
 	}
@@ -183,23 +191,24 @@ func (p UpkeepPass) settle(ctx context.Context, permit budget.Permission, head s
 
 // evidence is the change to the document's covered code it is handed: since
 // its last check, and including the landing a check found it untrue or could
-// not tell after, or the covered files whole where it was never checked.
-func (p UpkeepPass) evidence(ctx context.Context, head string, standing doccoverage.Standing) (string, error) {
+// not tell after, or the covered files whole where it was never checked,
+// stopping once past limit.
+func evidence(ctx context.Context, git doccoverage.Git, head string, standing doccoverage.Standing, limit int) (string, error) {
 	covers := standing.Document.Covers
 	if standing.CheckedAt == "" {
-		return p.coveredFiles(ctx, head, covers)
+		return coveredFiles(ctx, git, head, covers, limit)
 	}
 	from := standing.CheckedAt
 	if standing.State == doccoverage.StateNeedsUpdate || !standing.Behind() {
 		from += "^1"
 	}
-	return p.Git.DiffBetween(ctx, from, head, covers)
+	return git.DiffBetween(ctx, from, head, covers)
 }
 
 // coveredFiles is every file the document covers as head holds it, stopping
-// once past what a session is handed.
-func (p UpkeepPass) coveredFiles(ctx context.Context, head string, covers []string) (string, error) {
-	files, err := p.Git.TrackedFiles(ctx, head)
+// once past limit.
+func coveredFiles(ctx context.Context, git doccoverage.Git, head string, covers []string, limit int) (string, error) {
+	files, err := git.TrackedFiles(ctx, head)
 	if err != nil {
 		return "", err
 	}
@@ -208,12 +217,12 @@ func (p UpkeepPass) coveredFiles(ctx context.Context, head string, covers []stri
 		if !underAny(file, covers) {
 			continue
 		}
-		text, err := p.Git.Show(ctx, head, file)
+		text, err := git.Show(ctx, head, file)
 		if err != nil {
 			return "", err
 		}
 		fmt.Fprintf(&out, "## %s\n\n%s\n\n", file, text)
-		if out.Len() > MaxPassEvidenceBytes {
+		if out.Len() > limit {
 			break
 		}
 	}
@@ -271,15 +280,15 @@ func waitingFrom(due []doccoverage.Standing, latest map[string]doccoverage.Check
 
 // settledAlready says nothing a pass could learn of the document is new: its
 // latest check is the one its standing comes from, nothing it covers changed
-// since, and either the pass made that check or it found the document
-// untrue. Asking again would pay for the same answer; an untrue document waits
+// since, and either the pass or a person's command made that check against
+// the code as it stood, or it found the document untrue. Asking again would pay for the same answer; an untrue document waits
 // for the architect's revision instead.
 func settledAlready(standing doccoverage.Standing, latest map[string]doccoverage.CheckResult) bool {
 	check, found := latest[standing.Document.ID]
 	if !found || check.Commit != standing.CheckedAt || standing.Behind() {
 		return false
 	}
-	return check.Scheduled || check.Answer == doccoverage.AnswerUntrue
+	return check.Scheduled || check.ByPerson || check.Answer == doccoverage.AnswerUntrue
 }
 
 // lastCosts is what each document's latest upkeep call cost, by document id.
@@ -387,11 +396,11 @@ func (w *PassWatch) Look(ctx context.Context, now time.Time) {
 		if err != nil {
 			w.log("stopped: %v", err)
 		}
-		switch {
-		case result.Refused != "":
-			w.log("%s", result.Refused)
-		case len(result.Settled) > 0 || result.Waiting > 0:
+		if len(result.Settled) > 0 || result.Waiting > 0 {
 			w.log("settled %d document(s); %d wait for the budget; %s", len(result.Settled), result.Waiting, result.Budget.Line())
+		}
+		if result.Outside > 0 {
+			w.log("left %d document(s) due on the list because they are inside none of the epics the operator named", result.Outside)
 		}
 	}()
 }

@@ -79,11 +79,18 @@ type Checker struct {
 	Asker     Asker
 	Record    *Record
 	Now       func() time.Time
-	// MayStart is asked once before a landing's documents are checked, as every
-	// way the harness starts work asks (internal/maystart). While the factory
-	// works only on the epics the operator named it refuses, and nothing is
-	// checked or recorded. Nil asks nothing.
+	// MayStart is asked before each document is checked, as every way the
+	// harness starts work asks (internal/maystart). While the factory works
+	// only on the epics the operator named, it lets a document be checked only
+	// when the document is inside one of them; one it refuses is not checked,
+	// nothing is recorded for it, and it stays listed as behind the code. Nil
+	// asks nothing.
 	MayStart func(maystart.Start) maystart.Decision
+	// Scope reads the open epics and the code their members touch, which each
+	// document is judged against while epic mode is on; it is read once a
+	// landing. Nil, or one that cannot be read, leaves every document unjudged,
+	// so none is checked while epic mode is on.
+	Scope func(context.Context) (maystart.Scope, error)
 	// Budget reads the week's budget for document upkeep. Once it is spent no
 	// check is made: the documents the landing touched are left behind the
 	// code and listed as needs review. Nil holds the checks to no budget.
@@ -104,9 +111,7 @@ func (c Checker) CheckLanding(ctx context.Context, commit string) ([]Check, erro
 	if onlyDocuments(files, homes) {
 		return nil, nil
 	}
-	if c.MayStart != nil && !c.MayStart(maystart.DocumentCheckAfterLanding()).MayStart() {
-		return nil, nil
-	}
+	may := mayCheck(ctx, c.MayStart, c.Scope)
 	var week *Budget
 	if c.Budget != nil {
 		read, err := c.Budget()
@@ -130,6 +135,9 @@ func (c Checker) CheckLanding(ctx context.Context, commit string) ([]Check, erro
 				continue
 			}
 			seen[document.ID] = true
+			if !may(document) {
+				continue
+			}
 			if week != nil && week.Spent() {
 				return recorded, nil
 			}
@@ -196,6 +204,24 @@ func (c Checker) check(ctx context.Context, permit budget.Permission, commit str
 	}
 	check.Answer, check.Reason = answer, reason
 	return check, true, nil
+}
+
+// mayCheck is the decision on what may start, asked of each document: whether
+// it may be checked now. The open epics are read once, and only where epic
+// mode is what the answer turns on.
+func mayCheck(ctx context.Context, mayStart func(maystart.Start) maystart.Decision, scope func(context.Context) (maystart.Scope, error)) func(doccoverage.Document) bool {
+	if mayStart == nil {
+		return func(doccoverage.Document) bool { return true }
+	}
+	var read maystart.Scope
+	if scope != nil {
+		if found, err := scope(ctx); err == nil {
+			read = found
+		}
+	}
+	return func(document doccoverage.Document) bool {
+		return mayStart(maystart.DocumentCheckOf(read, document.Answers, document.Covers)).MayStart()
+	}
 }
 
 func (c Checker) now() time.Time {

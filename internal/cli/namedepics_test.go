@@ -126,7 +126,7 @@ func TestEveryPartThatBeginsARunIsWiredTheDecisionOnTheNamedEpics(t *testing.T) 
 		maystart.JoiningJudgment: maystart.JudgmentOfAPiece(epicprogress.Naming{WorkItemID: "yoyodyne-other", NamedAt: time.Now()}),
 		maystart.WholeEpicCheck:  maystart.CheckOfTheEpic(epicprogress.Naming{WorkItemID: "yoyodyne-other", NamedAt: time.Now()}),
 		maystart.CommentJudgment: maystart.JudgmentOfAComment(epicprogress.Naming{WorkItemID: "yoyodyne-other", NamedAt: time.Now()}),
-		maystart.DocumentCheck:   maystart.DocumentCheckAfterLanding(),
+		maystart.DocumentCheck:   maystart.DocumentCheckOf(maystart.Scope{On: true}, []string{"yoyodyne-other"}, nil),
 	}
 	if trigger.WouldStart(notRuns[maystart.RecurringPass]).MayStart() || trigger.EpicsChanged().IsZero() {
 		t.Error("the check for missed passes does not read this product's named epics")

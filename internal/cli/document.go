@@ -2,8 +2,11 @@ package cli
 
 // `yoyo document` answers, from document headers and the target branch's
 // history alone, which documents cover a file, which code no part description
-// covers, and which documents are behind the code they cover. It spends
-// nothing and changes nothing; internal/doccoverage works out every answer.
+// covers, which documents are behind the code they cover, and which are due;
+// those spend nothing and change nothing, and internal/doccoverage works out
+// every answer. `yoyo document check` is the one that spends: it makes the
+// quick check of the one document a person names (internal/doccheck, one.go),
+// for a project run by hand (docs/designs/design-document-upkeep.md, section 8).
 
 import (
 	"context"
@@ -17,9 +20,11 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/doccheck"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
+	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/governeddoc"
 	"github.com/mason-bryant/yoyodyne/internal/invariant"
+	"github.com/mason-bryant/yoyodyne/internal/maystart"
 )
 
 func runDocument(ctx context.Context, args []string, stdout, stderr io.Writer) int {
@@ -34,6 +39,10 @@ func runDocument(ctx context.Context, args []string, stdout, stderr io.Writer) i
 		return documentCommand(ctx, "uncovered", args[1:], 0, stdout, stderr, documentUncovered)
 	case "behind":
 		return documentCommand(ctx, "behind", args[1:], 0, stdout, stderr, documentBehind)
+	case "due":
+		return documentCommand(ctx, "due", args[1:], 0, stdout, stderr, documentDue)
+	case "check":
+		return documentCommand(ctx, "check", args[1:], 1, stdout, stderr, documentCheckOne)
 	case "help", "-h", "--help":
 		printDocumentUsage(stdout)
 		return 0
@@ -50,9 +59,15 @@ Commands:
   covers <path>   list the documents that cover a file or folder, nearest first
   uncovered       list the code files no part description covers
   behind          list the documents whose code has changed since they were last checked
+  due             list the documents due, what their last check found, and the
+                  week's budget for document upkeep
+  check <id>      make the quick check of that one document against the target
+                  branch now, record what it found, and spend against the budget
 
-Each reads only the documents' headers and the target branch's history, and
-spends nothing. Options: --config <path>, --json.`)
+All but check read only the documents' headers, the record of document checks
+and the target branch's history, and spend nothing. Check asks the lightest
+model of the architect's provider about the one document named and nothing
+else; epic mode never refuses it. Options: --config <path>, --json.`)
 }
 
 // documentMap is what every document command reads: the documents in force
@@ -69,6 +84,9 @@ type documentMap struct {
 	checks map[string]doccoverage.CheckResult
 	// budget reads the week's budget for document upkeep.
 	budget func() (doccheck.Budget, error)
+	// configPath is the configuration the map was read from, which a command
+	// that builds more than the map reads again.
+	configPath string
 }
 
 func documentCommand(ctx context.Context, name string, args []string, positional int, stdout, stderr io.Writer,
@@ -126,6 +144,7 @@ func loadDocumentMap(configPath string) (documentMap, error) {
 		git:         doccoverage.Git{Process: execution.OSProcessRunner{}, Directory: repository},
 		checks:      checks,
 		budget:      statusUpkeepBudget(resolved),
+		configPath:  resolved.Path,
 	}, nil
 }
 
@@ -247,6 +266,150 @@ func documentBehind(ctx context.Context, loaded documentMap, _ []string, jsonOut
 	}
 	fmt.Fprintf(stdout, "\n%d need an update, %d need a review, and %d are current\n",
 		counts[doccoverage.StateNeedsUpdate], counts[doccoverage.StateNeedsReview], counts[doccoverage.StateCurrent])
+	return 0
+}
+
+// documentDue lists the documents due, needs update first and then needs
+// review, the longest waiting first in each, as the scheduled pass takes them,
+// with what each one's last check found, and the week's budget for document
+// upkeep. While epic mode is on it marks each document inside none of the open
+// epics, which stays listed and is not settled until epic mode ends.
+func documentDue(ctx context.Context, loaded documentMap, _ []string, jsonOutput bool, stdout, stderr io.Writer) int {
+	head, err := loaded.git.Head(ctx)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	standings, err := doccoverage.Stand(ctx, loaded.git, loaded.documents, head, loaded.checks)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	due := doccheck.DueInOrder(standings)
+	budgetLine := ""
+	var week *doccheck.Budget
+	if read, err := loaded.budget(); err != nil {
+		budgetLine = "the week's budget for document upkeep could not be read: " + err.Error()
+	} else {
+		week, budgetLine = &read, read.Line()
+	}
+	scope, scopeProblem := documentEpicScope(ctx, loaded.configPath)
+	type dueDocument struct {
+		doccoverage.Standing
+		// OutsideEpics says epic mode is on and the document is inside none of
+		// the open epics, so the scheduled pass does not settle it.
+		OutsideEpics bool `json:"outside_epics,omitempty"`
+	}
+	listed := make([]dueDocument, 0, len(due))
+	for _, standing := range due {
+		entry := dueDocument{Standing: standing}
+		if scope.On {
+			_, inside := scope.Inside(standing.Document.Answers, standing.Document.Covers)
+			entry.OutsideEpics = !inside
+		}
+		listed = append(listed, entry)
+	}
+	if jsonOutput {
+		return writeJSON(stdout, stderr, struct {
+			Commit       string           `json:"commit"`
+			Documents    []dueDocument    `json:"documents"`
+			Budget       *doccheck.Budget `json:"budget,omitempty"`
+			BudgetLine   string           `json:"budget_line"`
+			EpicMode     bool             `json:"epic_mode,omitempty"`
+			EpicsProblem string           `json:"epics_problem,omitempty"`
+		}{Commit: head, Documents: listed, Budget: week, BudgetLine: budgetLine, EpicMode: scope.On, EpicsProblem: scopeProblem})
+	}
+	now := time.Now()
+	outside := 0
+	for _, entry := range listed {
+		late := ""
+		if entry.Behind() {
+			late = fmt.Sprintf(", %s late", plural(entry.LateDays(now), "day", "days"))
+		}
+		mark := ""
+		if entry.OutsideEpics {
+			outside++
+			mark = ", outside the open epics"
+		}
+		fmt.Fprintf(stdout, "%s: %s%s%s\n  %s\n  %s\n", entry.Document.ID, entry.State, late, mark, entry.Document.Path, entry.Finding)
+	}
+	if len(listed) == 0 {
+		fmt.Fprintln(stdout, "no document is due")
+	} else {
+		counts := doccoverage.Count(standings)
+		fmt.Fprintf(stdout, "\n%d need an update and %d need a review\n", counts[doccoverage.StateNeedsUpdate], counts[doccoverage.StateNeedsReview])
+	}
+	if outside > 0 {
+		verb := "are"
+		if outside == 1 {
+			verb = "is"
+		}
+		fmt.Fprintf(stdout, "epic mode is on: %s outside the open epics %s listed and not settled by the scheduled pass until epic mode ends; `yoyo document check <id>` still checks one\n",
+			countOf(outside, "document"), verb)
+	}
+	if scopeProblem != "" {
+		fmt.Fprintf(stdout, "which documents are inside the open epics could not be read: %s\n", scopeProblem)
+	}
+	fmt.Fprintln(stdout, budgetLine)
+	return 0
+}
+
+// documentEpicScope is the open epics and the code their members touch while
+// epic mode is on, as the scheduled pass judges documents by
+// (documentCheckScope), and an empty scope while it is off. What could not be
+// read is said rather than failing the list.
+func documentEpicScope(ctx context.Context, configPath string) (maystart.Scope, string) {
+	resolved, err := loadConfiguration(configPath)
+	if err != nil {
+		return maystart.Scope{}, err.Error()
+	}
+	stateRoot, err := productStateRoot(resolved)
+	if err != nil {
+		return maystart.Scope{}, ""
+	}
+	record, err := epicscope.Read(stateRoot, resolved.Config.Product.ID)
+	if err != nil {
+		return maystart.Scope{}, err.Error()
+	}
+	if !record.On() {
+		return maystart.Scope{}, ""
+	}
+	parts, err := buildComponents(configPath)
+	if err != nil {
+		return maystart.Scope{}, err.Error()
+	}
+	scope, err := documentCheckScope(parts)(ctx)
+	if err != nil {
+		return maystart.Scope{}, err.Error()
+	}
+	return scope, ""
+}
+
+// documentCheckOne makes the quick check of the one document named, against
+// the target branch now, and says what it found. It is a person's own command,
+// so epic mode never refuses it.
+func documentCheckOne(ctx context.Context, loaded documentMap, args []string, jsonOutput bool, stdout, stderr io.Writer) int {
+	checker, err := documentChecker(loaded.configPath)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	check, err := checker.CheckOne(ctx, strings.TrimSpace(args[0]))
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	if jsonOutput {
+		return writeJSON(stdout, stderr, check)
+	}
+	cost := "nothing was sent, so nothing was spent"
+	if check.Spent {
+		cost = "its cost is not known"
+		if check.CostKnown {
+			cost = fmt.Sprintf("it cost $%.4f", check.CostUSD)
+		}
+	}
+	fmt.Fprintf(stdout, "%s: %s, against %s\n  %s\n  %s; recorded as %s\n", check.DocumentID, check.Answer, shortCommit(check.Commit), check.Reason, cost, check.ID)
 	return 0
 }
 
