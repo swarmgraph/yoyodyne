@@ -4,6 +4,10 @@ kind: design
 title: 'Epic mode rulings: naming an epic again, turning epic mode back on, and how the remaining paths ask the one decision'
 supports:
     - v1-goals
+covers:
+    - internal/maystart
+    - internal/epicscope
+checked_at: 31bc2917a17933a0c113c4b8c65f0f07e1c45e45
 status: active
 revisions:
     - action: created
@@ -22,6 +26,10 @@ revisions:
       by: architect
       at: 2026-11-25T21:05:24.201896Z
       reason: 'yoyodyne-9k1y.19: rules that the refused start, naming its run, is the saved fact showing the list of unpublished pull requests that an update is due, and when a check takes it away. Corrects the version handed back: a queued check that hosts no runs does ask and record its refusal; only the check of a person''s merge stops first. Says what each outcome of a check does to the entry, and which version the closing account speaks of. The other paths are unchanged.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T14:47:16.889439Z
+      reason: 'Design headers item (yoyodyne-ihd7.8): records the code these rulings cover, the one decision with its record of refused starts and the record of named epics, both confirmed on main at b9e0675fdbb8. The section is resent word for word; nothing the rulings say changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -43,6 +51,11 @@ approvals:
       by: harness
       at: 2026-11-25T21:05:24.201896Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4060, for document-4060.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 4
+      by: harness
+      at: 2026-12-03T14:47:16.889439Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4572, for document-4572.1 under the automatic approval policy
 ---
 # Epic mode rulings: naming an epic again, turning epic mode back on, and how the remaining paths ask the one decision
 
