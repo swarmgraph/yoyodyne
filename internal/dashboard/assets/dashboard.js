@@ -1685,10 +1685,10 @@ var standingWarningAgeSeconds = 5 * 60;
   // by. A test holds this list to the model's. The leftovers of finished work
   // come last, in a group that opens closed, and are never counted as stalled.
   var problemKinds = [
-    { kind: "broken", heading: "Broken", says: "the harness failed at its own doing" },
+    { kind: "broken", heading: "Broken", says: "part of the factory itself is not working: a part that is down, a task that keeps failing, or a record that cannot be read" },
     { kind: "stalled", heading: "Stalled", says: "work on an open item, or a run still going, that should be moving and is not" },
-    { kind: "blocked", heading: "Blocked", says: "a decision somebody owes is unmade" },
-    { kind: "degraded", heading: "Degraded", says: "running, but worse; work held on provider capacity is here" },
+    { kind: "blocked", heading: "Blocked", says: "work waiting on a decision somebody has not made yet" },
+    { kind: "degraded", heading: "Degraded", says: "work still running, but slower or limited, including work held until the AI provider has capacity for it" },
     { kind: "leftover", heading: "Leftovers of finished work", says: "on closed items, or cleanups handed to the development manager; none of it is counted as stalled", closed: true }
   ];
 
