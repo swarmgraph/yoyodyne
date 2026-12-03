@@ -223,6 +223,46 @@ func TestCheckHeadersRefusesAMissingPathAndACommitOffTheBranch(t *testing.T) {
 	}
 }
 
+// A checkout made without its history, as a CI checkout is by default, holds
+// none of the commits a header was checked at. The check says it cannot tell
+// and why, rather than calling the header wrong; given the whole history, the
+// same header passes and one truly off the branch still fails.
+func TestCheckHeadersCannotTellInAShallowCheckout(t *testing.T) {
+	t.Parallel()
+
+	repo := newRepository(t)
+	checked := repo.commit(day, map[string]string{"internal/queue/order.go": "one\n"})
+	repo.commit(day.Add(time.Hour), map[string]string{"internal/queue/order.go": "two\n"})
+	head := repo.commit(day.Add(2*time.Hour), map[string]string{"internal/queue/order.go": "three\n"})
+
+	shallow := repository{t: t, dir: filepath.Join(t.TempDir(), "shallow")}
+	repo.git("clone", "-q", "--depth", "1", "file://"+repo.dir, shallow.dir)
+	if got := shallow.git("rev-parse", "--is-shallow-repository"); got != "true" {
+		t.Fatalf("the clone is not shallow: %q", got)
+	}
+
+	documents := []Document{{ID: "good", Path: "docs/designs/good.md", Covers: []string{"internal/queue"}, CheckedAt: checked}}
+	problems, err := CheckHeaders(context.Background(), shallow.reader(), documents, head)
+	if err != nil {
+		t.Fatalf("CheckHeaders() in the shallow checkout error = %v", err)
+	}
+	if len(problems) != 1 || !problems[0].CannotTell || problems[0].ID != "good" ||
+		!strings.Contains(problems[0].Reason, "cannot tell") || !strings.Contains(problems[0].Reason, "without the branch's history") ||
+		strings.Contains(problems[0].Reason, "is not a commit on the target branch") {
+		t.Fatalf("problems in the shallow checkout = %v; want one saying it cannot tell, naming the document and why", problems)
+	}
+
+	shallow.git("fetch", "-q", "--unshallow")
+	documents = append(documents, Document{ID: "unknown", Path: "docs/designs/unknown.md", Covers: []string{"internal/queue"}, CheckedAt: strings.Repeat("c", 40)})
+	problems, err = CheckHeaders(context.Background(), shallow.reader(), documents, head)
+	if err != nil {
+		t.Fatalf("CheckHeaders() with the whole history error = %v", err)
+	}
+	if len(problems) != 1 || problems[0].ID != "unknown" || problems[0].CannotTell || !strings.Contains(problems[0].Reason, "not a commit on the target branch") {
+		t.Fatalf("problems with the whole history = %v; want only the commit off the branch", problems)
+	}
+}
+
 func TestTheReadingCopyHoldsTheDocumentsAsHeadHoldsThem(t *testing.T) {
 	t.Parallel()
 
