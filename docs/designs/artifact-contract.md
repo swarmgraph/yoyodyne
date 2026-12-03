@@ -4,6 +4,9 @@ kind: specification
 title: 'The artifact contract: specification shape and identity'
 supports:
     - v1-harness-design
+covers:
+    - internal/artifact
+checked_at: 5d6a5397936996b589c0b497f09f2d346fd005f5
 status: active
 revisions:
     - action: created
@@ -58,6 +61,10 @@ revisions:
       by: architect
       at: 2026-12-02T21:36:57.366204Z
       reason: 'Answers the reviewer''s note (report-1474aaa4ab1df1b41ec3599bcb4142f1) on piece 1 of design document upkeep (yoyodyne-ihd7.2): the identity section refused unknown header fields and named neither covers nor checked_at. It now names both as known fields, says who writes each, and when a header is refused for them, pointing to the design for the reasons. Held until that piece lands so the contract never describes fields main does not accept.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T17:34:37.958611Z
+      reason: Coverage header for the contract, naming the governed documents code it describes, read at 5d6a53979369. Point 7 said a write past the waiting limit is refused; the harness now keeps such a document against a second, smaller limit and sends it when a place frees, refusing only past both, as the reviewer's report ff2f46b9 asked. Points 1 to 6 are unchanged.
 approvals:
     - policy: approvals.designs
       revision: 4
@@ -104,6 +111,11 @@ approvals:
       by: harness
       at: 2026-12-02T21:36:57.366204Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4457, for document-4457.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 13
+      by: harness
+      at: 2026-12-03T17:34:37.958611Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4693, for document-4693.1 under the automatic approval policy
 ---
 # The artifact contract: specification shape and identity
 
@@ -166,7 +178,7 @@ The Lead Product Manager's role key in configuration and revision logs is `produ
 
    A run stopped by something outside the work, such as the machine being busy, is not a return: the same text is tried again, up to three runs in all, and if the last of those stops the same way it is held for the development manager to decide.
 6. **Held for the development manager when the target branch's copy changed before the run began.** When a run's checkout is cut from the target branch, the harness compares the document there with the copy its text was written against. If they differ, the run stops before anything is committed, the harness does not start it again on its own, and it is held for the development manager; its record names the document, the commit the text was written against, and the commit the target branch has now. She either retries it or retires it. A retry starts a fresh run of the same text and closes the earlier run's pull request; it is refused before any run starts when the target branch already carries a later confirmed revision of the same document, and the refusal names that revision and when it was confirmed. Retiring closes the run's pull request and lands nothing. Whatever the writer still has to say is a fresh revision written from the target branch's copy. Only this check holds a run in this way: a conflict found later, while the change is being landed, is a return under point 5.
-7. **Bounded while waiting.** Each role has a bounded number of documents waiting to land, set by the harness; a write past that bound is refused with the reason, and nothing is recorded.
+7. **Bounded while waiting.** Each document keeps one waiting revision: a newer revision of a document whose run has not started replaces the one waiting, and the writer is told which it replaced. Each conversation has a limit, set by the harness, on how many documents it has waiting to land. A document written past that limit is not refused. It is kept, counted against a second, smaller limit together with the documents held back from sending, and sent once a waiting place frees, so its writer does not write it again. Only a write past both limits is refused with the reason, and then nothing is recorded.
 
 This route leaves no uncommitted document in the primary checkout.
 
