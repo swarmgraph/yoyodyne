@@ -2803,9 +2803,10 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 	request := backend.RunRequest{
 		RunID: s.state.ConversationID,
 		Role:  s.state.Role,
-		// The clean checkout this message holds, where it holds one, is where the
-		// turn runs and what its tools read; see readcheckout.go.
-		WorkingDirectory: s.turnDirectory(),
+		// The clean checkout this message holds, where it holds one, is named
+		// for the adapter, which runs the turn there with the reviewer's reads
+		// where its sandbox keeps them inside it; see readcheckout.go.
+		WorkingDirectory: s.options.Repository,
 		ReadCheckout:     s.readCheckoutPath(),
 		Prompt:           prompt,
 		SystemPrompt:     systemPrompt,

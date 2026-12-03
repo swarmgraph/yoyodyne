@@ -75,10 +75,10 @@ func (s *Session) holdReadCheckout(ctx context.Context) (*ReadCheckout, func(), 
 	return &checkout, release, nil
 }
 
-// A turn holding the checkout runs in it, and the provider adapter gives it the
-// reviewer's reading tools confined to it (backend.ReadsCheckout). A turn
-// holding none runs in the repository with no tools, as every management turn
-// did before.
+// A turn holding the checkout names it to the provider adapter, which runs the
+// turn there with the reviewer's reading tools confined to it, where its sandbox
+// can confine them (backend.ReadsCheckout). A turn holding none runs in the
+// repository with no tools, as every management turn did before.
 
 // readCheckoutPath is the checkout the message in flight reads, and empty
 // where it holds none.
@@ -87,14 +87,6 @@ func (s *Session) readCheckoutPath() string {
 		return ""
 	}
 	return s.readCheckout.Path
-}
-
-// turnDirectory is the directory the turn in flight runs in.
-func (s *Session) turnDirectory() string {
-	if path := s.readCheckoutPath(); path != "" {
-		return path
-	}
-	return s.options.Repository
 }
 
 // sessionMovedDirectory reports a provider session opened in a directory

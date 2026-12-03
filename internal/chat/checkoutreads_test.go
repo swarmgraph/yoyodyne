@@ -69,8 +69,8 @@ func TestAnArchitectTurnReadsItsCheckoutAndRecordsWhatItRead(t *testing.T) {
 		t.Fatalf("Send() error = %v", err)
 	}
 	request := provider.requests[0]
-	if request.WorkingDirectory != checkout.Path || request.ReadCheckout != checkout.Path {
-		t.Fatalf("turn ran in %q reading %q, want both the checkout %q", request.WorkingDirectory, request.ReadCheckout, checkout.Path)
+	if request.ReadCheckout != checkout.Path || request.WorkingDirectory != options.Repository {
+		t.Fatalf("turn named checkout %q in %q, want the checkout %q named for the adapter to move into", request.ReadCheckout, request.WorkingDirectory, checkout.Path)
 	}
 	if reply.Checkout == nil || !reflect.DeepEqual(reply.Checkout.Reads, reads) {
 		t.Fatalf("reply.Checkout = %#v, want the reads %q", reply.Checkout, reads)

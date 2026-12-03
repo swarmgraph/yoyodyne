@@ -1874,12 +1874,11 @@ reviewer's reading tools there and nothing more:
   checkout; the shell runs in Claude Code's sandbox with the checkout refused
   for writing and no network, and refuses a path outside the checkout, a
   redirection, and shell expansion. A read outside the checkout asks for a
-  permission nobody is there to give, so it is refused. On Codex she runs
-  under the reviewer's read-only profile, pointed at the checkout: it writes
-  nothing and has its network off, but like the reviewer's it does not keep
-  reads inside the checkout.
-- **What she read is recorded.** Each path read, search made, and command run
-  is recorded on its call as the provider reported it, and the turn's log takes
+  permission nobody is there to give, so it is refused. On Codex she is given
+  no reads of the checkout, because no Codex profile keeps reads inside one
+  folder, and her turn runs as it did before; the commit is still recorded.
+- **What she read is recorded.** Each path read, search made, and Git command
+  run is recorded on its call as the provider reported it, and the turn's log takes
   one `checkout.read` event naming the commit, those reads, and how many bytes
   they returned. The reply carries the reads as `checkout.reads` under `--json`.
 - **What she read counts toward compaction.** What each tool call returned is
