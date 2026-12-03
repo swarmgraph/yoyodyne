@@ -13,7 +13,10 @@
 //   - it is settled when its cause is, which is when it is no longer owed;
 //   - a pass that ends without settling it is followed by another after Again;
 //   - after PassesBeforeMoving such passes it goes to the next role up, and from
-//     the Lead Product Manager to status as a problem, where no pass follows.
+//     the Lead Product Manager to status as a problem, where no pass follows;
+//   - a pass that ran out of turns having recorded a document moved its events
+//     forward, so it is followed by another after Soon and is not one of those
+//     passes.
 package epicwake
 
 import (
@@ -36,6 +39,13 @@ const (
 	// PassesBeforeMoving is how many passes of one role an event may wake
 	// without being settled before it goes to the next role up.
 	PassesBeforeMoving = 2
+	// Soon is how long after a pass that moved its events forward the next one is
+	// started for them: one that ran out of turns having recorded at least one
+	// document. Work done a document a turn, such as a header on each of a hundred
+	// designs, outlasts any one pass, and every such pass is progress, so waiting
+	// Again after each, and moving the work up after two, would stop it while it
+	// was moving.
+	Soon = 10 * time.Minute
 )
 
 // HeldDocumentEvent opens the key of the event that wakes the writer of a
@@ -69,8 +79,13 @@ type Event struct {
 type Kept struct {
 	Event
 	Seen time.Time `json:"seen"`
-	// Woken is when each pass of Role was started for it since it reached Role.
+	// Woken is when each pass of Role was started for it since it reached Role,
+	// less the passes that moved it forward.
 	Woken []time.Time `json:"woken,omitempty"`
+	// Forward is when the latest pass that moved it forward ended, where one did
+	// since it reached Role. Such a pass is not among Woken, and the next is due
+	// Soon after it.
+	Forward *time.Time `json:"forward,omitempty"`
 	// From is the role it moved up from, where it did.
 	From domain.AgentRole `json:"from,omitempty"`
 	// Raised is when it was put on status as a problem, after the Lead Product
@@ -101,7 +116,19 @@ type Ended struct {
 	Known     bool      `json:"known"`
 	Turns     int       `json:"turns,omitempty"`
 	SentBytes int       `json:"sent_bytes,omitempty"`
+	// OutOfTurns is whether the pass ended because all its turns were spent with
+	// more to do, and Documents how many documents it recorded, published or left
+	// waiting on a decision. A pass with both moved its events forward.
+	OutOfTurns bool `json:"out_of_turns,omitempty"`
+	Documents  int  `json:"documents,omitempty"`
 }
+
+// MovedForward is whether the pass ran out of turns having recorded at least
+// one document. Everything a pass an event started is given is about its events
+// (the section "What a woken role is sent: piece 14" of
+// docs/designs/epic-mode-second-part.md), and epic mode refuses a document
+// inside no open epic, so a document it recorded is work for those events.
+func (e Ended) MovedForward() bool { return e.OutOfTurns && e.Documents > 0 }
 
 // Record is the file.
 type Record struct {
@@ -165,23 +192,34 @@ func (r *Record) settle(owed []Event, now time.Time) bool {
 func (k *Kept) moveUp(now time.Time) {
 	switch k.Role {
 	case domain.RoleDevelopmentManager, domain.RoleArchitect:
-		k.From, k.Role, k.Woken, k.Seen = k.Role, domain.RoleProductManager, nil, now
+		k.From, k.Role, k.Woken, k.Forward, k.Seen = k.Role, domain.RoleProductManager, nil, nil, now
 	default:
 		raised := now
 		k.Raised = &raised
 	}
 }
 
+// MovedForwardLast is when the pass that moved the event forward ended, and
+// true where that is the latest pass to have ended or started for it.
+func (k Kept) MovedForwardLast() (time.Time, bool) {
+	if k.Forward == nil || (len(k.Woken) > 0 && !k.Forward.After(k.Woken[len(k.Woken)-1])) {
+		return time.Time{}, false
+	}
+	return *k.Forward, true
+}
+
 // due is when the event next owes a pass, and false where it owes none.
 func (k Kept) due() (time.Time, bool) {
-	switch {
-	case k.Raised != nil:
+	if k.Raised != nil {
 		return time.Time{}, false
-	case len(k.Woken) == 0:
-		return k.Seen.Add(Gather), true
-	default:
-		return k.Woken[len(k.Woken)-1].Add(Again), true
 	}
+	if forward, latest := k.MovedForwardLast(); latest {
+		return forward.Add(Soon), true
+	}
+	if len(k.Woken) == 0 {
+		return k.Seen.Add(Gather), true
+	}
+	return k.Woken[len(k.Woken)-1].Add(Again), true
 }
 
 // Due is each role whose pass is owed at now, with every event of that role the
@@ -239,13 +277,34 @@ func (r *Record) woken(role domain.AgentRole, pass string, keys []string, now ti
 	return nil
 }
 
-// ended records what a pass cost.
+// ended records what a pass cost. A pass that moved its events forward is taken
+// off each one it was sent that is still with its role, so it does not count
+// toward moving the event up, and the next pass for it is due Soon after.
 func (r *Record) ended(pass string, ended Ended) error {
 	at := slices.IndexFunc(r.Passes, func(kept Pass) bool { return kept.ID == pass })
 	if at < 0 {
 		return fmt.Errorf("no pass %s was started for an event of a named epic", pass)
 	}
+	first := r.Passes[at].Ended == nil
 	r.Passes[at].Ended = &ended
+	if !first || !ended.MovedForward() {
+		return nil
+	}
+	started := r.Passes[at]
+	for i, event := range r.Events {
+		if event.Role != started.Role || event.Raised != nil || !slices.Contains(started.Events, event.Key) {
+			continue
+		}
+		woken := slices.IndexFunc(event.Woken, started.At.Equal)
+		if woken < 0 {
+			// The event moved up or was settled and owed again since the pass
+			// started, so the pass is not among those it counts.
+			continue
+		}
+		forward := ended.At
+		r.Events[i].Woken = slices.Delete(slices.Clone(event.Woken), woken, woken+1)
+		r.Events[i].Forward = &forward
+	}
 	return nil
 }
 

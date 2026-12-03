@@ -338,6 +338,10 @@ type Turn struct {
 	// account it is what says an item's design or ruling is finished and held
 	// rather than ruled, and what refuses that claim where no document backs it.
 	HeldForSending map[string]string `json:"held_for_sending,omitempty"`
+	// DocumentsWritten is how many documents the turn recorded, published or
+	// waiting on a decision. It is carried whichever way the turn went, for the
+	// reason Saved is.
+	DocumentsWritten int `json:"documents_written,omitempty"`
 	// Compactions are the times the provider compacted the session the turn
 	// ran in, as it reported them. They are carried whichever way the turn went,
 	// and a turn compacted twice makes its pass partial.
@@ -413,6 +417,13 @@ type Fired struct {
 	// out. It is the one thing a reader cannot infer from a short report, and
 	// leaving it unsaid would make a bounded pass look like a finished one.
 	Truncated bool `json:"truncated,omitempty"`
+	// OutOfTurns marks the partial passes that ended because all their turns were
+	// spent, rather than because a turn failed, gave no account, or was compacted
+	// twice. With Documents, how many documents the pass recorded, it is what
+	// says a pass an event of a named epic started moved that work forward
+	// (epicwake.Ended.MovedForward).
+	OutOfTurns bool `json:"out_of_turns,omitempty"`
+	Documents  int  `json:"documents,omitempty"`
 	// Untraced marks a pass that reported findings and left no trace of them
 	// outside its account, as its record marks it.
 	Untraced bool `json:"untraced,omitempty"`
@@ -1569,6 +1580,7 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 		fired.CostUSD += answered.CostUSD
 		recorded.CostUSD += answered.CostUSD
 		fired.SentBytes += max(answered.StartBytes, 0)
+		fired.Documents += max(answered.DocumentsWritten, 0)
 		// And so is what it saved: a memory or a lane report is kept the moment its
 		// store records it, so a turn that failed afterwards still made it.
 		for _, saved := range answered.Saved {
@@ -1757,7 +1769,7 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 			// having more to do, and the next turn is asked for the criticals by name.
 			merged.Status = sweep.StatusMore
 			if turn+1 >= limit {
-				fired.Truncated = true
+				fired.Truncated, fired.OutOfTurns = true, true
 				problems = append(problems, fmt.Sprintf(
 					"the pass of the recurring task %s said it was complete while the critical report(s) %s it was shown stand unhandled, and all %d of its turns are spent, so it is recorded as partial and they wait on the next pass",
 					name, strings.Join(standing, ", "), limit))
@@ -1785,7 +1797,7 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 			// The bound ended the pass rather than the work. Said out loud in both
 			// places, because a truncated pass and a finished one produce the same
 			// short report and nothing else distinguishes them.
-			fired.Truncated = true
+			fired.Truncated, fired.OutOfTurns = true, true
 			problems = append(problems, fmt.Sprintf(
 				"the recurring task %s still had more to do after all %d of its turns, so its pass is partial and the rest waits for the next firing",
 				name, limit))

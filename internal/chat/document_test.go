@@ -70,8 +70,8 @@ func TestADocumentIsRecordedAndNothingIsWrittenUntilTheOperatorApproves(t *testi
 	if err != nil {
 		t.Fatalf("Send() error = %v", err)
 	}
-	if len(reply.Writes) != 1 {
-		t.Fatalf("reply carried %d documents, want 1", len(reply.Writes))
+	if len(reply.Writes) != 1 || reply.DocumentsWritten != 1 {
+		t.Fatalf("reply carried %d documents and counted %d recorded, want 1 of each", len(reply.Writes), reply.DocumentsWritten)
 	}
 	if strings.Contains(reply.Text, "documents") {
 		t.Fatalf("the block was left in the prose: %q", reply.Text)

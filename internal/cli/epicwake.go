@@ -145,6 +145,9 @@ func (e epicWakes) Ended(pass string, fired orchestrator.Fired) error {
 	if err != nil {
 		return err
 	}
-	ended := store.EndedWith(pass, epicwake.Ended{CostUSD: fired.CostUSD, Known: orchestrator.EpicWakeKnown(fired), Turns: fired.Turns, SentBytes: fired.SentBytes})
+	ended := store.EndedWith(pass, epicwake.Ended{
+		CostUSD: fired.CostUSD, Known: orchestrator.EpicWakeKnown(fired), Turns: fired.Turns, SentBytes: fired.SentBytes,
+		OutOfTurns: fired.OutOfTurns, Documents: fired.Documents,
+	})
 	return errors.Join(ended, maystart.DocumentPassEnded(e.parts.stateRoot, e.parts.config.Product.ID, pass, time.Now()))
 }
