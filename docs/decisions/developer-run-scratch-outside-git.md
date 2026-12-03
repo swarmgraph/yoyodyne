@@ -2,6 +2,9 @@
 id: developer-run-scratch-outside-git
 kind: decision
 title: Developer run scratch folders live in the state directory, outside the repository's .git directory
+covers:
+    - internal/execution/scratch.go
+checked_at: 7201b1c30d8a54de9bfb30f03b84b35def4ccb9c
 status: active
 revisions:
     - action: created
@@ -12,6 +15,10 @@ revisions:
       by: architect
       at: 2026-11-19T11:34:43.751255Z
       reason: 'yoyodyne-ifd.435.77: decision 3 now names the shared build cache folder as the one place in the state directory a run may write beside its own scratch folder, so this record agrees with the build cache decision of November 18; the rejected option on the git server names both reasons its check of .git hurt, and Consequences points to the build cache decision. No new build work: the build cache pieces already admitted carry it.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T12:14:01.961687Z
+      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this decision covers, internal/execution/scratch.go, where each run''s scratch folder in the state directory is chosen, created and granted. The Rejected section is resent word for word; nothing the record says changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -23,6 +30,11 @@ approvals:
       by: harness
       at: 2026-11-19T11:34:43.751255Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3072, for document-3072.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 2
+      by: harness
+      at: 2026-12-03T12:14:01.961687Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4526, for document-4526.1 under the automatic approval policy
 ---
 # Developer run scratch folders live in the state directory, outside the repository's .git directory
 
