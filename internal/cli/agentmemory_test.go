@@ -24,6 +24,9 @@ func rememberFor(t *testing.T, store *runstate.MemoryStore, revision runstate.Me
 	t.Helper()
 	revision.SchemaVersion = runstate.MemorySchemaVersion
 	revision.ProductID = "yoyodyne"
+	if revision.Summary == "" {
+		revision.Summary = "what " + revision.Memory + " holds"
+	}
 	if revision.Agent == "" {
 		revision.Agent = "architect"
 		revision.Role = domain.RoleArchitect
@@ -64,7 +67,7 @@ func TestAgentMemoryRendersEveryMemoryWithItsHistoryAndProvenance(t *testing.T) 
 		Text: "make race takes four minutes now.\n# not a heading", RecordedAt: at.Add(time.Hour),
 		Sources: []runstate.MemorySource{{Kind: runstate.MemorySourceWorkItem, ID: "yoyodyne-ifd.4"}}})
 	rememberFor(t, store, runstate.MemoryRevision{Memory: "checks-are-slow", Continuity: runstate.MemoryContinuityAgent,
-		Text: "The race check is slow.", Compacts: []int{1, 2}, RecordedAt: at.Add(2 * time.Hour)})
+		Text: "The race check is slow.", Summary: "How slow the race check is", EveryTurn: true, Compacts: []int{1, 2}, RecordedAt: at.Add(2 * time.Hour)})
 	rememberFor(t, store, runstate.MemoryRevision{Memory: "branch-stands", Continuity: runstate.MemoryContinuitySubject,
 		Subject: "yoyodyne-ifd.9", Text: "The branch holds the design.", RecordedAt: at})
 	rememberFor(t, store, runstate.MemoryRevision{Memory: "branch-stands", Continuity: runstate.MemoryContinuitySubject,
@@ -80,6 +83,7 @@ func TestAgentMemoryRendersEveryMemoryWithItsHistoryAndProvenance(t *testing.T) 
 		"## checks-are-slow\n\nAbout the agent's own work. 3 revisions.",
 		"### Revision 3, recorded 2026-09-20T11:00:00Z\n\n> The race check is slow.",
 		"- compacts revisions 1, 2 into this one",
+		"- listed as \"How slow the race check is\"\n- given in full on every turn\n",
 		"- written by conversation chat-0123456789abcdef0123456789abcdef, turn 4",
 		"- claude-code, model opus (served as claude-opus-5-20260514), account personal, configuration cfg-0123abcd",
 		"- under the architect role",
@@ -141,7 +145,7 @@ func (memoryRecordingBackend) Run(context.Context, backendapi.RunRequest) (backe
 		SessionID:     "session-1",
 		ResolvedModel: "claude-opus-5-20260514",
 		FinalText: "Noted.\n\n```yoyodyne-memory\n" +
-			`{"memories":[{"action":"remember","memory":"checks-are-slow","text":"make race takes eleven minutes here."}]}` +
+			`{"memories":[{"action":"remember","memory":"checks-are-slow","summary":"What checks-are-slow holds","text":"make race takes eleven minutes here."}]}` +
 			"\n```\n",
 	}, nil
 }

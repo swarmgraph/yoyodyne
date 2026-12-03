@@ -495,7 +495,7 @@ func TestARefusedAskIsHandedBackAndTheRestOfTheReplyIsCarriedOut(t *testing.T) {
 		t.Fatalf("NewMemoryStore() error = %v", err)
 	}
 	answer := "I will remember this and ask the developer.\n\n" +
-		memoryBlock(`{"memories":[{"action":"remember","memory":"heavyweight-permit","text":"The permit ends with its run."}]}`) +
+		memoryBlock(`{"memories":[{"action":"remember","memory":"heavyweight-permit","summary":"What heavyweight-permit holds","text":"The permit ends with its run."}]}`) +
 		askBlock(`{"ask":{"role":"developer","question":"does the permit outlive the run?"}}`)
 	provider := &fakeBackend{results: []backendapi.RunResult{
 		{SessionID: "session-1", FinalText: answer},
@@ -544,7 +544,7 @@ func TestAnAskWithoutADocumentRevisionIsRefusedAloneAndTheSenderIsTold(t *testin
 		t.Fatalf("NewMemoryStore() error = %v", err)
 	}
 	answer := "I will remember this and ask the Lead Product Manager.\n\n" +
-		memoryBlock(`{"memories":[{"action":"remember","memory":"heavyweight-permit","text":"The permit ends with its run."}]}`) +
+		memoryBlock(`{"memories":[{"action":"remember","memory":"heavyweight-permit","summary":"What heavyweight-permit holds","text":"The permit ends with its run."}]}`) +
 		askBlock(`{"ask":{"role":"product-manager","question":"is this acceptable?","refers":[{"what":"document","id":"v1-goals"},{"what":"work-item","id":"yoyodyne-dfk"}]}}`)
 	provider := &fakeBackend{results: []backendapi.RunResult{
 		{SessionID: "session-1", FinalText: answer},

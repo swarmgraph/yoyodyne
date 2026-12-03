@@ -106,10 +106,11 @@ func (c MemoryContinuity) Valid() bool {
 // wrong for one of them.
 //
 // MaxMemoryLiveBytes is the budget proper: the text of everything an agent still
-// knows, which is what enters every later turn. It is small on purpose. Memory
-// competes for the same context as the canonical artifacts and the work item, and
-// an agent that remembered a hundred kilobytes of itself would be an agent whose
-// prompt is mostly its own opinions.
+// knows. It is 128 KiB under the architect's ruling on loading memories on request
+// (docs/decisions/loading-memories-on-request.md), because a turn no longer has to
+// carry all of it: a turn starts from the list of summaries and the memories given
+// in full, which MaxMemoryListBytes and MaxMemoryEveryTurnBytes bound, and what
+// else an agent knows costs a turn only when the agent asks for it.
 //
 // MaxMemoryTextBytes bounds one revision, so no single write can consume the
 // budget in one go, and so a runaway generation is refused rather than stored.
@@ -129,9 +130,24 @@ func (c MemoryContinuity) Valid() bool {
 // log, the reader takes the archives and the log together, and the history reads
 // as one sequence exactly as it did before.
 const (
-	MaxMemoryLiveBytes = 32 << 10
+	MaxMemoryLiveBytes = 128 << 10
 	MaxMemoryTextBytes = 8 << 10
 	MaxMemoryLogBytes  = 4 << 20
+)
+
+// The bounds on what a turn starts from, under the same ruling. Each is asked of
+// a write over the live set it would leave, as the live budget is, and a write
+// past one is refused with ErrMemoryBudget so the agent compacts, retires, or
+// unmarks something first.
+//
+// MaxMemorySummaryBytes bounds the one-line summary every revision carries.
+// MaxMemoryListBytes bounds the list a turn starts from, one line a live memory as
+// MemoryListLine writes it. MaxMemoryEveryTurnBytes bounds the text of the live
+// memories marked to be given in full on every turn.
+const (
+	MaxMemorySummaryBytes   = 160
+	MaxMemoryListBytes      = 12 << 10
+	MaxMemoryEveryTurnBytes = 4 << 10
 )
 
 // MaxMemorySources bounds what one revision may cite, and MaxMemorySubjectBytes
@@ -325,6 +341,17 @@ type MemoryRevision struct {
 	// agent's own knowledge. It is free text held to one line, because what it
 	// names is not always a work item — a document and a branch are subjects too.
 	Subject string `json:"subject,omitempty"`
+	// Summary is one line saying what the memory holds, which is how the agent
+	// finds it in the list a turn starts from without reading its text. Every
+	// revision the store writes carries one; a revision recorded before summaries
+	// existed has none, and ListedSummary derives one from its text until the agent
+	// next writes it.
+	Summary string `json:"summary,omitempty"`
+	// EveryTurn marks a memory to be given in full on every turn rather than only
+	// listed. It is a field of each revision, so a later revision that leaves it
+	// unset takes the memory off every turn; the live memories marked are held to
+	// MaxMemoryEveryTurnBytes together.
+	EveryTurn bool `json:"every_turn,omitempty"`
 	// Text is the memory itself, as it will be given back to the agent. It is
 	// redacted before it is stored, so what is on the disk is what may be read.
 	Text string `json:"text"`
@@ -377,6 +404,14 @@ func (r MemoryRevision) Validate() error {
 		}
 	case MemoryContinuitySubject:
 		if err := validateMemorySubject(r.Subject); err != nil {
+			problems = append(problems, err)
+		}
+	}
+	// A summary is optional here because this is also how a record is read back,
+	// and records written before summaries existed carry none; Remember is where a
+	// new revision without one is refused.
+	if r.Summary != "" {
+		if err := validateMemorySummary(r.Summary); err != nil {
 			problems = append(problems, err)
 		}
 	}
@@ -455,6 +490,105 @@ func validateMemorySubject(subject string) error {
 		return errors.New("a subject is one line, so it carries no control characters")
 	}
 	return nil
+}
+
+// validateMemorySummary holds a summary to one line of the list a turn starts
+// from: short enough that the list stays a list, and free of anything that would
+// break the line it is printed on.
+func validateMemorySummary(summary string) error {
+	if strings.TrimSpace(summary) == "" {
+		return errors.New("a revision carries a one-line summary of what the memory holds, in \"summary\"")
+	}
+	if len(summary) > MaxMemorySummaryBytes {
+		return fmt.Errorf("the summary is %d bytes, limit is %d", len(summary), MaxMemorySummaryBytes)
+	}
+	if strings.ContainsFunc(summary, func(r rune) bool { return unicode.IsControl(r) }) {
+		return errors.New("a summary is one line, so it carries no control characters")
+	}
+	return nil
+}
+
+// CutMemorySummary makes one line of text a summary may carry: control
+// characters and runs of space flattened to single spaces, and anything past
+// MaxMemorySummaryBytes cut on a rune boundary and ended with "...", so a cut
+// summary says it was cut. It is what a caller composing a summary from longer
+// text uses, and what ListedSummary derives an older record's summary with.
+func CutMemorySummary(text string) string {
+	flattened := strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, text)
+	line := strings.Join(strings.Fields(flattened), " ")
+	if len(line) <= MaxMemorySummaryBytes {
+		return line
+	}
+	const ellipsis = "..."
+	room := MaxMemorySummaryBytes - len(ellipsis)
+	kept := 0
+	for index := range line {
+		if index > room {
+			break
+		}
+		kept = index
+	}
+	return strings.TrimSpace(line[:kept]) + ellipsis
+}
+
+// ListedSummary is the summary the list shows for this revision, and whether it
+// was derived from the text rather than written. A revision recorded before
+// summaries existed is listed by its first sentence, cut to the summary bound;
+// it is derived on every read and never written back, so the record stays as it
+// was written until the agent next revises it.
+func (r MemoryRevision) ListedSummary() (string, bool) {
+	if strings.TrimSpace(r.Summary) != "" {
+		return r.Summary, false
+	}
+	return CutMemorySummary(firstSentence(r.Text)), true
+}
+
+// firstSentence is the text up to the end of its first sentence or its first
+// line, whichever comes first: a full stop, question mark, or exclamation mark
+// followed by space, or a line break.
+func firstSentence(text string) string {
+	trimmed := strings.TrimSpace(text)
+	end := len(trimmed)
+	if newline := strings.IndexAny(trimmed, "\r\n"); newline >= 0 {
+		end = newline
+	}
+	for index := 0; index+1 < end; index++ {
+		switch trimmed[index] {
+		case '.', '?', '!':
+			if next := trimmed[index+1]; next == ' ' || next == '\t' {
+				return trimmed[:index+1]
+			}
+		}
+	}
+	return trimmed[:end]
+}
+
+// MemoryListLine is the one line a live memory takes in the list a turn starts
+// from: its name, its summary, what it is about, its size, and the date of its
+// latest revision. MaxMemoryListBytes is measured over these lines, so whatever
+// renders the list renders them with this and the bound is the list's real size.
+// A summary derived from an older record's text is said to be one.
+func MemoryListLine(current MemoryRevision) string {
+	summary, derived := current.ListedSummary()
+	var line strings.Builder
+	fmt.Fprintf(&line, "- %s: %s", current.Memory, summary)
+	if derived {
+		line.WriteString(" (taken from its text)")
+	}
+	line.WriteString(" [")
+	if current.Continuity == MemoryContinuitySubject {
+		fmt.Fprintf(&line, "about %s; ", current.Subject)
+	}
+	if current.EveryTurn {
+		line.WriteString("every turn; ")
+	}
+	fmt.Fprintf(&line, "%d bytes; %s]\n", len(current.Text), current.RecordedAt.UTC().Format("2006-01-02"))
+	return line.String()
 }
 
 // Memory is one memory as the store holds it: what it is called, what it is
@@ -577,6 +711,12 @@ func (s *MemoryStore) Root() string { return s.root }
 // more.
 var ErrMemoryBudget = errors.New("the memory budget is spent")
 
+// ErrMemorySummaryMissing reports a write refused because it carries no summary.
+// It is a sentinel for the reason ErrMemoryBudget is one: it is the agent's to
+// mend on its next write, by giving the line, rather than a defect in whatever
+// composed the revision, so a caller may refuse the one write and carry on.
+var ErrMemorySummaryMissing = errors.New("a revision carries a one-line summary of what the memory holds, in \"summary\", and this one has none")
+
 // Remember records one revision and returns it as it was stored.
 //
 // What comes back is what is on the disk rather than what was handed in: the
@@ -601,6 +741,17 @@ func (s *MemoryStore) Remember(ctx context.Context, revision MemoryRevision) (Me
 	// then grow past it on the way to the disk.
 	revision.Text = s.redactor.Redact(revision.Text)
 	revision.Subject = s.redactor.Redact(revision.Subject)
+	revision.Summary = s.redactor.Redact(strings.TrimSpace(revision.Summary))
+	// Every revision written from here on carries a summary, retiring and
+	// compacting ones included, so the list a turn starts from is written by the
+	// agent rather than derived. Validate takes a record without one only because
+	// records written before summaries existed are read back through it.
+	if strings.TrimSpace(revision.Summary) == "" {
+		return MemoryRevision{}, fmt.Errorf("%w: %s", ErrMemorySummaryMissing, revision.Memory)
+	}
+	if err := validateMemorySummary(revision.Summary); err != nil {
+		return MemoryRevision{}, fmt.Errorf("invalid memory revision: %w", err)
+	}
 	if revision.RecordedAt.IsZero() {
 		revision.RecordedAt = time.Now().UTC()
 	}
@@ -1042,16 +1193,23 @@ func LiveMemoryBytes(memories []Memory) int {
 // are measured the same way — a compaction that replaces four revisions with one
 // smaller one is affordable exactly when the result fits, and a retirement almost
 // always is.
+//
+// The list a turn starts from and the memories marked for every turn are bounded
+// the same way and in the same place, over the same live set after the write, so a
+// write that would take either past its bound is refused before anything reaches
+// the disk.
 func (t *memoryTip) affordable(revision MemoryRevision) error {
-	live := 0
+	after := make([]MemoryRevision, 0, len(t.Live)+1)
 	for _, current := range t.Live {
 		if current.Memory != revision.Memory {
-			live += len(current.Text)
+			after = append(after, current)
 		}
 	}
 	if !revision.Retired {
-		live += len(revision.Text)
+		after = append(after, revision)
 	}
+	live, listed, marked := memoryMeasures(after)
+	_, listedBefore, markedBefore := memoryMeasures(t.Live)
 	if live > MaxMemoryLiveBytes {
 		largest := append([]MemoryRevision(nil), t.Live...)
 		total := 0
@@ -1074,7 +1232,39 @@ func (t *memoryTip) affordable(revision MemoryRevision) error {
 		return fmt.Errorf("%w: %s would know %d bytes and the budget is %d; current total is %d bytes; largest memories: %s; compact or retire a memory first",
 			ErrMemoryBudget, revision.Agent, live, MaxMemoryLiveBytes, total, strings.Join(names, ", "))
 	}
+	// The two bounds below are newer than the records they measure, so a store can
+	// already be past one. A write that leaves it no further past is let through,
+	// because retiring, compacting, and unmarking are how a store gets back under,
+	// and refusing them would leave it over for good.
+	if listed > MaxMemoryListBytes && listed > listedBefore {
+		return fmt.Errorf("%w: the list of %s's %d memories would be %d bytes and its bound is %d; retire a memory, or fold several into one, first",
+			ErrMemoryBudget, revision.Agent, len(after), listed, MaxMemoryListBytes)
+	}
+	if marked > MaxMemoryEveryTurnBytes && marked > markedBefore {
+		var names []string
+		for _, current := range after {
+			if current.EveryTurn {
+				names = append(names, fmt.Sprintf("%q (%d bytes)", current.Memory, len(current.Text)))
+			}
+		}
+		return fmt.Errorf("%w: the memories %s marks to load every turn would be %d bytes and their bound is %d; marked: %s; shorten one or write it again without the mark first",
+			ErrMemoryBudget, revision.Agent, marked, MaxMemoryEveryTurnBytes, strings.Join(names, ", "))
+	}
 	return nil
+}
+
+// memoryMeasures is what the three bounds measure over one live set: the text of
+// every memory, the list a turn starts from, and the text of the memories marked
+// for every turn.
+func memoryMeasures(live []MemoryRevision) (text, listed, marked int) {
+	for _, current := range live {
+		text += len(current.Text)
+		listed += len(MemoryListLine(current))
+		if current.EveryTurn {
+			marked += len(current.Text)
+		}
+	}
+	return text, listed, marked
 }
 
 // rollIfFull moves an agent's history aside when its live log has grown past the

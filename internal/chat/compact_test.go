@@ -51,7 +51,7 @@ func TestACompactionSaveIsNotPartOfTheStreamedAnswer(t *testing.T) {
 		{
 			name: "recorded memory",
 			save: backendapi.RunResult{SessionID: "old", FinalText: "I saved a conclusion.\n\n" +
-				memoryBlock(`{"memories":[{"action":"remember","memory":"slow-checks","text":"The race check needs eleven minutes."}]}`)},
+				memoryBlock(`{"memories":[{"action":"remember","memory":"slow-checks","summary":"What slow-checks holds","text":"The race check needs eleven minutes."}]}`)},
 			writes: 1,
 		},
 		{name: "failed save", save: backendapi.RunResult{IsError: true, FinalText: "I was saving a conclusion when the provider failed."}},
@@ -110,7 +110,7 @@ func TestEveryMemoryKeepingRoleSavesBeforeTheSessionIsRebuilt(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			answer := "Saved what I learned.\n" + memoryBlock(`{"memories":[{"action":"remember","memory":"slow-checks","text":"The race check needs eleven minutes."}]}`)
+			answer := "Saved what I learned.\n" + memoryBlock(`{"memories":[{"action":"remember","memory":"slow-checks","summary":"What slow-checks holds","text":"The race check needs eleven minutes."}]}`)
 			provider := &compactionBackend{speakingBackend: &speakingBackend{results: []backendapi.RunResult{
 				{SessionID: "old-session", FinalText: strings.Repeat("earlier learning\n", 2048)},
 				{SessionID: "old-session", FinalText: answer},
@@ -239,7 +239,7 @@ func TestAProviderWaitPreservesTheSaveBeforeCompaction(t *testing.T) {
 				{SessionID: "old-session", FinalText: "Learning."},
 				refusedForCapacity(clock.now.Add(30 * time.Minute)),
 				{SessionID: "session-after-pass", FinalText: strings.Repeat("earlier learning\n", 5000) +
-					memoryBlock(`{"memories":[{"action":"remember","memory":"slow-checks","text":"`+conclusion+`"}]}`)},
+					memoryBlock(`{"memories":[{"action":"remember","memory":"slow-checks","summary":"What slow-checks holds","text":"`+conclusion+`"}]}`)},
 				{SessionID: "session-after-pass", FinalText: "Nothing to save."},
 				{SessionID: "new-session", FinalText: "Here is the waiting answer."},
 			}}}
@@ -248,7 +248,7 @@ func TestAProviderWaitPreservesTheSaveBeforeCompaction(t *testing.T) {
 				// newer waiting message if its event number was forgotten.
 				provider.results[0].FinalText = "Learning. " + strings.Repeat("x", 120<<10)
 				provider.results[2].FinalText = "The scheduled pass finished.\n" +
-					memoryBlock(`{"memories":[{"action":"remember","memory":"slow-checks","text":"`+conclusion+`"}]}`)
+					memoryBlock(`{"memories":[{"action":"remember","memory":"slow-checks","summary":"What slow-checks holds","text":"`+conclusion+`"}]}`)
 				// The save resumes the session advanced by the intervening turn,
 				// but size recovery must rebuild without the waiting message.
 				provider.results = append(provider.results[:3], append([]backendapi.RunResult{
@@ -391,7 +391,7 @@ func TestAFailedSaveLeavesTheOldSessionAndDoesNotRebuild(t *testing.T) {
 	t.Parallel()
 	for name, answer := range map[string]string{
 		"unreadable memory":         memoryBlock(`{"memories":[{"action":"unknown"}]}`),
-		"refused write":             memoryBlock(`{"memories":[{"action":"remember","memory":"new-memory","text":"A conclusion."}]}`),
+		"refused write":             memoryBlock(`{"memories":[{"action":"remember","memory":"new-memory","summary":"What new-memory holds","text":"A conclusion."}]}`),
 		"unacknowledged empty save": "All done.",
 		"other action":              "Nothing to save.\n```yoyodyne-tracker\n{\"actions\":[{\"action\":\"survey\"}]}\n```",
 	} {
@@ -745,7 +745,7 @@ func TestAFailedSaveOfAnUnmeasuredSessionStillCompactsAfterReopening(t *testing.
 	t.Parallel()
 	for name, answer := range map[string]string{
 		"invalid memory block": memoryBlock(`{"memories":[{"action":"unknown"}]}`),
-		"refused memory write": memoryBlock(`{"memories":[{"action":"compact","memory":"nothing-yet","text":"shorter","compacts":[1]}]}`),
+		"refused memory write": memoryBlock(`{"memories":[{"action":"compact","memory":"nothing-yet","summary":"A shorter account","text":"shorter","compacts":[1]}]}`),
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -787,7 +787,7 @@ func TestAFailedSaveOfAnUnmeasuredSessionStillCompactsAfterReopening(t *testing.
 				t.Fatalf("the failed save replaced the old session with %q", failed.ProviderSessionID)
 			}
 			retry := &compactionBackend{speakingBackend: &speakingBackend{results: []backendapi.RunResult{
-				{SessionID: "old", FinalText: memoryBlock(`{"memories":[{"action":"remember","memory":"slow-checks","text":"The race check needs eleven minutes."}]}`)},
+				{SessionID: "old", FinalText: memoryBlock(`{"memories":[{"action":"remember","memory":"slow-checks","summary":"What slow-checks holds","text":"The race check needs eleven minutes."}]}`)},
 				{SessionID: "new", FinalText: "The waiting answer."},
 			}}}
 			options.Backend = retry
@@ -900,8 +900,11 @@ func TestOverBudgetMemoryCompactionDoesNotStopTheWaitingReply(t *testing.T) {
 		t.Fatal(err)
 	}
 	role := domain.RoleDevelopmentManager
-	for _, name := range []string{"largest-a", "largest-b", "largest-c"} {
-		rememberEarlier(t, memories, role, name, strings.Repeat("a", 8192))
+	// Fifteen memories at the per-memory bound and two of half that fill the live
+	// budget exactly, so the compaction below, one byte longer than what it
+	// replaces, is the write that passes it.
+	for _, name := range strings.Split("abcdefghijklmno", "") {
+		rememberEarlier(t, memories, role, "largest-"+name, strings.Repeat("a", 8192))
 	}
 	target := rememberEarlier(t, memories, role, "target", strings.Repeat("b", 4096))
 	rememberEarlier(t, memories, role, "retire-me", strings.Repeat("c", 4096))
@@ -937,7 +940,7 @@ func TestOverBudgetMemoryCompactionDoesNotStopTheWaitingReply(t *testing.T) {
 		if string(a) != string(b) {
 			t.Fatal("refused compaction changed the memory store")
 		}
-		for _, want := range []string{"not recorded", "32769", "budget is 32768", "current total is 32768", `"largest-a" (8192 bytes)`, `"largest-b" (8192 bytes)`, `"largest-c" (8192 bytes)`} {
+		for _, want := range []string{"not recorded", "131073", "budget is 131072", "current total is 131072", `"largest-a" (8192 bytes)`, `"largest-b" (8192 bytes)`, `"largest-c" (8192 bytes)`} {
 			if !strings.Contains(request.Prompt, want) {
 				t.Errorf("next turn missing %q", want)
 			}

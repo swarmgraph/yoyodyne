@@ -26,7 +26,7 @@ func TestAnEventPassStartsItsOwnSessionWithOnlyWhatTheDesignLists(t *testing.T) 
 	t.Parallel()
 	provider := &sizedConversationBackend{speakingBackend: &speakingBackend{results: []backendapi.RunResult{
 		{SessionID: "pass-1", FinalText: "The recurring pass: I will look at the stopped member next.\n" +
-			memoryBlock(`{"memories":[{"action":"remember","memory":"member-first","text":"The stopped member goes first."}]}`)},
+			memoryBlock(`{"memories":[{"action":"remember","memory":"member-first","summary":"What member-first holds","text":"The stopped member goes first."}]}`)},
 		{SessionID: "pass-2", FinalText: "The event's pass."},
 		{SessionID: "pass-3", FinalText: "The next recurring pass."},
 	}}}

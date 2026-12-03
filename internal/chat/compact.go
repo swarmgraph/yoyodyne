@@ -139,12 +139,13 @@ func (s *Session) saveBeforeCompaction(ctx context.Context, permit budget.Permis
 			outcomes, err = s.performMemoryWrites(ctx, writes)
 			reply.Memories = append(reply.Memories, outcomes...)
 			reply.Saved = append(reply.Saved, savedMemories(outcomes)...)
-			// A spent memory budget refuses only the write. Its result is
-			// carried to the waiting turn below, which still rebuilds.
+			// A spent memory budget or a missing summary refuses only the
+			// write. Its result is carried to the waiting turn below, which
+			// still rebuilds.
 			for _, outcome := range outcomes {
 				if outcome.Recorded {
 					save.MemoriesRecorded++
-				} else if !outcome.budgetRefused {
+				} else if !outcome.refusedOnlyTheWrite() {
 					err = errors.Join(err, errors.New(outcome.Failure))
 				}
 			}

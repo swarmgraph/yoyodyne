@@ -39,7 +39,7 @@ func TestARecurringTurnStartsASessionOfItsOwnAndTheOperatorsIsPutBack(t *testing
 	provider := &speakingBackend{results: []backendapi.RunResult{
 		{SessionID: "operator-session", FinalText: "Hello."},
 		{SessionID: "pass-session-1", FinalText: "Pass one: I will take the routing design first on the next pass.\n" +
-			memoryBlock(`{"memories":[{"action":"remember","memory":"routing-first","text":"The routing design goes first."}]}`)},
+			memoryBlock(`{"memories":[{"action":"remember","memory":"routing-first","summary":"What routing-first holds","text":"The routing design goes first."}]}`)},
 		{SessionID: "operator-session", FinalText: "Back to you."},
 		{SessionID: "operator-session", FinalText: "Still here."},
 		{SessionID: "pass-session-2", FinalText: "Pass two took the routing design."},
