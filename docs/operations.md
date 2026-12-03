@@ -2657,8 +2657,9 @@ been delivered. A state that cannot be worked out is said with why.
 
 A piece that joined before a pull request was closed does not stand for that request's
 member. An epic you ended counts as delivered where its recorded delivery and passed
-check still counted then, every member was done, and no directive, question between
-roles or question to you that names one was open. When you were asked and answered is
+check still counted then, every member was done, no directive or question to you
+that names one was open, and no question between roles that names one was waiting
+for its answer; one already answered held nothing, closed or not. When you were asked and answered is
 read from the conversations' event logs, and a question whose time cannot be found is
 left out. An ended epic keeps the state it had when you ended it: a merge, a question or
 a run recorded later does not change it.

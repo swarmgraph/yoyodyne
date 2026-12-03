@@ -439,8 +439,6 @@ func (c *carrierFinishesAfterListing) Hold(id string) (exchange.Release, bool, e
 	return c.inner.Hold(id)
 }
 
-// A product whose roles have never asked each other anything is nothing to
-// sweep, rather than a sweep that failed.
 // An answered question whose work items have all closed is about finished work,
 // and nobody is left who has to close it: the pass closes it, and the record says
 // that is why it ended. One naming an item still open, or one the tracker could
@@ -506,6 +504,8 @@ func TestAPassClosesAnAnsweredQuestionOnceEveryItemItNamesIsClosed(t *testing.T)
 	}
 }
 
+// A product whose roles have never asked each other anything is nothing to
+// sweep, rather than a sweep that failed.
 func TestAProductWithNoExchangesIsNotAFailureToSweep(t *testing.T) {
 	t.Parallel()
 
