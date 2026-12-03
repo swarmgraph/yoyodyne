@@ -906,7 +906,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		// not counted as stalled.
 		"run-steps": {"Stalled (3): work on an open item", `<details class="problem-kind problem-kind-leftover">`, "Leftovers of finished work (1): on closed items, or cleanups handed to the development manager; none of it is counted as stalled", `<span class="held-state">leftover</span>`, "handed to the development manager in report report-0123456789abcdef0123456789abcdef", "Next tried after ",
 			"the development manager's — a clean-up of this run failed the same way on three maintenance passes in a row and was handed to her; her `retry-cleanup` has the next pass try it again"},
-		"pass-failures":            {"Problems: broken, stalled, blocked, or degraded", "Broken (1): the harness failed at its own doing", `<span class="held-state">broken</span>`, "maintenance has failed 5 times", "2026-10-04 12:00 UTC; latest 2026-10-04 12:20 UTC", "5 runs spent on it", "none admitted yet", "factory-flow program manager factory-flow-pm", "development manager resolves the cause"},
+		"pass-failures":            {"Problems: broken, stalled, blocked, or degraded", "Broken (1): part of the factory itself is not working: a part that is down, a task that keeps failing, or a record that cannot be read", `<span class="held-state">broken</span>`, "maintenance has failed 5 times", "2026-10-04 12:00 UTC; latest 2026-10-04 12:20 UTC", "5 runs spent on it", "none admitted yet", "factory-flow program manager factory-flow-pm", "development manager resolves the cause"},
 		"pass-failures-unreadable": {"product pass failures could not be read whole: permission denied"},
 		// Each queued change by identifier and title, in the read model's words
 		// for where it stands: a change verified but not landed, and one whose
@@ -1024,8 +1024,8 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			// degraded, each run and conversation with the registry's owner;
 			// and the one entry that is the operator's marked as his in words.
 			"Stalled (1): work on an open item, or a run still going, that should be moving and is not",
-			"Blocked (8): a decision somebody owes is unmade",
-			"Degraded (3): running, but worse; work held on provider capacity is here",
+			"Blocked (8): work waiting on a decision somebody has not made yet",
+			"Degraded (3): work still running, but slower or limited, including work held until the AI provider has capacity for it",
 			`<span class="held-state">blocked, yours</span>`,
 			"the harness's — nothing needs doing: the run asks the provider again by itself",
 			"the development manager's — the run stopped and its item is back with the development manager",
@@ -1068,7 +1068,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			"Needs a human: nothing waiting on the operator; waiting on others: the Lead Product Manager's: 2, the architect's: 2, the development manager's: 1, the harness's: 1.",
 		},
 		"held": {
-			`<p id="banner" class="banner" role="status">Every role is paused`, "Degraded (4): running, but worse; work held on provider capacity is here", "every role is held by the provider's usage limit, since 2026-09-19T12:02:00Z, until 2026-09-19T18:50:00Z", "are ready and nothing is choosing work: Paused on the provider's usage limit until 18:50Z (most)", "next: the harness asks again when the provider's usage limit resets; whose: nobody's", "Nothing here is the operator's: only a change to the fundamental goals or an act only a person can perform is", "the harness is choosing nothing: Paused on the provider's usage limit until 18:50Z",
+			`<p id="banner" class="banner" role="status">Every role is paused`, "Degraded (4): work still running, but slower or limited, including work held until the AI provider has capacity for it", "every role is held by the provider's usage limit, since 2026-09-19T12:02:00Z, until 2026-09-19T18:50:00Z", "are ready and nothing is choosing work: Paused on the provider's usage limit until 18:50Z (most)", "next: the harness asks again when the provider's usage limit resets; whose: nobody's", "Nothing here is the operator's: only a change to the fundamental goals or an act only a person can perform is", "the harness is choosing nothing: Paused on the provider's usage limit until 18:50Z",
 			// One thing waiting, the provider holding every role, and it is the
 			// harness's rather than the operator's: the registry gives it to the
 			// harness, which resumes the roles when the limit resets.

@@ -9603,15 +9603,18 @@ slowly or not at all`.
    every run and conversation held on provider capacity, each entry said once
    however many of those lists carry it. The page groups it under one heading
    per kind, broken first, each heading saying how many are under it:
-   **broken**, the harness failing at its own doing (a product pass failing
-   over and over, a part the supervisor left down, a run record that will not
-   read, the tracker or GitHub not answering); **stalled**, work on an open
-   item, or a run still going, that should be moving and is not (a queue
-   nothing pulls, a run that ended owing a step on an item still open, a merge
-   whose checks cannot be read); **blocked**, a decision somebody owes that is
-   unmade (stopped runs waiting on the development manager, proposed changes
-   waiting on their owner, reports nobody has handled, a step only a person
-   can take); and **degraded**, running but worse. Last comes **Leftovers of
+   **broken**, part of the factory itself is not working: a part that is
+   down, a task that keeps failing, or a record that cannot be read (a product
+   pass failing over and over, a part the supervisor left down, a run record
+   that will not read, the tracker or GitHub not answering); **stalled**, work
+   on an open item, or a run still going, that should be moving and is not (a
+   queue nothing pulls, a run that ended owing a step on an item still open, a
+   merge whose checks cannot be read); **blocked**, work waiting on a decision
+   somebody has not made yet (stopped runs waiting on the development manager,
+   proposed changes waiting on their owner, reports nobody has handled, a step
+   only a person can take); and **degraded**, work still running, but slower
+   or limited, including work held until the AI provider has capacity for it.
+   Last comes **Leftovers of
    finished work**, which opens closed with its count in the heading and is
    never counted as stalled: a finished run's entry on a closed item, and a run
    whose clean-up the maintenance pass handed to the development manager, each
