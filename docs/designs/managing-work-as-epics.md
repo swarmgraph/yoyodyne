@@ -4,18 +4,32 @@ kind: design
 title: 'Managing work as epics: a standing epic for factory health, and the Lead Product Manager choosing the next epics when the operator has not'
 supports:
     - v1-goals
+covers:
+    - internal/epicscope
+    - internal/maystart
+    - internal/backlog
+checked_at: 55f85bc6d679dbc69afd4a6a8c3a073a872fb3d4
 status: active
 revisions:
     - action: created
       by: architect
       at: 2026-11-25T08:10:01.292139Z
       reason: 'The design for managing work as epics (yoyodyne-5x7v): a standing factory health epic, the Lead Product Manager''s proposal and choice after the 24 hour wait, kept in a record apart from the operator''s own, and the order, defaults, reading of the standing rules and build pieces. It names only its own item, which is outside the open epic''s members, so it waits until epic mode is off or the operator adds the item.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T22:10:06.91598Z
+      reason: 'yoyodyne-ihd7.8: the design for managing work as epics named no code it covers. This adds the three existing packages it builds on and changes, each confirmed present at main 55f85bc6d679: the operator''s record of named epics, the decision on what may start, and the backlog ordering. The second record package it plans is left out because it is not built yet. The section text is copied unchanged, so only the header moves.'
 approvals:
     - policy: approvals.designs
       revision: 0
       by: harness
       at: 2026-11-25T08:10:01.292139Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4004, for document-4004.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 1
+      by: harness
+      at: 2026-12-03T22:10:06.91598Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4958, for document-4958.1 under the automatic approval policy
 ---
 # Managing work as epics
 
