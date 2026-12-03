@@ -32,6 +32,18 @@ type CheckResult struct {
 	At     time.Time `json:"at"`
 	Answer Answer    `json:"answer"`
 	Reason string    `json:"reason"`
+	// Scheduled says the scheduled document pass made the check, against the
+	// target branch as it then stood, rather than the quick check after one
+	// landing.
+	Scheduled bool `json:"scheduled,omitempty"`
+}
+
+// by says who made the check and against what, as a finding names it.
+func (c CheckResult) by() string {
+	if c.Scheduled {
+		return "the scheduled document pass at " + short(c.Commit)
+	}
+	return "the check after the landing of " + short(c.Commit)
 }
 
 // ReviewSummaryPath is the summary of the review of every design against the

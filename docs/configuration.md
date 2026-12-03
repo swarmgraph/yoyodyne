@@ -1373,6 +1373,26 @@ Left out, every tracked file outside the document homes counts as code. Each
 entry has to be a path inside the repository, written relative to its root. The
 setting is read each time the question is asked, so a change needs no restart.
 
+### documents.upkeep_weekly_budget
+
+**`documents.upkeep_weekly_budget`** is the most, in dollars, the harness
+spends on keeping documents true of the code in one week: the quick check after
+each landing and the scheduled document pass together, by provider reported
+cost ([the scheduled document pass and the weekly budget](artifacts.md#the-scheduled-document-pass-and-the-weekly-budget)):
+
+```yaml
+documents:
+  upkeep_weekly_budget: 25
+```
+
+Left out, it is a tenth of the previous week's known provider spend, and no
+limit in a project's first recorded week. Zero spends nothing on upkeep; a
+negative figure is refused. The week runs Monday to Sunday in Pacific time, as
+the weekly cost figures count it. Once it is spent, no quick check or scheduled
+pass spends until the next week begins, and `yoyo status` says so. The setting
+is read each time a check or pass starts, so a change needs no restart of the
+harness once it runs a build that knows the key.
+
 ## Artifact identity and metadata
 
 The canonical documents upstream of a work item — the brief, the goals, the

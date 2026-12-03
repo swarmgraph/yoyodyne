@@ -495,6 +495,9 @@ func reportRunStatus(ctx context.Context, args []string, stdout, stderr io.Write
 	}
 	if documentsDue != nil {
 		fmt.Fprintln(stdout, documentsDue.Line())
+		if line := documentsDue.BudgetLine(); line != "" {
+			fmt.Fprintln(stdout, line)
+		}
 		fmt.Fprintln(stdout)
 	}
 	printWatch(stdout, watched)
@@ -550,6 +553,7 @@ func statusDocumentsDue(ctx context.Context, configPath string) (*readmodel.Desi
 		// counted on the same list.
 		CodeFolders:   loaded.codeFolders,
 		DocumentHomes: loaded.homes,
+		Budget:        loaded.budget,
 	})
 	if err != nil {
 		return nil, "the documents due could not be read: " + err.Error()

@@ -156,13 +156,41 @@ func TestPriorityZeroCodeGoesAheadOfWaitingDocumentsTheArchitectsIncluded(t *tes
 	}
 }
 
+// A document goes ahead of code that is not priority 0 only where that code
+// was admitted after it: it never starts ahead of code already waiting, so a
+// document landing never takes a code change's turn
+// (docs/designs/design-document-upkeep.md, section 5).
 func TestOtherDocumentsGoAheadOfCodeThatIsNotPriorityZero(t *testing.T) {
 	got := chooseFrom(t, true,
-		orderEntry{id: "p1", paths: code, priority: 1},
 		orderEntry{id: "intent", paths: intent},
+		orderEntry{id: "p1", paths: code, priority: 1},
 	)
 	if got.Entry.EntryID != "intent" || got.Rule != MergeQueueRuleDocument {
-		t.Fatalf("chose %s by %q, want the document", got.Entry.EntryID, got.Rule)
+		t.Fatalf("chose %s by %q, want the document admitted before the code", got.Entry.EntryID, got.Rule)
+	}
+}
+
+func TestADocumentNeverStartsAheadOfCodeAlreadyWaiting(t *testing.T) {
+	got := chooseFrom(t, true,
+		orderEntry{id: "p3", paths: code, priority: 3},
+		orderEntry{id: "design", paths: design},
+		orderEntry{id: "intent", paths: intent},
+		orderEntry{id: "p1", paths: code, priority: 1},
+	)
+	if got.Entry.EntryID != "p1" || got.Rule != MergeQueueRulePriority || got.Document {
+		t.Fatalf("chose %s by %q, want code: both documents came after priority 3 code that is still waiting", got.Entry.EntryID, got.Rule)
+	}
+	// Once the code admitted before them has landed, the documents go ahead
+	// of code admitted after them.
+	if strings.Join(got.Order, ",") != "p1,p3,design,intent" {
+		t.Fatalf("order %v, want the code already waiting first, then the documents", got.Order)
+	}
+	got = chooseFrom(t, true,
+		orderEntry{id: "design", paths: design},
+		orderEntry{id: "p1", paths: code, priority: 1},
+	)
+	if got.Entry.EntryID != "design" || got.Rule != MergeQueueRuleDocument {
+		t.Fatalf("chose %s by %q, want the document: the code came after it", got.Entry.EntryID, got.Rule)
 	}
 }
 
@@ -184,12 +212,12 @@ func TestOtherCodeGoesByPriorityThenAdmissionAndUnreadableLast(t *testing.T) {
 		t.Fatalf("chose %s, want the readable one ahead of the unreadable", got.Entry.EntryID)
 	}
 	got = chooseFrom(t, true,
+		orderEntry{id: "doc", paths: intent},
 		orderEntry{id: "first", paths: code, unread: true},
 		orderEntry{id: "second", paths: code, unread: true},
-		orderEntry{id: "doc", paths: intent},
 	)
 	if got.Entry.EntryID != "doc" {
-		t.Fatalf("chose %s, want a document ahead of code whose priority is unreadable", got.Entry.EntryID)
+		t.Fatalf("chose %s, want a document ahead of later code whose priority is unreadable", got.Entry.EntryID)
 	}
 	got = chooseFrom(t, true,
 		orderEntry{id: "first", paths: code, unread: true},
@@ -248,9 +276,9 @@ func TestEveryWaitingEntryIsRecordedWithTheRuleThatPutsItAtItsPlace(t *testing.T
 	}
 	wants := []want{
 		{"p0", MergeQueueRuleUrgent, false, 0, false},
-		{"doc", MergeQueueRuleDocument, false, -1, false},
 		{"p2-placed", MergeQueueRulePriority, true, 2, false},
 		{"p2", MergeQueueRulePriority, false, 2, false},
+		{"doc", MergeQueueRuleDocument, false, -1, false},
 		{"held", MergeQueueRuleUrgent, false, 0, true},
 	}
 	if len(got.Places) != len(wants) || len(got.Order) != len(wants) {
@@ -620,11 +648,12 @@ func TestEveryRuleThatChoosesAnEntryHasAReasonInPlainWords(t *testing.T) {
 
 // A pick with the tracker unreadable applies every rule as it would have with
 // the tracker read: an entry with nothing remembered goes last among code, in
-// admission order, and a document is still taken ahead of it.
+// admission order, and a document admitted before it is still taken ahead of
+// it.
 func TestAnUnreadableTrackerWithNothingRememberedStillAppliesTheOtherRules(t *testing.T) {
 	got := chooseFrom(t, false,
-		orderEntry{id: "code", paths: code, age: time.Hour},
 		orderEntry{id: "doc", paths: intent, age: time.Hour},
+		orderEntry{id: "code", paths: code, age: time.Hour},
 	)
 	if got.Entry.EntryID != "doc" || got.Rule != MergeQueueRuleDocument || got.TrackerUnread == "" {
 		t.Fatalf("chose %s by %q, want the document ahead of code whose priority is unknown", got.Entry.EntryID, got.Rule)
