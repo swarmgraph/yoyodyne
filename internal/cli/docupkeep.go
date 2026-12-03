@@ -17,6 +17,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/doccheck"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
@@ -110,6 +111,7 @@ func documentUpkeepPass(configPath string) (doccheck.UpkeepPass, error) {
 		Budget:    upkeepBudget(parts.spend, cfg.Documents),
 		MayStart:  documentCheckMayStart(parts),
 		Scope:     documentCheckScope(parts),
+		Headers:   headerLander{pipeline: pipelineFrom(parts), runs: parts.store},
 	}, nil
 }
 
@@ -307,3 +309,16 @@ func documentUpdate(ctx context.Context, configPath, name string, stdout, stderr
 	fmt.Fprintf(stdout, "%s: %s\n", check.DocumentID, check.Reason)
 	return 0
 }
+
+// headerLander is the weekly header landing as the scheduled pass reaches it:
+// the pipeline lands it, and the run store reads back how its run ended.
+type headerLander struct {
+	pipeline orchestrator.Pipeline
+	runs     *runstate.Store
+}
+
+func (l headerLander) LandDocumentHeaders(ctx context.Context, landing runstate.HeaderLanding) (runstate.State, bool, error) {
+	return l.pipeline.LandDocumentHeaders(ctx, landing)
+}
+
+func (l headerLander) Load(runID string) (runstate.State, error) { return l.runs.Load(runID) }

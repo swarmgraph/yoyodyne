@@ -256,6 +256,11 @@ func (r Reader) Read(ctx context.Context) Reading {
 				fmt.Fprintf(&section, "- and %d more held\n", len(held)-maxListed)
 				break
 			}
+			if state.Headers != nil {
+				section.WriteString("- " + cutLine(fmt.Sprintf("held by the harness's weekly header landing, run %s, since %s (%s); %s",
+					state.RunID, localMoment(state.StartedAt), age(now, state.StartedAt), waitsFor(state)), maxLineBytes) + "\n")
+				continue
+			}
 			section.WriteString("- " + cutLine(fmt.Sprintf("held by document %s, the %s's, run %s, since %s (%s); %s",
 				describeDocument(*state.Document), state.Document.Owner.Title(), state.RunID, localMoment(state.StartedAt), age(now, state.StartedAt), waitsFor(state)), maxLineBytes) + "\n")
 		}
@@ -630,6 +635,11 @@ func landingsStalled(held []runstate.State, landings, waiting int, now time.Time
 	byRole := map[domain.AgentRole][]string{}
 	var roles []domain.AgentRole
 	for _, state := range held {
+		if state.Document == nil {
+			// The harness's weekly header landing is no role's; its run says
+			// what holds it.
+			continue
+		}
 		owner := state.Document.Owner
 		if _, seen := byRole[owner]; !seen {
 			roles = append(roles, owner)

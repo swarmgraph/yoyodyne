@@ -1,7 +1,9 @@
 package orchestrator
 
 // What the merge queue reads and writes about a run of the harness's own: a
-// run that brings a file in, and a run that lands a confirmed document.
+// run that brings a file in, a run that lands a confirmed document, and the
+// weekly header landing (headerlanding.go), which is recorded under its own run
+// identifier as a document run is and writes onto no work item.
 //
 // With execution.merge_queue on, either is admitted to the queue like any
 // approved change (admitsToMergeQueue): nothing else replays a change onto a
@@ -73,6 +75,8 @@ func runNoteTarget(state runstate.State, id string) (string, string) {
 			return state.OutsideFile.For, ""
 		}
 		return "", fmt.Sprintf("run %s brings in %s for no work item", state.RunID, outsidefile.PinnedPath(state.OutsideFile.Record))
+	case state.Headers != nil:
+		return "", fmt.Sprintf("run %s is the weekly header landing, which is for no work item", state.RunID)
 	case state.Document != nil && state.WorkItemID == id:
 		if target := recordedDocumentItem(nil, state).item(); target != "" {
 			return target, ""
@@ -94,7 +98,7 @@ func (t HarnessRunItems) landing(id string) (runstate.State, bool, error) {
 	if err != nil {
 		return runstate.State{}, true, fmt.Errorf("read run %s for %s: %w", runID, id, err)
 	}
-	if state.OutsideFile == nil && (state.Document == nil || state.WorkItemID != id) {
+	if state.OutsideFile == nil && ((state.Document == nil && state.Headers == nil) || state.WorkItemID != id) {
 		return runstate.State{}, true, fmt.Errorf("run %s is not a run of the harness's own recorded under %s", runID, id)
 	}
 	return state, true, nil
@@ -105,9 +109,12 @@ func (t HarnessRunItems) landing(id string) (runstate.State, bool, error) {
 // paths it may change.
 func (HarnessRunItems) item(state runstate.State, status string) beads.WorkItem {
 	var item beads.WorkItem
-	if state.OutsideFile != nil {
+	switch {
+	case state.OutsideFile != nil:
 		item = outsideFileItem(*state.OutsideFile)
-	} else {
+	case state.Headers != nil:
+		item = headerItem(*state.Headers)
+	default:
 		item = documentItem(*state.Document, 0)
 		item.ID, item.Title = state.WorkItemID, nonEmpty(state.WorkItemTitle, item.Title)
 	}
@@ -129,6 +136,11 @@ func outsideFileItemStatus(state runstate.State) string {
 func (t HarnessRunItems) note(ctx context.Context, state runstate.State, what string) error {
 	if document := state.Document; document != nil {
 		recordedDocumentItem(t.WorkTracker, state).note(ctx, fmt.Sprintf("Publishing %s (run %s): %s", document.Candidate.Artifact.Path, state.RunID, what))
+		return nil
+	}
+	if state.Headers != nil {
+		// The weekly header landing is for no work item; its run's record and
+		// the record of document checks say what became of it.
 		return nil
 	}
 	landing := state.OutsideFile
@@ -192,6 +204,9 @@ func (t HarnessRunItems) Block(ctx context.Context, id, reason string) (beads.Wo
 	if state.Document != nil {
 		next = " No developer is asked to repair it; the document goes back to its owner, as a document run that did not land does."
 	}
+	if state.Headers != nil {
+		next = " No developer is asked to repair it; every header stays as it was, and next week's landing tries again."
+	}
 	return t.settle(ctx, id, reason+next, "blocked")
 }
 
@@ -213,6 +228,9 @@ func (t HarnessRunItems) Complete(ctx context.Context, id, reason string) (beads
 	landed := "the file is brought in. "
 	if state.Document != nil {
 		landed = "the document landed. "
+	}
+	if state.Headers != nil {
+		landed = "the header moves landed. "
 	}
 	item, err := t.settle(ctx, id, landed+reason, "closed")
 	if err == nil && state.Document != nil {

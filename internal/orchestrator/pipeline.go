@@ -775,7 +775,7 @@ func (p Pipeline) reserveRun(ctx context.Context, state runstate.State) (runstat
 	}
 	var lease *runstate.Lease
 	reserving := "reserve developer run"
-	if state.Document != nil {
+	if state.Document != nil || state.Headers != nil {
 		// A confirmed document's landing is counted on its own, so it never takes
 		// or waits on a developer slot (runstate.State.HoldsDocumentLanding).
 		reserving = "reserve document landing"
@@ -2263,6 +2263,9 @@ func (p Pipeline) resumeRun(ctx context.Context, state runstate.State, item bead
 	}
 	if state.OutsideFile != nil {
 		return Outcome{}, errors.New("a run that brings a file in is continued by the scheduler's next look at its record")
+	}
+	if state.Headers != nil {
+		return Outcome{}, errors.New("the weekly header landing is continued by the next scheduled document pass")
 	}
 	// Every step up to the run being under way is bounded, because the run
 	// holds its developer slot and its lease through all of them, and a step
@@ -5262,6 +5265,9 @@ func (a *activeRun) develop(ctx context.Context, prompt, sessionID string) error
 	if a.state.OutsideFile != nil {
 		return errors.New("a run that brings a file in has no developer")
 	}
+	if a.state.Headers != nil {
+		return errors.New("the weekly header landing has no developer")
+	}
 	// An attempt with no conflict outstanding answers something else, so what it
 	// and the reviews after it cost is not told apart from an earlier conflict's
 	// consequences. Every developer invocation passes through here.
@@ -8110,12 +8116,12 @@ func (a *activeRun) earned(ctx context.Context, reviewed bool) error {
 			return err
 		}
 	}
-	if state.Document != nil {
+	if state.Document != nil || state.Headers != nil {
 		changed, err := a.gateProtectedPaths(ctx)
 		if err != nil {
 			return err
 		}
-		// A confirmed document's evidence is bound to the list of checks its
+		// A confirmed document's evidence, and the weekly header landing's, is bound to the list of checks its
 		// landing runs as well, so a change to the document checks after they
 		// passed leaves the landing without evidence for the list now in force.
 		if state.ChecksPassed != nil {
@@ -8402,6 +8408,11 @@ func (a *activeRun) gateProtectedPaths(ctx context.Context) ([]string, error) {
 			return nil, err
 		}
 	}
+	if a.state.Headers != nil {
+		if err := a.gateHeaders(ctx, changed); err != nil {
+			return nil, err
+		}
+	}
 	protected := protectedpath.Protect(a.pipeline.Config, a.pipeline.Worktrees.CurrentExports()...)
 	granted := protectedpath.Grants(grantEvidence(a.item)...)
 	if a.state.Document != nil {
@@ -8412,6 +8423,10 @@ func (a *activeRun) gateProtectedPaths(ctx context.Context) ([]string, error) {
 	if landing := a.state.OutsideFile; landing != nil {
 		// Likewise the pinned file and its record, and nothing else.
 		granted = []string{outsidefile.PinnedPath(landing.Record), landing.Record}
+	}
+	if a.state.Headers != nil {
+		// And the files the weekly header landing names.
+		granted = headerGrants(*a.state.Headers)
 	}
 	refused := protected.Refused(changed, granted)
 	// A granted configuration file is admitted except for its intake section,
@@ -11105,6 +11120,9 @@ func (a *activeRun) developerSummaryForReview(ctx context.Context) (string, stri
 			return "", "", err
 		}
 		return account, "The harness fetched this file and wrote it and its record's harness fields; there is no developer. The account is the harness's own.", nil
+	}
+	if a.state.Headers != nil {
+		return headerAccount(*a.state.Headers), "The harness moved checked_at in these headers itself; there is no developer. The account is the harness's own.", nil
 	}
 	summary := a.state.DeveloperSummary
 	if summary == nil {

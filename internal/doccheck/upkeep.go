@@ -77,6 +77,9 @@ type UpkeepPass struct {
 	// check's does.
 	Scope func(context.Context) (maystart.Scope, error)
 	Now   func() time.Time
+	// Headers lands the week's header moves (headers.go). Nil makes no
+	// weekly header landing.
+	Headers HeaderLander
 }
 
 // PassResult is what one pass did.
@@ -103,6 +106,8 @@ type PassResult struct {
 	// waiting document; Waiting then counts the documents it left due.
 	Written []Check
 	Full    bool
+	// Headers is what the pass's weekly step did.
+	Headers HeaderResult
 }
 
 // Writer writes one revision in the architect's conversation kept for
@@ -177,6 +182,22 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 	}
 	if result.Budget, err = p.Budget(); err != nil {
 		return result, fmt.Errorf("read the week's budget for document upkeep, so nothing is settled: %w", err)
+	}
+	if p.Headers != nil {
+		// The weekly step works from what the record says before this pass
+		// adds to it, and spends nothing of the budget: its run is a document
+		// landing, not a provider call made for document upkeep.
+		// While epic mode is on, only the headers of documents inside an open
+		// epic are moved, as only those are settled.
+		var inScope []doccoverage.Document
+		for _, document := range documents {
+			if may(document) {
+				inScope = append(inScope, document)
+			}
+		}
+		if result.Headers, err = p.landHeaders(ctx, result.Budget.WeekStart, head, inScope, latest); err != nil {
+			return result, fmt.Errorf("the weekly header landing: %w", err)
+		}
 	}
 	lastCost := lastCosts(checks)
 	writing := latestWriting(checks)
@@ -662,6 +683,12 @@ func (w *PassWatch) Look(ctx context.Context, now time.Time) {
 		}
 		if result.Outside > 0 {
 			w.log("left %d document(s) due on the list because they are inside none of the epics the operator named", result.Outside)
+		}
+		if result.Headers.Started {
+			w.log("the weekly header landing moves checked_at in %d document header(s)", len(result.Headers.Moves))
+		}
+		for _, settled := range result.Headers.Settled {
+			w.log("the weekly header landing of run %s %s", settled.RunID, settled.Outcome)
 		}
 	}()
 }

@@ -68,6 +68,7 @@ var starts = map[string]launch{
 	"internal/orchestrator/integrationresume.go IntegrationResumer.Resume AdoptRun":         starting(FinishMerge),
 	"internal/orchestrator/mergequeuecatchup.go MergeQueueRunHandback.catchUp AdoptRun":     starting(BringUpToDate),
 	"internal/orchestrator/outsidefilelanding.go Pipeline.continueOutsideFile AdoptRun":     starting(BringInFile),
+	"internal/orchestrator/headerlanding.go Pipeline.continueHeaders AdoptRun":              starting(DocumentCheck),
 	"internal/orchestrator/personmerge.go Reconciler.updatePersonMerge AdoptRun":            starting(UpdateForPerson),
 	"internal/orchestrator/queuedchecks.go Reconciler.ContinueUpdates AdoptRun":             starting(PickUpRun),
 	"internal/orchestrator/reconcile.go Reconciler.reconcileRun AdoptRun":                   starting(UpdateQueued),
