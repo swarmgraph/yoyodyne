@@ -4,6 +4,9 @@ kind: decision
 title: The architect's conversation reads one clean checkout of main, with the reviewer's access and no more
 supports:
     - design-document-upkeep
+covers:
+    - internal/chat/compact.go
+checked_at: 13f0097d91201cbae687208dc01dbad1ec4b11f5
 status: active
 revisions:
     - action: created
@@ -14,6 +17,10 @@ revisions:
       by: architect
       at: 2026-12-03T21:26:12.699749Z
       reason: 'For the read-access piece (yoyodyne-eslc): the developer reported on December 3 that Codex''s reading profile can read the whole machine apart from the services folder. Point 6 now says the architect gets reading tools only where the sandbox keeps reads inside the checkout, so on Codex it gets none until such a profile exists, and records why relying on the October 2 acceptance was rejected. Points 1 to 5 are unchanged.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T22:34:27.992167Z
+      reason: Point 5 said tool results count toward compaction through the context size the provider reports after each turn. The landed grant piece for the architect's read access (yoyodyne-eslc) counts them in bytes, added to the harness's own measure of the session against the existing session budget, which is what the point's own words about the existing rule applying unchanged meant. Read from internal/chat/compact.go at 9bda2e432b46. Point 5 now describes the code; points 1 to 4 and 6 are unchanged.
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -25,6 +32,11 @@ approvals:
       by: harness
       at: 2026-12-03T21:26:12.699749Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4906, for document-4906.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 2
+      by: harness
+      at: 2026-12-03T22:34:27.992167Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4972, for document-4972.1 under the automatic approval policy
 ---
 # The architect's conversation reads one clean checkout of main, with the reviewer's access and no more
 
@@ -40,7 +52,9 @@ This record was written from the work item and the existing designs. The adapter
 2. **One clean checkout of main per product.** The harness keeps one checkout of the target branch, separate from the operator's own checkout and from every run's checkout, holding only what Git tracks. It is never the operator's checkout, because that may hold changes nobody has committed and files Git does not track. The harness's own state folder, the machine home and credentials are outside it and outside what the sandbox lets the session read.
 3. **Moved forward only between turns.** Before a turn starts, the harness moves the checkout to the target branch's head if no other architect turn is using it; a turn that starts while another holds it reads at the same commit. The checkout never moves during a turn. Each turn records the commit it read at, and the turn's account names it, so a ruling can cite a path at that commit.
 4. **What was read is recorded.** Where the provider reports its tool calls, the harness records on the turn each path read and each search made, with the commit. Where an adapter does not report them, the commit alone is recorded and the turn says so. The repository read block stays: it is the way to put a file's exact content on the record as evidence, and it is still used where a ruling rests on exact wording.
-5. **Tool results count toward compaction.** What the session reads through its tools grows its context. The harness counts it the same way it counts delivered evidence, from the size of the context the provider reports after each turn, and the existing rule for when a conversation is summarized applies unchanged. No separate limit is added.
+5. **Tool results count toward compaction.** What the session reads through its tools grows its context, so it counts toward the size at which the conversation is summarized, the same way delivered evidence does. The harness keeps its own measure of each provider session in bytes: every prompt it sent, every reply it got back, and the size of every result the session's tool calls returned, as the provider's stream reports it. When the next turn would take that measure past the session budget, a quarter of the 32 MiB the provider accepts in one request, the session is compacted before the turn is sent. No separate limit is added for what the tools read. The measure is an estimate: a tool call's own arguments are not counted, nor a result whose size the stream left out, which is why the budget is a quarter of the request ceiling rather than most of it.
+
+   Revised December 3, 2026: this point first said tool results were counted from the size of the context the provider reports after each turn. That was wrong. The build counts bytes as described above, which is the existing rule this point said would apply unchanged.
 6. **Only where reads are confined.** An adapter gives the architect these tools only where its sandbox keeps reads inside the checkout. Where it cannot, the architect keeps only the repository read block on that adapter. This is a real safety boundary, not a missing feature: management roles were refused tools so that text inside the evidence they read could not make them read unrelated local files, and a sandbox that lets a session read the whole machine does not hold that line even with writes and the network off.
 
    On Codex today the reviewer's reading profile lets a session read the whole machine apart from the harness's services folder, as the developer building piece 2 reported on December 3, 2026. So on Codex the architect is given no tools until a profile that confines reads to the checkout exists. Claude Code confines them, and the grant holds there.
