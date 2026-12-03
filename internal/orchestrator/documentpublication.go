@@ -1514,6 +1514,9 @@ func (a *activeRun) reviewDocument(ctx context.Context) (Outcome, error) {
 			if a.state.OutsideFile != nil {
 				what = "the outside file"
 			}
+			if a.state.Headers != nil {
+				what = "the weekly header landing"
+			}
 			return a.fail(stoppedBy(runstate.StopReview, errors.New("the independent reviewer refused "+what+": "+a.state.ReviewSummary)), runstate.StatusFailed)
 		}
 		// Where integration is not automatic the reviewed document is left on its
@@ -1533,7 +1536,7 @@ func (a *activeRun) reviewDocument(ctx context.Context) (Outcome, error) {
 }
 
 func (a *activeRun) validateIndependentReview() error {
-	if a.state.OutsideFile != nil {
+	if a.state.OutsideFile != nil || a.state.Headers != nil {
 		if a.outcome.ReviewSessionID == "" || a.outcome.ReviewModel == "" {
 			return errors.New("bringing a file in requires a recorded independent reviewer invocation")
 		}
@@ -1613,7 +1616,7 @@ func (a *activeRun) documentChecks() ([]string, bool) {
 	if a.state.Document != nil && a.landsInIntentRepository() {
 		return a.pipeline.intentChecks(), true
 	}
-	if a.state.Document == nil || len(a.pipeline.Config.DocumentChecks) == 0 {
+	if (a.state.Document == nil && a.state.Headers == nil) || len(a.pipeline.Config.DocumentChecks) == 0 {
 		return nil, false
 	}
 	return append([]string(nil), a.pipeline.Config.DocumentChecks...), true

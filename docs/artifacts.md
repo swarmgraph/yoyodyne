@@ -1089,8 +1089,35 @@ dollar. `yoyo status` says the budget under the documents due line: what is
 left and where the limit comes from, or, once it is spent, that the documents
 due wait until the next week begins, and when.
 
-The weekly landing that would move `checked_at` in the headers of documents
-found still true is not built.
+### The weekly header landing
+
+The first scheduled pass of each week that finds anything to move makes one
+landing that moves `checked_at` in the header of every document whose latest
+check in the record found it still true at a later commit on the target branch
+than its header names, made after its last revision. It moves that one header
+line to the commit the check was made at and changes nothing else; a document
+whose header records no `checked_at`, and an invariant, are left as they are.
+The landing is the harness's own run: no role wrote it, no conversation holds
+it, nothing is confirmed, and no document's revision log gains an entry. It
+holds one of the document landings (`execution.document_landings`) and never a
+developer seat, runs the declared document checks, and is reviewed
+independently. Before any check runs, the harness refuses it where any file
+differs from the target's copy in more than its `checked_at` line, or where it
+changes a file it names no move for, and its reviewer, and the merge queue's
+reviewer of its candidate, are told to refuse the same. In the merge queue it
+is a document, so it never starts ahead of code already waiting.
+
+What became of it is added to the record of document checks: that it started,
+with its moves; once it lands, each file and the commit its `checked_at` moved
+to; or that it was handed back, with why, in which case every header stays as
+it was and the next week's first pass works its moves out afresh. A week with
+nothing to move is recorded as such, so the landing is made at most once a
+week. A landing waiting for a free document landing records nothing and is
+tried again at the next day's pass, and a run left unfinished by a restart is
+continued, or ended, at the next pass. While epic mode is on it moves only the
+headers of documents inside an open epic, as the pass settles only those. It is
+not made where the project keeps its documents in a companion intent
+repository, or where the project does not integrate automatically.
 
 The first list starts from the review of every design against the code
 (yoyodyne-ifd.437.84): each design its summary's verdict table calls partly

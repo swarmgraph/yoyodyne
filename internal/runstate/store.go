@@ -244,7 +244,7 @@ func (s *Store) Reserve(ctx context.Context, state State, maxConcurrent int) (*L
 	if maxConcurrent < 1 {
 		return nil, errors.New("max concurrent developers must be greater than zero")
 	}
-	if state.Document != nil {
+	if state.Document != nil || state.Headers != nil {
 		return nil, errors.New("a document landing is reserved against the document landings, not a developer slot")
 	}
 	if state.OutsideFile != nil {
@@ -384,8 +384,8 @@ func (s *Store) ReserveDocumentLanding(ctx context.Context, state State, maxLand
 	if maxLandings < 1 {
 		return nil, errors.New("document landings must be greater than zero")
 	}
-	if state.Document == nil {
-		return nil, errors.New("only a confirmed document's run is reserved as a document landing")
+	if state.Document == nil && state.Headers == nil {
+		return nil, errors.New("only a confirmed document's run, or the weekly header landing, is reserved as a document landing")
 	}
 	return s.reserve(ctx, state, func(active []State) error {
 		if holding := HoldingDocumentLandings(active); holding >= maxLandings {

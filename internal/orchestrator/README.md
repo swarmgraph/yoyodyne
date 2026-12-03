@@ -607,6 +607,26 @@ packages of their own so they run as separate test binaries —
 `testharness/`. `go run ./scripts/movetests` lists which tests can move, and
 moves a group.
 
+## The weekly header landing
+
+`headerlanding.go` is the harness moving `checked_at` in the headers of
+documents the record of document checks found still true
+(`internal/doccheck/headers.go` decides when and what):
+`LandDocumentHeaders` lands one `runstate.HeaderLanding` a week through a run
+of its own — `runstate.State.Headers`, reserved against
+`execution.document_landings` (`reserveRun`, `runstate.State.HoldsDocumentLanding`),
+written by `writeHeaders` through `doccoverage.MoveCheckedAt`, refused before
+its checks by `gateHeaders` (`headerChangeRefusal`, through
+`doccoverage.OnlyCheckedAtMoved`) where any file changes in more than its
+`checked_at` line, run with the document checks (`documentChecks`) and
+reviewed through `reviewDocument`, the reviewer told by `headerAccount` that
+only `checked_at` may change. `continueHeaders` takes up the week's run
+already recorded. It is `runstate.State.HarnessAuthored`, so it is treated as
+a document landing and a run that brings a file in are; in the merge queue
+`HarnessRunItems` answers for it under its run identifier and writes onto no
+work item, and `candidateDeveloperSummary` tells the candidate's reviewer the
+same rule.
+
 ## Pinned outside files
 
 `outsidefilelanding.go` is the harness bringing in a pinned outside file:

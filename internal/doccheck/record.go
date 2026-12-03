@@ -112,11 +112,16 @@ func (r *Record) Append(check Check) error {
 	if len(encoded) >= maxRecordLineBytes {
 		return fmt.Errorf("the check of %s is %d bytes, and a line may be %d", check.DocumentID, len(encoded), maxRecordLineBytes)
 	}
+	return r.appendLine(check.At, encoded)
+}
+
+// appendLine adds one encoded line to this process's file for the day of at.
+func (r *Record) appendLine(at time.Time, encoded []byte) error {
 	root, err := repowrite.NewRoot(r.stateRoot)
 	if err != nil {
 		return fmt.Errorf("the state folder for the record of document checks: %w", err)
 	}
-	name := check.At.UTC().Format("20060102") + "-" + strconv.Itoa(r.pid) + ".jsonl"
+	name := at.UTC().Format("20060102") + "-" + strconv.Itoa(r.pid) + ".jsonl"
 	relative := path.Join(home.ProductDirectoryWithin(r.stateRoot, string(r.productID)), RecordDirectoryName, name)
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -135,38 +140,50 @@ func (r *Record) Append(check Check) error {
 var recordFile = regexp.MustCompile(`^\d{8}-\d+\.jsonl$`)
 
 // List returns every check recorded, oldest first. A line a killed process
-// left half written is skipped.
+// left half written is skipped, and so is a line about a weekly header
+// landing (headers.go).
 func (r *Record) List() ([]Check, error) {
+	var checks []Check
+	err := r.eachLine(func(raw []byte) {
+		var check Check
+		if err := json.Unmarshal(raw, &check); err != nil ||
+			check.SchemaVersion != RecordSchemaVersion || check.ProductID != r.productID || !check.Answer.Valid() {
+			return
+		}
+		checks = append(checks, check)
+	})
+	if err != nil {
+		return nil, err
+	}
+	sortChecks(checks)
+	return checks, nil
+}
+
+// eachLine hands each line of the record's files to use, file by file.
+func (r *Record) eachLine(use func(raw []byte)) error {
 	directory := r.Directory()
 	entries, err := os.ReadDir(directory)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
+		return nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("read the record of document checks in %s: %w", directory, err)
+		return fmt.Errorf("read the record of document checks in %s: %w", directory, err)
 	}
-	var checks []Check
 	for _, entry := range entries {
 		if !recordFile.MatchString(entry.Name()) || !entry.Type().IsRegular() {
 			continue
 		}
 		data, err := readBounded(filepath.Join(directory, entry.Name()))
 		if err != nil {
-			return nil, fmt.Errorf("read the record of document checks %s: %w", entry.Name(), err)
+			return fmt.Errorf("read the record of document checks %s: %w", entry.Name(), err)
 		}
 		scanner := bufio.NewScanner(bytes.NewReader(data))
 		scanner.Buffer(make([]byte, 0, 4<<10), maxRecordLineBytes)
 		for scanner.Scan() {
-			var check Check
-			if err := json.Unmarshal(bytes.TrimSpace(scanner.Bytes()), &check); err != nil ||
-				check.SchemaVersion != RecordSchemaVersion || check.ProductID != r.productID || !check.Answer.Valid() {
-				continue
-			}
-			checks = append(checks, check)
+			use(bytes.TrimSpace(scanner.Bytes()))
 		}
 	}
-	sortChecks(checks)
-	return checks, nil
+	return nil
 }
 
 // Latest is the latest check of each document, by document id, which is what

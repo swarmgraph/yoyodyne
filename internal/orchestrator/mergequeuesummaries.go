@@ -22,6 +22,8 @@ func candidateDeveloperSummary(run runstate.State) (string, string) {
 		return "", "The owning role wrote this document in its conversation. The harness confirmed and copied it unchanged; there is no developer."
 	case run.OutsideFile != nil:
 		return "", "The harness fetched this file and wrote its record's harness fields; there is no developer."
+	case run.Headers != nil:
+		return headerAccount(*run.Headers), "The harness moved checked_at in these headers itself; there is no developer."
 	}
 	summary := run.DeveloperSummary
 	if summary == nil || strings.TrimSpace(summary.Text) == "" {
