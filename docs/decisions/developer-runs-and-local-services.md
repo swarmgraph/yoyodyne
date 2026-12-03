@@ -4,6 +4,9 @@ kind: decision
 title: No role the harness starts reaches a service the harness runs for itself, while a developer run's own tests keep their local servers
 supports:
     - v1-goals
+covers:
+    - internal/execution/services.go
+checked_at: db6d930cf627977f97be135ae3d754a4f280d6bf
 status: active
 revisions:
     - action: created
@@ -18,6 +21,10 @@ revisions:
       by: architect
       at: 2026-11-25T17:45:37.847148Z
       reason: 'yoyodyne-ifd.428.126.4.30: amendment-221b2708064ca2f283e1e6e69836634d, approved. Its developer found dolt 2.7.6 always opens its TCP port, so the tracker server takes the password condition, and that dolt writes a secret of its own beside the data. That secret is a credential and lives in services/. Server mode stays off until piece 5 covers both providers; a Codex half alone does not finish it.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T14:48:35.874996Z
+      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this decision covers, the file in internal/execution that keeps the harness''s services folder, listed at main ff67eb230966. The section is resent word for word; nothing the decision says changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -34,6 +41,11 @@ approvals:
       by: harness
       at: 2026-11-25T17:45:37.847148Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4038, for document-4038.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 3
+      by: harness
+      at: 2026-12-03T14:48:35.874996Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4573, for document-4573.1 under the automatic approval policy
 ---
 # No role the harness starts reaches a service the harness runs for itself, while a developer run's own tests keep their local servers
 
