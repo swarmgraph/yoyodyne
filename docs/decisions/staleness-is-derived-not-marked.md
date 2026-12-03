@@ -4,12 +4,25 @@ kind: decision
 title: Staleness is derived, never marked
 supports:
     - v1-harness-design
+covers:
+    - internal/staleness/staleness.go
+checked_at: 6522bc940b50c977d4a34b29ec9e364f529b5b89
 status: active
 revisions:
     - action: created
       by: architect
       at: 2026-08-19T00:00:00Z
       reason: recorded while deciding amendment-5c856a72, which found the design promising a stored mark that was never built; the derived form is the better design and this record is what binds later work to it
+    - action: amended
+      by: architect
+      at: 2026-12-03T12:21:45.168234Z
+      reason: Names the code this decision describes, the staleness report that compares revision logs with admission times and stores no mark (read at 6522bc940b50), so the decision is checked against that code as it changes. The section text is unchanged.
+approvals:
+    - policy: approvals.designs
+      revision: 1
+      by: harness
+      at: 2026-12-03T12:21:45.168234Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4541, for document-4541.1 under the automatic approval policy
 ---
 
 # Staleness is derived, never marked
@@ -21,11 +34,7 @@ and nothing may.
 
 ## Decision
 
-There is no stored mark to set and none to clear. An artifact stops being
-reported when its owner records a later revision that answers the change; a
-work item stops when it closes. The report stops, closes, blocks and reorders
-nothing, and it reads a hand edit exactly as it reads an amendment made
-through the harness.
+There is no stored mark to set and none to clear. An artifact stops being reported when its owner records a later revision that answers the change; a work item stops when it closes. The report stops, closes, blocks and reorders nothing, and it reads a hand edit exactly as it reads an amendment made through the harness.
 
 ## Why
 
