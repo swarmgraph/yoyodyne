@@ -2,6 +2,12 @@
 id: claude-code-default-backend
 kind: decision
 title: Claude Code is the default backend; Codex is an optional alternative
+covers:
+    - internal/backend/claudecode
+    - internal/backend/codex
+    - internal/backend/registry.go
+    - internal/config/scaffold.go
+checked_at: f2768e4fd71c69c1b179579dedb86ba5a570f7ac
 status: active
 revisions:
     - action: created
@@ -16,12 +22,21 @@ revisions:
       by: architect
       at: 2026-10-18T16:35:03.353702Z
       reason: The record still said Codex is supported only for the developer and the reviewer, while the provider adapter design and the 2026-09-07 goals clause let both providers serve all six roles. The default is unchanged; found while declining amendment-828ba91c, whose quoted sentence the record does not contain.
+    - action: amended
+      by: architect
+      at: 2026-12-03T15:02:21.534634Z
+      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this decision covers: the two providers it names, the provider registry, and the file that writes the project''s starting configuration, all listed at main f2768e4fd71c or earlier this morning. The section is resent word for word; nothing the decision says changes.'
 approvals:
     - policy: approvals.designs
       revision: 2
       by: harness
       at: 2026-10-18T16:35:03.353702Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1230, for document-1230.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 3
+      by: harness
+      at: 2026-12-03T15:02:21.534634Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4590, for document-4590.1 under the automatic approval policy
 ---
 # Claude Code is the default backend; Codex is an optional alternative
 
