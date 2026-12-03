@@ -967,8 +967,22 @@ None asks a provider anything or changes anything:
   checked, with how many days late it is. Code no part description covers is
   due a part description, so it closes by counting those code files, which
   `yoyo document uncovered` names.
+- `yoyo document due` lists the documents due in the order the scheduled pass
+  takes them, needs update first and then needs review, the longest waiting
+  first in each, with what each one's last check found, and closes with the
+  week's budget for document upkeep. While epic mode is on it marks each
+  document inside none of the open epics as outside them: it stays on the list
+  and the scheduled pass does not settle it until epic mode ends.
 
-Each takes `--json`. The dashboard's Design Documents page lists the same
+Each takes `--json`. For a project run by hand, with no supervisor making the
+checks, `yoyo document check <id>` makes the quick check of that one document
+against the target branch as it stands now and does nothing else: it hands the
+lightest model the document and the change to the code it covers since its
+last check, or that code whole where it was never checked, records the answer
+in the record of document checks as a person's check, and spends against the
+week's budget, refusing once that is spent. Epic mode never refuses it, because
+it is your own command rather than something the harness starts. The command
+that writes a revision of one document is not offered yet. The dashboard's Design Documents page lists the same
 states and the same count of code with no part description
 ([the operations guide](operations.md#the-design-documents-page)), and
 `yoyo status` says in one line how many documents need an update and how many
@@ -988,9 +1002,14 @@ that revised it. A document over 64 KiB, or a change to its code over 32 KiB,
 is recorded as cannot tell and nothing is sent. Once the week's budget for
 document upkeep is spent no check is made. One landing makes at most 12
 checks, and the supervisor checks at most the last five landings it finds at
-one look; a provider with no lightest model makes none, and none is made while
-epic mode is on. A document a landing
-was not checked against is simply behind the code, and listed as needs review.
+one look; a provider with no lightest model makes none. While epic mode is on,
+a document is checked only where it is inside an open epic, by the same test a
+document written then is held to: it answers an open epic or a member of one,
+by the work item its latest revision's reason names first, or it covers code
+such a member touches. Which change landed does not matter. Where the open
+epics cannot be read, no document is checked. A document a landing
+was not checked against is simply behind the code, and listed as needs review;
+when epic mode ends, the checks it skipped are not made up all at once.
 
 Each answer is added to the record of document checks, one line per check in
 `document-checks/` under the product's state folder; nothing in the repository
@@ -1018,7 +1037,9 @@ to the cost log under `document-upkeep`; nothing in the repository changes. A
 document that covers no code, one whose evidence is over 64 KiB, and one
 already found untrue, or already settled by the pass, with nothing it covers
 changed since, are left for the architect and not asked again.
-One pass settles at most 20 documents. It does not run while epic mode is on.
+One pass settles at most 20 documents. While epic mode is on it settles only
+the documents due inside an open epic, judged as the quick check judges them;
+the rest stay on the list, and the supervisor's log says how many it left.
 When it last ran is read from the record, so a restart does not run it again
 within the day once it has settled anything.
 

@@ -36,12 +36,18 @@ type CheckResult struct {
 	// target branch as it then stood, rather than the quick check after one
 	// landing.
 	Scheduled bool `json:"scheduled,omitempty"`
+	// ByPerson says a person's `yoyo document check` made the check, against
+	// the target branch as it then stood.
+	ByPerson bool `json:"by_person,omitempty"`
 }
 
 // by says who made the check and against what, as a finding names it.
 func (c CheckResult) by() string {
 	if c.Scheduled {
 		return "the scheduled document pass at " + short(c.Commit)
+	}
+	if c.ByPerson {
+		return "a person's check at " + short(c.Commit)
 	}
 	return "the check after the landing of " + short(c.Commit)
 }
