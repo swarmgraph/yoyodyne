@@ -2,6 +2,11 @@
 id: beads-durable-workflow-store
 kind: decision
 title: Beads is the durable workflow store
+covers:
+    - internal/beads
+    - internal/teamclaim
+    - internal/teamrecords
+checked_at: c347c205b5305d97c96f075a7f14d484d9c28ab6
 status: active
 revisions:
     - action: created
@@ -20,6 +25,10 @@ revisions:
       by: architect
       at: 2026-11-07T08:54:36.553212Z
       reason: Follows the design for working alongside other contributors as revised on November 7, 2026. The export travels through refs/yoyodyne/tracker rather than a commit on the target branch, and the harness merges it item by item. Written again because the reviewer of the first writing found that it claimed the merge keeps nothing but what it needs to compare versions, while section 7 of that design keeps a hold on a conflicting item in the machine's own state. This revision names both as kept outside Beads and narrows the decision's statement about blockers to match; no other part of the decision changes.
+    - action: amended
+      by: architect
+      at: 2026-12-03T14:53:53.492209Z
+      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this decision covers: the tracker adapter, the claim on the shared remote, and the records carried between machines, each listed at main c347c205b530. The section is resent word for word; nothing the decision says changes.'
 approvals:
     - policy: approvals.designs
       revision: 2
@@ -31,6 +40,11 @@ approvals:
       by: harness
       at: 2026-11-07T08:54:36.553212Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2426, for document-2426.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 4
+      by: harness
+      at: 2026-12-03T14:53:53.492209Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4577, for document-4577.1 under the automatic approval policy
 ---
 # Beads is the durable workflow store
 
