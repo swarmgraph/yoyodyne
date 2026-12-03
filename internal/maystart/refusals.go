@@ -105,6 +105,14 @@ type RefusedDocument struct {
 	// Since and Last are as a RefusedItem's.
 	Since time.Time `json:"since"`
 	Last  time.Time `json:"last"`
+	// Owner is the role that wrote it, and empty on an entry an older build
+	// kept until the next refusal of it records one.
+	Owner domain.AgentRole `json:"owner,omitempty"`
+	// Woken is the one pass the harness started to tell its writer it waits,
+	// and Asked the one question then put to the operator about it
+	// (helddocuments.go). Both are kept for the write they were made about.
+	Woken *DocumentWake     `json:"woken,omitempty"`
+	Asked *DocumentQuestion `json:"asked,omitempty"`
 }
 
 // RefusedPasses is how many passes of a role were refused by one path. An entry
@@ -145,6 +153,9 @@ func (r Refusals) Validate() error {
 	for _, document := range r.Documents {
 		if document.DocumentID == "" || document.Path == "" || document.WriteID == "" || document.Why == "" || document.Since.IsZero() || document.Last.IsZero() {
 			problems = append(problems, fmt.Errorf("the refusal of document %q needs its identifier, a path, the write, a reason and when it was first and last refused", document.DocumentID))
+		}
+		if err := document.validateHeld(); err != nil {
+			problems = append(problems, fmt.Errorf("the refusal of document %q: %w", document.DocumentID, err))
 		}
 	}
 	for _, update := range r.Updates {
@@ -389,6 +400,7 @@ func (r *Refusals) noteDocument(start Start, decision Decision, at time.Time) bo
 	refused := RefusedDocument{
 		DocumentID: document.ID, Title: document.Title, Path: start.path, WriteID: document.WriteID,
 		Answers: start.items, ConfirmedAt: document.ConfirmedAt.UTC(), Why: decision.Why, Since: at.UTC(), Last: at.UTC(),
+		Owner: document.Owner,
 	}
 	index := slices.IndexFunc(r.Documents, func(entry RefusedDocument) bool { return entry.DocumentID == document.ID })
 	if index < 0 {
@@ -399,8 +411,15 @@ func (r *Refusals) noteDocument(start Start, decision Decision, at time.Time) bo
 	if refused.ConfirmedAt.Before(entry.ConfirmedAt) {
 		return changed
 	}
-	if entry.WriteID == refused.WriteID && entry.Path == refused.Path && entry.Why == refused.Why && at.Sub(entry.Last) < refusedAgainAfter {
+	sameWrite := entry.WriteID == refused.WriteID
+	if refused.Owner == "" {
+		refused.Owner = entry.Owner
+	}
+	if sameWrite && entry.Path == refused.Path && entry.Why == refused.Why && entry.Owner == refused.Owner && at.Sub(entry.Last) < refusedAgainAfter {
 		return changed
+	}
+	if sameWrite {
+		refused.Woken, refused.Asked = entry.Woken, entry.Asked
 	}
 	refused.Since = entry.Since
 	r.Documents[index] = refused

@@ -63,7 +63,7 @@ func (d StartDecision) refuseDocument(document runstate.DocumentPublication) *Ou
 	}
 	written := document.Candidate.Artifact
 	decision := d(maystart.DocumentRun(maystart.PublishDocument, document.AnsweredItems()...).Of(maystart.Document{
-		ID: written.ID, Title: written.Title, WriteID: document.WriteID, ConfirmedAt: written.ConfirmedAt(),
+		ID: written.ID, Title: written.Title, WriteID: document.WriteID, ConfirmedAt: written.ConfirmedAt(), Owner: document.Owner,
 	}))
 	if decision.MayStart() {
 		return nil

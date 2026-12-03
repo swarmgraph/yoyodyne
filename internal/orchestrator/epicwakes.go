@@ -44,6 +44,9 @@ type EpicWakeDue struct {
 	Due     map[domain.AgentRole]epicwake.Due
 	Epics   map[string]EpicBrief
 	Reports map[string]report.Report
+	// Problems is what reading the events could not do, said beside the passes
+	// it still starts.
+	Problems []string
 }
 
 // EpicBrief is what a pass an event started is told of the epic: its title, the
@@ -76,7 +79,7 @@ func (t Trigger) epicWakeCandidates(ctx context.Context, away bool) ([]candidate
 		return nil, false, fmt.Errorf("read which events of the named epics owe a role's pass: %w", err)
 	}
 	var candidates []candidate
-	var problems []string
+	problems := slices.Clone(owed.Problems)
 	for _, role := range epicwake.Roles {
 		due, owes := owed.Due[role]
 		if !owes || len(due.Events) == 0 {
@@ -169,12 +172,19 @@ func epicWakeMessage(name string, events []epicwake.Kept, owed EpicWakeDue) stri
 	var epics []string
 	items := map[string][]string{}
 	var reports []string
+	held := false
 	for i, event := range events {
+		held = held || strings.HasPrefix(event.Key, epicwake.HeldDocumentEvent)
 		for _, naming := range event.Namings {
 			if !slices.Contains(epics, naming.WorkItemID) {
 				epics = append(epics, naming.WorkItemID)
 			}
 			for _, item := range event.Items {
+				// An event for several epics lists each item under the epic it
+				// is a member of.
+				if _, member := owed.Epics[naming.WorkItemID].Items[item]; len(event.Namings) > 1 && !member {
+					continue
+				}
 				if !slices.Contains(items[naming.WorkItemID], item) {
 					items[naming.WorkItemID] = append(items[naming.WorkItemID], item)
 				}
@@ -202,6 +212,9 @@ func epicWakeMessage(name string, events []epicwake.Kept, owed EpicWakeDue) stri
 		"",
 		fmt.Sprintf("Settle what you can: each comes back to you an hour after a pass that leaves it as it is, and after %d such passes it goes to the next role up, or from the Lead Product Manager to status as a problem.", epicwake.PassesBeforeMoving),
 	)
+	if held {
+		lines = append(lines, "A document kept waiting for the epics is the exception: you are told about it once. If this pass ends with it still waiting, the operator is asked once whether to let it land now or keep it until epic mode ends, and it does not come back to you. The members you can name are listed under each epic below.")
+	}
 	for _, epic := range epics {
 		lines = append(lines, epicBriefLines(epic, owed.Epics[epic], items[epic])...)
 	}

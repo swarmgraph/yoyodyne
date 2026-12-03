@@ -104,6 +104,7 @@ func TestStatusSaysTheModeTheEpicsAndEachProblem(t *testing.T) {
   Ready items held out: 2, since %[1]s
   Items suggested during an open epic, which start nothing: 0
   Role passes not started: 2, since %[1]s
+  Documents kept waiting for the epics: none
   The review of unmet goals: may not start; the review of unmet goals does not start while the factory works only on the epics the operator named
   Reading outside messages for work: may not start; outside messages are not read for work while the factory works only on the epics the operator named
   Rename the flag (yoyodyne-stop) has stopped before its next step because it is not in an epic you named. Its work is kept.

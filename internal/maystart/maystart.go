@@ -84,6 +84,9 @@ type Document struct {
 	// confirmed, which says which of two writes is the newer.
 	WriteID     string
 	ConfirmedAt time.Time
+	// Owner is the role that wrote it, which status names and the harness
+	// wakes while epic mode keeps it waiting.
+	Owner domain.AgentRole
 }
 
 // Path is the way it is about to start, and empty for what is on no path.

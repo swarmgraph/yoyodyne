@@ -4,9 +4,10 @@ package readmodel
 // it stands against the target branch, and the links the page offers for it.
 // It is worked out by internal/doccoverage from document headers and the
 // target branch's history alone, so it makes no provider call and spends
-// nothing. The one thing it writes is the reading copy of the documents the
-// Open links point at, in the harness's state folder, never the project's
-// checkout.
+// nothing. Beside them it reads the harness's record of the documents epic
+// mode keeps waiting, which it lists as a group of their own. The one thing it
+// writes is the reading copy of the documents the Open links point at, in the
+// harness's state folder, never the project's checkout.
 
 import (
 	"context"
@@ -39,7 +40,10 @@ type DesignDocumentSources struct {
 	Editor string
 	// Remote is the Git remote whose web pages the comparison links point at.
 	Remote string
-	Now    func() time.Time
+	// Held lists the documents epic mode keeps waiting because they serve none
+	// of the open epics (ReadHeldDocuments). Nil lists none.
+	Held func() ([]HeldDocument, error)
+	Now  func() time.Time
 }
 
 // DesignDocuments is the reading.
@@ -67,6 +71,12 @@ type DesignDocuments struct {
 	// LinkProblem says why the Open links are missing, empty where they are
 	// there.
 	LinkProblem string `json:"link_problem,omitempty"`
+	// Held is each document epic mode keeps waiting because it serves none of
+	// the open epics, with who has to act next: the group the page shows above
+	// needs update, as status lists it. HeldProblem says why it could not be
+	// read, empty where it was.
+	Held        []HeldDocument `json:"held"`
+	HeldProblem string         `json:"held_problem,omitempty"`
 }
 
 // DesignDocument is one document on the page.
@@ -128,7 +138,17 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 	if editor == "" {
 		editor = doccoverage.DefaultEditor
 	}
-	reading := DesignDocuments{ObservedAt: now(), Commit: head, Editor: editor, UncoveredCode: uncovered, Documents: []DesignDocument{}}
+	reading := DesignDocuments{ObservedAt: now(), Commit: head, Editor: editor, UncoveredCode: uncovered, Documents: []DesignDocument{}, Held: []HeldDocument{}}
+	// The documents kept waiting are read from the harness's own records rather
+	// than the documents' headers; one that cannot be read costs that group
+	// only, and the reading says why.
+	if sources.Held != nil {
+		if held, err := sources.Held(); err != nil {
+			reading.HeldProblem = err.Error()
+		} else if held != nil {
+			reading.Held = held
+		}
+	}
 	copyFolder := ""
 	if sources.StateRoot == "" {
 		reading.LinkProblem = "no state folder is configured, so there is no reading copy to open"
