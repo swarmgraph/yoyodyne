@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/mason-bryant/yoyodyne/internal/config"
@@ -203,6 +204,8 @@ func epicWakeMessage(name string, events []epicwake.Kept, owed EpicWakeDue) stri
 		said := singleLine(event.Says, maxEpicEventBytes)
 		if event.From != "" {
 			said += fmt.Sprintf(" (it waited on the %s through %d passes that did not settle it, so it is yours now)", event.From.Title(), epicwake.PassesBeforeMoving)
+		} else if forward, latest := event.MovedForwardLast(); latest {
+			said += fmt.Sprintf(" (a pass of yours that ended at %s spent all its turns having recorded a document for it, so this one carries it on)", runstate.LocalStamp(forward))
 		} else if len(event.Woken) > 0 {
 			said += fmt.Sprintf(" (a pass of yours at %s ended without settling it)", runstate.LocalStamp(event.Woken[len(event.Woken)-1]))
 		}
@@ -210,7 +213,7 @@ func epicWakeMessage(name string, events []epicwake.Kept, owed EpicWakeDue) stri
 	}
 	lines = append(lines,
 		"",
-		fmt.Sprintf("Settle what you can: each comes back to you an hour after a pass that leaves it as it is, and after %d such passes it goes to the next role up, or from the Lead Product Manager to status as a problem.", epicwake.PassesBeforeMoving),
+		fmt.Sprintf("Settle what you can: each comes back to you an hour after a pass that leaves it as it is, and after %d such passes it goes to the next role up, or from the Lead Product Manager to status as a problem. A pass that spends all its turns having published or recorded at least one document is not one of those: the next starts about %d minutes after it ends, so publish each document as you finish it rather than holding them for the end.", epicwake.PassesBeforeMoving, int(epicwake.Soon/time.Minute)),
 	)
 	if held {
 		lines = append(lines, "A document kept waiting for the epics is the exception: you are told about it once. If this pass ends with it still waiting, the operator is asked once whether to let it land now or keep it until epic mode ends, and it does not come back to you. The members you can name are listed under each epic below.")

@@ -1210,6 +1210,11 @@ type Reply struct {
 	// proposals they have changed nothing: no file exists for any of them until
 	// the operator approves it, and the harness is what lands it then.
 	Writes []PendingWrite `json:"writes,omitempty"`
+	// DocumentsWritten is how many documents this message recorded, whether the
+	// approval policy confirmed and published them or they wait on a decision.
+	// It is carried on a reply that ends in an error as well, because a recorded
+	// document stands either way.
+	DocumentsWritten int `json:"documents_written,omitempty"`
 	// Concerns are the things this turn would not propose until the operator
 	// answers: work it could not place under a goal, work it says would cut
 	// against one, and work it judges to be against the product's intent. They
@@ -2063,6 +2068,7 @@ func (s *Session) Send(ctx context.Context, message string) (Reply, error) {
 		// down rather than something a process remembered.
 		written, err := s.recordWrites(parsed.Writes)
 		writtenThisMessage += len(written)
+		reply.DocumentsWritten = writtenThisMessage
 		if err == nil {
 			err = s.noteAnsweredItems(ctx, written)
 		}

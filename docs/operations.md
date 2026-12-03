@@ -2372,7 +2372,11 @@ so a day in which every epic waits on you costs no pass. Such things are gathere
 for ten minutes, so several at once cost one pass, and the pass is told what they
 are. One that a pass leaves as it was comes back an hour later; after two such
 passes it goes to the Lead Product Manager, and after two of hers it is shown on
-`yoyo status` as a problem and nothing more starts for it. Some of the steps
+`yoyo status` as a problem and nothing more starts for it. A pass that spends all
+its turns having published or recorded at least one document moved its work
+forward instead: the next pass for that work starts about ten minutes after it
+ends, and it is not one of the two, so work done a document at a time, such as a
+header on every design, keeps going until it is finished. Some of the steps
 status names come from records of their own rather than from the members' runs:
 a member with neither a description nor acceptance criteria wakes the Lead
 Product Manager; a follow-up about a member that has fallen due wakes the role
