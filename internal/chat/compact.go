@@ -13,16 +13,18 @@ package chat
 //
 // So the harness keeps its own measure of each session, in bytes, and compacts
 // while the session still fits. The measure is what the harness itself put into
-// the session and got back out of it — every prompt it sent and every reply it
-// was given — which is less than what the provider's request carries: the
+// the session and got back out of it — every prompt it sent, every reply it
+// was given, and the size of every result the session's own tool calls
+// returned, as the provider's stream reported it — which is less than what the
+// provider's request carries: the
 // provider adds its own framing, the JSON the request is encoded in escapes
 // the text, and a reply's reasoning is kept in the session without ever reaching
 // the harness. That is why the budget is a quarter of the ceiling rather than
-// most of it. Provider-side inspection calls and results are also unmeasured
-// when an adapter permits read-only tools. requestsize.go separately holds the
-// supplied prompt to the selected adapter's bound, including after rebuilding.
-// This budget is therefore a prompt and reply estimate, not a complete bound
-// on the resumed provider session.
+// most of it. A tool call's own arguments are not measured, nor is a result
+// whose size the stream left out. requestsize.go separately holds the supplied
+// prompt to the selected adapter's bound, including after rebuilding. This
+// budget is therefore an estimate, not a complete bound on the resumed
+// provider session.
 //
 // A compaction is the rebuild a crossing makes, applied to the provider that is
 // already holding the conversation: the turn is sent with no session to resume,
@@ -291,19 +293,22 @@ func (s *Session) compact(systemPrompt, prompt string, due compaction) (string, 
 
 // measureSession brings the session measure up to date after a turn the provider
 // served: what this turn sent and got back is added to the session it resumed,
-// or is the whole of a session it started.
+// or is the whole of a session it started. toolBytes is what the turn's tool
+// calls returned, as the provider's stream reported each result's size: a read
+// grows the session exactly as delivered evidence does, so it is counted the
+// same way and the same budget decides when the session is compacted.
 //
 // resumed is read before the record moves on to the endpoint that served the
 // turn, because what it asks is whether that endpoint was handed a session of
 // its own to continue — which is the session the record held, on the provider
 // the record said held it.
-func (s *Session) measureSession(resumed bool, prompt, reply string) {
+func (s *Session) measureSession(resumed bool, prompt, reply string, toolBytes int) {
 	// One more turn cannot establish an unknown session's total size. Keep it
 	// unmeasured until a rebuild starts a fresh session, even if its save fails.
 	if resumed && s.state.ProviderSessionBytes == 0 {
 		return
 	}
-	added := len(prompt) + len(reply)
+	added := len(prompt) + len(reply) + toolBytes
 	if resumed {
 		s.state.ProviderSessionBytes += added
 	} else {

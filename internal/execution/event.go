@@ -293,6 +293,10 @@ const (
 	// without one, with why it could not be readied.
 	EventCheckoutHeld        EventType = "checkout.held"
 	EventCheckoutUnavailable EventType = "checkout.unavailable"
+	// What one turn of the architect's conversation read in that checkout with
+	// its tools: the commit, each path read and search made as the provider
+	// reported it, and how much the reads returned.
+	EventCheckoutRead EventType = "checkout.read"
 )
 
 // MaxEventTextBytes bounds the text one recorded event carries — a command's

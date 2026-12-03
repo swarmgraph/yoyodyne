@@ -293,13 +293,13 @@ const (
 
 // toolPolicy is the tool access a session launched here is held to, as the
 // harness compares the calls it makes against it: the developer's tools for a
-// session that writes its worktree, the reviewer's reads (reviewerTools), and
-// none for every other role.
-func toolPolicy(role domain.AgentRole, readOnly bool) backend.ToolPolicy {
+// session that writes its worktree, the reviewer's reads (reviewerTools) for a
+// session that inspects one directory, and none for every other.
+func toolPolicy(inspects, readOnly bool) backend.ToolPolicy {
 	switch {
 	case !readOnly:
 		return backend.ToolPolicyDeveloper
-	case role == domain.RoleReviewer:
+	case inspects:
 		return backend.ToolPolicyInspection
 	default:
 		return backend.ToolPolicyNone
@@ -318,7 +318,9 @@ func toolPolicy(role domain.AgentRole, readOnly bool) backend.ToolPolicy {
 // into using.
 //
 // The reviewer is the exception, and the adapter makes it rather than any
-// caller: see reviewerTools.
+// caller: see reviewerTools. The architect's turn that reads its clean checkout
+// is given exactly the same, confined to that checkout rather than a worktree
+// (backend.ReadsCheckout); no other management role is.
 var readOnlyTools = []string{}
 
 // reviewerTools are the tools a reviewer is given: reads of the worktree under
@@ -461,6 +463,25 @@ var reviewerToolsNote = func() string {
 		"and read a file at a commit with git show <commit>:<path>."
 }()
 
+// checkoutToolsNote is the same for the architect's turn reading its clean
+// checkout: the tools are the reviewer's, and the directory they reach is the
+// checkout the session runs in. Nothing in it can be changed, and nothing is
+// reached over the network.
+var checkoutToolsNote = strings.Replace(reviewerToolsNote, "files inside the worktree under review", "files inside the clean checkout of the target branch this session runs in", 1) +
+	" Nothing in the checkout can be changed, and no tool reaches the network."
+
+// inspectionNote is the note telling a session that inspects one directory
+// what its tools are, and empty for a session that holds none.
+func inspectionNote(request backend.RunRequest) string {
+	if request.Role == domain.RoleReviewer {
+		return reviewerToolsNote
+	}
+	if _, reads, _ := backend.ReadsCheckout(request); reads {
+		return checkoutToolsNote
+	}
+	return ""
+}
+
 // systemPromptFor is what an invocation appends to the provider's own system
 // prompt: the harness's contract, for a reviewer what its tools are, and what
 // the project named for the role.
@@ -474,8 +495,12 @@ func systemPromptFor(request backend.RunRequest, named string) string {
 // message means there is no system prompt to append.
 func systemMessage(request backend.RunRequest, named string) backend.SentMessage {
 	parts := backend.PartsOr(request.SystemParts, request.SystemPrompt, backend.SentPart{Name: "system instructions", Origin: backend.OriginHarnessBuild()})
-	if request.Role == domain.RoleReviewer {
-		parts = appendNamedPart(parts, backend.SentPart{Name: "reviewer tools note", Origin: backend.OriginHarnessBuild(), Text: reviewerToolsNote})
+	if note := inspectionNote(request); note != "" {
+		name := "reviewer tools note"
+		if request.Role != domain.RoleReviewer {
+			name = "checkout tools note"
+		}
+		parts = appendNamedPart(parts, backend.SentPart{Name: name, Origin: backend.OriginHarnessBuild(), Text: note})
 	}
 	parts = appendNamedPart(parts, backend.SentPart{Name: "skills and instructions the project names", Origin: "the skill and instruction files the project configuration names", Text: named})
 	return backend.SentMessage{Role: backend.SentSystem, Parts: parts}
@@ -950,6 +975,17 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (backend.R
 		return backend.RunResult{}, err
 	}
 	readOnly := posture == backend.PostureReadOnly
+	// An architect's turn reading its clean checkout runs in that checkout and is
+	// given the reviewer's reads of it, by the same settings and tools; every
+	// other read-only session but the reviewer's is given none.
+	checkout, readsCheckout, err := backend.ReadsCheckout(request)
+	if err != nil {
+		return backend.RunResult{}, err
+	}
+	if readsCheckout {
+		request.WorkingDirectory = checkout
+	}
+	inspects := request.Role == domain.RoleReviewer || readsCheckout
 
 	sessionMode := worktreeWriteSessionMode
 	if readOnly {
@@ -1018,7 +1054,7 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (backend.R
 	switch {
 	case !readOnly:
 		baseSettings, err = developerSettingsFor(request.ScratchDirectory, services)
-	case request.Role == domain.RoleReviewer:
+	case inspects:
 		baseSettings, err = reviewerSettings(request.WorkingDirectory, services)
 	default:
 		baseSettings, err = toolFreeSettings(services)
@@ -1076,9 +1112,10 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (backend.R
 	switch {
 	case len(allowedTools) > 0:
 		args = append(args, developerToolArgs(allowedTools)...)
-	case request.Role == domain.RoleReviewer:
+	case inspects:
 		// What the reviewer may run is in its settings, beside the sandbox it runs
-		// in, rather than here: see reviewerTools.
+		// in, rather than here: see reviewerTools. The architect reading its
+		// checkout is held to the same.
 		args = append(args, "--tools", strings.Join(reviewerTools, ","))
 	default:
 		args = append(args, "--tools", "")
@@ -1123,6 +1160,7 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (backend.R
 	parser := newStreamParser(request.RunID, request.Role, request.LastSequence, clock, redactor, request.EventSink, request.ReplySink, b.dialect())
 	parser.executable = backend.ResolvedExecutable(b.Runner)
 	parser.loaded = loaded
+	parser.recordReads = readsCheckout
 	if subagent != "" {
 		parser.subagents.models = map[string]string{subagent: subagents.Model}
 		parser.model, parser.subagentModel = request.Model, subagents.Model
@@ -1153,7 +1191,7 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (backend.R
 	if subagent != "" {
 		environment = withSubagentEnvironment(environment)
 	}
-	if request.Role == domain.RoleReviewer {
+	if inspects {
 		for _, variable := range reviewerEnvironment {
 			environment = withEnvironmentValue(environment, variable[0], variable[1])
 		}
@@ -1275,7 +1313,7 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (backend.R
 		// escape-obfuscated copy.
 		result.Process = processResult
 		result.Process.Stdout = ""
-		result.ToolVisibility.Policy = toolPolicy(request.Role, readOnly)
+		result.ToolVisibility.Policy = toolPolicy(inspects, readOnly)
 		result.ToolVisibility.Subagents = subagent != ""
 		return result
 	}

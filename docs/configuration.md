@@ -407,7 +407,11 @@ Code gives a reviewer reads of the worktree under review — its file read, file
 search, and text search tools, and a shell that runs only read-only Git commands
 inside Claude Code's sandbox, with the worktree refused for writing and no
 network — and gives the management roles no tools at all, with attachments off
-so a file their prompt names with an `@` is not read either.
+so a file their prompt names with an `@` is not read either. The one exception
+is the architect's conversation, which on Claude Code is given the reviewer's
+reads of its own clean checkout of the target branch
+([the architect's clean checkout](conversation.md#the-architects-clean-checkout));
+no configuration gives them to any other role.
 [Provider plugins](provider-plugins.md#capability-validation) describes the boundary
 and its limits. A project running a fork, a proxy, or
 a variant of a provider yoyo already speaks can describe it under a top-level `providers:` key and name it here: which
