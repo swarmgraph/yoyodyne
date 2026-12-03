@@ -2,18 +2,31 @@
 id: shared-build-cache-outside-git
 kind: decision
 title: The shared Go build cache lives in the state directory, outside the repository's .git directory
+covers:
+    - internal/execution/gocache.go
+    - internal/execution/scratch.go
+checked_at: e169b43271a517ed29a62e734d143ca58b766ccc
 status: active
 revisions:
     - action: created
       by: architect
       at: 2026-11-19T05:06:45.86936Z
       reason: 'yoyodyne-ifd.435.77: records the ruling of November 18 that the shared Go build cache moves out of the repository''s .git directory into cache/go-build/ under the state directory, so the declared git server''s check of .git on every call no longer reads it; names the two build pieces to admit.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T12:11:58.505071Z
+      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this decision covers, the file that names the shared Go build cache folder and the file that creates and grants it, both named in the record''s own Context and confirmed present on main at e169b43271a5. The Rejected section is resent word for word; nothing in the decision changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
       by: harness
       at: 2026-11-19T05:06:45.86936Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3038, for document-3038.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 1
+      by: harness
+      at: 2026-12-03T12:11:58.505071Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4524, for document-4524.1 under the automatic approval policy
 ---
 # The shared Go build cache lives in the state directory, outside the repository's .git directory
 
