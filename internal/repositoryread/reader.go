@@ -186,7 +186,7 @@ func (r Reader) resolve(ctx context.Context, commit string, request Request, red
 	case ActionRead:
 		r.readFile(ctx, &result, request.Offset, redactor, remaining)
 	case ActionList:
-		r.listDirectory(ctx, &result)
+		r.listDirectory(ctx, &result, request.Offset)
 	case ActionSearch:
 		r.search(ctx, &result, request, redactor, remaining)
 	default:
@@ -323,8 +323,9 @@ func bound(content string, size, remaining int) (string, string) {
 	return content, truncatedBy
 }
 
-// listDirectory lists the names one tree holds, one level deep.
-func (r Reader) listDirectory(ctx context.Context, result *Result) {
+// listDirectory lists the names one tree holds, one level deep, starting at the
+// name offset counts to in the order Git lists them.
+func (r Reader) listDirectory(ctx context.Context, result *Result, offset int) {
 	args := []string{"ls-tree", result.Commit}
 	if result.Path != "" {
 		entry, problem := r.entry(ctx, result.Commit, result.Path)
@@ -363,11 +364,22 @@ func (r Reader) listDirectory(ctx context.Context, result *Result) {
 		names = append(names, name)
 	}
 	result.Size = len(names)
+	if offset > len(names) {
+		result.Problem = fmt.Sprintf("offset %d is past the end of the listing of %s, which holds %d names at %s", offset, displayPath(result.Path), len(names), shortCommit(result.Commit))
+		return
+	}
+	// Git lists a tree in one fixed order, so the same offset at the same commit
+	// names the same place, and parts listed on from each other's ends return
+	// every name exactly once.
+	names = names[offset:]
+	result.Offset = offset
 	if len(names) > MaxEntries {
 		names = names[:MaxEntries]
 		result.Truncated = true
 		result.TruncatedBy = fmt.Sprintf("by the %d names one list may return", MaxEntries)
 	}
+	result.Returned = len(names)
+	result.Remaining = result.Size - offset - len(names)
 	// An empty directory cannot exist in a Git tree, so an empty listing is a
 	// tree the harness could not read rather than one with nothing in it; it is
 	// still reported as what it is rather than as a problem, because the path

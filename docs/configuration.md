@@ -9154,7 +9154,9 @@ whatever the persona said.
 of a prompt. One reply names at most six paths; one read returns at most 48 KiB
 of a file and one reply's reads together at most 96 KiB, a file beyond that
 being cut with the cut declared, its whole size named, and the bytes that remain
-counted, and read on in parts by naming `"offset"` in the next request; a listing returns at most 400 names; one message reads at most
+counted, and read on in parts by naming `"offset"` in the next request; a listing returns at most 400 names, a longer one saying how many
+names remain and listed on in parts the same way, with `"offset"` counted in
+names; one message reads at most
 twice. A `research`-style block for it would be a bound a project could
 configure past, which is the thing this section exists to say there is not.
 
