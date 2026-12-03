@@ -6,7 +6,8 @@ supports:
     - v1-goals
 covers:
     - internal/config
-checked_at: 4f4db693b0dacf246888f75e447594204d0d1634
+    - internal/backend/claudecode
+checked_at: a19af32e15e6af67e33ed3773342cc4f5cb6d3a0
 status: active
 revisions:
     - action: created
@@ -21,6 +22,10 @@ revisions:
       by: architect
       at: 2026-12-03T14:50:50.419929Z
       reason: 'Design headers item (yoyodyne-ihd7.8): records the code this decision covers, the configuration folder where a project''s settings and their bounds are read and checked, read at main 4f4db693b0da. The section is resent word for word; nothing the decision says changes.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T22:45:05.565565Z
+      reason: 'yoyodyne-ihd7.8, design headers item: the developer settings check row said a fixed 30 seconds a question. The settings check timing fix (yoyodyne-ifd.428.220), landed November 27, gives each process 30 seconds on an idle machine, scaled by load per core up to ten times, and tries a timed out check once more; a check that cannot finish still refuses the start. Read from the code at main dca0ff361fdc, as approved in amendment-ba9849f30c468ddda2a95e213874b6a1. The limit stays in code. Every other row is unchanged, and the settings check code is added to what the decision covers.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -37,6 +42,11 @@ approvals:
       by: harness
       at: 2026-12-03T14:50:50.419929Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4575, for document-4575.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 3
+      by: harness
+      at: 2026-12-03T22:45:05.565565Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4978, for document-4978.1 under the automatic approval policy
 ---
 # Which limits stay in code and which a project sets
 
@@ -109,7 +119,7 @@ These need no new work:
 | Tries of an install step | three, five minutes apart | Bounds what the harness decides on its own before the development manager is asked. |
 | Background work after a final reply | 5 minutes | Ends work the sandbox started. A safety limit, not a pace. |
 | Window that counts a run as active | 1 hour | Evidence the dead claim check reads. Moving it would let a claim be judged on less evidence. |
-| Developer settings check | 30 seconds a question | Safety: the sandbox and the notes guard must be confirmed before a developer starts. |
+| Developer settings check | 30 seconds for each of the check's processes on an idle machine, scaled by the machine's load averaged over one minute per core: unchanged up to one per core, in proportion past that, and at most ten times; a check that runs out of time is tried once more at once, with the limit read again | Safety: the sandbox and the notes guard must be confirmed before a developer starts. A check that cannot finish still refuses the start; it is never passed for want of an answer. |
 | Pass message and operator message | 256 KiB and 32 KiB | Keep a pass inside the provider window, so the role contract, intent and memory are never dropped to make room. |
 | Recurring task prompt | 16 KiB | Same reason. |
 | MCP call limits | 32 KiB a result, 64 KiB a reply, 5 calls a reply, 60 seconds a call; for developers, 8 replies that ask and 20 calls an attempt | Bound outside data handed to a session. Configuration may only lower them, as it can today. |
