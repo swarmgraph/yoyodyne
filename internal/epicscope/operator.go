@@ -2,7 +2,6 @@ package epicscope
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,7 +11,6 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
-	"github.com/mason-bryant/yoyodyne/internal/home"
 	"github.com/mason-bryant/yoyodyne/internal/repowrite"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
@@ -307,42 +305,20 @@ func (o *Operator) free(record Record, epic string, items ...string) error {
 var errUnchanged = errors.New("nothing to change")
 
 func (o *Operator) change(apply func(*Record) error) (Record, error) {
-	root, err := runstate.PinStateRoot(o.stateRoot)
+	var record Record
+	err := o.locked(lockName, "the record of named epics", func(product *repowrite.PinnedRoot, stateRoot string) error {
+		var err error
+		if record, err = Read(stateRoot, o.productID); err != nil {
+			return err
+		}
+		if err := apply(&record); errors.Is(err, errUnchanged) {
+			return nil
+		} else if err != nil {
+			return err
+		}
+		return o.write(product, record)
+	})
 	if err != nil {
-		return Record{}, fmt.Errorf("pin the state root: %w", err)
-	}
-	defer root.Close()
-	directory := filepath.FromSlash(home.ProductDirectoryWithin(root.Path(), string(o.productID)))
-	if err := root.MakeDirectory(directory, 0o700); err != nil {
-		return Record{}, fmt.Errorf("create the product's state directory: %w", err)
-	}
-	product, err := root.OpenDirectory(directory)
-	if err != nil {
-		return Record{}, fmt.Errorf("open the product's state directory: %w", err)
-	}
-	defer product.Close()
-	lock, err := product.OpenLock(lockName, 0o600)
-	if err != nil {
-		return Record{}, fmt.Errorf("open the lock on the record of named epics: %w", err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), LockWait)
-	defer cancel()
-	release, err := runstate.LockFile(ctx, lock)
-	if err != nil {
-		return Record{}, fmt.Errorf("lock the record of named epics: %w", err)
-	}
-	defer release()
-
-	record, err := Read(root.Path(), o.productID)
-	if err != nil {
-		return Record{}, err
-	}
-	if err := apply(&record); errors.Is(err, errUnchanged) {
-		return record, nil
-	} else if err != nil {
-		return Record{}, err
-	}
-	if err := o.write(product, record); err != nil {
 		return Record{}, err
 	}
 	return record, nil

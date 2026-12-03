@@ -1915,6 +1915,8 @@ Naming an epic is your act alone:
 ./bin/yoyo epic budget yoyodyne-ab1 40                           # sets or raises its limit, in dollars
 ./bin/yoyo epic list                                             # shows the record, and where each epic stands as status shows it
 ./bin/yoyo epic end yoyodyne-ab1                                 # ends it; its record is kept
+./bin/yoyo epic land design-x                                    # lets one document kept waiting for the epics land now
+./bin/yoyo epic keep design-x                                    # keeps it until epic mode ends, and asks nothing more
 ./bin/yoyo epic off                                              # back to goal mode
 ```
 
@@ -2476,9 +2478,41 @@ so a restart never wakes it again. If that pass ends with the document still
 waiting, you are asked one question, said to you directly once and handled by
 the Lead Product Manager: its title, who wrote it and when, that it serves none
 of the open epics, and whether to let it land now or keep it until epic mode
-ends. The question is kept on the same entry, so it is never asked twice, and no
-answer keeps the document waiting. A newer revision of the document starts
-afresh.
+ends, with the two commands that answer it. The question is kept on the same
+entry, so it is never asked twice, and no answer keeps the document waiting. A
+newer revision of the document starts afresh.
+
+You, or your assistant for you, answer with one command naming the document:
+
+- `yoyo epic land <document>` lets it land now. Epic mode's hold is lifted for
+  that one confirmed revision alone: the next time the harness looks at the
+  documents waiting, its publishing run starts with the confirmed text exactly
+  as written, with no new revision and no new confirmation. Epic mode stays on
+  for everything else, the other documents kept waiting included, and a newer
+  revision of the same document is held again.
+- `yoyo epic keep <document>` keeps it until epic mode ends. Status and the
+  Design Documents page then say it is kept by your answer, and name nobody to
+  act; you are asked nothing more about it, and its writer is not woken about
+  it. Its writer may still tie it to a member or withdraw it.
+
+Each takes `--words` and is a person's act, refused to a process the harness
+launched for a role. The answer is kept in a record of its own beside the record
+of named epics, `epic-scope-document-answers.jsonl` in the product's state
+directory, one line for each entry: the answer, with who gave it, from where and
+when; for a document let land, a later line naming its publishing run and when
+it started, written when the run's start is reserved and before the run is
+handed the document; and a line saying when the conversation that wrote the
+document was told your answer. The record is only ever added to: every earlier
+line stays exactly as it was. A restart reads it, so it neither asks again nor
+acts twice, and a start already recorded stays the one recorded. `yoyo epic
+list` shows every answer, its run's start and when its writer was told. The
+record of named epics itself, `epic-scope.json`, is left exactly as it was, so a
+part of the product still on an older build reads it as before. Each confirmed
+revision takes one answer, and a second is refused, naming the first.
+
+The conversation that wrote the document is told which answer you gave the next
+time the harness looks at the named epics, once; one mid-turn then is told at
+the next look.
 
 For a product that has named one, `yoyo status` says the mode under its four
 lines, and `yoyo status --json` carries the same under `standing.epics`. With
@@ -2498,7 +2532,9 @@ epic mode on it also says:
   by name, each with its title, the role that wrote it, the day it was
   confirmed, and who has to act next, with how many more past ten. Who has to
   act next is the role that wrote it until that role's pass after the wake
-  below has ended, and you after that. The JSON carries them all under
+  below has ended, and you after that, with the two commands that answer;
+  once you have answered to keep it, it reads kept until epic mode ends, by
+  your answer, and names nobody. The JSON carries them all under
   `held_documents`;
 - whether the review of unmet goals and the reading of outside messages may
   start, and why not;
@@ -9258,8 +9294,9 @@ summary at the top also says how many code files no part description covers,
 which are due a part description and which `yoyo document uncovered` lists.
 
 While epic mode is on, a group above needs update lists the documents kept
-waiting for the epics, each with **kept waiting** written beside it and who has
-to act next, as `yoyo status` lists them (see
+waiting for the epics, each with **kept waiting** written beside it, or **kept
+by your answer** once you have answered to keep it, and who has to act next, as
+`yoyo status` lists them (see
 [which epics the factory works on](#which-epics-the-factory-works-on)). It is read from the harness's own
 record of what epic mode did not start, beside the headers and history, and
 still changes nothing.

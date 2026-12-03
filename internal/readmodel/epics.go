@@ -353,13 +353,14 @@ func (e *Epics) refuse(facts epicFacts, refusals maystart.Refusals, stopped map[
 		says[path.Path] = path.Says
 	}
 	for _, refused := range refusals.Documents {
-		if slices.ContainsFunc(refused.Answers, func(id string) bool { return facts.inside(id) || facts.isOpenEpic(id) }) {
+		if slices.ContainsFunc(refused.Answers, func(id string) bool { return facts.inside(id) || facts.isOpenEpic(id) }) ||
+			facts.record.LetsLand(epicscope.DocumentWrite{DocumentID: refused.DocumentID, WriteID: refused.WriteID}) {
 			continue
 		}
 		e.RefusedDocuments = append(e.RefusedDocuments, refused)
 		e.Problems = append(e.Problems, facts.refusedDocument(refused, says))
 	}
-	e.HeldDocuments = heldDocuments(refusals.Documents, facts.servesAnEpic)
+	e.HeldDocuments = heldDocuments(refusals.Documents, facts.servesAnEpic, facts.record)
 	// Any open epic lets an update start, at the next check that finds it due.
 	if !slices.ContainsFunc(facts.record.Epics, epicscope.Epic.Open) {
 		for _, refused := range refusals.Updates {

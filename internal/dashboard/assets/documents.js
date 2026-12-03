@@ -230,7 +230,12 @@
     held.forEach(function (each) {
       var item = make("li", "document-entry document-kept-waiting");
       var title = make("p");
-      title.appendChild(make("span", "document-state", "kept waiting"));
+      // A document the operator answered to keep names nobody to act.
+      if (each.kept) {
+        title.appendChild(make("span", "document-state", "kept by your answer"));
+      } else {
+        title.appendChild(make("span", "document-state", "kept waiting"));
+      }
       title.appendChild(make("strong", "", each.title || "a document with no title recorded"));
       title.appendChild(document.createTextNode(" (" + each.document_id + ", " + each.write_id + ")"));
       item.appendChild(title);

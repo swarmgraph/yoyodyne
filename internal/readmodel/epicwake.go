@@ -204,7 +204,8 @@ func heldDocumentEvents(held []HeldDocument, record epicscope.Record, view epicp
 	}
 	var events []epicwake.Event
 	for _, document := range held {
-		if document.Woken != nil {
+		// A document the operator answered to keep needs nothing of its writer.
+		if document.Woken != nil || document.Kept != nil {
 			continue
 		}
 		role := document.Writer

@@ -76,6 +76,11 @@ type Record struct {
 	// that ended may be named again, so it may have several, and at most one of
 	// them, the last, is open.
 	Epics []Epic `json:"epics"`
+	// Documents is the operator's answer about each write of a document epic
+	// mode kept waiting, in the order he gave them. They are kept in a file of
+	// their own and attached here by Read, never written into this record's
+	// file (documents.go). They are kept when epic mode is turned off.
+	Documents []DocumentAnswer `json:"-"`
 }
 
 // Epic is one naming of an epic by the operator.
@@ -377,6 +382,9 @@ func Read(stateRoot string, product domain.ProductID) (Record, error) {
 	record, err := decode(encoded, product)
 	if err != nil {
 		return Record{}, fmt.Errorf("the record of named epics, %s: %w", path, err)
+	}
+	if record.Documents, err = readAnswers(stateRoot, product); err != nil {
+		return Record{}, err
 	}
 	return record, nil
 }

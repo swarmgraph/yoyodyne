@@ -192,6 +192,9 @@ type Record struct {
 	// first pass after the harness woke it about the document has ended with
 	// the document still waiting.
 	WriterPassEnded bool
+	// KeptByOperator is such a document the operator answered to keep until
+	// epic mode ends.
+	KeptByOperator bool
 }
 
 // HoldSwitch is which of the three switches a hold entry is about.
