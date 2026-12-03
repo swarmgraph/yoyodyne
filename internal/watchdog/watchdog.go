@@ -91,6 +91,13 @@ type Checker struct {
 	// what keeps a healthy idle product from spawning a tracker process on every
 	// check.
 	Backlog Backlog
+	// ReadyWaits is since when a check has seen ready work waiting, which the
+	// stall is counted from where it is later than the last held slot
+	// (runstate.ReadyWaitStore). Optional for the reason Outages is: a checker
+	// built without it counts the stall from the last held slot alone, which
+	// reads work that became ready a minute ago after an idle night as a night
+	// of stall.
+	ReadyWaits *runstate.ReadyWaitStore
 	// Stalls is the durable record. One stall at a time is its rule rather than
 	// this pass's, which is what makes a checker running every few seconds and one
 	// running every few minutes agree about how many stalls there were.
@@ -225,6 +232,23 @@ func (c Checker) Check(ctx context.Context) (Reading, error) {
 			return Reading{}, fmt.Errorf("read what is ready to pull: %w", err)
 		}
 		activity.Ready = count
+		if c.ReadyWaits != nil {
+			seen, err := c.ReadyWaits.Observe(ctx, count > 0, now)
+			if err != nil {
+				return Reading{}, fmt.Errorf("record since when ready work has waited: %w", err)
+			}
+			activity.ReadySeen = seen
+		}
+	} else if c.ReadyWaits != nil && !activity.RecentlyHeld() {
+		// Something accounts for the quiet — a hold, a run still moving, the
+		// provider — so work waiting under it is not work the line failed to
+		// start, and the wait is counted afresh once nothing accounts for it. A
+		// recent run start or end says nothing about the queue, so the wait
+		// already seen stands through it; the stall is counted from the later of
+		// the two either way.
+		if _, err := c.ReadyWaits.Observe(ctx, false, now); err != nil {
+			return Reading{}, fmt.Errorf("record that no ready work is waiting: %w", err)
+		}
 	}
 	silence := readmodel.ReadSilence(activity)
 

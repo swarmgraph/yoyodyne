@@ -658,6 +658,10 @@ func checkForStall(ctx context.Context, parts components, threshold time.Duratio
 	if err != nil {
 		return nil, err.Error()
 	}
+	readyWaits, err := runstate.NewReadyWaitStore(parts.stateRoot, parts.config.Product.ID)
+	if err != nil {
+		return nil, err.Error()
+	}
 	reading, err := watchdog.Checker{
 		Runs:     parts.store,
 		Sessions: parts.watch,
@@ -675,9 +679,12 @@ func checkForStall(ctx context.Context, parts components, threshold time.Duratio
 		// for, which is the same reading the sink's heartbeat takes: work marked for
 		// a conversation and work the product manager parked are ready to the tracker
 		// and are not work anything will pull.
-		Backlog:   readyBacklog{tracker: parts.tracker(), stateRoot: parts.stateRoot, product: parts.config.Product.ID},
-		Stalls:    stalls,
-		Threshold: threshold,
+		Backlog: readyBacklog{tracker: parts.tracker(), stateRoot: parts.stateRoot, product: parts.config.Product.ID},
+		Stalls:  stalls,
+		// Since when ready work has been seen waiting, so the stall is counted
+		// from when the work became ready rather than from the last run.
+		ReadyWaits: readyWaits,
+		Threshold:  threshold,
 	}.Check(ctx)
 	if err != nil {
 		return nil, err.Error()

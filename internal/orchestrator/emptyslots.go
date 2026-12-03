@@ -218,19 +218,24 @@ func notWaiting(class runstate.PassedOverClass) bool {
 // is the reason the pull kept for each item, where it kept one. It is nil
 // where no ready item waited, and not known where the slots stand empty with
 // ready work the walk never reached. Ready work a slot could take is the
-// tracker's ready items that no run carries already. Where it leaves no slot
-// empty it says which: every slot filled, or no ready work.
-func walkAccount(slots []int, queue backlog.Queue, passed []readmodel.PassedOverItem, why map[string]string, refused string, heldProvider domain.Backend) *runstate.EmptySlots {
+// tracker's ready items that no run carries already, nor a start this pull
+// made (started). Where it leaves no slot empty it says which: every slot
+// filled, or no ready work.
+func walkAccount(slots []int, queue backlog.Queue, passed []readmodel.PassedOverItem, why map[string]string, refused string, heldProvider domain.Backend, started map[string]bool) *runstate.EmptySlots {
 	if len(slots) == 0 {
 		return slotsFilled()
 	}
 	account := &runstate.EmptySlots{Slots: append([]int(nil), slots...)}
 	// Only ready work counts: an item the tracker does not offer — parked,
 	// waiting on other work, held for a decision — is not work a slot could
-	// have taken, and its own reason is kept on it elsewhere.
+	// have taken, and its own reason is kept on it elsewhere. Nor is an item
+	// this pull has just started into another slot: the queue read before the
+	// start still lists it as ready, and counting it said a slot was left empty
+	// beside ready work, for a reason the scheduler could not name, when the
+	// only ready item was the one it had just taken.
 	ready := make(map[string]bool, len(queue.Entries))
 	for _, entry := range queue.Entries {
-		if entry.Ready {
+		if entry.Ready && !started[entry.ID] {
 			ready[entry.ID] = true
 		}
 	}

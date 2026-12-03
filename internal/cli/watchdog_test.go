@@ -33,6 +33,16 @@ func TestASweepOnAProductWithoutSlackRecordsAStallAndStatusReadsItBack(t *testin
 	stateRoot := t.TempDir()
 	t.Setenv("YOYODYNE_STATE_HOME", stateRoot)
 	configPath := stalledProject(t, 4)
+	// An earlier sweep saw the work waiting an hour ago: the stall is counted
+	// from when ready work was first seen waiting, so a first sight alone is not
+	// one.
+	waits, err := runstate.NewReadyWaitStore(stateRoot, "yoyodyne")
+	if err != nil {
+		t.Fatalf("NewReadyWaitStore() error = %v", err)
+	}
+	if _, err := waits.Observe(context.Background(), true, time.Now().Add(-time.Hour)); err != nil {
+		t.Fatalf("Observe() error = %v", err)
+	}
 
 	stdout, stderr, code := runCLI(t, "reconcile", "--config", configPath)
 	if code != 0 {
@@ -249,13 +259,17 @@ func TestTheWatchLoopsStallReadingIsGatedAndRecordsTheStallOnce(t *testing.T) {
 		}
 	}
 
+	readyWaits, err := runstate.NewReadyWaitStore(root, "yoyodyne")
+	if err != nil {
+		t.Fatalf("NewReadyWaitStore() error = %v", err)
+	}
 	backlog := &countingBacklog{count: 3}
 	said := &bytes.Buffer{}
 	now := began.Add(2 * time.Hour)
 	loop := &stallWatch{
 		checker: watchdog.Checker{
 			Runs: runs, Sessions: watch, Holds: holds, Intake: intake,
-			Backlog: backlog, Stalls: stalls,
+			Backlog: backlog, Stalls: stalls, ReadyWaits: readyWaits,
 			Threshold: readmodel.DefaultStallThreshold,
 			Now:       func() time.Time { return now },
 		},
@@ -283,13 +297,18 @@ func TestTheWatchLoopsStallReadingIsGatedAndRecordsTheStallOnce(t *testing.T) {
 	}
 
 	// And the stall is recorded once, and said once, however many readings agreed
-	// with it.
+	// with it. The first reading only saw the work waiting; the stall is counted
+	// from that sight, and the reading due when that wait reached the threshold
+	// is the one that opened it.
 	events, err := stalls.List()
 	if err != nil {
 		t.Fatalf("List() error = %v", err)
 	}
 	if len(events) != 1 || !events[0].Open() {
 		t.Fatalf("List() = %+v, want the one standing stall", events)
+	}
+	if seen := began.Add(2 * time.Hour); !events[0].Since.Equal(seen) || events[0].OpenedAt.After(seen.Add(readmodel.DefaultStallThreshold+15*time.Second)) {
+		t.Fatalf("stall since %s opened %s, want since %s and opened within a poll of the threshold after it", events[0].Since, events[0].OpenedAt, seen)
 	}
 	if got := strings.Count(said.String(), "nothing has started on this product"); got != 1 {
 		t.Fatalf("the session said it %d time(s):\n%s", got, said.String())

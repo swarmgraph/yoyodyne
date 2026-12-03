@@ -4643,7 +4643,7 @@ pulling:
 				// A pull that filled some free slots and left others empty says why
 				// about the ones it left, from what it passed over on the way; one
 				// that filled every free slot clears whatever it said before.
-				session.emptySlots(walkAccount(unfilledSlots(freeSlots, filled), queue, poll.passed, whyPassed, refused, heldProvider))
+				session.emptySlots(walkAccount(unfilledSlots(freeSlots, filled), queue, poll.passed, whyPassed, refused, heldProvider, startedNow))
 			}
 			if probing {
 				// The line is still held: what started is the probe, and the session
@@ -4708,7 +4708,7 @@ pulling:
 		if leftForReturned > 0 && len(freeSlots) == 0 {
 			pullSlots.say(pullSlots.ruleAccount("each free slot is left for a change the merge queue handed back, which is brought up to date ahead of fresh work"))
 		} else {
-			pullSlots.say(walkAccount(slotNumbers(freeSlots), queue, poll.passed, whyPassed, refused, heldProvider))
+			pullSlots.say(walkAccount(slotNumbers(freeSlots), queue, poll.passed, whyPassed, refused, heldProvider, startedNow))
 		}
 		said := account{
 			reason:     readmodel.IdleLine(passed, len(occupied)),

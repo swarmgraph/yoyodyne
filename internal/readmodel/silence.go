@@ -89,6 +89,12 @@ type Activity struct {
 	// which a failure to start anything means something. Zero is a harness nothing
 	// has ever observed, and nothing is concluded from it.
 	Since time.Time
+	// ReadySeen is since when a check has seen ready work waiting with nothing
+	// else accounting for the quiet (runstate.ReadyWaitStore), and zero where no
+	// check has, or where the caller keeps no such record. A stall is counted
+	// from the later of it and Since: work that became ready a minute ago after
+	// an idle night has waited a minute, not the night.
+	ReadySeen time.Time
 	// Ready is how much admitted work the tracker itself calls ready. It is the
 	// whole of what separates a stall from a drained queue, and it costs a tracker
 	// read, which is why Unexplained answers without it.
@@ -164,9 +170,13 @@ type Activity struct {
 // when, over how much ready work, and — where it has not — what accounts for it.
 type Silence struct {
 	Stalled bool `json:"stalled,omitempty"`
-	// Since is when anything last held a developer slot, whether by starting or
-	// by ending. The age of the stall is measured from it.
+	// Since is when ready work began waiting with nothing starting: the later of
+	// when anything last held a developer slot, by starting or ending, and when a
+	// check first saw ready work waiting. The age of the stall is measured from it.
 	Since time.Time `json:"since,omitempty"`
+	// ReadySeen is since when a check has seen ready work waiting, where one has,
+	// so a caller can take its next reading when that wait reaches the bound.
+	ReadySeen time.Time `json:"ready_seen,omitempty"`
 	// Ready is how much admitted work waited through it.
 	Ready int `json:"ready,omitempty"`
 	// Explains is what accounts for nothing having started, on a reading that is
@@ -230,6 +240,17 @@ func (a Activity) Unexplained() bool {
 // serve any more of it, then a dispatch waiting out the tracker, then a product nobody ever watched, then a machine too
 // young to have gone quiet.
 func (a Activity) explanation() string {
+	if accounted := a.accountedOtherwise(); accounted != "" {
+		return accounted
+	}
+	if a.RecentlyHeld() {
+		return "a developer run started or ended within the last " + a.threshold().String()
+	}
+	return ""
+}
+
+// accountedOtherwise is every explanation but the last held slot being recent.
+func (a Activity) accountedOtherwise() string {
 	switch {
 	case a.OperatorHeld:
 		return "all harness activity is held by the operator"
@@ -251,8 +272,6 @@ func (a Activity) explanation() string {
 		return "no watch session has ever run on this product"
 	case a.Since.IsZero():
 		return "nothing is recorded that this product was ever choosing work"
-	case a.Now.Sub(a.Since) < a.threshold():
-		return "a developer run started or ended within the last " + a.threshold().String()
 	default:
 		return ""
 	}
@@ -270,6 +289,13 @@ func (a Activity) StandingWindow() (ProviderWindow, bool) {
 	return a.ProviderWindow, true
 }
 
+// RecentlyHeld reports a reading the last held slot accounts for: a run started
+// or ended within the threshold. It is the one explanation that says nothing
+// about whether ready work is waiting, so a wait already seen survives it.
+func (a Activity) RecentlyHeld() bool {
+	return a.accountedOtherwise() == "" && a.Now.Sub(a.Since) < a.threshold()
+}
+
 func (a Activity) threshold() time.Duration {
 	if a.Threshold > 0 {
 		return a.Threshold
@@ -277,7 +303,9 @@ func (a Activity) threshold() time.Duration {
 	return DefaultStallThreshold
 }
 
-// ReadSilence says whether the harness has gone quiet with work waiting.
+// ReadSilence says whether the harness has gone quiet with work waiting: ready
+// work has waited past the threshold with nothing starting, counted from the
+// later of the last held slot and when a check first saw the work waiting.
 //
 // A drained queue is answered last rather than first, because it is the one
 // answer that costs a tracker read: everything above it is derived from records
@@ -292,6 +320,15 @@ func ReadSilence(activity Activity) Silence {
 	if activity.Ready <= 0 {
 		silence.Explains = "the tracker reports nothing ready to pull"
 		return silence
+	}
+	silence.ReadySeen = activity.ReadySeen
+	if !activity.ReadySeen.IsZero() && activity.Now.Sub(activity.ReadySeen) < activity.threshold() {
+		silence.Explains = "ready work was first seen waiting at " + activity.ReadySeen.Local().Format("15:04 MST") +
+			", less than " + activity.threshold().String() + " ago"
+		return silence
+	}
+	if activity.ReadySeen.After(silence.Since) {
+		silence.Since = activity.ReadySeen
 	}
 	silence.Stalled = true
 	return silence

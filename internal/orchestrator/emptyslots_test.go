@@ -102,7 +102,7 @@ func TestNoEligibleItemIsRecordedWithWhyTheReadyItemsWerePassedOver(t *testing.T
 	accounts := walkAccount([]int{3}, queueOf("yoyodyne-a", "yoyodyne-b"), []readmodel.PassedOverItem{
 		{ID: "yoyodyne-a", Class: runstate.PassedOverPrerequisiteUnmet},
 		{ID: "yoyodyne-b", Class: runstate.PassedOverPrerequisiteUnmet},
-	}, map[string]string{"yoyodyne-a": "it asks for internal/missing.go, which the tree does not have"}, "", "")
+	}, map[string]string{"yoyodyne-a": "it asks for internal/missing.go, which the tree does not have"}, "", "", nil)
 	if accounts == nil || accounts.Cause != ownership.EmptySlotNothingEligible {
 		t.Fatalf("account = %+v, want no eligible item", accounts)
 	}
@@ -116,17 +116,17 @@ func TestNoEligibleItemIsRecordedWithWhyTheReadyItemsWerePassedOver(t *testing.T
 	// while ready work waits.
 	if account := walkAccount([]int{3}, backlog.Queue{Entries: []backlog.Entry{{ID: "yoyodyne-parked"}}}, []readmodel.PassedOverItem{
 		{ID: "yoyodyne-parked", Class: runstate.PassedOverParked},
-	}, nil, "", ""); account == nil || !account.Cleared || account.Ended != runstate.EmptySlotsNoReadyWork {
+	}, nil, "", "", nil); account == nil || !account.Cleared || account.Ended != runstate.EmptySlotsNoReadyWork {
 		t.Fatalf("account = %+v, want it ended as no ready work over a queue with none", account)
 	}
 	// Ready work already in flight is not waiting.
 	if account := walkAccount([]int{3}, queueOf("yoyodyne-going"), []readmodel.PassedOverItem{
 		{ID: "yoyodyne-going", Class: runstate.PassedOverAlreadyInFlight},
-	}, nil, "", ""); account == nil || !account.Cleared || account.Ended != runstate.EmptySlotsNoReadyWork {
+	}, nil, "", "", nil); account == nil || !account.Cleared || account.Ended != runstate.EmptySlotsNoReadyWork {
 		t.Fatalf("account = %+v, want it ended as no ready work where the only ready item is in flight", account)
 	}
 	// Every free slot filled is said as that.
-	if account := walkAccount(nil, queueOf("yoyodyne-x"), nil, nil, "", ""); account == nil || !account.Cleared || account.Ended != runstate.EmptySlotsFilled {
+	if account := walkAccount(nil, queueOf("yoyodyne-x"), nil, nil, "", "", nil); account == nil || !account.Cleared || account.Ended != runstate.EmptySlotsFilled {
 		t.Fatalf("account = %+v, want it ended as every free slot filled", account)
 	}
 }
@@ -190,8 +190,26 @@ func TestAnEmptySlotNobodyNamedIsRecordedAsNotKnown(t *testing.T) {
 			t.Errorf("says %q, want it to name %q", says, want)
 		}
 	}
-	if account := walkAccount([]int{1}, queueOf("yoyodyne-x"), nil, nil, "", ""); account == nil || account.Cause != ownership.EmptySlotNotKnown {
+	if account := walkAccount([]int{1}, queueOf("yoyodyne-x"), nil, nil, "", "", nil); account == nil || account.Cause != ownership.EmptySlotNotKnown {
 		t.Fatalf("account = %+v, want ready work the walk never reached recorded as not known", account)
+	}
+}
+
+// A pull that started the only ready item into one slot and left another
+// empty has left no ready work waiting: the queue it read still lists the item
+// it just took, and counting it said the second slot stood empty beside ready
+// work for a reason the scheduler could not name.
+func TestAnItemThisPullStartedIsNotReadyWorkLeftWaiting(t *testing.T) {
+	t.Parallel()
+
+	started := map[string]bool{"yoyodyne-e4k1": true}
+	if account := walkAccount([]int{2}, queueOf("yoyodyne-e4k1"), nil, nil, "", "", started); account == nil || !account.Cleared || account.Ended != runstate.EmptySlotsNoReadyWork {
+		t.Fatalf("account = %+v, want it ended as no ready work where the only ready item was just started", account)
+	}
+	// Another ready item beside it is still ready work waiting.
+	account := walkAccount([]int{2}, queueOf("yoyodyne-e4k1", "yoyodyne-other"), nil, nil, "", "", started)
+	if account == nil || account.Cleared || account.Ready != 1 {
+		t.Fatalf("account = %+v, want the one item not started counted as waiting", account)
 	}
 }
 
@@ -291,12 +309,12 @@ func TestWorkOutsideTheNamedEpicsIsNotReadyWorkAnEmptySlotWaitsOn(t *testing.T) 
 		{ID: "yoyodyne-outside-a", Class: runstate.PassedOverOutsideNamedEpics},
 		{ID: "yoyodyne-outside-b", Class: runstate.PassedOverOutsideNamedEpics},
 	}
-	if account := walkAccount([]int{2, 4}, queueOf("yoyodyne-outside-a", "yoyodyne-outside-b"), outside, nil, "", ""); account == nil || !account.Cleared || account.Ended != runstate.EmptySlotsNoReadyWork {
+	if account := walkAccount([]int{2, 4}, queueOf("yoyodyne-outside-a", "yoyodyne-outside-b"), outside, nil, "", "", nil); account == nil || !account.Cleared || account.Ended != runstate.EmptySlotsNoReadyWork {
 		t.Fatalf("account = %+v, want it ended as no ready work a slot could take where every ready item is outside the named epics", account)
 	}
 	member := readmodel.PassedOverItem{ID: "yoyodyne-member", Class: runstate.PassedOverSequencedBehindWork, Reason: "it overlaps run-x"}
 	account := walkAccount([]int{2, 4}, queueOf("yoyodyne-outside-a", "yoyodyne-member", "yoyodyne-outside-b"),
-		[]readmodel.PassedOverItem{outside[0], member, outside[1]}, nil, "", "")
+		[]readmodel.PassedOverItem{outside[0], member, outside[1]}, nil, "", "", nil)
 	if account == nil || account.Cleared || account.Cause != ownership.EmptySlotRule || account.Ready != 1 {
 		t.Fatalf("account = %+v, want the slots empty with the one member ready counted", account)
 	}

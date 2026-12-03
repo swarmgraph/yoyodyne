@@ -6341,8 +6341,13 @@ unused filter definitions do not refuse restoration.
 The last reading the sweep takes — after every settlement above and before the
 runs it continues, below — is whether anything is happening at all. When
 no developer run has started or ended for `--stall-after` — ten minutes by
-default — the tracker reports work ready, and no hold, no still-moving run and no provider usage window
-accounts for it, that is recorded against the product as a stall and said here:
+default — the tracker reports work ready, ready work has been seen waiting for
+that long too, and no hold, no still-moving run and no provider usage window
+accounts for it, that is recorded against the product as a stall and said here.
+The first reading that sees the work waiting records when, and the stall is
+counted from the later of that and the last run start or end, so work that has
+just become ready after an idle spell is not a stall
+([when nothing happened at all](#when-nothing-happened-at-all) says more):
 
 ```
 nothing has started on this product for 2h14m0s, with 3 item(s) ready
@@ -7054,7 +7059,8 @@ has the rule.
   **A developer slot the scheduler left empty while ready work waits is said
   as a problem.** Each time a watching scheduler leaves a slot empty while
   open, ready work no run carries is waiting, it records why on the watch log —
-  a pull that fills some free slots says why about the ones it left —
+  a pull that fills some free slots says why about the ones it left, not
+  counting the item it has just started as ready work still waiting —
   and records it again only when the reason changes. The reason is one of five:
   a hold on new work, naming who placed it; a rule keeping work out, naming the
   item it kept out — work overlapping a run in flight, an item already tried,
@@ -7063,7 +7069,12 @@ has the rule.
   is counted for; no eligible item, with why the first ready items were passed
   over; or not known, which is never left blank. The line names it in its head
   and under the runs, opening on `problem:`, with since when and whose move it
-  is, and lists each ready item passed over with why. It is dropped once the
+  is, and lists each ready item passed over with why. It is said only once
+  ready work has waited beside an empty slot for the stall alarm's bound, ten
+  minutes, counted from the first account of the stretch after the scheduler
+  last found no slot empty, so a slot the next polls fill is not a problem.
+  An account written before a restart is not said while the restarted
+  session has not made its first pull. It is dropped once the
   scheduler finds every slot filled or no ready work left, once its session
   stops, or once this reading finds every slot taken. The health check the
   development manager's passes carry lists it as a condition, with the same
@@ -7101,7 +7112,7 @@ has the rule.
 
   When the scheduler's last word is that no slot stands empty, yet this reading
   finds a slot free, ready work startable, and runs waiting on GitHub's checks,
-  and that has stood for five minutes, the reading says it itself: no run is
+  and that has stood for the same ten minutes, the reading says it itself: no run is
   working in the free slots, what the scheduler last counted the slots taken
   by, and that the runs waiting on GitHub hold none, naming each of them. The
   development manager moves it, because the scheduler and the reading disagree
@@ -8347,6 +8358,20 @@ So such a run counts as holding its slot only until its record last moved,
 which the settlement keeps on the run as `settled_quiet_since`. A sweep
 therefore still opens the stall right after it settles a dead line, dated from
 when the line went quiet rather than from the settlement.
+
+**Ready work has to have waited as long.** The tracker keeps no time for an
+item becoming ready: one waiting on another becomes ready the moment that one
+closes, and nothing on it changes. So the first reading that finds ready work
+waiting, with nothing else accounting for the quiet, records that moment in
+`ready-waiting.json` under the product's state directory, and the `from` is the
+later of it and the last held slot. Work that became ready a minute after an
+idle night has waited a minute, not the night, and a scheduler that restarts
+onto a new build just after work became ready is not a stall at its first
+reading. A reading that finds no ready work, or finds a hold, a run still
+moving, or a provider window accounting for the quiet, ends the recorded wait.
+A watching session takes its next reading when a wait it saw reaches the
+threshold, so a stall counted this way is still said when it becomes one; a
+sweep says it at its first sweep after that.
 
 What the message that wakes somebody says beside that is the last poll's own
 account of the queue — "33 of the 47 admitted items are awaiting carry-out of

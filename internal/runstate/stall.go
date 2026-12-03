@@ -72,8 +72,10 @@ type StallEvent struct {
 	// OpenedAt is when a checker first noticed, which is later than Since by at
 	// most the threshold and by however long the checker was itself away.
 	OpenedAt time.Time `json:"opened_at"`
-	// Since is when anything last held a developer slot, by starting or ending a
-	// run, which is what the age of a stall is measured from. It is kept apart from OpenedAt because they answer
+	// Since is when ready work began waiting with nothing starting: the later of
+	// when anything last held a developer slot, by starting or ending a run, and
+	// when a check first saw ready work waiting (ReadyWaitStore). It is what the
+	// age of a stall is measured from. It is kept apart from OpenedAt because they answer
 	// different questions: one is how long nothing happened, and the other is how
 	// long it took anybody to notice.
 	Since time.Time `json:"since"`
@@ -162,8 +164,8 @@ func NewStallEventID() (string, error) {
 type StallObservation struct {
 	// Stalled is the reading itself.
 	Stalled bool
-	// Since is when anything last held a developer slot, and Ready is how much work
-	// was waiting. Both are only read where a stall is being opened.
+	// Since is when ready work began waiting with nothing starting, and Ready is
+	// how much work was waiting. Both are only read where a stall is being opened.
 	Since time.Time
 	Ready int
 	// Chooser is what the record last said about the thing that chooses work,

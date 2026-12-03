@@ -8,11 +8,14 @@ package readmodel
 // the watch log when its account changes (runstate.EmptySlots,
 // orchestrator/emptyslots.go). This reads the latest account back, keeps it
 // only while it still describes the machine — the session that wrote it still
-// watching, a slot still free by this reading, and ready work still waiting —
-// and asks the ownership registry who moves it.
+// watching and the newest one watching, a slot still free by this reading, and
+// ready work still waiting — and only once ready work has waited beside an
+// empty slot past the bound the stall alarm uses, and asks the ownership
+// registry who moves it.
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -98,6 +101,18 @@ func readEmptySlots(sources Sources, reading emptySlotsReading, waiting []Runnin
 	if !standing {
 		return forgeWaitSlots(sessions, reading, waiting, now), ""
 	}
+	// An account from a session older than the newest one watching is from
+	// before a restart: the session now choosing has not made its first pull,
+	// so nothing it could have done is late yet.
+	if session != newestSession(sessions) {
+		return nil, ""
+	}
+	// A slot left empty for less than the bound is a gap between polls, not a
+	// problem: the stretch is measured from the first account of this session
+	// that left a slot empty after the last that left none.
+	if now.Sub(emptySince(sessions, session, account)) < EmptySlotsProblemAfter {
+		return nil, ""
+	}
 	if account.Cause != ownership.EmptySlotStillCounted && reading.free == 0 {
 		return nil, ""
 	}
@@ -112,11 +127,68 @@ func readEmptySlots(sources Sources, reading emptySlotsReading, waiting []Runnin
 	return &EmptySlots{EmptySlots: account, SessionID: session, Owner: ownership.Resolve(ownership.KindEmptySlot, record)}, ""
 }
 
-// forgeWaitStands is how long the scheduler may go without reporting a free slot
-// empty, beside ready work and runs waiting on GitHub's checks, before the read
-// model says so itself. It is several polls, so a slot the next poll fills is
-// not reported.
-const forgeWaitStands = 5 * time.Minute
+// EmptySlotsProblemAfter is how long ready work waits beside a developer slot
+// left empty before that is said as a problem. It is the stall alarm's own
+// bound (DefaultStallThreshold), so the empty-slot line and the stall agree on
+// when a wait stops being a gap between polls: a slot the next poll or two fill
+// is not reported, and neither is one left while a restarted scheduler makes
+// its first pulls.
+const EmptySlotsProblemAfter = DefaultStallThreshold
+
+// newestSession is the watch session that started last among those that have
+// not recorded a stop, or empty where none has. A session's start is its
+// earliest entry on the log, notes included, since an account of empty slots
+// is written as a note.
+func newestSession(sessions []runstate.WatchTransition) string {
+	started := make(map[string]time.Time)
+	stopped := make(map[string]bool)
+	for _, transition := range sessions {
+		if first, seen := started[transition.SessionID]; !seen || transition.At.Before(first) {
+			started[transition.SessionID] = transition.At
+		}
+		if transition.State == runstate.WatchStopped {
+			stopped[transition.SessionID] = true
+		}
+	}
+	newest, at := "", time.Time{}
+	for session, begun := range started {
+		if stopped[session] {
+			continue
+		}
+		if newest == "" || begun.After(at) || (begun.Equal(at) && session > newest) {
+			newest, at = session, begun
+		}
+	}
+	return newest
+}
+
+// emptySince is when the session's current stretch of leaving a slot empty
+// beside ready work began: its first account that left one empty after the
+// last that left none. Reasons that change within the stretch do not restart
+// it, because ready work has been waiting throughout. It is the account's own
+// Since where the log holds nothing earlier.
+func emptySince(sessions []runstate.WatchTransition, session string, account runstate.EmptySlots) time.Time {
+	ordered := make([]runstate.EmptySlots, 0)
+	for _, transition := range sessions {
+		if transition.SessionID == session && transition.EmptySlots != nil {
+			ordered = append(ordered, *transition.EmptySlots)
+		}
+	}
+	sort.SliceStable(ordered, func(first, second int) bool { return ordered[first].At.Before(ordered[second].At) })
+	var since time.Time
+	for _, recorded := range ordered {
+		switch {
+		case recorded.Cleared:
+			since = time.Time{}
+		case since.IsZero():
+			since = recorded.Since
+		}
+	}
+	if since.IsZero() || account.Since.Before(since) {
+		return account.Since
+	}
+	return since
+}
 
 // forgeWaitSlots is the account the read model makes itself where the scheduler
 // reports no empty slot, yet this reading finds a developer slot free, ready work
@@ -125,7 +197,8 @@ const forgeWaitStands = 5 * time.Minute
 // have been started into it; the scheduler saying nothing is the contradiction.
 // It names the runs waiting so a reader sees what the slot was last used for. It
 // answers nothing before the scheduler's last word has stood for
-// forgeWaitStands, or where no scheduler word is on record to measure from.
+// EmptySlotsProblemAfter, or where no word of the newest session watching is on
+// record to measure from.
 func forgeWaitSlots(sessions []runstate.WatchTransition, reading emptySlotsReading, waiting []RunningRun, now time.Time) *EmptySlots {
 	if reading.free < 1 || reading.startable < 1 || reading.held {
 		return nil
@@ -148,10 +221,15 @@ func forgeWaitSlots(sessions []runstate.WatchTransition, reading emptySlotsReadi
 	if last == nil || !last.EmptySlots.Cleared {
 		return nil
 	}
+	// A word from before the newest session started is from before a restart,
+	// and the session now choosing has not made its first pull.
+	if last.SessionID != newestSession(sessions) {
+		return nil
+	}
 	// What the scheduler last said was that no slot stood empty; the reading
 	// finding one free since then is the disagreement, and its age is how long
 	// the scheduler's word has stood.
-	if now.Sub(last.EmptySlots.At) < forgeWaitStands {
+	if now.Sub(last.EmptySlots.At) < EmptySlotsProblemAfter {
 		return nil
 	}
 	shown := runs
