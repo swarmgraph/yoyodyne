@@ -4,6 +4,18 @@ kind: design
 title: Integrating to a local branch and handing landed work to the team through a pull request the harness tracks or opens
 supports:
     - v1-goals
+covers:
+    - internal/orchestrator/batchroute.go
+    - internal/orchestrator/landinghold.go
+    - internal/orchestrator/teambranchresolve.go
+    - internal/orchestrator/teambranchupdate.go
+    - internal/orchestrator/teamfeedbackrepair.go
+    - internal/orchestrator/teammerge.go
+    - internal/orchestrator/teammergedeps.go
+    - internal/orchestrator/teammergesettle.go
+    - internal/orchestrator/teampullrequest.go
+    - internal/orchestrator/teampullrequestfeedback.go
+checked_at: dca0ff361fdc1d6763cc5eb0a11e4877d0848f9f
 status: active
 revisions:
     - action: created
@@ -34,6 +46,10 @@ revisions:
       by: architect
       at: 2026-11-21T22:06:04.391207Z
       reason: 'Follows amendment-3f15bd62, landed in section 2 on Nov 21: the reviewer check for a repair of an item waiting on a pull request the harness opened now says the run starts from the kept branch''s change applied onto the target branch''s head, replaces the kept branch''s head by compare and swap, and keeps a refused push for the development manager''s list. The rest of the section is copied unchanged from main 936110b14.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T22:41:15.85359Z
+      reason: 'yoyodyne-ihd7.8: adds the code this design covers, so its part description can be checked against the code. The design named no covered code. Listing the orchestrator folder at main dca0ff361fdc found files whose names match this design''s parts: the team''s branch, its merge, pull request, feedback and repair, the landing hold, and the batch pull request route. Their content was not read. The landing hold section is copied unchanged; only the list of covered code is new.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -70,6 +86,11 @@ approvals:
       by: harness
       at: 2026-11-21T22:06:04.391207Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3348, for document-3348.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 7
+      by: harness
+      at: 2026-12-03T22:41:15.85359Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4976, for document-4976.1 under the automatic approval policy
 ---
 # Integrating to a local branch and handing landed work to the team
 
