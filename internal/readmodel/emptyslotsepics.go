@@ -76,19 +76,19 @@ func (s *Standing) settleEmptySlotsForEpics(free int) {
 	}
 	settled := &EmptySlotsForEpics{FreeSlots: free}
 	for _, open := range epics.Open {
+		// Every member still to do is named: what each waits on, and the members
+		// running beside them. An epic whose state names neither is still one with
+		// nothing ready, which the counts say whatever else could be worked out
+		// about it.
 		for _, wait := range open.Waits {
 			settled.Waits = append(settled.Waits, EpicSlotWait{Epic: open.WorkItemID, EpicWait: wait})
 		}
-		if len(open.Waits) > 0 {
-			continue
+		switch {
+		case open.Running > 0:
+			settled.Waits = append(settled.Waits, EpicSlotWait{Epic: open.WorkItemID, EpicWait: EpicWait{Owner: MoverNobody, Says: runningMembers(open.Running)}})
+		case len(open.Waits) == 0:
+			settled.Waits = append(settled.Waits, EpicSlotWait{Epic: open.WorkItemID, EpicWait: EpicWait{Owner: MoverNobody, Says: noMemberReady(open.Waiting)}})
 		}
-		// An epic whose state names no wait is still one with nothing ready, which
-		// the counts say whatever else could be worked out about it.
-		says := noMemberReady(open.Waiting)
-		if open.Running > 0 {
-			says = runningMembers(open.Running)
-		}
-		settled.Waits = append(settled.Waits, EpicSlotWait{Epic: open.WorkItemID, EpicWait: EpicWait{Owner: MoverNobody, Says: says}})
 	}
 	settled.Said = settled.Says()
 	s.EmptySlots = nil
