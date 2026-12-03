@@ -5,6 +5,10 @@ title: 'Design document upkeep: covered code in headers, part descriptions, a ch
 supports:
     - v1-goals
     - operations-goals
+covers:
+    - internal/doccoverage
+    - internal/doccheck
+checked_at: e169b43271a517ed29a62e734d143ca58b766ccc
 status: active
 revisions:
     - action: created
@@ -39,6 +43,10 @@ revisions:
       by: architect
       at: 2026-12-03T04:11:09.332804Z
       reason: 'Developer report 3c33aedb on the scheduled document pass (yoyodyne-ihd7.5.1.1), 19:54 PST Dec 2: its writing turns could be refused in epic mode. Rules that the run applies the inside test before starting a turn and spends nothing on a document outside; that a revision leaving covers out is tested against the covers it keeps; and that a refusal of a chosen document is a fault, not a wait. Rejected: relying on the model to type covers. Rest unchanged.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T12:08:08.749506Z
+      reason: 'yoyodyne-ihd7.8: adds covers to the header, naming the coverage map code and the document check code this design describes. Section 2 is sent unchanged, so only the header and this revision log change. First of the header revisions that item asks for.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -80,6 +88,11 @@ approvals:
       by: harness
       at: 2026-12-03T04:11:09.332804Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4515, for document-4515.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 8
+      by: harness
+      at: 2026-12-03T12:08:08.749506Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4520, for document-4520.1 under the automatic approval policy
 ---
 # Design document upkeep
 
