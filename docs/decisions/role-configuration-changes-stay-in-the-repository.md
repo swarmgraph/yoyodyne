@@ -4,18 +4,30 @@ kind: decision
 title: A role changes a setting it owns through the typed configuration write, and the factory's configuration stays committed in the repository
 supports:
     - v1-goals
+covers:
+    - internal/config/roleapply.go
+checked_at: 31bc2917a17933a0c113c4b8c65f0f07e1c45e45
 status: active
 revisions:
     - action: created
       by: architect
       at: 2026-11-23T03:38:57.555208Z
       reason: 'Rules the operator''s question of November 22 on how a role changes a setting it owns without a developer run: through the typed configuration write the portable configuration design already gives, built with the key list held in Go, landing through a reviewed run that changes only that file; keeping the configuration outside the repository is rejected. Notes that a program manager''s trigger model needs piece 8 of the cost design.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T14:45:58.282598Z
+      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this decision covers, internal/config/roleapply.go, which holds the list of keys a role may apply and the refusal of every other key that the decision builds on. The section is resent word for word; nothing the decision says changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
       by: harness
       at: 2026-11-23T03:38:57.555208Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3631, for document-3631.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 1
+      by: harness
+      at: 2026-12-03T14:45:58.282598Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4571, for document-4571.1 under the automatic approval policy
 ---
 # A role changes a setting it owns through the typed configuration write
 
