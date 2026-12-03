@@ -3,7 +3,9 @@ package cli
 // The quick check after each landing (internal/doccheck), as the supervisor
 // hosts it: a resident that watches the primary checkout's branch, and the
 // one provider call each check makes, on the lightest model of the
-// architect's provider, metered into the cost log under document upkeep.
+// architect's provider, metered into the cost log under document upkeep. The
+// scheduled document pass (docupkeep.go) makes its calls through the same
+// documentAsker, on the cheaper model.
 
 import (
 	"context"
@@ -80,6 +82,7 @@ func documentChecker(configPath string) (doccheck.Checker, error) {
 		Asker:     documentAsker{parts: parts, agent: name, model: model, account: account, backend: architect.Backend},
 		Record:    record,
 		MayStart:  documentCheckMayStart(parts),
+		Budget:    upkeepBudget(parts.spend, cfg.Documents),
 	}, nil
 }
 

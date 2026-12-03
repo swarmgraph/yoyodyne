@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/doccheck"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 )
@@ -84,5 +85,28 @@ func TestCodeWithNoPartDescriptionIsCountedOnTheListOfDocumentsDue(t *testing.T)
 	}
 	if line := (DesignDocuments{Due: 1, NeedsUpdate: 1, UncoveredCode: 1}).Line(); !strings.HasSuffix(line, "`yoyo document behind` lists them; 1 code file has no part description, which `yoyo document uncovered` names") {
 		t.Fatalf("line = %q", line)
+	}
+}
+
+// Status says the week's budget for document upkeep under the documents due,
+// and once it is spent that the documents due wait for the next week.
+func TestTheBudgetLineSaysDocumentsDueWaitOnceItIsSpent(t *testing.T) {
+	t.Parallel()
+	next := time.Date(2026, 12, 7, 8, 0, 0, 0, time.UTC)
+	spent := DesignDocuments{Due: 4, Budget: &doccheck.Budget{LimitUSD: 20, SpentUSD: 21, NextWeek: next}}
+	line := spent.BudgetLine()
+	for _, says := range []string{"spent", "documents due wait until the next week begins", next.Local().Format("Mon Jan 2"), "4 document(s) due wait for it"} {
+		if !strings.Contains(line, says) {
+			t.Errorf("line %q does not say %q", line, says)
+		}
+	}
+	if line := (DesignDocuments{Due: 4, Budget: &doccheck.Budget{LimitUSD: 20, SpentUSD: 5}}).BudgetLine(); !strings.Contains(line, "$15.00 left this week") || strings.Contains(line, "wait") {
+		t.Errorf("line = %q", line)
+	}
+	if line := (DesignDocuments{BudgetProblem: "the spend log could not be read"}).BudgetLine(); line != "the spend log could not be read" {
+		t.Errorf("line = %q", line)
+	}
+	if line := (DesignDocuments{}).BudgetLine(); line != "" {
+		t.Errorf("line = %q, want nothing where the budget was not asked for", line)
 	}
 }

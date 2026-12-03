@@ -56,6 +56,10 @@ type Check struct {
 	Spent     bool    `json:"spent,omitempty"`
 	CostUSD   float64 `json:"cost_usd"`
 	CostKnown bool    `json:"cost_known,omitempty"`
+	// Scheduled says the scheduled document pass made the check (upkeep.go),
+	// against the target branch at Commit, rather than the quick check after
+	// the landing of Commit.
+	Scheduled bool `json:"scheduled,omitempty"`
 }
 
 // Record is the record of document checks for one product, kept in the
@@ -170,7 +174,7 @@ func (r *Record) Latest() (map[string]doccoverage.CheckResult, error) {
 func Latest(checks []Check) map[string]doccoverage.CheckResult {
 	latest := make(map[string]doccoverage.CheckResult, len(checks))
 	for _, check := range checks {
-		latest[check.DocumentID] = doccoverage.CheckResult{Commit: check.Commit, At: check.At, Answer: check.Answer, Reason: check.Reason}
+		latest[check.DocumentID] = doccoverage.CheckResult{Commit: check.Commit, At: check.At, Answer: check.Answer, Reason: check.Reason, Scheduled: check.Scheduled}
 	}
 	return latest
 }

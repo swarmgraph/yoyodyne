@@ -16,6 +16,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/doccheck"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 )
 
@@ -43,7 +44,10 @@ type DesignDocumentSources struct {
 	// Held lists the documents epic mode keeps waiting because they serve none
 	// of the open epics (ReadHeldDocuments). Nil lists none.
 	Held func() ([]HeldDocument, error)
-	Now  func() time.Time
+	// Budget reads the week's budget for document upkeep, which the quick
+	// check and the scheduled document pass spend against. Nil reads none.
+	Budget func() (doccheck.Budget, error)
+	Now    func() time.Time
 }
 
 // DesignDocuments is the reading.
@@ -77,6 +81,10 @@ type DesignDocuments struct {
 	// read, empty where it was.
 	Held        []HeldDocument `json:"held"`
 	HeldProblem string         `json:"held_problem,omitempty"`
+	// Budget is the week's budget for document upkeep, nil where it was not
+	// read, and BudgetProblem why it could not be.
+	Budget        *doccheck.Budget `json:"budget,omitempty"`
+	BudgetProblem string           `json:"budget_problem,omitempty"`
 }
 
 // DesignDocument is one document on the page.
@@ -195,6 +203,13 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 		reading.Documents = append(reading.Documents, document)
 	}
 	reading.Due = reading.NeedsUpdate + reading.NeedsReview
+	if sources.Budget != nil {
+		if budget, err := sources.Budget(); err != nil {
+			reading.BudgetProblem = "the week's budget for document upkeep could not be read: " + err.Error()
+		} else {
+			reading.Budget = &budget
+		}
+	}
 	if oldest, found := doccoverage.Oldest(standings); found {
 		for _, document := range reading.Documents {
 			if document.ID == oldest.Document.ID {
@@ -218,6 +233,21 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 		return first.ID < second.ID
 	})
 	return reading, nil
+}
+
+// BudgetLine is the week's budget for document upkeep in one line for `yoyo
+// status`: what is left, or, once it is spent, that the documents due wait
+// until the next week begins. It is empty where the budget was not asked for.
+func (d DesignDocuments) BudgetLine() string {
+	switch {
+	case d.BudgetProblem != "":
+		return d.BudgetProblem
+	case d.Budget == nil:
+		return ""
+	case d.Budget.Spent() && d.Due > 0:
+		return d.Budget.Line() + fmt.Sprintf("; %d document(s) due wait for it", d.Due)
+	}
+	return d.Budget.Line()
 }
 
 // Line is the reading in one line for `yoyo status`: how many documents need

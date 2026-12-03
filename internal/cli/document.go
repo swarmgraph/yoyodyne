@@ -67,6 +67,8 @@ type documentMap struct {
 	// checks is the latest quick check of each document, empty where the
 	// record of document checks is not there to read.
 	checks map[string]doccoverage.CheckResult
+	// budget reads the week's budget for document upkeep.
+	budget func() (doccheck.Budget, error)
 }
 
 func documentCommand(ctx context.Context, name string, args []string, positional int, stdout, stderr io.Writer,
@@ -123,6 +125,7 @@ func loadDocumentMap(configPath string) (documentMap, error) {
 		codeFolders: product.CodeFolders,
 		git:         doccoverage.Git{Process: execution.OSProcessRunner{}, Directory: repository},
 		checks:      checks,
+		budget:      statusUpkeepBudget(resolved),
 	}, nil
 }
 
