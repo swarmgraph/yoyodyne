@@ -1079,6 +1079,9 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 		// configured wherever it is decided from.
 		Triage:    conversationTriage(parts, role),
 		CapGrants: conversationCapGrants(parts, role),
+		// Where work of a named epic that moved up to her goes back to the role
+		// that carried it.
+		EpicSendBack: conversationEpicSendBack(parts, role),
 		// The run records those decisions are checked against, so a decision lands
 		// on the item whose work actually stopped: the run a docket entry names is
 		// the run the decision has to be about. They are also what says where a

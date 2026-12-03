@@ -298,8 +298,13 @@ func readEpics(ctx context.Context, sources Sources, standing Standing, needs []
 			epics.Problems = append(epics.Problems, fmt.Sprintf("Which events of the named epics no pass settled could not be read (%s).", singleLine(err.Error(), maxEpicReasonBytes)))
 		}
 		for _, event := range raised {
-			epics.Problems = append(epics.Problems, fmt.Sprintf("Since %s nothing more starts for this, because %d passes of the Lead Product Manager ended without settling it: %s",
-				localMoment(*event.Raised), epicwake.PassesBeforeMoving, singleLine(event.Says, maxEpicReasonBytes)))
+			problem := fmt.Sprintf("Since %s nothing more starts for this, because %d passes of the Lead Product Manager ended without settling it: %s",
+				localMoment(*event.Raised), epicwake.PassesBeforeMoving, singleLine(event.Says, maxEpicReasonBytes))
+			if item := event.Item(); event.From != "" && item != "" {
+				problem += fmt.Sprintf(". It moved up from the %s; `yoyo epic send-back %s --reason <why>` gives it back to that role, which is woken for it again with its count of passes started over",
+					event.From.Title(), item)
+			}
+			epics.Problems = append(epics.Problems, problem)
 		}
 	}
 	refusedSince := map[string]time.Time{}
