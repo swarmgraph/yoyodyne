@@ -4,6 +4,12 @@ kind: design
 title: How internal/orchestrator is split, one admitted change at a time
 supports:
     - v1-goals
+covers:
+    - internal/orchestrator
+    - internal/runstate
+    - internal/developerslot
+    - internal/cli/run.go
+checked_at: d7b37999fed3cbd2d06b384cce12d32f1599ba69
 status: active
 revisions:
     - action: created
@@ -38,6 +44,10 @@ revisions:
       by: architect
       at: 2026-11-24T01:36:44.111179Z
       reason: 'Part of the review of every design against the code: adds the repair decided from feedback on a pull request whose run has ended to the things that look like continuations and are not, with what it uses, how its slot is taken, and the early read of free slots it still has to lose. Nothing else in the section changes. Written from main 59deff3d.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T23:51:23.814401Z
+      reason: 'yoyodyne-ihd7.8: adds the list of code this design describes. At main 11140936a4 the design names the scheduler package, run storage, the developer slot package and the command line file that builds shared stores; those four exist. The five boundary packages it names are not created yet, as the design allows, so they are not listed. The section text is unchanged.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -79,6 +89,11 @@ approvals:
       by: harness
       at: 2026-11-24T01:36:44.111179Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3799, for document-3799.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 8
+      by: harness
+      at: 2026-12-03T23:51:23.814401Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4993, for document-4993.1 under the automatic approval policy
 ---
 # How internal/orchestrator is split, one admitted change at a time
 
