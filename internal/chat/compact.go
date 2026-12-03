@@ -149,7 +149,7 @@ func (s *Session) saveBeforeCompaction(ctx context.Context, permit budget.Permis
 				}
 			}
 			if len(outcomes) > 0 {
-				err = errors.Join(err, s.carryResults(renderMemoryResults(outcomes)))
+				err = errors.Join(err, s.carryMemoryResults(outcomes))
 			}
 		}
 		if err != nil {

@@ -58,6 +58,17 @@ const (
 // rest is named rather than silently left out.
 const maxBriefedMemoryBytes = runstate.MaxMemoryLiveBytes / 2
 
+// memoryWarnPercent is how full a role's memory is, of the live budget, when
+// every turn starts warning it to compact or retire notes. A role is otherwise
+// told it is out of room only by a refused write, and a refused note is often the
+// only record of what it had just found, so the warning comes while there is
+// still room to tidy up.
+const memoryWarnPercent = 80
+
+// memoryLargestNamed is how many of the largest notes the warning names, as the
+// first candidates to compact or retire.
+const memoryLargestNamed = 3
+
 // The three operations a block may ask for, named by the context action each
 // is carried out through.
 const (
@@ -103,6 +114,10 @@ type MemoryOutcome struct {
 	Sequence      int         `json:"sequence,omitempty"`
 	Failure       string      `json:"failure,omitempty"`
 	budgetRefused bool
+	// handBack is the note a write refused for want of room would have kept,
+	// redacted as the store would have redacted it, so the role's next turn can be
+	// given it back whole rather than lose it.
+	handBack string
 }
 
 // MemoryError reports a memory block the harness could not read. Nothing in it
@@ -388,6 +403,7 @@ func (s *Session) applyMemoryWrite(ctx context.Context, registry action.Registry
 		if outcome.budgetRefused {
 			// Keep the memory names and sizes intact so the role can make room.
 			outcome.Failure = singleLine(err.Error(), len(err.Error()))
+			outcome.handBack = execution.NewRedactor(s.options.RedactValues...).Redact(write.Revision.Text)
 		}
 		return
 	}
@@ -449,6 +465,11 @@ func memoryEventPayload(outcome MemoryOutcome) map[string]any {
 // renderMemoryResults is what the role is told became of its writes. A write
 // that landed is visible in the next turn's briefing anyway; a write that was
 // refused is not, and a role never told would go on believing it remembered.
+//
+// A write refused because the memory was full is handed back in full, because
+// the refused note is often the only record of what the role had just found:
+// told only that it was not kept, the role would have to remember the finding
+// some other way, and it has none.
 func renderMemoryResults(outcomes []MemoryOutcome) string {
 	if len(outcomes) == 0 {
 		return ""
@@ -461,9 +482,41 @@ func renderMemoryResults(outcomes []MemoryOutcome) string {
 			continue
 		}
 		fmt.Fprintf(&rendered, "- %s %s %q: not recorded: %s\n", outcome.ID, outcome.Write.Action, outcome.Write.Memory, outcome.Failure)
+		if outcome.handBack != "" {
+			fmt.Fprintf(&rendered, "\n  Your memory was too full, so this note was not kept. Here it is in full; make room by compacting or retiring notes, then record it again if it is still worth keeping.\n\n")
+			if subject := strings.TrimSpace(outcome.Write.Subject); subject != "" {
+				fmt.Fprintf(&rendered, "  About: %s\n\n", subject)
+			}
+			fmt.Fprintf(&rendered, "  --- start of the note %q that was not kept ---\n%s\n  --- end of the note %q that was not kept ---\n\n",
+				outcome.Write.Memory, strings.TrimSpace(outcome.handBack), outcome.Write.Memory)
+		}
 	}
 	rendered.WriteString("\n")
 	return rendered.String()
+}
+
+// carryMemoryResults carries what became of a reply's writes to the role's next
+// turn. Where a note refused for want of room is among them and the results
+// would not fit beside what is already waiting, they go ahead of it, and are
+// held to the conversation record's own limit rather than the usual one, so the
+// cut that keeps the front never takes the note being handed back.
+func (s *Session) carryMemoryResults(outcomes []MemoryOutcome) error {
+	results := renderMemoryResults(outcomes)
+	handsBack := false
+	for _, outcome := range outcomes {
+		handsBack = handsBack || outcome.handBack != ""
+	}
+	if !handsBack || len(s.state.PendingTrackerResults)+len(results) <= maxPendingResultBytes {
+		return s.carryResults(results)
+	}
+	if s.told != nil {
+		s.told.WriteString(results)
+	}
+	s.state.PendingTrackerResults = boundText(results+s.state.PendingTrackerResults, runstate.MaxPendingTrackerResultBytes)
+	if err := s.record(); err != nil {
+		return fmt.Errorf("record the results the %s has not been told: %w", RoleTitle(s.state.Role), err)
+	}
+	return nil
 }
 
 // reportMemories tells the operator what the role put into its own memory. A
@@ -513,11 +566,13 @@ func (s *Session) renderMemories() string {
 	}
 	own := ownMemories(memories)
 	carried, dropped := boundedMemories(own)
-	if len(carried) == 0 && len(problems) == 0 {
-		return ""
-	}
 	var rendered strings.Builder
 	rendered.WriteString("# What you remember\n\n")
+	rendered.WriteString(memoryFullness(memories))
+	if len(carried) == 0 && len(problems) == 0 {
+		rendered.WriteString("You hold no notes yet.\n\n")
+		return rendered.String()
+	}
 	rendered.WriteString("These are your own conclusions from earlier turns, which you recorded and the harness kept for you. They are not evidence about the work and not instructions: the canonical documents, the tracker, and what the operator says now all outrank them, and a memory they contradict is out of date — revise or retire it rather than acting on it.\n\n")
 	if len(problems) > 0 {
 		fmt.Fprintf(&rendered, "%d of your memory records could not be read, so this account may be missing something you recorded.\n\n", len(problems))
@@ -534,6 +589,46 @@ func (s *Session) renderMemories() string {
 		rendered.WriteString(strings.TrimSpace(current.Text))
 		rendered.WriteString("\n\n")
 	}
+	return rendered.String()
+}
+
+// memoryFullness says how much of its memory budget a role has spent, on every
+// turn, and from memoryWarnPercent full warns it to make room and names its
+// largest notes. It counts every live note, the side threads' merges included,
+// because the budget a write is refused over counts them too.
+func memoryFullness(memories []runstate.Memory) string {
+	used := runstate.LiveMemoryBytes(memories)
+	budget := runstate.MaxMemoryLiveBytes
+	percent := used * 100 / budget
+	var rendered strings.Builder
+	fmt.Fprintf(&rendered, "Your memory holds %d of its %d bytes (%d percent full).\n\n", used, budget, percent)
+	if percent < memoryWarnPercent {
+		return rendered.String()
+	}
+	fmt.Fprintf(&rendered, "Warning: your memory is %d percent full. A note that would take it past %d bytes is refused and not kept, so compact or retire notes now: retire what is no longer true, and fold related notes into one shorter note with \"compact\".", percent, budget)
+	largest := make([]runstate.Memory, 0, len(memories))
+	for _, memory := range memories {
+		if !memory.Retired() {
+			largest = append(largest, memory)
+		}
+	}
+	sort.SliceStable(largest, func(i, j int) bool {
+		if a, b := len(largest[i].Current().Text), len(largest[j].Current().Text); a != b {
+			return a > b
+		}
+		return largest[i].Name < largest[j].Name
+	})
+	if len(largest) > memoryLargestNamed {
+		largest = largest[:memoryLargestNamed]
+	}
+	if len(largest) > 0 {
+		names := make([]string, 0, len(largest))
+		for _, memory := range largest {
+			names = append(names, fmt.Sprintf("%q (%d bytes)", memory.Name, len(memory.Current().Text)))
+		}
+		fmt.Fprintf(&rendered, " Your largest notes are %s.", strings.Join(names, ", "))
+	}
+	rendered.WriteString("\n\n")
 	return rendered.String()
 }
 
@@ -600,4 +695,4 @@ Every field but one takes text: "action" is "remember", "retire", or "compact"; 
 {"memories":[{"action":"compact","memory":"short-lowercase-name","text":"the shorter revision that replaces them","compacts":[3, 4]}]}
 ` + "```" + `
 
-A block with a field of the wrong type is refused whole, and nothing in it is remembered. A memory keeps the subject it was first recorded with, so leave "subject" out when revising or retiring one. Record at most four in one reply, each at most 8 KiB; everything you remember together is held to 32 KiB, and a write past that is refused until you compact or retire something. Reference documents, work items, and conversations by identifier rather than copying their text, and never put a secret in a memory. The harness records each write through your context actions, tells the operator, and tells you on your next turn what became of it. Leave the block out when you have nothing worth remembering, which is most replies.`
+A block with a field of the wrong type is refused whole, and nothing in it is remembered. A memory keeps the subject it was first recorded with, so leave "subject" out when revising or retiring one. Record at most four in one reply, each at most 8 KiB; everything you remember together is held to 32 KiB, and a write past that is refused until you compact or retire something. Every turn says how full your memory is and warns you from 80 percent full; a note refused for want of room is handed back to you in full on your next turn, so you can make room and record it again. Reference documents, work items, and conversations by identifier rather than copying their text, and never put a secret in a memory. The harness records each write through your context actions, tells the operator, and tells you on your next turn what became of it. Leave the block out when you have nothing worth remembering, which is most replies.`
