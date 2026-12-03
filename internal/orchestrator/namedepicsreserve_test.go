@@ -50,7 +50,7 @@ func memberPipeline(t *testing.T) (root string, pipeline Pipeline, store *runsta
 	}, approveVerdict)
 	pipeline, store = newPipeline(t, pipelineRepository(t), tracker, provider, []string{"exit 0"})
 	pipeline.MayStart = func(start maystart.Start) maystart.Decision { return maystart.Decide(root, "yoyodyne", start) }
-	pipeline.EpicStarts = progress.ReserveRun
+	pipeline.EpicStarts = progress.ReserveRunOf
 	return root, pipeline, store, provider, func() []epicprogress.Reservation {
 		t.Helper()
 		record, err := epicscope.Read(root, "yoyodyne")

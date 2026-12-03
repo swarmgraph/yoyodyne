@@ -133,7 +133,7 @@ func TestTheDocumentsPageLoadsNothingFromAnywhereElseAndNamesEveryStateInWords(t
 	if drawn < 0 || update < 0 || drawn > update {
 		t.Fatal("documents.js does not draw the documents kept waiting above needs update")
 	}
-	for _, words := range []string{`make("span", "document-state", "kept waiting")`, `make("p", "", each.says + ".")`, "reading.held_problem"} {
+	for _, words := range []string{`make("span", "document-state", "kept waiting")`, `make("span", "document-state", "kept by your answer")`, `make("p", "", each.says + ".")`, "reading.held_problem"} {
 		if !strings.Contains(script, words) {
 			t.Fatalf("documents.js does not carry %s", words)
 		}

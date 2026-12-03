@@ -12,6 +12,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
@@ -75,8 +76,10 @@ func (d StartDecision) refuseDocument(document runstate.DocumentPublication) *Ou
 // EpicStarts reserves a run's start for the epics the operator named that it is
 // for, before the run's record is made. The harness wires it to the one writer
 // of their progress (cli's components.epicStarts). withdraw takes it back where
-// the record was refused. Nil is a caller that names no epic.
-type EpicStarts func(runID string, items []string) (withdraw func() error, err error)
+// the record was refused. document names the write a document's run publishes,
+// and is empty for every other run (epicprogress.Store.ReserveRunOf). Nil is a
+// caller that names no epic.
+type EpicStarts func(runID string, items []string, document epicscope.DocumentWrite) (withdraw func() error, err error)
 
 // reserve reserves the start of one run. A start that cannot be written down is
 // not made.
@@ -85,13 +88,15 @@ func (e EpicStarts) reserve(state runstate.State) (func() error, error) {
 		return func() error { return nil }, nil
 	}
 	items := []string{state.WorkItemID}
+	var document epicscope.DocumentWrite
 	switch {
 	case state.Document != nil:
 		items = state.Document.EpicItems()
+		document = epicscope.DocumentWrite{DocumentID: state.Document.Candidate.Artifact.ID, WriteID: state.Document.WriteID}
 	case state.OutsideFile != nil:
 		items = []string{state.OutsideFile.For}
 	}
-	withdraw, err := e(state.RunID, items)
+	withdraw, err := e(state.RunID, items, document)
 	if err != nil {
 		refused := &OutsideNamedEpicsError{WorkItemID: state.WorkItemID, Decision: maystart.Decision{Answer: maystart.CouldNotTell,
 			Why: fmt.Sprintf("its start could not be written down in its epic's progress (%v)", err), Clears: "that progress can be written, and the epic is open"}}

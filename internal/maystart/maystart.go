@@ -325,6 +325,11 @@ func decide(view epicprogress.View, start Start) Decision {
 	case workItemRun:
 		return decideRun(view, start.items[0])
 	case documentRun:
+		// The operator's answer to let this one write land lifts epic mode's
+		// hold for it alone (epicscope.Record.LetsLand).
+		if view.Record.LetsLand(epicscope.DocumentWrite{DocumentID: start.document.ID, WriteID: start.document.WriteID}) {
+			return Decision{Answer: May}
+		}
 		return decideDocument(view, start.items)
 	case rolePass:
 		return decidePass(view, start.path, start.role)

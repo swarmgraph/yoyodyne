@@ -648,6 +648,14 @@ func (s *Store) Point(naming Naming, id, purpose, heldBy string) error {
 // allowed may have been ended since. withdraw takes back what this reserved,
 // where the run's record was refused and so never made.
 func (s *Store) ReserveRun(runID string, items []string) (withdraw func() error, err error) {
+	return s.ReserveRunOf(runID, items, epicscope.DocumentWrite{})
+}
+
+// ReserveRunOf is ReserveRun for a run that publishes the named write of a
+// document. A write the operator let land while it serves no open epic
+// (epicscope.Record.LetsLand) is for none of them, so nothing is reserved and
+// it is not refused.
+func (s *Store) ReserveRunOf(runID string, items []string, document epicscope.DocumentWrite) (withdraw func() error, err error) {
 	record, err := epicscope.Read(s.stateRoot, s.product)
 	if err != nil {
 		return nil, err
@@ -691,6 +699,9 @@ func (s *Store) ReserveRun(runID string, items []string) (withdraw func() error,
 		}
 	}
 	if !found {
+		if record.LetsLand(document) {
+			return func() error { return nil }, nil
+		}
 		return nil, problem
 	}
 	return withdraw, nil

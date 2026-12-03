@@ -92,6 +92,7 @@ func fixtureRecords() []Record {
 		func(r *Record) { r.Capacity = CapacityTurnRefused },
 		func(r *Record) { r.Capacity = "something-else" },
 		func(r *Record) { r.WriterPassEnded = true },
+		func(r *Record) { r.KeptByOperator, r.WriterPassEnded = true, true },
 	}
 	holds := []HoldSwitch{"", OperatorHold, IntakeHold, CapacityHold, "something-else"}
 	stalls := append([]StallReason{"", "something-nobody-named"}, StallReasons()...)
@@ -318,6 +319,7 @@ func TestTheRulesFollowTheDesignsTable(t *testing.T) {
 		{"a merge queue stop on a repository setting is the operator's", KindMergeQueueOverdue, Record{Reason: OperatorRepositorySetting}, MoverOperator, OperatorRepositorySetting},
 		{"a document kept waiting for the epics is its writer's", KindHeldDocument, Record{Role: domain.RoleArchitect}, MoverArchitect, ""},
 		{"a document kept waiting after its writer's pass is the operator's, as his own hold", KindHeldDocument, Record{Role: domain.RoleArchitect, WriterPassEnded: true}, MoverOperator, OperatorOwnHold},
+		{"a document the operator answered to keep is nobody's", KindHeldDocument, Record{Role: domain.RoleArchitect, WriterPassEnded: true, KeptByOperator: true}, MoverNobody, ""},
 		{"a document kept waiting naming no writer is the Lead Product Manager's to classify", KindHeldDocument, Record{}, MoverProductManager, ""},
 	}
 	for _, c := range cases {

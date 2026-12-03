@@ -18,6 +18,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/buildinfo"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/epicwake"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
 	"github.com/mason-bryant/yoyodyne/internal/oneline"
@@ -109,8 +110,9 @@ func heldDocumentQuestion(id string, document readmodel.HeldDocument, product, r
 		"%s (%s, %s), written by %s and confirmed%s, serves none of the open epics, so epic mode keeps it from landing. "+
 		"%s was told about it, and the pass that followed ended with it still waiting. "+
 		"Should it land now, which lifts epic mode's hold for this one document, or wait until epic mode ends? "+
-		"Answer in your conversation with the Lead Product Manager. No answer keeps it waiting, and you are not asked about it again.",
-		ownership.OperatorOwnHold, oneline.Fold(document.Title, 200), document.DocumentID, document.WriteID, writer, confirmed, capitalized(writer))
+		"To let it land now, run %s; to keep it until epic mode ends, run %s. No answer keeps it waiting, and you are not asked about it again.",
+		ownership.OperatorOwnHold, oneline.Fold(document.Title, 200), document.DocumentID, document.WriteID, writer, confirmed, capitalized(writer),
+		readmodel.HeldDocumentCommand(epicscope.DocumentLand, document.DocumentID), readmodel.HeldDocumentCommand(epicscope.DocumentKeep, document.DocumentID))
 	return report.Report{
 		SchemaVersion: report.SchemaVersion, ID: id, Role: report.HarnessReporter, RunID: report.HeldDocumentQuestionRun + document.DocumentID,
 		Build: buildinfo.Commit(), ProductID: domain.ProductID(product), RepositoryID: repository,
