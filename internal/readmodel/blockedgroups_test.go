@@ -358,3 +358,110 @@ func TestTheNeedsAHumanHeadsLeaveOutWorkOutsideTheOpenEpics(t *testing.T) {
 		}
 	}
 }
+
+// The harness's own question about whether a finding that did not join belongs
+// in an epic takes yes or no and offers a command only for yes, so it is a
+// fault in the harness and never in the operator's group: the case of the meter
+// readers' fix (yoyodyne-95n3), which `yoyo status` showed as his with only
+// `yoyo epic add` to type.
+func TestAnEpicQuestionOfferingOnlyTheAddIsAFaultInTheHarness(t *testing.T) {
+	t.Parallel()
+	epics := &Epics{Open: []OpenEpic{{WorkItemID: "ex-epic", EpicStanding: EpicStanding{Findings: []EpicFindingQuestion{{
+		WorkItemID: "ex-fix", Report: "report-00000000000000000000000000000051", Question: "report-00000000000000000000000000000052",
+		Why: "the epic does not ask for it", Add: "yoyo epic add ex-epic ex-fix",
+	}}}}}}
+	asked := epics.findingAttention()
+	if len(asked) != 1 || !asked[0].Mover.IsOperator() {
+		t.Fatalf("findingAttention() = %+v, want one entry naming the operator", asked)
+	}
+	if !asked[0].NamesYouWithoutStep() {
+		t.Fatalf("the question %q is offered as a step he can take", asked[0].OperatorAction.Needs)
+	}
+	standing := blockedStanding(asked...)
+	if yours := standing.BlockedGroups[0]; yours.Key != BlockedYours || yours.Count != 0 {
+		t.Errorf("the operator's group = %+v, want the question out of it", yours)
+	}
+	fault := groupOf(t, standing.BlockedGroups, BlockedHarnessFault)
+	if fault.Count != 1 || fault.Entries[0].NoStep != BlockedNoStepSays || fault.Entries[0].Step != nil {
+		t.Errorf("the harness's faults = %+v, want the question, saying it offers no step", fault)
+	}
+	if rendered := standing.RenderLines(); !strings.Contains(rendered, "Needs a human: nothing\n") {
+		t.Errorf("the Needs a human line still counts the question as his:\n%s", rendered)
+	}
+}
+
+// The count of work outside the open epics is the Blocked list's group's count
+// wherever it is said. The list holds entries the needs-a-human line does not
+// carry, such as one waiting on other work, and the line still says the
+// group's number rather than counting its own entries.
+func TestTheOutsideCountIsTheGroupsCountOnEveryLine(t *testing.T) {
+	t.Parallel()
+	outsideItem := carriedItemAttention("ex-out", domain.ConversationWith(domain.RoleArchitect))
+	held := workWaitAttention(backlog.Entry{ID: "ex-out-2", AwaitingWork: "ex-9"})
+	standing := Standing{ObservedAt: moment, NeedsHuman: []Attention{outsideItem}, FactoryProblems: []Attention{held}}
+	standing.SetProblems(nil)
+	standing.BlockedGroups = GroupBlocked(standing.Problems, EpicScope{On: true, Outside: func(item string) bool { return strings.HasPrefix(item, "ex-out") }})
+	standing.MarkOutsideEpics()
+
+	count := OutsideEpicsCount(standing.BlockedGroups)
+	if count != 2 {
+		t.Fatalf("the outside group counts %d, want both entries", count)
+	}
+	marked := 0
+	for _, entry := range standing.NeedsHuman {
+		if entry.OutsideEpics {
+			marked++
+		}
+	}
+	if marked == count {
+		t.Fatalf("the line carries %d marked entries, as many as the group; the test needs the two to differ", marked)
+	}
+	head := fmt.Sprintf("Outside the open epics (%d), not counted as waiting on anybody", count)
+	if rendered := standing.RenderLines(); !strings.Contains(rendered, head) {
+		t.Errorf("the needs-a-human line does not say the group's count %d:\n%s", count, rendered)
+	}
+	if rendered := standing.RenderBlocked(false); !strings.Contains(rendered, fmt.Sprintf("  Outside the open epics: %d — ", count)) ||
+		!strings.Contains(rendered, fmt.Sprintf("not counting %d outside the open epics", count)) {
+		t.Errorf("the Blocked list does not say the group's count %d:\n%s", count, rendered)
+	}
+}
+
+// What `yoyo status` and the dashboard show carries no word-check note, in a
+// heading or on a line, even where a title or a role's words use a word the
+// register replaced: the note belongs to the role that wrote the word, not to
+// the operator reading where the harness stands.
+func TestNoWordCheckNoteIsPrintedWhereTheHarnessStands(t *testing.T) {
+	t.Parallel()
+	const flagged = "the tranche posture changed"
+	if words := ReadTextTerms("../.."); words.Render(flagged) == flagged {
+		t.Fatal("the register flags neither word, so this test proves nothing")
+	}
+	sources := quietSources()
+	sources.Repository = "../.."
+	standing := ReadStanding(context.Background(), sources)
+	standing.Paused = flagged
+	standing.NeedsHuman = append(standing.NeedsHuman, operatorActionAttention(OperatorAction{
+		Key: "report:report-00000000000000000000000000000061", Subject: "a tranche", ReportID: "report-00000000000000000000000000000061",
+		Needs: flagged + ": type `yoyo resume`", Reason: ownership.OperatorOwnHold, Since: moment.Add(-time.Hour),
+	}), carriedItemAttention("ex-out", domain.ConversationWith(domain.RoleArchitect)))
+	standing.SetProblems(nil)
+	standing.BlockedGroups = GroupBlocked(standing.Problems, EpicScope{On: true, Outside: func(item string) bool { return item == "ex-out" }})
+	standing.MarkOutsideEpics()
+	summary := Summarize(SummaryInputs{Standing: &standing, Now: moment})
+	for name, rendered := range map[string]string{
+		"Render": standing.Render(), "RenderBrief": standing.RenderBrief(), "RenderBlocked": standing.RenderBlocked(true),
+		"summary": summary.Render(true),
+	} {
+		if !strings.Contains(rendered, "tranche") {
+			t.Errorf("%s does not print the role's words, so this test proves nothing about it:\n%s", name, rendered)
+		}
+		if strings.Contains(rendered, "[wording:") {
+			t.Errorf("%s carries a word-check note:\n%s", name, rendered)
+		}
+	}
+	for _, entry := range standing.NeedsHuman {
+		if strings.Contains(entry.CitedWhat()+entry.CitedWhose(), "[wording:") {
+			t.Errorf("the entry the dashboard shows carries a word-check note: %q", entry.CitedWhat())
+		}
+	}
+}

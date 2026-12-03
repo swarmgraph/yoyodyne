@@ -369,7 +369,33 @@ failingPasses.factory_problems[0].whose = "the program manager's — the factory
 failingPasses.problems[0].entry.what = failingPasses.factory_problems[0].what;
 failingPasses.problems[0].entry.whose = failingPasses.factory_problems[0].whose;
 
+// The roles page while epic mode is on, with three entries of the Blocked list
+// outside every open epic. Only two of them are marked on the needs-a-human
+// line, because the list holds entries the line does not mark, and every place
+// the page says how many are outside says the group's three.
+const outsideEpics = fixture("standing-roles");
+const outsideEntries = [];
+outsideEpics.blocked_groups = outsideEpics.blocked_groups.filter((group) => {
+  if (group.key === "architect") {
+    outsideEntries.push(...group.entries);
+    return false;
+  }
+  if (group.key === "product-manager") {
+    outsideEntries.push(...group.entries.filter((entry) => entry.identity.startsWith("blocked:conversation-carried-item:")));
+    group.entries = group.entries.filter((entry) => !entry.identity.startsWith("blocked:conversation-carried-item:"));
+    group.count = group.entries.length;
+  }
+  return true;
+});
+outsideEpics.blocked_groups.push({ key: "outside", name: "Outside the open epics", says: "Nothing here starts until it is added to an open epic, or epic mode is turned off.", count: outsideEntries.length, counted: false, entries: outsideEntries });
+outsideEpics.needs_human.forEach((entry) => {
+  if (entry.kind === "amendment") {
+    entry.outside_epics = true;
+  }
+});
+
 const pages = [
+  { name: "outside-epics", token: "t", standing: ok(outsideEpics), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
   { name: "pass-failures", token: "t", standing: ok(failingPasses), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "pass-failures-unreadable", token: "t", standing: ok(fixture("standing-pass-failures-unreadable")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "queues", token: "t", standing: ok(fixture("standing-queues")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },

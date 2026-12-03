@@ -39,8 +39,10 @@ func (t *TextTerms) Find(text string) []terms.Finding {
 }
 
 // Render flags the words beside the text, preserving the author's words and
-// any trailing newline. It is also safe when Slack receives an already flagged
-// read-model sentence: each warning appears only once.
+// any trailing newline. It is also safe on text already flagged once: each
+// warning appears only once. What the dashboard and `yoyo status` show of the
+// standing is never passed through it: there the operator reads where the
+// harness stands, and a role is told its words through its pass's findings.
 func (t *TextTerms) Render(text string) string {
 	if t == nil || text == "" {
 		return text
@@ -99,22 +101,4 @@ func (t *TextTerms) Pass(result *sweep.Result) []terms.Finding {
 		found = terms.MergeFindings(found, t.Find(recommendation.Reason))
 	}
 	return found
-}
-
-func wordingProgramManager(instance ProgramManager, words *TextTerms) ProgramManager {
-	blockers := append([]ProgramManagerBlocker{}, instance.Blockers...)
-	for index := range blockers {
-		blockers[index].What = words.Render(blockers[index].What)
-	}
-	claims := append([]ProgramManagerClaim{}, instance.Claims...)
-	for index := range claims {
-		claims[index].What = words.Render(claims[index].What)
-	}
-	instance.Blockers, instance.Claims = blockers, claims
-	if instance.MissedPass != nil {
-		miss := *instance.MissedPass
-		miss.Says = words.Render(miss.Says)
-		instance.MissedPass = &miss
-	}
-	return instance
 }
