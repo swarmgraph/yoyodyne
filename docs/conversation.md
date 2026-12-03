@@ -1906,10 +1906,20 @@ to do, a mistake not to repeat, where a piece of work they are carrying stands.
 **Every turn opens with what the agent remembers**, under "What you remember",
 labelled as its own earlier conclusions rather than as evidence or instruction:
 the canonical documents, the tracker, and what you say now all outrank a memory,
-and the role is told that a memory they contradict is out of date. The memories
-the role marked to load every turn are carried first, then the newest, up to
-16 KiB, and the rest are named as left out rather than dropped silently. What an agent's side threads concluded still arrives in its own
-block, as before, and is not repeated here.
+and the role is told that a memory they contradict is out of date. The turn
+starts from a list of every memory the agent holds, one line each — its name,
+its summary, what it is about, its size, and the date of its latest revision —
+newest first and held to 12 KiB, with any older memories past that counted as
+left out. Two kinds of memory follow the list in full, each saying why it was
+given: those the role marked to load every turn, up to 4 KiB together, and
+those whose subject — a work item, document, or path — the turn's message names
+as a whole name, newest first up to 8 KiB together. A subject is named only as
+a whole name, ignoring case: `yoyodyne-ifd.4` is named by "see
+yoyodyne-ifd.4." but not by `yoyodyne-ifd.43` or `yoyodyne-ifd.4.1`. A memory
+that would be given in full but whose bound is spent is listed only, and the
+turn names it as such. Every other memory is listed only, so no turn starts
+with more than 24 KiB of memory. What an agent's side threads concluded still
+arrives in its own block, as before, and is not repeated here.
 
 **Every turn also says how full the memory is**: how many of the 131,072 bytes
 everything the agent knows takes up, and what percent that is, counting the side
@@ -1958,7 +1968,11 @@ write is one `memory.requested` event and then one `memory.recorded` or
 `memory.failed`, carrying the memory's name and revision number; the text lives
 only in the memory store, under the state root at
 `projects/<product>/state/memory/<agent>.memory.jsonl`, because a copy in the
-conversation record would be a second store.
+conversation record would be a second store. In the same way, each turn records
+one `memory.briefed` event before it is sent, saying how many memories it
+listed and naming each memory given in full with its revision, its size, and
+why — "marked for every turn" or "named by the message" — and any that
+qualified but were listed only because their bound was spent.
 
 **Before compacting a provider session, the harness gives every role that keeps
 memory one turn to save what it has learned.** The message says compaction is

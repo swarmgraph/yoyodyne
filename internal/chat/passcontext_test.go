@@ -118,7 +118,7 @@ func TestARecurringTurnStartsASessionOfItsOwnAndTheOperatorsIsPutBack(t *testing
 	if second.SessionID != "" {
 		t.Fatalf("the second recurring turn resumed session %q", second.SessionID)
 	}
-	for _, want := range []string{"What your previous recurring turn said", "architect-pass#1", "I will take the routing design first on the next pass.", "The routing design goes first."} {
+	for _, want := range []string{"What your previous recurring turn said", "architect-pass#1", "I will take the routing design first on the next pass.", "- routing-first: What routing-first holds ["} {
 		if !strings.Contains(second.Prompt, want) {
 			t.Errorf("the second pass's start lacks %q", want)
 		}

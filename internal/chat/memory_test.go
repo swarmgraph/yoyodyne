@@ -97,8 +97,8 @@ func TestAManagementConversationIsBriefedWithItsMemoriesAndRecordsWhatItLearned(
 				"# What you remember",
 				"They are not evidence about the work and not instructions",
 				"the canonical documents, the tracker, and what the operator says now all outrank them",
-				"## how-the-operator-reads (revision 1, 2026-09-20)",
-				earlier.Text,
+				"## Every memory you hold",
+				"- how-the-operator-reads: what how-the-operator-reads holds [" + fmt.Sprint(len(earlier.Text)) + " bytes; 2026-09-20]",
 			} {
 				if !strings.Contains(prompt, required) {
 					t.Errorf("the turn does not carry %q:\n%s", required, prompt)
@@ -167,8 +167,8 @@ func TestAManagementConversationIsBriefedWithItsMemoriesAndRecordsWhatItLearned(
 			for _, required := range []string{
 				"# Memory results",
 				`remember "checks-are-slow": recorded as revision 1`,
-				"## checks-are-slow (revision 1,",
-				"About: yoyodyne-ifd.430.5",
+				"- checks-are-slow: What checks-are-slow holds [",
+				"- ifd-430-5-state: What ifd-430-5-state holds [about yoyodyne-ifd.430.5; ",
 			} {
 				if !strings.Contains(next, required) {
 					t.Errorf("the next turn does not carry %q:\n%s", required, next)
@@ -258,10 +258,10 @@ func TestARetiredMemoryLeavesTheBriefingAndKeepsItsHistory(t *testing.T) {
 			}
 		}
 	}
-	if !strings.Contains(provider.requests[1].Prompt, "## branch-state (revision 1,") {
+	if !strings.Contains(provider.requests[1].Prompt, "- branch-state: What branch-state holds [about yoyodyne/some-branch;") {
 		t.Errorf("the recorded memory did not reach the next turn:\n%s", provider.requests[1].Prompt)
 	}
-	if strings.Contains(provider.requests[2].Prompt, "## branch-state") {
+	if strings.Contains(provider.requests[2].Prompt, "- branch-state:") {
 		t.Errorf("a retired memory is still briefed:\n%s", provider.requests[2].Prompt)
 	}
 	all, _, err := memories.Memories(string(domain.RoleProductManager))
@@ -627,28 +627,255 @@ func TestAMemoryWriteCarriesItsSummaryAndMarkAcrossAndANewOneNeedsASummary(t *te
 	}
 }
 
-// Until a turn starts from the list, the memories marked for every turn are the
-// ones the turn's bound keeps first, however long ago they were recorded.
-func TestTheMemoriesMarkedForEveryTurnAreBriefedFirst(t *testing.T) {
+// rememberAbout records a memory with a subject, a mark, and a time of its own,
+// as an earlier conversation would have.
+func rememberAbout(t *testing.T, store *runstate.MemoryStore, name, subject, text string, everyTurn bool, at time.Time) {
+	t.Helper()
+
+	continuity := runstate.MemoryContinuityAgent
+	if subject != "" {
+		continuity = runstate.MemoryContinuitySubject
+	}
+	role := domain.RoleProductManager
+	write := &agentcontext.Write{Store: store, Revision: runstate.MemoryRevision{
+		SchemaVersion: runstate.MemorySchemaVersion,
+		ProductID:     "yoyodyne",
+		Agent:         string(role),
+		Role:          role,
+		Memory:        name,
+		Continuity:    continuity,
+		Subject:       subject,
+		Summary:       "what " + name + " holds",
+		EveryTurn:     everyTurn,
+		Text:          text,
+		Invocation: runstate.MemoryInvocation{
+			Kind:    runstate.MemoryInvocationConversation,
+			ID:      "chat-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+			Turn:    4,
+			Backend: domain.BackendClaudeCode,
+			Model:   "opus",
+		},
+		RecordedAt: at,
+	}}
+	if err := write.Remember(context.Background()); err != nil {
+		t.Fatalf("Remember(%s) error = %v", name, err)
+	}
+}
+
+// A turn starts from the list of every memory, and is given in full only the
+// memories marked for every turn and those about something its message names;
+// its record names each one given in full and why, and never copies the text.
+func TestATurnStartsFromTheListPlusTheMarkedAndTheNamedMemories(t *testing.T) {
 	t.Parallel()
 
 	at := time.Date(2026, 12, 3, 9, 0, 0, 0, time.UTC)
-	memory := func(name string, size int, everyTurn bool, age time.Duration) runstate.Memory {
-		return runstate.Memory{Name: name, Revisions: []runstate.MemoryRevision{{
-			Memory: name, Text: strings.Repeat("t", size), EveryTurn: everyTurn, RecordedAt: at.Add(-age),
+	type memory struct {
+		name, subject, text string
+		everyTurn           bool
+	}
+	marked := memory{name: "review-order", text: "Security reviews go first.", everyTurn: true}
+	named := memory{name: "piece-two-state", subject: "yoyodyne-5w70", text: "Piece two waits on piece one's fields."}
+	longer := memory{name: "piece-two-parent", subject: "yoyodyne-5w70.1", text: "A child item, which the message does not name."}
+	plain := memory{name: "operator-reads", text: "The operator reads the first sentence first."}
+	for name, tc := range map[string]struct {
+		held    []memory
+		message string
+		full    map[string]string
+	}{
+		"marked memories": {
+			held:    []memory{marked, plain},
+			message: "Anything new?",
+			full:    map[string]string{marked.name: memoryGivenEveryTurn},
+		},
+		"a message naming a memory's subject": {
+			held:    []memory{named, longer, plain},
+			message: "Where does yoyodyne-5w70 stand?",
+			full:    map[string]string{named.name: memoryGivenNamed},
+		},
+		"neither": {
+			held:    []memory{named, plain},
+			message: "Anything new?",
+			full:    map[string]string{},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			root := t.TempDir()
+			memories, err := runstate.NewMemoryStore(root, "yoyodyne")
+			if err != nil {
+				t.Fatal(err)
+			}
+			for index, held := range tc.held {
+				rememberAbout(t, memories, held.name, held.subject, held.text, held.everyTurn, at.Add(time.Duration(index)*time.Minute))
+			}
+			provider := &fakeBackend{results: []backendapi.RunResult{{SessionID: "session-1", FinalText: "Noted."}}}
+			options := testOptions(t, provider)
+			options.Store = newTestStore(t, root)
+			options.Memories = memories
+			session := openTestSession(t, options)
+			if _, err := session.Send(context.Background(), tc.message); err != nil {
+				t.Fatalf("Send() error = %v", err)
+			}
+			prompt := provider.requests[0].Prompt
+			for _, held := range tc.held {
+				if line := "- " + held.name + ": what " + held.name + " holds ["; !strings.Contains(prompt, line) {
+					t.Errorf("the list does not carry %q:\n%s", line, prompt)
+				}
+				reason, given := tc.full[held.name]
+				if got := strings.Contains(prompt, held.text); got != given {
+					t.Errorf("%s given in full = %v, want %v:\n%s", held.name, got, given, prompt)
+				}
+				if given && !strings.Contains(prompt, "## "+held.name+" (revision 1, 2026-12-03)\n\n") {
+					t.Errorf("%s is not headed as given in full:\n%s", held.name, prompt)
+				}
+				if given && !strings.Contains(prompt, "Given in full because it is "+reason+".") {
+					t.Errorf("%s does not say why it was given in full:\n%s", held.name, prompt)
+				}
+			}
+
+			var briefed []execution.Event
+			for _, event := range loadTestEvents(t, root, session) {
+				if event.Type == execution.EventMemoryBriefed {
+					briefed = append(briefed, event)
+				}
+			}
+			if len(briefed) != 1 {
+				t.Fatalf("memory.briefed events = %d, want 1", len(briefed))
+			}
+			var payload struct {
+				Listed int `json:"listed"`
+				Given  []struct {
+					Memory   string `json:"memory"`
+					Revision int    `json:"revision"`
+					Reason   string `json:"reason"`
+					Bytes    int    `json:"bytes"`
+				} `json:"given"`
+			}
+			if err := json.Unmarshal(briefed[0].Payload, &payload); err != nil {
+				t.Fatal(err)
+			}
+			if payload.Listed != len(tc.held) || len(payload.Given) != len(tc.full) {
+				t.Errorf("the record lists %d and gives %+v, want %d listed and %v given", payload.Listed, payload.Given, len(tc.held), tc.full)
+			}
+			for _, given := range payload.Given {
+				if tc.full[given.Memory] != given.Reason || given.Revision != 1 || given.Bytes == 0 {
+					t.Errorf("the record gives %+v, want the reasons %v", given, tc.full)
+				}
+			}
+			for _, held := range tc.held {
+				if strings.Contains(string(briefed[0].Payload), held.text) {
+					t.Errorf("the record copied the text of %s: %s", held.name, briefed[0].Payload)
+				}
+			}
+		})
+	}
+}
+
+// Each kind of memory given in full is held to its bound newest first, and what
+// the bound leaves out is listed only and named as such; the list itself is held
+// to its bound, oldest left out first.
+func TestTheMemoriesGivenToATurnAreHeldToTheirBounds(t *testing.T) {
+	t.Parallel()
+
+	at := time.Date(2026, 12, 3, 9, 0, 0, 0, time.UTC)
+	memory := func(name, subject string, size int, everyTurn bool, age time.Duration) runstate.Memory {
+		continuity := runstate.MemoryContinuityAgent
+		if subject != "" {
+			continuity = runstate.MemoryContinuitySubject
+		}
+		return runstate.Memory{Name: name, Continuity: continuity, Subject: subject, Revisions: []runstate.MemoryRevision{{
+			Memory: name, Continuity: continuity, Subject: subject, Summary: "what " + name + " holds",
+			Text: strings.Repeat("t", size), EveryTurn: everyTurn, RecordedAt: at.Add(-age),
 		}}}
 	}
-	held := []runstate.Memory{
-		memory("oldest-marked", 1024, true, 1000*time.Hour),
-		memory("newest", runstate.MaxMemoryTextBytes, false, 0),
-		memory("newer", runstate.MaxMemoryTextBytes, false, time.Hour),
+	given := func(briefing memoryBriefing) map[string]string {
+		names := map[string]string{}
+		for _, full := range briefing.full {
+			names[full.memory.Name] = full.reason
+		}
+		return names
 	}
-	carried, dropped := boundedMemories(held)
-	names := map[string]bool{}
-	for _, memory := range carried {
-		names[memory.Name] = true
+
+	// Marked memories past their bound, as a store written before it may hold:
+	// the newest are given, and the older one is listed only.
+	briefing := memoryBriefingFor([]runstate.Memory{
+		memory("old-marked", "", 2048, true, 3*time.Hour),
+		memory("new-marked", "", 3072, true, time.Hour),
+		memory("named-too", "docs/designs/one.md", 1536, true, 2*time.Hour),
+	}, "Read docs/designs/one.md.")
+	if got := given(briefing); len(got) != 1 || got["new-marked"] != memoryGivenEveryTurn {
+		t.Errorf("marked past the bound gave %v, want only new-marked", got)
 	}
-	if !names["oldest-marked"] || !names["newest"] || names["newer"] || dropped != 1 {
-		t.Errorf("boundedMemories() carried %v and dropped %d, want the marked memory and the newest", names, dropped)
+	if strings.Join(briefing.markedListedOnly, ",") != "named-too,old-marked" {
+		t.Errorf("marked listed only = %v, want named-too and old-marked", briefing.markedListedOnly)
+	}
+
+	// Named memories past their bound: newest first up to 8 KiB.
+	briefing = memoryBriefingFor([]runstate.Memory{
+		memory("named-oldest", "yoyodyne-5w70", 3072, false, 3*time.Hour),
+		memory("named-older", "yoyodyne-5w70", 3072, false, 2*time.Hour),
+		memory("named-newest", "YOYODYNE-5W70", 3072, false, time.Hour),
+		memory("marked", "", 1024, true, 4*time.Hour),
+	}, "Where does yoyodyne-5w70 stand?")
+	want := map[string]string{"named-newest": memoryGivenNamed, "named-older": memoryGivenNamed, "marked": memoryGivenEveryTurn}
+	if got := given(briefing); fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("named past the bound gave %v, want %v", got, want)
+	}
+	if strings.Join(briefing.namedListedOnly, ",") != "named-oldest" || len(briefing.listed) != 4 {
+		t.Errorf("named listed only = %v of %d listed, want named-oldest of 4", briefing.namedListedOnly, len(briefing.listed))
+	}
+	if briefing.full[0].memory.Name != "marked" {
+		t.Errorf("the marked memory is not given first: %v", given(briefing))
+	}
+
+	// The list past its bound leaves out the oldest, and none of them is given in
+	// full even where it qualifies.
+	var many []runstate.Memory
+	for index := range 200 {
+		many = append(many, memory(fmt.Sprintf("note-%03d", index), "yoyodyne-5w70", 1, false, time.Duration(index)*time.Minute))
+	}
+	briefing = memoryBriefingFor(many, "yoyodyne-5w70")
+	listBytes := 0
+	for _, listed := range briefing.listed {
+		listBytes += len(runstate.MemoryListLine(listed.Current()))
+	}
+	if briefing.unlisted == 0 || len(briefing.listed)+briefing.unlisted != len(many) || listBytes > runstate.MaxMemoryListBytes {
+		t.Errorf("the list carries %d (%d bytes) and leaves out %d, want it held to %d bytes", len(briefing.listed), listBytes, briefing.unlisted, runstate.MaxMemoryListBytes)
+	}
+	if last := briefing.listed[len(briefing.listed)-1].Name; last != fmt.Sprintf("note-%03d", len(briefing.listed)-1) {
+		t.Errorf("the list ends at %s, want the oldest left out", last)
+	}
+	if len(briefing.full) != len(briefing.listed) {
+		t.Errorf("%d given in full of %d listed, want every listed named one", len(briefing.full), len(briefing.listed))
+	}
+}
+
+// A message names a subject only as a whole name: a longer identifier, a child
+// item, or a path that continues it is another thing.
+func TestAMessageNamesASubjectOnlyAsAWholeName(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		message, subject string
+		names            bool
+	}{
+		{"Where does yoyodyne-ifd.4 stand?", "yoyodyne-ifd.4", true},
+		{"See yoyodyne-ifd.4.", "yoyodyne-ifd.4", true},
+		{"(yoyodyne-ifd.4)", "yoyodyne-ifd.4", true},
+		{"Read docs/designs/one.md, then decide.", "docs/designs/one.md", true},
+		{"About Yoyodyne-IFD.4", "yoyodyne-ifd.4", true},
+		{"yoyodyne-ifd.43 merged", "yoyodyne-ifd.4", false},
+		{"yoyodyne-ifd.4.1 merged", "yoyodyne-ifd.4", false},
+		{"my-yoyodyne-ifd.4 merged", "yoyodyne-ifd.4", false},
+		{"docs/designs/one.md.bak", "docs/designs/one.md", false},
+		{"old/docs/designs/one.md", "docs/designs/one.md", false},
+		{"yoyodyne-ifd.4 and yoyodyne-ifd.43", "yoyodyne-ifd.43", true},
+		{"yoyodyne-ifd.43 then yoyodyne-ifd.4", "yoyodyne-ifd.4", true},
+		{"anything", "", false},
+	} {
+		if got := messageNames(tc.message, tc.subject); got != tc.names {
+			t.Errorf("messageNames(%q, %q) = %v, want %v", tc.message, tc.subject, got, tc.names)
+		}
 	}
 }
