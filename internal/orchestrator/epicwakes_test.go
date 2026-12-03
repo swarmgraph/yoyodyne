@@ -17,17 +17,25 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
 	"github.com/mason-bryant/yoyodyne/internal/report"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/sweep"
 )
 
 // countedRole answers every turn complete, at a cost, and keeps what it was asked.
+// Where more is set it answers each turn with more to do instead, having recorded
+// that many documents.
 type countedRole struct {
 	roles    []domain.AgentRole
 	messages []string
+	more     bool
+	recorded int
 }
 
 func (r *countedRole) Wake(_ context.Context, role domain.AgentRole, _, _, _, message string, _ RecurringTurnOptions) (Turn, error) {
 	r.roles = append(r.roles, role)
 	r.messages = append(r.messages, message)
+	if r.more {
+		return Turn{ConversationID: "chat-" + string(role), CostUSD: 0.5, Result: &sweep.Result{Status: sweep.StatusMore, Summary: "more to write"}, DocumentsWritten: r.recorded}, nil
+	}
 	return Turn{ConversationID: "chat-" + string(role), CostUSD: 0.5, Result: complete("looked")}, nil
 }
 
@@ -52,7 +60,7 @@ func (w *wakeSource) Woken(role domain.AgentRole, pass string, events []epicwake
 }
 
 func (w *wakeSource) Ended(pass string, fired Fired) error {
-	return w.store.Ended(pass, fired.CostUSD, EpicWakeKnown(fired))
+	return w.store.EndedWith(pass, epicwake.Ended{CostUSD: fired.CostUSD, Known: EpicWakeKnown(fired), Turns: fired.Turns, OutOfTurns: fired.OutOfTurns, Documents: fired.Documents})
 }
 
 // wakeBench is epic mode on with one open epic, a task for each of the three
@@ -199,6 +207,42 @@ func TestEventsArePacedGatheredRepeatedAndMovedUp(t *testing.T) {
 	b.pull(recurringNow.Add(14 * time.Hour))
 	if record, err = epicwake.Read(b.root, "yoyodyne"); err != nil || len(record.Events) != 0 {
 		t.Fatalf("events = %+v, %v; want none once settled", record.Events, err)
+	}
+}
+
+// A pass that spends all its turns having recorded a document is followed within
+// minutes and is never one of the passes that move the work up, however many
+// there are; one that spends them recording nothing keeps the hour and the count.
+func TestAPassOutOfTurnsThatRecordedADocumentIsFollowedSoon(t *testing.T) {
+	t.Parallel()
+	for _, recorded := range []int{1, 0} {
+		b := newWakeBench(t)
+		b.role.more, b.role.recorded = true, recorded
+		b.owe(event("a header on each design", domain.RoleArchitect))
+		b.pull(recurringNow)
+		woken := b.day(recurringNow.Add(epicwake.Gather), 6*time.Hour)
+		record, err := epicwake.Read(b.root, "yoyodyne")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if recorded == 0 {
+			if woken[domain.RoleArchitect] != 2 || woken[domain.RoleProductManager] != 2 || len(record.Raised()) != 1 {
+				t.Fatalf("passes recording nothing over six hours = %v, raised %+v; want two of the architect's, two of the Lead Product Manager's, and then status", woken, record.Raised())
+			}
+			continue
+		}
+		// A pull every ten minutes and the pass taken within it: one pass every
+		// Soon, for six hours.
+		if woken[domain.RoleArchitect] < 30 || len(woken) != 1 || len(record.Raised()) != 0 {
+			t.Fatalf("passes recording a document over six hours = %v, raised %+v; want the architect's every few minutes and nothing moved up", woken, record.Raised())
+		}
+		last := record.Passes[len(record.Passes)-1]
+		if last.Ended == nil || !last.Ended.OutOfTurns || last.Ended.Documents != 1 {
+			t.Fatalf("the pass ended as %+v; want out of turns with one document", last.Ended)
+		}
+		if message := b.role.messages[len(b.role.messages)-1]; !strings.Contains(message, "spent all its turns having recorded a document for it") {
+			t.Fatalf("the next pass was not told the one before moved the work forward:\n%s", message)
+		}
 	}
 }
 
