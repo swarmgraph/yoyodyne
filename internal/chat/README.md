@@ -126,7 +126,8 @@ and on `Reply.Stopped`.
 `takeTurn`: checks `heldByOperator` (`hold.go`); builds the system prompt
 with `SystemPrompt` + `WithRemit` (`role.go`) and the user prompt with
 `renderMemories`; records the operator's message; checks `compactionDue`
-and, if due, `saveBeforeCompaction` then `compact` (`compact.go`); builds the
+and, if due, `saveBeforeCompaction` then `compact` (`compact.go`); records
+what of its memory the turn was given (`recordMemoryBriefing`); builds the
 `backend.RunRequest` (`resumableSession`, `invocationEffort`,
 `options.timeout`); picks the provider through `failoverPolicy` /
 `meteredFailover` (`usagelimit.go`) and `rebuildForOwnEndpoint`
@@ -206,7 +207,10 @@ role to save memories first, built by `memorySaveRequest` and
 `compactionSavePrompt`), `compact`, `measureSession`, `sessionBudget`.
 `memory.go`: `extractMemoryWrites`, `performMemoryWrites`,
 `applyMemoryWrite`, `renderMemories` (with `memoryFullness`, how full the
-memory is and the warning from `memoryWarnPercent`), `renderMemoryResults` and
+memory is and the warning from `memoryWarnPercent`; `memoryBriefingFor`, which
+chooses the list and the memories given in full, matching subjects against the
+turn's message with `messageNames`; and `recordMemoryBriefing`, the turn's
+`memory.briefed` event), `renderMemoryResults` and
 `carryMemoryResults` (a note refused for want of room handed back whole),
 `keepsMemory`.
 

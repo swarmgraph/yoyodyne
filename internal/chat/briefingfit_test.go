@@ -160,7 +160,7 @@ func TestBriefingFitNeverDropsInstructionsStandingGoalsOrTheTurn(t *testing.T) {
 	session := openTestSession(t, options)
 	session.state.PendingTrackerResults = "A tracker result waiting to be delivered.\n"
 	message := "Current operator message."
-	probe := backendapi.RunRequest{SystemPrompt: WithRemit(SystemPrompt(session.state.Role, options.Admission, session.artifactFiling(), options.Persona), session.state.Role, options.Remit), Prompt: session.renderMemories() + session.turnPrompt(message, nil)}
+	probe := backendapi.RunRequest{SystemPrompt: WithRemit(SystemPrompt(session.state.Role, options.Admission, session.artifactFiling(), options.Persona), session.state.Role, options.Remit), Prompt: session.renderMemories(message) + session.turnPrompt(message, nil)}
 	fixed, _ := provider.RequestSize(probe)
 	fixed -= len(briefing) - len(floor)
 	provider.limit = (fixed + 2<<10) * 20 / 19

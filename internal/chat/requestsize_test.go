@@ -74,7 +74,7 @@ func TestProviderRequestSizeShortensAnOversizedCompactionAndKeepsDurableRecords(
 			// The briefing fills the request so only the newest of the 40 KiB
 			// earlier answers fits beside it, with a few KiB left for the
 			// development manager's own instructions to grow.
-			options.Briefing.Text = "Current product instructions.\n" + strings.Repeat("b", 736<<10)
+			options.Briefing.Text = "Current product instructions.\n" + strings.Repeat("b", 732<<10)
 			root := t.TempDir()
 			memories, err := runstate.NewMemoryStore(root, options.ProductID)
 			if err != nil {
@@ -151,13 +151,13 @@ func TestProviderRequestSizeShortensAnOversizedCompactionAndKeepsDurableRecords(
 				if strings.Contains(freshSave.Prompt, waiting) {
 					t.Fatal("memory save retry replayed the waiting message")
 				}
-				if !strings.Contains(provider.requests[before+2].Prompt, "Keep the waiting evidence intact.") {
+				if !strings.Contains(provider.requests[before+2].Prompt, "- recovered-memory: What recovered-memory holds [") {
 					t.Fatal("waiting pass did not receive the memory recorded by the retry")
 				}
 				if freshSave.SessionID != "" || !strings.Contains(freshSave.Prompt, sessionSetAside) || !strings.HasSuffix(freshSave.Prompt, compactionSavePrompt()) {
 					t.Fatal("memory save was not retried from the record with its own instructions")
 				}
-				if !strings.Contains(freshSave.Prompt, memoryBefore[0].Current().Text) || freshSave.SystemPrompt != provider.requests[before].SystemPrompt {
+				if !strings.Contains(freshSave.Prompt, runstate.MemoryListLine(memoryBefore[0].Current())) || freshSave.SystemPrompt != provider.requests[before].SystemPrompt {
 					t.Fatal("memory save retry lost saved memories or role instructions")
 				}
 			}
@@ -175,7 +175,7 @@ func TestProviderRequestSizeShortensAnOversizedCompactionAndKeepsDurableRecords(
 			if sent.SessionID != "" {
 				t.Fatal("compacted request resumed the old session")
 			}
-			for _, want := range []string{waiting, options.Briefing.Text, memoryBefore[0].Current().Text, "A recorded decision is waiting to be delivered.", "earlier message(s) are not carried here.", "remain in their stores", "old-answer-9"} {
+			for _, want := range []string{waiting, options.Briefing.Text, runstate.MemoryListLine(memoryBefore[0].Current()), "A recorded decision is waiting to be delivered.", "earlier message(s) are not carried here.", "remain in their stores", "old-answer-9"} {
 				if !strings.Contains(sent.Prompt, want) {
 					t.Fatalf("shortened request missing %q", want[:min(len(want), 80)])
 				}

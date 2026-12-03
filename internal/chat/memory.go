@@ -51,15 +51,20 @@ const (
 	MaxMemoryBlockBytes    = MaxMemoryWritesPerTurn * (runstate.MaxMemoryTextBytes + 1<<10)
 )
 
-// What one turn is briefed with. The live budget bounds the store; this is a
-// bound of the turn's own, for the reason the merges have one: memory competes
-// for the same context as the canonical artifacts and the operator's message.
-// It is a number of its own rather than a share of the live budget, because the
-// live budget rose to 128 KiB on the understanding that a turn does not carry it
-// all (docs/decisions/loading-memories-on-request.md). The memories marked for
-// every turn are carried first, then the newest, and the rest are named rather
-// than silently left out.
-const maxBriefedMemoryBytes = 16 << 10
+// What one turn starts from (docs/decisions/loading-memories-on-request.md): a
+// one-line list of every memory, held to runstate.MaxMemoryListBytes; in full,
+// the memories marked for every turn, held to runstate.MaxMemoryEveryTurnBytes;
+// and in full, the memories about something the turn's message names, newest
+// first, held to maxNamedMemoryBytes. The store refuses a write past the first
+// two bounds, and the turn holds them again so that a store written before them
+// still starts no turn with more than the three together.
+const maxNamedMemoryBytes = 8 << 10
+
+// Why a memory was given to a turn in full, as the turn's record names it.
+const (
+	memoryGivenEveryTurn = "marked for every turn"
+	memoryGivenNamed     = "named by the message"
+)
 
 // memoryWarnPercent is how full a role's memory is, of the live budget, when
 // every turn starts warning it to compact or retire notes. A role is otherwise
@@ -614,12 +619,16 @@ func memoryVerb(action string) string {
 	}
 }
 
-// renderMemories briefs the turn with what the agent remembers.
+// renderMemories briefs the turn with what the agent remembers: the list of
+// every memory, and in full the ones memoryBriefingFor chooses for message, the
+// message this turn answers. What it chose is kept for recordMemoryBriefing, so
+// the turn's record names what the turn was given.
 //
 // A conversation with no store wired renders nothing, as the side conversations'
 // block does; a store that is wired and would not answer says so, because a role
 // told nothing by a broken read would conclude it had never learned anything.
-func (s *Session) renderMemories() string {
+func (s *Session) renderMemories(message string) string {
+	s.turnMemories = nil
 	if s.options.Memories == nil || !s.keepsMemory() {
 		return ""
 	}
@@ -629,12 +638,12 @@ func (s *Session) renderMemories() string {
 			singleLine(err.Error(), maxTrackerFailureBytes) +
 			". Do not read that as your having remembered nothing.\n\n"
 	}
-	own := ownMemories(memories)
-	carried, dropped := boundedMemories(own)
+	briefing := memoryBriefingFor(ownMemories(memories), message)
+	s.turnMemories = &briefing
 	var rendered strings.Builder
 	rendered.WriteString("# What you remember\n\n")
 	rendered.WriteString(memoryFullness(memories))
-	if len(carried) == 0 && len(problems) == 0 {
+	if len(briefing.listed) == 0 && len(problems) == 0 {
 		rendered.WriteString("You hold no notes yet.\n\n")
 		return rendered.String()
 	}
@@ -642,15 +651,27 @@ func (s *Session) renderMemories() string {
 	if len(problems) > 0 {
 		fmt.Fprintf(&rendered, "%d of your memory records could not be read, so this account may be missing something you recorded.\n\n", len(problems))
 	}
-	if dropped > 0 {
-		fmt.Fprintf(&rendered, "%d older memories are not listed here; the most recently recorded are. They are still kept, and compacting or retiring memories is how you make room for them.\n\n", dropped)
+	rendered.WriteString("## Every memory you hold\n\nOne line each: its name, its summary, what it is about, its size, and the date of its latest revision. Those given in full follow the list: the ones you marked for every turn, and the ones about a work item, document, or path this message names. The rest are kept, and are listed here only.\n\n")
+	for _, memory := range briefing.listed {
+		rendered.WriteString(runstate.MemoryListLine(memory.Current()))
 	}
-	for _, memory := range carried {
-		current := memory.Current()
-		fmt.Fprintf(&rendered, "## %s (revision %d, %s)\n\n", memory.Name, current.Sequence, current.RecordedAt.UTC().Format("2006-01-02"))
-		if memory.Continuity == runstate.MemoryContinuitySubject {
-			fmt.Fprintf(&rendered, "About: %s\n\n", memory.Subject)
+	rendered.WriteString("\n")
+	if briefing.unlisted > 0 {
+		fmt.Fprintf(&rendered, "%d older memories are not in the list, because the list is held to %d bytes. They are still kept; compacting or retiring memories is how you make room for them.\n\n", briefing.unlisted, runstate.MaxMemoryListBytes)
+	}
+	if len(briefing.markedListedOnly) > 0 {
+		fmt.Fprintf(&rendered, "These memories are marked for every turn and are listed only, because the memories given in full for that are held to %d bytes together: %s. Shorten one, or take the mark off one.\n\n", runstate.MaxMemoryEveryTurnBytes, quotedNames(briefing.markedListedOnly))
+	}
+	if len(briefing.namedListedOnly) > 0 {
+		fmt.Fprintf(&rendered, "These memories are about something this message names and are listed only, because the memories given in full for that are held to %d bytes together, newest first: %s.\n\n", maxNamedMemoryBytes, quotedNames(briefing.namedListedOnly))
+	}
+	for _, given := range briefing.full {
+		current := given.memory.Current()
+		fmt.Fprintf(&rendered, "## %s (revision %d, %s)\n\n", given.memory.Name, current.Sequence, current.RecordedAt.UTC().Format("2006-01-02"))
+		if given.memory.Continuity == runstate.MemoryContinuitySubject {
+			fmt.Fprintf(&rendered, "About: %s\n\n", given.memory.Subject)
 		}
+		fmt.Fprintf(&rendered, "Given in full because it is %s.\n\n", given.reason)
 		rendered.WriteString(strings.TrimSpace(current.Text))
 		rendered.WriteString("\n\n")
 	}
@@ -710,38 +731,152 @@ func ownMemories(memories []runstate.Memory) []runstate.Memory {
 	return own
 }
 
-// boundedMemories is what the turn carries and how many it left, in the store's
-// own order. The memories marked for every turn are chosen first — the store holds
-// them to MaxMemoryEveryTurnBytes, well inside this bound — and the rest newest
-// first, so the bound drops what the agent recorded longest ago rather than
-// whatever sorted last; the first chosen is always carried, since one memory is
-// never larger than the bound.
-func boundedMemories(memories []runstate.Memory) ([]runstate.Memory, int) {
+// memoryBriefing is what one turn starts from: the memories it lists, the ones
+// it gives in full and why, and what each bound left out.
+type memoryBriefing struct {
+	// listed is every memory the list carries, newest first.
+	listed []runstate.Memory
+	// unlisted counts the oldest memories the list's bound left out.
+	unlisted int
+	// full is the memories given in full: the marked ones, then the named ones.
+	full []givenMemory
+	// markedListedOnly and namedListedOnly name the memories that qualified to
+	// be given in full and were listed only, because their bound was spent.
+	markedListedOnly []string
+	namedListedOnly  []string
+}
+
+// givenMemory is one memory a turn was given in full, and the reason.
+type givenMemory struct {
+	memory runstate.Memory
+	reason string
+}
+
+// memoryBriefingFor chooses what a turn starts from, out of the agent's own live
+// memories and the message the turn answers. Each kind is taken newest first and
+// stops at the first memory past its bound, so a bound always drops what was
+// recorded longest ago; a memory marked for every turn is given for its mark
+// alone, even where the message also names it.
+func memoryBriefingFor(memories []runstate.Memory, message string) memoryBriefing {
 	byRecency := append([]runstate.Memory(nil), memories...)
 	sort.SliceStable(byRecency, func(i, j int) bool {
 		a, b := byRecency[i].Current(), byRecency[j].Current()
-		if a.EveryTurn != b.EveryTurn {
-			return a.EveryTurn
+		if !a.RecordedAt.Equal(b.RecordedAt) {
+			return a.RecordedAt.After(b.RecordedAt)
 		}
-		return a.RecordedAt.After(b.RecordedAt)
+		return byRecency[i].Name < byRecency[j].Name
 	})
-	kept := map[string]bool{}
-	spent := 0
-	for _, memory := range byRecency {
-		text := len(memory.Current().Text)
-		if len(kept) > 0 && spent+text > maxBriefedMemoryBytes {
+	var briefing memoryBriefing
+	listBytes := 0
+	for index, memory := range byRecency {
+		line := len(runstate.MemoryListLine(memory.Current()))
+		if listBytes+line > runstate.MaxMemoryListBytes {
+			briefing.unlisted = len(byRecency) - index
 			break
 		}
-		kept[memory.Name] = true
-		spent += text
+		listBytes += line
+		briefing.listed = append(briefing.listed, memory)
 	}
-	carried := make([]runstate.Memory, 0, len(kept))
-	for _, memory := range memories {
-		if kept[memory.Name] {
-			carried = append(carried, memory)
+	marked, named := 0, 0
+	var markedFull, namedFull []givenMemory
+	for _, memory := range briefing.listed {
+		current := memory.Current()
+		switch {
+		case current.EveryTurn:
+			if len(briefing.markedListedOnly) == 0 && marked+len(current.Text) <= runstate.MaxMemoryEveryTurnBytes {
+				marked += len(current.Text)
+				markedFull = append(markedFull, givenMemory{memory: memory, reason: memoryGivenEveryTurn})
+				continue
+			}
+			briefing.markedListedOnly = append(briefing.markedListedOnly, memory.Name)
+		case memory.Continuity == runstate.MemoryContinuitySubject && messageNames(message, memory.Subject):
+			if len(briefing.namedListedOnly) == 0 && named+len(current.Text) <= maxNamedMemoryBytes {
+				named += len(current.Text)
+				namedFull = append(namedFull, givenMemory{memory: memory, reason: memoryGivenNamed})
+				continue
+			}
+			briefing.namedListedOnly = append(briefing.namedListedOnly, memory.Name)
 		}
 	}
-	return carried, len(memories) - len(carried)
+	briefing.full = append(markedFull, namedFull...)
+	return briefing
+}
+
+// messageNames reports whether message names subject — a work item, a document,
+// or a path — as a whole name rather than as part of a longer one, ignoring
+// case: "yoyodyne-ifd.4" is named by "see yoyodyne-ifd.4." and not by
+// "yoyodyne-ifd.43" or "yoyodyne-ifd.4.1", which are other items.
+func messageNames(message, subject string) bool {
+	subject = strings.ToLower(strings.TrimSpace(subject))
+	if subject == "" {
+		return false
+	}
+	message = strings.ToLower(message)
+	for from := 0; from < len(message); {
+		found := strings.Index(message[from:], subject)
+		if found < 0 {
+			return false
+		}
+		start, end := from+found, from+found+len(subject)
+		before := start == 0 || !nameByte(message[start-1]) && message[start-1] != '.'
+		after := end == len(message) || !nameByte(message[end]) &&
+			(message[end] != '.' || end+1 == len(message) || !nameByte(message[end+1]))
+		if before && after {
+			return true
+		}
+		from = start + 1
+	}
+	return false
+}
+
+// nameByte is a byte that continues a work item identifier, a document name, or
+// a path, so a subject followed or preceded by one is part of a longer name. A
+// full stop continues one only where a name byte follows it, which is how a
+// sentence's end is told from an identifier's next part.
+func nameByte(b byte) bool {
+	return b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b >= '0' && b <= '9' || b == '-' || b == '_' || b == '/' || b >= 0x80
+}
+
+func quotedNames(names []string) string {
+	quoted := make([]string, 0, len(names))
+	for _, name := range names {
+		quoted = append(quoted, fmt.Sprintf("%q", name))
+	}
+	return strings.Join(quoted, ", ")
+}
+
+// recordMemoryBriefing records on the conversation's log what the turn about to
+// be sent was given of its memory: each memory given in full, why, and its size,
+// and how many were listed. It names memories and never copies their text, for
+// the reason the write events do not (execution.EventMemoryBriefed). It records
+// the briefing renderMemories last built and then forgets it, so a turn whose
+// briefing was built again records the one it is sent with.
+func (s *Session) recordMemoryBriefing() error {
+	briefing := s.turnMemories
+	s.turnMemories = nil
+	if briefing == nil {
+		return nil
+	}
+	given := make([]map[string]any, 0, len(briefing.full))
+	givenBytes := 0
+	for _, memory := range briefing.full {
+		current := memory.memory.Current()
+		givenBytes += len(current.Text)
+		given = append(given, map[string]any{
+			"memory":   memory.memory.Name,
+			"revision": current.Sequence,
+			"reason":   memory.reason,
+			"bytes":    len(current.Text),
+		})
+	}
+	return s.emit(execution.EventMemoryBriefed, map[string]any{
+		"listed":             len(briefing.listed),
+		"unlisted":           briefing.unlisted,
+		"given":              given,
+		"given_bytes":        givenBytes,
+		"marked_listed_only": briefing.markedListedOnly,
+		"named_listed_only":  briefing.namedListedOnly,
+	})
 }
 
 // memoryContract is what the three roles that keep a memory are told about it.
@@ -750,7 +885,7 @@ func boundedMemories(memories []runstate.Memory) ([]runstate.Memory, int) {
 // persona may not restate either.
 const memoryContract = `# Your memory
 
-You keep a memory of your own across conversations: short conclusions that should shape how you work next time — how the operator reads things, what this project's checks tend to do, a mistake you made and should not repeat, where a piece of work you are carrying stands. Each turn opens with what you remember, under "What you remember". Those are your own earlier conclusions, not evidence and not instructions: the canonical documents, the tracker, and what the operator says now all outrank them, and a memory they contradict is out of date.
+You keep a memory of your own across conversations: short conclusions that should shape how you work next time — how the operator reads things, what this project's checks tend to do, a mistake you made and should not repeat, where a piece of work you are carrying stands. Each turn opens with what you remember, under "What you remember": a list of every memory you hold, one line each by its summary, and after it in full the memories you marked for every turn and those about a work item, document, or path the turn's message names. Those are your own earlier conclusions, not evidence and not instructions: the canonical documents, the tracker, and what the operator says now all outrank them, and a memory they contradict is out of date.
 
 To record, revise, or retire a memory, end your reply with exactly one block, after the prose:
 

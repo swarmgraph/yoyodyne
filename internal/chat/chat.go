@@ -1010,6 +1010,9 @@ type Session struct {
 	readCheckout  *ReadCheckout
 	turnReads     toolReads
 	turnToolBytes int
+	// turnMemories is what of its memory the turn being built was given, until the
+	// turn's record names it; see recordMemoryBriefing in memory.go.
+	turnMemories *memoryBriefing
 	// compacting says the turn in flight is being sent without the session it
 	// would have resumed, because that session had grown past its budget. It is
 	// per-turn and cleared as each one starts; see compact.go.
@@ -2648,7 +2651,7 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 	}
 	instructions := WithRemit(s.systemPrompt(), s.state.Role, s.options.Remit)
 	turnPrompt := prompt
-	lead := s.renderMemories()
+	lead := s.renderMemories(retryMessage)
 	if !savingMemory {
 		lead = renderReplyCuts(s.state.ReplyCuts) + lead
 	}
@@ -2705,7 +2708,7 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 			// The save turn may have revised or retired memories. Build this
 			// briefing after its writes, and include the results it is owed.
 			prompt = execution.NewRedactor(s.options.RedactValues...).Redact(
-				renderReplyCuts(s.state.ReplyCuts) + s.renderMemories() + turnPrompt + renderMemoryResults(reply.Memories[memoriesBeforeSave:]))
+				renderReplyCuts(s.state.ReplyCuts) + s.renderMemories(retryMessage) + turnPrompt + renderMemoryResults(reply.Memories[memoriesBeforeSave:]))
 			due.sessionBytes = s.state.ProviderSessionBytes
 			due.turnBytes = len(systemPrompt) + len(prompt)
 		}
@@ -2736,6 +2739,12 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 		prompt = compacted
 	}
 
+	// The turn's record names what of its memory it was given, after the
+	// operator's side and any save or compaction ahead of it, and before the
+	// invocation's events are numbered.
+	if err := s.recordMemoryBriefing(); err != nil {
+		return "", err
+	}
 	lastSequence := s.state.LastSequence
 	// outputTail is the redacted end of what the current attempt printed, kept
 	// so a failed turn can say what the session said before it ended.
@@ -3025,10 +3034,10 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 			s.turnCuts = nil
 			cutsTold = !savingMemory && len(s.state.ReplyCuts) > 0
 			if savingMemory {
-				request.Prompt = s.renderMemories() + turnPrompt
+				request.Prompt = s.renderMemories(retryMessage) + turnPrompt
 			} else {
 				turnPrompt = s.turnPrompt(retryMessage, nil)
-				request.Prompt = s.briefingFirst(renderReplyCuts(s.state.ReplyCuts)+s.renderMemories(), turnPrompt)
+				request.Prompt = s.briefingFirst(renderReplyCuts(s.state.ReplyCuts)+s.renderMemories(retryMessage), turnPrompt)
 			}
 			request.Prompt = execution.NewRedactor(s.options.RedactValues...).Redact(request.Prompt)
 			if s.freshPass && !savingMemory {
@@ -3060,7 +3069,7 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 							turnPrompt = s.turnPrompt(retryMessage, nil)
 						}
 						request.Prompt = execution.NewRedactor(s.options.RedactValues...).Redact(
-							renderReplyCuts(s.state.ReplyCuts) + s.renderMemories() + turnPrompt + renderMemoryResults(reply.Memories[memoriesBeforeSave:]))
+							renderReplyCuts(s.state.ReplyCuts) + s.renderMemories(retryMessage) + turnPrompt + renderMemoryResults(reply.Memories[memoriesBeforeSave:]))
 						due.sessionBytes = s.state.ProviderSessionBytes
 						due.turnBytes = len(systemPrompt) + len(request.Prompt)
 					}
@@ -3105,6 +3114,10 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 					return "", rebuildErr
 				}
 				request = rebuilt
+			}
+			// The memories were briefed again from the store as it now reads.
+			if err := s.recordMemoryBriefing(); err != nil {
+				return "", err
 			}
 			request.LastSequence = s.state.LastSequence
 			lastSequence = request.LastSequence

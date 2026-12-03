@@ -77,7 +77,7 @@ func TestAnEventPassStartsItsOwnSessionWithOnlyWhatTheDesignLists(t *testing.T) 
 	for _, want := range []string{
 		"The event's message: epic yoyodyne-ep, a stopped member.",
 		"What your previous recurring turn said", "I will look at the stopped member next.",
-		"The stopped member goes first.",
+		"- member-first: What member-first holds [",
 		contextbundle.EventPassHeading, `{"action":"survey"}`, "repository read",
 		"An event of an epic the operator named started this pass",
 	} {
