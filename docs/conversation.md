@@ -1832,6 +1832,40 @@ Manager advising, from a month-old briefing, that CLAUDE.md gain a section it
 had opened with for weeks — is now a read before the advice, and a picture that
 far behind is re-read by the harness before the turn is answered at all.
 
+### The architect's clean checkout
+
+The architect's conversation has a checkout of the target branch of its own,
+kept by the harness as
+[the ruling on the architect's access to the code](decisions/architect-reads-a-clean-checkout.md)
+says. It is `architect-main` under the worktree root, beside the run worktrees,
+detached at a commit and holding only what Git tracks there: never your own
+checkout, which may hold work you have not committed. Nothing reads it yet; the
+reading tools that will are the ruling's second build piece, and until then
+the architect reads the repository through the bounded reads above.
+
+Before each message to the architect, from you or from a recurring pass, the
+harness readies the checkout and holds it until the message is answered, so
+every round of one message reads one commit:
+
+- **It is moved forward between messages, never during one.** A message moves
+  the checkout to the commit the target branch names. A message that starts
+  while another is still being answered — a recurring pass beside your own
+  conversation — leaves it where it is and reads at the same commit.
+- **A missing or changed checkout is rebuilt.** One that is gone, is not a
+  checkout of this repository, or holds anything other than what Git tracks at
+  its commit — a changed file, a new file, or one the ignore rules hide — is
+  removed and cut again before the message, and what was wrong is recorded.
+  Nothing it held is kept: it is nobody's work.
+- **Each message records the commit.** The conversation's log takes one
+  `checkout.held` event per message, naming the path, the branch, the commit
+  the checkout stood at for the whole message, the commit it was moved from,
+  why it was rebuilt, and whether another message was already reading it. The
+  reply carries the same as `checkout` under `--json`. A checkout that could not
+  be readied is recorded as `checkout.unavailable` with the reason, and the
+  message is still answered without one.
+
+No other role's conversation keeps one.
+
 ### What the management roles remember
 
 The Lead Product Manager, the architect, and the development manager each keep a
