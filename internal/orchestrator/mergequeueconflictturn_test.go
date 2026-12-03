@@ -137,7 +137,9 @@ func TestAChangeBroughtUpToDateAfterAConflictTakesTheNextTurnAheadOfEverything(t
 	if got.Entry.EntryID != "back" || got.Rule != MergeQueueRuleReturned {
 		t.Fatalf("chose %s by %q, want the change brought up to date by its own rule", got.Entry.EntryID, got.Rule)
 	}
-	if strings.Join(got.Order, ",") != "back,p0,doc,aged" {
+	// The design was admitted after the priority 2 code, which is still
+	// waiting, so it does not go ahead of it.
+	if strings.Join(got.Order, ",") != "back,p0,aged,doc" {
 		t.Fatalf("order %v, want the returned change first and the rest as the numbered rules take them", got.Order)
 	}
 	why := got.Selection().Why
