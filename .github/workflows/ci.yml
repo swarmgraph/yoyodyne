@@ -23,8 +23,8 @@ jobs:
   # Every job here starts with the same step, written once below and reused by
   # name in the others. It reads the paths a pull request or merge group
   # changes and, when every one of them is a Markdown file under docs/product,
-  # docs/designs or docs/decisions (their README.md indexes and the invariants
-  # included), sets `only` to true; every later step in the job carries
+  # docs/designs, docs/decisions or docs/parts (their README.md indexes and the
+  # invariants included), sets `only` to true; every later step in the job carries
   # `if: steps.documents.outputs.only != 'true'`, so the job ends there, passed.
   # A document landing is checked on this machine by `make doccheck` before it
   # is pushed (docs/developing-yoyo.md), which runs the tests that read it.
@@ -76,7 +76,7 @@ jobs:
               while IFS= read -r path; do
                 case "$path" in
                 '') ;;
-                docs/product/*.md | docs/designs/*.md | docs/decisions/*.md) ;;
+                docs/product/*.md | docs/designs/*.md | docs/decisions/*.md | docs/parts/*.md) ;;
                 *)
                   echo "The change touches $path, so this job runs in full."
                   only=false
@@ -89,7 +89,7 @@ jobs:
             fi
           fi
           if [ "$only" = true ]; then
-            echo "::notice::Every path this change touches is a document under docs/product, docs/designs or docs/decisions, so this job passes without running."
+            echo "::notice::Every path this change touches is a document under docs/product, docs/designs, docs/decisions or docs/parts, so this job passes without running."
           fi
           echo "only=$only" >>"$GITHUB_OUTPUT"
           # documents-only: end
