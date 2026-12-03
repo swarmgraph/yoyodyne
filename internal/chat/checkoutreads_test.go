@@ -178,3 +178,91 @@ func TestASessionIsNotResumedFromAnotherDirectory(t *testing.T) {
 		t.Fatalf("third turn resumed %q, want the session the checkout's turn started", third.SessionID)
 	}
 }
+
+// checkoutReadingProvider is a provider whose adapter gives the architect's
+// turn reads of its checkout, as Claude Code's does.
+type checkoutReadingProvider struct {
+	*fakeBackend
+}
+
+func (checkoutReadingProvider) GivesCheckoutReads() bool { return true }
+
+// Every architect message holding the checkout tells her, in its own prompt,
+// that the checkout exists, at which commit, and what she may do in it, and that
+// the repository read block remains the way to cite exact evidence. The commit
+// is the one each message holds, so a checkout moved between messages is named
+// afresh, and a provider that gives no reads is not offered them.
+func TestAnArchitectBriefingNamesItsCheckoutAndKeepsTheReadBlock(t *testing.T) {
+	t.Parallel()
+
+	const readBlockLine = "The repository read block, described under \"Reading the repository\" in your instructions, remains the way to cite exact evidence at a recorded commit"
+	const toolsLine = "In it you may read files, search file names and contents, and run the Git commands that only read"
+	const noToolsLine = "This turn is given no tools to read it"
+	tests := []struct {
+		name      string
+		reads     bool
+		wantLine  string
+		otherLine string
+	}{
+		{name: "an adapter that gives reads", reads: true, wantLine: toolsLine, otherLine: noToolsLine},
+		{name: "an adapter that gives none", reads: false, wantLine: noToolsLine, otherLine: toolsLine},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			root := t.TempDir()
+			fake := &fakeBackend{results: []backendapi.RunResult{
+				{SessionID: "session-1", FinalText: "First."},
+				{SessionID: "session-1", FinalText: "Second."},
+				{SessionID: "session-1", FinalText: "Third."},
+			}}
+			var provider Backend = fake
+			if test.reads {
+				provider = checkoutReadingProvider{fakeBackend: fake}
+			}
+			options := architectOptions(t, root, provider)
+			options.ReadCheckouts = &fakeReadCheckouts{checkouts: []ReadCheckout{
+				{Path: "/state/worktrees/architect-main", Branch: "main", Commit: "aaaa1111"},
+				{Path: "/state/worktrees/architect-main", Branch: "main", Commit: "bbbb2222"},
+			}}
+			session := openTestSession(t, options)
+
+			for _, message := range []string{"First question.", "Second question."} {
+				if _, err := session.Send(context.Background(), message); err != nil {
+					t.Fatalf("Send(%q) error = %v", message, err)
+				}
+			}
+			for index, commit := range []string{"aaaa1111", "bbbb2222"} {
+				prompt := fake.requests[index].Prompt
+				named := "This message holds a clean checkout of main at commit " + commit + ", kept by the harness at /state/worktrees/architect-main."
+				for _, want := range []string{named, test.wantLine, readBlockLine} {
+					if !strings.Contains(prompt, want) {
+						t.Fatalf("message %d prompt lacks %q:\n%s", index+1, want, prompt)
+					}
+				}
+				if strings.Contains(prompt, test.otherLine) {
+					t.Fatalf("message %d prompt carries %q, which does not hold for this adapter", index+1, test.otherLine)
+				}
+			}
+		})
+	}
+}
+
+// A message holding no checkout is told nothing about one.
+func TestAMessageHoldingNoCheckoutIsNotToldOfOne(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	provider := &fakeBackend{results: []backendapi.RunResult{{SessionID: "session-1", FinalText: "First."}}}
+	options := architectOptions(t, root, provider)
+	options.ReadCheckouts = &sequencedCheckouts{fails: []bool{true}}
+	session := openTestSession(t, options)
+
+	if _, err := session.Send(context.Background(), "A question."); err != nil {
+		t.Fatalf("Send() error = %v", err)
+	}
+	if prompt := provider.requests[0].Prompt; strings.Contains(prompt, "# Your checkout of the code") {
+		t.Fatalf("prompt names a checkout the message does not hold:\n%s", prompt)
+	}
+}
