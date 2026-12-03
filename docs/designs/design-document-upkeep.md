@@ -35,6 +35,10 @@ revisions:
       by: architect
       at: 2026-12-03T02:44:27.901667Z
       reason: 'Reviewer report cc116f9c: section 7 recorded the operator''s land or keep answer on the waiting record, which drops a document once it may start, and the land-or-keep item (yoyodyne-p2cp) keeps answers out of the record of named epics so older builds still read it. Rules that each answer goes in a record of its own in the state folder, only added to, which also says when a let it land run started. Fixes the Recorded once line, build piece 4 and the reviewer check; adds two rejected options. Rest unchanged.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T04:11:09.332804Z
+      reason: 'Developer report 3c33aedb on the scheduled document pass (yoyodyne-ihd7.5.1.1), 19:54 PST Dec 2: its writing turns could be refused in epic mode. Rules that the run applies the inside test before starting a turn and spends nothing on a document outside; that a revision leaving covers out is tested against the covers it keeps; and that a refusal of a chosen document is a fault, not a wait. Rejected: relying on the model to type covers. Rest unchanged.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -71,6 +75,11 @@ approvals:
       by: harness
       at: 2026-12-03T02:44:27.901667Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4496, for document-4496.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 7
+      by: harness
+      at: 2026-12-03T04:11:09.332804Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4515, for document-4515.1 under the automatic approval policy
 ---
 # Design document upkeep
 
@@ -237,9 +246,10 @@ This section was revised on December 2, 2026 for the operator's four additions o
 - **Refused when written, not kept waiting.** A document write from any role, of any kind, that is not inside is refused when the harness receives the block, before anything is recorded or confirmed and before any check is run. The refusal comes back in the same message, as a word check refusal does, so the text is still in the writer's reply and is written again there with a member named. Nothing is kept for a refused write.
 - **What the refusal lists.** The open epics, each by title and identifier, and up to 20 of their open members, each by title and identifier: first the members waiting on the writer's role (for the architect, items carrying the needs-design label; for any role, items whose executor is that role's conversation), then the rest in backlog order. It says how many members were left out, and that `answers` may name an epic itself.
 - **`answers` is not made a required field.** A write whose `covers` reaches code a member touches is inside without it, and the write's result names the member the covered code matched, so the link from the document to the member is still recorded.
+- **Which covers are tested.** A revision that gives `covers` is tested against what it gives. A revision that leaves `covers` out is tested against the covers the document's header already names, because section 1 keeps those, and they are what the document will cover once it lands. A model never has to type a document's covers again for its revision to pass.
 - **Told before drafting.** While epic mode is on, every turn of a role that writes documents opens with one line naming the open epics and how many open members each has, so a role does not spend drafting on a document it cannot land.
-- **Never refused.** A person's own command (section 8) or edit by hand.
-- **The scheduled run** drafts only documents inside, and names in `answers` the member that made each one inside unless its covered code already does.
+- **Never refused.** A person's own command (section 8) or edit by hand. A write that `yoyo document update` makes for a person is that person's command.
+- **The scheduled run** decides which documents are inside before it starts any turn, by the same test the refusal uses, and starts no turn for a document outside, so nothing is spent on one; that document stays on the list as due and is not drafted. Each turn it starts is handed the member that made its document inside, and its write names that member in `answers` unless the document's covers already reach that member's code. If such a write is still refused, the document stays due with the refusal recorded as what was found, gets no second turn that day, and the refusal is reported to the architect as a fault in this choosing, not left to wait until the code changes. A test shows a document outside gets no turn and no spend, and a revision of a document inside that leaves `covers` out is accepted.
 
 ### What the architect's instructions say
 
