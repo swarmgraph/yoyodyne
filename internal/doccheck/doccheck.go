@@ -210,8 +210,21 @@ func (c Checker) check(ctx context.Context, permit budget.Permission, commit str
 // it may be checked now. The open epics are read once, and only where epic
 // mode is what the answer turns on.
 func mayCheck(ctx context.Context, mayStart func(maystart.Start) maystart.Decision, scope func(context.Context) (maystart.Scope, error)) func(doccoverage.Document) bool {
+	inside := insideOf(ctx, mayStart, scope)
+	return func(document doccoverage.Document) bool {
+		may, _ := inside(document)
+		return may
+	}
+}
+
+// insideOf is mayCheck that also says why a document that may start is inside
+// an open epic: the open epics or members its latest revision answers, and
+// the members whose code it covers. Both are empty while epic mode is off. The
+// scheduled pass hands that to a writing turn, so the revision it writes stays
+// inside by the same test the write's refusal applies.
+func insideOf(ctx context.Context, mayStart func(maystart.Start) maystart.Decision, scope func(context.Context) (maystart.Scope, error)) func(doccoverage.Document) (bool, maystart.Inside) {
 	if mayStart == nil {
-		return func(doccoverage.Document) bool { return true }
+		return func(doccoverage.Document) (bool, maystart.Inside) { return true, maystart.Inside{} }
 	}
 	var read maystart.Scope
 	if scope != nil {
@@ -219,8 +232,12 @@ func mayCheck(ctx context.Context, mayStart func(maystart.Start) maystart.Decisi
 			read = found
 		}
 	}
-	return func(document doccoverage.Document) bool {
-		return mayStart(maystart.DocumentCheckOf(read, document.Answers, document.Covers)).MayStart()
+	return func(document doccoverage.Document) (bool, maystart.Inside) {
+		if !mayStart(maystart.DocumentCheckOf(read, document.Answers, document.Covers)).MayStart() {
+			return false, maystart.Inside{}
+		}
+		inside, _ := read.Inside(document.Answers, document.Covers)
+		return true, inside
 	}
 }
 
