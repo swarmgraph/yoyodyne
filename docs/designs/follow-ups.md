@@ -4,6 +4,10 @@ kind: design
 title: 'Follow-ups: every wait has an owner, a check the harness runs, and two deadlines'
 supports:
     - v1-goals
+covers:
+    - internal/followup
+    - internal/orchestrator/followups.go
+checked_at: bcc7a76d8b8527ab383acb37c801cca23b30d2c2
 status: active
 revisions:
     - action: created
@@ -30,6 +34,10 @@ revisions:
       by: architect
       at: 2026-11-24T04:08:37.681031Z
       reason: 'Answers report-459d4ad5: the priority of the bug filed on a late wait follows the operator''s rule of November 15 that a stall is priority 0 only when it is frequent or likely to become so, and otherwise priority 1. The harness files at 0 only where an earlier such lapse fell within seven days; a lapse added to an open bug at a lower priority is put to the Lead Product Manager, who sets it. Read whole at main 585539c6ef62; nothing else changes.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T15:44:39.275181Z
+      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers, the follow-up record, its checks and check runner, and where the watch session wires them in, as the design''s own list of what was found built names, listed at main bcc7a76d8b85. The section is resent word for word; nothing the design says changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -61,6 +69,11 @@ approvals:
       by: harness
       at: 2026-11-24T04:08:37.681031Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3811, for document-3811.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 6
+      by: harness
+      at: 2026-12-03T15:44:39.275181Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4633, for document-4633.1 under the automatic approval policy
 ---
 # Follow-ups: every wait has an owner, a check the harness runs, and two deadlines
 
