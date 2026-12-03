@@ -125,6 +125,17 @@ func (g Git) OnBranch(ctx context.Context, commit, head string) (bool, error) {
 	return false, err
 }
 
+// Shallow reports whether the checkout was made without its whole history, as
+// a CI checkout is unless asked for more, so a commit it does not hold may
+// still be on the target branch.
+func (g Git) Shallow(ctx context.Context) (bool, error) {
+	out, err := g.run(ctx, "rev-parse", "--is-shallow-repository")
+	if err != nil {
+		return false, err
+	}
+	return strings.TrimSpace(out) == "true", nil
+}
+
 // ChangesSince lists the commits after from, up to and including to, that
 // changed any of paths, newest first.
 func (g Git) ChangesSince(ctx context.Context, from, to string, paths []string) ([]Commit, error) {

@@ -451,27 +451,36 @@ func documentCheckOne(ctx context.Context, loaded documentMap, args []string, js
 // governed-document finding. A set where no document covers code asks Git
 // nothing, so a checkout that is not a Git repository is not refused over
 // headers nobody wrote.
-func documentHeaderDefects(ctx context.Context, repository string, set artifact.Set) ([]governeddoc.Defect, error) {
+//
+// The second answer is what the check could not tell, each naming its
+// document and why: a checked_at a checkout made without its history does not
+// hold. Those are said, never refused.
+func documentHeaderDefects(ctx context.Context, repository string, set artifact.Set) ([]governeddoc.Defect, []string, error) {
 	documents := doccoverage.Documents(set, invariant.Set{})
 	describes := false
 	for _, document := range documents {
 		describes = describes || document.DescribesCode()
 	}
 	if !describes {
-		return nil, nil
+		return nil, nil, nil
 	}
 	git := doccoverage.Git{Process: execution.OSProcessRunner{}, Directory: repository}
 	head, err := git.Head(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("read the commit the document headers are checked against: %w", err)
+		return nil, nil, fmt.Errorf("read the commit the document headers are checked against: %w", err)
 	}
 	problems, err := doccoverage.CheckHeaders(ctx, git, documents, head)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defects := make([]governeddoc.Defect, 0, len(problems))
+	var cannotTell []string
 	for _, problem := range problems {
+		if problem.CannotTell {
+			cannotTell = append(cannotTell, problem.String())
+			continue
+		}
 		defects = append(defects, governeddoc.Defect{Path: problem.Path, Detail: "its header does not hold against the repository: " + problem.Reason})
 	}
-	return defects, nil
+	return defects, cannotTell, nil
 }
