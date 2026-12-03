@@ -4,6 +4,9 @@ kind: decision
 title: 'The limits on how large a change the reviewer is shown: set by a project inside fixed bounds, and returned to the developer once'
 supports:
     - v1-goals
+covers:
+    - internal/review/reviewer.go
+checked_at: 4ad2dadc57753874226a2a8929dd52623affca2b
 status: active
 revisions:
     - action: created
@@ -14,6 +17,10 @@ revisions:
       by: architect
       at: 2026-11-23T16:43:56.057861Z
       reason: 'yoyodyne-ifd.429.291: measures the reviewer''s whole copy before checks with room kept for check results, holds the diff limit and the work item context to 512 KiB together so 256 KiB is left for the rest, bounds the status listing, diff stat and new file list, says which refusals go to the developer and which to the development manager, corrects what exists, and adds build piece 3. The configurable limits land first.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T14:56:43.148424Z
+      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this decision covers, the file that builds the reviewer''s copy, listed at main 4ad2dadc5775. The size check file the decision names is not added because the folder listing was cut before it. The section is resent word for word; nothing the decision says changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -25,6 +32,11 @@ approvals:
       by: harness
       at: 2026-11-23T16:43:56.057861Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3691, for document-3691.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 2
+      by: harness
+      at: 2026-12-03T14:56:43.148424Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4582, for document-4582.1 under the automatic approval policy
 ---
 # The limits on how large a change the reviewer is shown
 
