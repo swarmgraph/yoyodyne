@@ -11,7 +11,7 @@ covers:
     - internal/config/endpoints.go
     - internal/spend
     - internal/cost
-checked_at: f2768e4fd71c69c1b179579dedb86ba5a570f7ac
+checked_at: 597d035168837a2ac3990c504d1470ad01a0722c
 status: active
 revisions:
     - action: amended
@@ -46,6 +46,10 @@ revisions:
       by: architect
       at: 2026-12-03T15:07:55.977485Z
       reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers, taken from its own table of where each rule is built: endpoint eligibility, the two provider adapters, the endpoint configuration, usage records and cost reading, each confirmed by listing this morning. The section is resent word for word; nothing the design says changes.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T22:27:01.343012Z
+      reason: 'Architect read access piece (yoyodyne-eslc), on the reviewer''s report 3ef0f6b7: the design said Claude Code management roles get no tools, but the decision on the architect reading a clean checkout of main, now built, gives the architect''s turns the reviewer''s reading tools confined to that checkout, and on Codex none until a sandbox profile confines reads (its point 6). The role list, the table under Where this stands and the reviewer''s check line now say so; how tool results count toward compaction is left to that decision. Hyphenated words are replaced with plain phrases. Nothing else the design decides changes.'
 approvals:
     - policy: approvals.designs
       revision: 4
@@ -67,6 +71,11 @@ approvals:
       by: harness
       at: 2026-12-03T15:07:55.977485Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4597, for document-4597.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 8
+      by: harness
+      at: 2026-12-03T22:27:01.343012Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4964, for document-4964.1 under the automatic approval policy
 ---
 # Provider adapters and execution endpoints
 
@@ -75,9 +84,9 @@ approvals:
 - what an adapter must supply;
 - which roles a provider may serve;
 - how pooling and failover work across providers rather than within one;
-- what durable records carry, so evidence stays provider-independent.
+- what durable records carry, so evidence stays independent of any provider.
 
-Claude-specific configuration and capacity rules stay in [claude-execution-and-account-routing](claude-execution-and-account-routing.md). This design generalizes that one rather than replacing it. What is built today and what is not is listed under *Where this stands*.
+Claude configuration and capacity rules stay in [claude-execution-and-account-routing](claude-execution-and-account-routing.md). This design generalizes that one rather than replacing it. What is built today and what is not is listed under *Where this stands*.
 
 ## The adapter contract
 
@@ -107,21 +116,23 @@ A provider speaking a protocol a compiled adapter already reads enters as config
 
 Eligibility comes from declared capabilities, never from a provider name, and an ineligible pairing is refused when the configuration loads.
 
-- **The developer** needs worktree-scoped write access under a sandbox.
-- **The reviewer and the management roles** need read-only access. They may reason over the evidence they are given and inspect repository context. They cannot edit it or take any action outside the harness.
+- **The developer** needs write access confined to its worktree, under a sandbox.
+- **The reviewer and the management roles** may only read. They may reason over the evidence they are given and inspect repository context. They cannot edit it or take any action outside the harness.
 
 Both providers serve all six roles.
 
 **On Claude Code:**
 
-- The reviewer is given read-only tools over the run's worktree: tools that read and search files, and a shell limited to git commands that only read.
-- The management roles are given no tools.
+- The reviewer is given reading tools over the run's worktree: tools that read and search files, and a shell limited to git commands that only read.
+- The architect is given the same reading tools, over the product's one clean checkout of main rather than a worktree, as [the architect reads a clean checkout](../decisions/architect-reads-a-clean-checkout.md) decides. That decision also says how the commit is recorded, how reads are recorded, and how tool results count toward when a conversation is summarized; this design states none of those rules itself.
+- Every other management role is given no tools.
 
 **On Codex:**
 
-- Codex runs in its native read-only sandbox, with network access for tools and escalation both turned off.
+- Codex runs in its native sandbox that only reads, with network access for tools and escalation both turned off.
 - Settings the adapter controls turn off external integrations.
-- Codex's reads are not confined to an evidence directory or to the repository. The operator accepted native read-only inspection in place of the earlier requirement to confine reads to the evidence.
+- The reviewer's reads are not confined to an evidence directory or to the repository. The operator accepted native inspection that only reads in place of the earlier requirement to confine reads to the evidence.
+- The architect is given no tools on Codex. The reviewer's sandbox profile there lets a session read the whole machine apart from the harness's services folder, and the decision above gives the architect tools only where reads stay inside the checkout. A Codex profile that confines reads is later design work.
 
 **Where configuration comes from.** The adapter keeps configuration discovery away from the repository and from the account's own provider home. Neither a file in the repository nor a setting the person keeps for their own use of the provider may change what a run may do. The adapter reapplies its restrictions on native resume.
 
@@ -150,7 +161,7 @@ The unit is the execution endpoint: provider, adapter version, account alias and
 
 Pools are pools of endpoints. Among the active endpoints in a pool, work is shared out in turn. A pool also has a reserved fallback, affinity, health, and attribution to each alias, as already contracted.
 
-Failover only moves an invocation to an endpoint that gives the role the same tool access. That follows the fallback clause, which never weakens checks, authority or the independence of review.
+Failover only moves an invocation to an endpoint that gives the role the same tool access. That follows the fallback clause, which never weakens checks, authority or the independence of review. An architect turn therefore never moves from Claude Code to Codex while Codex gives the architect no tools.
 
 The invocations that can move today are the developer's, the run reviewer's and the merge queue reviewer's. The details for each slot are in [claude-execution-and-account-routing](claude-execution-and-account-routing.md).
 
@@ -170,12 +181,14 @@ Evidence that a review was independent is expressed as endpoint and invocation i
 
 ## Where this stands
 
-As the review of designs against code found it on main at 848d86190, on November 21, 2026:
+As the review of designs against code found it on main at 848d86190, on November 21, 2026, with the architect's reading tools added from the reviewer's report on the architect read access piece (yoyodyne-eslc) on December 3, 2026:
 
 | Rule | Built | Where |
 |---|---|---|
 | Eligibility decided from declared capabilities, refused when the configuration loads | Yes | `internal/backend/endpoint.go` (`Serves`, `ServesAt`); `internal/config/endpoints.go` |
-| Claude Code reviewer has read-only tools over the worktree; management roles have none | Yes | `internal/backend/claudecode/backend.go` |
+| Claude Code reviewer has reading tools over the worktree | Yes | `internal/backend/claudecode/backend.go` |
+| Claude Code architect has the reviewer's reading tools over the clean checkout of main; other management roles have none | Yes, as the reviewer of the architect read access piece reported; the code was not read for this revision | `internal/backend/claudecode` |
+| Codex gives the architect no tools | Yes, as the same report says | `internal/backend/codex` |
 | One usage record per invocation | Yes | `internal/spend/spend.go` |
 | Only `internal/cost` decodes cost events | No. The Claude Code adapter reads the total cost and each model's cost from the stream, applies its own rule for a final event that arrives twice, and reads the cost of sub-agents. | `internal/backend/claudecode/parser.go`, `internal/backend/claudecode/subagents.go` |
 | Nothing from the account's own settings reaches a Codex run | No. The account's home is used as it is when it holds no instruction file or key; otherwise `config.toml` is copied with only the instruction keys removed. | `internal/backend/codex/context.go` |
@@ -196,12 +209,14 @@ As the review of designs against code found it on main at 848d86190, on November
 - Once build piece 2 lands, no adapter decodes a cost event; only `internal/cost` does.
 - Each adapter, fed a priced ending followed by malformed output, returns the result with the cost kept beside the error.
 - No adapter reads configuration from the repository or from the account's own provider home. Once build piece 1 lands, this holds for Codex, as its tests show.
-- The Claude Code reviewer's tools are read-only and limited to the run's worktree, its shell runs only git commands that read, and the management roles hold no tools.
+- The Claude Code reviewer's tools only read and are limited to the run's worktree, and its shell runs only git commands that read.
+- The Claude Code architect holds the same reading tools, limited to the clean checkout of main; the Codex architect holds none; every other management role holds none on either provider.
 - No file the harness writes for a Codex run is under `~/.codex` or inside the account's own home.
 
 ## Evidence
 
-- **Read on main at 55b3261d24d2, on November 22, 2026:** this design, and the review's second reading for execution, providers and cost (`docs/diagnoses/yoyodyne-ifd-437-84-6b.md`). That reading was taken against main at 848d86190 on November 21 and outranks the first reading where the two differ. The table under *Where this stands* and the build pieces rest on it.
+- **Read on main at 597d03516883, on December 3, 2026:** this design, and the decision that the architect reads a clean checkout of main, including its point 6 on Codex. The architect's rows in the table rest on that decision and on the reviewer's report about the architect read access piece (yoyodyne-eslc), which says the grant is built; the code that builds it was not read.
+- **Read on main at 55b3261d24d2, on November 22, 2026:** this design, and the review's second reading for execution, providers and cost (`docs/diagnoses/yoyodyne-ifd-437-84-6b.md`). That reading was taken against main at 848d86190 on November 21 and outranks the first reading where the two differ. The other rows of the table and the build pieces rest on it.
 - **Not read for this revision:** the adapter code and `internal/cost`. Each build piece reads them first.
 - **Earlier sources:**
   - The rules on cost and on returning the best result with any error come from guarantee 5 and migration item 9 of [one owner for each guarantee](one-owner-for-each-guarantee.md), read whole at dba8cf1f on October 26.
