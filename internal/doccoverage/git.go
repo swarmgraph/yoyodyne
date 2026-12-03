@@ -109,42 +109,31 @@ func (g Git) Exists(ctx context.Context, commit, path string) (bool, error) {
 	return strings.TrimSpace(out) != "", nil
 }
 
-// ErrShallowHistory is OnBranch's answer when it cannot tell: the checkout's
-// history is cut short, as a CI checkout made without its history is, so a
-// commit missing from it, or not found below head, may still be on the target
-// branch.
-var ErrShallowHistory = errors.New("this checkout's history is cut short (a shallow clone), so a commit missing from it may still be on the target branch; fetch the whole history, with git fetch --unshallow or fetch-depth: 0 on actions/checkout, and check again")
-
 // OnBranch reports whether commit is a commit this repository holds that head
-// descends from, which is what being on the target branch means here. Where
-// the answer would be no and the checkout's history is cut short, it returns
-// ErrShallowHistory instead, because the missing history is the reason rather
-// than the commit.
+// descends from, which is what being on the target branch means here.
 func (g Git) OnBranch(ctx context.Context, commit, head string) (bool, error) {
 	if _, err := g.run(ctx, "cat-file", "-e", commit+"^{commit}"); err != nil {
-		return false, g.cannotTell(ctx, commit)
+		return false, nil
 	}
 	_, err := g.run(ctx, "merge-base", "--is-ancestor", commit, head)
 	switch {
 	case err == nil:
 		return true, nil
 	case errors.Is(err, errNotFound):
-		return false, g.cannotTell(ctx, commit)
+		return false, nil
 	}
 	return false, err
 }
 
-// cannotTell is nil where the checkout holds its whole history, so a no from
-// OnBranch stands, and says why OnBranch cannot tell where it does not.
-func (g Git) cannotTell(ctx context.Context, commit string) error {
+// Shallow reports whether the checkout was made without its whole history, as
+// a CI checkout is unless asked for more, so a commit it does not hold may
+// still be on the target branch.
+func (g Git) Shallow(ctx context.Context) (bool, error) {
 	out, err := g.run(ctx, "rev-parse", "--is-shallow-repository")
 	if err != nil {
-		return fmt.Errorf("cannot tell whether %s is on the target branch: reading whether this checkout holds its whole history failed: %w", short(commit), err)
+		return false, err
 	}
-	if strings.TrimSpace(out) == "true" {
-		return fmt.Errorf("cannot tell whether %s is on the target branch: %w", short(commit), ErrShallowHistory)
-	}
-	return nil
+	return strings.TrimSpace(out) == "true", nil
 }
 
 // ChangesSince lists the commits after from, up to and including to, that

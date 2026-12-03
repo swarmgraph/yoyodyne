@@ -46,7 +46,10 @@ type governedCheck struct {
 	// can say where it looked rather than only that it is clean.
 	Homes   []string         `json:"homes,omitempty"`
 	Defects []governedDefect `json:"defects,omitempty"`
-	Error   string           `json:"error,omitempty"`
+	// CannotTell lists what the document header check could not answer, each
+	// naming its document and why; none of it is a defect.
+	CannotTell []string `json:"cannot_tell,omitempty"`
+	Error      string   `json:"error,omitempty"`
 }
 
 // governedDefect is one defect and the role it belongs to.
@@ -131,7 +134,7 @@ func checkGovernedDocuments(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return reportGovernedCheckError(stdout, stderr, *jsonOutput, err)
 	}
-	headers, err := documentHeaderDefects(context.Background(), repository, artifacts)
+	headers, cannotTell, err := documentHeaderDefects(context.Background(), repository, artifacts)
 	if err != nil {
 		return reportGovernedCheckError(stdout, stderr, *jsonOutput, err)
 	}
@@ -144,7 +147,7 @@ func checkGovernedDocuments(args []string, stdout, stderr io.Writer) int {
 
 	read := readHomes(artifacts.Homes, product)
 	if *jsonOutput {
-		report := governedCheck{Homes: read}
+		report := governedCheck{Homes: read, CannotTell: cannotTell}
 		for _, entry := range routed {
 			report.Defects = append(report.Defects, governedDefect{
 				Path:   entry.Path,
@@ -163,6 +166,9 @@ func checkGovernedDocuments(args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 
+	for _, line := range cannotTell {
+		fmt.Fprintf(stderr, "%s\n", line)
+	}
 	if len(routed) == 0 {
 		fmt.Fprintf(stdout, "every governed document, index, and link under %s is well-formed\n", strings.Join(read, ", "))
 		return 0

@@ -2,7 +2,6 @@ package doccoverage
 
 import (
 	"context"
-	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -244,11 +243,13 @@ func TestCheckHeadersCannotTellInAShallowCheckout(t *testing.T) {
 
 	documents := []Document{{ID: "good", Path: "docs/designs/good.md", Covers: []string{"internal/queue"}, CheckedAt: checked}}
 	problems, err := CheckHeaders(context.Background(), shallow.reader(), documents, head)
-	if !errors.Is(err, ErrShallowHistory) {
-		t.Fatalf("CheckHeaders() = %v, %v; want it to say the history is cut short", problems, err)
+	if err != nil {
+		t.Fatalf("CheckHeaders() in the shallow checkout error = %v", err)
 	}
-	if !strings.Contains(err.Error(), "cannot tell") || !strings.Contains(err.Error(), "fetch-depth: 0") {
-		t.Fatalf("CheckHeaders() error = %v; want it to say it cannot tell and how to fetch the history", err)
+	if len(problems) != 1 || !problems[0].CannotTell || problems[0].ID != "good" ||
+		!strings.Contains(problems[0].Reason, "cannot tell") || !strings.Contains(problems[0].Reason, "without the branch's history") ||
+		strings.Contains(problems[0].Reason, "is not a commit on the target branch") {
+		t.Fatalf("problems in the shallow checkout = %v; want one saying it cannot tell, naming the document and why", problems)
 	}
 
 	shallow.git("fetch", "-q", "--unshallow")
@@ -257,7 +258,7 @@ func TestCheckHeadersCannotTellInAShallowCheckout(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CheckHeaders() with the whole history error = %v", err)
 	}
-	if len(problems) != 1 || problems[0].ID != "unknown" || !strings.Contains(problems[0].Reason, "not a commit on the target branch") {
+	if len(problems) != 1 || problems[0].ID != "unknown" || problems[0].CannotTell || !strings.Contains(problems[0].Reason, "not a commit on the target branch") {
 		t.Fatalf("problems with the whole history = %v; want only the commit off the branch", problems)
 	}
 }

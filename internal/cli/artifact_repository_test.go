@@ -68,9 +68,14 @@ func TestThisRepositoryOwnDocumentHeadersHoldAgainstItsHistory(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
-	defects, err := documentHeaderDefects(context.Background(), repository, set)
+	defects, cannotTell, err := documentHeaderDefects(context.Background(), repository, set)
 	if err != nil {
 		t.Fatalf("documentHeaderDefects() error = %v", err)
+	}
+	// A checkout made without its history cannot tell whether a checked_at is
+	// on the target branch; that is said, not failed.
+	for _, line := range cannotTell {
+		t.Log(line)
 	}
 	governeddoc.Report(cfg, defects, t.Errorf, governeddoc.Escalate)
 }
