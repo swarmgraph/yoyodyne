@@ -85,6 +85,9 @@ type streamParser struct {
 	// tools follows every tool call the stream shows, nested ones included,
 	// for the comparison with the session's tool policy (backend/toolcalls.go).
 	tools backend.ToolCallLog
+	// recordReads says the session reads a checkout, so each call's start
+	// records what it read (backend.ReadTargetKey); no other session's does.
+	recordReads bool
 	// model and subagentModel are the model the invocation asked for and the
 	// one its sub-agents run on, empty without sub-agents. A usage limit on a
 	// family only the sub-agents use is the sub-agents' rather than the
@@ -626,6 +629,11 @@ func (p *streamParser) parseMessage(messageType string, raw json.RawMessage, par
 				"input_bytes": len(block.Input),
 			}
 			p.tools.Start(block.ID, block.Name, toolKind(block.Name), parent)
+			if p.recordReads {
+				if target := backend.ReadTarget(block.Name, block.Input); target != "" {
+					payload[backend.ReadTargetKey] = truncate(p.redactor.Redact(target))
+				}
+			}
 			switch {
 			case parent != "":
 				payload["parent_tool_use_id"] = parent

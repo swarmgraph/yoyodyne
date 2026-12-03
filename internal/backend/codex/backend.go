@@ -561,6 +561,18 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (returned 
 	if err != nil {
 		return backend.RunResult{}, err
 	}
+	// An architect's turn reading its clean checkout inspects that checkout
+	// rather than the operator's: it is the repository the read-only note names.
+	// The profile is the reviewer's, the read-only one every management role
+	// already runs under, so it writes nothing and reaches no network; it does
+	// not keep reads inside the checkout, which no Codex profile here does.
+	checkout, readsCheckout, err := backend.ReadsCheckout(request)
+	if err != nil {
+		return backend.RunResult{}, err
+	}
+	if readsCheckout {
+		request.WorkingDirectory = checkout
+	}
 	// Codex has no per-tool control: what an agent may do is decided by the
 	// permission profile and by nothing else. A request naming tools is therefore
 	// refused rather than run with the list quietly dropped, because a caller
@@ -661,6 +673,7 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (returned 
 	parser := newStreamParser(request.RunID, request.Role, request.LastSequence, clock, redactor, request.EventSink, request.ReplySink, b.dialect())
 	parser.executable = backend.ResolvedExecutable(b.Runner)
 	parser.loaded = loaded
+	parser.recordReads = readsCheckout
 	var parseErrors []error
 	// The account this invocation is made under is the request's, falling back to
 	// the one this backend value was built for. A request that names neither runs

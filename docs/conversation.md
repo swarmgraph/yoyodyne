@@ -1839,9 +1839,9 @@ kept by the harness as
 [the ruling on the architect's access to the code](decisions/architect-reads-a-clean-checkout.md)
 says. It is `architect-main` under the worktree root, beside the run worktrees,
 detached at a commit and holding only what Git tracks there: never your own
-checkout, which may hold work you have not committed. Nothing reads it yet; the
-reading tools that will are the ruling's second build piece, and until then
-the architect reads the repository through the bounded reads above.
+checkout, which may hold work you have not committed. The architect reads it
+with tools of her own, described below, and the bounded reads above remain the
+way to put a file's exact content on the record.
 
 Before each message to the architect, from you or from a recurring pass, the
 harness readies the checkout and holds it until the message is answered, so
@@ -1862,9 +1862,40 @@ every round of one message reads one commit:
   why it was rebuilt, and whether another message was already reading it. The
   reply carries the same as `checkout` under `--json`. A checkout that could not
   be readied is recorded as `checkout.unavailable` with the reason, and the
-  message is still answered without one.
+  message is still answered without one, in the repository and with no
+  tools, as every management turn was before.
 
-No other role's conversation keeps one.
+A message holding the checkout runs in it, and the architect is given the
+reviewer's reading tools there and nothing more:
+
+- **What she can do.** On Claude Code: reading a file, searching file names and
+  contents, and a shell that runs only the Git commands that read (`git log`,
+  `git show`, `git diff`, `git status` and the like). Reads reach only the
+  checkout; the shell runs in Claude Code's sandbox with the checkout refused
+  for writing and no network, and refuses a path outside the checkout, a
+  redirection, and shell expansion. A read outside the checkout asks for a
+  permission nobody is there to give, so it is refused. On Codex she runs
+  under the reviewer's read-only profile, pointed at the checkout: it writes
+  nothing and has its network off, but like the reviewer's it does not keep
+  reads inside the checkout.
+- **What she read is recorded.** Each path read, search made, and command run
+  is recorded on its call as the provider reported it, and the turn's log takes
+  one `checkout.read` event naming the commit, those reads, and how many bytes
+  they returned. The reply carries the reads as `checkout.reads` under `--json`.
+- **What she read counts toward compaction.** What each tool call returned is
+  added to the session's measure beside the prompt and the reply, so a session
+  grown by reading is compacted on the same budget as one grown by delivered
+  evidence. This holds for every conversation whose provider reports its tool
+  results.
+- **Moving into the checkout starts a fresh session once.** Claude Code keeps a
+  session under the directory it ran in, so the first message that holds the
+  checkout does not resume the session opened in the repository: it is rebuilt
+  from the conversation's record, as after a crossing between providers, and
+  the session it starts is resumed from then on. A message whose checkout could
+  not be readied does the same in the other direction.
+
+No other role's conversation keeps one, and a checkout named for any other role
+is refused before the provider is asked.
 
 ### What the management roles remember
 
@@ -4255,8 +4286,8 @@ session's growth without bounding it, and the provider's own compaction triggers
 on its token count rather than on the request ceiling — and sends the whole
 session to do it, so on 2026-09-24 a Lead Product Manager session at about 34 MB
 could not even be compacted. So the harness measures each provider session
-itself, as the bytes of every prompt it sent the session and every reply it got
-back, and records the measure on the conversation beside the budget it is held
+itself, as the bytes of every prompt it sent the session, every reply it got
+back, and every result the session's own tool calls returned, and records the measure on the conversation beside the budget it is held
 to (`provider_session_bytes` and `provider_session_budget_bytes`, and
 `session_bytes` and `session_budget_bytes` in `--json` evidence). The budget is
 8 MiB, a quarter of the 32 MB ceiling, because the provider's request carries

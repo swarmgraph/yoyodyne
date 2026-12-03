@@ -72,6 +72,11 @@ type RunRequest struct {
 	// mutable worktree. Adapters use it to confine cache and scratch grants.
 	// Empty uses WorkingDirectory for standalone invocations.
 	RepositoryRoot string
+	// ReadCheckout is the clean checkout of the target branch an architect's
+	// conversation turn reads, and empty for every other invocation. Set, the
+	// adapter runs the turn in that checkout with the reviewer's reading tools
+	// confined to it, and refuses it on any other role (ReadsCheckout).
+	ReadCheckout string
 	// ScratchDirectory is the developer run's own folder in the harness's state
 	// directory, scratch/<run id>/, cut by the harness before the run starts. A
 	// developer's sandbox may write it and nothing else in the state directory;

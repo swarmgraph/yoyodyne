@@ -155,6 +155,32 @@ type streamItem struct {
 	AggregatedOutput *string `json:"aggregated_output"`
 	Server           string  `json:"server"`
 	Tool             string  `json:"tool"`
+	// Command is a command_execution item's command line, read only for a
+	// session that reads a checkout (streamParser.recordReads).
+	Command json.RawMessage `json:"command"`
+}
+
+// itemCommandLine is a command as one line, from the string the newer vocabulary
+// writes or the list of words the older one does, and empty for neither.
+func itemCommandLine(raw json.RawMessage) string {
+	var line string
+	if json.Unmarshal(raw, &line) == nil {
+		return strings.TrimSpace(line)
+	}
+	var words []string
+	if json.Unmarshal(raw, &words) == nil {
+		return strings.TrimSpace(strings.Join(words, " "))
+	}
+	return ""
+}
+
+// readTarget is what a call read, as backend.ReadTargetKey records it, and
+// empty where the session reads no checkout or the call ran no command.
+func (p *streamParser) readTarget(command string) string {
+	if !p.recordReads || command == "" {
+		return ""
+	}
+	return truncate(p.redactor.Redact("command " + command))
 }
 
 // turnUsage is what a turn.completed reports the turn read and wrote, as
@@ -379,6 +405,9 @@ type streamParser struct {
 	// tools follows every tool call the stream shows, for the comparison with
 	// the session's tool policy (backend/toolcalls.go).
 	tools backend.ToolCallLog
+	// recordReads says the session reads a checkout, so a command's events
+	// record the command it ran (backend.ReadTargetKey); no other session's do.
+	recordReads bool
 	// stderr is what the process wrote to its error stream, and stdout is what
 	// it wrote to its output stream before any envelope without its being one,
 	// each kept bounded so it can be handed to the dialect once the stream has
@@ -487,11 +516,15 @@ func (p *streamParser) ParseLine(line string) error {
 		return p.parseAgentMessage(message)
 	case eventExecCommandBegin, eventMCPToolCallBegin, eventPatchApplyBegin:
 		p.tools.Start(message.CallID, toolName(message), toolKind(message), "")
-		return p.emit(execution.EventCommandStarted, map[string]any{
+		started := map[string]any{
 			"tool_use_id": message.CallID,
 			"tool":        toolName(message),
 			"input_bytes": inputBytes(message),
-		})
+		}
+		if target := p.readTarget(strings.Join(message.Command, " ")); target != "" {
+			started[backend.ReadTargetKey] = target
+		}
+		return p.emit(execution.EventCommandStarted, started)
 	case eventExecCommandEnd, eventMCPToolCallEnd, eventPatchApplyEnd:
 		outcome := backend.ToolExecuted
 		if callFailed(message) {
@@ -783,6 +816,9 @@ func (p *streamParser) parseToolItem(eventType string, item streamItem, kind bac
 		"item_type":     item.Type,
 		"tool_use_id":   id,
 		"tool":          tool,
+	}
+	if target := p.readTarget(itemCommandLine(item.Command)); target != "" {
+		payload[backend.ReadTargetKey] = target
 	}
 	if eventType != eventItemCompleted && item.Status != itemDeclined {
 		if eventType == eventItemStarted {

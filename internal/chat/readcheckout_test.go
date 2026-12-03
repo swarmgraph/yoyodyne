@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"testing"
 
 	backendapi "github.com/mason-bryant/yoyodyne/internal/backend"
@@ -76,7 +77,7 @@ func TestEachArchitectMessageRecordsTheCommitItsCheckoutHeld(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Send() error = %v", err)
 		}
-		if reply.Checkout == nil || *reply.Checkout != want {
+		if reply.Checkout == nil || !reflect.DeepEqual(*reply.Checkout, want) {
 			t.Fatalf("message %d reply.Checkout = %#v, want %#v", index+1, reply.Checkout, want)
 		}
 		if checkouts.held != 0 {
@@ -97,7 +98,7 @@ func TestEachArchitectMessageRecordsTheCommitItsCheckoutHeld(t *testing.T) {
 		if err := json.Unmarshal(event.Payload, &recorded); err != nil {
 			t.Fatalf("decode checkout record: %v", err)
 		}
-		if recorded != checkouts.checkouts[index] {
+		if !reflect.DeepEqual(recorded, checkouts.checkouts[index]) {
 			t.Fatalf("record %d = %#v, want %#v", index+1, recorded, checkouts.checkouts[index])
 		}
 	}

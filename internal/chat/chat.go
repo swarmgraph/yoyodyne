@@ -1003,6 +1003,13 @@ type Session struct {
 	turnOperatorSequence uint64
 	// turnCuts are the replies the turn in flight recorded cut; see replycut.go.
 	turnCuts []execution.ReplyCut
+	// readCheckout is the clean checkout the message in flight holds, and nil
+	// where it holds none; turnReads and turnToolBytes are what the turn in
+	// flight read with its tools and how much those reads returned. See
+	// readcheckout.go.
+	readCheckout  *ReadCheckout
+	turnReads     toolReads
+	turnToolBytes int
 	// compacting says the turn in flight is being sent without the session it
 	// would have resumed, because that session had grown past its budget. It is
 	// per-turn and cleared as each one starts; see compact.go.
@@ -1798,6 +1805,8 @@ func (s *Session) Send(ctx context.Context, message string) (Reply, error) {
 	}
 	defer releaseCheckout()
 	reply.Checkout = checkout
+	s.readCheckout = checkout
+	defer func() { s.readCheckout = nil }()
 	afterTurn := s.state.Turns
 	s.messageTurn = &afterTurn
 	defer func() { s.messageTurn = nil }()
@@ -2750,6 +2759,7 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 		if cut, ok := execution.ReplyCutIn(event); ok {
 			s.turnCuts = append(s.turnCuts, cut)
 		}
+		s.observeToolUse(event)
 		// The event is recorded first and shown second, so what the operator is
 		// told a turn is doing can never be more than what the record says it
 		// did. The display is told about every event, including the ones it has
@@ -2789,10 +2799,14 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 		Recorded: s.countSpend,
 	}
 	provider = requestBounded{session: s, adapter: s.options.Backend, provider: provider, savingMemory: savingMemory}
+	s.turnReads, s.turnToolBytes = toolReads{}, 0
 	request := backend.RunRequest{
-		RunID:            s.state.ConversationID,
-		Role:             s.state.Role,
-		WorkingDirectory: s.options.Repository,
+		RunID: s.state.ConversationID,
+		Role:  s.state.Role,
+		// The clean checkout this message holds, where it holds one, is where the
+		// turn runs and what its tools read; see readcheckout.go.
+		WorkingDirectory: s.turnDirectory(),
+		ReadCheckout:     s.readCheckoutPath(),
 		Prompt:           prompt,
 		SystemPrompt:     systemPrompt,
 		// The session this turn may continue from, which is empty where the last
@@ -3222,6 +3236,7 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 	}
 	if result.SessionID != "" {
 		s.state.ProviderSessionID = result.SessionID
+		s.state.ProviderSessionCheckout = request.ReadCheckout
 		// A fresh session has served a turn, so nothing is set aside any more.
 		s.state.SessionSetAside = ""
 	} else if s.compacting || s.freshPass {
@@ -3237,7 +3252,9 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 	if !resumed && s.freshPass {
 		measured = s.passBriefing + measured
 	}
-	s.measureSession(resumed, measured, result.FinalText)
+	// What the turn's tools returned is in the session as much as its prompt
+	// and reply are, so it is measured with them and compaction counts it.
+	s.measureSession(resumed, measured, result.FinalText, s.turnToolBytes)
 	// The endpoint this turn was actually served on, which is the configured one
 	// unless a substitution moved it. Recording the configured one here would leave
 	// the record saying a conversation was held on an endpoint that refused every
@@ -3315,6 +3332,11 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 		s.refresh = nil
 	}
 	if err := s.record(); err != nil {
+		return result.FinalText, err
+	}
+	// What the turn read in the architect's checkout, and at which commit; see
+	// readcheckout.go.
+	if err := s.recordCheckoutReads(reply); err != nil {
 		return result.FinalText, err
 	}
 	// The picture has landed and the record no longer names one waiting, so the
