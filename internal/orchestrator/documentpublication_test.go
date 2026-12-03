@@ -1697,3 +1697,59 @@ func TestAPublishedDocumentRecordsTheCommitItsRunStartedFrom(t *testing.T) {
 		t.Fatalf("the run's record and the landed file disagree:\n%s", recorded[0].Document.Candidate.Content)
 	}
 }
+
+// A conversation offers its confirmed text again at each message until the
+// document lands, and that text never carries the checked_at commit its run
+// recorded. A document that covers code and already waits in the merge queue,
+// or has landed, is told where it stands, never that its run could not start or
+// finish because the run holds a different handoff.
+func TestADocumentAlreadyInTheMergeQueueIsNotToldItsRunCouldNotStart(t *testing.T) {
+	t.Parallel()
+
+	repository, _, _, pipeline, runs := automaticFixture(t)
+	store := artifact.StoreFor(repository, pipeline.Config.Product)
+	if _, err := store.Create(domain.RoleArchitect, artifact.Draft{ID: "covering-design", Kind: artifact.KindDesign, Title: "Covering design", Directory: "docs/designs", Covers: []string{"internal/queue"}, Body: "# Covering\n\nHow the queue works.", Reason: "written by the architect"}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	publicationGit(t, repository, "add", ".")
+	publicationGit(t, repository, "commit", "-m", "add a design")
+
+	offered, delivery, err := pipeline.PublishStandingApproval(context.Background(), "covering-design", "approved by the operator on the command line", time.Now())
+	if err != nil || !delivery.Landed {
+		t.Fatalf("delivery = %+v, %v", delivery, err)
+	}
+	if offered.Candidate.Artifact.CheckedAt != "" {
+		t.Fatalf("the offered text already records a check: %q", offered.Candidate.Artifact.CheckedAt)
+	}
+	landed, err := runs.Load(offered.RunID())
+	if err != nil || landed.Document.Candidate.Artifact.CheckedAt == "" {
+		t.Fatalf("run = %+v, %v; want its copy stamped with the commit it started from", landed.Document, err)
+	}
+
+	// Offered again once it has landed: it is said to have landed.
+	again, err := pipeline.PublishDocument(context.Background(), offered)
+	if err != nil || !again.Landed {
+		t.Fatalf("offered again after landing: delivery = %+v, %v; want it landed", again, err)
+	}
+
+	// Offered again while it waits in the merge queue: it is said to wait there.
+	queued := landed
+	queued.Integration = nil
+	queued.MergeQueue = &runstate.MergeQueueAdmissionRecord{EntryID: "mqe-" + strings.Repeat("a", 32), Order: 1065, Repository: "origin", TargetBranch: "main", Mode: runstate.MergeQueueHarness, ApprovedHead: strings.Repeat("b", 40), AdmittedAt: time.Date(2026, 12, 3, 9, 0, 0, 0, time.UTC)}
+	queued.PullRequest = &runstate.PullRequest{Remote: "origin", Branch: queued.Branch, HeadCommit: strings.Repeat("b", 40), Number: 3534, URL: "https://example.invalid/pull/3534"}
+	queued.BranchRemoved, queued.WorktreeRemoved = false, false
+	queued.Phase = runstate.PhaseCleaningUp
+	if err := runs.Save(queued); err != nil {
+		t.Fatal(err)
+	}
+	waiting, err := pipeline.PublishDocument(context.Background(), offered)
+	if err != nil {
+		t.Fatalf("offered again while queued: %v; want no failure, since the run is waiting in the merge queue", err)
+	}
+	if waiting.Settled || waiting.Landed || waiting.Queued == "" || !strings.Contains(waiting.Retrying, "pull request #3534") || !strings.Contains(waiting.Retrying, "not handed back") {
+		t.Fatalf("offered again while queued: delivery = %+v, want it said to wait in the merge queue", waiting)
+	}
+	if recorded, err := runs.Recorded(); err != nil || len(recorded) != 1 {
+		t.Fatalf("runs = %d, %v; want no further run started", len(recorded), err)
+	}
+}
