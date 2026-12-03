@@ -1,0 +1,66 @@
+{
+  "observed_at": "2026-09-19T14:05:09Z",
+  "capacity_blocked": {
+    "runs": [],
+    "conversations": []
+  },
+  "running": [],
+  "working": [],
+  "developer_slots": [
+    {
+      "number": 1,
+      "preferred": [
+        "reliability"
+      ],
+      "says": "developer slot 1 is free and prefers the reliability label"
+    },
+    {
+      "number": 2,
+      "preferred": [
+        "usability",
+        "product",
+        "performance"
+      ],
+      "says": "developer slot 2 is free and prefers the usability, product or performance labels"
+    }
+  ],
+  "not_startable": [],
+  "admitted": 0,
+  "awaiting_decision": 0,
+  "awaiting_carry_out": 0,
+  "needs_human": [],
+  "reports": {
+    "collected": 0,
+    "unhandled": 0
+  },
+  "startable": 0,
+  "admitted_items": [],
+  "startable_items": [],
+  "empty_slots_for_epics": {
+    "free_slots": 2,
+    "says": "2 developer slots are free because nothing in the epics you named is ready to start, and while epic mode is on nothing outside them starts. This is not a problem; the members wait on:",
+    "waits": [
+      {
+        "epic": "yoyodyne-ifd.429",
+        "work_item_id": "yoyodyne-ifd.429.3",
+        "owner": "forge",
+        "says": "Review threads (yoyodyne-ifd.429.3) has a change waiting on GitHub's checks"
+      },
+      {
+        "epic": "yoyodyne-ifd.430",
+        "owner": "nobody",
+        "says": "none of its 2 members still to do is ready to start"
+      }
+    ]
+  },
+  "problems": [],
+  "blocked_groups": [
+    {
+      "key": "yours",
+      "name": "Waiting on you",
+      "count": 0,
+      "counted": true,
+      "entries": []
+    }
+  ]
+}

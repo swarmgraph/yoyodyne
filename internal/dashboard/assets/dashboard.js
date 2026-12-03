@@ -1154,6 +1154,19 @@ var standingWarningAgeSeconds = 5 * 60;
     clear(slots);
     idle.forEach(function (slot) { slots.appendChild(el("li", "slot-idle", sentence(slot.says))); });
     setHidden(slots, idle.length === 0);
+    // In epic mode, free slots with nothing in the named epics ready to start
+    // are said as that, in the read model's words, with what each epic waits
+    // on: it is not a problem, and nobody is asked to move it.
+    var forEpics = document.getElementById("slots-for-epics");
+    clear(forEpics);
+    var epicSlots = standing.running_problem ? null : standing.empty_slots_for_epics;
+    if (epicSlots) {
+      forEpics.appendChild(el("li", "slot-idle", epicSlots.says.charAt(0).toUpperCase() + epicSlots.says.slice(1)));
+      (epicSlots.waits || []).forEach(function (wait) {
+        forEpics.appendChild(el("li", "slot-idle", "In " + wait.epic + ": " + wait.says));
+      });
+    }
+    setHidden(forEpics, !epicSlots);
     // The half that could be read and is empty says so in words, so an
     // unreadable other half does not leave a readable emptiness looking like
     // part of the failure.
