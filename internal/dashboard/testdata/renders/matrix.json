@@ -289,6 +289,25 @@
       "decide": "closed"
     }
   },
+  "slots-epics": {
+    "page": "ready",
+    "sections": {
+      "summary": "ready",
+      "band": "empty",
+      "spend": "empty",
+      "live": "ready",
+      "pipeline": "empty",
+      "throughput": "empty",
+      "factory": "empty",
+      "managers": "empty"
+    },
+    "popups": {
+      "grouping": "closed",
+      "card": "closed",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
   "unhandled-reports": {
     "page": "ready",
     "sections": {

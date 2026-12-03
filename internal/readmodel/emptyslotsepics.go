@@ -8,7 +8,13 @@ package readmodel
 // it. A slot left empty over only that work is the factory doing what the
 // operator asked, so it is not said as a problem; it is said as what it is,
 // with what the members wait on, which is what would fill the slot. A member
-// that is ready while a slot stands empty is still the problem it always was.
+// that is ready while a slot stands empty is still the problem it always was,
+// counted over the ready members alone.
+//
+// Both accounts of an empty slot are settled here, after the epics are read:
+// the scheduler's own, and the one the read model makes while runs wait on
+// GitHub's checks (forgeWaitSlots), which counts every startable item because
+// it is made before the epics are read.
 
 import (
 	"fmt"
@@ -22,6 +28,8 @@ import (
 type EmptySlotsForEpics struct {
 	// FreeSlots is how many developer slots this reading found free.
 	FreeSlots int `json:"free_slots"`
+	// Said is Says, carried for a surface that does not render it itself.
+	Said string `json:"says"`
 	// Waits is what the open epics wait on, one entry for each thing waited
 	// for, in the epics' order. It is empty where every epic has ended.
 	Waits []EpicSlotWait `json:"waits,omitempty"`
@@ -35,49 +43,82 @@ type EpicSlotWait struct {
 
 // Says is the line in plain words.
 func (e EmptySlotsForEpics) Says() string {
-	slots := slotsFree(e.FreeSlots) + " stands empty"
+	slots := slotsFree(e.FreeSlots) + " is free"
 	if e.FreeSlots > 1 {
-		slots = slotsFree(e.FreeSlots) + " stand empty"
+		slots = slotsFree(e.FreeSlots) + " are free"
 	}
 	if len(e.Waits) == 0 {
 		return slots + " because every epic you named has ended, and while epic mode is on nothing outside them starts"
 	}
-	return slots + " because no member of the epics you named can start yet, and while epic mode is on nothing outside them starts. This is not a stall; the members wait on:"
+	return slots + " because nothing in the epics you named is ready to start, and while epic mode is on nothing outside them starts. This is not a problem; the members wait on:"
 }
 
-// settleEmptySlotsForEpics decides, in epic mode, whether the slots free in this
-// reading stand empty only because no member of the named epics can start. Where
-// they do, the scheduler's account of them is dropped, because the ready work it
-// counted is work the named epics keep out, and the reason is said instead. It
-// decides nothing where the epics or their members could not be read, where no
-// slot is free, or where some member is ready: a member ready beside an empty
-// slot is the problem the scheduler's account describes.
+// settleEmptySlotsForEpics decides, in epic mode, what the slots free in this
+// reading are said as. Where no member of the open epics is ready, they are free
+// only because nothing the epics let start is ready: either account of an empty
+// slot is dropped, because the ready work it counted is work the named epics
+// keep out, and the reason is said instead, with no problem and nobody to move
+// it. Where some member is ready, the account stands as the problem it is, but
+// counts no more ready items than the open epics hold ready. It decides nothing
+// where the epics or their members could not be read, or where no slot is free.
 func (s *Standing) settleEmptySlotsForEpics(free int) {
 	epics := s.Epics
 	if epics == nil || epics.Mode != epicscope.ModeEpic || epics.ItemsProblem != "" || free < 1 {
 		return
 	}
+	ready := 0
+	for _, open := range epics.Open {
+		ready += open.Ready
+	}
+	if ready > 0 {
+		s.EmptySlots = s.EmptySlots.countingOnly(ready)
+		return
+	}
 	settled := &EmptySlotsForEpics{FreeSlots: free}
 	for _, open := range epics.Open {
-		if open.Ready > 0 {
-			return
-		}
 		for _, wait := range open.Waits {
 			settled.Waits = append(settled.Waits, EpicSlotWait{Epic: open.WorkItemID, EpicWait: wait})
 		}
 		if len(open.Waits) > 0 {
 			continue
 		}
-		if open.Running == 0 {
-			// An open epic with nothing ready, running or waited on is one this
-			// reading cannot explain, so the scheduler's account stands.
-			return
+		// An epic whose state names no wait is still one with nothing ready, which
+		// the counts say whatever else could be worked out about it.
+		says := noMemberReady(open.Waiting)
+		if open.Running > 0 {
+			says = runningMembers(open.Running)
 		}
-		settled.Waits = append(settled.Waits, EpicSlotWait{Epic: open.WorkItemID, EpicWait: EpicWait{Owner: MoverNobody,
-			Says: runningMembers(open.Running)}})
+		settled.Waits = append(settled.Waits, EpicSlotWait{Epic: open.WorkItemID, EpicWait: EpicWait{Owner: MoverNobody, Says: says}})
 	}
+	settled.Said = settled.Says()
 	s.EmptySlots = nil
 	s.EmptySlotsForEpics = settled
+}
+
+// countingOnly is the account counting at most ready items waiting, which is
+// what the open epics hold ready in epic mode: the account the read model makes
+// while runs wait on GitHub's checks counts every startable item, and an older
+// scheduler's account counts work outside the epics too. An account that
+// could not read the queue, or already counts no more, is returned as it is.
+func (e *EmptySlots) countingOnly(ready int) *EmptySlots {
+	if e == nil || e.ReadyUnread || e.Ready <= ready {
+		return e
+	}
+	counted := *e
+	counted.Ready = ready
+	return &counted
+}
+
+// noMemberReady is an open epic with nothing ready, running, or waited on that
+// this reading could name.
+func noMemberReady(waiting int) string {
+	switch waiting {
+	case 0:
+		return "no member is ready to start"
+	case 1:
+		return "its 1 member still to do is not ready to start"
+	}
+	return fmt.Sprintf("none of its %d members still to do is ready to start", waiting)
 }
 
 // renderEmptySlotsForEpics is the line under the running line, and each wait

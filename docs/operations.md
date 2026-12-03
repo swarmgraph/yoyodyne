@@ -7104,16 +7104,21 @@ has the rule.
 
   While epic mode is on, ready work outside the epics the operator named is not
   work a slot could take, so a slot left empty over only that work is not said
-  as a problem and the health check does not report it. Where no member of an
-  open epic is ready, the line under the running line says the slots stand
-  empty because no member can start yet, and lists what each epic's members
-  wait on, as the epic's own lines in `yoyo status` say it. A member that is
-  ready while a slot stands empty is still said as the problem above.
+  as a problem and the health check does not report it. That holds for both
+  accounts: the scheduler's, and the one this reading makes itself while runs
+  wait on GitHub's checks. Where no member of an open epic is ready, neither is
+  said, and the line under the running line says the slots are free because
+  nothing in the epics is ready to start, and lists what each epic's members
+  wait on, as the epic's own lines in `yoyo status` say it; a member whose run
+  waits on GitHub's checks is named as that. The dashboard says the same under
+  its free slots. A member that is ready while a slot stands empty is still
+  said as the problem above, counting only the ready members of the open
+  epics, never the ready work outside them.
 
   ```text
   Running (1 developer run):
     …
-    2 developer slots stand empty because no member of the epics you named can start yet, and while epic mode is on nothing outside them starts. This is not a stall; the members wait on:
+    2 developer slots are free because nothing in the epics you named is ready to start, and while epic mode is on nothing outside them starts. This is not a problem; the members wait on:
       in (P1) Batched landings (yoyodyne-ifd.429.267), waiting on the forge: (P1) Piece 2 (yoyodyne-ifd.429.267.2): its pull request waits for GitHub's checks
   ```
 
