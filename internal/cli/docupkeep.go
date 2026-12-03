@@ -13,12 +13,15 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/budget"
+	"github.com/mason-bryant/yoyodyne/internal/buildinfo"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/doccheck"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/oneline"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
+	"github.com/mason-bryant/yoyodyne/internal/report"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -112,6 +115,47 @@ func documentUpkeepPass(configPath string) (doccheck.UpkeepPass, error) {
 		MayStart:  documentCheckMayStart(parts),
 		Scope:     documentCheckScope(parts),
 		Headers:   headerLander{pipeline: pipelineFrom(parts), runs: parts.store},
+		ReportRefused: func(refused doccheck.RefusedWrite) error {
+			if parts.reports == nil {
+				return errors.New("no record of reports is open")
+			}
+			reported, err := refusedUpkeepReport(refused, cfg.Product.ID, string(cfg.Product.RepositoryID), time.Now())
+			if err != nil {
+				return err
+			}
+			return parts.reports.Append(reported)
+		},
+	}, nil
+}
+
+// refusedUpkeepRun opens the run identifier of the report filed when epic mode
+// refuses a revision the scheduled document pass asked for; the check the
+// turn was recorded as follows it.
+const refusedUpkeepRun = "document-upkeep-refused:"
+
+// refusedUpkeepReport tells the architect that epic mode refused a revision
+// the scheduled pass asked for, which is a fault in how the pass chose the
+// document (design-document-upkeep.md, section 7): it names the document, the
+// epics or members the pass chose it for, and the refusal's own words, which
+// come last and are what is cut where the whole would not fit.
+func refusedUpkeepReport(refused doccheck.RefusedWrite, product domain.ProductID, repository string, at time.Time) (report.Report, error) {
+	chosen := "no open epic or member, which the pass should never start a turn for"
+	if len(refused.ChosenFor) > 0 {
+		chosen = strings.Join(refused.ChosenFor, " and ")
+	}
+	message := fmt.Sprintf("The scheduled document pass chose %s (%s, %s) as inside the open epics for %s, and started a writing turn on it, but epic mode refused the revision that turn wrote. "+
+		"The pass decides which documents are inside by the same test the refusal applies, so this is a fault in how it chose the document. "+
+		"The document stays due and gets no other turn until the code it covers changes. What epic mode said: %s",
+		refused.Document.ID, oneline.Fold(refused.Document.Title, 120), refused.Document.Path, chosen, refused.Refusal)
+	id, err := report.NewID()
+	if err != nil {
+		return report.Report{}, err
+	}
+	return report.Report{
+		SchemaVersion: report.SchemaVersion, ID: id, Role: report.HarnessReporter, RunID: refusedUpkeepRun + refused.Check.ID,
+		Build: buildinfo.Commit(), ProductID: product, RepositoryID: repository,
+		Severity: report.SeverityWarning, For: domain.RoleArchitect,
+		Message: oneline.Fold(message, report.MaxMessageBytes-len(oneline.Marker)), RecordedAt: at.UTC(),
 	}, nil
 }
 
@@ -221,6 +265,9 @@ func (c upkeepConversation) Write(ctx context.Context, permit budget.Permission,
 	written.StillTrue, written.Reason = readUpkeepReply(reply.Text)
 	if written.WriteID == "" && len(reply.DocumentRefusals) > 0 {
 		written.Reason = strings.Join(reply.DocumentRefusals, " ")
+	}
+	if written.WriteID == "" && len(reply.EpicRefusals) > 0 {
+		written.EpicRefusal = reply.EpicRefusals[len(reply.EpicRefusals)-1]
 	}
 	return written, endErr
 }

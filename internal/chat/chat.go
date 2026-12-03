@@ -1286,6 +1286,10 @@ type Reply struct {
 	HandedBack []string `json:"handed_back,omitempty"`
 	// DocumentRefusals are action results returned to the role without failing the turn.
 	DocumentRefusals []string `json:"document_refusals,omitempty"`
+	// EpicRefusals are the refusals among DocumentRefusals that epic mode
+	// made, because a document written was inside no open epic
+	// (OutsideEpicsError), each in the words the role was told.
+	EpicRefusals []string `json:"epic_refusals,omitempty"`
 	// ConcernRefusals are concern blocks refused for naming a goal nothing
 	// records, returned to the role as results without failing the turn.
 	ConcernRefusals []string `json:"concern_refusals,omitempty"`
@@ -1955,6 +1959,10 @@ func (s *Session) Send(ctx context.Context, message string) (Reply, error) {
 			documentResult = s.renderDocumentRefusal(err)
 			parsed.Writes, parsed.Withdraw, parsed.Tie = nil, nil, nil
 			reply.DocumentRefusals = append(reply.DocumentRefusals, documentResult)
+			var outside *OutsideEpicsError
+			if errors.As(err, &outside) {
+				reply.EpicRefusals = append(reply.EpicRefusals, outside.Error())
+			}
 			if documentHandedBack {
 				if err := s.carryResults(documentResult); err != nil {
 					return reply, err

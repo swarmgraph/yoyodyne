@@ -80,6 +80,25 @@ type UpkeepPass struct {
 	// Headers lands the week's header moves (headers.go). Nil makes no
 	// weekly header landing.
 	Headers HeaderLander
+	// ReportRefused files the report to the architect for a writing turn the
+	// pass started whose revision epic mode still refused: the pass chose the
+	// document as inside an open epic, by the test the refusal applies, so a
+	// refusal is a fault in that choosing (design-document-upkeep.md, section
+	// 7). Nil files nothing.
+	ReportRefused func(RefusedWrite) error
+}
+
+// RefusedWrite is one revision the scheduled pass asked for that epic mode
+// refused when it was written.
+type RefusedWrite struct {
+	Document doccoverage.Document
+	// ChosenFor are the open epics or members the pass found the document
+	// inside for (WriteRequest.ChosenFor).
+	ChosenFor []string
+	// Refusal is what epic mode said, and Check the check the turn is recorded
+	// as, which leaves the document due.
+	Refusal string
+	Check   Check
 }
 
 // PassResult is what one pass did.
@@ -106,6 +125,9 @@ type PassResult struct {
 	// waiting document; Waiting then counts the documents it left due.
 	Written []Check
 	Full    bool
+	// Refused are the writing turns whose revision epic mode refused, each
+	// reported to the architect.
+	Refused []RefusedWrite
 	// Headers is what the pass's weekly step did.
 	Headers HeaderResult
 }
@@ -152,6 +174,15 @@ func (r WriteRequest) Names() []string {
 	return r.Inside.Answered
 }
 
+// ChosenFor is what the pass found the document inside the open epics for:
+// the members whose code its covers reach, or else the items it answers.
+func (r WriteRequest) ChosenFor() []string {
+	if len(r.Inside.Covered) > 0 {
+		return r.Inside.Covered
+	}
+	return r.Inside.Answered
+}
+
 // Written is what one writing turn came to.
 type Written struct {
 	// WriteID names the revision the turn wrote, empty where it wrote none,
@@ -162,9 +193,12 @@ type Written struct {
 	// or, where it neither wrote nor found it true, what it said instead.
 	StillTrue bool
 	Reason    string
-	Model     string
-	CostUSD   float64
-	CostKnown bool
+	// EpicRefusal is what epic mode said where the turn wrote no revision
+	// because the one it wrote was inside no open epic.
+	EpicRefusal string
+	Model       string
+	CostUSD     float64
+	CostKnown   bool
 }
 
 // Run makes one pass.
@@ -295,7 +329,7 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 				return result, nil
 			}
 		}
-		written, wrote, err := p.write(ctx, allowed, head, standing, finding, why[id], true)
+		written, refusal, wrote, err := p.write(ctx, allowed, head, standing, finding, why[id], true)
 		if err != nil {
 			return result, err
 		}
@@ -311,6 +345,15 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 		result.Written = append(result.Written, written)
 		if written.Written != "" {
 			free--
+		}
+		if refusal != "" {
+			refused := RefusedWrite{Document: standing.Document, ChosenFor: WriteRequest{Inside: why[id]}.ChosenFor(), Refusal: oneLine(refusal), Check: written}
+			result.Refused = append(result.Refused, refused)
+			if p.ReportRefused != nil {
+				if err := p.ReportRefused(refused); err != nil {
+					return result, fmt.Errorf("report to the architect that epic mode refused the revision of %s: %w", id, err)
+				}
+			}
 		}
 	}
 	return result, nil
@@ -384,7 +427,7 @@ func (p UpkeepPass) UpdateOne(ctx context.Context, name string) (Check, error) {
 	if finding == "" {
 		finding = "yoyo document update asked for this document to be brought up to date with the code it covers"
 	}
-	check, wrote, err := p.write(ctx, decision.Permission, head, standing, finding, placed, false)
+	check, _, wrote, err := p.write(ctx, decision.Permission, head, standing, finding, placed, false)
 	if err != nil {
 		return Check{}, err
 	}
@@ -399,23 +442,30 @@ func (p UpkeepPass) UpdateOne(ctx context.Context, name string) (Check, error) {
 // written leaves the document untrue until the revision lands, a turn that
 // found it true after all clears it, and a turn that did neither leaves it
 // untrue with what the turn said, for the architect. inside is why the
-// document is inside an open epic, which the turn is handed.
-func (p UpkeepPass) write(ctx context.Context, permit budget.Permission, head string, standing doccoverage.Standing, finding string, inside maystart.Inside, scheduled bool) (Check, bool, error) {
+// document is inside an open epic, which the turn is handed. refusal is what
+// epic mode said where it refused the turn's revision, which leaves the
+// document due as untrue, marked Writing, so no pass takes it again until its
+// covered code changes.
+func (p UpkeepPass) write(ctx context.Context, permit budget.Permission, head string, standing doccoverage.Standing, finding string, inside maystart.Inside, scheduled bool) (check Check, refusal string, wrote bool, err error) {
 	document := standing.Document
 	text, err := p.Git.Show(ctx, head, document.Path)
 	if err != nil || len(text) > MaxDocumentBytes {
-		return Check{}, false, nil
+		return Check{}, "", false, nil
 	}
 	change, err := evidence(ctx, p.Git, head, standing, MaxPassEvidenceBytes)
 	if err != nil || len(change) > MaxPassEvidenceBytes {
-		return Check{}, false, nil
+		return Check{}, "", false, nil
 	}
 	id, err := NewCheckID()
 	if err != nil {
-		return Check{}, false, err
+		return Check{}, "", false, err
 	}
 	written, err := p.Writer.Write(ctx, permit, WriteRequest{Document: document, Head: head, Finding: finding, Text: string(text), Change: change, Inside: inside})
-	return WritingCheck(id, document, head, p.now(), scheduled, written, err), true, nil
+	check = WritingCheck(id, document, head, p.now(), scheduled, written, err)
+	if err == nil && written.WriteID == "" && !written.StillTrue {
+		refusal = written.EpicRefusal
+	}
+	return check, refusal, true, nil
 }
 
 // WritingCheck is the check one writing turn is recorded as. scheduled says
@@ -439,6 +489,13 @@ func WritingCheck(id string, document doccoverage.Document, head string, at time
 		check.Reason = fmt.Sprintf("revision %s was written in the architect's document upkeep conversation %s and waits to land", written.WriteID, written.ConversationID)
 	case written.StillTrue:
 		check.Answer, check.Reason = doccoverage.AnswerStillTrue, "the document upkeep conversation found it still true: "+oneLine(written.Reason)
+	case written.EpicRefusal != "":
+		// The refusal is what is found, and the document stays due without
+		// another turn until its covered code changes.
+		check.Reason = "epic mode refused the revision the document upkeep conversation wrote, so it stays due: " + oneLine(written.EpicRefusal)
+		if scheduled {
+			check.Reason = "epic mode refused the revision the document upkeep conversation wrote, so it stays due and the architect is told: " + oneLine(written.EpicRefusal)
+		}
 	default:
 		check.Reason = "the document upkeep conversation wrote no revision, so it is left for the architect: " + oneLine(written.Reason)
 	}
