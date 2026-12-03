@@ -1,6 +1,7 @@
 // The Design Documents page's script: hold the token, read /api/documents with
 // it, and list every document that covers code, grouped as needs update, then
-// needs review, then current, with current hidden until asked for.
+// needs review, then current, with current hidden until asked for. Above them
+// it lists the documents epic mode keeps waiting, with who has to act next.
 //
 // The token is the main page's, held under the same local storage key on the
 // same origin, and the same rules hold as there (dashboard.js): the token goes
@@ -195,6 +196,7 @@
     setHidden(links, !reading.link_problem);
 
     empty(groups);
+    drawHeld();
     ["needs update", "needs review", "current"].forEach(function (state) {
       if (state === "current" && !showCurrent.checked) {
         return;
@@ -210,6 +212,33 @@
       group.appendChild(list);
       groups.appendChild(group);
     });
+  }
+
+  // The documents epic mode keeps waiting because they serve none of the open
+  // epics, above needs update, each with who has to act next in words.
+  function drawHeld() {
+    var held = reading.held || [];
+    if (held.length === 0 && !reading.held_problem) {
+      return;
+    }
+    var group = make("section", "documents-group");
+    group.appendChild(make("h3", "", "Kept waiting for the epics: each serves none of the open epics (" + held.length + ")"));
+    if (reading.held_problem) {
+      group.appendChild(make("p", "footnote", "The documents kept waiting could not be read: " + reading.held_problem));
+    }
+    var list = make("ul", "documents-list");
+    held.forEach(function (each) {
+      var item = make("li", "document-entry document-kept-waiting");
+      var title = make("p");
+      title.appendChild(make("span", "document-state", "kept waiting"));
+      title.appendChild(make("strong", "", each.title || "a document with no title recorded"));
+      title.appendChild(document.createTextNode(" (" + each.document_id + ", " + each.write_id + ")"));
+      item.appendChild(title);
+      item.appendChild(make("p", "", each.says + "."));
+      list.appendChild(item);
+    });
+    group.appendChild(list);
+    groups.appendChild(group);
   }
 
   function entry(each) {

@@ -38,6 +38,12 @@ const (
 	PassesBeforeMoving = 2
 )
 
+// HeldDocumentEvent opens the key of the event that wakes the writer of a
+// document epic mode keeps waiting because it serves none of the open epics
+// (readmodel.EpicWakeEvents). It is owed only until the wake is recorded on the
+// document, so it wakes one pass and never comes back.
+const HeldDocumentEvent = "held-document:"
+
 // Roles is the roles an event can wake, in the order a pull looks at them.
 // A program manager is woken by none.
 var Roles = []domain.AgentRole{domain.RoleProductManager, domain.RoleDevelopmentManager, domain.RoleArchitect}

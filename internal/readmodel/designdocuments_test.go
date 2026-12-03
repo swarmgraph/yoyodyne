@@ -2,6 +2,7 @@ package readmodel
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -75,7 +76,10 @@ func TestReadDesignDocumentsListsTheDueFirstWithTheirLinks(t *testing.T) {
 		Git:       doccoverage.Git{Process: execution.OSProcessRunner{}, Directory: repository},
 		StateRoot: state,
 		Remote:    "origin",
-		Now:       func() time.Time { return day.Add(72 * time.Hour) },
+		Held: func() ([]HeldDocument, error) {
+			return []HeldDocument{{DocumentID: "kept", WriteID: "document-1.1", Line: "Kept (kept), written by the architect"}}, nil
+		},
+		Now: func() time.Time { return day.Add(72 * time.Hour) },
 	})
 	if err != nil {
 		t.Fatalf("ReadDesignDocuments() error = %v", err)
@@ -101,6 +105,19 @@ func TestReadDesignDocumentsListsTheDueFirstWithTheirLinks(t *testing.T) {
 	}
 	if content, err := os.ReadFile(copied); err != nil || string(content) != "the queue\n" {
 		t.Fatalf("reading copy = %q, %v", content, err)
+	}
+	// The documents kept waiting for the epics are carried beside the rest, from
+	// the harness's own records; one that cannot be read costs that group only.
+	if len(reading.Held) != 1 || reading.Held[0].DocumentID != "kept" || reading.HeldProblem != "" {
+		t.Fatalf("held = %#v, problem %q", reading.Held, reading.HeldProblem)
+	}
+	unreadable, err := ReadDesignDocuments(context.Background(), DesignDocumentSources{
+		Documents: func() ([]doccoverage.Document, error) { return documents, nil },
+		Git:       doccoverage.Git{Process: execution.OSProcessRunner{}, Directory: repository},
+		Held:      func() ([]HeldDocument, error) { return nil, errors.New("the record would not read") },
+	})
+	if err != nil || len(unreadable.Documents) != 2 || unreadable.HeldProblem != "the record would not read" || unreadable.Held == nil {
+		t.Fatalf("with the held documents unreadable: %#v, %v", unreadable, err)
 	}
 	if reading.Documents[1].CompareURL != "" {
 		t.Fatalf("a current document has a comparison link: %#v", reading.Documents[1])

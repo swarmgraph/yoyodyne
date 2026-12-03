@@ -128,6 +128,9 @@ type Epics struct {
 	// RefusedDocuments is each document whose run was refused and has not started
 	// since.
 	RefusedDocuments []maystart.RefusedDocument `json:"refused_documents,omitempty"`
+	// HeldDocuments is each of those documents, with who has to act next, as
+	// status and the Design Documents page list them (helddocuments.go).
+	HeldDocuments []HeldDocument `json:"held_documents,omitempty"`
 	// RefusedUpdates is each target branch whose update from the team's branch was
 	// refused and still may not start.
 	RefusedUpdates []maystart.RefusedUpdate `json:"refused_updates,omitempty"`
@@ -356,6 +359,7 @@ func (e *Epics) refuse(facts epicFacts, refusals maystart.Refusals, stopped map[
 		e.RefusedDocuments = append(e.RefusedDocuments, refused)
 		e.Problems = append(e.Problems, facts.refusedDocument(refused, says))
 	}
+	e.HeldDocuments = heldDocuments(refusals.Documents, facts.servesAnEpic)
 	// Any open epic lets an update start, at the next check that finds it due.
 	if !slices.ContainsFunc(facts.record.Epics, epicscope.Epic.Open) {
 		for _, refused := range refusals.Updates {
@@ -682,6 +686,9 @@ func (s Standing) RenderEpics() string {
 			fmt.Fprintf(&rendered, "  Role passes not started: %d%s\n", e.PassesNotStarted, sinceSaid(e.PassesNotStartedSince))
 		} else {
 			fmt.Fprintf(&rendered, "%swhat was not started could not be read: %s\n", partialRead, e.NotStartedProblem)
+		}
+		if e.NotStartedProblem == "" {
+			rendered.WriteString(renderHeldDocuments(e.HeldDocuments))
 		}
 	}
 	if e.Mode == epicscope.ModeEpic {
