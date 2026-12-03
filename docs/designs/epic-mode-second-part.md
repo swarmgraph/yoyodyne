@@ -5,6 +5,22 @@ title: 'Epic mode, second part: how an epic ends, what joins it, review comments
 supports:
     - v1-goals
     - operations-goals
+covers:
+    - internal/epicscope
+    - internal/epicprogress
+    - internal/epicjoin
+    - internal/epiccheck
+    - internal/epiccost
+    - internal/epicwake
+    - internal/maystart
+    - internal/cli/epic.go
+    - internal/cli/epicjoin.go
+    - internal/cli/epiccheck.go
+    - internal/cli/epicheld.go
+    - internal/cli/epicmerged.go
+    - internal/cli/epicwake.go
+    - internal/cli/epicdocuments.go
+checked_at: b9e0675fdbb8181e13cda21d07fc0c085a6166eb
 status: active
 revisions:
     - action: created
@@ -75,6 +91,10 @@ revisions:
       by: architect
       at: 2026-11-30T02:17:56.240685Z
       reason: 'yoyodyne-q6wu: adds the fourth way a piece joins an epic, per the operator''s direction of about 17:55 PST on November 29: a finding the Lead Product Manager admits naming one open epic is judged by a reviewer that neither found nor wrote it, joins within the shared twelve, or else the operator is asked under Needs your decision with the add command. One epic per finding, no parent link. Build piece: yoyodyne-ihmf. The other three subsections are copied from main c4462354f068, read whole, with ''three acts'' read as ''the acts above''.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T13:46:55.291126Z
+      reason: 'yoyodyne-ihd7.8: names the code this design describes, so it is checked against that code as it changes: the record of named epics, the progress record, joining, the check of the whole epic, epic cost, waking roles for epic events, the one decision, and the operator''s epic commands, each confirmed present on main at b9e0675fdbb8 by listing. The section is resent word for word; no wording changes. The approved pacing change (amendment-1a882a4bc85cacc96257df8e71c80220) is a separate later revision.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -161,6 +181,11 @@ approvals:
       by: harness
       at: 2026-11-30T02:17:56.240685Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4439, for document-4439.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 17
+      by: harness
+      at: 2026-12-03T13:46:55.291126Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4562, for document-4562.1 under the automatic approval policy
 ---
 # Epic mode, second part
 
