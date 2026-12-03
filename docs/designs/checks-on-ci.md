@@ -4,6 +4,9 @@ kind: design
 title: 'Checks on CI: a short local check, the full suite on the forge before review, and a switch back to local checks'
 supports:
     - v1-goals
+covers:
+    - internal/orchestrator/cichecks.go
+checked_at: e843743b672a66385272156e73f8ea6347e73a7b
 status: active
 revisions:
     - action: created
@@ -26,6 +29,10 @@ revisions:
       by: architect
       at: 2026-11-22T13:40:14.166821Z
       reason: 'Answers the reviewer on run-26ba99a6: the section on a failed check whose output cannot be read said the handling was built. On main the harness still runs the full local checks when such output cannot be read. The colour code fix (yoyodyne-ifd.429.239) is only on its branch, so it is marked not yet built. A log still unreadable after it lands keeps the local rerun and is reported once. Read at main 4fb999d4, including cichecks.go.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T18:05:21.049583Z
+      reason: 'The section said the colour code fix and the bound evidence were not built and did not mention the conflict check. Read the forge wait code at main 5d6a53979369 and the three items'' closing records: all three landed between November 22 and 28. Adds a coverage header naming the file read. The out of date section on unreadable output is named as such and rewritten in a later whole revision.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -52,6 +59,11 @@ approvals:
       by: harness
       at: 2026-11-22T13:40:14.166821Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3450, for document-3450.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 5
+      by: harness
+      at: 2026-12-03T18:05:21.049583Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4700, for document-4700.1 under the automatic approval policy
 ---
 # Checks on CI: a short local check, the full suite on the forge before review, and a switch back to local checks
 
@@ -61,10 +73,27 @@ It serves the v1 goal to isolate implementation tasks in harness-managed Git wor
 
 ## What is built and what is not
 
-Checked against the code at main 94f2620cb45e, from the second comparison reading for the checks group (`docs/diagnoses/yoyodyne-ifd-437-84-4b.md`); the code itself was not read for this revision.
+Checked against the code at main 5d6a53979369 on December 3, 2026, by reading the file that runs the wait for the forge's checks. The publishing adapter and the merge queue's own code were not read for this revision.
 
-- Built: the setting and its validation; the push, the draft pull request and reading results for a commit; the wait as a recorded state, with the slot released and the wait shown on `yoyo status` and the dashboard; a CI failure recorded with its output held to 8 KiB; the fallback to local checks; the flow at the merge queue stage; CI results in the reviewer's evidence as text; this repository's configuration.
-- Not built: CI results recorded as evidence bound to the commit, which integration relies on, with the digest of the workflow file (build 7); the flow at the replay stage (build 6, its first half); the warning for a required check that never starts (build 9).
+Built:
+
+- the setting and its validation;
+- the push, the draft pull request, and reading results for a commit;
+- the wait as a recorded state, with the slot released and the wait shown on `yoyo status` and the dashboard; the forge is read at most once a minute for one waiting run;
+- a pull request that conflicts with its target ends the wait at the look that finds it, before anything its checks say (the conflict check, yoyodyne-ifd.429.305, landed November 25 at 01:41 PST); the rest of this design does not yet describe it;
+- a CI failure recorded with its output held to 8 KiB;
+- a failed check whose log cannot be read is handed back to the developer all the same, naming the check, why its log could not be read and where it is, and reported once as a warning for the development manager; the full checks do not run on this machine for it. The fix for logs carrying terminal colour codes (yoyodyne-ifd.429.239) landed November 22 at 07:35 PST; the code that strips those codes was not read for this revision. The section below on a failed check whose output cannot be read still describes the behaviour before these changes and is out of date where it says otherwise;
+- the fallback to local checks, including a forge that stays unreadable for five minutes; after a fallback the forge is read again for the same commit, and a failure there counts;
+- each passing result recorded on the run with the commit each required check ran on and the digest of the workflow files at that commit, and shown to the reviewer as counting or as giving no credit;
+- the flow at the merge queue stage;
+- this repository's configuration, with the macOS test list naming a package whole or by its tests that skip inside a sandbox or off macOS, and a check in make test that fails when one is missing (yoyodyne-ifd.429.322, landed November 28 at 21:34 PST).
+
+Not built, or not confirmed:
+
+- whether integration outside the merge queue relies on the recorded evidence was not read for this revision (build 7);
+- the flow at the replay stage (build 6, its first half);
+- the warning for a required check that never starts on three runs in a row (build 9);
+- reading the forge's result for main's head in place of the scheduled main checks (yoyodyne-ifd.429.306) is open and waits on a ruling this design will carry.
 
 ## The switch
 
