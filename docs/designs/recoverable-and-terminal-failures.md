@@ -4,6 +4,13 @@ kind: design
 title: 'Recoverable and terminal failures: the boundary per failure class, and what a retry may never do'
 supports:
     - v1-goals
+covers:
+    - internal/budget
+    - internal/checks
+    - internal/recovery
+    - internal/orchestrator/forgewait.go
+    - internal/runstate/promotion.go
+checked_at: d7b37999fed3cbd2d06b384cce12d32f1599ba69
 status: active
 revisions:
     - action: created
@@ -42,6 +49,10 @@ revisions:
       by: architect
       at: 2026-11-22T03:20:41.221712Z
       reason: Brings the failures design into line with the code, from a read at main 2e9db6e7d and the run recovery second reading beside it. The fifteen minutes built is the wait to get the promotion lease; the limit on waits while holding it is unbuilt and stays ordered. A forge outage gives the lease back with no limit, which stands. A stop because any boundary's window ran out is outside the work. The provider window, the base commit run and the rerun count are marked unbuilt, and 'brake' becomes 'hold on new work'.
+    - action: amended
+      by: architect
+      at: 2026-12-03T23:56:48.23008Z
+      reason: yoyodyne-ihd7.8 - gives this design the list of code it covers, checked at main d7b37999; the wording is unchanged
 approvals:
     - policy: approvals.designs
       revision: 1
@@ -83,6 +94,11 @@ approvals:
       by: harness
       at: 2026-11-22T03:20:41.221712Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3382, for document-3382.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 9
+      by: harness
+      at: 2026-12-03T23:56:48.23008Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5005, for document-5005.1 under the automatic approval policy
 ---
 # Recoverable and terminal failures: the boundary per failure class, and what a retry may never do
 
