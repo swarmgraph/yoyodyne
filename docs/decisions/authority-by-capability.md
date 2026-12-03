@@ -2,6 +2,10 @@
 id: authority-by-capability
 kind: decision
 title: Authority is enforced as capabilities in Go; role names become data only after parity
+covers:
+    - internal/authority
+    - internal/capability
+checked_at: 9841c306d906260686833b2d01df36fad646aaed
 status: active
 revisions:
     - action: created
@@ -12,12 +16,21 @@ revisions:
       by: architect
       at: 2026-10-12T08:08:43.803447Z
       reason: 'amended for the owning role deciding amendments (yoyodyne-ifd.437.14): deciding an amendment is a capability primitive held by the architect and Lead Product Manager bundles over the documents each owns; the person''s dashboard grant is unchanged and nothing becomes configurable'
+    - action: amended
+      by: architect
+      at: 2026-12-03T14:58:16.397979Z
+      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this decision covers, the authority list and the capability primitives, both listed at main 9841c306d906. The decision''s only section is resent word for word; nothing the decision says changes.'
 approvals:
     - policy: approvals.designs
       revision: 1
       by: harness
       at: 2026-10-12T08:08:43.803447Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 703, for document-703.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 2
+      by: harness
+      at: 2026-12-03T14:58:16.397979Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4584, for document-4584.1 under the automatic approval policy
 ---
 # Authority is enforced as capabilities in Go; role names become data only after parity
 
