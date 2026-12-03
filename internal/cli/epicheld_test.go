@@ -89,7 +89,8 @@ func TestADocumentKeptWaitingIsPutToTheOperatorOnceAfterItsWritersPass(t *testin
 	if !strings.HasPrefix(question.RunID, report.HeldDocumentQuestionRun) || question.For != domain.RoleProductManager || question.Role != report.HarnessReporter {
 		t.Fatalf("the question is %+v", question)
 	}
-	for _, want := range []string{"for the reason own-hold: ", "A design (a-design, document-1.1), written by the architect and confirmed on " + confirmed.Local().Format("2006-01-02"), "serves none of the open epics", "land now", "until epic mode ends"} {
+	for _, want := range []string{"for the reason own-hold: ", "A design (a-design, document-1.1), written by the architect and confirmed on " + confirmed.Local().Format("2006-01-02"), "serves none of the open epics", "land now", "until epic mode ends",
+		"To let it land now, run `yoyo epic land a-design`; to keep it until epic mode ends, run `yoyo epic keep a-design`."} {
 		if !strings.Contains(question.Message, want) {
 			t.Errorf("the question does not say %q: %s", want, question.Message)
 		}

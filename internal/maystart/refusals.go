@@ -456,7 +456,7 @@ func (r *Refusals) settle(view epicprogress.View) bool {
 	r.Items = kept
 	documents := make([]RefusedDocument, 0, len(r.Documents))
 	for _, entry := range r.Documents {
-		now := decide(view, DocumentRun(entry.Path, entry.Answers...))
+		now := decide(view, DocumentRun(entry.Path, entry.Answers...).Of(Document{ID: entry.DocumentID, WriteID: entry.WriteID}))
 		if now.MayStart() {
 			changed = true
 			continue

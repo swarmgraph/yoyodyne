@@ -61,7 +61,9 @@ type epicOutput struct {
 	// out, and CameFromProblem why they could not be read.
 	CameFrom        []string `json:"came_from,omitempty"`
 	CameFromProblem string   `json:"came_from_problem,omitempty"`
-	Error           string   `json:"error,omitempty"`
+	// Answer is the answer land or keep recorded about a document kept waiting.
+	Answer *epicscope.DocumentAnswer `json:"answer,omitempty"`
+	Error  string                    `json:"error,omitempty"`
 }
 
 func runEpic(ctx context.Context, args []string, stdout, stderr io.Writer) int {
@@ -85,7 +87,7 @@ func (c epicCommand) run(ctx context.Context, args []string) int {
 		return 0
 	}
 	verb := args[0]
-	takes := map[string]int{"start": 1, "add": 2, "end": 1, "remove": 2, "budget": 2, "list": 0, "off": 0}
+	takes := map[string]int{"start": 1, "add": 2, "end": 1, "remove": 2, "budget": 2, "list": 0, "off": 0, "land": 1, "keep": 1}
 	count, known := takes[verb]
 	if !known {
 		fmt.Fprintf(c.stderr, "unknown epic command %q\n\n", verb)
@@ -96,7 +98,7 @@ func (c epicCommand) run(ctx context.Context, args []string) int {
 	flags.SetOutput(c.stderr)
 	flags.StringVar(&c.configPath, "config", "", "configuration file path (default: the nearest project configuration)")
 	flags.BoolVar(&c.jsonOutput, "json", false, "emit machine-readable JSON")
-	if verb == "start" || verb == "end" || verb == "remove" {
+	if verb == "start" || verb == "end" || verb == "remove" || verb == "land" || verb == "keep" {
 		flags.StringVar(&c.words, "words", "", "what you say with it, kept in the record")
 	}
 	named, err := parseArguments(flags, args[1:])
@@ -149,6 +151,10 @@ func (c epicCommand) run(ctx context.Context, args []string) int {
 		return c.end(ctx, operator, named[0])
 	case "budget":
 		return c.budget(ctx, operator, named[0], named[1])
+	case "land":
+		return c.answerDocument(operator, named[0], epicscope.DocumentLand)
+	case "keep":
+		return c.answerDocument(operator, named[0], epicscope.DocumentKeep)
 	default:
 		return c.off(ctx, operator)
 	}
@@ -446,6 +452,68 @@ func (c epicCommand) budget(ctx context.Context, operator *epicscope.Operator, e
 	return 0
 }
 
+// answerDocument records the operator's one answer about a confirmed document
+// epic mode keeps waiting because it serves none of the open epics
+// (docs/designs/design-document-upkeep.md, section 7, "Carrying out the
+// operator's answer"). It answers for the write the record of what was not
+// started holds now. Letting it land lifts epic mode's hold for that write
+// alone: the next time the scheduler looks at the waiting documents it starts
+// the publishing run with the confirmed text as it stands. Keeping it records
+// the answer and asks nothing more.
+func (c epicCommand) answerDocument(operator *epicscope.Operator, documentID string, choice epicscope.DocumentChoice) int {
+	refusals, err := maystart.ReadRefusals(c.stateRoot, c.product)
+	if err != nil {
+		return c.fail(err)
+	}
+	index := slices.IndexFunc(refusals.Documents, func(entry maystart.RefusedDocument) bool { return entry.DocumentID == documentID })
+	if index < 0 {
+		if record, err := epicscope.Read(c.stateRoot, c.product); err == nil {
+			if first, answered := record.LatestDocumentAnswer(documentID); answered {
+				return c.fail(fmt.Errorf("document %s (%s) was already answered: %s, by %s from %s at %s, and is no longer kept waiting; a second answer is refused",
+					first.DocumentID, first.WriteID, first.Says(), first.By, first.From, localTime(first.At)))
+			}
+		}
+		return c.fail(fmt.Errorf("document %s is not kept waiting for the epics, so there is nothing to answer; `yoyo status` lists the documents that are", documentID))
+	}
+	waiting := refusals.Documents[index]
+	record, err := operator.AnswerDocument(epicscope.DocumentAnswer{
+		DocumentID: waiting.DocumentID, WriteID: waiting.WriteID, Choice: choice, Title: waiting.Title, Writer: waiting.Owner,
+		By: epicscope.AnsweredBy, From: viaCommandLine, Words: c.words,
+	}, time.Now())
+	if err != nil {
+		return c.fail(err)
+	}
+	answer, _ := record.DocumentAnswerFor(epicscope.DocumentWrite{DocumentID: waiting.DocumentID, WriteID: waiting.WriteID})
+	c.settle()
+	if c.jsonOutput {
+		return writeJSON(c.stdout, c.stderr, epicOutput{Record: &record, Answer: &answer})
+	}
+	title := waiting.Title
+	if title == "" {
+		title = "a document with no title recorded"
+	}
+	if choice == epicscope.DocumentLand {
+		fmt.Fprintf(c.stdout, "document %s (%s, %s) may land now: epic mode's hold is lifted for this one write, and its publishing run starts the next time the harness looks at the documents waiting, with the confirmed text as written\n",
+			documentID, title, waiting.WriteID)
+		fmt.Fprintln(c.stdout, "epic mode stays on for everything else")
+		c.sayWriterTold(waiting.Owner)
+		return 0
+	}
+	fmt.Fprintf(c.stdout, "document %s (%s, %s) is kept until epic mode ends; you are asked nothing more about it, and its writer may still tie it to a member or withdraw it\n",
+		documentID, title, waiting.WriteID)
+	c.sayWriterTold(waiting.Owner)
+	return 0
+}
+
+// sayWriterTold says who is told the answer, and when: the harness tells the
+// conversation that wrote the document at its next look at the named epics
+// (epicWakes.tellAnswers), and again at each look until it has.
+func (c epicCommand) sayWriterTold(writer domain.AgentRole) {
+	if writer.Valid() {
+		fmt.Fprintf(c.stdout, "the %s's conversation is told your answer the next time the harness looks at the named epics\n", writer.Title())
+	}
+}
+
 func (c epicCommand) end(ctx context.Context, operator *epicscope.Operator, epic string) int {
 	record, err := operator.End(epic, c.words, time.Now())
 	if err != nil {
@@ -536,6 +604,18 @@ func (c epicCommand) list(ctx context.Context, stateRoot string) int {
 			fmt.Fprintf(c.stdout, "  where it stands, as status shows it:\n%s", stands)
 		}
 	}
+	if len(record.Documents) > 0 {
+		fmt.Fprintln(c.stdout, "\nyour answers about documents kept waiting for the epics:")
+		for _, answer := range record.Documents {
+			fmt.Fprintf(c.stdout, "  %s (%s): %s, by %s from %s at %s\n", answer.DocumentID, answer.WriteID, answer.Says(), answer.By, answer.From, localTime(answer.At))
+			if answer.Started != nil {
+				fmt.Fprintf(c.stdout, "    its publishing run %s started at %s\n", answer.Started.RunID, localTime(answer.Started.At))
+			}
+			if answer.Told != nil {
+				fmt.Fprintf(c.stdout, "    the %s was told your answer at %s\n", answer.Writer.Title(), localTime(answer.Told.At))
+			}
+		}
+	}
 	return 0
 }
 
@@ -615,7 +695,7 @@ func (c epicCommand) fail(err error) int {
 }
 
 func printEpicUsage(writer io.Writer) {
-	fmt.Fprintln(writer, `Usage: yoyo epic <start|add|remove|budget|end|list|off> [options]
+	fmt.Fprintln(writer, `Usage: yoyo epic <start|add|remove|budget|end|land|keep|list|off> [options]
 
 Name the epics the factory works only on. While epic mode is on, only the members
 of an open epic and the pieces that joined it are to start. The members are the list
@@ -644,6 +724,13 @@ start, and the refusal names each one that does not yet.
                      reported cost. Once it is reached nothing new starts in the
                      epic, and what is under way finishes. There is none unless set
   end <epic>         end an open epic; its record is kept, and epic mode stays on
+  land <document>    let a confirmed document epic mode keeps waiting, because it
+                     serves none of the open epics, land now: the hold is lifted
+                     for its current write alone, and its publishing run starts
+                     with the confirmed text as written. Epic mode stays on
+  keep <document>    keep such a document waiting until epic mode ends; you are
+                     asked nothing more about it. Each document takes one answer,
+                     land or keep; --words is kept with it
   list               show the record
   off                return the factory to goal mode; no epic is ended
 
@@ -659,6 +746,6 @@ Options:
   --config <path>   configuration file (default: the nearest .yoyodyne/config.yaml)
   --json            emit machine-readable JSON
 
-start, remove and end options:
+start, remove, end, land and keep options:
   --words <text>    what you say with it, kept in the record`)
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/report"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 // epicWakes starts the three roles' passes from the events of the named epics
@@ -67,6 +68,13 @@ func (e epicWakes) Owed(ctx context.Context) (orchestrator.EpicWakeDue, error) {
 	// the events are read; one that could not be filed is tried at the next pull.
 	if err := e.askHeldDocuments(standing.Epics.HeldDocuments, reports); err != nil {
 		on.Problems = append(on.Problems, fmt.Sprintf("the question to you about a document kept waiting for the epics could not be filed, and is tried again at the next pull: %v", err))
+	}
+	// The conversation that wrote a document the operator answered about is told
+	// his answer; one that could not be told is told at the next pull.
+	if conversations, err := runstate.NewConversationStore(e.parts.stateRoot, product); err != nil {
+		on.Problems = append(on.Problems, fmt.Sprintf("the conversations could not be opened to tell a document's writer your answer about it, and are tried again at the next pull: %v", err))
+	} else if err := tellAnswers(e.parts.stateRoot, product, record, conversations, time.Now()); err != nil {
+		on.Problems = append(on.Problems, fmt.Sprintf("a document's writer could not yet be told your answer about it, and is told at the next pull: %v", err))
 	}
 	events := readmodel.EpicWakeEvents(standing.Epics, record, view, reports, handlings)
 	on.Due, err = store.Owed(events)

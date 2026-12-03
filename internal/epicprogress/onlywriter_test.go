@@ -13,8 +13,10 @@ import (
 	"testing"
 )
 
-// writers is every way the three files are written: the functions of the package
-// that owns each, and every file of another package that opens it for writing.
+// writers is every way the epic files are written, the record of named epics,
+// the operator's answers about documents kept waiting and the two of progress:
+// the functions of the package that owns each, and every file of another
+// package that opens it for writing.
 // Only a command the operator runs may be added to the operator's record.
 // UnderLock is listed for the lock it takes: it writes nothing, as
 // TestAJoinTakesTheOperatorsLockAndThenItsOwn shows.
@@ -25,10 +27,10 @@ var writers = []struct {
 	functions []string // what writes, or calls what writes
 	outside   []string
 }{
-	{[]string{"epic-scope.json"}, "internal/epicscope", []string{"ForOperator", "Operator"},
-		[]string{"AddAll", "End", "Remove", "SetBudget", "Start", "TurnOff", "UnderLock", "change", "write"}, []string{"internal/cli/epic.go"}},
+	{[]string{"epic-scope.json", "epic-scope-document-answers.jsonl"}, "internal/epicscope", []string{"ForOperator", "Operator"},
+		[]string{"AddAll", "End", "Remove", "SetBudget", "Start", "TurnOff", "UnderLock", "addAnswerLine", "change", "write"}, []string{"internal/cli/epic.go"}},
 	{[]string{progressName, begunName}, "internal/epicprogress", []string{"Open", "Store"},
-		[]string{"AdmitFinding", "Ask", "AskEvidence", "Begin", "BlockerAsked", "Call", "CallWhileOpen", "Checked", "CommentRead", "CopyLate", "Correcting", "DeliveredCommentRead", "EvidenceAnswered", "Join", "Judged", "MergedCommentRead", "Noted", "Point", "ReserveRun", "UnknownHandled", "UnknownReported", "call", "change", "changeComment", "changePiece", "reserve", "sendingAgain", "settle", "write"}, []string{"internal/cli/epicmerged.go", "internal/cli/run.go"}},
+		[]string{"AdmitFinding", "Ask", "AskEvidence", "Begin", "BlockerAsked", "Call", "CallWhileOpen", "Checked", "CommentRead", "CopyLate", "Correcting", "DeliveredCommentRead", "EvidenceAnswered", "Join", "Judged", "MergedCommentRead", "Noted", "Point", "ReserveRunOf", "UnknownHandled", "UnknownReported", "call", "change", "changeComment", "changePiece", "reserve", "sendingAgain", "settle", "write"}, []string{"internal/cli/epicmerged.go", "internal/cli/run.go"}},
 }
 
 // TestEveryWriterOfTheThreeFilesIsListed reads every Go file of the module, tests

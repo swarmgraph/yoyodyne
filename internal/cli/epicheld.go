@@ -18,6 +18,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/buildinfo"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/epicwake"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
 	"github.com/mason-bryant/yoyodyne/internal/oneline"
@@ -92,6 +93,50 @@ func (e epicWakes) askHeldDocuments(held []readmodel.HeldDocument, filed []repor
 	return errors.Join(problems...)
 }
 
+// documentOwners tells every conversation of the role that owns a document
+// something it has not been told yet (runstate.ConversationStore).
+type documentOwners interface {
+	TellDocumentOwner(role domain.AgentRole, text string) error
+}
+
+// tellAnswers tells the conversation that wrote each document the operator
+// answered about which answer he gave, once: the telling is recorded in the
+// record of his answers after it is made, and one that could not be made, such
+// as while that conversation is mid-turn, is made at the next look. A document
+// whose writer the record does not name has nobody to tell.
+func tellAnswers(stateRoot string, product domain.ProductID, record epicscope.Record, owners documentOwners, now time.Time) error {
+	var problems []error
+	for _, answer := range record.Documents {
+		if answer.Told != nil || !answer.Writer.Valid() {
+			continue
+		}
+		if err := owners.TellDocumentOwner(answer.Writer, answerTold(answer)); err != nil {
+			problems = append(problems, fmt.Errorf("tell the %s about document %s: %w", answer.Writer.Title(), answer.DocumentID, err))
+			continue
+		}
+		if err := epicscope.RecordTold(stateRoot, product, answer.Write(), now); err != nil {
+			problems = append(problems, fmt.Errorf("record that the %s was told about document %s: %w", answer.Writer.Title(), answer.DocumentID, err))
+		}
+	}
+	return errors.Join(problems...)
+}
+
+// answerTold is what the writer's conversation is told about the operator's
+// answer.
+func answerTold(answer epicscope.DocumentAnswer) string {
+	title := oneline.Fold(answer.Title, 200)
+	if title == "" {
+		title = "a document with no title recorded"
+	}
+	next := "Its publishing run starts with the text as you confirmed it, so there is nothing to write again."
+	if answer.Choice == epicscope.DocumentKeep {
+		next = "It stays waiting until epic mode ends and is then sent as every waiting document is; you may still tie it to the member it serves, or withdraw it."
+	}
+	return fmt.Sprintf("# The operator's answer about your document kept waiting for the epics\n\n"+
+		"The operator answered the question about document %s (%s, write %s), which epic mode kept waiting because it serves none of the open epics: %s, at %s. %s\n\n",
+		answer.DocumentID, title, answer.WriteID, answer.Says(), answer.At.Local().Format("2006-01-02 15:04 MST"), next)
+}
+
 // heldDocumentQuestion is the report that asks the operator about one document
 // kept waiting, put the way the question about an item that did not join an
 // epic is: addressed to the Lead Product Manager, who handles every report, and
@@ -109,8 +154,9 @@ func heldDocumentQuestion(id string, document readmodel.HeldDocument, product, r
 		"%s (%s, %s), written by %s and confirmed%s, serves none of the open epics, so epic mode keeps it from landing. "+
 		"%s was told about it, and the pass that followed ended with it still waiting. "+
 		"Should it land now, which lifts epic mode's hold for this one document, or wait until epic mode ends? "+
-		"Answer in your conversation with the Lead Product Manager. No answer keeps it waiting, and you are not asked about it again.",
-		ownership.OperatorOwnHold, oneline.Fold(document.Title, 200), document.DocumentID, document.WriteID, writer, confirmed, capitalized(writer))
+		"To let it land now, run %s; to keep it until epic mode ends, run %s. No answer keeps it waiting, and you are not asked about it again.",
+		ownership.OperatorOwnHold, oneline.Fold(document.Title, 200), document.DocumentID, document.WriteID, writer, confirmed, capitalized(writer),
+		readmodel.HeldDocumentCommand(epicscope.DocumentLand, document.DocumentID), readmodel.HeldDocumentCommand(epicscope.DocumentKeep, document.DocumentID))
 	return report.Report{
 		SchemaVersion: report.SchemaVersion, ID: id, Role: report.HarnessReporter, RunID: report.HeldDocumentQuestionRun + document.DocumentID,
 		Build: buildinfo.Commit(), ProductID: domain.ProductID(product), RepositoryID: repository,
