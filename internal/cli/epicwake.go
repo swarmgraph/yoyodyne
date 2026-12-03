@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/chat"
+	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
@@ -127,6 +129,45 @@ func eventReports(events []epicwake.Event, reports []report.Report) map[string]r
 		}
 	}
 	return found
+}
+
+// carriesEpicWork answers whether a role has a conversation a pass for an
+// epic's event could be taken in: an enabled recurring task that wakes it, which
+// is what such a pass is a firing of (orchestrator's taskOf). Work sent back to
+// a role without one would wait on nobody, so internal/epicwake refuses it.
+func carriesEpicWork(tasks map[string]config.RecurringTask) func(domain.AgentRole) bool {
+	return func(role domain.AgentRole) bool {
+		for _, task := range tasks {
+			if task.Enabled && task.Role == role {
+				return true
+			}
+		}
+		return false
+	}
+}
+
+// conversationEpicSendBack wires the Lead Product Manager's sending back of epic
+// work that moved up to her, for her conversation and for no other. It writes
+// the same record `yoyo epic send-back` writes, and names her as the sender.
+func conversationEpicSendBack(parts components, role domain.AgentRole) chat.EpicSendBack {
+	if role != domain.RoleProductManager {
+		return nil
+	}
+	return epicSendBack{stateRoot: parts.stateRoot, product: parts.config.Product.ID, tasks: parts.config.RecurringTasks}
+}
+
+type epicSendBack struct {
+	stateRoot string
+	product   domain.ProductID
+	tasks     map[string]config.RecurringTask
+}
+
+func (s epicSendBack) SendBack(workItemID, reason string) ([]epicwake.Kept, error) {
+	store, err := epicwake.Open(s.stateRoot, s.product, time.Now)
+	if err != nil {
+		return nil, err
+	}
+	return store.SendBack(workItemID, reason, epicwake.SentByLeadProductManager, carriesEpicWork(s.tasks))
 }
 
 func (e epicWakes) Woken(role domain.AgentRole, pass string, events []epicwake.Kept) error {

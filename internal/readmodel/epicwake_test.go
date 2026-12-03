@@ -139,6 +139,39 @@ func TestAnEventNoPassSettledIsAProblemOnStatus(t *testing.T) {
 	if !strings.Contains(rendered, "nothing more starts for this, because 2 passes of the Lead Product Manager ended without settling it: epic yoyodyne-ep: a question about scope") {
 		t.Fatalf("status does not name the event:\n%s", rendered)
 	}
+	// Her own work has no role below her to go back to, so no command is offered.
+	if strings.Contains(rendered, "send-back") {
+		t.Fatalf("status offers to send back work that never moved up:\n%s", rendered)
+	}
+}
+
+// Work that moved up from the architect and was put on status names the one
+// command that gives it back to her.
+func TestStatusNamesTheCommandThatSendsRaisedWorkBack(t *testing.T) {
+	t.Parallel()
+	root, sources := epicFixture(t)
+	now := moment
+	store, err := epicwake.Open(root, "yoyodyne", func() time.Time { return now })
+	if err != nil {
+		t.Fatal(err)
+	}
+	owed := []epicwake.Event{{Key: "step", Role: domain.RoleArchitect, Items: []string{"yoyodyne-ep.1"}, Says: "epic yoyodyne-ep: write the part descriptions"}}
+	for range 40 {
+		due, err := store.Owed(owed)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for role, owes := range due {
+			if err := store.Woken(role, "pass-"+now.String(), owes.Events); err != nil {
+				t.Fatal(err)
+			}
+		}
+		now = now.Add(epicwake.Gather)
+	}
+	rendered := ReadStanding(context.Background(), sources).RenderEpics()
+	if !strings.Contains(rendered, "It moved up from the architect; `yoyo epic send-back yoyodyne-ep.1 --reason <why>` gives it back to that role") {
+		t.Fatalf("status does not name the command that sends it back:\n%s", rendered)
+	}
 }
 
 // Each event names the members it concerns and, where it is a report, the

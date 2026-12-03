@@ -16,13 +16,17 @@
 //     the Lead Product Manager to status as a problem, where no pass follows;
 //   - a pass that recorded a document moved its events forward, however many
 //     of its turns it used, so it is followed by another after Soon and is not
-//     one of those passes.
+//     one of those passes;
+//   - one that moved up can be sent back to the role it moved up from, by the
+//     Lead Product Manager or the operator, with a reason and its count of passes
+//     started again (Store.SendBack).
 package epicwake
 
 import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
@@ -91,6 +95,52 @@ type Kept struct {
 	// Raised is when it was put on status as a problem, after the Lead Product
 	// Manager's passes did not settle it. Nothing more is started for it.
 	Raised *time.Time `json:"raised,omitempty"`
+	// SentBack is the latest time it was sent back to the role it moved up from,
+	// and why (Record.sendBack).
+	SentBack *SentBack `json:"sent_back,omitempty"`
+}
+
+// SentBack records work that moved up being given back to the role that carried
+// it, with its count of passes started again.
+type SentBack struct {
+	At     time.Time `json:"at"`
+	By     Sender    `json:"by"`
+	Reason string    `json:"reason"`
+}
+
+// Sender is who sent an event back: the Lead Product Manager from her pass, or
+// the operator with `yoyo epic send-back`.
+type Sender string
+
+const (
+	SentByLeadProductManager Sender = "product-manager"
+	SentByOperator           Sender = "operator"
+)
+
+// Title is the sender as a person reads it.
+func (s Sender) Title() string {
+	if s == SentByOperator {
+		return "the operator"
+	}
+	return "the " + domain.RoleProductManager.Title()
+}
+
+// MaxSendBackReasonBytes bounds the reason given for sending work back, which the
+// role it goes to is told.
+const MaxSendBackReasonBytes = 1000
+
+// Item is the one work item the event is about, which is how a person or a role
+// names it to send it back: the member it concerns, or the epic where it
+// concerns the epic itself. It is empty where the event is about several items
+// or several epics.
+func (e Event) Item() string {
+	if len(e.Items) == 1 {
+		return e.Items[0]
+	}
+	if len(e.Items) == 0 && len(e.Namings) == 1 {
+		return e.Namings[0].WorkItemID
+	}
+	return ""
 }
 
 // Pass is one pass an event started, with the epics it was for, the events it
@@ -199,6 +249,53 @@ func (k *Kept) moveUp(now time.Time) {
 		raised := now
 		k.Raised = &raised
 	}
+}
+
+// sendBack gives each event about item that moved up to the Lead Product
+// Manager, or from her to status as a problem, back to the role it moved up
+// from, with no passes counted against it, so that role is woken for it again
+// after Gather. carries says whether a role has a conversation a pass could be
+// taken in; an event whose role has none is refused, and so is the whole act,
+// because sending it there would leave it waiting on nobody. Nothing is changed
+// where anything is refused.
+func (r *Record) sendBack(item, reason string, by Sender, carries func(domain.AgentRole) bool, now time.Time) ([]Kept, error) {
+	reason = strings.TrimSpace(reason)
+	switch {
+	case reason == "":
+		return nil, errors.New("sending work back needs a reason: it is what the role it goes back to is told, and what status shows")
+	case len(reason) > MaxSendBackReasonBytes:
+		return nil, fmt.Errorf("the reason for sending work back is %d bytes, and at most %d are kept", len(reason), MaxSendBackReasonBytes)
+	}
+	var about, movedUp []int
+	for i, event := range r.Events {
+		if event.Item() != item {
+			continue
+		}
+		about = append(about, i)
+		if event.From != "" {
+			movedUp = append(movedUp, i)
+		}
+	}
+	if len(about) == 0 {
+		return nil, fmt.Errorf("nothing of a named epic about %s waits on any role, so there is nothing to send back; `yoyo status` lists what waits on each role", item)
+	}
+	if len(movedUp) == 0 {
+		return nil, fmt.Errorf("what waits about %s is the %s's own work: it did not move up from another role, so there is no role to send it back to", item, r.Events[about[0]].Role.Title())
+	}
+	for _, i := range movedUp {
+		if from := r.Events[i].From; carries == nil || !carries(from) {
+			return nil, fmt.Errorf("the %s has no conversation a pass for %s could be taken in, because no enabled recurring task wakes that role, so sending it back would leave it waiting on nobody; nothing was changed. Once a recurring task for the %s is enabled it can be sent back", from.Title(), item, from.Title())
+		}
+	}
+	sent := make([]Kept, 0, len(movedUp))
+	for _, i := range movedUp {
+		event := &r.Events[i]
+		event.Role, event.From = event.From, ""
+		event.Woken, event.Forward, event.Raised, event.Seen = nil, nil, nil, now
+		event.SentBack = &SentBack{At: now, By: by, Reason: reason}
+		sent = append(sent, *event)
+	}
+	return sent, nil
 }
 
 // MovedForwardLast is when the pass that moved the event forward ended, and
@@ -351,6 +448,10 @@ func (r Record) validate(product domain.ProductID) error {
 	for _, event := range r.Events {
 		if event.Key == "" || !slices.Contains(Roles, event.Role) || event.Seen.IsZero() {
 			return fmt.Errorf("the event %q is not whole", event.Key)
+		}
+		if sent := event.SentBack; sent != nil && (sent.At.IsZero() || strings.TrimSpace(sent.Reason) == "" ||
+			(sent.By != SentByLeadProductManager && sent.By != SentByOperator)) {
+			return fmt.Errorf("the event %q records being sent back without saying when, by whom, or why", event.Key)
 		}
 	}
 	for _, pass := range r.Passes {

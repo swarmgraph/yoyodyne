@@ -85,6 +85,22 @@ func (s *Store) EndedWith(pass string, ended Ended) error {
 	})
 }
 
+// SendBack gives the work about item that moved up back to the role it moved up
+// from, with the reason, and answers each event sent back. Nothing is written
+// where it is refused (Record.sendBack).
+func (s *Store) SendBack(item, reason string, by Sender, carries func(domain.AgentRole) bool) ([]Kept, error) {
+	var sent []Kept
+	err := s.change(func(record *Record, now time.Time) (bool, error) {
+		var err error
+		sent, err = record.sendBack(item, reason, by, carries, now)
+		return err == nil, err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return sent, nil
+}
+
 // Read reads the file whole, and answers an empty record where there is none.
 func Read(stateRoot string, product domain.ProductID) (Record, error) {
 	empty := Record{SchemaVersion: SchemaVersion, ProductID: product}

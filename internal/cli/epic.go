@@ -24,6 +24,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/epiccost"
 	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
+	"github.com/mason-bryant/yoyodyne/internal/epicwake"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
@@ -42,6 +43,7 @@ type epicCommand struct {
 	configPath     string
 	jsonOutput     bool
 	words          string
+	reason         string
 	product        domain.ProductID
 	stateRoot      string
 }
@@ -63,7 +65,9 @@ type epicOutput struct {
 	CameFromProblem string   `json:"came_from_problem,omitempty"`
 	// Answer is the answer land or keep recorded about a document kept waiting.
 	Answer *epicscope.DocumentAnswer `json:"answer,omitempty"`
-	Error  string                    `json:"error,omitempty"`
+	// SentBack is each event send-back gave back to the role it moved up from.
+	SentBack []epicwake.Kept `json:"sent_back,omitempty"`
+	Error    string          `json:"error,omitempty"`
 }
 
 func runEpic(ctx context.Context, args []string, stdout, stderr io.Writer) int {
@@ -87,7 +91,7 @@ func (c epicCommand) run(ctx context.Context, args []string) int {
 		return 0
 	}
 	verb := args[0]
-	takes := map[string]int{"start": 1, "add": 2, "end": 1, "remove": 2, "budget": 2, "list": 0, "off": 0, "land": 1, "keep": 1}
+	takes := map[string]int{"start": 1, "add": 2, "end": 1, "remove": 2, "budget": 2, "list": 0, "off": 0, "land": 1, "keep": 1, "send-back": 1}
 	count, known := takes[verb]
 	if !known {
 		fmt.Fprintf(c.stderr, "unknown epic command %q\n\n", verb)
@@ -100,6 +104,9 @@ func (c epicCommand) run(ctx context.Context, args []string) int {
 	flags.BoolVar(&c.jsonOutput, "json", false, "emit machine-readable JSON")
 	if verb == "start" || verb == "end" || verb == "remove" || verb == "land" || verb == "keep" {
 		flags.StringVar(&c.words, "words", "", "what you say with it, kept in the record")
+	}
+	if verb == "send-back" {
+		flags.StringVar(&c.reason, "reason", "", "why it goes back, which the role is told (required)")
 	}
 	named, err := parseArguments(flags, args[1:])
 	if err != nil {
@@ -134,6 +141,9 @@ func (c epicCommand) run(ctx context.Context, args []string) int {
 	c.product, c.stateRoot = resolved.Config.Product.ID, stateRoot
 	if verb == "list" {
 		return c.list(ctx, stateRoot)
+	}
+	if verb == "send-back" {
+		return c.sendBack(named[0], carriesEpicWork(resolved.Config.RecurringTasks))
 	}
 	operator, err := epicscope.ForOperator(stateRoot, c.product)
 	if err != nil {
@@ -505,6 +515,31 @@ func (c epicCommand) answerDocument(operator *epicscope.Operator, documentID str
 	return 0
 }
 
+// sendBack gives work about item that moved up to the Lead Product Manager, or
+// from her to status as a problem, back to the role it moved up from, with the
+// operator's reason and its count of passes started again (internal/epicwake).
+// It writes the record of epic events, which is the harness's own, and nothing
+// else: the role is woken by the harness's next look at the named epics.
+func (c epicCommand) sendBack(item string, carries func(domain.AgentRole) bool) int {
+	store, err := epicwake.Open(c.stateRoot, c.product, time.Now)
+	if err != nil {
+		return c.fail(err)
+	}
+	sent, err := store.SendBack(item, c.reason, epicwake.SentByOperator, carries)
+	if err != nil {
+		return c.fail(err)
+	}
+	if c.jsonOutput {
+		return writeJSON(c.stdout, c.stderr, epicOutput{SentBack: sent})
+	}
+	for _, event := range sent {
+		fmt.Fprintf(c.stdout, "sent back to the %s, with its count of passes started again: %s\n", event.Role.Title(), event.Says)
+	}
+	fmt.Fprintf(c.stdout, "the %s is woken for it about %d minutes after the harness next looks at the named epics, and is told your reason\n",
+		sent[0].Role.Title(), int(epicwake.Gather/time.Minute))
+	return 0
+}
+
 // sayWriterTold says who is told the answer, and when: the harness tells the
 // conversation that wrote the document at its next look at the named epics
 // (epicWakes.tellAnswers), and again at each look until it has.
@@ -695,7 +730,7 @@ func (c epicCommand) fail(err error) int {
 }
 
 func printEpicUsage(writer io.Writer) {
-	fmt.Fprintln(writer, `Usage: yoyo epic <start|add|remove|budget|end|land|keep|list|off> [options]
+	fmt.Fprintln(writer, `Usage: yoyo epic <start|add|remove|budget|end|land|keep|send-back|list|off> [options]
 
 Name the epics the factory works only on. While epic mode is on, only the members
 of an open epic and the pieces that joined it are to start. The members are the list
@@ -731,6 +766,12 @@ start, and the refusal names each one that does not yet.
   keep <document>    keep such a document waiting until epic mode ends; you are
                      asked nothing more about it. Each document takes one answer,
                      land or keep; --words is kept with it
+  send-back <item>   give work about the item that moved up to the Lead Product
+                     Manager, or from her to status as a problem, back to the
+                     role it moved up from. That role is woken for it again with
+                     its count of passes started over and told your --reason,
+                     which is required. Refused where the work never moved up,
+                     or where no enabled recurring task wakes that role
   list               show the record
   off                return the factory to goal mode; no epic is ended
 
@@ -747,5 +788,8 @@ Options:
   --json            emit machine-readable JSON
 
 start, remove, end, land and keep options:
-  --words <text>    what you say with it, kept in the record`)
+  --words <text>    what you say with it, kept in the record
+
+send-back options:
+  --reason <text>   why it goes back, which the role is told`)
 }
