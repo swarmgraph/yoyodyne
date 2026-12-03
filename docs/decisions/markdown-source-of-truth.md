@@ -2,6 +2,11 @@
 id: markdown-source-of-truth
 kind: decision
 title: Repository Markdown is the human-readable source of truth
+covers:
+    - internal/artifact
+    - internal/artifacthome
+    - internal/governeddoc
+checked_at: 0fd4a681cc05ae011e2423b96a6767dac52619e5
 status: active
 revisions:
     - action: created
@@ -16,8 +21,17 @@ revisions:
       by: architect
       at: 2026-09-29T02:00:00Z
       reason: yoyodyne-ifd.78 - the repository holding the intent is the project's own by default or a companion intent repository under the machine home, chosen per project; what the documents are does not change
+    - action: amended
+      by: architect
+      at: 2026-12-03T19:45:19.812036Z
+      reason: 'Names the code this decision governs, for the work on naming the code each design covers (yoyodyne-ihd7.8): loading governed documents, which repository holds them, and reading one by path. Chosen from folder names on main 0fd4a681cc05; the text is unchanged.'
+approvals:
+    - policy: approvals.designs
+      revision: 3
+      by: harness
+      at: 2026-12-03T19:45:19.812036Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4832, for document-4832.1 under the automatic approval policy
 ---
-
 # Repository Markdown is the human-readable source of truth
 
 **Status:** Accepted. This decision was made and acted on during the v1 design;
