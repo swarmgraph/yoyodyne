@@ -4,6 +4,14 @@ kind: design
 title: Provider adapters and execution endpoints
 supports:
     - v1-goals
+covers:
+    - internal/backend/endpoint.go
+    - internal/backend/claudecode
+    - internal/backend/codex
+    - internal/config/endpoints.go
+    - internal/spend
+    - internal/cost
+checked_at: f2768e4fd71c69c1b179579dedb86ba5a570f7ac
 status: active
 revisions:
     - action: amended
@@ -34,6 +42,10 @@ revisions:
       by: architect
       at: 2026-11-22T09:36:39.033155Z
       reason: Brings the design into line with the code, as the review's second reading for providers found it at 848d86190. It says what is built. It keeps the rule against the account's own Codex settings, choosing a list of what to allow over today's list of keys to remove. It records the Claude Code adapter's cost reading as unbuilt work shared with the usage and cost design. It adds the reviewer's read-only git shell and counts one usage record per invocation.
+    - action: amended
+      by: architect
+      at: 2026-12-03T15:07:55.977485Z
+      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers, taken from its own table of where each rule is built: endpoint eligibility, the two provider adapters, the endpoint configuration, usage records and cost reading, each confirmed by listing this morning. The section is resent word for word; nothing the design says changes.'
 approvals:
     - policy: approvals.designs
       revision: 4
@@ -50,6 +62,11 @@ approvals:
       by: harness
       at: 2026-11-22T09:36:39.033155Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3437, for document-3437.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 7
+      by: harness
+      at: 2026-12-03T15:07:55.977485Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4597, for document-4597.1 under the automatic approval policy
 ---
 # Provider adapters and execution endpoints
 
