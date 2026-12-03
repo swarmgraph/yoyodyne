@@ -414,7 +414,7 @@ var standingWarningAgeSeconds = 5 * 60;
   function byMover(entries) {
     var counted = {};
     entries.forEach(function (entry) {
-      if (needsHand(entry) || entry.no_step) {
+      if (needsHand(entry) || entry.no_step || entry.outside_epics) {
         return;
       }
       counted[entry.mover] = (counted[entry.mover] || 0) + 1;
@@ -451,6 +451,17 @@ var standingWarningAgeSeconds = 5 * 60;
       return "";
     }
     return (number === 1 ? "1 thing names you but offers no step you can take" : number + " things name you but offer no step you can take") + ", counted as a fault in the harness";
+  }
+
+  // outsideCounted is how many entries the read model marked outside every
+  // open epic (outside_epics), said once with the Blocked list's sentence for
+  // them and never under an owner. It is empty where there are none.
+  function outsideCounted(entries) {
+    var number = entries.filter(function (entry) { return entry.outside_epics; }).length;
+    if (number === 0) {
+      return "";
+    }
+    return number + " outside the open epics, not counted as waiting on anybody";
   }
 
   // handCounted is how many decisions roles made need the operator's hand, in
@@ -899,10 +910,14 @@ var standingWarningAgeSeconds = 5 * 60;
     if (noStepCounted(entries)) {
       parts.push(noStepCounted(entries));
     }
+    if (outsideCounted(entries)) {
+      parts.push(outsideCounted(entries));
+    }
     if (others.length) {
       parts.push(moverCounts(others));
     }
-    var detail = parts.length ? "of " + count(entries.length, "thing") + " waiting in all; " + parts.join("; ") : null;
+    var waiting = entries.filter(function (entry) { return !entry.outside_epics; }).length;
+    var detail = parts.length ? "of " + count(waiting, "thing") + " waiting in all; " + parts.join("; ") : null;
     return tile(label, String(operator.number), plural(operator.number, "thing") + " waiting on the operator", detail, operator.number > 0 ? "tile-attention" : null, "attention");
   }
 
@@ -1287,6 +1302,9 @@ var standingWarningAgeSeconds = 5 * 60;
       }
       if (noStepCounted(standing.needs_human)) {
         attention += "; " + noStepCounted(standing.needs_human);
+      }
+      if (outsideCounted(standing.needs_human)) {
+        attention += "; " + outsideCounted(standing.needs_human);
       }
       if (counts.length > 1) {
         attention += "; waiting on others: " + moverCounts(counts.slice(1));
@@ -2329,7 +2347,9 @@ var standingWarningAgeSeconds = 5 * 60;
   // thing waiting, with its kind and who it is waiting on beside, and each opening
   // its card.
   function attentionGrouping(standing) {
-    var entries = (standing.needs_human_problem ? [] : standing.needs_human).map(function (entry, at) { return { entry: entry, at: at }; });
+    // Work outside every open epic is listed in the Blocked list's own group
+    // for it, and not here among what waits on somebody.
+    var entries = (standing.needs_human_problem ? [] : standing.needs_human).filter(function (entry) { return !entry.outside_epics; }).map(function (entry, at) { return { entry: entry, at: at }; });
     // The operator's first, then the roles' decisions that need his hand, then
     // everybody else's in the movers' order.
     var rank = function (entry) {

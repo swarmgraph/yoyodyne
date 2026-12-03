@@ -375,6 +375,12 @@ type Attention struct {
 	// conversation is the ID, and a run's item is WorkItemID.
 	CapacityBlocked *CapacityBlockedEntry `json:"capacity_blocked,omitempty"`
 
+	// OutsideEpics marks an entry the Blocked list put in its group for work
+	// outside every open epic while epic mode is on (blockedgroups.go). Such
+	// work is not counted as waiting on anybody: every surface leaves it out
+	// of the counts by owner and says its count once, beside that group's name.
+	OutsideEpics bool `json:"outside_epics,omitempty"`
+
 	// titles is what the tracker calls each item, set by the reading that
 	// assembled the entry, so the line a person reads names every item beside
 	// its title. It is not a field of the record: What and Whose are derived

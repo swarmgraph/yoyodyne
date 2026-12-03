@@ -327,6 +327,27 @@ func BlockedCount(groups []BlockedGroup) int {
 	return counted
 }
 
+// MarkOutsideEpics marks each entry of the needs-a-human line that the
+// Blocked list's groups put outside the open epics, and clears the mark on
+// every other, so the line's counts by owner leave that work out.
+func (s *Standing) MarkOutsideEpics() {
+	outside := outsideIdentities(s.BlockedGroups)
+	for index := range s.NeedsHuman {
+		s.NeedsHuman[index].OutsideEpics = outside[string(ProblemBlocked)+":"+attentionIdentity(s.NeedsHuman[index])]
+	}
+}
+
+// OutsideEpicsCount is how many entries the Blocked list put outside the open
+// epics, and zero where epic mode is off.
+func OutsideEpicsCount(groups []BlockedGroup) int {
+	for _, group := range groups {
+		if group.Key == BlockedOutside {
+			return group.Count
+		}
+	}
+	return 0
+}
+
 // outsideIdentities is the identities of the problems the grouping put
 // outside the open epics, so the summary leaves them out of what is blocked.
 func outsideIdentities(groups []BlockedGroup) map[string]bool {

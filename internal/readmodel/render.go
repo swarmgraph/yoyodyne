@@ -611,8 +611,14 @@ func (s Standing) renderNeedsHuman() string {
 	byMover := map[Mover][]Attention{}
 	order := Movers()
 	var operator, hand, noStep []Attention
+	outside := 0
 	for _, waiting := range s.NeedsHuman {
 		switch {
+		case waiting.OutsideEpics:
+			// Work outside every open epic waits by design while epic mode is
+			// on, so it is counted once, below, and under no owner.
+			outside++
+			continue
 		case waiting.NamesYouWithoutStep():
 			// It names him but offers no step he can take, so it is a fault in
 			// the harness and never counted as his (blockedgroups.go).
@@ -664,6 +670,9 @@ func (s Standing) renderNeedsHuman() string {
 		}
 		fmt.Fprintf(&rendered, "%s (%d):\n", mover.WaitingOn(), len(entries))
 		rendered.WriteString(renderWaiting(entries))
+	}
+	if outside > 0 {
+		fmt.Fprintf(&rendered, "%s (%d), not counted as waiting on anybody: %s\n", blockedOutsideName, outside, BlockedOutsideSays)
 	}
 	if len(noStep) > 0 {
 		fmt.Fprintf(&rendered, "%s (%d), each naming you without a step you can take:\n", blockedFaultName, len(noStep))

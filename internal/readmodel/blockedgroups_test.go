@@ -323,3 +323,38 @@ func TestEachEntryWaitingOnOtherWorkNamesThatWork(t *testing.T) {
 		t.Errorf("RenderBlocked(true) does not name what the entry waits on:\n%s", rendered)
 	}
 }
+
+// While epic mode is on, the needs-a-human line's heads by owner leave out the
+// work the Blocked list put outside the open epics, and say its count once,
+// beside the group's name and sentence; the summary leaves it out too.
+func TestTheNeedsAHumanHeadsLeaveOutWorkOutsideTheOpenEpics(t *testing.T) {
+	t.Parallel()
+	outsideItem := carriedItemAttention("ex-out", domain.ConversationWith(domain.RoleArchitect))
+	insideItem := carriedItemAttention("ex-in", domain.ConversationWith(domain.RoleArchitect))
+	standing := blockedStanding(outsideItem, insideItem)
+	if rendered := standing.RenderLines(); !strings.Contains(rendered, "Waiting on the architect (2):") || strings.Contains(rendered, blockedOutsideName) {
+		t.Fatalf("with epic mode off the line reads:\n%s\nwant both entries under the architect and no outside count", rendered)
+	}
+
+	standing.BlockedGroups = GroupBlocked(standing.Problems, EpicScope{On: true, Outside: func(item string) bool { return item == "ex-out" }})
+	standing.MarkOutsideEpics()
+	rendered := standing.RenderLines()
+	if !strings.Contains(rendered, "Waiting on the architect (1):") || strings.Contains(rendered, "ex-out") {
+		t.Errorf("the architect's head still counts or names the work outside the epics:\n%s", rendered)
+	}
+	if want := "Outside the open epics (1), not counted as waiting on anybody: " + BlockedOutsideSays + "\n"; !strings.Contains(rendered, want) {
+		t.Errorf("the line lacks %q:\n%s", want, rendered)
+	}
+	if !strings.Contains(standing.RenderBriefLines(), "Outside the open epics (1)") {
+		t.Errorf("the brief rendering drops the outside count:\n%s", standing.RenderBriefLines())
+	}
+	if !standing.NeedsHuman[0].OutsideEpics || standing.NeedsHuman[1].OutsideEpics {
+		t.Errorf("marks = %t, %t, want only the outside entry marked", standing.NeedsHuman[0].OutsideEpics, standing.NeedsHuman[1].OutsideEpics)
+	}
+	blocked, _ := summarizeWaiting(SummaryInputs{Standing: &standing}, moment, summaryNames{})
+	for _, entry := range blocked.Entries {
+		if strings.Contains(strings.Join(append([]string{entry.Says}, entry.Detail...), " "), "ex-out") {
+			t.Errorf("the summary's Blocked says %q, which is outside the open epics", entry.Says)
+		}
+	}
+}

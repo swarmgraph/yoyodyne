@@ -480,6 +480,7 @@ func (s *Standing) SetProblems(items []beads.WorkItem) {
 	// Without the epic records in hand the list is grouped as with epic mode
 	// off; ReadStanding groups it again under the epics it read.
 	s.BlockedGroups = GroupBlocked(s.Problems, EpicScope{})
+	s.MarkOutsideEpics()
 }
 
 // reconcileOperatorSlice puts on the needs-a-human line every problem whose

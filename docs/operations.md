@@ -8121,7 +8121,12 @@ rules. The groups come in this order, and each entry is in exactly one:
    work in no open epic, except one in your group, with the sentence `Nothing
    here starts until it is added to an open epic, or epic mode is turned off.`
    These are not counted as blocked, here, on the dashboard, or in the
-   summary. Whether an item is outside is the same rule that decides whether it
+   summary, and their count is said once, beside this group's name. The "Needs
+   a human" line leaves them out of every head by owner and prints one line,
+   `Outside the open epics (N), not counted as waiting on anybody`, with the
+   group's sentence; the dashboard's top band and the list it opens leave them
+   out the same way, and each such entry in `needs_human` carries
+   `outside_epics: true`. Whether an item is outside is the same rule that decides whether it
    may start. A report naming no work item is never put here, and an open epic
    is never an entry of its own.
 
