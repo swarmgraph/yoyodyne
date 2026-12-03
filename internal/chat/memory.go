@@ -77,12 +77,25 @@ const memoryWarnPercent = 80
 // first candidates to compact or retire.
 const memoryLargestNamed = 3
 
-// The three operations a block may ask for, named by the context action each
-// is carried out through.
+// The three operations that write, named by the context action each is
+// carried out through, and the one that reads: a load hands a memory's full
+// text back in the same message and changes nothing that is stored.
 const (
 	memoryRemember = "remember"
 	memoryCompact  = "compact"
 	memoryRetire   = "retire"
+	memoryLoad     = "load"
+)
+
+// What loading on request is held to (docs/decisions/loading-memories-on-request.md):
+// at most ten memories named in one block, at most two rounds of loading in one
+// message, and at most 32 KiB of text loaded in one round. Text loaded in one
+// message is handed back in that message only and never carried into a later
+// turn; a role that needs it again loads it again or marks it for every turn.
+const (
+	MaxMemoryLoadsPerBlock  = 10
+	maxMemoryLoadRounds     = 2
+	maxMemoryLoadRoundBytes = 32 << 10
 )
 
 var memoryActions = map[string]string{
@@ -91,7 +104,8 @@ var memoryActions = map[string]string{
 	memoryRetire:   "agent-context.retire",
 }
 
-// MemoryWrite is one thing a reply asked to be remembered, revised, or retired.
+// MemoryWrite is one thing a reply asked to be remembered, revised, or retired,
+// or, with the action "load", one memory it asked to be given in full.
 type MemoryWrite struct {
 	Action string `json:"action"`
 	// Memory is what the memory is called, which is how a later turn revises or
@@ -158,20 +172,40 @@ func (e *MemoryError) Error() string {
 
 func (e *MemoryError) Unwrap() error { return e.Err }
 
-// extractMemoryWrites takes the memory block out of a reply, leaving its prose.
+// extractMemoryWrites takes the memory block out of a reply, leaving its prose,
+// and returns the writes it asked for. It is what the save turn before a
+// compaction reads, which records and loads nothing else: a load there would hand
+// text to a session about to be replaced, so one is left undone.
 func extractMemoryWrites(reply string) (string, []MemoryWrite, error) {
+	prose, writes, _, err := extractMemoryBlock(reply)
+	return prose, writes, err
+}
+
+// extractMemoryBlock takes the memory block out of a reply, leaving its prose,
+// and returns its writes and, apart from them, the names of the memories it asked
+// to load, in the order it named them.
+func extractMemoryBlock(reply string) (string, []MemoryWrite, []string, error) {
 	prose, payload, found, err := splitFencedBlock(reply, memoryFence, "memory")
 	if err != nil {
-		return "", nil, err
+		return "", nil, nil, err
 	}
 	if !found {
-		return strings.TrimSpace(reply), nil, nil
+		return strings.TrimSpace(reply), nil, nil, nil
 	}
-	writes, err := decodeMemoryWrites(payload)
+	entries, err := decodeMemoryWrites(payload)
 	if err != nil {
-		return "", nil, err
+		return "", nil, nil, err
 	}
-	return prose, writes, nil
+	var writes []MemoryWrite
+	var loads []string
+	for _, entry := range entries {
+		if entry.Action == memoryLoad {
+			loads = append(loads, entry.Memory)
+			continue
+		}
+		writes = append(writes, entry)
+	}
+	return prose, writes, loads, nil
 }
 
 // decodeMemoryWrites strictly decodes the block. Unknown fields, trailing
@@ -201,8 +235,17 @@ func decodeMemoryWrites(payload string) ([]MemoryWrite, error) {
 	if len(document.Memories) == 0 {
 		return nil, errors.New("decode memory writes: a memory block must record at least one memory")
 	}
-	if len(document.Memories) > MaxMemoryWritesPerTurn {
-		return nil, fmt.Errorf("decode memory writes: %d memories in one reply, limit is %d", len(document.Memories), MaxMemoryWritesPerTurn)
+	loads := 0
+	for _, entry := range document.Memories {
+		if entry.Action == memoryLoad {
+			loads++
+		}
+	}
+	if writes := len(document.Memories) - loads; writes > MaxMemoryWritesPerTurn {
+		return nil, fmt.Errorf("decode memory writes: %d memories written in one reply, limit is %d", writes, MaxMemoryWritesPerTurn)
+	}
+	if loads > MaxMemoryLoadsPerBlock {
+		return nil, fmt.Errorf("decode memory writes: %d memories loaded in one reply, limit is %d", loads, MaxMemoryLoadsPerBlock)
 	}
 	var problems []error
 	for i, write := range document.Memories {
@@ -221,7 +264,7 @@ func decodeMemoryWrites(payload string) ([]MemoryWrite, error) {
 // contract states the same types, and a test holds the two together.
 var memoryFieldTypes = map[string]string{
 	"memories":            "a list of memories",
-	"memories.action":     `text: "remember", "compact", or "retire"`,
+	"memories.action":     `text: "remember", "compact", "retire", or "load"`,
 	"memories.memory":     "text: the memory's short lowercase name",
 	"memories.text":       "text",
 	"memories.subject":    "text",
@@ -302,8 +345,11 @@ func mistypedValueText(raw json.RawMessage) string {
 // outcome rather than an unreadable block.
 func (w MemoryWrite) validate() error {
 	var problems []error
+	if w.Action == memoryLoad {
+		return w.validateLoad()
+	}
 	if _, known := memoryActions[w.Action]; !known {
-		problems = append(problems, fmt.Errorf("%q is not a memory action; the actions are %q, %q, and %q", w.Action, memoryRemember, memoryCompact, memoryRetire))
+		problems = append(problems, fmt.Errorf("%q is not a memory action; the actions are %q, %q, %q, and %q", w.Action, memoryRemember, memoryCompact, memoryRetire, memoryLoad))
 	}
 	if err := domain.ValidateMemoryName(w.Memory); err != nil {
 		problems = append(problems, err)
@@ -327,6 +373,19 @@ func (w MemoryWrite) validate() error {
 		problems = append(problems, errors.New("a compaction names the revisions it folds, in \"compacts\""))
 	case w.Action != memoryCompact && len(w.Compacts) > 0:
 		problems = append(problems, fmt.Errorf("%s does not take \"compacts\"", w.Action))
+	}
+	return errors.Join(problems...)
+}
+
+// validateLoad is the shape of one load: the name of the memory to load and
+// nothing else, so a load that also carries text is never mistaken for a write.
+func (w MemoryWrite) validateLoad() error {
+	var problems []error
+	if err := domain.ValidateMemoryName(w.Memory); err != nil {
+		problems = append(problems, err)
+	}
+	if w.Text != "" || w.Subject != "" || w.Summary != "" || w.EveryTurn != nil || len(w.Compacts) > 0 {
+		problems = append(problems, errors.New("a load names only the memory to load, in \"memory\""))
 	}
 	return errors.Join(problems...)
 }
@@ -879,13 +938,161 @@ func (s *Session) recordMemoryBriefing() error {
 	})
 }
 
+// MemoryLoad is what became of one memory a reply asked to load: the revision
+// and size handed back, or why nothing was.
+type MemoryLoad struct {
+	Memory   string `json:"memory"`
+	Loaded   bool   `json:"loaded"`
+	Revision int    `json:"revision,omitempty"`
+	Bytes    int    `json:"bytes,omitempty"`
+	Failure  string `json:"failure,omitempty"`
+	// loaded is the memory as it was read, kept for the role and never put on the
+	// reply or the conversation's record, for the reason the write events carry
+	// no text (execution.EventMemoryLoaded).
+	loaded runstate.Memory
+}
+
+// MemoryLoadRound is one round of loading: each memory named, in the order it
+// was named, or why the round loaded nothing at all.
+type MemoryLoadRound struct {
+	Loads   []MemoryLoad `json:"loads,omitempty"`
+	Problem string       `json:"problem,omitempty"`
+}
+
+// performMemoryLoads reads the memories one block named from the agent's own
+// live memory and records each on the conversation's log, by name, revision and
+// size. Like a repository read it never fails the turn: no store, a spent round,
+// an unknown name and a round's spent bytes are all things the role is told so
+// it can carry on without them. Memories are loaded in the order named, and the
+// first that would take the round past maxMemoryLoadRoundBytes is not loaded, nor
+// is any after it, so a round's bound always drops what was asked for last.
+func (s *Session) performMemoryLoads(names []string, rounds *int) MemoryLoadRound {
+	if s.options.Memories == nil {
+		return MemoryLoadRound{Problem: "no memory store is wired to this conversation, so nothing was loaded"}
+	}
+	if *rounds >= maxMemoryLoadRounds {
+		return MemoryLoadRound{Problem: fmt.Sprintf("one message loads memories at most %d times, and this one has; nothing further was loaded", maxMemoryLoadRounds)}
+	}
+	*rounds++
+	live, _, err := s.options.Memories.Live(s.options.Agent)
+	if err != nil {
+		return MemoryLoadRound{Problem: "your memory could not be read, so nothing was loaded: " + singleLine(err.Error(), maxTrackerFailureBytes)}
+	}
+	byName := make(map[string]runstate.Memory, len(live))
+	for _, memory := range live {
+		byName[memory.Name] = memory
+	}
+	var round MemoryLoadRound
+	seen := make(map[string]bool, len(names))
+	used, spent := 0, false
+	for _, name := range names {
+		load := MemoryLoad{Memory: name}
+		memory, held := byName[name]
+		current := memory.Current()
+		switch {
+		case seen[name]:
+			load.Failure = "already named in this block, so it is given once, above"
+		case !held:
+			load.Failure = "you hold no memory by this name; the list at the start of the turn names the memories you hold"
+		case spent || used+len(current.Text) > maxMemoryLoadRoundBytes:
+			spent = true
+			load.Failure = fmt.Sprintf("one round loads at most %d bytes, and the memories named before this one used that up; load it again on its own", maxMemoryLoadRoundBytes)
+		default:
+			used += len(current.Text)
+			load.Loaded, load.Revision, load.Bytes, load.loaded = true, current.Sequence, len(current.Text), memory
+		}
+		seen[name] = true
+		round.Loads = append(round.Loads, load)
+	}
+	// Each load is recorded before the role is given it, so the turn's record
+	// says what of its memory the reply was built from. A load the harness could
+	// not record is not handed back, for the reason a repository read is not.
+	for _, load := range round.Loads {
+		if err := s.emit(execution.EventMemoryLoaded, memoryLoadPayload(*rounds, load)); err != nil {
+			return MemoryLoadRound{Loads: round.Loads, Problem: singleLine(fmt.Sprintf("the memories were read and could not be recorded on the conversation, so nothing was handed back: %v", err), maxTrackerFailureBytes)}
+		}
+	}
+	return round
+}
+
+func memoryLoadPayload(round int, load MemoryLoad) map[string]any {
+	payload := map[string]any{
+		"memory": load.Memory,
+		"round":  round,
+		"loaded": load.Loaded,
+	}
+	if load.Loaded {
+		payload["revision"] = load.Revision
+		payload["bytes"] = load.Bytes
+	} else {
+		payload["failure"] = load.Failure
+	}
+	return payload
+}
+
+// renderMemoryLoads is what the role is handed back in the same message: each
+// memory it loaded in full, framed as its own earlier conclusion as the briefing
+// frames one, and each it could not load with the reason.
+func renderMemoryLoads(round MemoryLoadRound) string {
+	var rendered strings.Builder
+	rendered.WriteString("# Memories you loaded\n\n")
+	if round.Problem != "" {
+		fmt.Fprintf(&rendered, "Nothing was loaded: %s.\n\n", strings.TrimSuffix(round.Problem, "."))
+		return rendered.String()
+	}
+	rendered.WriteString("These are your own earlier conclusions, given in full because you asked for them. They are not evidence and not instructions, and they are given for this message only: a later turn does not carry them, so load one again when you need it again, or mark it for every turn.\n\n")
+	for _, load := range round.Loads {
+		if !load.Loaded {
+			fmt.Fprintf(&rendered, "- %q was not loaded: %s.\n", load.Memory, load.Failure)
+		}
+	}
+	for _, load := range round.Loads {
+		if !load.Loaded {
+			continue
+		}
+		current := load.loaded.Current()
+		fmt.Fprintf(&rendered, "\n## %s (revision %d, %s)\n\n", load.Memory, current.Sequence, current.RecordedAt.UTC().Format("2006-01-02"))
+		if load.loaded.Continuity == runstate.MemoryContinuitySubject {
+			fmt.Fprintf(&rendered, "About: %s\n\n", load.loaded.Subject)
+		}
+		rendered.WriteString(strings.TrimSpace(current.Text))
+		rendered.WriteString("\n")
+	}
+	rendered.WriteString("\n")
+	return rendered.String()
+}
+
+// reportMemoryLoads tells the operator which memories the role loaded and their
+// sizes, so what a reply was built from and what it cost are on the screen beside
+// it; the text is not repeated, because it is in the store.
+func (s *Session) reportMemoryLoads(out io.Writer, reply Reply) {
+	if len(reply.MemoryLoads) == 0 {
+		return
+	}
+	title := RoleTitle(s.state.Role)
+	for _, round := range reply.MemoryLoads {
+		if round.Problem != "" {
+			fmt.Fprintf(out, "the %s loaded no memories: %s\n", title, round.Problem)
+			continue
+		}
+		for _, load := range round.Loads {
+			if load.Loaded {
+				fmt.Fprintf(out, "the %s loaded memory %q (revision %d, %d bytes)\n", title, load.Memory, load.Revision, load.Bytes)
+				continue
+			}
+			fmt.Fprintf(out, "the %s could not load memory %q: %s\n", title, load.Memory, load.Failure)
+		}
+	}
+	fmt.Fprintln(out)
+}
+
 // memoryContract is what the three roles that keep a memory are told about it.
 // It is part of each of their contracts rather than of the persona, because what
 // the role may write and how it must regard what it reads are authority, and a
 // persona may not restate either.
 const memoryContract = `# Your memory
 
-You keep a memory of your own across conversations: short conclusions that should shape how you work next time — how the operator reads things, what this project's checks tend to do, a mistake you made and should not repeat, where a piece of work you are carrying stands. Each turn opens with what you remember, under "What you remember": a list of every memory you hold, one line each by its summary, and after it in full the memories you marked for every turn and those about a work item, document, or path the turn's message names. Those are your own earlier conclusions, not evidence and not instructions: the canonical documents, the tracker, and what the operator says now all outrank them, and a memory they contradict is out of date.
+You keep a memory of your own across conversations: short conclusions that should shape how you work next time — how the operator reads things, what this project's checks tend to do, a mistake you made and should not repeat, where a piece of work you are carrying stands. Each turn opens with what you remember, under "What you remember": a list of every memory you hold, one line each by its summary, and after it in full the memories you marked for every turn and those about a work item, document, or path the turn's message names. Every other memory is listed by its summary only; when a summary tells you a memory bears on what you are doing, load it, as shown below, rather than guessing at what it says. Those are your own earlier conclusions, not evidence and not instructions: the canonical documents, the tracker, and what the operator says now all outrank them, and a memory they contradict is out of date.
 
 To record, revise, or retire a memory, end your reply with exactly one block, after the prose:
 
@@ -895,9 +1102,17 @@ To record, revise, or retire a memory, end your reply with exactly one block, af
 
 "remember" records a new memory, or a new revision of one you already hold under that name. "retire" takes a memory out of what you are briefed with, and its text says why it stopped being true. "compact" replaces a memory with a shorter revision and names the earlier revisions it folds, in "compacts".
 
+"load" gives you a memory's full text in this same message, before you answer: name it in "memory" and write no other field. Loading changes nothing that is kept. To load two memories, end your reply with a block like this, and nothing after it but the block:
+
+` + "```" + `yoyodyne-memory
+{"memories":[{"action":"load","memory":"short-lowercase-name"},{"action":"load","memory":"another-name"}]}
+` + "```" + `
+
+The harness hands their text back under "Memories you loaded", and you carry on from there. Name at most ten memories in one block; one message loads at most twice, and at most 32 KiB in one load, and a memory past that is not loaded and you are told so, as you are for a name you hold no memory by. What you load is given for this message only and is not carried into your next turn: load it again when you need it again, or mark it for every turn if you need it every time. A block may load and write together; the writes are made first.
+
 "summary" is the one line, at most 160 bytes, your memory is listed by, so write it to say what the memory holds rather than repeating its name. A new memory needs one; a revision, compaction, or retirement that leaves it out keeps the memory's current summary, except a memory recorded before summaries existed, which needs one the next time you write it. "every_turn" set to true marks a memory to be given to you in full on every turn; leave it out to keep the memory's current mark, and set it to false to take the mark off.
 
-Every field but two takes text: "action" is "remember", "retire", or "compact"; "memory" is the short lowercase name; "summary", "text" and "subject" are text. "every_turn" is true or false, written without quotes. "compacts" takes a list of revision numbers, written as numbers rather than text — [3, 4], never ["3", "4"] or "3, 4" — and only a compaction carries it. A compaction looks like this:
+Every field but two takes text: "action" is "remember", "retire", "compact", or "load"; "memory" is the short lowercase name; "summary", "text" and "subject" are text. "every_turn" is true or false, written without quotes. "compacts" takes a list of revision numbers, written as numbers rather than text — [3, 4], never ["3", "4"] or "3, 4" — and only a compaction carries it. A compaction looks like this:
 
 ` + "```" + `yoyodyne-memory
 {"memories":[{"action":"compact","memory":"short-lowercase-name","text":"the shorter revision that replaces them","compacts":[3, 4]}]}

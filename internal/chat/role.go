@@ -512,7 +512,7 @@ func (s *Session) authorize(parsed parsedReply) error {
 			return &AuthorityError{Role: authority.Role, Refused: "the factory's health to be observed", Reason: "this role holds no health.observe grant"}
 		}
 	}
-	if len(parsed.Memories) > 0 && !authority.Memory {
+	if (len(parsed.Memories) > 0 || len(parsed.MemoryLoads) > 0) && !authority.Memory {
 		return blockRefusal(authority, blockMemory)
 	}
 	if parsed.LaneReportCarried && !authority.LaneReport {
