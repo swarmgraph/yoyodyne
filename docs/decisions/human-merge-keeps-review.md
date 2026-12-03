@@ -5,18 +5,30 @@ title: Human merge approval keeps checks, independent review and repair rounds
 supports:
     - v1-goals
     - v1-harness-design
+covers:
+    - internal/publish
+checked_at: a22b96adaa83e489f5b91921fea7fae29d248a36
 status: active
 revisions:
     - action: created
       by: architect
       at: 2026-10-30T20:22:02.114676Z
       reason: 'yoyodyne-xps.1: records, word for word, the decision that human merge approval keeps checks, independent review and repair rounds, and the exact correction to the table in ''How the two approvals compose'', because the amendment the item cited is not in the amendment log and the table lies past what the architect can read.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T14:59:38.376544Z
+      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this decision covers, the folder that pushes a reviewed branch and opens its pull request, listed at main c347c205b530. The section is resent word for word; nothing the decision says changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
       by: harness
       at: 2026-10-30T20:22:02.114676Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2008, for document-2008.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 1
+      by: harness
+      at: 2026-12-03T14:59:38.376544Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4586, for document-4586.1 under the automatic approval policy
 ---
 # Human merge approval keeps checks, independent review and repair rounds
 

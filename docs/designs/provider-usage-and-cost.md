@@ -5,6 +5,13 @@ title: Provider usage and cost
 supports:
     - v1-goals
     - operations-goals
+covers:
+    - internal/spend
+    - internal/cost
+    - internal/pricing
+    - internal/backend/claudecode
+    - internal/backend/codex
+checked_at: f2768e4fd71c69c1b179579dedb86ba5a570f7ac
 status: active
 revisions:
     - action: created
@@ -19,6 +26,10 @@ revisions:
       by: architect
       at: 2026-11-22T08:44:38.85751Z
       reason: 'Brings the provider usage and cost design into line with what is built, from the review of every design against the code: a call is one invocation; a table of built parts; the empty rate data means every estimate is unknown; the Claude Code adapter''s own rule for repeated final events moves to the shared code; the merge queue review joins the paths; two Codex recordings exist; the stale dashboard pointer is dropped; four build pieces.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T15:09:18.982775Z
+      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers, taken from its own table of what is built: the spend ledger, the shared cost code, the pricing service, and the two provider adapters, each confirmed by listing this morning. The section is resent word for word; nothing the design says changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -35,6 +46,11 @@ approvals:
       by: harness
       at: 2026-11-22T08:44:38.85751Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3434, for document-3434.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 3
+      by: harness
+      at: 2026-12-03T15:09:18.982775Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4599, for document-4599.1 under the automatic approval policy
 ---
 # Provider usage and cost
 

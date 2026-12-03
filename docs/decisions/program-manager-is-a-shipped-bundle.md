@@ -2,6 +2,9 @@
 id: program-manager-is-a-shipped-bundle
 kind: decision
 title: The program manager ships as a Go role bundle, not as the first operator-defined bundle
+covers:
+    - internal/rolecapability
+checked_at: a22b96adaa83e489f5b91921fea7fae29d248a36
 status: active
 revisions:
     - action: created
@@ -12,6 +15,16 @@ revisions:
       by: architect
       at: 2026-09-27T07:15:49Z
       reason: yoyodyne-ifd.437.9 - the bundle gains log.read as a shipped tool; the fixed-in-code decision is unchanged
+    - action: amended
+      by: architect
+      at: 2026-12-03T15:01:02.199116Z
+      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this decision covers, the role and capability registry, listed at main c347c205b530. The decision has no subsections, so its whole text under the title is resent word for word; nothing it says changes.'
+approvals:
+    - policy: approvals.designs
+      revision: 2
+      by: harness
+      at: 2026-12-03T15:01:02.199116Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4588, for document-4588.1 under the automatic approval policy
 ---
 
 # The program manager ships as a Go role bundle, not as the first operator-defined bundle

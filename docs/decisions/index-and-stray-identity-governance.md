@@ -2,6 +2,9 @@
 id: index-and-stray-identity-governance
 kind: decision
 title: Directory indexes are ungoverned, and stray artifact identity is reported rather than refused
+covers:
+    - internal/artifacthome
+checked_at: f2768e4fd71c69c1b179579dedb86ba5a570f7ac
 status: active
 revisions:
     - action: created
@@ -12,12 +15,21 @@ revisions:
       by: architect
       at: 2026-10-19T03:12:48.050629Z
       reason: 'approved amendment-c96320ba: the record now says a directory index''s ownership lines reach every role as rules, the index stays ungoverned, and the artifact contract''s table of kinds is their normative home and holds where the two disagree; it also records that the goal guidance was rehoused as Writing a goal. Sent again after the first send was refused for want of a free publishing place.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T15:05:47.30381Z
+      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this decision covers, the folder that knows where each kind of document is filed, listed at main c347c205b530. The decision has no subsections, so its whole text under the title is resent word for word; nothing it says changes.'
 approvals:
     - policy: approvals.designs
       revision: 1
       by: harness
       at: 2026-10-19T03:12:48.050629Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1247, for document-1247.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 2
+      by: harness
+      at: 2026-12-03T15:05:47.30381Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4594, for document-4594.1 under the automatic approval policy
 ---
 # Directory indexes are ungoverned, and stray artifact identity is reported rather than refused
 

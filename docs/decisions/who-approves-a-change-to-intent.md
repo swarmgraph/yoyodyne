@@ -2,12 +2,25 @@
 id: who-approves-a-change-to-intent
 kind: decision
 title: Fundamental intent is the operator's; everything consistent with it is delegated, on one test
+covers:
+    - internal/amendment
+checked_at: f2768e4fd71c69c1b179579dedb86ba5a570f7ac
 status: active
 revisions:
     - action: created
       by: architect
       at: 2026-09-27T09:00:00Z
       reason: yoyodyne-77x - the operator's 2026-09-26 decision on who approves a change to intent, recorded with the test the Lead Product Manager stated for applying it, and the rulings and descriptions it amends named
+    - action: amended
+      by: architect
+      at: 2026-12-03T15:04:18.73042Z
+      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this decision covers, the folder that holds proposed changes to documents and who decides them, listed at main f2768e4fd71c. The decision has no subsections, so its whole text under the title is resent word for word; nothing it says changes.'
+approvals:
+    - policy: approvals.designs
+      revision: 1
+      by: harness
+      at: 2026-12-03T15:04:18.73042Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4592, for document-4592.1 under the automatic approval policy
 ---
 
 # Fundamental intent is the operator's; everything consistent with it is delegated, on one test
