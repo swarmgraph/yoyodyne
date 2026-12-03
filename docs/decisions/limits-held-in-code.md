@@ -4,6 +4,9 @@ kind: decision
 title: Which limits stay in code and which a project sets
 supports:
     - v1-goals
+covers:
+    - internal/config
+checked_at: 4f4db693b0dacf246888f75e447594204d0d1634
 status: active
 revisions:
     - action: created
@@ -14,6 +17,10 @@ revisions:
       by: architect
       at: 2026-11-23T22:42:32.115257Z
       reason: 'Adds the rule the reviewer''s size limits decision set on November 23: the work item context and the reviewer''s diff limit come to at most 512 KiB together. The work item context row, the entry for the reviewer''s copy limits (yoyodyne-ifd.429.116) and build piece 5 now say it, so whoever builds the configurable context size also refuses the pair. Nothing else changes.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T14:50:50.419929Z
+      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this decision covers, the configuration folder where a project''s settings and their bounds are read and checked, read at main 4f4db693b0da. The section is resent word for word; nothing the decision says changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -25,6 +32,11 @@ approvals:
       by: harness
       at: 2026-11-23T22:42:32.115257Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3754, for document-3754.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 2
+      by: harness
+      at: 2026-12-03T14:50:50.419929Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4575, for document-4575.1 under the automatic approval policy
 ---
 # Which limits stay in code and which a project sets
 
