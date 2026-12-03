@@ -78,6 +78,10 @@ revisions:
       by: architect
       at: 2026-11-23T18:35:44.866625Z
       reason: 'Approved amendment-6dd848b7 and the reviewer''s report-06e848c9: the table gains the concern kind (yoyodyne-o4gg, on main). It also gains fifteen kinds the registry has rules for and the table left out, and the rows for owed steps, publications, stoppages, held work and steps set aside for a person now say what the code does. What is not yet built, and the two sections still to follow, are said under the table. Read from main at 0bbabbeaadf8, and the kinds, empty slot and stale build at f5a6bccc.'
+    - action: amended
+      by: architect
+      at: 2026-11-26T10:46:04.096648Z
+      reason: Written whole again from main at 7b966a408cc0, replacing the handed-back revision (document-3851.1). The list of kinds points to the table; the closed list covers a concern and a merge left to a person; five rows say what the code does; two subsections describe the step checks (yoyodyne-r3xa) and what credential means (yoyodyne-e427) from internal/ownership; the reviewer joins the escalation ladder; asks meet the step checks once yoyodyne-ifd.430.101 is built. Links to stopped-run recovery and follow-ups name the files only.
 approvals:
     - policy: approvals.designs
       revision: 1
@@ -164,6 +168,11 @@ approvals:
       by: harness
       at: 2026-11-23T18:35:44.866625Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3725, for document-3725.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 18
+      by: harness
+      at: 2026-11-26T10:46:04.096648Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4115, for document-4115.1 under the automatic approval policy
 ---
 # Who owns what, and when it reaches the operator
 
@@ -190,13 +199,10 @@ named reason.
 ## One registry, one resolver
 
 A new package, `internal/ownership`, holds the registry. It is a table keyed by
-entry kind. The kinds are the ones the read model already names: amendment,
-waiting document, directive, report, owed step, publication, degraded service,
-failing task, hold, outage, stall, held work, a step set aside for a person
-(`human-gate`), conversation-carried item, operator action, stoppage,
-escalation, diverged target, stale build, follow-up, intake question, and the
-ages of the report pile and the amendment queue. Each kind has one rule. The
-rule reads the entry's record and returns:
+entry kind. The kinds are the ones the read model already names, and each has
+one row in the table under *The rule for each kind*; that table is the list of
+kinds, and no second list is kept. Each kind has one rule. The rule reads the
+entry's record and returns:
 
 - `owner`, from the existing mover vocabulary: the operator, a role, the
   harness, or nobody where the entry lifts on a clock no one controls;
@@ -235,23 +241,23 @@ her pass, and she files it against the registry.
 | Kind | Owner |
 | --- | --- |
 | amendment | the role that owns the target document, which decides it as described under *Who decides a proposed change*; the operator only for an amendment to the brief or the goals recorded as `intent: fundamental` or recorded with no intent, reason `fundamental-intent` |
-| waiting document | for a brief, goals, non-goals or operating rules document waiting on approval, the operator, reason `fundamental-intent`, because a document filed under `docs/product` waits on him only when it changes what the goals admit or refuse, or does not say whether it does; for any other document waiting on approval, the role that owns it, with the operator's approval as the act that ends it, carried as `hand` while its kind's approval policy needs him (yoyodyne-ifd.433.21), and never with the operator as its owner |
+| waiting document | for a brief, goals, non-goals or operating rules document waiting on approval, the operator, reason `fundamental-intent`, because a document filed under `docs/product` waits on him only when it changes what the goals admit or refuse, or does not say whether it does; for any other document waiting on approval, the role that owns it, with the operator's approval as the act that ends it, carried as `hand` while its kind's approval policy needs him (yoyodyne-ifd.433.21), and never with the operator as its owner; a document the harness confirms itself because its kind's approval policy is automatic is the harness's while its reviewed run lands it, and the writing role's once that run hands it back |
 | concern | a question a role stopped to ask about work it would not propose because of what the goals admit: the operator, reason `fundamental-intent`, whichever role asked, because each answer decides what the goals admit or refuse (yoyodyne-o4gg) |
 | directive | the Lead Product Manager, who ends it or carries it into a document or item; where settling it would change what the goals admit, what reaches the operator is her drafted change to the goals, as an amendment, not the directive |
 | report | the Lead Product Manager, who handles it; a report addressed to a role, whatever its severity, that role, and a critical report whose remedy is a role's, that role; the operator only when her handling names a reason from the closed list; a handling recorded before such handlings were refused, which names the operator without a reason from the closed list, goes back to the role that recorded it, to handle again (yoyodyne-ifd.432.25.9), and never to the operator |
-| operator action | a finding a report's handling or the development manager's escalation put to the operator: the operator, with the reason from the closed list it records; where it records a role's decision that needs his hand, the role that decided, with the `hand`; where it records neither, the role that recorded it, to decide again |
+| operator action | a finding a report's handling or the development manager's escalation put to the operator: the operator, with the reason from the closed list it records, while its step passes the checks under *Checking the step behind a reason*; the role that recorded it, with why, once its step fails one of those checks; where it records a role's decision that needs his hand, the role that decided, with the `hand`; where it records neither, the role that recorded it, to decide again |
 | program manager's entry blocked on a person | the operator, with the reason from the closed list the entry records; the Lead Product Manager where it records none, to correct the program manager's report |
 | product decision | the Lead Product Manager's decision that an item with a run going is replaced, narrowed or retired: the development manager, who stops the run or lets it finish |
 | owed step | the harness; the development manager where what is left is to decide what becomes of a run's kept work; the operator only where the forge refuses the harness's account, reason `repository-setting` |
 | publication | the harness while it can replay, re-arm, or wait on a red target; the forge while it holds the merge until its requirements are met; the development manager for a merge handed back or dropped, and for a pull request waiting on a person that the harness cannot bring up to date; the operator where the forge refuses the harness's token, reason `repository-setting`, and where the project's merge setting leaves the merge to a person, reason `human-gate` |
-| entry held too long at one step of the merge queue | the development manager |
-| degraded service, failing task | the harness or the supervisor; the task's role where the task failed on its own work; the operator only where the remedy is a credential, reason `credential` |
+| entry held too long at one step of the merge queue | the development manager; the operator only where what holds it is a login or account only he holds, a repository setting the harness's token cannot change, or a protected file, with that reason |
+| degraded service, failing task | the harness or the supervisor; the task's role where the task failed on its own work; the operator only where the remedy is a login or account only he holds, a repository setting the harness's token cannot change, or a protected file, with that reason |
 | part whose build cannot read the configuration | the harness, which restarts it on a build that can |
 | more than one copy of a part running | the development manager |
 | tracker that does not answer, supervisor that cannot read the machine's certificate store, factory that has started no work and finished no pass for too long | the harness |
 | check that could not run, place kept for a check whose processes may still be running, run record that cannot be read | the development manager |
 | pass whose findings left no trace | the role whose pass it was |
-| hold | the operator for a hold or pause he placed, reason `own-hold`; the development manager for the brake's hold on new work, and the Lead Product Manager once the development manager escalates it, with the operator told; the harness for its own pause on new work for lack of provider capacity, which it lifts at the provider's reset or after a successful check of the provider |
+| hold | the operator for a hold or pause he placed, reason `own-hold`; the development manager for the brake's hold on new work, and the Lead Product Manager once the development manager escalates it, with the operator told; the harness for its own pause on new work for lack of provider capacity, which it lifts at the provider's reset or after a successful check of the provider; the Lead Product Manager for a hold whose record does not say who placed it, to classify it |
 | outage, provider's usage limit | nobody, since a provider outage or a provider's usage limit lifts on the provider's clock; the operator for an expired login, reason `credential`, and for a provider's program that cannot be found on the machine the harness runs on, reason `install` |
 | account close to its usage limit | nobody, since the limit lifts on the provider's clock |
 | run or conversation stopped or waiting on the provider's capacity | the harness for a run it asks the provider about again, or pulls again once the limit resets; the development manager for a run the refusal stopped; nobody for a refused turn, which is served by asking again once the limit lifts |
@@ -274,14 +280,6 @@ way. What the code does not yet do: new runs refused over uncommitted changes
 in the main checkout are still given to the harness, a missing provider
 program is still given the reason `credential`, and the intake question has no
 rule until the piece that raises one is built.
-
-The table is wider than two other parts of this design, which the next
-revisions bring into line. The list of kinds under *One registry, one
-resolver* does not name every kind above. The closed list's wording for
-`fundamental-intent` does not mention a concern, and its wording for
-`human-gate` does not mention a merge the project's setting leaves to a
-person. Neither adds a reason: answering a concern decides what the goals
-admit, and the merge is a step the project set aside for a person.
 
 ## Who decides a proposed change
 
@@ -380,9 +378,11 @@ The operator is the owner only for one of these reasons, named as the code
 names them:
 
 - `fundamental-intent`: a change to what the goals admit or refuse, drafted by
-  the Lead Product Manager, or an amendment to the brief or the goals that does
-  not say which kind it is.
-- `credential`: a credential or an external account only a person holds.
+  the Lead Product Manager; an amendment to the brief or the goals that does
+  not say which kind it is; or the answer to a concern a role raised about
+  what the goals admit, since each answer decides that.
+- `credential`: a credential or an external account only a person holds, as
+  *What `credential` means* below sets out.
 - `install`: a program that has to be installed, or put on the search path, on
   the machine the harness runs on.
 - `repository-setting`: a forge or repository setting the harness's token
@@ -390,8 +390,9 @@ names them:
 - `protected-file`: a file beyond every grant, which today means Claude Code's
   settings files and activating a role definition, or a section of the
   project's configuration that every role's write refuses, such as `intake`.
-- `human-gate`: a step an item reserved for a person with `human-gate:`, or a
-  step a query reserved for a person with `questions: person`.
+- `human-gate`: a step an item reserved for a person with `human-gate:`, a
+  step a query reserved for a person with `questions: person`, or a merge the
+  project's merge setting leaves to a person.
 - `own-hold`: lifting a hold or pause the operator placed himself.
 - `diverged-history`: saying which history is right when a target branch
   diverged from the forge, which needs rights on the protected branch that no
@@ -400,10 +401,11 @@ names them:
 The earlier revision of this design called two of these `forge-setting` and
 `beyond-grant`; the reasons are the same and only the names changed to match
 the code. The wider wording of `protected-file` and `human-gate` came with
-[scheduled message intake](scheduled-message-intake.md), which adds no reason:
-whether a message might fall under a rule is a judgment about the rules, and
-the rules are the Lead Product Manager's. The list lives in
-`internal/ownership` as a closed set.
+[scheduled message intake](scheduled-message-intake.md) and with the merge
+setting, and adds no reason: whether a message might fall under a rule is a
+judgment about the rules, and the rules are the Lead Product Manager's, while
+a merge the project left to a person is a step the project set aside for one.
+The list lives in `internal/ownership` as a closed set.
 
 Adding a reason is a revision of this section, never a code change on its own.
 The revision checks the new reason against the wording of the invariant
@@ -412,6 +414,63 @@ where that wording already covers the act, as it covers every act only a
 person can physically perform, the invariant stays as it is; where it does
 not, the invariant is amended first, by the architect, and the reason is added
 only after.
+
+### Checking the step behind a reason
+
+*(yoyodyne-r3xa)*
+
+A reason from the closed list says why only the operator can act; it does not
+say the step can be taken. So the step a request names is checked when the
+request is recorded, and again while it waits on his list:
+
+- **No restart of the product, under any reason.** A step asking him to
+  restart, reload, or move onto a new build any part of the product is
+  refused. Slack, the dashboard, the scheduler and maintenance are started,
+  stopped, restarted and moved onto a new build by the product itself, as the
+  operating rules say, so a restart is never a step only a person can take.
+  Where the product did not restart itself, that is the development manager's
+  to look into.
+- **`protected-file` names a real file beyond every grant.** The step must
+  name at least one file. Each file it names must exist, in the repository or
+  on the machine. Each one in the repository must be beyond every grant:
+  Claude Code's settings files, or the role definitions under
+  `.yoyodyne/roles` and that folder itself. A file a developer run may change
+  is work to admit, not his step. A path outside the repository is out of every
+  run's reach, so only that it exists is checked.
+- **`own-hold` names a hold that still stands.** The request must name a hold
+  or pause he placed himself that stands now, his epic mode among them. A
+  request whose hold is gone is recorded as done rather than put to him. Where
+  whether the hold stands cannot be read, it is taken as standing, and the
+  request says so.
+
+A restart and a hold are checked every time his list is read, because the
+moment either is settled nothing waits on him. The paths a step names are
+checked again once the request has waited 72 hours. A part of the check that
+cannot look refuses nothing. A request refused when it is recorded goes back
+to the role that recorded it with why; a request that fails a check while it
+waits leaves his list, with why recorded, and is the recording role's again.
+
+### What `credential` means
+
+*(yoyodyne-e427)*
+
+A request naming the operator under `credential` says what the step needs and
+names it on one line:
+
+- `secret`: a password, token or key, or an acceptance that needs the machine
+  owner's password, which only a person holds;
+- `account`: an account only a person holds or can log in to, such as a
+  provider login or a paid plan's limit.
+
+A request whose step needs only read access to an outside system, such as a
+ticket tracker, a service that switches features on and off, or another
+repository, is refused. A role could do that step if it were given read
+access, so not having it is a capability the harness lacks: it is recorded
+instead as a missing capability naming the role and the system, a defect for
+the Lead Product Manager to admit, and never asked of the operator. A request
+under `credential` that does not say which it needs is handed back to the role
+that raised it, to say, rather than reaching him by default. A credential
+given with any reason other than `credential` is refused.
 
 ### A provider program that cannot be found
 
@@ -473,10 +532,9 @@ registry carries a hand for these three cases, and for no other:
 Raising an item's limit on attempts once the development manager has used the
 five raises she may grant herself is no longer one of these cases. The Lead
 Product Manager grants up to five more raises for that item from her own
-conversation, as
-[stopped-run recovery](stopped-run-recovery.md#raising-an-items-limit-on-attempts)
-states; the harness carries out each raise she records and tells the operator
-afterwards, and refuses a raise that would take the item past ten in all
+conversation, as [stopped-run recovery](stopped-run-recovery.md) states; the
+harness carries out each raise she records and tells the operator afterwards,
+and refuses a raise that would take the item past ten in all
 (yoyodyne-ifd.432.25.13). The waiting entry for such a raise names her as the
 one deciding and carries no hand.
 
@@ -505,14 +563,18 @@ The needs-a-human line prints two heads from this:
 
 Every escalation names a role, and each rung goes to the one above it:
 
-1. The developer, through a stopped run or a raise that the item cannot be
+1. The reviewer sends a change back to its developer through its findings,
+   and reports what lies outside the change to the role that owns it: the
+   architect for a design or an invariant, the development manager for the
+   work, the Lead Product Manager for intent.
+2. The developer, through a stopped run or a raise that the item cannot be
    met, goes to the development manager.
-2. The development manager goes to the Lead Product Manager on the item's
+3. The development manager goes to the Lead Product Manager on the item's
    intent, and to the architect on its design.
-3. A program manager goes to the Lead Product Manager for anything outside its
+4. A program manager goes to the Lead Product Manager for anything outside its
    lane.
-4. The architect goes to the Lead Product Manager on anything touching intent.
-5. The Lead Product Manager is the top rung among the roles.
+5. The architect goes to the Lead Product Manager on anything touching intent.
+6. The Lead Product Manager is the top rung among the roles.
 
 What the Lead Product Manager cannot act on is one of two things. It is either
 on the closed list, and the operator owns it with that reason. Or it is a
@@ -548,6 +610,14 @@ rather than by hand.
   over the module's non-test Go files fails on any other use.
 - Escalations, report handlings, and asks naming the operator without a
   closed-list reason are refused.
+- Report handlings and escalations naming the operator are also held to the
+  checks under *Checking the step behind a reason* and to the check under
+  *What `credential` means*. Asks naming him are held to the `credential`
+  check now, and to the step checks once checking an ask as a report handling
+  is checked (yoyodyne-ifd.430.101) is built.
+- A request waiting on the operator is checked again as *Checking the step
+  behind a reason* says: a restart and a hold on every reading, the paths it
+  names after 72 hours.
 - An entry with `hand` never renders under "Yours to decide".
 - Deciding a proposal is refused to every role but the owner of the document it
   targets, and to every role for a change to the brief or the goals recorded as
@@ -587,6 +657,8 @@ Lead Product Manager at once (yoyodyne-ifd.430.27).
 - **Showing a follow-up as a second entry beside the wait it belongs to.** Two
   entries for one wait could name two owners, and the operator would count one
   wait twice. The follow-up is shown beside its entry instead.
+- **Keeping a list of kinds beside the table.** The list fell behind the table
+  at every addition; the table alone is the list.
 
 ## Build
 
@@ -602,10 +674,16 @@ Three bounded items, admitted by the Lead Product Manager:
 Owning roles deciding proposed changes to their own documents was built
 separately (yoyodyne-i92). The `follow-up` kind, its row, and the test that a
 wait is shown once are built with the follow-up store and the surfaces, pieces
-1 and 5 of [follow-ups](follow-ups.md#build). The intake question kind, its
-row, its test, and the wider wording of `human-gate` are built with piece 6 of
-[scheduled message intake](scheduled-message-intake.md), and the wider wording
-of `protected-file` with its piece 3, which files the report that uses it.
+1 and 5 of [follow-ups](follow-ups.md). The intake question kind, its row, its
+test, and the wider wording of `human-gate` for a query are built with piece 6
+of [scheduled message intake](scheduled-message-intake.md), and the wider
+wording of `protected-file` with its piece 3, which files the report that uses
+it.
+
+The checks on the step behind a reason are built (yoyodyne-r3xa), and so is
+the `credential` check (yoyodyne-e427), both in `internal/ownership` and
+applied to report handlings and escalations. Applying the step checks to asks
+is built with yoyodyne-ifd.430.101.
 
 The `install` reason (yoyodyne-la2d) is built in three further items, admitted
 by the Lead Product Manager:
