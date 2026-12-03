@@ -248,6 +248,13 @@ const (
 	EventMemoryRequested EventType = "memory.requested"
 	EventMemoryRecorded  EventType = "memory.recorded"
 	EventMemoryFailed    EventType = "memory.failed"
+	// What of its memory a management conversation's turn was given before it
+	// was sent: how many memories it listed, and each memory given in full with
+	// its revision, size, and the reason — marked for every turn, or about
+	// something the turn's message names — and those that qualified and were
+	// listed only because their bound was spent. Names and sizes only, never the
+	// text, for the reason above.
+	EventMemoryBriefed EventType = "memory.briefed"
 	// A program manager's lane report, rewritten whole or refused whole. They
 	// carry the turn, the pass that woke it where one did, the version the store
 	// numbered it, and why one was refused, and never the report's text: the lane

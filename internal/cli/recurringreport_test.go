@@ -220,7 +220,7 @@ func TestThreeMissingRecurringReportsOpenAFreshConversationWithMemory(t *testing
 		t.Fatalf("fourth pass = %+v, want recorded replacement", pass)
 	}
 	fresh := p.backend.requests[6]
-	if fresh.SessionID != "" || !strings.Contains(fresh.Prompt, "A fresh briefing") || !strings.Contains(fresh.Prompt, "The checks wait at review until the provider answers.") {
+	if fresh.SessionID != "" || !strings.Contains(fresh.Prompt, "A fresh briefing") || !strings.Contains(fresh.Prompt, "- review-wait: What review-wait holds [") {
 		t.Fatalf("fresh conversation lacks briefing or memory: %+v", fresh)
 	}
 	if events, err := p.conversations.LoadEvents(old); err != nil || len(events) == 0 {
