@@ -4,6 +4,10 @@ kind: design
 title: Choosing checks by what a change touches, through one shared policy
 supports:
     - v1-goals
+covers:
+    - internal/checks/narrow.go
+    - internal/checks/paths.go
+checked_at: e843743b672a66385272156e73f8ea6347e73a7b
 status: active
 revisions:
     - action: created
@@ -34,6 +38,10 @@ revisions:
       by: architect
       at: 2026-11-22T06:57:28.418764Z
       reason: 'Brings the design in line with the code at main 3b1057ae4bdf, from the second comparison reading for the checks group: says what runs today (three separate filters: Go package narrowing, path checks, the race skip script) and that the one policy, analyser, runstate rule, shadow period, switch and case 3 declarations are not built; the filters move into the policy rather than being removed first; case 3 keeps the declaration; and the queue''s local run with checks on CI can add the narrowed race check.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T18:07:23.235603Z
+      reason: 'For the coverage headers work. Read whole with the narrowing and path pattern code at main 080e2249. Corrects how narrowing works today: one environment variable every check is given, importers and test importers already added for every platform, and the whole module also for go.mod, go.sum, vendor, a root that is no module, and unreadable imports. Records the November 27 ruling that the Go reading moves behind this repository''s declared Go analyser rather than into the shared policy, with that alternative rejected. Covers the narrowing and path pattern files.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -70,26 +78,40 @@ approvals:
       by: harness
       at: 2026-11-22T06:57:28.418764Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3421, for document-3421.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 7
+      by: harness
+      at: 2026-12-03T18:07:23.235603Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4711, for document-4711.1 under the automatic approval policy
 ---
 # Choosing checks by what a change touches, through one shared policy
 
-This design says how a developer run's checks may be narrowed to what a change can affect, without ever letting a change land on less verification than it needs. It serves the v1 goal of a traceable chain from the brief through work, code changes and verification: every check a run narrows or skips is recorded with the reason, so the record of what verified a change stays complete. It also serves the goal that the harness supports any language: the harness itself knows only path rules and an analyser command a project declares, and nothing about Go.
+This design says how a developer run's checks may be narrowed to what a change can affect, without ever letting a change land on less verification than it needs. It serves the v1 goal of a traceable chain from the brief through work, code changes and verification: every check a run narrows or skips is recorded with the reason, so the record of what verified a change stays complete. It also serves the goal that the harness supports any language: the harness's own selection code knows only path rules and an analyser command a project declares, and nothing about Go.
 
-It was ruled on October 12, 2026 for the design item on choosing checks by change (yoyodyne-ifd.429.44), and the ruling was recorded on that item. This document is that ruling, with the reasons and the rejected alternatives added. It was revised on October 25, 2026 to agree with [the design for one owner for each guarantee](one-owner-for-each-guarantee.md), whose guarantee 9 owns the checks and reads this policy. It was revised on November 8, 2026, when the harness's own merge queue was switched on in this repository. It was revised again on November 17, 2026, when the merge queue's pace design moved the full race check out of the queue's run on every candidate: the queue now runs a list of checks the project declares, and case 2 below says what that list must show. It was revised on November 20, 2026 to say that, with checks on CI switched on, GitHub's required checks on the exact candidate commit can show case 2's full check instead of that list, as the merge queue's quick local checks (yoyodyne-ifd.429.186) built on November 18. It was revised on November 21, 2026, after a comparison with the code at main 3b1057ae4bdf, to say what of it is built and what runs today.
+It was ruled on October 12, 2026 for the design item on choosing checks by change (yoyodyne-ifd.429.44), and the ruling was recorded on that item. This document is that ruling, with the reasons and the rejected alternatives added. It was revised on October 25, 2026 to agree with [the design for one owner for each guarantee](one-owner-for-each-guarantee.md), whose guarantee 9 owns the checks and reads this policy. It was revised on November 8, 2026, when the harness's own merge queue was switched on in this repository, and on November 17, 2026, when the merge queue's pace design moved the full race check out of the queue's run on every candidate. It was revised on November 20, 2026 to say that, with checks on CI switched on, GitHub's required checks on the exact candidate commit can show case 2's full check, and on November 21, 2026 to say what of it is built. It was revised on December 3, 2026, for the work on coverage headers (yoyodyne-ihd7.8), after reading the narrowing code at main 080e2249: it corrects how narrowing works today, and it records the November 27 ruling that the Go reading the harness does today moves behind this repository's declared Go analyser rather than into the shared policy.
 
 ## What runs today
 
 The merge candidate's cases 1, 2 and 4 below are built. The rest of this design is not built yet: the one policy, the analyser interface, the rule for the tests of `internal/runstate`, the list of when the whole suite runs as written below, the record for each check of whether it ran whole, narrowed or skipped, the shadow period and the switch. Case 3's two declarations are not built either.
 
-What narrows a developer run's checks today is three separate filters, each of its own:
+What narrows a developer run's checks today is three separate filters, each of its own.
 
-- **Narrowing to the Go packages a change touches.** The harness passes those packages to `make test` and `make race`, chosen in the checks package (`internal/checks/narrow.go`). It widens to the whole module for a change to `go.work` or `go.work.sum`, or where the root is not a Go module. The Makefile and `scripts/check-scope.sh` also widen to the whole module for a change that touches only files outside every Go package, other than Markdown and the tracker export. A change that touches Go packages and also the Makefile, a workflow or the check configuration is not widened.
-- **The path checks.** `path_checks` in the project's configuration runs a check only when a changed path matches the list it names. In this repository that is the getting started walk and the Codex resume test.
-- **The race skip script.** `scripts/race-skip.sh`, used by the race target, is a further filter of its own.
+**Narrowing to the Go packages a change touches.** This is in the checks package, in its narrowing file. It works like this:
 
-The Makefile's list of tests that read documents holds the guard tests of `internal/runstate`, including the check that refuses a whole save of a run's record. That list runs beside narrowed packages only when a change also touches a file outside every package, so a change to Go files alone skips those tests before review. They still run on the merge candidate, where the queue's declared checks run whole.
+- Every check is given one environment variable, `YOYODYNE_CHANGED_GO_PACKAGES`. Its value is one of three things: the packages a change touches, separated by spaces; the whole module, as `./...`; or nothing, for a change that touches no Go package. A check narrows only by reading that variable. A check that never mentions it runs exactly as it would without it.
+- A changed file belongs to the nearest directory above it that holds Go source. So a file under a package's test data directory, or a file it embeds, selects that package. A file above every package belongs to none.
+- The packages that import a selected package are added, directly or through other packages in the module. So are the packages whose test files import one. The imports are read from the source, not by running the Go command. Every Go file counts whatever its build constraints, so a file built only on macOS or only on Linux is never missed. Directories the Go command ignores, the vendor tree and nested modules are not read.
+- The variable is set to the whole module in any of these cases: the root is not a Go module; `go.mod`, `go.sum`, `go.work` or `go.work.sum` changed; anything under the vendor folder changed; or the module's imports could not be read. The record says which.
 
-These line references come from a reading of the code made for this revision; the selection code was not read again when it was written.
+**The path checks.** `path_checks` in the project's configuration runs a check only when a changed path matches the file of patterns it names. Those patterns are read by the path patterns file in the checks package, in the form of a gitignore file: a pattern with no slash matches any part of a path, one with a slash is anchored at the root, and a leading exclamation mark takes back what an earlier pattern covered. In this repository the path checks are the getting started walk and the Codex resume test.
+
+**The race skip script.** The race target uses a script of its own as a further filter.
+
+The Makefile and its scope script also widen to the whole module for a change that touches only files outside every Go package, other than Markdown and the tracker export. A change that touches Go packages and also the Makefile, a workflow or the check configuration is not widened. Neither these nor the race skip script were read again for this revision; that account comes from the November 21 reading.
+
+The tests of `internal/runstate` include the check that refuses a whole save of a run's record. They are selected only when the change touches `internal/runstate` or a package it imports, or when the Makefile's own list of tests that read documents runs them beside the narrowed packages, which it does only when a change also touches a file outside every package. So a change to Go files elsewhere alone skips those tests before review. They still run on the merge candidate, where the queue's declared checks run whole.
+
+One thing about today departs from this design and from the goal that the harness supports any language. The Go reading described above is code in the harness's own checks package, and it runs for every project with a Go module at its root. This design moves it behind the analyser interface, as below.
 
 ## One policy
 
@@ -98,25 +120,38 @@ One typed policy in the checks package decides every check for a run. Its inputs
 - the base commit and the candidate commit;
 - every changed path, where a deleted file counts and a renamed file counts under both its old and its new path;
 - the project's path rules;
-- an optional analyser command the project declares.
+- the result of the analyser command the project declares, if it declares one.
 
-Once the policy is built, no other surface filters checks on its own. The three filters that exist today, described above, move into it: the Go package narrowing is extended into the policy rather than replaced or run beside it, the path checks become path rules, and the race skip script's decision becomes a rule or an analyser result the policy records. None of them is removed before the policy makes the same selections, because removing one early would widen every run and slow the factory with nothing more checked. The guarantees design already lists path checks as a check path still to be moved onto its runner. The one plan of guarantee 9 reads this policy to decide whether each check runs whole, narrowed or not at all.
+Once the policy is built, no other surface filters checks on its own. The three filters that exist today move into it:
+
+- The Go package narrowing becomes this repository's declared Go analyser. It is no longer code the policy calls. The policy only runs a command the project names and reads what it returns.
+- The path checks become path rules, in the same pattern form they use today.
+- The race skip script's decision becomes a rule or an analyser result the policy records.
+
+None of them is removed before the policy makes the same selections, because removing one early would widen every run and slow the factory with nothing more checked. The guarantees design already lists path checks as a check path still to be moved onto its runner. The one plan of guarantee 9 reads this policy to decide whether each check runs whole, narrowed or not at all.
+
+### How a check is told
+
+Every check is told what it is narrowed to through one environment variable, as today. A check that does not read the variable runs over everything. That is the safe default: no project has to change a check for narrowing to be correct, only to get its benefit.
+
+Today the variable's name says Go packages. The build that moves the Go reading behind the analyser gives the variable a name that says nothing about a language, and keeps setting the old name to the same value, so a check written against the old name keeps working.
 
 ## What the harness knows, and what the project declares
 
-The harness knows only two things: path rules, which say which checks a path concerns, and an analyser command, which given the changed paths returns the further paths or test groups they affect. A project with neither gets every check run whole.
+The harness's selection code knows only two things: path rules, which say which checks a path concerns, and an analyser command, which given the changed paths returns the further paths or test groups they affect, or says it cannot tell. A project with neither gets every check run whole.
 
-This repository will declare a Go analyser. It returns:
+This repository declares a Go analyser. It is the Go reading that exists today, moved out of the policy's reach and run as a command:
 
-- the packages that depend on each changed package, directly or through others;
-- the tests of those packages;
-- the test data and embedded files those packages read;
+- it returns the packages each changed file belongs to, with the test data and embedded files a package reads counted as the package's;
+- it adds the packages that import them, directly or through others, and the packages whose tests import them;
+- it reads every Go file whatever its build constraints, so both the macOS and the Linux build variants are covered;
+- it says the whole module is affected for a change to `go.mod`, `go.sum`, `go.work`, `go.work.sum` or the vendor folder, for a root that is not a Go module, and when the imports cannot be read.
 
-for both the macOS and the Linux build variants, so a file built on only one platform is never missed.
+The yoyo program may offer this analyser as a command of its own, so another Go project can declare it too. It runs only where a project declares it; the policy never calls the Go reading directly.
 
 Tests that read documents, templates or scripts are declared in the path rules by the paths they read, so a change to such a file selects them.
 
-Some tests guard code outside their own package, so the analyser cannot find them from the changed paths. They are declared in the path rules by the paths they guard. In this repository, any changed Go file selects the tests of `internal/runstate`. The check that refuses a whole save of a run's record lives there, and it guards against such a save added in any package, such as `internal/orchestrator`. A test run narrowed to the packages a change touches would otherwise skip it, as a change to Go files alone does today. This rule applies wherever tests are narrowed, the merge queue's declared list included.
+Some tests guard code outside their own package, so the analyser cannot find them from the changed paths. They are declared in the path rules by the paths they guard. In this repository, any changed Go file selects the tests of `internal/runstate`. The check that refuses a whole save of a run's record lives there, and it guards against such a save added in any package, such as `internal/orchestrator`. A test run narrowed to the packages a change touches and their importers would otherwise skip it, as a change to Go files elsewhere alone does today. This rule applies wherever tests are narrowed, the merge queue's declared list included.
 
 ## When the whole suite runs
 
@@ -163,7 +198,7 @@ The merge candidate is the change combined with the current target branch, as it
 
    The project declares both in its configuration, and the harness confirms both from the forge's settings at this landing and records that it did. The declaration stays because the forge's settings cannot say whether a check runs under the race detector. A forge rule that a branch must be current before it merges does not by itself meet the second condition; only the forge's merge queue does.
 
-   Neither declaration is built. Whether the forge's queue is used is decided today from what the forge adapter can establish, and none of those requirements concerns the full suite or the race detector. Until the declarations are built, case 3 cannot be shown and case 4 applies. Whether the forge route as built runs the local full race check was not checked against the code for this revision.
+   Neither declaration is built. Whether the forge's queue is used is decided today from what the forge adapter can establish, and none of those requirements concerns the full suite or the race detector. Until the declarations are built, case 3 cannot be shown and case 4 applies. Whether the forge route as built runs the local full race check has not been checked against the code.
 4. **A merge queue is on, but its conditions are not shown to hold.** This covers any of these cases:
    - a condition of case 2 or case 3 is not met;
    - a condition the project had to declare was not declared;
@@ -188,19 +223,21 @@ Every run records, for each check, whether it ran whole, ran narrowed or was ski
 - which way the full check was shown: the declared list it ran and that list's digest, or GitHub's required checks with the candidate commit they were read for, each workflow file's digest, and the quick local checks run;
 - which race result it relied on: GitHub's required race check, the approved head's, or the narrowed race check's.
 
-For case 3 it records that both conditions were confirmed from the forge at that landing. For case 4 it records which condition was not shown and why. The record is kept with the run's other check results and is shown where those are shown. The case record, `checks_passed.whole_by`, is built; the record for each check is not.
+For case 3 it records that both conditions were confirmed from the forge at that landing. For case 4 it records which condition was not shown and why. The record is kept with the run's other check results and is shown where those are shown. The case record, `checks_passed.whole_by`, is built. The record for each check is not; today a run records only what the Go narrowing told its checks, the packages, which of them are importers, or why the whole module stood in.
 
 ## Rollout
 
 1. **Shadow.** Selection is computed and the narrowed checks run, and the whole suite runs beside them. Any failure the whole suite found that the narrowed run did not is recorded as a miss, with the change that caused it. Shadow runs of the whole suite each take a permit for heavy checks, like any other heavy check.
-2. **Switch on.** Selection is used for real only after 50 shadow runs with no miss, spanning narrow, broad, non-Go and concurrent changes.
+2. **Switch on.** Selection is used for real only after 50 shadow runs with no miss, spanning narrow, broad and concurrent changes, and changes outside Go.
 3. **Switch off.** A setting turns selection off at any time and restores the behaviour before the policy exactly. Any miss found after rollout switches it off and is reported to the development manager.
+
+Moving the Go reading behind the analyser is not a change in what is selected, and does not need a shadow period of its own: a test shows the analyser returns, for the same changes, exactly what the narrowing returns today.
 
 Coverage, CPU time and wall time are measured separately, before and after, and the cost of selection itself is counted in them. No claim of benefit is made before those measurements.
 
 ## How this fits the other designs
 
-- **[One owner for each guarantee](one-owner-for-each-guarantee.md)** owns checks as guarantee 9. Its one plan reads this policy, its one runner launches what the plan names, and its race check ruling is this repository's application of both. It lists path checks as a separate check path still to be moved, which agrees with this design's account of the filters that exist today. Where a result is kept across commits rather than the check run again, that is guarantee 9's and repeated checks', not narrowing.
+- **[One owner for each guarantee](one-owner-for-each-guarantee.md)** owns checks as guarantee 9. Its one plan reads this policy, its one runner launches what the plan names, and its race check ruling is this repository's application of both. It lists path checks as a separate check path still to be moved, which agrees with this design's account of the filters that exist today. Where a result is kept across commits rather than the check run again, that is guarantee 9's and repeated checks', not narrowing. Its account of the Go reading as part of the harness's own code is out of date by this revision and is corrected in its own.
 - **[Repeated checks](repeated-checks.md)** removes true duplicate runs of the same commit. The getting started check is already narrowed locally by its own path check today; it moves into this policy with the other filters.
 - **[Checks on CI](checks-on-ci.md)** keeps a short local check; tests that only behave correctly on macOS stay in it unless CI gains a macOS job. With it switched on, GitHub's required checks on the candidate commit can show case 2's full check.
 - **[Capacity for heavy checks](heavy-check-capacity.md)** bounds how many heavy checks run at once; shadow runs count against it.
@@ -212,13 +249,15 @@ Coverage, CPU time and wall time are measured separately, before and after, and 
 
 - **A filter for each surface** (the developer run, release packaging, CI). Rejected because each would drift from the others and none would be explainable as a whole; one policy gives one record of why. The three filters that exist today are that drift, and they move into the policy.
 - **Removing the existing filters before the policy is built.** Rejected because every run would then check the whole module, slowing the factory, with nothing more being checked than the filters already allow.
-- **Building Go analysis into the harness.** Rejected because projects Yoyodyne manages are not assumed to be Go; the analyser is a command the project declares.
+- **Extending the Go reading that exists today into the shared policy.** Rejected on November 27, 2026. It would make the harness's own selection code read Go for every project with a Go module at its root, which is knowledge of one language that the goal of supporting any language keeps out of the harness. The same reading, run as a declared analyser, keeps the same selections without that.
+- **Building Go analysis into the harness in any other form.** Rejected for the same reason: projects Yoyodyne manages are not assumed to be Go, so the analyser is a command the project declares.
+- **Running the Go command to list packages and imports.** Rejected because a listing over the whole module costs more than narrowing saves on a small change. Reading the import lines answers the same question, and reading every file whatever its build constraints covers both platforms without building either.
 - **Reading case 3's race condition from the forge's settings alone.** Rejected because the forge's settings name required checks, not what they run; only the project can say its required check runs the full suite under the race detector.
 - **Narrowing the checks before promotion or in CI.** Still rejected, with the one exception of the race check in case 2. Letting the forge's required check be the whole run for the race check, in case 3, or GitHub's required checks be the queue's full check, in case 2, is not narrowing: the same checks still run whole on the same combined change, on the forge rather than in the run's own landing step.
 - **Counting GitHub's required checks read for the pull request's head.** Rejected because that head is not the candidate; only results read for the exact candidate commit count, as the merge queue design says.
 - **Running the full race check on every candidate in the harness's queue.** Rejected on November 17. At about an hour each, it held the queue to about one landing an hour. The approved head's full race result, or a narrowed race check on the candidate, together with the scheduled run on main, is the cost accepted instead, where GitHub does not run the full race check on the candidate.
 - **Accepting the approved head's race result alone, with no check on the candidate.** Rejected because nothing would then show the declared checks passed on the combined change; case 2 still needs its full check shown on the candidate.
-- **Leaving tests that guard other packages to the analyser.** Rejected because the analyser finds tests from the packages a change touches. A check that guards every package, such as the check on how a run's record is written, would be skipped for exactly the change it exists to catch.
+- **Leaving tests that guard other packages to the analyser.** Rejected because the analyser finds tests from the packages a change touches and their importers. A check that guards every package, such as the check on how a run's record is written, would be skipped for exactly the change it exists to catch.
 - **Dropping the local full race check on the merge candidate before integration through a merge queue is on.** Rejected by the Lead Product Manager on October 25. Without a queue, nothing shows that another run was on the change combined with current main at the moment it lands.
 - **Requiring the forge's merge queue even where the harness's own queue checks the candidate.** Rejected on November 8. This repository took the forge's queue rule off main for the harness's queue, so the forge conditions could never be confirmed.
 - **Skipping the local full race check when a condition cannot be confirmed.** Rejected because when in doubt, everything runs, and a race on the combined change would otherwise be caught only by the run on main, after it landed.
@@ -228,17 +267,22 @@ Coverage, CPU time and wall time are measured separately, before and after, and 
 
 None of these five is built yet.
 
-1. The policy and its records, taking in the Go package narrowing, the path checks and the race skip script without changing what they select.
-2. Path rules, with this repository's rule that any changed Go file selects the tests of `internal/runstate`. Today those tests run before review only when a change also touches a file outside every package.
-3. The analyser interface and this repository's Go analyser.
+1. The policy and its records, taking in the path checks and the race skip script without changing what they select.
+2. Path rules, with this repository's rule that any changed Go file selects the tests of `internal/runstate`. Today those tests run before review only when a change touches that package or one it imports, or also touches a file outside every package.
+3. The analyser interface, and the Go reading moved behind it as this repository's declared Go analyser, with the environment variable renamed as described above and the old name still set. A test shows the analyser returns exactly what the narrowing returns today for the same changes, and that the policy holds no code that reads Go.
 4. Shadow selection before review, with miss recording.
 5. The switch and the miss report.
+
+Pieces 1 and 3 each fall in the range the operating rules set for a work item; pieces 2, 4 and 5 are each expected under that range, so piece 2 goes with piece 1 and pieces 4 and 5 go together.
 
 The cases for the merge candidate are built with guarantee 9's plan, in migration item 17 of the guarantees design, not as a separate piece here. Case 2, for this repository, is the work on dropping the local full race check on landing (yoyodyne-ifd.428.126.6.5), and the queue's declared checks (yoyodyne-ifd.429.142). Its second way of showing the full check, through GitHub's required checks, was built with the merge queue's quick local checks (yoyodyne-ifd.429.186), which landed on November 18, 2026. Case 3's two declarations are not built and have no work item yet; until they are, a project on the forge's queue falls to case 4.
 
 ## How a reviewer checks an implementation
 
-- No code outside the policy decides which checks run; the Go package narrowing, the path checks and the race skip script are read by the policy, not beside it.
+- No code outside the policy decides which checks run; the path checks and the race skip script are read by the policy, not beside it.
+- The policy holds no code that reads Go. The Go reading runs as a command this repository declares, and a project that declares no analyser gets no language narrowing at all.
+- For the same changed paths, the declared Go analyser selects exactly the packages and importers the narrowing selects today, including a file built on only one platform and a package whose tests alone import a changed package, and it says the whole module for `go.mod`, `go.sum`, `go.work`, `go.work.sum`, the vendor folder, a root that is not a module, and imports that cannot be read.
+- A check that does not read the environment variable runs whole; a check reading either the new name or the old one is given the same value.
 - Each case in the list of when the whole suite runs, given as a test, produces a whole run, including a change that touches Go packages and also the Makefile.
 - Formatting and vet run on every change, and the checks before promotion and in CI are never narrowed, apart from the race check of case 2.
 - A change to a Go file outside `internal/runstate`, with tests narrowed, still runs the tests of `internal/runstate`.
