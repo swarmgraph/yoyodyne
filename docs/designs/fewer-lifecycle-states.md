@@ -4,6 +4,10 @@ kind: design
 title: 'Fewer lifecycle states: one record for every wait and hold, one meaning for each recovery decision, one writer for each store'
 supports:
     - v1-goals
+covers:
+    - internal/followup
+    - internal/runstate
+checked_at: e53acf2d0fc59a8c795bc9573dc64237cb1c9678
 status: active
 revisions:
     - action: created
@@ -14,6 +18,10 @@ revisions:
       by: architect
       at: 2026-11-22T16:41:12.483636Z
       reason: Checked against the code at main 939bc805 on Nov 22. The brake on new work was never folded and has grown its own pieces, now mapped onto the follow-up's deadlines; the landing hold is ruled the one exception; the operator's pause is one file at the state root; the development manager's wait is kept on her list, with a sweep of its own; about twenty holds known only by file name are listed for an inventory that goes first, and the invariant is recorded after it.
+    - action: amended
+      by: architect
+      at: 2026-12-03T21:58:51.325505Z
+      reason: 'yoyodyne-ihd7.8: names the code this design describes, so it is checked against that code as it changes: the follow-up records and the run state records where its holds and waits are kept, both folders confirmed present on main at e53acf2d0fc5 by listing. The reviewer''s checklist is resent word for word; nothing the design says changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -25,6 +33,11 @@ approvals:
       by: harness
       at: 2026-11-22T16:41:12.483636Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3483, for document-3483.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 2
+      by: harness
+      at: 2026-12-03T21:58:51.325505Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4938, for document-4938.1 under the automatic approval policy
 ---
 # Fewer lifecycle states: one record for every wait and hold, one meaning for each recovery decision, one writer for each store
 
