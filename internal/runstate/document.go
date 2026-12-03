@@ -43,6 +43,23 @@ type DocumentPublication struct {
 	// Answers are the work items the role said the document is the design or
 	// ruling for. AnsweredItems is what to read.
 	Answers []string `json:"answers,omitempty"`
+	// Covering are the members of an open epic whose code the document covers,
+	// found when it was written while epic mode was on. They make the document
+	// inside the epic as Answers do, without saying it is a member's design or
+	// ruling. EpicItems is what to read.
+	Covering []string `json:"covering,omitempty"`
+}
+
+// EpicItems is every work item that places the document inside an open epic:
+// the items it answers, and the members whose code it covers.
+func (d DocumentPublication) EpicItems() []string {
+	items := d.AnsweredItems()
+	for _, id := range d.Covering {
+		if id = strings.TrimSpace(id); id != "" && !slices.Contains(items, id) {
+			items = append(items, id)
+		}
+	}
+	return items
 }
 
 // AnsweredItems is every work item the document answers: each one its owner said
@@ -58,10 +75,13 @@ func (d DocumentPublication) AnsweredItems() []string {
 }
 
 // SameHandoff reports whether two records are of the same handoff. What the
-// document answers is left out: it is read only before a run starts, and a run
-// recorded by a build that did not keep it still carries on.
+// document answers, and the members whose code it covers, are left out: both
+// are read only before a run starts, a run recorded by a build that did not
+// keep them still carries on, and a document tied to a member after it was
+// confirmed is still the same handoff.
 func (d DocumentPublication) SameHandoff(other DocumentPublication) bool {
 	d.Answers, other.Answers = nil, nil
+	d.Covering, other.Covering = nil, nil
 	return reflect.DeepEqual(d, other)
 }
 
@@ -294,7 +314,13 @@ func DocumentAnswers(document artifact.ConfirmedDocument) string {
 	if len(revisions) == 0 {
 		return ""
 	}
-	fields := strings.Fields(revisions[len(revisions)-1].Reason)
+	return ReasonAnswers(revisions[len(revisions)-1].Reason)
+}
+
+// ReasonAnswers is the work item a revision reason names by its first word, or
+// empty where it names none; see DocumentAnswers.
+func ReasonAnswers(reason string) string {
+	fields := strings.Fields(reason)
 	if len(fields) == 0 {
 		return ""
 	}
@@ -367,6 +393,14 @@ func (d DocumentPublication) Validate() error {
 	for _, id := range d.Answers {
 		if !beads.ValidIssueID(id) {
 			return fmt.Errorf("document publication answers %q, which is not a work item identifier", id)
+		}
+	}
+	if len(d.Covering) > artifact.MaxWriteAnswers {
+		return fmt.Errorf("document publication covers the code of %d work items, limit is %d", len(d.Covering), artifact.MaxWriteAnswers)
+	}
+	for _, id := range d.Covering {
+		if !beads.ValidIssueID(id) {
+			return fmt.Errorf("document publication covers the code of %q, which is not a work item identifier", id)
 		}
 	}
 	if d.Retried != nil {
