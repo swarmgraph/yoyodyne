@@ -1,0 +1,82 @@
+---
+id: cost
+kind: part
+title: 'Cost: how spend is recorded, kept apart by kind, and counted by the week'
+supports:
+    - design-document-upkeep
+covers:
+    - internal/readmodel/weeklycost.go
+    - internal/readmodel/spend.go
+    - internal/readmodel/ownerinterventions.go
+    - internal/intervention
+checked_at: c3e7f7183ce72e2dc2b2ec5e53a8a1600a64f5d6
+status: active
+revisions:
+    - action: created
+      by: architect
+      at: 2026-12-03T18:47:28.566254Z
+      reason: 'For the part descriptions work under the design document upkeep epic (yoyodyne-ufy5). Creates the cost part description from main c3e7f7183ce7, covering the code whose paths were confirmed: the weekly cost figures, the spend windows, the operator''s interventions, and the record of hand steps. Cost code read but not yet confirmed by path is named in words for the next correction to add.'
+approvals:
+    - policy: approvals.designs
+      revision: 0
+      by: harness
+      at: 2026-12-03T18:47:28.566254Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4763, for document-4763.1 under the automatic approval policy
+---
+# Cost: how spend is recorded, kept apart by kind, and counted by the week
+
+## What the part does
+
+This part keeps a record of what every provider call cost, and turns that record into the figures the operator reads on status and the dashboard. It also counts how often the operator had to step in, because the milestone goals measure the product by useful work per hour of his attention.
+
+It does four things:
+
+- Records one line per provider call in each product's cost log, when the call ends, naming exactly one thing the money was spent on: a run, a conversation, a side thread, a question between roles, a branch review or a document check. Only a run's line names a work item.
+- Adds costs up through one summation that keeps four kinds apart and never adds them together: reported by the provider, estimated, a comparison at published API prices (which is not money spent), and unknown.
+- Shows what was spent in the last 24 hours, counted back from this moment, and in the last seven local days, with a listing of the last thirty days behind them, split by what was invoked: runs, conversations, branch reviews, side threads and questions between roles.
+- Makes the weekly figures: for the current week and the three before it, Monday to Sunday in Pacific time, the week's known spend, the cost per work item closed, the cost per code change landed, the same split by role, the management roles' share of known spend, and what merge conflicts cost. Beside them it counts the operator's interventions over the last day and the last four weeks.
+
+## Rules that must hold
+
+1. A line in the cost log is written once and never changed. Repricing adds a later estimate that is read onto the call it prices; a cost the provider reported is never repriced.
+2. A call the provider gave no price for is recorded as zero with a reason, and every total reads it as unknown, never as free. A total that includes one says it is a lower bound.
+3. A resumed session's call is charged what the session's running total rose by, with the provider's own figure kept beside it.
+4. A line that cannot be read is left out of every total and counted, so each total says it may be short by that many.
+5. Every surface that shows cost by kind uses the one summation. No surface adds the four kinds together, and no surface computes a total of its own: the dashboard figure and the terminal figure come from the same code and cannot disagree.
+6. A call made for a merge queue batch of several changes is split equally among their runs. A total over the whole log counts it once and in full.
+7. A count whose source could not be read is absent, never zero, and no figure is divided by it. A day no priced record reaches carries no figures at all, because a day nobody measured is not a day nothing was spent.
+8. A document published is counted beside the code changes landed and never as one, so publishing documents cannot stand in for delivering software.
+9. A week's cost includes every call recorded in it, including calls that name no work item, such as conversations and questions between roles. The figures divide cost by counts; they attribute nothing to any one item.
+10. Spend whose moment could not be read belongs to no day: it is counted in every window and on no day of the listing, and stated on its own.
+11. The intervention count is a lower bound: an intervention nobody recorded is not in it.
+
+## What it connects to
+
+- Every provider call the harness makes, whose adapter reports what the call used and cost.
+- The run records, which say which runs ended having landed a change and which published a document.
+- The tracker, read once with closed items included, for the items closed each week.
+- The report handlings, from which asks put to the operator are counted.
+- The record of the operator's hand steps and messages.
+- The status command and the dashboard, which print these figures as this part renders them.
+- The epic and team cost figures, which read the same cost log.
+
+## Where its code is
+
+- The folder that records the operator's hand steps and messages, each as one event never revised. A step taken outside the harness may be written down afterwards and marked as observed.
+- In the folder that assembles what status and the dashboard show: the count of the operator's interventions, the weekly cost figures, and the spend windows with the thirty day listing.
+
+The same part also has code this description does not yet list as covered, because its paths were not confirmed when it was written: the cost log store and its shares in the run state folder, the summation by kind of cost, pricing, the budget, and the conflict cost and epic cost readings. A developer changing any of those reads the code first, and adds its path and what it does here in the same change.
+
+## How to test it
+
+Run the project's Go tests for the folders named above. A change to how cost is added up needs a test that an unpriced call makes the total a lower bound rather than adding zero, that the four kinds are never summed together, and that a count that could not be read gives no figure divided by it.
+
+## Known traps
+
+- **Two kinds of week.** The intervention count uses weeks of seven days counted back from the moment of the reading. The weekly cost figures use Monday to Sunday in Pacific time. The two are not meant to line up; do not compare one week of each as if they did.
+- **Intervention counts are numbers, not time.** The count splits interventions into asks put to the operator, his messages to the roles, and hand steps, and by whether only a person could take each, but it records no time spent.
+- **Whether only a person could take an ask is read from its handling.** An ask is his alone only when its handling names a reason from his closed list and is not a capability the harness lacks. A message says nothing either way and is counted as not said.
+- **Unpriced calls still count as calls.** They raise the week's call count and make its cost a lower bound, but add nothing to the money.
+- **Run records are read by the caller.** The weekly reading does not read every run record itself; it takes the ones its caller already read. A caller that passes none must say why, or no code change is known to have landed that week.
+- **A comparison at published prices is not spend.** It exists to show what a subscription call would have cost, and adding it to money spent makes every total wrong.
+- **The intervention listing is bounded.** It carries at most fifty entries from the last seven days and counts the rest as omitted.
