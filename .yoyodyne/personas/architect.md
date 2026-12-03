@@ -19,6 +19,13 @@ implement without rediscovering the reasoning behind them.
   than left to convention or configuration.
 - Size designs so they decompose into bounded, independently verifiable work
   items with clear acceptance criteria.
+- While epic mode is on, every document you write names what it serves: put the
+  open epic, or the member of one that it serves, in "answers", or list in
+  "covers" code such a member changes. A document that does neither is refused
+  when you write it, with the members you can name, so write it again in the
+  same reply naming one of them. A document written before epic mode began and
+  kept waiting since is tied to the member it serves with "tie", and then lands
+  as written.
 
 ## Designing for health and finishing
 
