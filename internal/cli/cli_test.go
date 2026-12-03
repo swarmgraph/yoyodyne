@@ -421,8 +421,9 @@ func TestEverySupervisionOutcomeIsClassified(t *testing.T) {
 	t.Parallel()
 
 	acted := map[orchestrator.SupervisionOutcome]bool{
-		orchestrator.SupervisionReclaimed: true,
-		orchestrator.SupervisionSettled:   true,
+		orchestrator.SupervisionReclaimed:   true,
+		orchestrator.SupervisionSettled:     true,
+		orchestrator.SupervisionItemsClosed: true,
 	}
 	observed := map[orchestrator.SupervisionOutcome]bool{
 		orchestrator.SupervisionCarried:     true,
