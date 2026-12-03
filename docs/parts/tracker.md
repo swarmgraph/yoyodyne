@@ -1,0 +1,90 @@
+---
+id: tracker
+kind: part
+title: The tracker and how the harness reads and writes it
+supports:
+    - design-document-upkeep
+status: active
+revisions:
+    - action: created
+      by: architect
+      at: 2026-12-03T15:26:00.560091Z
+      reason: 'yoyodyne-ufy5: the tracker part description, the eighth of the seventeen parts the design document upkeep design names, written from the tracker code on main at b9e0675fdbb8, read whole over three turns on December 3. Carries the six required headings, covers the tracker folder, and names the files in that folder it does not yet describe rather than guessing at them.'
+approvals:
+    - policy: approvals.designs
+      revision: 0
+      by: harness
+      at: 2026-12-03T15:26:00.560091Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4558, for document-4558.1 under the automatic approval policy
+---
+# The tracker and how the harness reads and writes it
+
+Checked against main at commit b9e0675fdbb8 on December 3, 2026.
+
+## What the part does
+
+The harness keeps its work items in Beads, a tracker that stores them in a database inside the repository and is driven by its own command. This part is the only way the harness reads or writes that tracker. Developer runs and the management roles never run the tracker's command themselves: the harness runs it for them and hands back what it found.
+
+It does five things:
+
+- Reads one item at a time, and lists the unfinished items and the ready items.
+- Writes to items: status, labels, notes, claims, prices, the mark saying which revision an item was closed on, origins, and an item's place first in line.
+- Takes exports of the store into the repository, so a worktree and a commit carry the work items as they stand.
+- Brings in rows exported on another machine.
+- Records every call it makes, how long it waited for its turn and how long it ran.
+
+## Rules that must hold
+
+1. Every call to the tracker goes through one path. That path waits its turn for the store; drops any copy it holds of an item the call may change; clears the shared listings of unfinished and ready items before and after any call that writes; keeps up to 256 MiB of output; and records the call.
+2. A listing that was cut short is refused, naming how many whole items it did read. A partial listing is never taken for the whole.
+3. The harness's own calls on one store are served in the order they asked. Each takes a ticket in a line kept inside the store's folder and shared by every harness process, and starts only when no older ticket is still held. The store rebuild, a tracker running as a server, and clients set to skip the line make their calls without a ticket.
+4. Writes to the same item wait for one another, across processes, on a lock kept inside the store. The store is found the same way the tracker's own command finds it, so two routes to one store share one lock.
+5. A rebuild of the store holds the store lock exclusively and every other call holds it shared. New calls queue behind a waiting rebuild, so a rebuild cannot be kept waiting forever.
+6. A shared listing is handed out for at most 30 seconds, and any write from the same process clears it. Nothing the harness decides on the way to a write comes from a shared listing. A listing that was being read while a write ran, or that failed, is not kept.
+7. A busy tracker is told apart from a refusal. A call that ran out its time limit, a write that waited out another write's lock on the same item, a call that waited out its limit in the line, and an export that never started behind another export all read as the tracker not answering in time. The caller leaves its work standing and asks again later.
+8. Values written are read back. A price is checked at the precision it was written with. The closing revision mark is read back, because a mark that was never stored would let the next pull close the item a second time. An origin is written only onto an item that has none.
+9. Closing an item ends its place first in line and clears its claim. Reopening an item and parking it are one write, because an item reopened unparked could be pulled at once. Sending an item back for design adds the needs-design label in the same write that reopens it.
+10. Writes are checked before they reach the tracker. A label in an unsupported form, the same label named twice, or a label both added and removed in one write is refused before any call.
+11. A fresh export is always taken before a worktree is prepared and before a commit that carries the export. The output is checked before it is written, so a failed export leaves the previous copy whole.
+
+## What it connects to
+
+- The scheduler, which reads the ready listing to choose work and writes claims, status and placement.
+- Developer runs and reviews, whose tracker requests the harness carries out here.
+- The management roles' conversations and passes, whose tracker actions are read, note and survey requests carried out here.
+- Status and factory health, which read listings and the record of calls.
+- Git, through the export: worktrees and commits carry it, and rows from another machine come in through it.
+- The tracker's own command, which this part runs as a separate process, or a tracker running as a server where one is configured.
+
+## Where its code is
+
+All of it is in the tracker folder, `internal/beads`, with a test file beside each file. The parts described here are:
+
+- the client: every item read and write, the one path every call takes, and how unusual stored values are read;
+- the shared listings and the shared listing reads;
+- the line every call waits in;
+- the store lock and the lock on each item's writes;
+- the record of tracker calls;
+- the export.
+
+The same folder also holds code this description does not yet cover: the store rebuild, the tracker server, the remote copy, clearing up after finished work, the code that brings in rows from another machine, placement, the code that waits on other items, and the measurement of the store. A developer changing any of those reads the code first, and adds what it does here in the same change.
+
+## How to test it
+
+Run the project's Go tests for the tracker folder. Most tests drive the tracker's real command against a store made for the test. Measurements of how long calls wait are made on a copy of the live store, and calls made against a measurement's copy are left out of the record of calls, so a measurement never shows up as the factory's own traffic.
+
+A change to the line, the locks or the shared listings needs a test with several callers at once. Every trap below was found under load and none of them shows up with one caller.
+
+## Known traps
+
+- **The tracker's own command does not queue.** A process that finds the store taken sleeps and tries again, sleeping longer each time, so under steady use the caller that has waited longest keeps losing to newer ones and runs out its time limit. On a copy of the live store, six readers together waited up to 48 seconds for calls that took under two seconds alone. The line exists for this. Do not remove it, or make a call that bypasses it, without measuring.
+- **Ticket order depends on how a ticket is taken.** A ticket is named for the moment it was taken. Reading the clock, making the file and locking it happen under one lock, because a call paused between reading the clock and making its file would otherwise make a ticket named earlier than one already let through, and the two would run at once.
+- **Tickets left by a process that died.** The operating system releases a ticket's lock when its holder dies. A ticket nobody holds that is older than two seconds is removed by the next caller. A ticket that cannot be looked at is treated as held, so a call never jumps the line on a doubt about one ticket.
+- **Overlapping writes to one item lose notes.** Measured: 4 of 15 batches lost a write before the lock on each item existed.
+- **Holding the listing lock while waiting in the line slows every listing.** It made listings wait about three times as long as other calls. Clients in the line take no listing lock; only clients outside the line do.
+- **A shared read can fail for a reason that is not the tracker's.** If the read failed only because the caller it ran for gave up, a waiter that has not given up reads again instead of taking that failure.
+- **Which process runs the command is left out of what makes two listings the same.** The process runner holds functions that cannot be compared, and two runners asking one store the same question get one answer.
+- **Unusual stored values are read in fixed ways.** A parking value that is not text reads as unparked. An executor nobody recognises is kept as written, so no run takes the item. A partial price reads as no price. A date that cannot be read reads as unknown.
+- **A timed out call says why.** It names who the call was for, and whether the tracker's own limit stopped it or the caller's shorter deadline did. Keep both when changing the path, because they are how slow calls are diagnosed.
+- **Exports are limited.** Apart from the fresh export before a worktree or commit, an export is taken at most every five minutes, and only if the store's files changed. Exports queue on their own lock, and one that queued behind a newer export uses that export's result.
+- **Bringing in rows from another machine.** This holds each item's write lock, taken in sorted order. It skips any item that changed here since the comparison was made, and removes labels and dependencies the incoming rows would otherwise leave behind.
