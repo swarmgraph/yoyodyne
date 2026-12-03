@@ -11,9 +11,10 @@
 // The check runs after the landing and nothing waits on it. A document too
 // large to send, or a change to its covered paths too large to send, is
 // recorded as cannot tell and nothing is spent. The weekly budget for
-// document upkeep, which will stop the check when it is spent, is the next
-// piece of that design and is not here yet; until then each landing is held
-// to at most MaxChecksPerLanding calls by internal/budget.
+// document upkeep (budget.go) stops the checks once it is spent, and each
+// landing is also held to at most MaxChecksPerLanding calls by internal/budget.
+// The scheduled document pass that works the documents due within the same
+// budget is upkeep.go.
 package doccheck
 
 import (
@@ -83,6 +84,10 @@ type Checker struct {
 	// works only on the epics the operator named it refuses, and nothing is
 	// checked or recorded. Nil asks nothing.
 	MayStart func(maystart.Start) maystart.Decision
+	// Budget reads the week's budget for document upkeep. Once it is spent no
+	// check is made: the documents the landing touched are left behind the
+	// code and listed as needs review. Nil holds the checks to no budget.
+	Budget func() (Budget, error)
 }
 
 // CheckLanding checks every document covering a path the landing at commit
@@ -102,6 +107,14 @@ func (c Checker) CheckLanding(ctx context.Context, commit string) ([]Check, erro
 	if c.MayStart != nil && !c.MayStart(maystart.DocumentCheckAfterLanding()).MayStart() {
 		return nil, nil
 	}
+	var week *Budget
+	if c.Budget != nil {
+		read, err := c.Budget()
+		if err != nil {
+			return nil, fmt.Errorf("read the week's budget for document upkeep, so nothing is checked: %w", err)
+		}
+		week = &read
+	}
 	touched := make(map[string]bool, len(files))
 	for _, file := range files {
 		touched[file] = true
@@ -117,6 +130,9 @@ func (c Checker) CheckLanding(ctx context.Context, commit string) ([]Check, erro
 				continue
 			}
 			seen[document.ID] = true
+			if week != nil && week.Spent() {
+				return recorded, nil
+			}
 			decision := budget.Decide(budget.Spent{Turns: asked}, budget.Limits{Turns: MaxChecksPerLanding})
 			if !decision.Permission.Granted() {
 				return recorded, nil
@@ -127,6 +143,9 @@ func (c Checker) CheckLanding(ctx context.Context, commit string) ([]Check, erro
 			}
 			if spent {
 				asked++
+				if week != nil {
+					week.Add(check.CostUSD, check.CostKnown)
+				}
 			}
 			if err := c.Record.Append(check); err != nil {
 				return recorded, err

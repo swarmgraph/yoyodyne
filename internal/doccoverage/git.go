@@ -204,3 +204,10 @@ func (g Git) Diff(ctx context.Context, commit string, paths []string) (string, e
 	args := append([]string{"diff", "--no-color", "--no-ext-diff", commit + "^1", commit, "--"}, paths...)
 	return g.run(ctx, args...)
 }
+
+// DiffBetween is the change from from to to made to paths, as Git shows a
+// patch.
+func (g Git) DiffBetween(ctx context.Context, from, to string, paths []string) (string, error) {
+	args := append([]string{"diff", "--no-color", "--no-ext-diff", from, to, "--"}, paths...)
+	return g.run(ctx, args...)
+}

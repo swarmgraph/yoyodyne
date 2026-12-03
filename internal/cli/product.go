@@ -818,6 +818,9 @@ func (p *product) residents(host *supervise.Supervisor, log func(format string, 
 	if watch, ok := p.documentCheck(repository, log); ok {
 		residents = append(residents, watch)
 	}
+	if pass, ok := p.documentUpkeep(log); ok {
+		residents = append(residents, pass)
+	}
 	var server *supervise.TrackerServer
 	if p.runner != nil {
 		server = p.trackerServer(repository, log)

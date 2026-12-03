@@ -107,6 +107,10 @@ type Config struct {
 	// empty, so a project that says nothing keeps the revision it had before the
 	// key existed.
 	Intake Intake `yaml:"intake,omitempty" json:"intake,omitzero"`
+	// Documents is how documents are kept true of the code (documents.go),
+	// omitted from the serialized form while empty, so a project that says
+	// nothing keeps the revision it had before the key existed.
+	Documents Documents `yaml:"documents,omitempty" json:"documents,omitzero"`
 	// ReviewThreads is the Slack review thread kept for each pull request a
 	// person merges (reviewthreads.go). It is the operator's, as the mcp section
 	// it points into is, and empty unless the project writes it.
@@ -1461,6 +1465,7 @@ func (c Config) Validate() error {
 	var problems []string
 
 	problems = append(problems, c.productProblems()...)
+	problems = append(problems, documentsProblems(c.Documents)...)
 	problems = append(problems, namedContextProblems("codex", c.Codex)...)
 	problems = append(problems, namedContextProblems("claude_code", c.ClaudeCode)...)
 	if c.Execution.MaxConcurrentDevelopers < 1 {

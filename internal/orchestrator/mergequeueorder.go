@@ -185,7 +185,7 @@ func (c MergeQueueChoice) Why() string {
 	case MergeQueueRuleSplit:
 		why = "it is in a part of a code candidate that failed and was split"
 	case MergeQueueRuleDocument:
-		why = "it is a document, and documents go ahead of code that is not priority 0"
+		why = "it is a document, and a document goes ahead of code that is not priority 0 only where that code was admitted after it, so it never starts ahead of code already waiting"
 	case MergeQueueRulePriority:
 		why = "it is code, and the most urgent priority waiting is taken first"
 	case MergeQueueRuleUnreadable:
@@ -800,7 +800,14 @@ func queuePassedOver(waiting []runstate.MergeQueueEntry, chosen runstate.MergeQu
 // already in progress, nor into a higher rule, because each rule's members are
 // chosen before placement is looked at.
 //
-// Under rule 3 the documents go in the order documentsInOrder gives: an entry
+// Under rule 3 a document is taken only where no code entry admitted before
+// it is waiting (notBehindCode), so a document never starts ahead of code
+// already waiting: documents do not take code's turns
+// (docs/designs/design-document-upkeep.md, section 5). Code admitted after a
+// document does not hold it back, so a document waits at most for the code
+// that was already there.
+//
+// Among those, the documents go in the order documentsInOrder gives: an entry
 // still to be tried alone after a failed document candidate first, then those
 // whose items were placed first, then the rest in admission order. The first
 // of them heads the document candidate, which further documents may share
@@ -856,7 +863,7 @@ func rank(candidates []rankedEntry, lastDocument bool) (rankedEntry, string, boo
 	// under rule 4 or rule 5.
 	codeWaits := slices.ContainsFunc(candidates, func(r rankedEntry) bool { return !r.document })
 	passedOver := false
-	if documents := documentsInOrder(candidates); len(documents) > 0 {
+	if documents := notBehindCode(documentsInOrder(candidates), candidates); len(documents) > 0 {
 		if lastDocument && codeWaits {
 			passedOver = true
 		} else {

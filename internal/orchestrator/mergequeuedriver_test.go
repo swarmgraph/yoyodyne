@@ -11,11 +11,13 @@ package orchestrator
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/review"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
@@ -571,9 +573,38 @@ func TestAPassLandsAnEntryTheOrderPutsAheadOfAnEarlierAdmittedOne(t *testing.T) 
 
 	f := newPromotionFixture(t, landLocally)
 	f.tracker.Item.Priority = 4
-	f.tracker.Item.Description += "\nprotected-path grant: docs/designs/order.md\n"
 	pipeline := f.worker.Pipeline
 	pipeline.Config.Checks = []string{"true"}
+	base := gitLine(t, f.repository, "rev-parse", "main")
+	admitted := f.runs.(*admittedRun)
+	admitted.state.BaseCommit = gitLine(t, f.repository, "merge-base", "main", f.head)
+	f.tracker.HoldsItem(beads.WorkItem{ID: "yoyodyne-urgent", Title: "Urgent work", Status: "in_progress", Priority: 0})
+	urgent := f.admitAnotherFor(queueKey, "yoyodyne-urgent", "urgent-change", "urgent.txt", "priority 0 code\n")
+	admitted.others[urgent.RunID] = withBase(admitted.others[urgent.RunID], base)
+
+	pass := f.pass(queueKey)
+	// The log is newest first.
+	order := gitLine(t, f.repository, "log", "--format=%s", "main")
+	urgent1, code1 := strings.Index(order, "merge queue candidate for yoyodyne-urgent"), strings.Index(order, "merge queue candidate for yoyodyne-task Add the feature")
+	if urgent1 < 0 || code1 < 0 || urgent1 < code1 {
+		t.Fatalf("the priority 0 code should have landed before the earlier priority 4 code (pass: %#v); log:\n%s", pass, order)
+	}
+}
+
+// A document landing does not take a code change's turn: a design admitted
+// after code that is still waiting lands after that code, through the same
+// pass, and its candidate runs the project's document checks rather than its
+// code checks (docs/designs/design-document-upkeep.md, section 5).
+func TestADesignAdmittedAfterCodeLandsAfterItAndRunsOnlyTheDocumentChecks(t *testing.T) {
+	t.Parallel()
+
+	f := newPromotionFixture(t, landLocally)
+	f.tracker.Item.Priority = 4
+	f.tracker.Item.Description += "\nprotected-path grant: docs/designs/order.md\n"
+	pipeline := f.worker.Pipeline
+	codeCheck := "echo the code check"
+	pipeline.Config.Checks = []string{codeCheck}
+	pipeline.Config.DocumentChecks = []string{"echo the document check"}
 	pipeline.Config.Product.Designs = "docs/designs"
 	base := gitLine(t, f.repository, "rev-parse", "main")
 	admitted := f.runs.(*admittedRun)
@@ -584,8 +615,16 @@ func TestAPassLandsAnEntryTheOrderPutsAheadOfAnEarlierAdmittedOne(t *testing.T) 
 	pass := f.pass(queueKey)
 	order := gitLine(t, f.repository, "log", "--format=%s", "main")
 	design1, code1 := strings.Index(order, "merge queue candidate for yoyodyne-task The change on design-change"), strings.Index(order, "merge queue candidate for yoyodyne-task Add the feature")
-	if design1 < 0 || code1 < 0 || design1 < code1 {
-		t.Fatalf("the design should have landed before the lower-priority code (pass: %#v); log:\n%s", pass, order)
+	if design1 < 0 || code1 < 0 || design1 > code1 {
+		t.Fatalf("the design should have landed after the code admitted before it (pass: %#v); log:\n%s", pass, order)
+	}
+	generations, err := f.queue.Generations(queueKey, design.EntryID)
+	if err != nil || len(generations) == 0 {
+		t.Fatalf("generations of the design = %#v, %v", generations, err)
+	}
+	last := generations[len(generations)-1]
+	if commands := last.Checks.Commands; !slices.Contains(commands, "echo the document check") || slices.Contains(commands, codeCheck) {
+		t.Fatalf("the design's candidate ran %v, want the document checks and not the code checks", commands)
 	}
 }
 

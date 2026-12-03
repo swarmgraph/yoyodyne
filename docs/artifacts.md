@@ -965,7 +965,8 @@ true**, **untrue**, or **cannot tell**, with at most three sentences saying
 why. The check runs after the landing and nothing waits on it. A landing that
 changes only documents is not checked, nor is a document against the landing
 that revised it. A document over 64 KiB, or a change to its code over 32 KiB,
-is recorded as cannot tell and nothing is sent. One landing makes at most 12
+is recorded as cannot tell and nothing is sent. Once the week's budget for
+document upkeep is spent no check is made. One landing makes at most 12
 checks, and the supervisor checks at most the last five landings it finds at
 one look; a provider with no lightest model makes none, and none is made while
 epic mode is on. A document a landing
@@ -978,7 +979,43 @@ changes. The last check of a document is the later of its header's
 landing no longer counts as behind. A check older than the document's latest
 revision says nothing about it. What each check cost is in the cost log under
 the phase `document-upkeep`, named by the check, and counts in every total of
-that log. The weekly budget for this upkeep is not built yet.
+that log.
+
+### The scheduled document pass and the weekly budget
+
+Once a day the supervisor takes the documents due, needs update first and then
+needs review, the longest waiting first in each, and settles each one against
+the code as the target branch holds it. Each is one session on the cheaper
+model of the architect's provider (`execution.model_kinds`), never the
+strongest, handed the document whole and the change to the code it covers
+since its last check (the landing a check found it untrue or could not tell
+after included), or that code whole where it was never checked, with no tools.
+It answers like the quick check: **still true** clears the document from the
+list, **untrue** leaves it at needs update with what is wrong, for the
+architect, and **cannot tell** leaves it at needs review. The answer is added
+to the record of document checks, marked as the scheduled pass's, and its cost
+to the cost log under `document-upkeep`; nothing in the repository changes. A
+document that covers no code, one whose evidence is over 64 KiB, and one
+already found untrue, or already settled by the pass, with nothing it covers
+changed since, are left for the architect and not asked again.
+One pass settles at most 20 documents. It does not run while epic mode is on.
+When it last ran is read from the record, so a restart does not run it again
+within the day once it has settled anything.
+
+The quick checks and the pass share one weekly budget, by provider reported
+cost: `documents.upkeep_weekly_budget` in dollars
+([configuration](configuration.md#documentsupkeep_weekly_budget)), or, left
+unset, a tenth of the previous week's known provider spend, and no limit in a
+project's first recorded week. The week is the one the weekly cost figures
+count, Monday to Sunday in Pacific time. The pass starts a document only where
+what is left covers the larger of that document's last upkeep cost and one
+dollar. `yoyo status` says the budget under the documents due line: what is
+left and where the limit comes from, or, once it is spent, that the documents
+due wait until the next week begins, and when.
+
+The revision a document found untrue needs is still the architect's to write;
+the pass writes none, and the weekly landing that would move `checked_at` in
+the headers of documents found still true is not built.
 
 The first list starts from the review of every design against the code
 (yoyodyne-ifd.437.84): each design its summary's verdict table calls partly

@@ -256,12 +256,12 @@ func TestNothingIsCheckedAheadOnATargetThatLandsThroughAPullRequest(t *testing.T
 
 // The candidate checked ahead is the entry the queue's order would take next,
 // not the next one admitted. With code, a design, code and a second design
-// admitted in that order and no priority 0 code, the worker takes the first
-// design (documents go ahead of other code), and once it has landed the order
-// takes ordinary code next, the code admitted first, because a document never
-// lands twice in a row while code waits; in admission order it would have been
-// the code admitted between the designs, and by the document rule alone the
-// second design.
+// admitted in that order and no priority 0 code, the worker takes the code
+// admitted first, because a document never starts ahead of code already
+// waiting, and checks the first design ahead: once that code has landed no
+// code admitted before the first design waits. In admission order the same
+// would be true, so the test also holds that the code admitted between the
+// designs, which by priority alone would come next, is not what is checked.
 func TestTheCandidateCheckedAheadIsTheOneTheOrderTakesNext(t *testing.T) {
 	t.Parallel()
 
@@ -286,14 +286,14 @@ func TestTheCandidateCheckedAheadIsTheOneTheOrderTakesNext(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Work() error = %v", err)
 	}
-	if verification.Entry.EntryID != firstDesign.EntryID {
-		t.Fatalf("worked entry %d, want the first design, entry %d", verification.Entry.Order, firstDesign.Order)
+	if verification.Entry.EntryID != f.entry.EntryID {
+		t.Fatalf("worked entry %d, want the code admitted first, entry %d, ahead of the design admitted after it", verification.Entry.Order, f.entry.Order)
 	}
 	if verification.Ahead == nil {
-		t.Fatalf("nothing was checked ahead (%q), want the code admitted first", verification.Waiting)
+		t.Fatalf("nothing was checked ahead (%q), want the first design", verification.Waiting)
 	}
-	if got := verification.Ahead.Entry; got.EntryID == between.EntryID || got.EntryID == secondDesign.EntryID || got.EntryID == firstDesign.EntryID {
-		t.Fatalf("checked entry %d ahead, want the code admitted first, which the order takes after a design (not entry %d, admitted next, nor the second design, entry %d)", got.Order, between.Order, secondDesign.Order)
+	if got := verification.Ahead.Entry; got.EntryID != firstDesign.EntryID {
+		t.Fatalf("checked entry %d ahead, want the first design, entry %d, which the order takes once the code before it has landed (not entry %d, admitted after it, nor the second design, entry %d, which waits behind that code)", got.Order, firstDesign.Order, between.Order, secondDesign.Order)
 	}
 }
 
