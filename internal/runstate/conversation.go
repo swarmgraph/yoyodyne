@@ -77,13 +77,20 @@ type Conversation struct {
 	// until a turn completes, and a conversation that has taken turns without one
 	// is continued from its record rather than from a session.
 	ProviderSessionID string `json:"provider_session_id,omitempty"`
+	// ProviderSessionCheckout is the clean checkout the turn that last named
+	// that session ran in, and empty where it ran in the repository. A provider
+	// can keep a session under the directory it ran in, so a turn running in the
+	// architect's checkout does not resume a session opened in the repository,
+	// or the other way round, and continues from the record instead.
+	ProviderSessionCheckout string `json:"provider_session_checkout,omitempty"`
 	// SessionSetAside is what the provider said when it refused this
 	// conversation's session as too long to continue, and empty once a fresh
 	// session has served a turn. It is what lets a rebuild tell the role why it
 	// has no session, rather than inferring a reason from the session's absence.
 	SessionSetAside string `json:"session_set_aside,omitempty"`
 	// ProviderSessionBytes is how large that session has grown, as the harness
-	// measures it: every prompt it sent the session and every reply it got back,
+	// measures it: every prompt it sent the session, every reply it got back,
+	// and what the session's tool calls returned,
 	// the system prompt aside because each request carries that anew. It is what
 	// decides when the session is compacted, and ProviderSessionBudgetBytes is the
 	// size at which it is, recorded beside it so a reader can see how close a

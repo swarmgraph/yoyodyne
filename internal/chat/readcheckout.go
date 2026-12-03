@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/oneline"
@@ -35,6 +36,10 @@ type ReadCheckout struct {
 	// Shared is true where another message was reading it already, so it was
 	// read where it stood rather than moved.
 	Shared bool `json:"shared,omitempty"`
+	// Reads are the paths read and searches made in it during the message, in
+	// the order the provider reported them, each as the provider's stream
+	// named it (backend.ReadTargetKey).
+	Reads []string `json:"reads,omitempty"`
 }
 
 // ReadCheckouts readies the checkout for one message and holds it until the
@@ -68,4 +73,96 @@ func (s *Session) holdReadCheckout(ctx context.Context) (*ReadCheckout, func(), 
 		return nil, func() {}, err
 	}
 	return &checkout, release, nil
+}
+
+// A turn holding the checkout names it to the provider adapter, which runs the
+// turn there with the reviewer's reading tools confined to it, where its sandbox
+// can confine them (backend.ReadsCheckout). A turn holding none runs in the
+// repository with no tools, as every management turn did before.
+
+// readCheckoutPath is the checkout the message in flight reads, and empty
+// where it holds none.
+func (s *Session) readCheckoutPath() string {
+	if s.readCheckout == nil {
+		return ""
+	}
+	return s.readCheckout.Path
+}
+
+// sessionMovedDirectory reports a provider session opened in a directory
+// other than the one this turn runs in: in the repository where this turn runs
+// in the checkout, or the other way round. Claude Code keeps a session under the
+// directory it ran in and cannot resume it from another, so such a session is
+// not offered: the turn is rebuilt from the conversation's record instead,
+// exactly as one with no session is, and the session it starts is the one
+// resumed from then on. A conversation moves this way once when its checkout
+// is first held, and again only on a message whose checkout could not be
+// readied.
+func (s *Session) sessionMovedDirectory() bool {
+	return s.state.ProviderSessionID != "" && s.state.ProviderSessionCheckout != s.readCheckoutPath()
+}
+
+// toolReads are the reads one turn made with its tools, one per call
+// however often the provider reported it.
+type toolReads struct {
+	seen    map[string]bool
+	targets []string
+}
+
+func (r *toolReads) add(id, target string) {
+	if target == "" {
+		return
+	}
+	if id != "" {
+		if r.seen[id] {
+			return
+		}
+		if r.seen == nil {
+			r.seen = map[string]bool{}
+		}
+		r.seen[id] = true
+	}
+	r.targets = append(r.targets, target)
+}
+
+// observeToolUse follows the tool calls a turn's stream reports: what each
+// read, where the adapter named it, and how much each result returned. A call
+// made inside another, such as a sub-agent's, returned its result to that call
+// rather than to the session, so only the session's own are counted.
+func (s *Session) observeToolUse(event execution.Event) {
+	if event.Type != execution.EventCommandStarted && event.Type != execution.EventCommandCompleted {
+		return
+	}
+	var call struct {
+		ID           string `json:"tool_use_id"`
+		Parent       string `json:"parent_tool_use_id"`
+		Read         string `json:"read"`
+		ContentBytes int    `json:"content_bytes"`
+	}
+	if json.Unmarshal(event.Payload, &call) != nil {
+		return
+	}
+	s.turnReads.add(call.ID, call.Read)
+	if event.Type == execution.EventCommandCompleted && call.Parent == "" && call.ContentBytes > 0 {
+		s.turnToolBytes += call.ContentBytes
+	}
+}
+
+// recordCheckoutReads records what the turn read in the checkout the message
+// holds, at the commit it stands at, and adds the reads to the reply. A turn
+// that read nothing records nothing: the commit is already on the log.
+func (s *Session) recordCheckoutReads(reply *Reply) error {
+	if s.readCheckout == nil || (len(s.turnReads.targets) == 0 && s.turnToolBytes == 0) {
+		return nil
+	}
+	s.readCheckout.Reads = append(s.readCheckout.Reads, s.turnReads.targets...)
+	if reply != nil && reply.Checkout != s.readCheckout {
+		reply.Checkout = s.readCheckout
+	}
+	return s.emit(execution.EventCheckoutRead, map[string]any{
+		"path":              s.readCheckout.Path,
+		"commit":            s.readCheckout.Commit,
+		"reads":             s.turnReads.targets,
+		"tool_result_bytes": s.turnToolBytes,
+	})
 }

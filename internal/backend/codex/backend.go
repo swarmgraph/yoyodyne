@@ -561,6 +561,15 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (returned 
 	if err != nil {
 		return backend.RunResult{}, err
 	}
+	// An architect's turn may name the clean checkout it would read, and that
+	// is refused here for any other role as everywhere (backend.ReadsCheckout).
+	// The architect is given no reads of it on Codex: no profile here keeps
+	// reads inside one directory, and the grant exists only where the sandbox
+	// confines it (docs/decisions/architect-reads-a-clean-checkout.md, point 6).
+	// The turn runs as every architect turn on Codex did before.
+	if _, _, err := backend.ReadsCheckout(request); err != nil {
+		return backend.RunResult{}, err
+	}
 	// Codex has no per-tool control: what an agent may do is decided by the
 	// permission profile and by nothing else. A request naming tools is therefore
 	// refused rather than run with the list quietly dropped, because a caller

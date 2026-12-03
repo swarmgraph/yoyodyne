@@ -551,6 +551,10 @@ var expresses = map[string]expression{
 		asks:     []capability.Capability{capability.WorktreeMutate},
 		gap:      "the correspondence is not the rule: what tools a role gets is decided from its posture, and a bundle that happened to line up with it proves nothing",
 	},
+	"backend.checkout-reads-for-architect": {
+		question: "none: which role may read a clean checkout of the target branch with the reviewer's tools is fixed in code for the architect",
+		gap:      "it is held for one role by name rather than derived from a capability, as the ruling on the architect reading a clean checkout says, so that no bundle or configuration can hand the same reads to another role",
+	},
 	"backend.request-posture": {
 		question: "does the set this agent is held to still hold its own worktree?",
 		asks:     []capability.Capability{capability.WorktreeMutate},

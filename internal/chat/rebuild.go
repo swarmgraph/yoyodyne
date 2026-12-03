@@ -92,7 +92,7 @@ func (s *Session) resumableSession() string {
 	// A turn compacting the session is sent without it, whichever endpoint holds
 	// it; see compact.go. So is a recurring turn starting a session of its own;
 	// see passcontext.go.
-	if s.compacting || s.freshPass {
+	if s.compacting || s.freshPass || s.sessionMovedDirectory() {
 		return ""
 	}
 	if s.state.Backend != "" && s.state.Backend != s.options.Provider {
@@ -111,7 +111,7 @@ func (s *Session) resumableSession() string {
 // question resumableSession asks, asked about the other endpoint.
 func (s *Session) alternateSession() string {
 	alternate := s.options.FailoverEndpoint.Provider
-	if s.compacting || s.freshPass || alternate == "" || s.state.Backend != alternate {
+	if s.compacting || s.freshPass || alternate == "" || s.state.Backend != alternate || s.sessionMovedDirectory() {
 		return ""
 	}
 	return s.state.ProviderSessionID
