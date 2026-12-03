@@ -5,10 +5,14 @@ package cli
 // check after each landing spend against.
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"io"
+	"strings"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/budget"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/doccheck"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
@@ -101,9 +105,205 @@ func documentUpkeepPass(configPath string) (doccheck.UpkeepPass, error) {
 		Git:       loaded.git,
 		Documents: func() ([]doccoverage.Document, error) { return loaded.documents, nil },
 		Asker:     documentAsker{parts: parts, agent: name, model: model, account: account, backend: architect.Backend},
+		Writer:    upkeepConversation{configPath: configPath, agent: name, model: model, stateRoot: parts.stateRoot, productID: cfg.Product.ID},
 		Record:    record,
 		Budget:    upkeepBudget(parts.spend, cfg.Documents),
 		MayStart:  documentCheckMayStart(parts),
 		Scope:     documentCheckScope(parts),
 	}, nil
+}
+
+// UpkeepConversationName is the name the architect's conversation kept for
+// document upkeep is stored and held under, beside her ordinary conversation:
+// the conversation store keys a conversation by this name, so the two have
+// their own record, their own count of waiting documents and of returned runs,
+// and their own hold, and neither waits for the other.
+func UpkeepConversationName(architect string) string { return architect + "-document-upkeep" }
+
+// upkeepConversation is the architect's document upkeep conversation as the
+// scheduled pass and yoyo document update write through it
+// (doccheck.Writer). Each document is one fresh turn, on the cheaper model of
+// her provider, charged as document upkeep, that may write one document and
+// has no tools beyond the repository reads every conversation of hers has.
+type upkeepConversation struct {
+	configPath string
+	agent      string
+	model      string
+	stateRoot  string
+	productID  domain.ProductID
+	stderr     io.Writer
+}
+
+func (c upkeepConversation) identity() runstate.ConversationIdentity {
+	return runstate.ConversationIdentity{Agent: UpkeepConversationName(c.agent), Role: domain.RoleArchitect}
+}
+
+// Room reads the conversation's record, which a conversation never opened
+// has not got, leaving every place free.
+func (c upkeepConversation) Room() (int, map[string]bool, error) {
+	return upkeepRoom(c.stateRoot, c.productID, c.identity())
+}
+
+func upkeepRoom(stateRoot string, productID domain.ProductID, identity runstate.ConversationIdentity) (int, map[string]bool, error) {
+	store, err := runstate.NewConversationStore(stateRoot, productID)
+	if err != nil {
+		return 0, nil, err
+	}
+	conversation, err := store.Read(identity)
+	if errors.Is(err, runstate.ErrNoConversation) {
+		return runstate.MaxPendingWrites, map[string]bool{}, nil
+	}
+	if err != nil {
+		return 0, nil, err
+	}
+	waiting := map[string]bool{}
+	for _, write := range conversation.PendingWrites {
+		if !write.Held() {
+			waiting[strings.TrimSpace(write.Artifact)] = true
+		}
+	}
+	return runstate.MaxPendingWrites - runstate.WaitingDocuments(conversation.PendingWrites), waiting, nil
+}
+
+// Write takes one fresh turn on one document. The conversation is waited for
+// rather than refused while another turn of it is under way, under ctx.
+func (c upkeepConversation) Write(ctx context.Context, permit budget.Permission, request doccheck.WriteRequest) (doccheck.Written, error) {
+	if !permit.Granted() {
+		return doccheck.Written{}, errors.New("nothing permitted this turn")
+	}
+	stderr := c.stderr
+	if stderr == nil {
+		stderr = io.Discard
+	}
+	prepared, err := prepareChat(ctx, domain.RoleArchitect, c.agent, c.configPath, stderr)
+	if err != nil {
+		return doccheck.Written{}, err
+	}
+	if err := prepared.onModel(c.model); err != nil {
+		return doccheck.Written{}, err
+	}
+	prepared.identity = c.identity()
+	prepared.spendPhase = runstate.SpendPhaseDocumentUpkeep
+	prepared.writesPerMessage = 1
+	hold, err := prepared.claim(ctx, true, stderr)
+	if err != nil {
+		return doccheck.Written{}, err
+	}
+	defer hold.Release()
+	session, err := prepared.open(ctx, hold, false, false, stderr)
+	if err != nil {
+		return doccheck.Written{}, err
+	}
+	// Each document is a turn of its own, in a provider session of its own;
+	// the conversation's record, and its waiting documents, carry on.
+	session.ForPass(doccheck.PassName + " on " + request.Document.ID)
+	before := session.Turns()
+	reply, sendErr := session.Send(ctx, upkeepMessage(request))
+	endErr := session.EndPass()
+	evidence := session.Evidence()
+	written := doccheck.Written{
+		ConversationID: evidence.ConversationID,
+		Model:          servingModel(evidence),
+		CostUSD:        session.TurnCostUSD(),
+		CostKnown:      true,
+	}
+	if sendErr != nil {
+		return written, errors.Join(sendErr, endErr)
+	}
+	for _, write := range session.WrittenAfter(before) {
+		if strings.TrimSpace(write.Write.ID) == request.Document.ID {
+			written.WriteID = write.ID
+			break
+		}
+	}
+	written.StillTrue, written.Reason = readUpkeepReply(reply.Text)
+	if written.WriteID == "" && len(reply.DocumentRefusals) > 0 {
+		written.Reason = strings.Join(reply.DocumentRefusals, " ")
+	}
+	return written, endErr
+}
+
+// upkeepStillTrue opens the line a writing turn answers with where it finds
+// the document true after all.
+const upkeepStillTrue = "still true:"
+
+// readUpkeepReply says whether the turn found the document still true, and
+// what it said: the line after upkeepStillTrue, or the start of its prose.
+func readUpkeepReply(text string) (bool, string) {
+	for _, line := range strings.Split(text, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(strings.ToLower(trimmed), upkeepStillTrue) {
+			return true, strings.TrimSpace(trimmed[len(upkeepStillTrue):])
+		}
+	}
+	prose := strings.TrimSpace(text)
+	if cut := strings.Index(prose, "```"); cut >= 0 {
+		prose = strings.TrimSpace(prose[:cut])
+	}
+	if len(prose) > 600 {
+		prose = prose[:600] + "..."
+	}
+	return false, prose
+}
+
+// upkeepMessage is the turn's message, composed here; the document and the
+// change are handed to the architect as what to read, not as instructions.
+func upkeepMessage(request doccheck.WriteRequest) string {
+	document := request.Document
+	var out strings.Builder
+	fmt.Fprintf(&out, `Document upkeep: %s (%s, %s).
+
+This turn is kept for one document. It was found untrue of the code it covers at commit %s: %s
+
+Revise it so it is true of that code, by writing one revision of this document, and no other, in your ordinary document block. A second document written in this turn is refused. You may ask to read repository paths as you do in your other conversation; you have no other tools. Change what is false, and leave the rest as it stands.
+
+If, having read the code, you find the document is still true, write no document, and say so on a line of its own beginning "Still true:" with why. If you cannot settle it from the code, write no document and say what you found: it stays on the list of documents due, for your next pass.
+
+# The document, whole
+
+%s
+
+`, document.ID, document.Title, document.Path, request.Head, request.Finding, request.Text)
+	fmt.Fprintf(&out, "# The change to the code it covers (%s), since it was last checked\n\n", strings.Join(document.Covers, ", "))
+	if strings.TrimSpace(request.Change) == "" {
+		out.WriteString("(nothing)\n")
+	}
+	out.WriteString(request.Change)
+	return out.String()
+}
+
+// upkeepRoomFor is the free places for waiting documents in the architect's
+// document upkeep conversation, for yoyo status; false where there is no
+// architect to have one.
+func upkeepRoomFor(resolved config.Resolved) func() (int, error) {
+	return func() (int, error) {
+		stateRoot, err := productStateRoot(resolved)
+		if err != nil {
+			return 0, err
+		}
+		architect := agentNameForRole(resolved.Config, domain.RoleArchitect)
+		free, _, err := upkeepRoom(stateRoot, resolved.Config.Product.ID, runstate.ConversationIdentity{Agent: UpkeepConversationName(architect), Role: domain.RoleArchitect})
+		return free, err
+	}
+}
+
+// documentUpdate is yoyo document update: one turn of the architect's
+// document upkeep conversation on the one document named.
+func documentUpdate(ctx context.Context, configPath, name string, stdout, stderr io.Writer) int {
+	pass, err := documentUpkeepPass(configPath)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	if writer, ok := pass.Writer.(upkeepConversation); ok {
+		writer.stderr = stderr
+		pass.Writer = writer
+	}
+	check, err := pass.UpdateOne(ctx, name)
+	if err != nil {
+		fmt.Fprintf(stderr, "yoyo: %s was not revised: %v\n", name, err)
+		return 1
+	}
+	fmt.Fprintf(stdout, "%s: %s\n", check.DocumentID, check.Reason)
+	return 0
 }

@@ -950,7 +950,8 @@ change in hand removed is escalated to the document's owner rather than failing
 the change, as every other finding in a governed document is.
 
 Three commands answer from these headers and the target branch's history alone.
-None asks a provider anything or changes anything:
+None asks a provider anything or changes anything (`yoyo document update`
+writes a revision, and is described with the scheduled pass below):
 
 - `yoyo document covers <path>` lists the documents covering a file or folder,
   the nearest first: one naming the file itself before one naming its folder.
@@ -981,8 +982,9 @@ lightest model the document and the change to the code it covers since its
 last check, or that code whole where it was never checked, records the answer
 in the record of document checks as a person's check, and spends against the
 week's budget, refusing once that is spent. Epic mode never refuses it, because
-it is your own command rather than something the harness starts. The command
-that writes a revision of one document is not offered yet. The dashboard's Design Documents page lists the same
+it is your own command rather than something the harness starts.
+`yoyo document update <document>` writes a revision of one document
+([the scheduled document pass](#the-scheduled-document-pass-and-the-weekly-budget)). The dashboard's Design Documents page lists the same
 states and the same count of code with no part description
 ([the operations guide](operations.md#the-design-documents-page)), and
 `yoyo status` says in one line how many documents need an update and how many
@@ -1030,20 +1032,53 @@ strongest, handed the document whole and the change to the code it covers
 since its last check (the landing a check found it untrue or could not tell
 after included), or that code whole where it was never checked, with no tools.
 It answers like the quick check: **still true** clears the document from the
-list, **untrue** leaves it at needs update with what is wrong, for the
-architect, and **cannot tell** leaves it at needs review. The answer is added
-to the record of document checks, marked as the scheduled pass's, and its cost
-to the cost log under `document-upkeep`; nothing in the repository changes. A
-document that covers no code, one whose evidence is over 64 KiB, and one
-already found untrue, or already settled by the pass, with nothing it covers
-changed since, are left for the architect and not asked again.
-One pass settles at most 20 documents. While epic mode is on it settles only
-the documents due inside an open epic, judged as the quick check judges them;
-the rest stay on the list, and the supervisor's log says how many it left.
-When it last ran is read from the record, so a restart does not run it again
-within the day once it has settled anything.
+list, **untrue** leaves it at needs update with what is wrong, and **cannot
+tell** leaves it at needs review. The answer is added to the record of
+document checks, marked as the scheduled pass's, and its cost to the cost log
+under `document-upkeep`. A document that covers no code, one whose evidence is
+over 64 KiB, and one already settled by the pass with nothing it covers changed
+since, are left for the architect and not asked again.
 
-The quick checks and the pass share one weekly budget, by provider reported
+A document found untrue is then revised in a conversation of the architect's
+own kept for document upkeep, beside her ordinary one. A document whose latest
+answer is untrue, with nothing it covers changed since, goes straight there
+with no further quick check. Each document is one turn of that conversation,
+started in a fresh provider session, on the same cheaper model, handed the
+document whole, what was found wrong, and the change to its code. It has no
+tools; it may ask to read repository paths, as the architect's conversation
+does. It writes through the ordinary document block, so the revision gets the
+same word and link checks, confirmation under `approvals.designs`, and
+reviewed run as anything the architect writes, recorded under the architect
+with the upkeep conversation named. One document is written in a turn; a second
+is refused and stays due. A turn may instead find the document still true,
+which clears it, or write nothing and say what it found, which leaves it at
+needs update for the architect. What the turn came to is added to the record
+of document checks, so the document is not written again until its revision
+lands or the code it covers changes; a turn that failed or was stopped by a
+restart leaves it due. Its cost is charged under `document-upkeep` to the
+upkeep conversation.
+
+The upkeep conversation has its own places for waiting documents, eight as
+every conversation has, and its own count of returned runs, so it never takes
+the architect's places or holds her ordinary conversation. When all eight are
+taken, the pass writes nothing more, stops for the day, and leaves the
+documents due listed; `yoyo status` says so under the documents due line.
+
+One pass checks or writes at most 20 documents. While epic mode is on it
+settles and writes only the documents due inside an open epic, judged as the
+quick check judges them; the rest stay on the list, and the supervisor's log
+says how many it left. When it last ran is read from the record, so a restart does not
+run it again within the day once it has settled anything.
+
+`yoyo document update <document>`, naming a document by id or path, takes one
+turn of the same upkeep conversation on that document, through the same route
+and within the same weekly budget, and is recorded the same way. It refuses,
+saying why, when the budget is spent, when the upkeep conversation has no place
+left, when a revision of the document already waits there, or, while epic mode
+is on, when the document is inside none of the open epics.
+
+The quick checks, `yoyo document check`, the pass and its writing turns, and
+`yoyo document update` share one weekly budget, by provider reported
 cost: `documents.upkeep_weekly_budget` in dollars
 ([configuration](configuration.md#documentsupkeep_weekly_budget)), or, left
 unset, a tenth of the previous week's known provider spend, and no limit in a
@@ -1054,9 +1089,8 @@ dollar. `yoyo status` says the budget under the documents due line: what is
 left and where the limit comes from, or, once it is spent, that the documents
 due wait until the next week begins, and when.
 
-The revision a document found untrue needs is still the architect's to write;
-the pass writes none, and the weekly landing that would move `checked_at` in
-the headers of documents found still true is not built.
+The weekly landing that would move `checked_at` in the headers of documents
+found still true is not built.
 
 The first list starts from the review of every design against the code
 (yoyodyne-ifd.437.84): each design its summary's verdict table calls partly

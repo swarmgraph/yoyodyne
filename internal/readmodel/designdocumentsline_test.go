@@ -110,3 +110,22 @@ func TestTheBudgetLineSaysDocumentsDueWaitOnceItIsSpent(t *testing.T) {
 		t.Errorf("line = %q, want nothing where the budget was not asked for", line)
 	}
 }
+
+// Status says when the architect's document upkeep conversation has no place
+// left for a waiting document, which stops the scheduled pass for the day,
+// and says nothing otherwise.
+func TestTheUpkeepLineSaysThePassStoppedWhenTheConversationIsFull(t *testing.T) {
+	t.Parallel()
+	line := (DesignDocuments{Due: 3, UpkeepFull: true}).UpkeepLine()
+	for _, says := range []string{"all 8 places for waiting documents taken", "stops for the day", "3 document(s) due stay listed"} {
+		if !strings.Contains(line, says) {
+			t.Errorf("line %q does not say %q", line, says)
+		}
+	}
+	if line := (DesignDocuments{Due: 3}).UpkeepLine(); line != "" {
+		t.Errorf("line = %q, want nothing while there is room", line)
+	}
+	if line := (DesignDocuments{UpkeepProblem: "the record could not be read"}).UpkeepLine(); line != "the record could not be read" {
+		t.Errorf("line = %q", line)
+	}
+}

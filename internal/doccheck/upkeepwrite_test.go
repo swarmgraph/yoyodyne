@@ -1,0 +1,252 @@
+package doccheck
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/mason-bryant/yoyodyne/internal/budget"
+	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
+)
+
+// writer is the architect's document upkeep conversation as the pass sees it:
+// it answers each writing turn with what a test set, and has the places for
+// waiting documents a test gave it.
+type writer struct {
+	free    int
+	waiting map[string]bool
+	answer  Written
+	asked   []WriteRequest
+}
+
+func (w *writer) Room() (int, map[string]bool, error) { return w.free, w.waiting, nil }
+
+func (w *writer) Write(_ context.Context, permit budget.Permission, request WriteRequest) (Written, error) {
+	if !permit.Granted() {
+		return Written{}, errors.New("not permitted")
+	}
+	w.asked = append(w.asked, request)
+	return w.answer, nil
+}
+
+func wroteRevision() Written {
+	return Written{WriteID: "document-1.1", ConversationID: "chat-upkeep", Model: "sonnet", CostUSD: 0.2, CostKnown: true}
+}
+
+// untrueQueue is a repository whose one document is behind its code.
+func untrueQueue(t *testing.T) (repository, string, string, []doccoverage.Document) {
+	t.Helper()
+	repo := newRepository(t)
+	base := repo.commit(map[string]string{"internal/queue/order.go": "one\n", "docs/designs/queue.md": "# The queue\nIt orders by one.\n"})
+	head := repo.commit(map[string]string{"internal/queue/order.go": "two\n"})
+	return repo, base, head, []doccoverage.Document{{ID: "queue", Title: "The queue", Path: "docs/designs/queue.md", Covers: []string{"internal/queue"}, CheckedAt: base}}
+}
+
+// When the pass finds a document untrue it writes a revision in the upkeep
+// conversation, handed what the check found, and records the turn under the
+// conversation; a later pass does not write it again while the revision waits.
+func TestThePassRevisesADocumentItFindsUntrue(t *testing.T) {
+	t.Parallel()
+
+	repo, _, head, documents := untrueQueue(t)
+	ask := &asker{reply: `{"answer": "untrue", "why": "It says one; the code says two."}`}
+	pass := upkeepPass(t, repo, ask, documents, Budget{LimitUSD: 10})
+	write := &writer{free: 8, answer: wroteRevision()}
+	pass.Writer = write
+
+	result, err := pass.Run(context.Background())
+	if err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+	if len(ask.asked) != 1 || len(write.asked) != 1 || len(result.Written) != 1 {
+		t.Fatalf("asked %d, wrote %d, result %+v; want one check and one writing turn", len(ask.asked), len(write.asked), result)
+	}
+	request := write.asked[0]
+	if request.Head != head || !strings.Contains(request.Finding, "the code says two") || !strings.Contains(request.Text, "It orders by one.") || !strings.Contains(request.Change, "+two") {
+		t.Fatalf("the writing turn was handed %+v", request)
+	}
+	written := result.Written[0]
+	if !written.Writing || !written.Scheduled || written.Written != "document-1.1" || written.Conversation != "chat-upkeep" || written.Answer != doccoverage.AnswerUntrue || !strings.Contains(written.Reason, "waits to land") {
+		t.Fatalf("written = %+v", written)
+	}
+	// What the writing turn cost counts against the week's budget as the pass
+	// goes, beside the check's.
+	if spent := result.Budget.SpentUSD; spent < 0.209 || spent > 0.211 {
+		t.Fatalf("spent = %v, want the check's $0.01 and the turn's $0.20", spent)
+	}
+
+	again, err := pass.Run(context.Background())
+	if err != nil || len(write.asked) != 1 || len(ask.asked) != 1 || again.Left != 1 {
+		t.Fatalf("second pass = %+v, %v; asked %d, wrote %d; want the waiting revision left alone", again, err, len(ask.asked), len(write.asked))
+	}
+}
+
+// A document whose latest answer is untrue, with nothing it covers changed
+// since, goes straight to a writing turn: no quick check is made of it.
+func TestADocumentAlreadyFoundUntrueGoesStraightToAWritingTurn(t *testing.T) {
+	t.Parallel()
+
+	repo, _, head, documents := untrueQueue(t)
+	ask := &asker{reply: `{"answer": "untrue", "why": "unused"}`}
+	pass := upkeepPass(t, repo, ask, documents, Budget{Unlimited: true})
+	write := &writer{free: 8, answer: wroteRevision()}
+	pass.Writer = write
+	if err := pass.Record.Append(Check{ID: "document-check-1", DocumentID: "queue", Path: "docs/designs/queue.md", Commit: head, At: at.Add(-1), Answer: doccoverage.AnswerUntrue, Reason: "order changed"}); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := pass.Run(context.Background())
+	if err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+	if len(ask.asked) != 0 {
+		t.Fatalf("a quick check was made %d time(s) of a document already found untrue", len(ask.asked))
+	}
+	if len(write.asked) != 1 || write.asked[0].Finding == "" || len(result.Settled) != 0 || len(result.Written) != 1 {
+		t.Fatalf("result = %+v, wrote %+v", result, write.asked)
+	}
+}
+
+// With every place for a waiting document in the upkeep conversation taken,
+// the pass stops for the day, writes nothing, and the documents stay due.
+func TestThePassStopsForTheDayWhenTheUpkeepConversationIsFull(t *testing.T) {
+	t.Parallel()
+
+	repo, _, head, documents := untrueQueue(t)
+	ask := &asker{reply: `{"answer": "untrue", "why": "unused"}`}
+	pass := upkeepPass(t, repo, ask, documents, Budget{Unlimited: true})
+	write := &writer{free: 0, answer: wroteRevision()}
+	pass.Writer = write
+	if err := pass.Record.Append(Check{ID: "document-check-1", DocumentID: "queue", Path: "docs/designs/queue.md", Commit: head, At: at.Add(-1), Answer: doccoverage.AnswerUntrue, Reason: "order changed"}); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := pass.Run(context.Background())
+	if err != nil || !result.Full || result.Waiting != 1 || len(write.asked) != 0 || len(ask.asked) != 0 {
+		t.Fatalf("Run() = %+v, %v; asked %d, wrote %d; want it stopped with nothing spent", result, err, len(ask.asked), len(write.asked))
+	}
+	latest, _ := pass.Record.Latest()
+	standings, err := doccoverage.Stand(context.Background(), repo.reader(), documents, head, latest)
+	if err != nil || len(standings) != 1 || standings[0].State != doccoverage.StateNeedsUpdate {
+		t.Fatalf("standings = %+v, %v; want the document still due", standings, err)
+	}
+}
+
+// With the week's budget spent, no writing turn is taken and the document
+// waits for the next week.
+func TestNoWritingTurnIsTakenOnceTheBudgetIsSpent(t *testing.T) {
+	t.Parallel()
+
+	repo, _, head, documents := untrueQueue(t)
+	pass := upkeepPass(t, repo, &asker{}, documents, Budget{LimitUSD: 5, SpentUSD: 5})
+	write := &writer{free: 8, answer: wroteRevision()}
+	pass.Writer = write
+	if err := pass.Record.Append(Check{ID: "document-check-1", DocumentID: "queue", Path: "docs/designs/queue.md", Commit: head, At: at.Add(-1), Answer: doccoverage.AnswerUntrue, Reason: "order changed"}); err != nil {
+		t.Fatal(err)
+	}
+	result, err := pass.Run(context.Background())
+	if err != nil || len(write.asked) != 0 || result.Full || result.Waiting != 1 {
+		t.Fatalf("Run() = %+v, %v; wrote %d", result, err, len(write.asked))
+	}
+}
+
+// A writing turn that finds the document true after all clears it from the
+// list; one already waiting in the upkeep conversation is not written again.
+func TestAWritingTurnMayFindTheDocumentStillTrue(t *testing.T) {
+	t.Parallel()
+
+	repo, _, head, documents := untrueQueue(t)
+	pass := upkeepPass(t, repo, &asker{}, documents, Budget{Unlimited: true})
+	write := &writer{free: 8, answer: Written{StillTrue: true, Reason: "two is what it means by one", ConversationID: "chat-upkeep"}}
+	pass.Writer = write
+	if err := pass.Record.Append(Check{ID: "document-check-1", DocumentID: "queue", Path: "docs/designs/queue.md", Commit: head, At: at.Add(-1), Answer: doccoverage.AnswerUntrue, Reason: "order changed"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pass.Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	latest, _ := pass.Record.Latest()
+	standings, err := doccoverage.Stand(context.Background(), repo.reader(), documents, head, latest)
+	if err != nil || len(standings) != 1 || standings[0].State != doccoverage.StateCurrent {
+		t.Fatalf("standings = %+v, %v; want it cleared", standings, err)
+	}
+
+	waiting := upkeepPass(t, repo, &asker{}, documents, Budget{Unlimited: true})
+	held := &writer{free: 7, waiting: map[string]bool{"queue": true}, answer: wroteRevision()}
+	waiting.Writer = held
+	if err := waiting.Record.Append(Check{ID: "document-check-1", DocumentID: "queue", Path: "docs/designs/queue.md", Commit: head, At: at.Add(-1), Answer: doccoverage.AnswerUntrue, Reason: "order changed"}); err != nil {
+		t.Fatal(err)
+	}
+	if result, err := waiting.Run(context.Background()); err != nil || len(held.asked) != 0 || result.Left != 1 {
+		t.Fatalf("Run() = %+v, %v; wrote %d; want the document already waiting left alone", result, err, len(held.asked))
+	}
+}
+
+// yoyo document update takes one writing turn on the document named, through
+// the same conversation and budget as the pass, and is recorded the same way
+// without counting as a scheduled pass. It refuses with the budget spent or
+// the conversation full, and writes nothing.
+func TestUpdateOneWritesTheNamedDocumentWithinTheBudget(t *testing.T) {
+	t.Parallel()
+
+	repo, _, head, documents := untrueQueue(t)
+	ask := &asker{}
+	pass := upkeepPass(t, repo, ask, documents, Budget{Unlimited: true})
+	write := &writer{free: 8, answer: wroteRevision()}
+	pass.Writer = write
+
+	check, err := pass.UpdateOne(context.Background(), "docs/designs/queue.md")
+	if err != nil {
+		t.Fatalf("UpdateOne() error = %v", err)
+	}
+	if len(ask.asked) != 0 || len(write.asked) != 1 || write.asked[0].Head != head {
+		t.Fatalf("asked %d, wrote %+v", len(ask.asked), write.asked)
+	}
+	if !check.Writing || check.Scheduled || check.Written != "document-1.1" || check.DocumentID != "queue" {
+		t.Fatalf("check = %+v", check)
+	}
+	if latest, _ := pass.Record.Latest(); latest["queue"].Commit != head {
+		t.Fatalf("the turn was not recorded: %+v", latest)
+	}
+
+	spent := upkeepPass(t, repo, ask, documents, Budget{LimitUSD: 5, SpentUSD: 5})
+	spent.Writer = &writer{free: 8}
+	if _, err := spent.UpdateOne(context.Background(), "queue"); err == nil || !strings.Contains(err.Error(), "budget") {
+		t.Fatalf("UpdateOne() with the budget spent = %v", err)
+	}
+	full := upkeepPass(t, repo, ask, documents, Budget{Unlimited: true})
+	full.Writer = &writer{free: 0}
+	if _, err := full.UpdateOne(context.Background(), "queue"); err == nil || !strings.Contains(err.Error(), "no place left") {
+		t.Fatalf("UpdateOne() with the conversation full = %v", err)
+	}
+	if _, err := pass.UpdateOne(context.Background(), "nothing"); err == nil {
+		t.Fatal("a document nobody filed was written")
+	}
+}
+
+// While epic mode is on, yoyo document update writes a document inside an
+// open epic, as the pass settles one, and refuses one inside none of them,
+// writing nothing.
+func TestUpdateOneWhileEpicModeIsOnWritesOnlyADocumentInsideAnOpenEpic(t *testing.T) {
+	t.Parallel()
+
+	repo, _, _, documents := untrueQueue(t)
+	outside := upkeepPass(t, repo, &asker{}, documents, Budget{Unlimited: true})
+	outside.MayStart = epicModeOn(t)
+	outside.Scope = memberTouches("internal/lease")
+	refused := &writer{free: 8, answer: wroteRevision()}
+	outside.Writer = refused
+	if _, err := outside.UpdateOne(context.Background(), "queue"); err == nil || !strings.Contains(err.Error(), "inside none of the epics") || len(refused.asked) != 0 {
+		t.Fatalf("UpdateOne() outside the open epics = %v; wrote %d", err, len(refused.asked))
+	}
+
+	inside := upkeepPass(t, repo, &asker{}, documents, Budget{Unlimited: true})
+	inside.MayStart = epicModeOn(t)
+	inside.Scope = memberTouches("internal/queue")
+	write := &writer{free: 8, answer: wroteRevision()}
+	inside.Writer = write
+	if check, err := inside.UpdateOne(context.Background(), "queue"); err != nil || check.Written != "document-1.1" || len(write.asked) != 1 {
+		t.Fatalf("UpdateOne() inside an open epic = %+v, %v; wrote %d", check, err, len(write.asked))
+	}
+}
