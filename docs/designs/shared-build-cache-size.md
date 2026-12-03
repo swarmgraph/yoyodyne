@@ -4,18 +4,31 @@ kind: design
 title: Builds share the Go build cache across worktrees, and the harness holds the shared cache under a size limit
 supports:
     - operations-goals
+covers:
+    - Makefile
+    - internal/execution/gocache.go
+checked_at: e169b43271a517ed29a62e734d143ca58b766ccc
 status: active
 revisions:
     - action: created
       by: architect
       at: 2026-11-23T00:45:46.862248Z
       reason: 'yoyodyne-ifd.435.92: rules which part of the build cache fix belongs to this project and which to the harness. This project builds with -trimpath in its declared checks; the harness holds the shared cache folder it names under a 40 GiB default limit, trimming hourly, oldest first, never a file changed in the last two hours. Two build pieces.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T12:10:20.528571Z
+      reason: 'yoyodyne-ihd7.8: records the code this design covers, the Makefile its first build piece changes and the file that names the shared cache folder, so the coverage map can show it. The Rejected section is resent word for word; only the header and the revision log change.'
 approvals:
     - policy: approvals.designs
       revision: 0
       by: harness
       at: 2026-11-23T00:45:46.862248Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3617, for document-3617.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 1
+      by: harness
+      at: 2026-12-03T12:10:20.528571Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4522, for document-4522.1 under the automatic approval policy
 ---
 # Builds share the Go build cache across worktrees, and the harness holds the shared cache under a size limit
 
