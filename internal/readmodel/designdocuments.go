@@ -18,6 +18,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/doccheck"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 // DesignDocumentSources is what the reading is taken from.
@@ -47,7 +48,10 @@ type DesignDocumentSources struct {
 	// Budget reads the week's budget for document upkeep, which the quick
 	// check and the scheduled document pass spend against. Nil reads none.
 	Budget func() (doccheck.Budget, error)
-	Now    func() time.Time
+	// UpkeepRoom reads how many places for waiting documents the architect's
+	// document upkeep conversation has free. Nil reads none.
+	UpkeepRoom func() (int, error)
+	Now        func() time.Time
 }
 
 // DesignDocuments is the reading.
@@ -85,6 +89,12 @@ type DesignDocuments struct {
 	// read, and BudgetProblem why it could not be.
 	Budget        *doccheck.Budget `json:"budget,omitempty"`
 	BudgetProblem string           `json:"budget_problem,omitempty"`
+	// UpkeepFull says the architect's document upkeep conversation has no
+	// place left for a waiting document, so the scheduled pass writes no
+	// revision until one is settled, and UpkeepProblem why that could not be
+	// read.
+	UpkeepFull    bool   `json:"upkeep_full,omitempty"`
+	UpkeepProblem string `json:"upkeep_problem,omitempty"`
 }
 
 // DesignDocument is one document on the page.
@@ -210,6 +220,13 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 			reading.Budget = &budget
 		}
 	}
+	if sources.UpkeepRoom != nil {
+		if free, err := sources.UpkeepRoom(); err != nil {
+			reading.UpkeepProblem = "the places for waiting documents in the architect's document upkeep conversation could not be read: " + err.Error()
+		} else {
+			reading.UpkeepFull = free <= 0
+		}
+	}
 	if oldest, found := doccoverage.Oldest(standings); found {
 		for _, document := range reading.Documents {
 			if document.ID == oldest.Document.ID {
@@ -248,6 +265,20 @@ func (d DesignDocuments) BudgetLine() string {
 		return d.Budget.Line() + fmt.Sprintf("; %d document(s) due wait for it", d.Due)
 	}
 	return d.Budget.Line()
+}
+
+// UpkeepLine says, for `yoyo status`, that the architect's document upkeep
+// conversation has every place for a waiting document taken, so the
+// scheduled pass stops for the day and the documents due stay listed. It is
+// empty otherwise.
+func (d DesignDocuments) UpkeepLine() string {
+	switch {
+	case d.UpkeepProblem != "":
+		return d.UpkeepProblem
+	case d.UpkeepFull:
+		return fmt.Sprintf("The architect's document upkeep conversation has all %d places for waiting documents taken, so the scheduled document pass writes no revision and stops for the day until one of them lands or is settled; %d document(s) due stay listed.", runstate.MaxPendingWrites, d.Due)
+	}
+	return ""
 }
 
 // Line is the reading in one line for `yoyo status`: how many documents need

@@ -551,6 +551,7 @@ func (r dashboardReader) DesignDocuments(ctx context.Context) (readmodel.DesignD
 		Editor:        resolved.Config.Services.Dashboard.Editor,
 		Remote:        resolved.Config.Execution.Remote,
 		Budget:        loaded.budget,
+		UpkeepRoom:    loaded.upkeepRoom,
 	}
 	// A state root that cannot be resolved costs the Open links, which the
 	// reading says, and nothing else.

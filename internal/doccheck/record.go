@@ -63,6 +63,12 @@ type Check struct {
 	// ByPerson says a person's `yoyo document check` made the check (one.go),
 	// against the target branch at Commit, as the scheduled pass makes one.
 	ByPerson bool `json:"by_person,omitempty"`
+	// Writing says the check is a writing turn of the architect's document
+	// upkeep conversation (upkeep.go). Written names the revision it wrote,
+	// empty where it wrote none, and Conversation that conversation.
+	Writing      bool   `json:"writing,omitempty"`
+	Written      string `json:"written,omitempty"`
+	Conversation string `json:"conversation,omitempty"`
 }
 
 // Record is the record of document checks for one product, kept in the

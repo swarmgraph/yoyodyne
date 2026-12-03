@@ -23,10 +23,14 @@ import (
 // the requested model are on the request the meter already sees; this is the
 // rest — which conversation, which agent, and on whose account.
 func (s *Session) spendAttribution() spend.Attribution {
+	phase := s.options.SpendPhase
+	if phase == "" {
+		phase = runstate.SpendPhaseConversation
+	}
 	return spend.Attribution{
 		ProductID:      s.options.ProductID,
 		Agent:          s.options.Agent,
-		Phase:          runstate.SpendPhaseConversation,
+		Phase:          phase,
 		AccountAlias:   s.options.AccountAlias,
 		ConfigRevision: s.options.ConfigRevision,
 		Backend:        s.options.Provider,

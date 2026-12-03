@@ -944,7 +944,7 @@ Commands:
   evaluation        read what the Lead Product Manager made of the ideas you brought it
   goals             read the goals and what work serves, and witness and guard it
   stale             read what a change upstream left unanswered downstream
-  document          read which documents cover which code, and which are behind it
+  document          read which documents cover which code and which are behind it, and revise one
   conformance       check the product against what it records about itself
   invariant         record, amend, retire, and read architectural invariants
   directive         record, resolve, and read durable user directives

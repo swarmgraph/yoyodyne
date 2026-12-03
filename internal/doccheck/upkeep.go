@@ -5,8 +5,8 @@ package doccheck
 // then needs review, the longest waiting first in each, and settles each one
 // against the code as the target branch holds it now, within the week's
 // budget for document upkeep: still true clears it from the list, untrue
-// leaves it at needs update with what is wrong, for the architect's next pass,
-// and cannot tell leaves it at needs review.
+// leaves it at needs update with what is wrong, and cannot tell leaves it at
+// needs review.
 //
 // Each document is one fresh session on the standard model, never the
 // strongest, through the same metered call as the quick check, so its cost is
@@ -15,10 +15,22 @@ package doccheck
 // since it was last checked, and has no tools: a provider adapter grants no
 // tool to a session under a read-only role, the architect's included. What it
 // answers is added to the record of document checks, marked as the scheduled
-// pass's; nothing in the repository changes.
+// pass's.
+//
+// A document found untrue is then revised (Writer): one fresh turn of the
+// architect's own conversation kept for document upkeep, which writes through
+// the ordinary document block, so the revision gets the word and link checks,
+// confirmation and a reviewed landing as anything the architect writes. A
+// document whose latest answer is untrue, with nothing it covers changed since,
+// goes straight to that turn without being checked again. The turn's answer is
+// recorded as a check marked Writing, so the same document is not written
+// again until its revision lands, which makes the check older than the
+// document, or until the code it covers changes. The pass stops for the day
+// when the upkeep conversation has no place left for a waiting document.
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -48,7 +60,10 @@ type UpkeepPass struct {
 	Documents func() ([]doccoverage.Document, error)
 	// Asker makes one call on the standard model, metered under document
 	// upkeep.
-	Asker  Asker
+	Asker Asker
+	// Writer writes a revision of a document found untrue. Nil writes none,
+	// and an untrue document is left for the architect.
+	Writer Writer
 	Record *Record
 	// Budget reads the week's budget for document upkeep; the pass spends
 	// nothing without it.
@@ -83,6 +98,48 @@ type PassResult struct {
 	// decision on what may start refused them: while epic mode is on, those
 	// inside no open epic, which are listed and not settled.
 	Outside int
+	// Written are the writing turns the upkeep conversation took, and Full
+	// says the pass stopped because that conversation had no place left for a
+	// waiting document; Waiting then counts the documents it left due.
+	Written []Check
+	Full    bool
+}
+
+// Writer writes one revision in the architect's conversation kept for
+// document upkeep.
+type Writer interface {
+	// Room is how many places for waiting documents the conversation has
+	// free, and which documents already wait there.
+	Room() (int, map[string]bool, error)
+	// Write is one fresh turn of the conversation on one document.
+	Write(context.Context, budget.Permission, WriteRequest) (Written, error)
+}
+
+// WriteRequest is what one writing turn is handed.
+type WriteRequest struct {
+	Document doccoverage.Document
+	// Head is the target branch's commit the turn reads at, Finding what the
+	// last check found wrong, Text the document whole and Change the change to
+	// its covered code since it was last checked.
+	Head    string
+	Finding string
+	Text    string
+	Change  string
+}
+
+// Written is what one writing turn came to.
+type Written struct {
+	// WriteID names the revision the turn wrote, empty where it wrote none,
+	// and ConversationID the upkeep conversation it was written in.
+	WriteID        string
+	ConversationID string
+	// StillTrue says the turn found the document true after all, Reason why,
+	// or, where it neither wrote nor found it true, what it said instead.
+	StillTrue bool
+	Reason    string
+	Model     string
+	CostUSD   float64
+	CostKnown bool
 }
 
 // Run makes one pass.
@@ -122,36 +179,218 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 		return result, fmt.Errorf("read the week's budget for document upkeep, so nothing is settled: %w", err)
 	}
 	lastCost := lastCosts(checks)
+	writing := latestWriting(checks)
+	free, waitingHere := 0, map[string]bool{}
+	if p.Writer != nil {
+		if free, waitingHere, err = p.Writer.Room(); err != nil {
+			return result, fmt.Errorf("read the places for waiting documents in the architect's document upkeep conversation: %w", err)
+		}
+	}
 	asked := 0
+	// permit is the permission for the pass's next call, granted where the
+	// pass's own bound and the budget both leave room for this document.
+	permit := func(documentID string) (budget.Permission, bool) {
+		decision := budget.Decide(budget.Spent{Turns: asked}, budget.Limits{Turns: MaxDocumentsPerPass})
+		return decision.Permission, decision.Permission.Granted() && result.Budget.Covers(lastCost[documentID])
+	}
 	for index, standing := range due {
 		if ctx.Err() != nil {
 			return result, ctx.Err()
 		}
-		if !standing.Document.DescribesCode() || settledAlready(standing, latest) {
+		id := standing.Document.ID
+		if !standing.Document.DescribesCode() || waitingHere[id] {
 			result.Left++
 			continue
 		}
-		decision := budget.Decide(budget.Spent{Turns: asked}, budget.Limits{Turns: MaxDocumentsPerPass})
-		if !decision.Permission.Granted() || !result.Budget.Covers(lastCost[standing.Document.ID]) {
-			result.Waiting = waitingFrom(due[index:], latest)
+		straight := p.Writer != nil && untrueUnchanged(standing, latest) && !writing[id]
+		if !straight && settledAlready(standing, latest) {
+			result.Left++
+			continue
+		}
+		if straight && free <= 0 {
+			result.Full, result.Waiting = true, waitingFrom(due[index:], latest, p.Writer != nil, writing)
 			return result, nil
 		}
-		recorded, spent, err := p.settle(ctx, decision.Permission, head, standing)
+		allowed, ok := permit(id)
+		if !ok {
+			result.Waiting = waitingFrom(due[index:], latest, p.Writer != nil, writing)
+			return result, nil
+		}
+		finding := standing.Finding
+		if !straight {
+			recorded, spent, err := p.settle(ctx, allowed, head, standing)
+			if err != nil {
+				return result, err
+			}
+			if !spent {
+				result.Left++
+				continue
+			}
+			asked++
+			result.Budget.Add(recorded.CostUSD, recorded.CostKnown)
+			if err := p.Record.Append(recorded); err != nil {
+				return result, err
+			}
+			result.Settled = append(result.Settled, recorded)
+			if recorded.Answer != doccoverage.AnswerUntrue || p.Writer == nil {
+				continue
+			}
+			finding = recorded.Reason
+			if free <= 0 {
+				result.Full, result.Waiting = true, waitingFrom(due[index:], latest, p.Writer != nil, writing)
+				return result, nil
+			}
+			if allowed, ok = permit(id); !ok {
+				result.Waiting = waitingFrom(due[index:], latest, p.Writer != nil, writing)
+				return result, nil
+			}
+		}
+		written, wrote, err := p.write(ctx, allowed, head, standing, finding, true)
 		if err != nil {
 			return result, err
 		}
-		if !spent {
+		if !wrote {
 			result.Left++
 			continue
 		}
 		asked++
-		result.Budget.Add(recorded.CostUSD, recorded.CostKnown)
-		if err := p.Record.Append(recorded); err != nil {
+		result.Budget.Add(written.CostUSD, written.CostKnown)
+		if err := p.Record.Append(written); err != nil {
 			return result, err
 		}
-		result.Settled = append(result.Settled, recorded)
+		result.Written = append(result.Written, written)
+		if written.Written != "" {
+			free--
+		}
 	}
 	return result, nil
+}
+
+// UpdateOne is `yoyo document update`: one writing turn of the upkeep
+// conversation on the document named, by id or path, through the same route
+// and the same weekly budget as the pass, recorded the same way. It refuses
+// where the week's budget is spent or the conversation has no place left for
+// a waiting document, saying which, and, as the pass does, a document inside
+// none of the open epics while epic mode is on.
+func (p UpkeepPass) UpdateOne(ctx context.Context, name string) (Check, error) {
+	if p.Writer == nil || p.Budget == nil {
+		return Check{}, errors.New("no document upkeep conversation is configured to write a revision")
+	}
+	documents, err := p.Documents()
+	if err != nil {
+		return Check{}, err
+	}
+	var chosen []doccoverage.Document
+	for _, document := range documents {
+		if document.ID == name || document.Path == strings.Trim(name, "/") {
+			chosen = append(chosen, document)
+		}
+	}
+	if len(chosen) != 1 {
+		return Check{}, fmt.Errorf("no document in force is named %q, by id or path", name)
+	}
+	if !chosen[0].DescribesCode() {
+		return Check{}, fmt.Errorf("document %s covers no code, so there is nothing to revise it against", chosen[0].ID)
+	}
+	if !mayCheck(ctx, p.MayStart, p.Scope)(chosen[0]) {
+		return Check{}, fmt.Errorf("document %s is inside none of the epics the operator named, so it is not revised while the factory works only on them", chosen[0].ID)
+	}
+	head, err := p.Git.Head(ctx)
+	if err != nil {
+		return Check{}, fmt.Errorf("read where the target branch stands: %w", err)
+	}
+	checks, err := p.Record.List()
+	if err != nil {
+		return Check{}, err
+	}
+	standings, err := doccoverage.Stand(ctx, p.Git, chosen, head, Latest(checks))
+	if err != nil {
+		return Check{}, err
+	}
+	standing := doccoverage.Standing{Document: chosen[0]}
+	if len(standings) == 1 {
+		standing = standings[0]
+	}
+	free, waiting, err := p.Writer.Room()
+	if err != nil {
+		return Check{}, fmt.Errorf("read the places for waiting documents in the architect's document upkeep conversation: %w", err)
+	}
+	if waiting[standing.Document.ID] {
+		return Check{}, fmt.Errorf("a revision of %s already waits in the architect's document upkeep conversation", standing.Document.ID)
+	}
+	if free <= 0 {
+		return Check{}, errors.New("the architect's document upkeep conversation has no place left for a waiting document, so nothing is written until one of them is settled")
+	}
+	week, err := p.Budget()
+	if err != nil {
+		return Check{}, fmt.Errorf("read the week's budget for document upkeep, so nothing is written: %w", err)
+	}
+	if !week.Covers(lastCosts(checks)[standing.Document.ID]) {
+		return Check{}, fmt.Errorf("the week's budget for document upkeep does not cover another document: %s", week.Line())
+	}
+	decision := budget.Decide(budget.Spent{}, budget.Limits{Turns: 1})
+	finding := standing.Finding
+	if finding == "" {
+		finding = "yoyo document update asked for this document to be brought up to date with the code it covers"
+	}
+	check, wrote, err := p.write(ctx, decision.Permission, head, standing, finding, false)
+	if err != nil {
+		return Check{}, err
+	}
+	if !wrote {
+		return Check{}, fmt.Errorf("document %s, or the change to its code since it was last checked, is too large to hand a writing turn", standing.Document.ID)
+	}
+	return check, p.Record.Append(check)
+}
+
+// write runs one writing turn on one document and says whether a turn was
+// taken. What it came to is recorded as a check marked Writing: a revision
+// written leaves the document untrue until the revision lands, a turn that
+// found it true after all clears it, and a turn that did neither leaves it
+// untrue with what the turn said, for the architect.
+func (p UpkeepPass) write(ctx context.Context, permit budget.Permission, head string, standing doccoverage.Standing, finding string, scheduled bool) (Check, bool, error) {
+	document := standing.Document
+	text, err := p.Git.Show(ctx, head, document.Path)
+	if err != nil || len(text) > MaxDocumentBytes {
+		return Check{}, false, nil
+	}
+	change, err := evidence(ctx, p.Git, head, standing, MaxPassEvidenceBytes)
+	if err != nil || len(change) > MaxPassEvidenceBytes {
+		return Check{}, false, nil
+	}
+	id, err := NewCheckID()
+	if err != nil {
+		return Check{}, false, err
+	}
+	written, err := p.Writer.Write(ctx, permit, WriteRequest{Document: document, Head: head, Finding: finding, Text: string(text), Change: change})
+	return WritingCheck(id, document, head, p.now(), scheduled, written, err), true, nil
+}
+
+// WritingCheck is the check one writing turn is recorded as. scheduled says
+// the scheduled pass took it rather than yoyo document update, which leaves
+// when the pass last ran as it was.
+func WritingCheck(id string, document doccoverage.Document, head string, at time.Time, scheduled bool, written Written, err error) Check {
+	check := Check{
+		ID: id, DocumentID: document.ID, Path: document.Path, Commit: head, At: at, Scheduled: scheduled, Writing: true,
+		Spent: true, Model: written.Model, CostUSD: written.CostUSD, CostKnown: written.CostKnown,
+		Written: written.WriteID, Conversation: written.ConversationID,
+		Answer: doccoverage.AnswerUntrue,
+	}
+	switch {
+	case err != nil:
+		// A turn that failed, or that a restart stopped, is not a writing
+		// turn's answer: the document stays due and the next pass takes it
+		// again.
+		check.Writing = false
+		check.Reason = "the document upkeep conversation could not write a revision, so it stays due: " + oneLine(err.Error())
+	case written.WriteID != "":
+		check.Reason = fmt.Sprintf("revision %s was written in the architect's document upkeep conversation %s and waits to land", written.WriteID, written.ConversationID)
+	case written.StillTrue:
+		check.Answer, check.Reason = doccoverage.AnswerStillTrue, "the document upkeep conversation found it still true: "+oneLine(written.Reason)
+	default:
+		check.Reason = "the document upkeep conversation wrote no revision, so it is left for the architect: " + oneLine(written.Reason)
+	}
+	return check
 }
 
 // settle asks one session about one document, and says whether a call was
@@ -266,12 +505,13 @@ func DueInOrder(standings []doccoverage.Standing) []doccoverage.Standing {
 	return due
 }
 
-// waitingFrom counts the documents left in due the pass would have settled
-// had the budget covered them.
-func waitingFrom(due []doccoverage.Standing, latest map[string]doccoverage.CheckResult) int {
+// waitingFrom counts the documents left in due the pass would have settled or
+// written had the budget, or the upkeep conversation's places, covered them.
+func waitingFrom(due []doccoverage.Standing, latest map[string]doccoverage.CheckResult, writes bool, writing map[string]bool) int {
 	waiting := 0
 	for _, standing := range due {
-		if standing.Document.DescribesCode() && !settledAlready(standing, latest) {
+		straight := writes && untrueUnchanged(standing, latest) && !writing[standing.Document.ID]
+		if standing.Document.DescribesCode() && (straight || !settledAlready(standing, latest)) {
 			waiting++
 		}
 	}
@@ -289,6 +529,24 @@ func settledAlready(standing doccoverage.Standing, latest map[string]doccoverage
 		return false
 	}
 	return check.Scheduled || check.ByPerson || check.Answer == doccoverage.AnswerUntrue
+}
+
+// untrueUnchanged says the document's latest answer is untrue and nothing it
+// covers changed since, so a writing turn needs no further quick check.
+func untrueUnchanged(standing doccoverage.Standing, latest map[string]doccoverage.CheckResult) bool {
+	check, found := latest[standing.Document.ID]
+	return found && standing.State == doccoverage.StateNeedsUpdate && check.Answer == doccoverage.AnswerUntrue &&
+		check.Commit == standing.CheckedAt && !standing.Behind()
+}
+
+// latestWriting says, by document id, whether its latest check is a writing
+// turn's, after which the document waits for its revision or the architect.
+func latestWriting(checks []Check) map[string]bool {
+	writing := map[string]bool{}
+	for _, check := range checks {
+		writing[check.DocumentID] = check.Writing
+	}
+	return writing
 }
 
 // lastCosts is what each document's latest upkeep call cost, by document id.
@@ -396,8 +654,11 @@ func (w *PassWatch) Look(ctx context.Context, now time.Time) {
 		if err != nil {
 			w.log("stopped: %v", err)
 		}
-		if len(result.Settled) > 0 || result.Waiting > 0 {
-			w.log("settled %d document(s); %d wait for the budget; %s", len(result.Settled), result.Waiting, result.Budget.Line())
+		switch {
+		case result.Full:
+			w.log("settled %d document(s) and wrote %d revision(s), then stopped for the day: the architect's document upkeep conversation has no place left for a waiting document; %s", len(result.Settled), len(result.Written), result.Budget.Line())
+		case len(result.Settled) > 0 || len(result.Written) > 0 || result.Waiting > 0:
+			w.log("settled %d document(s) and wrote %d revision(s); %d wait for the budget; %s", len(result.Settled), len(result.Written), result.Waiting, result.Budget.Line())
 		}
 		if result.Outside > 0 {
 			w.log("left %d document(s) due on the list because they are inside none of the epics the operator named", result.Outside)
