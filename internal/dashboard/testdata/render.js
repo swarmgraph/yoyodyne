@@ -413,6 +413,9 @@ const pages = [
   // slot idle, which still lists each slot with what it prefers.
   { name: "slots", token: "t", standing: ok(fixture("standing-slots")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "slots-idle", token: "t", standing: ok(fixture("standing-slots-idle")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
+  // Epic mode with nothing in the named epics ready: the free slots are said
+  // as free for that reason, with what each epic waits on, and no problem.
+  { name: "slots-epics", token: "t", standing: ok(fixture("standing-slots-epics")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "unhandled-reports", token: "t", standing: ok(fixture("standing-unhandled-reports")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "held", token: "t", standing: ok(fixture("standing-held")), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
   { name: "roles", token: "t", standing: ok(fixture("standing-roles")), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },

@@ -298,6 +298,8 @@ type epicStandings struct {
 	held       map[string]Refused
 	capacity   map[string]bool
 	paused     map[string]bool
+	// checks is each paused member whose run waits on GitHub's checks.
+	checks     map[string]bool
 	needs      []Attention
 	exchanges  []exchange.Exchange
 	directives []directive.Directive
@@ -320,7 +322,7 @@ type epicStandings struct {
 
 func newEpicStandings(ctx context.Context, facts epicFacts, sources Sources, standing Standing, needs []Attention, needsProblem, problem string, progressErr error) *epicStandings {
 	s := &epicStandings{epicFacts: facts, needs: needs, needsProblem: needsProblem, conversations: sources.Conversations, problem: problem, recorded: map[string][]runstate.State{}, groups: map[string]WaitGroup{},
-		held: map[string]Refused{}, capacity: map[string]bool{}, paused: map[string]bool{}, unfinished: map[string]struct{}{}}
+		held: map[string]Refused{}, capacity: map[string]bool{}, paused: map[string]bool{}, checks: map[string]bool{}, unfinished: map[string]struct{}{}}
 	s.ctx, s.carried, s.onBranch, s.onBranchAt = ctx, map[[2]string]bool{}, map[string]EpicLandedCommit{}, map[string]EpicLandedCommit{}
 	s.contents, _ = sources.Remains.(TargetContents)
 	s.runs, _ = sources.Runs.(itemRuns)
@@ -355,6 +357,7 @@ func newEpicStandings(ctx context.Context, facts epicFacts, sources Sources, sta
 	}
 	for _, run := range standing.PausedRuns {
 		s.paused[run.WorkItemID] = true
+		s.checks[run.WorkItemID] = s.checks[run.WorkItemID] || run.WaitingForCI
 	}
 	return s
 }
@@ -1069,7 +1072,12 @@ func (s *epicStandings) member(epic epicscope.Epic, entry epicprogress.Entry, id
 	}
 	switch {
 	case s.paused[id]:
-		return s.waitsOnItems(epic, id), nil
+		// A member whose change waits on GitHub's checks waits on nothing in the
+		// factory, and is said as that rather than left unexplained.
+		if member := s.waitsOnItems(epic, id); len(member.waits) > 0 || !s.checks[id] {
+			return member, nil
+		}
+		return waits(MoverForge, "has a change waiting on GitHub's checks")
 	case slices.ContainsFunc(runs, runstate.State.AwaitingForge):
 		return waits(MoverForge, "has a change the forge has not merged yet")
 	case slices.ContainsFunc(runs, runstate.State.WaitingForTeamMerge):

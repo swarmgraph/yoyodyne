@@ -82,21 +82,31 @@ check() {
 docs="docs/designs/a.md
 docs/product/goals/v1-goals.md
 docs/decisions/invariants/b.md
-docs/decisions/README.md"
+docs/decisions/README.md
+docs/parts/tracker.md"
 
-check "documents in the three homes, on a pull request" pull_request true "$docs"
-check "documents in the three homes, in a merge group" merge_group true "$docs"
+check "documents in the four homes, on a pull request" pull_request true "$docs"
+check "documents in the four homes, in a merge group" merge_group true "$docs"
 if ! grep -q 'compare/base2...head2' "$root/asked"; then
 	echo "FAIL: a merge group asked for $(cat "$root/asked"), not its own base and head" >&2
 	failures=$((failures + 1))
 fi
 check "a push to main runs in full" push false "$docs"
+check "part descriptions alone, on a pull request" pull_request true "docs/parts/tracker.md
+docs/parts/README.md"
+check "part descriptions alone, in a merge group" merge_group true "docs/parts/tracker.md"
 check "a code change runs in full" pull_request false "docs/designs/a.md
 internal/cli/cli.go"
-check "a document outside the three homes runs in full" pull_request false "docs/developing-yoyo.md"
+check "a part description with code runs in full" pull_request false "docs/parts/tracker.md
+internal/beads/client.go"
+check "a part description with a script runs in full" merge_group false "docs/parts/tracker.md
+scripts/race-skip.sh"
+check "a file under docs/parts that is not Markdown runs in full" pull_request false "docs/parts/diagram.png"
+check "a document outside the four homes runs in full" pull_request false "docs/developing-yoyo.md"
 check "a file in a home that is not Markdown runs in full" pull_request false "docs/designs/diagram.png"
 check "a README outside the homes runs in full" pull_request false "README.md"
 check "a path that only starts like a home runs in full" pull_request false "docs/productivity/a.md"
+check "a path that only starts like the parts home runs in full" pull_request false "docs/partsbin/a.md"
 check "the API failing runs in full" pull_request false "" fail
 check "an empty list runs in full" pull_request false ""
 

@@ -857,6 +857,41 @@ func TestADocumentThatPassesTheDocumentChecksIsRecordedAsBefore(t *testing.T) {
 // section revision: put back on the table, it replaces that one section of the
 // document and leaves the rest as it was, rather than the whole document being
 // replaced by the text of one section.
+// A document kept until there is room, or held for sending, is sent from the
+// conversation's saved record, so every field the role wrote has to come back
+// from it. Every field is set here, and a field added to artifact.Write that the
+// record does not keep fails the check that each one is set.
+func TestASavedWriteComesBackWithEveryFieldItWasWrittenWith(t *testing.T) {
+	t.Parallel()
+
+	covers := []string{"internal/chat"}
+	scope := []string{"internal/runstate"}
+	write := artifact.Write{
+		Intent: artifact.IntentConsistent, Action: artifact.WriteCreate, ID: "kept-design", Kind: artifact.KindDesign,
+		Title: "Kept design", Supports: []string{"v1-goals"}, Covers: &covers, Directory: "docs/designs",
+		Body: "# Kept design\n", Section: "Scope", Reason: "the header names the code it covers",
+		Answers: []string{"yoyodyne-x"}, Hold: &artifact.SendingHold{UntilClosed: "yoyodyne-y", Reason: "after the fix"},
+		EstablishedBy: []string{"yoyodyne-z"}, Scope: &scope,
+	}
+	fields := reflect.ValueOf(write)
+	for index := range fields.NumField() {
+		if fields.Field(index).IsZero() {
+			t.Fatalf("artifact.Write.%s is not set here; set it, and keep it in runstate.PendingWrite", fields.Type().Field(index).Name)
+		}
+	}
+	encoded, err := json.Marshal(PendingWrite{ID: "document-3.1", Turn: 3, Write: write}.recorded())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved runstate.PendingWrite
+	if err := json.Unmarshal(encoded, &saved); err != nil {
+		t.Fatal(err)
+	}
+	if restored := restoredWrite("conversation-1", saved).Write; !reflect.DeepEqual(restored, write) {
+		t.Fatalf("read back as\n%#v\nwant\n%#v", restored, write)
+	}
+}
+
 func TestASavedSectionRevisionIsStillASectionRevisionWhenReadBack(t *testing.T) {
 	t.Parallel()
 

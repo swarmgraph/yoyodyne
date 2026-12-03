@@ -377,8 +377,8 @@ A pull request made only of governed documents passes every GitHub job without
 running the job's checks. Every job in
 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) starts with the same
 step, which asks GitHub for the paths a pull request or merge group changes and,
-when every one is a Markdown file under `docs/product`, `docs/designs` or
-`docs/decisions`, skips the job's other steps, so the job passes at once and the
+when every one is a Markdown file under `docs/product`, `docs/designs`,
+`docs/decisions` or `docs/parts`, skips the job's other steps, so the job passes at once and the
 required checks are there for the merge. Anything else, a push to `main`
 included, runs every job in full. It is a first step rather than a path filter
 on the workflow because a filtered workflow never starts, which leaves a
