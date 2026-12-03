@@ -4,6 +4,12 @@ kind: design
 title: 'The management-loop protocol: request kinds, readiness, outcome summaries, and execution profiles'
 supports:
     - v1-goals
+covers:
+    - internal/exchange
+    - internal/chat/exchange.go
+    - internal/cli/exchange.go
+    - internal/readiness
+checked_at: 11140936a4ce784d38de7d55a7fe30a08c7628ec
 status: active
 revisions:
     - action: created
@@ -26,6 +32,10 @@ revisions:
       by: architect
       at: 2026-11-22T21:17:49.508009Z
       reason: 'Design review against the code at 7120a8560: adds a section saying what is built. One kind of question between roles exists, with no kind field; the three owned readiness judgments, summaries after landing and execution profiles are not built; the readiness package is a narrower check of an item''s own citations and waiting sentences. The round limit sentence now says the harness tells the operator, as the code does.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T23:02:04.532031Z
+      reason: 'yoyodyne-ihd7.8: adds the list of code this design describes, read at main 11140936a4: the harness''s way for one role to ask another a question (the exchange folder and its conversation and command entry points), and the readiness check its What is built section names. The Escalation shape section is carried word for word; nothing in the design changes.'
 approvals:
     - policy: approvals.designs
       revision: 1
@@ -47,6 +57,11 @@ approvals:
       by: harness
       at: 2026-11-22T21:17:49.508009Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3563, for document-3563.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 5
+      by: harness
+      at: 2026-12-03T23:02:04.532031Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4985, for document-4985.1 under the automatic approval policy
 ---
 # The management-loop protocol: request kinds, readiness, outcome summaries, and execution profiles
 
