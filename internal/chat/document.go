@@ -121,6 +121,9 @@ type PendingWrite struct {
 	// AwaitsPlacement is where a confirmed document waits for a person to put
 	// it; see runstate.PendingWrite.AwaitsPlacement.
 	AwaitsPlacement *runstate.DocumentPlacement `json:"awaits_placement,omitempty"`
+	// Covering are the members of an open epic whose code the document covers;
+	// see runstate.PendingWrite.Covering.
+	Covering []string `json:"covering,omitempty"`
 }
 
 // writeRecord is one written document and whether confirmation and delivery finished
@@ -310,6 +313,11 @@ func (s *Session) refuseWrites(ctx context.Context, writes []artifact.Write) err
 	if err := s.refuseCopies(writes); err != nil {
 		return err
 	}
+	// Refused before anything is checked, so a role whose document is outside
+	// every open epic spends no check on it (epicdocuments.go).
+	if err := s.refuseOutsideEpics(ctx, writes); err != nil {
+		return err
+	}
 	// What is counted is what is still waiting. A document the operator has
 	// already decided costs the record nothing, and a new revision of a document
 	// already waiting takes that document's place rather than another.
@@ -466,6 +474,7 @@ func (s *Session) recordWritesWithoutToolAudit(writes []artifact.Write) ([]Pendi
 			Turn:           s.state.Turns,
 			WrittenAt:      now,
 			Write:          write,
+			Covering:       s.epicCovering[strings.TrimSpace(write.ID)],
 		}}
 		if write.Action == artifact.WriteRevise && s.options.Documents != nil {
 			// A path the store cannot name is left out: the record still names the
@@ -500,6 +509,7 @@ func (s *Session) recordWritesWithoutToolAudit(writes []artifact.Write) ([]Pendi
 		s.writes = append(s.writes, record)
 		pending = append(pending, record.pending)
 		answers.WriteString(s.answerWrite(record, settled, place))
+		answers.WriteString(coveringNotice(record.pending))
 		answered = append(answered, record)
 	}
 	if len(pending) == 0 {
@@ -1046,6 +1056,7 @@ func (p PendingWrite) recorded() runstate.PendingWrite {
 		Reason:       strings.TrimSpace(p.Write.Reason),
 		Answers:      p.Write.Answers,
 		Hold:         p.Write.Hold,
+		Covering:     p.Covering,
 		WaitsForRoom: p.WaitsForRoom,
 		// An invariant's own fields, carried so the invariant approved later is
 		// the one written.
@@ -1076,6 +1087,7 @@ func restoredWrite(conversationID string, recorded runstate.PendingWrite) Pendin
 		DocumentKind:   recorded.DocumentKind,
 		WaitsBehind:    recorded.WaitsBehind,
 		WaitsForRoom:   recorded.WaitsForRoom,
+		Covering:       recorded.Covering,
 
 		ReturnsHold:      recorded.ReturnsHold,
 		ReturnedFindings: recorded.ReturnedFindings,

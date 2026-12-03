@@ -123,6 +123,10 @@ const (
 	// started. Neither is a decline: nobody judged the document.
 	EventDocumentWithdrawn EventType = "document.withdrawn"
 	EventDocumentReplaced  EventType = "document.replaced"
+	// A confirmed document its owning role tied to the open epic, or the member
+	// of one, that it serves, after it had been kept waiting for the epics
+	// because it named none. It lands as it was confirmed.
+	EventDocumentTied EventType = "document.tied"
 	// A concern is work the product manager judged against the goals and put to
 	// the operator as a question instead of proposing. What it raised and what
 	// it was told are separate events for the same reason a proposal and its

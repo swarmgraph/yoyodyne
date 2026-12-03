@@ -1,0 +1,225 @@
+package chat
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/mason-bryant/yoyodyne/internal/artifact"
+	backendapi "github.com/mason-bryant/yoyodyne/internal/backend"
+	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/maystart"
+)
+
+// fixedScope answers the same open epics whatever it is asked.
+type fixedScope struct{ scope maystart.Scope }
+
+func (f fixedScope) DocumentScope(context.Context, domain.AgentRole, bool) (maystart.Scope, error) {
+	return f.scope, nil
+}
+
+func openEpicScope() maystart.Scope {
+	return maystart.Scope{On: true, Epics: []maystart.ScopeEpic{{ID: "yoyodyne-epic", Title: "Upkeep", Members: []maystart.ScopeMember{
+		{ID: "yoyodyne-m1", Title: "Refuse writes", Touches: []string{"internal/chat/document.go"}},
+		{ID: "yoyodyne-m2", Title: "Rules waiting on you", ForWriter: true, Touches: []string{"internal/maystart"}},
+	}}}}
+}
+
+func epicTracker() *fakeTracker {
+	return &fakeTracker{items: map[string]beads.WorkItem{
+		"yoyodyne-epic": {ID: "yoyodyne-epic", Title: "Upkeep"},
+		"yoyodyne-m1":   {ID: "yoyodyne-m1", Title: "Refuse writes"},
+		"yoyodyne-m2":   {ID: "yoyodyne-m2", Title: "Rules waiting on you"},
+		"yoyodyne-out":  {ID: "yoyodyne-out", Title: "Outside every epic"},
+	}}
+}
+
+// outsideWrite is a document that answers nothing in the open epics: its
+// reason names no item by its first word, and it covers no code.
+func outsideWrite() artifact.Write {
+	write := landedWrite("rules", "# Rules")
+	write.Reason = "rules already given"
+	return write
+}
+
+func TestAWriteOutsideTheOpenEpicsIsRefusedInTheSameMessageWithTheMembers(t *testing.T) {
+	t.Parallel()
+	provider := &fakeBackend{results: []backendapi.RunResult{
+		{SessionID: "session-1", FinalText: documentReply("create", "v2-goals", "goals", "docs/product", "# Goals")},
+		{SessionID: "session-1", FinalText: "Understood."},
+	}}
+	options, _ := documentOptions(t, provider)
+	options.EpicDocuments = fixedScope{openEpicScope()}
+	session := openTestSession(t, options)
+
+	reply, err := session.Send(context.Background(), "Write the goals up.")
+	if err != nil {
+		t.Fatalf("Send() error = %v", err)
+	}
+	if len(session.writes) != 0 || len(reply.Writes) != 0 || len(landedEvents(t, session, execution.EventDocumentDrafted)) != 0 {
+		t.Fatalf("a refused write was recorded: writes %d, drafted events %d", len(session.writes), len(landedEvents(t, session, execution.EventDocumentDrafted)))
+	}
+	if len(provider.requests) != 2 {
+		t.Fatalf("the refusal was not handed back in the same message: %d provider turns", len(provider.requests))
+	}
+	told := provider.requests[1].Prompt
+	for _, want := range []string{"Document submission refused", "v2-goals names no open epic", "Upkeep (yoyodyne-epic)", "Rules waiting on you (yoyodyne-m2)", "Refuse writes (yoyodyne-m1)", "may also name an open epic itself"} {
+		if !strings.Contains(told, want) {
+			t.Fatalf("the refusal does not say %q:\n%s", want, told)
+		}
+	}
+	if strings.Index(told, "yoyodyne-m2") > strings.Index(told, "(yoyodyne-m1)") {
+		t.Fatalf("the member waiting on the writer is not listed first:\n%s", told)
+	}
+	if !strings.Contains(provider.requests[0].Prompt, "Epic mode is on. The open epics are Upkeep (yoyodyne-epic, 2 open members)") {
+		t.Fatalf("the turn did not open with the open epics:\n%s", provider.requests[0].Prompt)
+	}
+}
+
+func TestAWriteNamingAMemberOrTheEpicIsRecorded(t *testing.T) {
+	t.Parallel()
+	for _, named := range []string{"yoyodyne-m1", "yoyodyne-epic"} {
+		session, _ := heldSession(t, nil)
+		session.options.EpicDocuments = fixedScope{openEpicScope()}
+		session.options.Tracker = epicTracker()
+		write := outsideWrite()
+		write.Answers = []string{named}
+		told := writeAgain(t, session, write)
+		if pending := latestRecord(session).pending; len(pending.Covering) != 0 || !strings.Contains(told, "is recorded") {
+			t.Fatalf("naming %s: covering %v, told %q", named, pending.Covering, told)
+		}
+	}
+}
+
+func TestAWriteCoveringAMembersCodeIsRecordedNamingThatMember(t *testing.T) {
+	t.Parallel()
+	session, _ := heldSession(t, nil)
+	session.options.EpicDocuments = fixedScope{openEpicScope()}
+	write := outsideWrite()
+	covers := []string{"internal/chat"}
+	write.Covers = &covers
+	told := writeAgain(t, session, write)
+
+	pending := latestRecord(session).pending
+	if !slices.Equal(pending.Covering, []string{"yoyodyne-m1"}) {
+		t.Fatalf("covering = %v, want the member whose code it covers", pending.Covering)
+	}
+	if !strings.Contains(told, "the code it covers is code yoyodyne-m1 changes") {
+		t.Fatalf("the role was not told which member its covered code matched: %q", told)
+	}
+	if recorded := pending.recorded(); !slices.Equal(restoredWrite("c", recorded).Covering, []string{"yoyodyne-m1"}) {
+		t.Fatalf("the member is not kept on the conversation's record: %v", recorded.Covering)
+	}
+}
+
+func TestAWriteIsNotRefusedWhileEpicModeIsOff(t *testing.T) {
+	t.Parallel()
+	session, _ := heldSession(t, nil)
+	session.options.EpicDocuments = fixedScope{maystart.Scope{}}
+	if err := session.refuseWrites(context.Background(), []artifact.Write{outsideWrite()}); err != nil {
+		t.Fatalf("refused with epic mode off: %v", err)
+	}
+}
+
+func TestTyingAKeptDocumentToAMemberStartsItsRunAsConfirmed(t *testing.T) {
+	t.Parallel()
+	kept := confirmedRecord(t, "rules", "document-1.1", "# Rules", "")
+	kept.pending.Write.Reason = "rules already given"
+	session, publisher := standingSession(t, nil, kept)
+	session.options.EpicDocuments = fixedScope{openEpicScope()}
+	tracker := epicTracker()
+	session.options.Tracker = tracker
+	candidate := kept.pending.Publication.Candidate
+
+	answer, err := session.answerDocumentRequests(context.Background(), parsedReply{Tie: []artifact.Tie{{Write: "document-1.1", Answers: []string{"yoyodyne-m1"}, Reason: "it is the rule the member needs"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(answer, "document-1.1: tied to yoyodyne-m1") {
+		t.Fatalf("the role was told %q", answer)
+	}
+	if !slices.Equal(kept.pending.Publication.Answers, []string{"yoyodyne-m1"}) || !slices.Equal(kept.pending.Write.Answers, []string{"yoyodyne-m1"}) {
+		t.Fatalf("answers = %v / %v, want the member added", kept.pending.Publication.Answers, kept.pending.Write.Answers)
+	}
+	if kept.pending.Publication.Candidate.Content != candidate.Content || len(session.writes) != 1 || kept.decided {
+		t.Fatal("tying it made a new revision or changed what was confirmed")
+	}
+	if !slices.Contains(publisher.offered, "document-1.1") {
+		t.Fatalf("its publishing run was not started: offered %v", publisher.offered)
+	}
+	if len(tracker.updates) != 1 || tracker.updates[0].id != "yoyodyne-m1" || !strings.Contains(tracker.updates[0].change.AppendNotes, "Design or ruling for this item written as rules") {
+		t.Fatalf("the member's notes were not given the document: %+v", tracker.updates)
+	}
+	if events := landedEvents(t, session, execution.EventDocumentTied); len(events) != 1 {
+		t.Fatalf("tied events = %d, want 1", len(events))
+	}
+}
+
+func TestATieNamingAnItemOutsideTheEpicsIsRefusedWhole(t *testing.T) {
+	t.Parallel()
+	kept := confirmedRecord(t, "rules", "document-1.1", "# Rules", "")
+	kept.pending.Write.Reason = "rules already given"
+	session, publisher := standingSession(t, nil, kept)
+	session.options.EpicDocuments = fixedScope{openEpicScope()}
+	tracker := epicTracker()
+	session.options.Tracker = tracker
+
+	answer, err := session.answerDocumentRequests(context.Background(), parsedReply{Tie: []artifact.Tie{{Write: "document-1.1", Answers: []string{"yoyodyne-m1", "yoyodyne-out"}, Reason: "r"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(answer, "refused, and nothing in it was carried out. yoyodyne-out is not an open epic") {
+		t.Fatalf("the role was told %q", answer)
+	}
+	if len(kept.pending.Publication.Answers) != 0 || len(tracker.updates) != 0 || len(publisher.offered) != 0 {
+		t.Fatalf("a refused tie changed something: answers %v, notes %d, offered %v", kept.pending.Publication.Answers, len(tracker.updates), publisher.offered)
+	}
+}
+
+func TestOnlyADocumentKeptWaitingForTheEpicsIsTied(t *testing.T) {
+	t.Parallel()
+	inside := confirmedRecord(t, "rules", "document-1.1", "# Rules", "")
+	inside.pending.Publication.Answers = []string{"yoyodyne-m2"}
+	unconfirmed := &writeRecord{pending: PendingWrite{ID: "document-2.1", Turn: 2, Write: outsideWrite()}}
+	session, _ := standingSession(t, nil, inside, unconfirmed)
+	session.options.EpicDocuments = fixedScope{openEpicScope()}
+	session.options.Tracker = epicTracker()
+
+	answer, err := session.answerDocumentRequests(context.Background(), parsedReply{Tie: []artifact.Tie{
+		{Write: "document-1.1", Answers: []string{"yoyodyne-m1"}, Reason: "r"},
+		{Write: "document-2.1", Answers: []string{"yoyodyne-m1"}, Reason: "r"},
+		{Write: "document-9.9", Answers: []string{"yoyodyne-m1"}, Reason: "r"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"document-1.1: refused. It is already inside", "document-2.1: refused. It is not confirmed yet", "document-9.9: refused. No document of yours"} {
+		if !strings.Contains(answer, want) {
+			t.Fatalf("the role was not told %q: %q", want, answer)
+		}
+	}
+}
+
+func TestATieBlockIsDecodedAndAnIncompleteOneRefused(t *testing.T) {
+	t.Parallel()
+	block, err := artifact.DecodeDocumentBlock(`{"tie":[{"write":"document-12.1","answers":["yoyodyne-m1"],"reason":"why"}]}`)
+	if err != nil || len(block.Tie) != 1 || block.Empty() {
+		t.Fatalf("DecodeDocumentBlock() = %+v, %v", block, err)
+	}
+	_, err = artifact.DecodeDocumentBlock(`{"tie":[{"write":"","answers":[],"reason":""}]}`)
+	for _, want := range []string{"write is required", "answers is required", "reason is required"} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Fatalf("an incomplete tie was not refused for %q: %v", want, err)
+		}
+	}
+	var outside *OutsideEpicsError
+	session, _ := heldSession(t, nil)
+	session.options.EpicDocuments = fixedScope{openEpicScope()}
+	if err := session.refuseWrites(context.Background(), []artifact.Write{outsideWrite()}); !errors.As(err, &outside) {
+		t.Fatalf("refuseWrites() = %v, want the epics' refusal", err)
+	}
+}
