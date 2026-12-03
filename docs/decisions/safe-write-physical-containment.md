@@ -2,12 +2,25 @@
 id: safe-write-physical-containment
 kind: decision
 title: One safe-write primitive proving physical containment; lexical checks rejected
+covers:
+    - internal/repowrite
+checked_at: 2f6b385f5d230eb2e90ba9e69cb571d1363cbbfa
 status: active
 revisions:
     - action: created
       by: architect
       at: 2026-08-23T04:09:30Z
       reason: recorded while promoting the repository-confined-writes brief under the 2026-08-22 mandate; established by yoyodyne-ifd.136
+    - action: amended
+      by: architect
+      at: 2026-12-03T12:17:13.718549Z
+      reason: 'Design headers item (yoyodyne-ihd7.8): records internal/repowrite, the one shared writing routine this decision establishes, as the code the record covers. The Context section is resent word for word so no wording changes; listed the folder at commit 2f6b385f5d23.'
+approvals:
+    - policy: approvals.designs
+      revision: 1
+      by: harness
+      at: 2026-12-03T12:17:13.718549Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4530, for document-4530.1 under the automatic approval policy
 ---
 
 # One safe-write primitive proving physical containment; lexical checks rejected
