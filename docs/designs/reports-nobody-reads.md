@@ -4,6 +4,9 @@ kind: design
 title: 'Reports in a project no role pass reads: a count on status, and a repeat counted on the report it repeats'
 supports:
     - v1-goals
+covers:
+    - internal/report
+checked_at: ff67eb230966c0e653fd5545736764b25a1378d1
 status: active
 revisions:
     - action: created
@@ -14,6 +17,10 @@ revisions:
       by: architect
       at: 2026-11-27T18:30:09.461565Z
       reason: 'yoyodyne-ifd.430.120: adds Decision 3 for done points 3 and 4, which the operator added after the first revision was queued, as settled with the Lead Product Manager in exchange 4f0ea38b. A report for a role no pass reads goes to the Lead Product Manager''s pass where it runs, else at once to the person on status and in what the run prints when it ends. No report is refused for lack of a reader; a refused report''s text is kept in the run''s summary. Adds build piece 3. Written from main at 6ab5a03f3dd4.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T14:41:03.67064Z
+      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers, internal/report, which holds the repeat record, the addressee count and the refused report handling it describes; listed at main ff67eb230966. The Build pieces section is resent word for word; nothing the design says changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -25,6 +32,11 @@ approvals:
       by: harness
       at: 2026-11-27T18:30:09.461565Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4259, for document-4259.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 2
+      by: harness
+      at: 2026-12-03T14:41:03.67064Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4567, for document-4567.1 under the automatic approval policy
 ---
 # Reports in a project no role pass reads
 
