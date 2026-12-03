@@ -72,6 +72,11 @@ func TestAWriteOutsideTheOpenEpicsIsRefusedInTheSameMessageWithTheMembers(t *tes
 			t.Fatalf("the refusal does not say %q:\n%s", want, told)
 		}
 	}
+	// The reply says which refusal epic mode made, so the scheduled document
+	// pass can tell it from a refusal of the document's words.
+	if len(reply.EpicRefusals) != 1 || len(reply.DocumentRefusals) != 1 || !strings.HasPrefix(reply.EpicRefusals[0], "Epic mode is on, and v2-goals names no open epic") {
+		t.Fatalf("the reply's epic refusals are %q; want the one refusal epic mode made", reply.EpicRefusals)
+	}
 	if strings.Index(told, "yoyodyne-m2") > strings.Index(told, "(yoyodyne-m1)") {
 		t.Fatalf("the member waiting on the writer is not listed first:\n%s", told)
 	}

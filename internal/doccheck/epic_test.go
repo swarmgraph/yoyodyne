@@ -268,3 +268,78 @@ func TestAPersonsCheckSpendsNothingOnceTheBudgetIsSpent(t *testing.T) {
 		t.Fatalf("record = %+v; want nothing recorded", checks)
 	}
 }
+
+// A revision epic mode still refuses, of a document the pass chose as inside,
+// is a fault in how the pass chose it: the architect is told once, naming the
+// document, the member it was chosen for and the refusal's words, and the
+// document stays due with no second turn that day. An accepted revision tells
+// nobody anything.
+func TestARevisionEpicModeStillRefusesIsReportedToTheArchitectOnce(t *testing.T) {
+	t.Parallel()
+
+	const refusal = "Epic mode is on, and queue names no open epic or member of one in \"answers\"."
+	for _, test := range []struct {
+		name   string
+		answer Written
+		want   int
+	}{
+		{name: "refused", answer: Written{ConversationID: "chat-upkeep", Reason: "# Document submission refused", EpicRefusal: refusal, CostKnown: true}, want: 1},
+		{name: "accepted", answer: wroteRevision(), want: 0},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			repo, _, head, documents := untrueQueue(t)
+			pass := upkeepPass(t, repo, &asker{reply: `{"answer": "untrue", "why": "unused"}`}, documents, Budget{Unlimited: true})
+			write := &writer{free: 8, answer: test.answer}
+			pass.Writer = write
+			pass.MayStart = epicModeOn(t)
+			pass.Scope = memberTouches("internal/queue/order.go")
+			var reported []RefusedWrite
+			pass.ReportRefused = func(refused RefusedWrite) error {
+				reported = append(reported, refused)
+				return nil
+			}
+			if err := pass.Record.Append(Check{ID: "document-check-queue", DocumentID: "queue", Path: "docs/designs/queue.md", Commit: head, At: at.Add(-1), Answer: doccoverage.AnswerUntrue, Reason: "it changed"}); err != nil {
+				t.Fatal(err)
+			}
+
+			result, err := pass.Run(context.Background())
+			if err != nil {
+				t.Fatalf("Run() error = %v", err)
+			}
+			if len(write.asked) != 1 || len(reported) != test.want || len(result.Refused) != test.want {
+				t.Fatalf("wrote %d, reported %+v, result %+v; want one turn and %d report(s)", len(write.asked), reported, result, test.want)
+			}
+			if test.want == 0 {
+				return
+			}
+			refused := reported[0]
+			if refused.Document.ID != "queue" || strings.Join(refused.ChosenFor, ",") != epicMember || refused.Refusal != refusal {
+				t.Fatalf("reported %+v; want the queue, chosen for %s, with the refusal's words", refused, epicMember)
+			}
+			written := result.Written[0]
+			if written.Answer != doccoverage.AnswerUntrue || !written.Writing || written.Written != "" || !strings.Contains(written.Reason, "stays due and the architect is told: "+refusal) {
+				t.Fatalf("the turn was recorded as %+v; want the document left due with the refusal as what was found", written)
+			}
+			standings, err := doccoverage.Stand(context.Background(), repo.reader(), documents, head, Latest(mustList(t, pass.Record)))
+			if err != nil || len(standings) != 1 || standings[0].State != doccoverage.StateNeedsUpdate {
+				t.Fatalf("standings = %+v, %v; want the queue still due", standings, err)
+			}
+
+			again, err := pass.Run(context.Background())
+			if err != nil || len(write.asked) != 1 || len(reported) != 1 || len(again.Written) != 0 {
+				t.Fatalf("second pass = %+v, %v; wrote %d, reported %d; want no second turn and no second report", again, err, len(write.asked), len(reported))
+			}
+		})
+	}
+}
+
+func mustList(t *testing.T, record *Record) []Check {
+	t.Helper()
+	checks, err := record.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return checks
+}

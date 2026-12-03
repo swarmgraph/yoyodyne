@@ -1067,7 +1067,13 @@ documents due listed; `yoyo status` says so under the documents due line.
 One pass checks or writes at most 20 documents. While epic mode is on it
 settles and writes only the documents due inside an open epic, judged as the
 quick check judges them; the rest stay on the list, and the supervisor's log
-says how many it left. When it last ran is read from the record, so a restart does not
+says how many it left. Each turn it starts is told what keeps its document
+inside. If epic mode still refuses the revision that turn writes, the document
+stays at needs update with the refusal recorded as what was found, gets no other
+turn until the code it covers changes, and the architect is sent one report at
+warning naming the document, the epic or member it was chosen for and the
+refusal's words, because the pass chose the document by the same test the
+refusal applies, so the refusal is a fault in that choosing. When it last ran is read from the record, so a restart does not
 run it again within the day once it has settled anything.
 
 `yoyo document update <document>`, naming a document by id or path, takes one
