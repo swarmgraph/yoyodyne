@@ -55,9 +55,18 @@ package orchestrator
 // run-scoped ref first, and each branch is deleted only at the exact commit the
 // request carried, which the forge keeps on the closed request.
 //
-// Document runs are left to documentsupersession.go, and a request the earlier
-// sweep in the same pass already acted on is left to it, so no request is
-// closed twice.
+// A document run that stopped is left to documentsupersession.go. A document
+// run whose change was promoted and whose merge the forge dropped, or was never
+// asked to make, is a kept change like a code run's, with two differences. Its
+// record holds its own run identifier where a work item belongs, so its item is
+// the one the run records (runstate.State.DocumentItemSays): the item filed for
+// it, or the one its revision names, and none where neither exists. And a later
+// run of the same document that landed a revision written no earlier replaces
+// it whatever its item says, or where it has no item, because the document's
+// owner has written the copy on the target since (documentReplacement).
+//
+// A request the earlier sweep in the same pass already acted on is left to it,
+// so no request is closed twice.
 
 import (
 	"context"
@@ -176,16 +185,63 @@ func closedItemCandidate(state runstate.State) bool {
 // was promoted and whose merge the forge dropped, or was never asked to make,
 // and which the harness owes nothing further. A merge the forge still holds is
 // left to the sweeps that read its checks, and a run in the harness's merge
-// queue to that queue.
+// queue to that queue. A document run is one too: its request is decided by its
+// recorded item (publicationItem) and by later landings of its document.
 func keptChangeCandidate(state runstate.State) bool {
 	published := state.PullRequest
-	if published == nil || state.Document != nil || state.Retirement != nil || state.MergeQueue != nil || state.Integration == nil {
+	if published == nil || state.Retirement != nil || state.MergeQueue != nil || state.Integration == nil {
 		return false
 	}
 	if published.Merged || published.MergeQueued || published.HandedBack != nil || strings.TrimSpace(published.Superseded) != "" || !stillOpen(*published) {
 		return false
 	}
 	return state.Status.Terminal() && !state.Outstanding() && !state.WaitingForPersonMerge()
+}
+
+// publicationItem is the work item a run's request belongs to. A document run
+// records its own run identifier where a work item belongs, so its item is the
+// one the run records for its publication, and empty where it records none.
+func publicationItem(state runstate.State) string {
+	if state.Document != nil {
+		return state.DocumentItemSays()
+	}
+	return state.WorkItemID
+}
+
+// documentReplacement names the latest later run of the same document, onto the
+// same target branch, that landed a revision written no earlier than this run's,
+// and is empty where there is none. That landing replaced this run's copy: the
+// copy on the target is the newer one, and merging this request would put the
+// older text back over it. A promotion through a pull request counts only once
+// the forge merged it.
+func documentReplacement(state runstate.State, recorded []runstate.State) string {
+	if state.Document == nil {
+		return ""
+	}
+	mine := state.Document.Candidate.Artifact
+	var latest runstate.State
+	for _, other := range recorded {
+		if other.RunID == state.RunID || other.Document == nil || other.Integration == nil || handedBack(other) {
+			continue
+		}
+		theirs := other.Document.Candidate.Artifact
+		if theirs.ID != mine.ID || theirs.Kind != mine.Kind || other.Integration.TargetBranch != state.TargetBranch {
+			continue
+		}
+		if other.Integration.ThroughPullRequest && (other.PullRequest == nil || !other.PullRequest.Merged) {
+			continue
+		}
+		if documentWrittenAt(other).Before(documentWrittenAt(state)) || !landedAfter(other, state.StartedAt) {
+			continue
+		}
+		if latest.RunID == "" || laterLanding(other, latest) {
+			latest = other
+		}
+	}
+	if latest.RunID == "" {
+		return ""
+	}
+	return supersessionOf(latest).Vehicle()
 }
 
 // keptChangeWeek is how long a closed item's kept change is left for somebody
@@ -241,6 +297,23 @@ func clearKeptChange(state runstate.State, item *beads.WorkItem, clearing keptCh
 	return requestDecision{}, false
 }
 
+// clearReplacedDocument decides a document run's kept change that a later
+// landing of its document replaced (documentReplacement): the request is closed
+// naming that landing, and its branch and checkout are kept as for any kept
+// change.
+func clearReplacedDocument(state runstate.State, recorded []runstate.State) (requestDecision, bool) {
+	named := documentReplacement(state, recorded)
+	if named == "" {
+		return requestDecision{}, false
+	}
+	return requestDecision{
+		action:     closeRequest,
+		why:        "a later run landed a newer copy of document " + state.Document.Candidate.Artifact.ID + ", by " + named + ", so this pull request will not be merged",
+		replacedBy: named,
+		clearing:   true,
+	}, true
+}
+
 // closingCommit and closingItem find what an item's closing may name as having
 // replaced its change: a full commit identifier, and a work item identifier.
 var (
@@ -269,7 +342,7 @@ func (r Reconciler) namedReplacement(ctx context.Context, state runstate.State, 
 	}
 	for _, id := range closingItem.FindAllString(reason, -1) {
 		other, found := closed[id]
-		if !found || id == state.WorkItemID || strings.HasPrefix(strings.TrimSpace(other.CloseReason), retiredWithoutBeingDone) {
+		if !found || id == publicationItem(state) || strings.HasPrefix(strings.TrimSpace(other.CloseReason), retiredWithoutBeingDone) {
 			continue
 		}
 		return "work item " + id + ", which has landed"
@@ -305,8 +378,9 @@ func (r Reconciler) keptChangeClearingOf(ctx context.Context, state runstate.Sta
 		retired: r.keptChangeRetired(state),
 		now:     r.clock().Now(),
 	}
+	belongs := publicationItem(state)
 	for _, other := range recorded {
-		if other.WorkItemID == state.WorkItemID && !other.Status.Terminal() {
+		if belongs != "" && publicationItem(other) == belongs && !other.Status.Terminal() {
 			clearing.runGoing = true
 			break
 		}
@@ -421,18 +495,18 @@ func (r Reconciler) sweepClosedItemPublications(ctx context.Context, recorded []
 			return results, errors.Join(listErr, ctx.Err())
 		}
 		var item *beads.WorkItem
-		if found, ok := closed[state.WorkItemID]; ok {
+		if found, ok := closed[publicationItem(state)]; ok {
 			item = &found
 		}
 		// A promoted run whose merge the forge dropped is decided only by the
 		// rules for clearing a kept change: its change may be on the local target
 		// through its own promotion, which is not a replacement, and nothing about
-		// it is let go.
+		// it is let go. A document's later landing comes first, whatever its item.
 		if !closedItemCandidate(state) {
-			if item == nil {
-				continue
+			decision, clear := clearReplacedDocument(state, recorded)
+			if !clear && item != nil {
+				decision, clear = clearKeptChange(state, item, r.keptChangeClearingOf(ctx, state, *item, closed, recorded))
 			}
-			decision, clear := clearKeptChange(state, item, r.keptChangeClearingOf(ctx, state, *item, closed, recorded))
 			if !clear {
 				continue
 			}
@@ -521,7 +595,7 @@ func (r Reconciler) closedItemsByID(ctx context.Context) (map[string]beads.WorkI
 func (r Reconciler) actOnClosedItemPublication(ctx context.Context, recorded runstate.State, item *beads.WorkItem, decision requestDecision, landings LandedChanges) (ClosedItemPublication, bool) {
 	result := ClosedItemPublication{
 		RunID:         recorded.RunID,
-		WorkItemID:    recorded.WorkItemID,
+		WorkItemID:    nonEmpty(publicationItem(recorded), recorded.WorkItemID),
 		WorkItemTitle: itemTitle(recorded, item),
 		Number:        recorded.PullRequest.Number,
 		URL:           recorded.PullRequest.URL,
@@ -691,20 +765,25 @@ func joinKept(kept, more string) string {
 }
 
 // noteClosedItemPublication tells the work item its earlier pull request was
-// closed, once: a note already carried is not written again.
+// closed, once: a note already carried is not written again. A document run
+// that records no item has nothing to tell; its run keeps the account.
 func (r Reconciler) noteClosedItemPublication(ctx context.Context, state runstate.State, result ClosedItemPublication) string {
+	id := publicationItem(state)
+	if id == "" {
+		return ""
+	}
 	note := renderClosedItemNote(state, result)
 	recordCtx, cancel := trackerCallContext(ctx)
 	defer cancel()
-	item, err := r.Tracker.Show(recordCtx, state.WorkItemID)
+	item, err := r.Tracker.Show(recordCtx, id)
 	if err != nil {
-		return fmt.Sprintf("pull request #%d was closed and %s could not be read to be told: %v", result.Number, state.WorkItemID, err)
+		return fmt.Sprintf("pull request #%d was closed and %s could not be read to be told: %v", result.Number, id, err)
 	}
 	if strings.Contains(item.Notes, closedItemHeadline(result)) {
 		return ""
 	}
-	if _, err := r.Tracker.RecordOutcome(recordCtx, state.WorkItemID, note); err != nil {
-		return fmt.Sprintf("pull request #%d was closed and %s could not be told: %v", result.Number, state.WorkItemID, err)
+	if _, err := r.Tracker.RecordOutcome(recordCtx, id, note); err != nil {
+		return fmt.Sprintf("pull request #%d was closed and %s could not be told: %v", result.Number, id, err)
 	}
 	return ""
 }
@@ -746,7 +825,7 @@ func renderClosedItemComment(state runstate.State, title string, decision reques
 	lines := []string{
 		"Yoyodyne closed this pull request without merging it: " + decision.why + ".",
 		"",
-		fmt.Sprintf("- Work item: %s (`%s`)", title, state.WorkItemID),
+		closedItemCommentItem(state, title),
 		"- This pull request: run `" + state.RunID + "` on branch `" + state.PullRequest.Branch + "`",
 	}
 	if decision.replacedBy != "" {
@@ -759,6 +838,15 @@ func renderClosedItemComment(state runstate.State, title string, decision reques
 		lines = append(lines, "The branch this pull request carries is kept, so the change can still be read or picked up again.")
 	}
 	return strings.Join(lines, "\n")
+}
+
+// closedItemCommentItem is the line naming what the request was for: its work
+// item, or, for a document run that records none, the document.
+func closedItemCommentItem(state runstate.State, title string) string {
+	if item := publicationItem(state); item != "" {
+		return fmt.Sprintf("- Work item: %s (`%s`)", title, item)
+	}
+	return fmt.Sprintf("- Document: %s (`%s`), whose publication names no work item", state.Document.Candidate.Artifact.Title, state.Document.Candidate.Artifact.ID)
 }
 
 // closeFailure says why a close failed, and marks a refusal only somebody with

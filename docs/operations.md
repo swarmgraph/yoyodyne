@@ -6151,9 +6151,19 @@ first, each branch deleted only at the exact commit the request carried, which t
 forge keeps on the closed request. A close the forge refuses is recorded on the
 run and the item and put on the development manager's list; one refused because
 the harness's forge account lacks the right is put to you, as a repository
-setting, saying which request to close. Document requests are left to the
-document clean-up. `yoyo reconcile --json` carries each one under
-`convergence.closed_items`.
+setting, saying which request to close. A document run that stopped is left to
+the document clean-up. A document run whose change was promoted and whose merge
+the forge dropped, or was never asked to make, is cleared like any other kept
+change, with two differences. Its record holds its own run identifier where a
+work item belongs, so it is read as the item the run records for its
+publication — the item the harness filed for it, or the one its revision names —
+and as having no item where there is neither; the close comment and the note go
+to that item, and a publication with no item is noted on the run alone. And a
+later run of the same document, onto the same target branch, that landed a
+revision written no earlier is a replacement whatever the item says, or where
+there is no item: the copy on the target is the newer one, so the request is
+closed naming that landing, with its branch kept. `yoyo reconcile --json`
+carries each one under `convergence.closed_items`.
 
 The same sweep retires the leftover checkouts, which is what makes the worktree
 registrations a machine carries live runs, outstanding recovery, and a bounded tail rather than
