@@ -44,8 +44,8 @@ func TestEmptySlotsInEpicModeWithNoMemberReadyAreSaidAsWhatTheMembersWaitOn(t *t
 	if standing.EmptySlots != nil {
 		t.Fatalf("EmptySlots = %+v, want the account over work outside the epics dropped", standing.EmptySlots)
 	}
-	if standing.EmptySlotsForEpics == nil || standing.EmptySlotsForEpics.FreeSlots != 2 || len(standing.EmptySlotsForEpics.Waits) != 2 {
-		t.Fatalf("EmptySlotsForEpics = %+v, want both free slots and both waits", standing.EmptySlotsForEpics)
+	if standing.EmptySlotsForEpics == nil || standing.EmptySlotsForEpics.FreeSlots != 2 || len(standing.EmptySlotsForEpics.Waits) != 3 {
+		t.Fatalf("EmptySlotsForEpics = %+v, want both free slots, both waits and the running member", standing.EmptySlotsForEpics)
 	}
 	rendered := standing.renderRunning()
 	if strings.Contains(rendered, "problem:") || strings.Contains(rendered, "while ready work waits") {
@@ -56,6 +56,7 @@ func TestEmptySlotsInEpicModeWithNoMemberReadyAreSaidAsWhatTheMembersWaitOn(t *t
 		"This is not a problem; the members wait on:\n",
 		"    in yoyodyne-ifd.429, waiting on the forge: yoyodyne-ifd.429.3: its pull request waits for GitHub's checks\n",
 		"    in yoyodyne-ifd.429, the rest wait on yoyodyne-ifd.429.3\n",
+		"    in yoyodyne-ifd.429, 1 member is running, and no other member is ready to start beside it\n",
 	} {
 		if !strings.Contains(rendered, want) {
 			t.Fatalf("renderRunning() = %q, want it to contain %q", rendered, want)
@@ -260,7 +261,7 @@ func TestStatusInEpicModeWithAMemberWaitingOnGitHubSaysNoProblem(t *testing.T) {
 	for _, want := range []string{
 		"2 developer slots are free because nothing in the epics you named is ready to start",
 		"waiting on the forge: ",
-		"has a change waiting on GitHub's checks",
+		"has its change waiting on the forge's checks (test) on commit afee2181",
 	} {
 		if !strings.Contains(rendered, want) {
 			t.Fatalf("Render() does not say %q:\n%s", want, rendered)
