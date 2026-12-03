@@ -2493,13 +2493,23 @@ You, or your assistant for you, answer with one command naming the document:
   it. Its writer may still tie it to a member or withdraw it.
 
 Each takes `--words` and is a person's act, refused to a process the harness
-launched for a role. The answer is kept in a file of its own beside the record
-of named epics, `epic-scope-document-answers.json` in the product's state
-directory, with who gave it, from where and when, so a restart neither asks
-again nor acts twice; `yoyo epic list` shows every answer. The record of named
-epics itself, `epic-scope.json`, is left exactly as it was, so a part of the
-product still on an older build reads it as before. Each confirmed revision
-takes one answer, and a second is refused, naming the first.
+launched for a role. The answer is kept in a record of its own beside the record
+of named epics, `epic-scope-document-answers.jsonl` in the product's state
+directory, one line for each entry: the answer, with who gave it, from where and
+when; for a document let land, a later line naming its publishing run and when
+it started, written when the run's start is reserved and before the run is
+handed the document; and a line saying when the conversation that wrote the
+document was told your answer. The record is only ever added to: every earlier
+line stays exactly as it was. A restart reads it, so it neither asks again nor
+acts twice, and a start already recorded stays the one recorded. `yoyo epic
+list` shows every answer, its run's start and when its writer was told. The
+record of named epics itself, `epic-scope.json`, is left exactly as it was, so a
+part of the product still on an older build reads it as before. Each confirmed
+revision takes one answer, and a second is refused, naming the first.
+
+The conversation that wrote the document is told which answer you gave the next
+time the harness looks at the named epics, once; one mid-turn then is told at
+the next look.
 
 For a product that has named one, `yoyo status` says the mode under its four
 lines, and `yoyo status --json` carries the same under `standing.epics`. With

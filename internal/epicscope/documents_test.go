@@ -102,16 +102,92 @@ func TestADocumentAnswerIsKeptOnceForEachWrite(t *testing.T) {
 			t.Errorf("the answer %+v is accepted", broken)
 		}
 	}
-	twice := read(t, root).Documents
-	if validateAnswers(append(twice, twice[0])) == nil {
-		t.Error("answers naming one write twice are accepted")
+	// A record of answers that cannot be read whole is an error on every read of
+	// the record of named epics, so nothing starts on part of it.
+	whole := fileBytes(t, answersPath(root))
+	first := whole[:bytes.IndexByte(whole, '\n')+1]
+	for name, broken := range map[string][]byte{
+		"an answer twice":        append(append([]byte(nil), whole...), first...),
+		"a line cut short":       whole[:len(whole)-1],
+		"a line of two entries":  append(append([]byte(nil), whole...), []byte(`{"schema_version":1,"product_id":"yoyodyne","answer":{"document_id":"d"},"told":{"document_id":"d"}}`+"\n")...),
+		"a start never let land": append(append([]byte(nil), whole...), []byte(`{"schema_version":1,"product_id":"yoyodyne","started":{"document_id":"d-two","write_id":"document-2.1","run_id":"run-1","at":"2026-11-24T09:00:00Z"}}`+"\n")...),
+	} {
+		if err := os.WriteFile(answersPath(root), broken, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Read(root, product); err == nil {
+			t.Errorf("a record of answers with %s reads", name)
+		}
 	}
-	// A file of answers that cannot be read is an error on every read of the
-	// record, so nothing starts on part of it.
-	if err := os.WriteFile(answersPath(root), []byte(`{"schema_version":1,"product_id":"yoyodyne","documents":[{"document_id":"d"}]}`), 0o600); err != nil {
+}
+
+// The record of answers is only added to: each answer, start and telling is
+// one more line, and every earlier line is left exactly as it was. The start of
+// a let-it-land run and the telling of its writer are each recorded once, and a
+// later call, as after a restart, adds nothing; a start is refused for nothing
+// but adds no line for a write nobody let land.
+func TestTheRecordOfAnswersIsOnlyAddedToOneLineAtATime(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	operator := operatorAt(t, root)
+	startA(t, root)
+	scope := fileBytes(t, filePath(root))
+	one := DocumentWrite{DocumentID: "d-one", WriteID: "document-1.1"}
+	two := DocumentWrite{DocumentID: "d-two", WriteID: "document-2.1"}
+	var lines [][]byte
+	added := func(want int) {
+		t.Helper()
+		now := fileBytes(t, answersPath(root))
+		if len(lines) > 0 && !bytes.HasPrefix(now, lines[len(lines)-1]) {
+			t.Fatalf("an earlier line changed:\nbefore %s\nafter %s", lines[len(lines)-1], now)
+		}
+		if got := bytes.Count(now, []byte("\n")); got != want {
+			t.Fatalf("the record holds %d lines, want %d:\n%s", got, want, now)
+		}
+		lines = append(lines, now)
+	}
+	if _, err := operator.AnswerDocument(answerOf("d-one", "document-1.1", DocumentLand), namedAt); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Read(root, product); err == nil {
-		t.Error("a broken file of answers reads")
+	added(1)
+	if _, err := operator.AnswerDocument(answerOf("d-two", "document-2.1", DocumentKeep), namedAt); err != nil {
+		t.Fatal(err)
+	}
+	added(2)
+	if err := RecordLandStart(root, product, two, "run-two", namedAt); err != nil {
+		t.Fatal(err)
+	}
+	added(2)
+	if err := RecordLandStart(root, product, one, "run-one", namedAt.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	added(3)
+	if err := RecordLandStart(root, product, one, "run-one-again", namedAt.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	added(3)
+	if err := RecordTold(root, product, one, namedAt.Add(2*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	added(4)
+	if err := RecordTold(root, product, one, namedAt.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	added(4)
+	if err := RecordTold(root, product, DocumentWrite{DocumentID: "d-none", WriteID: "document-9.1"}, namedAt); err == nil {
+		t.Fatal("a telling about a write nobody answered was recorded")
+	}
+	added(4)
+
+	// Read again from the files, as after a restart.
+	answer, _ := read(t, root).DocumentAnswerFor(one)
+	if answer.Started == nil || answer.Started.RunID != "run-one" || !answer.Started.At.Equal(namedAt.Add(time.Minute)) || answer.Told == nil || !answer.Told.At.Equal(namedAt.Add(2*time.Minute)) {
+		t.Fatalf("read again, the let-land answer is %+v, started %+v, told %+v", answer, answer.Started, answer.Told)
+	}
+	if kept, _ := read(t, root).DocumentAnswerFor(two); kept.Started != nil || kept.Told != nil {
+		t.Fatalf("the kept answer reads %+v", kept)
+	}
+	if !bytes.Equal(fileBytes(t, filePath(root)), scope) {
+		t.Fatal("the record of named epics changed")
 	}
 }

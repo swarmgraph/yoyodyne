@@ -27,8 +27,8 @@ var writers = []struct {
 	functions []string // what writes, or calls what writes
 	outside   []string
 }{
-	{[]string{"epic-scope.json", "epic-scope-document-answers.json"}, "internal/epicscope", []string{"ForOperator", "Operator"},
-		[]string{"AddAll", "End", "Remove", "SetBudget", "Start", "TurnOff", "UnderLock", "change", "publishAnswers", "write"}, []string{"internal/cli/epic.go"}},
+	{[]string{"epic-scope.json", "epic-scope-document-answers.jsonl"}, "internal/epicscope", []string{"ForOperator", "Operator"},
+		[]string{"AddAll", "End", "Remove", "SetBudget", "Start", "TurnOff", "UnderLock", "addAnswerLine", "change", "write"}, []string{"internal/cli/epic.go"}},
 	{[]string{progressName, begunName}, "internal/epicprogress", []string{"Open", "Store"},
 		[]string{"AdmitFinding", "Ask", "AskEvidence", "Begin", "BlockerAsked", "Call", "CallWhileOpen", "Checked", "CommentRead", "CopyLate", "Correcting", "DeliveredCommentRead", "EvidenceAnswered", "Join", "Judged", "MergedCommentRead", "Noted", "Point", "ReserveRunOf", "UnknownHandled", "UnknownReported", "call", "change", "changeComment", "changePiece", "reserve", "sendingAgain", "settle", "write"}, []string{"internal/cli/epicmerged.go", "internal/cli/run.go"}},
 }

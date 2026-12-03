@@ -15,6 +15,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/home"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 // heldWrite asks about a document's publishing run as the scheduler does, and
@@ -109,6 +110,34 @@ func TestLandingOneDocumentLiftsTheHoldForThatWriteAlone(t *testing.T) {
 	if _, err := progress.ReserveRunOf("run-two", []string{"yoyodyne-loose"}, epicscope.DocumentWrite{DocumentID: "d-two", WriteID: "document-d-two.1"}); err == nil {
 		t.Fatal("the run of a document still kept waiting reserved its start")
 	}
+	// The start is recorded in the record of answers when the run's start is
+	// reserved, once: a second reservation, as after a restart between the two,
+	// keeps the first start and adds nothing.
+	landed := epicscope.DocumentWrite{DocumentID: "d-one", WriteID: "document-d-one.1"}
+	if started, _ := bench.record().DocumentAnswerFor(landed); started.Started == nil || started.Started.RunID != "run-one" {
+		t.Fatalf("after its run was reserved, the answer reads started %+v, want run-one", started.Started)
+	}
+	answersPath := filepath.Join(home.ProductDirectory(bench.stateRoot, "yoyodyne"), "epic-scope-document-answers.jsonl")
+	lines, err := os.ReadFile(answersPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := epicprogress.Open(bench.stateRoot, "yoyodyne")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := again.ReserveRunOf("run-one-again", []string{"yoyodyne-loose"}, landed); err != nil {
+		t.Fatalf("reserving the landed document's run again was refused: %v", err)
+	}
+	if after, err := os.ReadFile(answersPath); err != nil || !bytes.Equal(after, lines) {
+		t.Fatalf("a second reservation changed the record of answers (%v):\n%s", err, after)
+	}
+	if started, _ := bench.record().DocumentAnswerFor(landed); started.Started == nil || started.Started.RunID != "run-one" {
+		t.Fatalf("after a second reservation the answer reads started %+v, want run-one", started.Started)
+	}
+	if !bytes.Equal(bench.scopeBytes(), scope) {
+		t.Fatal("recording the start changed the record of named epics")
+	}
 
 	// A newer write of the same document is not covered by the answer.
 	if decision := bench.heldWrite("d-one", "document-d-one.2", confirmed.Add(time.Hour)); decision.MayStart() {
@@ -166,4 +195,68 @@ func TestKeepingADocumentTakesItOffTheOperatorsLine(t *testing.T) {
 		t.Fatalf("read again, the kept document reads %+v", again)
 	}
 	bench.refuses([]string{"keep", "d-kept"}, "was already answered: keep it until epic mode ends", "a second answer is refused")
+}
+
+// toldOwners stands in for the conversation store: it records what each role
+// was told, and refuses while held says a conversation is mid-turn.
+type toldOwners struct {
+	held bool
+	told map[domain.AgentRole][]string
+}
+
+func (o *toldOwners) TellDocumentOwner(role domain.AgentRole, text string) error {
+	if o.held {
+		return runstate.ErrConversationHeld
+	}
+	if o.told == nil {
+		o.told = map[domain.AgentRole][]string{}
+	}
+	o.told[role] = append(o.told[role], text)
+	return nil
+}
+
+// The conversation that wrote a document is told which answer the operator
+// gave, once: a telling refused while the conversation is mid-turn is made at
+// the next look, the telling is recorded in the record of answers, and a later
+// look, as after a restart, tells nothing more.
+func TestTheWriterIsToldTheOperatorsAnswerOnce(t *testing.T) {
+	bench := newEpicBench(t)
+	bench.does("start", "yoyodyne-a")
+	bench.heldWrite("d-told", "document-8.1", time.Now().Add(-24*time.Hour))
+	bench.heldWrite("d-landed", "document-8.2", time.Now().Add(-24*time.Hour))
+	scope := bench.scopeBytes()
+	bench.does("keep", "d-told")
+	says(t, bench.does("land", "d-landed"), "the architect's conversation is told your answer the next time the harness looks at the named epics")
+
+	owners := &toldOwners{held: true}
+	if err := tellAnswers(bench.stateRoot, "yoyodyne", bench.record(), owners, time.Now()); err == nil {
+		t.Fatal("telling a conversation mid-turn reported no failure")
+	}
+	for _, answer := range bench.record().Documents {
+		if answer.Told != nil {
+			t.Fatalf("a telling that failed was recorded: %+v", answer)
+		}
+	}
+	owners.held = false
+	if err := tellAnswers(bench.stateRoot, "yoyodyne", bench.record(), owners, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	told := owners.told[domain.RoleArchitect]
+	if len(told) != 2 {
+		t.Fatalf("the architect was told %d times, want once for each answer: %q", len(told), told)
+	}
+	says(t, told[0], "document d-told (Notes d-told, write document-8.1)", "keep it until epic mode ends", "you may still tie it")
+	says(t, told[1], "document d-landed (Notes d-landed, write document-8.2)", "let it land now", "nothing to write again")
+	for _, answer := range bench.record().Documents {
+		if answer.Told == nil {
+			t.Fatalf("a telling that was made is not recorded: %+v", answer)
+		}
+	}
+	if err := tellAnswers(bench.stateRoot, "yoyodyne", bench.record(), owners, time.Now()); err != nil || len(owners.told[domain.RoleArchitect]) != 2 {
+		t.Fatalf("a later look told the architect again (%v): %q", err, owners.told[domain.RoleArchitect])
+	}
+	says(t, bench.does("list"), "the architect was told your answer at ")
+	if !bytes.Equal(bench.scopeBytes(), scope) {
+		t.Fatal("telling the writer changed the record of named epics")
+	}
 }

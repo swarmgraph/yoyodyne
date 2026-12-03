@@ -477,7 +477,7 @@ func (c epicCommand) answerDocument(operator *epicscope.Operator, documentID str
 	}
 	waiting := refusals.Documents[index]
 	record, err := operator.AnswerDocument(epicscope.DocumentAnswer{
-		DocumentID: waiting.DocumentID, WriteID: waiting.WriteID, Choice: choice,
+		DocumentID: waiting.DocumentID, WriteID: waiting.WriteID, Choice: choice, Title: waiting.Title, Writer: waiting.Owner,
 		By: epicscope.AnsweredBy, From: viaCommandLine, Words: c.words,
 	}, time.Now())
 	if err != nil {
@@ -496,11 +496,22 @@ func (c epicCommand) answerDocument(operator *epicscope.Operator, documentID str
 		fmt.Fprintf(c.stdout, "document %s (%s, %s) may land now: epic mode's hold is lifted for this one write, and its publishing run starts the next time the harness looks at the documents waiting, with the confirmed text as written\n",
 			documentID, title, waiting.WriteID)
 		fmt.Fprintln(c.stdout, "epic mode stays on for everything else")
+		c.sayWriterTold(waiting.Owner)
 		return 0
 	}
 	fmt.Fprintf(c.stdout, "document %s (%s, %s) is kept until epic mode ends; you are asked nothing more about it, and its writer may still tie it to a member or withdraw it\n",
 		documentID, title, waiting.WriteID)
+	c.sayWriterTold(waiting.Owner)
 	return 0
+}
+
+// sayWriterTold says who is told the answer, and when: the harness tells the
+// conversation that wrote the document at its next look at the named epics
+// (epicWakes.tellAnswers), and again at each look until it has.
+func (c epicCommand) sayWriterTold(writer domain.AgentRole) {
+	if writer.Valid() {
+		fmt.Fprintf(c.stdout, "the %s's conversation is told your answer the next time the harness looks at the named epics\n", writer.Title())
+	}
 }
 
 func (c epicCommand) end(ctx context.Context, operator *epicscope.Operator, epic string) int {
@@ -597,6 +608,12 @@ func (c epicCommand) list(ctx context.Context, stateRoot string) int {
 		fmt.Fprintln(c.stdout, "\nyour answers about documents kept waiting for the epics:")
 		for _, answer := range record.Documents {
 			fmt.Fprintf(c.stdout, "  %s (%s): %s, by %s from %s at %s\n", answer.DocumentID, answer.WriteID, answer.Says(), answer.By, answer.From, localTime(answer.At))
+			if answer.Started != nil {
+				fmt.Fprintf(c.stdout, "    its publishing run %s started at %s\n", answer.Started.RunID, localTime(answer.Started.At))
+			}
+			if answer.Told != nil {
+				fmt.Fprintf(c.stdout, "    the %s was told your answer at %s\n", answer.Writer.Title(), localTime(answer.Told.At))
+			}
 		}
 	}
 	return 0
