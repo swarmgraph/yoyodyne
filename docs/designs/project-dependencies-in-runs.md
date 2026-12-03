@@ -4,6 +4,10 @@ kind: design
 title: Installing a project's dependencies before a developer run, without widening what the run may reach
 supports:
     - v1-goals
+covers:
+    - internal/orchestrator/install.go
+    - internal/config/install.go
+checked_at: eba0f22103255b649cd5cdb5d35ea5b1260c064e
 status: active
 revisions:
     - action: created
@@ -14,6 +18,10 @@ revisions:
       by: architect
       at: 2026-11-22T06:44:04.577606Z
       reason: 'Brought up to date against the code at main 3b1057ae4bdf: pieces 1 to 5 are built and piece 6 is not; an outside failure gets four attempts, not three; before a developer turn a failure on changed inputs lets the turn go ahead; the step runs before every developer turn, the landing checks and the merge queue checks, which run it once without sorting; the record of what installed on this machine is named. Done under the review of every design against the code.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T15:48:23.063189Z
+      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers, the running of the install step and the install setting, both named by the design''s own list of what is built and listed this morning. Its install files in the checks and run state folders are not named because those folders were not listed. The section is resent word for word; nothing the design says changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -25,6 +33,11 @@ approvals:
       by: harness
       at: 2026-11-22T06:44:04.577606Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3418, for document-3418.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 2
+      by: harness
+      at: 2026-12-03T15:48:23.063189Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4637, for document-4637.1 under the automatic approval policy
 ---
 # Installing a project's dependencies before a developer run
 
