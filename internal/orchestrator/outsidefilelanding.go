@@ -563,9 +563,7 @@ func (p Pipeline) BringInOutsideFile(ctx context.Context, landing runstate.Outsi
 		_, failErr := a.fail(stoppedBy(runstate.StopHarness, fmt.Errorf("cut the checkout for the run that brings a file in: %w", err)), runstate.StatusFailed)
 		return p.settleOutsideFile(ctx, store, state.RunID, record, failErr)
 	}
-	a.recordWorktree(worktree)
-	a.state.Status, a.state.Phase = runstate.StatusRunning, runstate.PhaseDeveloping
-	if err := p.Store.Save(a.state); err != nil {
+	if err := a.startHarnessChange(worktree); err != nil {
 		return Outcome{}, err
 	}
 	if err := a.writeOutsideFile(ctx, fetched, license); err != nil {
@@ -699,6 +697,21 @@ func (a *activeRun) writeOutsideFile(ctx context.Context, fetched outsidefile.Fe
 			return err
 		}
 	}
+	return a.commitHarnessChange(ctx)
+}
+
+// startHarnessChange records the checkout cut for a run of the harness's own —
+// one that brings a file in, or the weekly header landing — and that the run
+// is under way, before the harness writes its change.
+func (a *activeRun) startHarnessChange(worktree gitworktree.Worktree) error {
+	a.recordWorktree(worktree)
+	a.state.Status, a.state.Phase = runstate.StatusRunning, runstate.PhaseDeveloping
+	return a.pipeline.Store.Save(a.state)
+}
+
+// commitHarnessChange commits what a run of the harness's own wrote into its
+// worktree, records the change, and publishes it as the run's one attempt.
+func (a *activeRun) commitHarnessChange(ctx context.Context) error {
 	if err := a.commitAttempt(ctx); err != nil {
 		return err
 	}

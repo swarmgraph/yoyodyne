@@ -20,6 +20,11 @@ import (
 var structuredStrings = map[string]string{
 	"outside_file.record":                            "validated pinned record identity, address, or checksum, each bounded by OutsideFileLanding.Validate",
 	"outside_file.record_digest":                     "validated pinned record identity, address, or checksum, each bounded by OutsideFileLanding.Validate",
+	"headers.target_commit":                          "a validated commit, document id or path, each bounded by HeaderLanding.Validate",
+	"headers.moves[].document_id":                    "a validated commit, document id or path, each bounded by HeaderLanding.Validate",
+	"headers.moves[].path":                           "a validated commit, document id or path, each bounded by HeaderLanding.Validate",
+	"headers.moves[].from":                           "a validated commit, document id or path, each bounded by HeaderLanding.Validate",
+	"headers.moves[].to":                             "a validated commit, document id or path, each bounded by HeaderLanding.Validate",
 	"outside_file.target_commit":                     "validated pinned record identity, address, or checksum, each bounded by OutsideFileLanding.Validate",
 	"outside_file.for":                               "validated pinned record identity, address, or checksum, each bounded by OutsideFileLanding.Validate",
 	"outside_file.url":                               "validated pinned record identity, address, or checksum, each bounded by OutsideFileLanding.Validate",

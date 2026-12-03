@@ -211,10 +211,12 @@ func (s State) HoldsOutsideFileLanding() bool {
 }
 
 // HarnessAuthored reports a run whose change the harness wrote rather than a
-// developer: a confirmed document's landing, or a run that brings a file in.
-// Neither invokes a developer, so neither owes a developer's account or a
-// developer session to integrate.
-func (s State) HarnessAuthored() bool { return s.Document != nil || s.OutsideFile != nil }
+// developer: a confirmed document's landing, a run that brings a file in, or
+// the weekly header landing. None invokes a developer, so none owes a
+// developer's account or a developer session to integrate.
+func (s State) HarnessAuthored() bool {
+	return s.Document != nil || s.OutsideFile != nil || s.Headers != nil
+}
 
 // HoldingOutsideFileLandings counts the runs among states that bring a file in.
 func HoldingOutsideFileLandings(states []State) int {

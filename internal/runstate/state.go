@@ -3916,6 +3916,8 @@ type State struct {
 	// OutsideFile is set on a run that brings a pinned outside file in. See
 	// OutsideFileLanding.
 	OutsideFile *OutsideFileLanding `json:"outside_file,omitempty"`
+	// Headers is set on the weekly header landing. See HeaderLanding.
+	Headers *HeaderLanding `json:"headers,omitempty"`
 	// DocumentRetry is what a document run stopped by something that judged
 	// nothing says about the attempt after it. See DocumentRetry.
 	DocumentRetry *DocumentRetry `json:"document_retry,omitempty"`
@@ -5222,6 +5224,16 @@ func (s State) Validate() error {
 	if s.Document != nil {
 		if err := s.Document.Validate(); err != nil {
 			problems = append(problems, fmt.Errorf("document publication: %w", err))
+		}
+	}
+	if s.Headers != nil {
+		if s.Document != nil || s.OutsideFile != nil {
+			problems = append(problems, errors.New("the weekly header landing neither publishes a document nor brings a file in"))
+		}
+		if err := s.Headers.Validate(); err != nil {
+			problems = append(problems, fmt.Errorf("weekly header landing: %w", err))
+		} else if s.RunID != s.Headers.RunID() {
+			problems = append(problems, errors.New("the weekly header landing has the run id its week names"))
 		}
 	}
 	if s.OutsideFile != nil {
@@ -6701,6 +6713,14 @@ func (s State) validateIndependentInvocations() []error {
 		}
 		return nil
 	}
+	if s.Headers != nil {
+		// The harness wrote the change; the reviewer's session is the only
+		// invocation there is.
+		if strings.TrimSpace(s.ReviewSessionID) == "" || strings.TrimSpace(s.ReviewModel) == "" {
+			return []error{errors.New("the weekly header landing requires an independent reviewer session and model")}
+		}
+		return nil
+	}
 	if s.OutsideFile != nil {
 		// The harness fetched and wrote the change; the reviewer's session is the
 		// only invocation there is.
@@ -6862,7 +6882,7 @@ func (s State) HoldsDeveloperSlot() bool {
 // HoldsDocumentLanding reports a run counted against
 // execution.document_landings: a confirmed document's landing in flight.
 func (s State) HoldsDocumentLanding() bool {
-	return s.Status.InFlight() && s.Document != nil
+	return s.Status.InFlight() && (s.Document != nil || s.Headers != nil)
 }
 
 // AwaitingMergeQueue reports a run whose approved change waits in a merge
