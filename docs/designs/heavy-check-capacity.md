@@ -26,6 +26,10 @@ revisions:
       by: architect
       at: 2026-11-22T06:29:48.28271Z
       reason: 'Brings the capacity design into line with the code read at main 848d86190: the total, the shared store and the long wait listing are marked not built; the kept place is read from the merge queue before the permits lock, which is now the rule, with the reason; the narrowed race check on the GitHub path is named; release is decided from the inherited lock file; keys may match any declared command. One build item added for the long wait listing. Written from a read at main cf4fb292a833.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T15:30:14.590859Z
+      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers: the check runner, the permits and the place kept for a landing check, and the setting, each confirmed by listing this morning. The section is resent word for word; nothing the design says changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -52,6 +56,11 @@ approvals:
       by: harness
       at: 2026-11-22T06:29:48.28271Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3415, for document-3415.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 5
+      by: harness
+      at: 2026-12-03T15:30:14.590859Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4605, for document-4605.1 under the automatic approval policy
 ---
 # Capacity for heavy checks: one count per machine home, durable waiting, and recovery
 
