@@ -5,6 +5,10 @@ title: A developer slot that prefers a label takes that label's work first, ahea
 supports:
     - operations-goals
     - milestone-goals
+covers:
+    - internal/developerslot/slot.go
+    - internal/config/config.go
+checked_at: 4ad2dadc57753874226a2a8929dd52623affca2b
 status: active
 revisions:
     - action: created
@@ -27,6 +31,10 @@ revisions:
       by: architect
       at: 2026-11-22T00:56:38.683041Z
       reason: 'The operator declined the one hour wait on Nov 21 at 16:55 PST: no bounded wait for priority 0 work no slot prefers; the Lead Product Manager tells him when such work is not moving and she thinks it should, and may label it. Removes the setting, its record, the order step and the two waiting status lines; keeps one plain status line. A file with every slot dedicated stays accepted. Written from main 87c2de1e.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T14:55:24.32173Z
+      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this decision covers, the developer slot record and the configuration check on dedicated slots, both listed at main 4ad2dadc5775. The scheduler''s slot order file is not named because its folder listing was cut before it. The section is resent word for word; nothing the decision says changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -53,6 +61,11 @@ approvals:
       by: harness
       at: 2026-11-22T00:56:38.683041Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3364, for document-3364.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 5
+      by: harness
+      at: 2026-12-03T14:55:24.32173Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4580, for document-4580.1 under the automatic approval policy
 ---
 # A developer slot that prefers a label takes that label's work first
 
