@@ -1,0 +1,90 @@
+---
+id: documents
+kind: part
+title: 'Documents: how the harness keeps, checks, approves and publishes them'
+supports:
+    - design-document-upkeep
+covers:
+    - internal/artifact
+checked_at: fab3fc4afdfc363fea7c38178a44d054fb577e20
+status: active
+revisions:
+    - action: created
+      by: architect
+      at: 2026-12-03T18:31:00.737652Z
+      reason: 'For the part descriptions work under the design document upkeep epic. Creates the documents part description from main fab3fc4afdfc, covering the documents folder: the store, the write action, approval, ownership, publication, section replacement, the checks of what documents name upstream, and the part shape. Code in that folder not yet read is named in words for the next correction.'
+approvals:
+    - policy: approvals.designs
+      revision: 0
+      by: harness
+      at: 2026-12-03T18:31:00.737652Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4745, for document-4745.1 under the automatic approval policy
+---
+# Documents: how the harness keeps, checks, approves and publishes them
+
+## What the part does
+
+The product's governed documents are Markdown files in the folders the project configures: the brief, the goals and the documents saying where the goals stop, the operating rules, the designs, specifications, decision records and part descriptions. Each opens with a header in YAML naming its id, kind, title, the documents upstream of it, the code it covers, the commit it was last checked against, its status, its revision log and its approvals. This part is the only code that reads that header and the only code that writes a document under a role's authority.
+
+It does five things:
+
+- Reads every document in the configured folders, to any depth, into one set. Each folder's index file is skipped, and so is any folder named as excluded, such as the invariants folder, which keeps a form of its own.
+- Creates, revises, supersedes and retires a document for the role that owns its kind, and records the operator's approval of a document as it stands.
+- Turns the document block a role writes in a conversation into a checked write. It refuses what the role may not write, builds the header itself, and records confirmation under the project's approval settings.
+- Prepares a confirmed or approved document as the exact file a reviewed run lands, without writing into the main checkout.
+- Reports what is wrong between documents: a document named upstream that does not exist, a document nothing connects back to the brief, and a revision recorded under a role that does not own the document.
+
+## Rules that must hold
+
+1. Who may write a kind is decided in code. The brief, the goals, the documents bounding the goals and the operating rules belong to the Lead Product Manager's capability; designs, specifications, decision records and part descriptions to the architect's; invariants to the capability for invariants. The owner is read from the registry of which role holds which capability, and a kind whose capability is held by no role or by more than one has no owner. Every create, revision and ending goes through the one authorization check. Recording the operator's approval does not, because the operator is not one of the roles.
+2. One id names one document. The file name is the id; a file whose header names another id is not read; two files claiming one id are both left out of the set; a creation over an id that already answers is refused.
+3. The revision log only grows. An approval names the position of the revision it was given for, each approval names a later revision than the one before, and one revision is approved once. An approval that names a revision the log does not have is a problem with the document, not an approval.
+4. A document is unapproved, approved as it stands, or amended since it was approved. Revisions that only gave goals identifiers, and rewordings the Lead Product Manager recorded as consistent with intent, do not count against an approval; for a document stating goals, only where it stood approved before that rewording.
+5. Three approvers exist: the operator; the harness, only under a named approval setting for designs, goals or the brief; and the Lead Product Manager, only for her own change marked consistent with intent whose reason opens with the work item that directed it. A document of the product's intent, meaning any of those four kinds or anything filed in the specification folder, is never confirmed by an automatic setting. Creating the goals or the brief, adding or removing a goal, and revising a goals document that was not approved as it stood are the operator's however they are marked.
+6. A write is refused before anybody is asked about it wherever the answer cannot change: its shape, the role's authority, a new document filed anywhere but its own kind's folder (being inside some document folder is not enough, and a store not told where kinds are filed refuses), an id already taken, reviving a superseded or retired document, and a section heading the document lacks or has twice. The store repeats these checks when it writes.
+7. A confirmed document never becomes an uncommitted change in the main checkout. It is prepared as the file a reviewed run lands, carrying a digest of the file it replaces, so a file changed underneath it is caught. The run sets the checked commit, only for a document that covers code, and the landed copy is compared with the confirmed one allowing that difference alone. Approval from the command line writes into the checkout only where no reviewed run can carry it: no reviewer configured, or intent kept in a companion repository.
+8. Every read and write stays inside the repository. Configured folders are resolved inside it, symbolic links are not followed out of it, and writes go through the confined repository writer.
+9. A part description has six sections in a fixed order and at most 16 KiB below its header. It is checked when created, when revised and when loaded; one that breaks the shape is left out of the set. A developer correcting one may change every section but this one, and the reviewer, not this code, holds that line.
+10. Broken relationships are reported, never refused. The brief, decision records and part descriptions need not trace to the brief.
+11. Limits: a file at most 512 KiB; a written body at most 128 KiB; one document per reply; a reason at most 1 KiB; a title at most 200 bytes; at most 20 documents upstream; at most 50 covered paths of 512 bytes; at most 10 work items answered; at most 8 waiting documents and 4 held per role.
+
+## What it connects to
+
+- Role conversations and passes, whose document block is decoded and checked here, and whose answered work items receive the document in their notes.
+- The registry of which role holds which capability, which decides ownership.
+- The publishing runs, the configured checks and the reviewer, which land a prepared document.
+- The register of terms, whose check reads a document's body for coined words before it is recorded.
+- The confined repository writer.
+- The document check folder beside this part, and the status and staleness reports, which read the set.
+- The invariants, written through this folder but kept in their own form in their own folder.
+
+## Where its code is
+
+All of it is in the documents folder, `internal/artifact`. The parts described here are:
+
+- the store: reading the set, creating, revising and ending a document, and rendering its header;
+- the write action a role sends from a conversation, and the checks run on it before anybody is asked;
+- approval and the approval settings;
+- ownership;
+- publication: preparing the confirmed file, setting the checked commit, and comparing what landed;
+- replacing one section of a document;
+- the checks of what documents name upstream;
+- the shape of a part description.
+
+The same folder also holds code this description does not yet cover: revisions that only give goals identifiers, rewordings marked consistent with intent, writing an invariant, and linked revisions. A developer changing any of those reads the code first, and adds what it does here in the same change.
+
+## How to test it
+
+Run the project's Go tests for the documents folder. A change to ownership, approval or publication needs a test that a role without the capability is refused before anything is written, and that a document of the product's intent is never confirmed by an automatic setting.
+
+## Known traps
+
+- **A creation that was already copied in by hand.** It is confirmed only where the file on disk has the same kind, title, folder, upstream documents and body, and is then recorded as a revision of that copy; anything different goes back to its owner.
+- **A section revision depends on the file it was cut into.** The rest of the document is read as the checkout holds it, and the digest of that file binds the result, so a document changed underneath is caught like any other.
+- **Headings inside code fences are not headings.** A section replacement may not carry a heading at its own level or above, because it would end the section partway through.
+- **A part description's limit leaves the header out**, because the revision log grows with every amendment.
+- **A revision recorded under the wrong role keeps loading.** It is reported every time the set loads rather than refused, because the log only grows and refusing would drop the document and everything that names it.
+- **One unreadable file never hides the rest.** A file that is not a usable document is reported beside a set that still loads; a failure to read the folder at all stops the load, because an empty set would look like a repository with nothing written.
+- **Unknown header keys are refused**, so a mistyped field fails visibly. A byte order mark before the header is allowed.
+- **The checked commit is the commit the publishing run started from.** A landing between that start and the merge makes the document look behind the code, which is the safe way to be wrong. Emptying the covered paths clears the checked commit too.
+- **An approval written into the checkout leaves it dirty**, and every run over that checkout refuses to start until the operator commits it, which is why the harness says so when it writes one.
