@@ -104,10 +104,10 @@ func TestLandingOneDocumentLiftsTheHoldForThatWriteAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := progress.ReserveRunOf("run-one", []string{"yoyodyne-loose"}, epicscope.DocumentWrite{DocumentID: "d-one", WriteID: "document-d-one.1"}); err != nil {
+	if _, err := progress.ReserveRunOf("run-one", []string{"yoyodyne-loose"}, epicscope.DocumentWrite{DocumentID: "d-one", WriteID: "document-d-one.1"}, false); err != nil {
 		t.Fatalf("the run of the document let land could not reserve its start: %v", err)
 	}
-	if _, err := progress.ReserveRunOf("run-two", []string{"yoyodyne-loose"}, epicscope.DocumentWrite{DocumentID: "d-two", WriteID: "document-d-two.1"}); err == nil {
+	if _, err := progress.ReserveRunOf("run-two", []string{"yoyodyne-loose"}, epicscope.DocumentWrite{DocumentID: "d-two", WriteID: "document-d-two.1"}, false); err == nil {
 		t.Fatal("the run of a document still kept waiting reserved its start")
 	}
 	// The start is recorded in the record of answers when the run's start is
@@ -126,7 +126,7 @@ func TestLandingOneDocumentLiftsTheHoldForThatWriteAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := again.ReserveRunOf("run-one-again", []string{"yoyodyne-loose"}, landed); err != nil {
+	if _, err := again.ReserveRunOf("run-one-again", []string{"yoyodyne-loose"}, landed, false); err != nil {
 		t.Fatalf("reserving the landed document's run again was refused: %v", err)
 	}
 	if after, err := os.ReadFile(answersPath); err != nil || !bytes.Equal(after, lines) {
@@ -258,5 +258,46 @@ func TestTheWriterIsToldTheOperatorsAnswerOnce(t *testing.T) {
 	says(t, bench.does("list"), "the architect was told your answer at ")
 	if !bytes.Equal(bench.scopeBytes(), scope) {
 		t.Fatal("telling the writer changed the record of named epics")
+	}
+}
+
+// A document a person's own command asked for, `yoyo document update`, is never
+// held by epic mode: its publishing run may start and its start is reserved
+// though it serves none of the open epics, while a role's write of the same
+// document, unmarked, is still kept waiting and refused its reservation.
+func TestAPersonsDocumentIsNotHeldForTheEpics(t *testing.T) {
+	bench := newEpicBench(t)
+	bench.does("start", "yoyodyne-a")
+	scope := bench.scopeBytes()
+	start := func(forPerson bool) maystart.Decision {
+		return maystart.Ask(bench.stateRoot, "yoyodyne", maystart.DocumentRun(maystart.PublishDocument, "yoyodyne-loose").Of(maystart.Document{
+			ID: "d-person", Title: "Notes d-person", WriteID: "document-d-person.1", ConfirmedAt: time.Now(), Owner: domain.RoleArchitect, ForPerson: forPerson,
+		}), time.Now())
+	}
+	if decision := start(false); decision.MayStart() {
+		t.Fatalf("a role's write outside the epics may start: %+v", decision)
+	}
+	if decision := start(true); !decision.MayStart() {
+		t.Fatalf("the write a person's command asked for may not start: %+v", decision)
+	}
+	if refused := bench.refusedDocuments(); refused["d-person"] != "" {
+		t.Fatalf("the write a person's command asked for is still kept waiting: %v", refused)
+	}
+	progress, err := epicprogress.Open(bench.stateRoot, "yoyodyne")
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := epicscope.DocumentWrite{DocumentID: "d-person", WriteID: "document-d-person.1"}
+	if _, err := progress.ReserveRunOf("run-role", []string{"yoyodyne-loose"}, write, false); err == nil {
+		t.Fatal("a role's write outside the epics reserved its start")
+	}
+	if _, err := progress.ReserveRunOf("run-person", []string{"yoyodyne-loose"}, write, true); err != nil {
+		t.Fatalf("the write a person's command asked for could not reserve its start: %v", err)
+	}
+	if !bytes.Equal(bench.scopeBytes(), scope) {
+		t.Fatal("a person's document changed the record of named epics")
+	}
+	if _, answered := bench.record().DocumentAnswerFor(write); answered {
+		t.Fatal("a person's document was recorded as an answer of the operator's")
 	}
 }

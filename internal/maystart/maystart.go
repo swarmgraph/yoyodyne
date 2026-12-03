@@ -98,6 +98,9 @@ type Document struct {
 	// Owner is the role that wrote it, which status names and the harness
 	// wakes while epic mode keeps it waiting.
 	Owner domain.AgentRole
+	// ForPerson says a person's own command asked for the write
+	// (runstate.DocumentPublication.ForPerson), which epic mode never refuses.
+	ForPerson bool
 }
 
 // Path is the way it is about to start, and empty for what is on no path.
@@ -357,6 +360,11 @@ func decide(view epicprogress.View, start Start) Decision {
 	case workItemRun:
 		return decideRun(view, start.items[0])
 	case documentRun:
+		// A person's own command is never refused by epic mode
+		// (docs/designs/design-document-upkeep.md, section 7).
+		if start.document.ForPerson {
+			return Decision{Answer: May}
+		}
 		// The operator's answer to let this one write land lifts epic mode's
 		// hold for it alone (epicscope.Record.LetsLand).
 		if view.Record.LetsLand(epicscope.DocumentWrite{DocumentID: start.document.ID, WriteID: start.document.WriteID}) {

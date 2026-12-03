@@ -926,6 +926,9 @@ type Session struct {
 	// whose code each document covers, by document identifier; see
 	// refuseOutsideEpics.
 	epicCovering map[string][]string
+	// forPerson names the one document a person's own command asked this pass
+	// to revise, and is empty otherwise; see ForPersonsCommand.
+	forPerson string
 	// activity is what the operator is shown while a turn is being answered. It
 	// is nil outside an interactive conversation: a one-shot message has nobody
 	// watching, and its events are recorded exactly as they always were.

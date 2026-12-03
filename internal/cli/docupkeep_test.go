@@ -74,6 +74,10 @@ func TestAnUpkeepTurnIsToldWhatKeepsItsDocumentInsideTheEpics(t *testing.T) {
 	if strings.Contains(covered, `in "answers"`) || !strings.Contains(covered, `code yoyodyne-e1.2 changes. Leave "covers" out`) {
 		t.Errorf("a document inside by its covered code was not told to keep its covers:\n%s", covered)
 	}
+	person := upkeepMessage(doccheck.WriteRequest{Document: document, ForPerson: true})
+	if !strings.Contains(person, "A person asked for this revision with yoyo document update") || strings.Contains(person, "or the revision is refused") {
+		t.Errorf("a turn a person's command asked for was not told epic mode does not refuse it:\n%s", person)
+	}
 }
 
 // A revision epic mode refused, of a document the scheduled pass chose as

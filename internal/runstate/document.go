@@ -48,6 +48,13 @@ type DocumentPublication struct {
 	// inside the epic as Answers do, without saying it is a member's design or
 	// ruling. EpicItems is what to read.
 	Covering []string `json:"covering,omitempty"`
+	// ForPerson says a person's own command, `yoyo document update`, asked for
+	// the write. Epic mode never refuses a person's command
+	// (docs/designs/design-document-upkeep.md, section 7), so its publishing run
+	// is not held for the open epics (maystart.Document.ForPerson). Only the
+	// harness sets it, from the pass that command started
+	// (chat.Session.ForPersonsCommand); nothing a role writes does.
+	ForPerson bool `json:"for_person,omitempty"`
 }
 
 // EpicItems is every work item that places the document inside an open epic:
@@ -75,13 +82,15 @@ func (d DocumentPublication) AnsweredItems() []string {
 }
 
 // SameHandoff reports whether two records are of the same handoff. What the
-// document answers, and the members whose code it covers, are left out: both
-// are read only before a run starts, a run recorded by a build that did not
-// keep them still carries on, and a document tied to a member after it was
-// confirmed is still the same handoff.
+// document answers, the members whose code it covers, and whether a person's
+// command asked for it are left out: all three are read only before a run
+// starts, a run recorded by a build that did not keep them still carries on,
+// and a document tied to a member after it was confirmed is still the same
+// handoff.
 func (d DocumentPublication) SameHandoff(other DocumentPublication) bool {
 	d.Answers, other.Answers = nil, nil
 	d.Covering, other.Covering = nil, nil
+	d.ForPerson, other.ForPerson = false, false
 	return reflect.DeepEqual(d, other)
 }
 

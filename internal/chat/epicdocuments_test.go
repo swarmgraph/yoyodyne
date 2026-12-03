@@ -156,6 +156,54 @@ func TestARevisionWithoutCoversIsJudgedByTheCoversTheDocumentKeeps(t *testing.T)
 	}
 }
 
+// The document a person's own command asked the pass to revise, as `yoyo
+// document update` does, is not refused while epic mode is on, though it is
+// inside none of the open epics, and its handoff carries the mark so its run
+// is not held for them. The same write from a role, a write of any other
+// document in that pass, and the same write once the pass has ended are still
+// refused exactly as before.
+func TestTheDocumentAPersonsCommandAskedForIsNotRefusedForTheEpics(t *testing.T) {
+	t.Parallel()
+	refusedAsOutside := func(err error, document string) bool {
+		var outside *OutsideEpicsError
+		return errors.As(err, &outside) && slices.Equal(outside.Documents, []string{document})
+	}
+
+	role, _ := heldSession(t, nil)
+	role.options.EpicDocuments = fixedScope{openEpicScope()}
+	if err := role.refuseWrites(context.Background(), []artifact.Write{outsideWrite()}); !refusedAsOutside(err, "rules") {
+		t.Fatalf("a role's write of the document outside the epics = %v, want it refused", err)
+	}
+
+	person, _ := heldSession(t, nil)
+	person.options.EpicDocuments = fixedScope{openEpicScope()}
+	person.ForPass("document upkeep on rules")
+	person.ForPersonsCommand("rules")
+	writeAgain(t, person, outsideWrite())
+	record := latestRecord(person)
+	if !record.pending.ForPerson || len(record.pending.Covering) != 0 {
+		t.Fatalf("the person's write was recorded as %+v, want it marked as theirs", record.pending)
+	}
+	if recorded := record.pending.recorded(); !recorded.ForPerson || !restoredWrite("c", recorded).ForPerson {
+		t.Fatal("the mark is not kept on the conversation's record")
+	}
+	if publication := person.publicationFor(record, artifact.ConfirmedDocument{}); !publication.ForPerson {
+		t.Fatal("the handoff of the person's write does not carry the mark")
+	}
+
+	other := outsideWrite()
+	other.ID = "other-rules"
+	if err := person.refuseWrites(context.Background(), []artifact.Write{other}); !refusedAsOutside(err, "other-rules") {
+		t.Fatalf("another document written in the person's pass = %v, want it refused", err)
+	}
+	if err := person.EndPass(); err != nil {
+		t.Fatal(err)
+	}
+	if err := person.refuseWrites(context.Background(), []artifact.Write{outsideWrite()}); !refusedAsOutside(err, "rules") {
+		t.Fatalf("the document written after the person's pass ended = %v, want it refused", err)
+	}
+}
+
 func TestAWriteIsNotRefusedWhileEpicModeIsOff(t *testing.T) {
 	t.Parallel()
 	session, _ := heldSession(t, nil)

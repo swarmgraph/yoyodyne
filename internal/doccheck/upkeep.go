@@ -160,6 +160,12 @@ type WriteRequest struct {
 	// before it, so a document inside only by what it answers has to name
 	// those items again (Names). Empty while epic mode is off.
 	Inside maystart.Inside
+	// ForPerson says a person's own command, `yoyo document update`, asked for
+	// the turn rather than the scheduled pass. Epic mode never refuses a
+	// person's command (docs/designs/design-document-upkeep.md, section 7), so
+	// the revision it writes of this document is neither refused nor held for
+	// the open epics. The scheduled pass never sets it.
+	ForPerson bool
 }
 
 // Names is what the turn's revision has to put in "answers" to stay inside
@@ -363,8 +369,10 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 // conversation on the document named, by id or path, through the same route
 // and the same weekly budget as the pass, recorded the same way. It refuses
 // where the week's budget is spent or the conversation has no place left for
-// a waiting document, saying which, and, as the pass does, a document inside
-// none of the open epics while epic mode is on.
+// a waiting document, saying which. Unlike the pass, it does not refuse a
+// document inside none of the open epics while epic mode is on: it is a
+// person's own command, which epic mode never refuses, so its turn is marked as
+// one (WriteRequest.ForPerson).
 func (p UpkeepPass) UpdateOne(ctx context.Context, name string) (Check, error) {
 	if p.Writer == nil || p.Budget == nil {
 		return Check{}, errors.New("no document upkeep conversation is configured to write a revision")
@@ -385,10 +393,9 @@ func (p UpkeepPass) UpdateOne(ctx context.Context, name string) (Check, error) {
 	if !chosen[0].DescribesCode() {
 		return Check{}, fmt.Errorf("document %s covers no code, so there is nothing to revise it against", chosen[0].ID)
 	}
-	may, placed := insideOf(ctx, p.MayStart, p.Scope)(chosen[0])
-	if !may {
-		return Check{}, fmt.Errorf("document %s is inside none of the epics the operator named, so it is not revised while the factory works only on them", chosen[0].ID)
-	}
+	// Where the document is inside an open epic, the turn is still told why, as
+	// the pass's turns are; where it is not, it is written all the same.
+	_, placed := insideOf(ctx, p.MayStart, p.Scope)(chosen[0])
 	head, err := p.Git.Head(ctx)
 	if err != nil {
 		return Check{}, fmt.Errorf("read where the target branch stands: %w", err)
@@ -442,10 +449,11 @@ func (p UpkeepPass) UpdateOne(ctx context.Context, name string) (Check, error) {
 // written leaves the document untrue until the revision lands, a turn that
 // found it true after all clears it, and a turn that did neither leaves it
 // untrue with what the turn said, for the architect. inside is why the
-// document is inside an open epic, which the turn is handed. refusal is what
-// epic mode said where it refused the turn's revision, which leaves the
-// document due as untrue, marked Writing, so no pass takes it again until its
-// covered code changes.
+// document is inside an open epic, which the turn is handed. scheduled says
+// the scheduled pass takes the turn; otherwise a person's own command does
+// (WriteRequest.ForPerson). refusal is what epic mode said where it refused the
+// turn's revision, which leaves the document due as untrue, marked Writing, so
+// no pass takes it again until its covered code changes.
 func (p UpkeepPass) write(ctx context.Context, permit budget.Permission, head string, standing doccoverage.Standing, finding string, inside maystart.Inside, scheduled bool) (check Check, refusal string, wrote bool, err error) {
 	document := standing.Document
 	text, err := p.Git.Show(ctx, head, document.Path)
@@ -460,7 +468,7 @@ func (p UpkeepPass) write(ctx context.Context, permit budget.Permission, head st
 	if err != nil {
 		return Check{}, "", false, err
 	}
-	written, err := p.Writer.Write(ctx, permit, WriteRequest{Document: document, Head: head, Finding: finding, Text: string(text), Change: change, Inside: inside})
+	written, err := p.Writer.Write(ctx, permit, WriteRequest{Document: document, Head: head, Finding: finding, Text: string(text), Change: change, Inside: inside, ForPerson: !scheduled})
 	check = WritingCheck(id, document, head, p.now(), scheduled, written, err)
 	if err == nil && written.WriteID == "" && !written.StillTrue {
 		refusal = written.EpicRefusal
