@@ -68,3 +68,13 @@ func TestCodexGivesTheArchitectNoReadsOfItsCheckout(t *testing.T) {
 		t.Fatalf("product manager given a checkout: error = %v after %d process(es), want a refusal before any", err, len(blocked.commands))
 	}
 }
+
+// Codex gives no reads of the checkout, so it must not say it does: the
+// architect's briefing would offer her tools her turn does not hold.
+func TestCodexDoesNotSayItGivesCheckoutReads(t *testing.T) {
+	t.Parallel()
+
+	if backendapi.GivesCheckoutReads(Backend{}) {
+		t.Fatal("Codex says it gives the architect reads of her checkout, which no Codex profile confines")
+	}
+}

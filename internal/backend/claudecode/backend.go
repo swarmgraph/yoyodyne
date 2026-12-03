@@ -470,6 +470,11 @@ var reviewerToolsNote = func() string {
 var checkoutToolsNote = strings.Replace(reviewerToolsNote, "files inside the worktree under review", "files inside the clean checkout of the target branch this session runs in", 1) +
 	" Nothing in the checkout can be changed, and no tool reaches the network."
 
+// GivesCheckoutReads says an architect's turn naming its checkout is given the
+// reviewer's reads of it here, because this sandbox keeps them inside it
+// (backend.CheckoutReadsGiver).
+func (Backend) GivesCheckoutReads() bool { return true }
+
 // inspectionNote is the note telling a session that inspects one directory
 // what its tools are, and empty for a session that holds none.
 func inspectionNote(request backend.RunRequest) string {

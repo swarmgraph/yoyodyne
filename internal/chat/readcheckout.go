@@ -3,7 +3,10 @@ package chat
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"strings"
 
+	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/oneline"
 )
@@ -79,6 +82,36 @@ func (s *Session) holdReadCheckout(ctx context.Context) (*ReadCheckout, func(), 
 // turn there with the reviewer's reading tools confined to it, where its sandbox
 // can confine them (backend.ReadsCheckout). A turn holding none runs in the
 // repository with no tools, as every management turn did before.
+
+// renderReadCheckout is the section of a message's prompt that tells the
+// architect about the checkout the message holds: that it exists, the commit
+// it stands at, what she may do in it, and that the repository read block
+// remains the way to put exact evidence on the record. It is written for every
+// message that holds the checkout, because the commit can move between
+// messages, and is empty for a message that holds none. What she may do follows
+// the adapter the conversation is configured on (backend.GivesCheckoutReads),
+// so a turn is never offered tools it will not hold; the tools themselves are
+// described by the adapter, beside the sandbox that confines them.
+func (s *Session) renderReadCheckout() string {
+	checkout := s.readCheckout
+	if checkout == nil {
+		return ""
+	}
+	var section strings.Builder
+	section.WriteString("# Your checkout of the code\n\n")
+	branch := "the target branch"
+	if checkout.Branch != "" {
+		branch = checkout.Branch
+	}
+	fmt.Fprintf(&section, "This message holds a clean checkout of %s at commit %s, kept by the harness at %s. It holds only what Git tracks at that commit, and it does not move until this message is answered.\n\n", branch, checkout.Commit, checkout.Path)
+	if backend.GivesCheckoutReads(s.options.Backend) {
+		section.WriteString("In it you may read files, search file names and contents, and run the Git commands that only read, such as git log, git show and git diff. Nothing in it can be changed, no command reaches the network, and nothing outside it can be read. Each path you read and each search you make is recorded with the commit, so when advice rests on what you read this way, name the commit.\n\n")
+	} else {
+		section.WriteString("This turn is given no tools to read it, because the provider serving it cannot keep reads inside the checkout. Read the code with the repository read block instead.\n\n")
+	}
+	section.WriteString("The repository read block, described under \"Reading the repository\" in your instructions, remains the way to cite exact evidence at a recorded commit: it puts a file's exact content on the record with the commit it was read at, which can be newer than this checkout's. Use it where a ruling rests on exact wording.\n\n")
+	return section.String()
+}
 
 // readCheckoutPath is the checkout the message in flight reads, and empty
 // where it holds none.

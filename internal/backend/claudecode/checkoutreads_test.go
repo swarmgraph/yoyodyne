@@ -233,3 +233,13 @@ func TestAnArchitectsReadsInItsCheckoutAreRecorded(t *testing.T) {
 		})
 	}
 }
+
+// The architect's briefing offers her tools in her checkout only where the
+// adapter gives them, and Claude Code says it does.
+func TestClaudeCodeSaysItGivesCheckoutReads(t *testing.T) {
+	t.Parallel()
+
+	if !backendapi.GivesCheckoutReads(Backend{}) {
+		t.Fatal("Claude Code does not say it gives the architect reads of her checkout, so her briefing would tell her she has none")
+	}
+}
