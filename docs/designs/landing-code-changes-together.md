@@ -5,6 +5,12 @@ title: Landing several approved code changes in one checked merge queue candidat
 supports:
     - v1-goals
     - milestone-goals
+covers:
+    - internal/orchestrator/mergequeueshare.go
+    - internal/orchestrator/mergequeuesplit.go
+    - internal/orchestrator/mergequeuelandedwith.go
+    - internal/orchestrator/mergequeuecodebatch_test.go
+checked_at: b27b82b93c7c3707ebaac0147a6172284be9751d
 status: active
 revisions:
     - action: created
@@ -15,6 +21,10 @@ revisions:
       by: architect
       at: 2026-11-29T15:29:05.38301Z
       reason: 'Approved amendment-e6514cad30767dcc852d8403c73c418d from the developer on splitting a failing candidate (yoyodyne-ifd.429.317.3): the daily figures were said to ''add'' to figures the queue does not keep. The section now says the split piece builds them. Read at main 573dbb9aaeae.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T22:13:18.265925Z
+      reason: 'yoyodyne-ihd7.8: adds the code this design covers, so its part description can be checked against the code. The design named no covered code. Listing the code folder at main b27b82b93c7c found the merge queue''s code inside the orchestrator folder; the four files listed are those whose names match this design''s sections (choosing which entries share a candidate, splitting a failing one, recording what landed together, and the tests for code landed together). Their content was not read. The section''s text is copied unchanged; only the list of covered code is new.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -26,6 +36,11 @@ approvals:
       by: harness
       at: 2026-11-29T15:29:05.38301Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4424, for document-4424.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 2
+      by: harness
+      at: 2026-12-03T22:13:18.265925Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4962, for document-4962.1 under the automatic approval policy
 ---
 # Purpose
 
