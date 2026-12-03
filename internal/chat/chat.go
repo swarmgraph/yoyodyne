@@ -5673,6 +5673,9 @@ func (s *Session) turnPrompt(message string, picture *PictureAge) string {
 	if picture != nil {
 		prompt.WriteString(picture.prompt())
 	}
+	// The architect's clean checkout, where this message holds one; see
+	// readcheckout.go.
+	prompt.WriteString(s.renderReadCheckout())
 	if s.freshPass {
 		prompt.WriteString(s.renderPassStart())
 	} else if s.pass == "" {

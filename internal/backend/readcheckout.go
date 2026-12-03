@@ -42,6 +42,24 @@ func ReadsCheckout(request RunRequest) (string, bool, error) {
 	return filepath.Clean(checkout), true, nil
 }
 
+// CheckoutReadsGiver is implemented by an adapter that gives an architect's
+// turn the reviewer's reading tools in the checkout the turn names, because its
+// sandbox keeps those reads inside the checkout. An adapter that does not
+// implement it gives none, and runs such a turn as it ran every architect turn
+// before the checkout existed.
+type CheckoutReadsGiver interface {
+	GivesCheckoutReads() bool
+}
+
+// GivesCheckoutReads reports whether adapter gives an architect's turn reading
+// tools in its checkout; see CheckoutReadsGiver. The architect's briefing says
+// what she may do in the checkout from this, so it never offers her tools the
+// turn will not hold.
+func GivesCheckoutReads(adapter any) bool {
+	giver, ok := adapter.(CheckoutReadsGiver)
+	return ok && giver.GivesCheckoutReads()
+}
+
 // ReadTargetKey is the field of a command.started event that carries what a
 // call made in a checkout-reading session read: the path it opened, the search
 // it ran and where, or the command line. Only such a session's events carry

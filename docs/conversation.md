@@ -1892,6 +1892,15 @@ reviewer's reading tools there and nothing more:
   from the conversation's record, as after a crossing between providers, and
   the session it starts is resumed from then on. A message whose checkout could
   not be readied does the same in the other direction.
+- **She is told about it in every message.** Each message holding the checkout
+  opens its prompt with a section, "Your checkout of the code", naming the
+  branch, the commit and the path, and saying what she may do there: the reads
+  above where the provider gives them, or, on a provider that gives none, that
+  the turn has no tools to read it. The same section says the repository read
+  block remains the way to cite exact evidence at a recorded commit, so a
+  ruling that rests on exact wording still puts the file on the record. The
+  commit is named afresh in each message, because the checkout can move
+  between them. A message holding no checkout carries no such section.
 
 No other role's conversation keeps one, and a checkout named for any other role
 is refused before the provider is asked.
