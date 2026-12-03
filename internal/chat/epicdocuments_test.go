@@ -116,6 +116,41 @@ func TestAWriteCoveringAMembersCodeIsRecordedNamingThatMember(t *testing.T) {
 	}
 }
 
+// A revision that leaves "covers" out is judged by the covers the document's
+// header keeps: inside where those reach a member's code, with that member
+// recorded on it, and refused where they reach no member's code.
+func TestARevisionWithoutCoversIsJudgedByTheCoversTheDocumentKeeps(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		kept   string
+		inside bool
+	}{{"internal/chat", true}, {"internal/lease", false}} {
+		session, _ := heldSession(t, nil)
+		session.state.Role = domain.RoleArchitect
+		session.options.EpicDocuments = fixedScope{openEpicScope()}
+		store := session.options.Documents.(artifact.Store)
+		if _, err := store.Create(domain.RoleArchitect, artifact.Draft{ID: "chat-design", Kind: artifact.KindDesign, Title: "The chat", Covers: []string{test.kept}, Directory: "docs/designs", Body: "# The chat\n\nOne.\n", Reason: "owner decision"}, fixedClock{}.Now()); err != nil {
+			t.Fatal(err)
+		}
+		revision := artifact.Write{Action: artifact.WriteRevise, ID: "chat-design", Body: "# The chat\n\nTwo.\n", Reason: "say what it does now"}
+
+		err := session.refuseWrites(context.Background(), []artifact.Write{revision})
+		var outside *OutsideEpicsError
+		if !test.inside {
+			if !errors.As(err, &outside) || !slices.Equal(outside.Documents, []string{"chat-design"}) {
+				t.Fatalf("keeping %s: refuseWrites() = %v, want the revision refused as outside the epics", test.kept, err)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatalf("keeping %s: the revision was refused: %v", test.kept, err)
+		}
+		if !slices.Equal(session.epicCovering["chat-design"], []string{"yoyodyne-m1"}) {
+			t.Fatalf("keeping %s: covering = %v, want the member whose code the kept covers reach", test.kept, session.epicCovering)
+		}
+	}
+}
+
 func TestAWriteIsNotRefusedWhileEpicModeIsOff(t *testing.T) {
 	t.Parallel()
 	session, _ := heldSession(t, nil)

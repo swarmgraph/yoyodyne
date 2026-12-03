@@ -266,12 +266,29 @@ If, having read the code, you find the document is still true, write no document
 %s
 
 `, document.ID, document.Title, document.Path, request.Head, request.Finding, request.Text)
+	out.WriteString(upkeepEpicLine(request))
 	fmt.Fprintf(&out, "# The change to the code it covers (%s), since it was last checked\n\n", strings.Join(document.Covers, ", "))
 	if strings.TrimSpace(request.Change) == "" {
 		out.WriteString("(nothing)\n")
 	}
 	out.WriteString(request.Change)
 	return out.String()
+}
+
+// upkeepEpicLine tells the turn, while epic mode is on, what keeps its
+// document inside the open epics, so the revision it writes is not refused:
+// the items to name in "answers", or that the covers the document keeps already
+// reach a member's code. It is empty while epic mode is off.
+func upkeepEpicLine(request doccheck.WriteRequest) string {
+	if names := request.Names(); len(names) > 0 {
+		return fmt.Sprintf("# Epic mode\n\nEpic mode is on, and this document is inside the open epics because it answers %s. Put %s in \"answers\" in the revision you write, or the revision is refused.\n\n",
+			strings.Join(names, " and "), strings.Join(names, " and "))
+	}
+	if covered := request.Inside.Covered; len(covered) > 0 {
+		return fmt.Sprintf("# Epic mode\n\nEpic mode is on, and this document is inside the open epics because the code it covers is code %s changes. Leave \"covers\" out of the revision, or keep that code in it, or the revision is refused.\n\n",
+			strings.Join(covered, " and "))
+	}
+	return ""
 }
 
 // upkeepRoomFor is the free places for waiting documents in the architect's
