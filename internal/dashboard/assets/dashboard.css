@@ -981,6 +981,30 @@ input:focus-visible {
   border-left-width: 6px;
 }
 
+/* The Blocked list's groups all open closed, each heading carrying its name
+   and count. What waits on the operator is first, and its heading is set apart
+   by the marks in its words as well as by its color and doubled rule. */
+.blocked-group {
+  margin: 0.4rem 0 0 0.5rem;
+}
+
+.blocked-yours > summary .problem-kind-heading {
+  color: var(--attention);
+  border-left: 6px double var(--attention);
+  padding-left: 0.4rem;
+}
+
+.blocked-step {
+  list-style: none;
+  margin: 0.3rem 0 0;
+  padding: 0;
+}
+
+.blocked-command {
+  font-family: var(--mono);
+  user-select: all;
+}
+
 /* ---- section 7: the program managers ------------------------------------------- */
 
 /* An instance's status is a word in a badge first. The tint and the rule are

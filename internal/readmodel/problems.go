@@ -118,6 +118,11 @@ type Problem struct {
 	// nothing it depends on changes first; the earliest where a run has more
 	// than one. It is absent on every other problem.
 	NextTry *time.Time `json:"next_try,omitempty"`
+	// NoStep says why a ProblemBroken is one: its entry names the operator and
+	// offers him no step he can take (Attention.NamesYouWithoutStep). The same
+	// entry stays on the Blocked list too, in its group for faults in the
+	// harness. It is empty on every other problem.
+	NoStep string `json:"no_step,omitempty"`
 }
 
 // OperatorsMove reports a problem whose owner is the operator.
@@ -320,11 +325,30 @@ func DeriveProblems(s Standing, items []beads.WorkItem) []Problem {
 	problems := []Problem{}
 	at := map[string]int{}
 	leftovers := newLeftoverReading(s.HandedOnTasks, items)
+	// An entry that names the operator and offers him no step is a fault in
+	// the harness as well as a wait, so it is listed a second time, as broken
+	// (docs/designs/blocked-list-groups.md).
+	type placing struct {
+		entry  Attention
+		broken bool
+	}
+	var placings []placing
 	for _, entry := range entries {
+		placings = append(placings, placing{entry: entry})
+		if entry.NamesYouWithoutStep() {
+			placings = append(placings, placing{entry: entry, broken: true})
+		}
+	}
+	for _, placed := range placings {
+		entry := placed.entry
 		if greenQueuedMerge(entry) {
 			continue
 		}
 		kind := problemKindOf(entry)
+		noStep := ""
+		if placed.broken {
+			kind, noStep = ProblemBroken, BlockedNoStepSays
+		}
 		if leftovers.stoppedRun(entry) {
 			// The development manager stopped every clean-up of this run that was
 			// handed to her, so its entry clears: nothing is left to move.
@@ -364,6 +388,7 @@ func DeriveProblems(s Standing, items []beads.WorkItem) []Problem {
 			Sources:  problemSources(entry),
 			Leftover: leftover,
 			NextTry:  nextTry,
+			NoStep:   noStep,
 		}
 		at[identity] = len(problems)
 		problems = append(problems, problem)
@@ -452,6 +477,10 @@ func (s *Standing) SetProblems(items []beads.WorkItem) {
 	s.ProblemsProblem = joinProblems(joinProblems(s.NeedsHumanProblem, s.FactoryProblemsProblem),
 		joinProblems(s.CapacityBlocked.RunsProblem, s.CapacityBlocked.ConversationsProblem))
 	s.reconcileOperatorSlice()
+	// Without the epic records in hand the list is grouped as with epic mode
+	// off; ReadStanding groups it again under the epics it read.
+	s.BlockedGroups = GroupBlocked(s.Problems, EpicScope{})
+	s.MarkOutsideEpics()
 }
 
 // reconcileOperatorSlice puts on the needs-a-human line every problem whose

@@ -19,5 +19,14 @@
   "admitted_items": [],
   "startable_items": [],
   "mcp_calls_problem": "the record of MCP calls could not be read: read the MCP call record 20260919-4242.jsonl: permission denied",
-  "problems": []
+  "problems": [],
+  "blocked_groups": [
+    {
+      "key": "yours",
+      "name": "Waiting on you",
+      "count": 0,
+      "counted": true,
+      "entries": []
+    }
+  ]
 }

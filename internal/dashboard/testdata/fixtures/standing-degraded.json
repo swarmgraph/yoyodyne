@@ -141,5 +141,14 @@
       ]
     }
   ],
-  "problems_problem": "the recorded directives could not be read: open directives: permission denied; the run records could not be read: open runs: permission denied"
+  "problems_problem": "the recorded directives could not be read: open directives: permission denied; the run records could not be read: open runs: permission denied",
+  "blocked_groups": [
+    {
+      "key": "yours",
+      "name": "Waiting on you",
+      "count": 0,
+      "counted": true,
+      "entries": []
+    }
+  ]
 }

@@ -570,3 +570,22 @@ func TestARefusedUpdateNamesItsRunAndIsTakenAwayForThatRunOnly(t *testing.T) {
 		t.Fatalf("Items = %+v, want only the person's merge entry", got)
 	}
 }
+
+// A refusal of a run because its item is in no open epic says so apart from
+// every other refusal, so the Blocked list can put that work in a group of its
+// own without a second copy of the rule; a member and an item with epic mode
+// off are not outside.
+func TestARunOfAnItemInNoOpenEpicIsRefusedAsOutside(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	if decision := Decide(root, product, Run(ContinueRun, outside)); decision.Outside {
+		t.Fatalf("with epic mode off, Decide() = %+v, want nothing outside", decision)
+	}
+	on(t, root)
+	if decision := Decide(root, product, Run(ContinueRun, outside)); decision.MayStart() || !decision.Outside || decision.Why != notInAny {
+		t.Fatalf("Decide(outside) = %+v, want it refused as outside every open epic", decision)
+	}
+	if decision := Decide(root, product, Run(ContinueRun, member)); !decision.MayStart() || decision.Outside {
+		t.Fatalf("Decide(member) = %+v, want it allowed and not outside", decision)
+	}
+}

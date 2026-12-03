@@ -191,6 +191,7 @@ func reportRunStatus(ctx context.Context, args []string, stdout, stderr io.Write
 	raw := flags.Bool("raw", false, "emit each event exactly as it was recorded")
 	since := flags.String("since", "", "count what landed and what it cost from today (the default) or over the last 7 days (week)")
 	detail := flags.Bool("detail", false, "print the run records, stop causes, and commands behind each line of the summary")
+	blocked := flags.Bool("blocked", false, "print every entry of every group of the Blocked list, not only what waits on you")
 	positional, err := parseArguments(flags, args)
 	if err != nil {
 		return 2
@@ -273,7 +274,7 @@ func reportRunStatus(ctx context.Context, args []string, stdout, stderr io.Write
 	// the delivery page covers, so they take no id and nothing that shapes a
 	// stream.
 	if mode == statusShowsCheckTimes {
-		if *raw || *includeAll || *kind != "" || *from != "" || *to != "" || flagGiven(flags, "since") || *detail {
+		if *raw || *includeAll || *kind != "" || *from != "" || *to != "" || flagGiven(flags, "since") || *detail || *blocked {
 			fmt.Fprintln(stderr, "--checks reports every heavy check week by week, so it takes only --config and --json")
 			return 2
 		}
@@ -348,8 +349,8 @@ func reportRunStatus(ctx context.Context, args []string, stdout, stderr io.Write
 	}
 	// The summary is about the product, so it is shaped only where it is
 	// printed: with nothing named.
-	if workItemID != "" && (flagGiven(flags, "since") || *detail) {
-		fmt.Fprintln(stderr, "--since and --detail shape the summary, which is printed only when no item is named")
+	if workItemID != "" && (flagGiven(flags, "since") || *detail || *blocked) {
+		fmt.Fprintln(stderr, "--since, --detail, and --blocked shape the summary and the Blocked list, which are printed only when no item is named")
 		return 2
 	}
 
@@ -488,7 +489,7 @@ func reportRunStatus(ctx context.Context, args []string, stdout, stderr io.Write
 	if processGoneFailure != "" {
 		fmt.Fprintln(stderr, processGoneFailure)
 	}
-	printStanding(stdout, standing, summary, *detail)
+	printStanding(stdout, standing, summary, *detail, *blocked)
 	if weekly != nil {
 		fmt.Fprint(stdout, weekly.Render())
 		fmt.Fprintln(stdout)
@@ -585,7 +586,7 @@ func statusHolder(ctx context.Context, configPath, workItemID string) (*readmode
 // banner where the harness is paused on the provider's usage window, then the
 // summary, then the four lines without the banner and what is printed under
 // them. Either half may be absent, when an item was named.
-func printStanding(stdout io.Writer, standing *readmodel.Standing, summary *readmodel.OwnerSummary, detail bool) {
+func printStanding(stdout io.Writer, standing *readmodel.Standing, summary *readmodel.OwnerSummary, detail, blocked bool) {
 	if standing != nil {
 		fmt.Fprint(stdout, standing.RenderBanner())
 	}
@@ -595,6 +596,7 @@ func printStanding(stdout io.Writer, standing *readmodel.Standing, summary *read
 	}
 	if standing != nil {
 		fmt.Fprint(stdout, standing.RenderLines())
+		fmt.Fprint(stdout, standing.RenderBlocked(blocked))
 		fmt.Fprint(stdout, standing.RenderReports())
 		fmt.Fprint(stdout, standing.RenderEpics())
 		fmt.Fprint(stdout, standing.RenderLandingHolds())
@@ -2087,6 +2089,12 @@ could not be read says that instead of saying nothing. Naming an item leaves the
 out: they are about the product, and a question about one item is a different
 question.
 
+Under the four lines comes the Blocked list, one line for each group with its
+name and count: what waits on you first, with every entry and the command or
+answers each takes, then each role, other work, and faults in the harness. While
+epic mode is on, the work outside every open epic is one last group, not counted
+as blocked. --blocked prints every entry of every group.
+
 Under them, what this product recorded about having gone quiet: each stretch where
 nothing started at all while the tracker reported work ready and no hold, no full
 machine and no run in flight accounted for it, with what the thing that chooses
@@ -2212,6 +2220,7 @@ Options:
   --json            emit machine-readable JSON
   --since <when>    count the summary from today (the default) or over the last 7 days (week)
   --detail          print what is behind each line of the summary
+  --blocked         print every entry of every group of the Blocked list
 
 Live options:
   --follow          follow a stream's events as they arrive

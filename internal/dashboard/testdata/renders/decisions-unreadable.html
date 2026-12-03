@@ -632,182 +632,229 @@
               </div>
               <div class="problem-kind problem-kind-blocked">
                 <h3 class="problem-kind-heading">Blocked (6): work waiting on a decision somebody has not made yet</h3>
-                <ul class="held-list">
-                  <li class="held problem problem-blocked">
-                    <div class="held-head">
-                      <span class="held-kind">reports waiting</span>
-                      <span class="held-state">blocked</span>
-                    </div>
-                    <h3 class="held-title">2 of 14 collected report(s) are unhandled, the oldest filed 8d ago, worst warning</h3>
-                    <dl class="held-facts">
-                      <div class="figure-row">
-                        <dt>Since</dt>
-                        <dd>2026-09-11 09:00 UTC</dd>
+                <details class="blocked-group blocked-group-yours blocked-yours" data-blocked-group="yours">
+                  <summary class="problem-kind-summary">
+                    <h4 class="problem-kind-heading">&gt;&gt; Waiting on you: 2 &lt;&lt;</h4>
+                  </summary>
+                  <ul class="held-list">
+                    <li class="held problem problem-blocked problem-yours">
+                      <div class="held-head">
+                        <span class="held-kind">proposed document change</span>
+                        <span class="held-state">blocked, yours</span>
                       </div>
-                      <div class="figure-row">
-                        <dt>Covers</dt>
-                        <dd>2</dd>
+                      <h3 class="held-title">a change to v1-goals is proposed and undecided (amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d)</h3>
+                      <dl class="held-facts">
+                        <div class="figure-row">
+                          <dt>Since</dt>
+                          <dd>2026-09-19 12:45 UTC</dd>
+                        </div>
+                        <div class="figure-row">
+                          <dt>Covers</dt>
+                          <dd>1</dd>
+                        </div>
+                        <div class="figure-row">
+                          <dt>Cost so far</dt>
+                          <dd>stood 1h20m; money not recorded</dd>
+                        </div>
+                        <div class="figure-row">
+                          <dt>Who acts next</dt>
+                          <dd>the operator's — a change of fundamental intent; `yoyo amendment approve|decline` decides it, and nothing reaches the document until he does</dd>
+                        </div>
+                        <div class="figure-row">
+                          <dt>Fixed by</dt>
+                          <dd>none admitted yet</dd>
+                        </div>
+                      </dl>
+                      <ul class="blocked-step">
+                        <li class="held-reason">It asks: Approve or decline the proposed change amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d?</li>
+                        <li class="held-reason">
+                          <span>To answer approve, type </span>
+                          <code class="blocked-command">yoyo amendment approve amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d</code>
+                          <span>: it is recorded, and the Lead Product Manager writes the new text of v1-goals itself; nothing is written for you</span>
+                        </li>
+                        <li class="held-reason">
+                          <span>To answer decline, type </span>
+                          <code class="blocked-command">yoyo amendment decline amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d --reason "&lt;why&gt;"</code>
+                          <span>: v1-goals stays as it is, and the developer is told your reason</span>
+                        </li>
+                      </ul>
+                      <div class="blocked-decide"></div>
+                    </li>
+                    <li class="held problem problem-blocked problem-yours">
+                      <div class="held-head">
+                        <span class="held-kind">direction unresolved</span>
+                        <span class="held-state">blocked, yours</span>
                       </div>
-                      <div class="figure-row">
-                        <dt>Cost so far</dt>
-                        <dd>2 waiting behind it; stood 8d05h; money not recorded</dd>
+                      <h3 class="held-title">directive directive-4f2c is unresolved: which branch does this land on?</h3>
+                      <dl class="held-facts">
+                        <div class="figure-row">
+                          <dt>Since</dt>
+                          <dd>2026-09-19 13:40 UTC</dd>
+                        </div>
+                        <div class="figure-row">
+                          <dt>Covers</dt>
+                          <dd>1</dd>
+                        </div>
+                        <div class="figure-row">
+                          <dt>Cost so far</dt>
+                          <dd>stood 25m; money not recorded</dd>
+                        </div>
+                        <div class="figure-row">
+                          <dt>Who acts next</dt>
+                          <dd>the operator's — the work it affects waits until `yoyo directive resolve` settles it</dd>
+                        </div>
+                        <div class="figure-row">
+                          <dt>Fixed by</dt>
+                          <dd>none admitted yet</dd>
+                        </div>
+                      </dl>
+                      <ul class="blocked-step">
+                        <li class="held-reason">
+                          <span>Type </span>
+                          <code class="blocked-command">yoyo directive resolve --resolution "&lt;how it is settled&gt;" directive-4f2c</code>
+                          <span>: records how the direction is settled, and the work it pauses is pulled</span>
+                        </li>
+                      </ul>
+                    </li>
+                  </ul>
+                </details>
+                <details class="blocked-group blocked-group-product-manager" data-blocked-group="product-manager">
+                  <summary class="problem-kind-summary">
+                    <h4 class="problem-kind-heading">Waiting on the Lead Product Manager: 2</h4>
+                  </summary>
+                  <ul class="held-list">
+                    <li class="held problem problem-blocked">
+                      <div class="held-head">
+                        <span class="held-kind">reports waiting</span>
+                        <span class="held-state">blocked</span>
                       </div>
-                      <div class="figure-row">
-                        <dt>Who acts next</dt>
-                        <dd>the Lead Product Manager's — reports are decided in conversation, and a pile this old says the schedule that works it is not keeping up</dd>
+                      <h3 class="held-title">2 of 14 collected report(s) are unhandled, the oldest filed 8d ago, worst warning</h3>
+                      <dl class="held-facts">
+                        <div class="figure-row">
+                          <dt>Since</dt>
+                          <dd>2026-09-11 09:00 UTC</dd>
+                        </div>
+                        <div class="figure-row">
+                          <dt>Covers</dt>
+                          <dd>2</dd>
+                        </div>
+                        <div class="figure-row">
+                          <dt>Cost so far</dt>
+                          <dd>2 waiting behind it; stood 8d05h; money not recorded</dd>
+                        </div>
+                        <div class="figure-row">
+                          <dt>Who acts next</dt>
+                          <dd>the Lead Product Manager's — reports are decided in conversation, and a pile this old says the schedule that works it is not keeping up</dd>
+                        </div>
+                        <div class="figure-row">
+                          <dt>Fixed by</dt>
+                          <dd>none admitted yet</dd>
+                        </div>
+                      </dl>
+                    </li>
+                    <li class="held problem problem-blocked">
+                      <div class="held-head">
+                        <span class="held-kind">work in conversation</span>
+                        <span class="held-state">blocked</span>
                       </div>
-                      <div class="figure-row">
-                        <dt>Fixed by</dt>
-                        <dd>none admitted yet</dd>
+                      <h3 class="held-title">yoyodyne-ifd.188 is admitted for "conversation:product-manager" rather than a developer run</h3>
+                      <dl class="held-facts">
+                        <div class="figure-row">
+                          <dt>Since</dt>
+                          <dd>not recorded</dd>
+                        </div>
+                        <div class="figure-row">
+                          <dt>Covers</dt>
+                          <dd>1</dd>
+                        </div>
+                        <div class="figure-row">
+                          <dt>Cost so far</dt>
+                          <dd>how long it has stood is not recorded; money not recorded</dd>
+                        </div>
+                        <div class="figure-row">
+                          <dt>Who acts next</dt>
+                          <dd>the Lead Product Manager's — in conversation; no run will ever be started for it</dd>
+                        </div>
+                        <div class="figure-row">
+                          <dt>Fixed by</dt>
+                          <dd>none admitted yet</dd>
+                        </div>
+                      </dl>
+                    </li>
+                  </ul>
+                </details>
+                <details class="blocked-group blocked-group-architect" data-blocked-group="architect">
+                  <summary class="problem-kind-summary">
+                    <h4 class="problem-kind-heading">Waiting on the architect: 1</h4>
+                  </summary>
+                  <ul class="held-list">
+                    <li class="held problem problem-blocked">
+                      <div class="held-head">
+                        <span class="held-kind">proposed document change</span>
+                        <span class="held-state">blocked</span>
                       </div>
-                    </dl>
-                  </li>
-                  <li class="held problem problem-blocked">
-                    <div class="held-head">
-                      <span class="held-kind">proposed document change</span>
-                      <span class="held-state">blocked</span>
-                    </div>
-                    <h3 class="held-title">a change to v1-harness-design is proposed and undecided (amendment-3f9a1c2e8b7d4f6a9c1e2b3d4f5a6b7c)</h3>
-                    <dl class="held-facts">
-                      <div class="figure-row">
-                        <dt>Since</dt>
-                        <dd>2026-09-19 11:20 UTC</dd>
+                      <h3 class="held-title">a change to v1-harness-design is proposed and undecided (amendment-3f9a1c2e8b7d4f6a9c1e2b3d4f5a6b7c)</h3>
+                      <dl class="held-facts">
+                        <div class="figure-row">
+                          <dt>Since</dt>
+                          <dd>2026-09-19 11:20 UTC</dd>
+                        </div>
+                        <div class="figure-row">
+                          <dt>Covers</dt>
+                          <dd>1</dd>
+                        </div>
+                        <div class="figure-row">
+                          <dt>Cost so far</dt>
+                          <dd>stood 2h45m; money not recorded</dd>
+                        </div>
+                        <div class="figure-row">
+                          <dt>Who acts next</dt>
+                          <dd>the architect's — decided from its conversation with the amendment action, and the operator is told afterwards; nothing reaches the document until it is decided</dd>
+                        </div>
+                        <div class="figure-row">
+                          <dt>Fixed by</dt>
+                          <dd>none admitted yet</dd>
+                        </div>
+                      </dl>
+                    </li>
+                  </ul>
+                </details>
+                <details class="blocked-group blocked-group-development-manager" data-blocked-group="development-manager">
+                  <summary class="problem-kind-summary">
+                    <h4 class="problem-kind-heading">Waiting on the development manager: 1</h4>
+                  </summary>
+                  <ul class="held-list">
+                    <li class="held problem problem-blocked">
+                      <div class="held-head">
+                        <span class="held-kind">work waiting</span>
+                        <span class="held-state">blocked</span>
                       </div>
-                      <div class="figure-row">
-                        <dt>Covers</dt>
-                        <dd>1</dd>
-                      </div>
-                      <div class="figure-row">
-                        <dt>Cost so far</dt>
-                        <dd>stood 2h45m; money not recorded</dd>
-                      </div>
-                      <div class="figure-row">
-                        <dt>Who acts next</dt>
-                        <dd>the architect's — decided from its conversation with the amendment action, and the operator is told afterwards; nothing reaches the document until it is decided</dd>
-                      </div>
-                      <div class="figure-row">
-                        <dt>Fixed by</dt>
-                        <dd>none admitted yet</dd>
-                      </div>
-                    </dl>
-                  </li>
-                  <li class="held problem problem-blocked problem-yours">
-                    <div class="held-head">
-                      <span class="held-kind">proposed document change</span>
-                      <span class="held-state">blocked, yours</span>
-                    </div>
-                    <h3 class="held-title">a change to v1-goals is proposed and undecided (amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d)</h3>
-                    <dl class="held-facts">
-                      <div class="figure-row">
-                        <dt>Since</dt>
-                        <dd>2026-09-19 12:45 UTC</dd>
-                      </div>
-                      <div class="figure-row">
-                        <dt>Covers</dt>
-                        <dd>1</dd>
-                      </div>
-                      <div class="figure-row">
-                        <dt>Cost so far</dt>
-                        <dd>stood 1h20m; money not recorded</dd>
-                      </div>
-                      <div class="figure-row">
-                        <dt>Who acts next</dt>
-                        <dd>the operator's — a change of fundamental intent; `yoyo amendment approve|decline` decides it, and nothing reaches the document until he does</dd>
-                      </div>
-                      <div class="figure-row">
-                        <dt>Fixed by</dt>
-                        <dd>none admitted yet</dd>
-                      </div>
-                    </dl>
-                  </li>
-                  <li class="held problem problem-blocked problem-yours">
-                    <div class="held-head">
-                      <span class="held-kind">direction unresolved</span>
-                      <span class="held-state">blocked, yours</span>
-                    </div>
-                    <h3 class="held-title">directive directive-4f2c is unresolved: which branch does this land on?</h3>
-                    <dl class="held-facts">
-                      <div class="figure-row">
-                        <dt>Since</dt>
-                        <dd>2026-09-19 13:40 UTC</dd>
-                      </div>
-                      <div class="figure-row">
-                        <dt>Covers</dt>
-                        <dd>1</dd>
-                      </div>
-                      <div class="figure-row">
-                        <dt>Cost so far</dt>
-                        <dd>stood 25m; money not recorded</dd>
-                      </div>
-                      <div class="figure-row">
-                        <dt>Who acts next</dt>
-                        <dd>the operator's — the work it affects waits until `yoyo directive resolve` settles it</dd>
-                      </div>
-                      <div class="figure-row">
-                        <dt>Fixed by</dt>
-                        <dd>none admitted yet</dd>
-                      </div>
-                    </dl>
-                  </li>
-                  <li class="held problem problem-blocked">
-                    <div class="held-head">
-                      <span class="held-kind">work in conversation</span>
-                      <span class="held-state">blocked</span>
-                    </div>
-                    <h3 class="held-title">yoyodyne-ifd.188 is admitted for "conversation:product-manager" rather than a developer run</h3>
-                    <dl class="held-facts">
-                      <div class="figure-row">
-                        <dt>Since</dt>
-                        <dd>not recorded</dd>
-                      </div>
-                      <div class="figure-row">
-                        <dt>Covers</dt>
-                        <dd>1</dd>
-                      </div>
-                      <div class="figure-row">
-                        <dt>Cost so far</dt>
-                        <dd>how long it has stood is not recorded; money not recorded</dd>
-                      </div>
-                      <div class="figure-row">
-                        <dt>Who acts next</dt>
-                        <dd>the Lead Product Manager's — in conversation; no run will ever be started for it</dd>
-                      </div>
-                      <div class="figure-row">
-                        <dt>Fixed by</dt>
-                        <dd>none admitted yet</dd>
-                      </div>
-                    </dl>
-                  </li>
-                  <li class="held problem problem-blocked">
-                    <div class="held-head">
-                      <span class="held-kind">work waiting</span>
-                      <span class="held-state">blocked</span>
-                    </div>
-                    <h3 class="held-title">1 admitted item awaits the development manager's decision</h3>
-                    <dl class="held-facts">
-                      <div class="figure-row">
-                        <dt>Since</dt>
-                        <dd>not recorded</dd>
-                      </div>
-                      <div class="figure-row">
-                        <dt>Covers</dt>
-                        <dd>2</dd>
-                      </div>
-                      <div class="figure-row">
-                        <dt>Cost so far</dt>
-                        <dd>2 waiting behind it; how long it has stood is not recorded; money not recorded</dd>
-                      </div>
-                      <div class="figure-row">
-                        <dt>Who acts next</dt>
-                        <dd>the development manager's — nothing pulls a stopped item until she decides what happens to it</dd>
-                      </div>
-                      <div class="figure-row">
-                        <dt>Fixed by</dt>
-                        <dd>none admitted yet</dd>
-                      </div>
-                    </dl>
-                  </li>
-                </ul>
+                      <h3 class="held-title">1 admitted item awaits the development manager's decision</h3>
+                      <dl class="held-facts">
+                        <div class="figure-row">
+                          <dt>Since</dt>
+                          <dd>not recorded</dd>
+                        </div>
+                        <div class="figure-row">
+                          <dt>Covers</dt>
+                          <dd>2</dd>
+                        </div>
+                        <div class="figure-row">
+                          <dt>Cost so far</dt>
+                          <dd>2 waiting behind it; how long it has stood is not recorded; money not recorded</dd>
+                        </div>
+                        <div class="figure-row">
+                          <dt>Who acts next</dt>
+                          <dd>the development manager's — nothing pulls a stopped item until she decides what happens to it</dd>
+                        </div>
+                        <div class="figure-row">
+                          <dt>Fixed by</dt>
+                          <dd>none admitted yet</dd>
+                        </div>
+                      </dl>
+                    </li>
+                  </ul>
+                </details>
               </div>
               <div class="problem-kind problem-kind-degraded">
                 <h3 class="problem-kind-heading">Degraded (3): work still running, but slower or limited, including work held until the AI provider has capacity for it</h3>

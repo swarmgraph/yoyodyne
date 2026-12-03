@@ -360,5 +360,14 @@
         "yoyodyne-ifd.222"
       ]
     }
+  ],
+  "blocked_groups": [
+    {
+      "key": "yours",
+      "name": "Waiting on you",
+      "count": 0,
+      "counted": true,
+      "entries": []
+    }
   ]
 }

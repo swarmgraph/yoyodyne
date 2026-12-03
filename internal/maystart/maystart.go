@@ -42,6 +42,12 @@ type Decision struct {
 	// ByBudget is a refusal by the epic's budget. It is not kept in the record of
 	// refused starts: the epic's own line in status says it.
 	ByBudget bool `json:"by_budget,omitempty"`
+	// Outside is a refusal of a work item's run because the item is in no open
+	// epic, as against one refused for any other reason. The read model asks it
+	// to put the Blocked list's work outside the open epics in a group of its
+	// own (docs/designs/blocked-list-groups.md), so that rule is decided here
+	// once.
+	Outside bool `json:"outside,omitempty"`
 	// NotKept is why Ask could not keep the answer in the record of refused
 	// starts. The answer stands either way.
 	NotKept error `json:"-"`
@@ -454,6 +460,7 @@ func decideRun(view epicprogress.View, item string) Decision {
 		return decision
 	}
 	decision := mayNot("%s is not in an open epic the operator named", item)
+	decision.Outside = true
 	for _, epic := range record.Epics {
 		if epic.Open() {
 			decision.Open = append(decision.Open, epic.WorkItemID)

@@ -20,5 +20,14 @@
   "startable_items": [],
   "factory_problems_problem": "product pass failures could not be read whole: permission denied",
   "problems": [],
-  "problems_problem": "product pass failures could not be read whole: permission denied"
+  "problems_problem": "product pass failures could not be read whole: permission denied",
+  "blocked_groups": [
+    {
+      "key": "yours",
+      "name": "Waiting on you",
+      "count": 0,
+      "counted": true,
+      "entries": []
+    }
+  ]
 }
