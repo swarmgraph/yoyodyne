@@ -1,7 +1,7 @@
 ---
 id: self-hosting-threshold
 kind: decision
-title: "Milestone reached: useful self-hosting before the full management hierarchy"
+title: 'Milestone reached: useful self-hosting before the full management hierarchy'
 status: active
 revisions:
     - action: created
@@ -12,8 +12,17 @@ revisions:
       by: architect
       at: 2026-08-19T00:00:00Z
       reason: drafting residue removed — a placement note addressed to the operator, a stray code fence, and the offer of ratification the architect has since given; the decision itself is unchanged
+    - action: amended
+      by: architect
+      at: 2026-12-03T21:35:33.056797Z
+      reason: 'yoyodyne-ihd7.8: this decision describes no code. It records a delivery milestone that was reached, so it names no code it covers. The text is unchanged from main at d0d048791f0d.'
+approvals:
+    - policy: approvals.designs
+      revision: 2
+      by: harness
+      at: 2026-12-03T21:35:33.056797Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4917, for document-4917.1 under the automatic approval policy
 ---
-
 # Milestone reached: useful self-hosting before the full management hierarchy
 
 **Status:** Reached.
