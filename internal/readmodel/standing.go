@@ -1408,6 +1408,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	standing.AwaitingDecision = waits.awaitingDecision
 	standing.AwaitingCarryOut = waits.awaitingCarryOut
 	standing.AwaitingWork = waits.awaitingWork
+	workWaits := waits.onWork
 	standing.AwaitingNamedEpics = waits.awaitingNamedEpics
 	standing.CarryOutsRefused = waits.carryOutsRefused
 	standing.CarryOutsUnattempted = waits.carryOutsUnattempted
@@ -1716,6 +1717,11 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	// to put it in place, is said once, as that step, rather than as hers.
 	waitingOnDesign := withoutFinishedDesigns(DesignWaits(queue, now), documents.attention)
 	standing.FactoryProblems = append(standing.FactoryProblems, waitingOnDesign...)
+	// Each item held on unfinished work is a problem of its own naming that
+	// work, so the Blocked list's group for it says what each waits on. It is
+	// not put on the attention line, which counts these in the not-startable
+	// line already.
+	standing.FactoryProblems = append(standing.FactoryProblems, workWaits...)
 	needs = append(needs, waitingOnDesign...)
 	// A merge queue entry the queue has made no progress with past the bound,
 	// or whose merge GitHub will not make by itself, holds every approved
@@ -2611,6 +2617,10 @@ type heldWork struct {
 	awaitingNamedEpics int
 	// unfinished is the work items a decision to wait may still be waiting on.
 	unfinished map[string]bool
+	// onWork is one entry for each held item counted in awaitingWork, naming
+	// the unfinished item it waits on, for the Blocked list's group of work
+	// waiting on other work (docs/designs/blocked-list-groups.md).
+	onWork []Attention
 	// startable is the other side of the same count: the entries nothing
 	// refuses, named rather than counted so the surface that lists them lists
 	// the entries the count was taken over. admitted is every entry the reading
@@ -2659,6 +2669,7 @@ func (h *heldWork) count(entry backlog.Entry) {
 		h.awaitingCarryOut++
 	case waitingOnWork(entry, h.unfinished):
 		h.awaitingWork++
+		h.onWork = append(h.onWork, workWaitAttention(entry))
 	default:
 		h.awaitingDecision++
 	}
@@ -2670,6 +2681,12 @@ func (h *heldWork) count(entry backlog.Entry) {
 func waitingOnWork(entry backlog.Entry, unfinished map[string]bool) bool {
 	waitsOn := strings.TrimSpace(entry.AwaitingWork)
 	return waitsOn != "" && unfinished[waitsOn]
+}
+
+// workWaitAttention is one held item waiting on unfinished work, naming it.
+func workWaitAttention(entry backlog.Entry) Attention {
+	return resolved(Attention{Kind: AttentionHeldWork, ID: entry.ID, WorkItemID: entry.ID,
+		HeldWork: &HeldWork{Awaiting: HeldAwaitingWork, Count: 1, WaitsOn: strings.TrimSpace(entry.AwaitingWork)}})
 }
 
 // readDrainOverrun reads the watch log for a session draining past its bound

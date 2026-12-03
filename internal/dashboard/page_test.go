@@ -949,6 +949,10 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			`<code class="blocked-command">yoyo amendment decline amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d --reason "&lt;why&gt;"</code>`,
 			`<details class="blocked-group blocked-group-architect" data-blocked-group="architect">`,
 			"Waiting on the Lead Product Manager: 2",
+			// The decisions window's controls are on the operator's entries too.
+			`data-decide="amendment::amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d" data-decide-step="approve">Approve</button>`,
+			`data-decide="amendment::amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d" data-decide-step="decline">Decline</button>`,
+			`data-decide="document:product-manager:document-2328.1" data-decide-step="ask">Ask about it first</button>`,
 			"What changes: a change to v1-goals: The legibility goal should say",
 			"If you approve: it is recorded, and the Lead Product Manager writes the new text of v1-goals itself",
 			"What changes: whether the Lead Product Manager goes on to propose: A billing page for hosted customers",
@@ -1245,6 +1249,8 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			"<dt>Last pass</dt>", "it did NOT take this item — no reason given</dd>"},
 		// A poll after the card was opened finds the entry settled, and the
 		// list empty; and one that finds the line unreadable says so on both.
+		// Decline on a Blocked entry opens that decision with its reason asked for.
+		"decide-from-blocked":  {`<textarea id="decide-reason"></textarea>`, "amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d"},
 		"attention-settled":    {`<p id="grouping-empty" class="empty">Nothing waits on the operator or anybody else.</p>`, "This entry is no longer waiting: it was settled since the page last read where the harness stands, at 14:15:09."},
 		"attention-unreadable": {`<p id="grouping-problem" class="problem">Could not be read: the recorded directives could not be read`, `<p id="card-problem" class="problem">Could not be read: the recorded directives could not be read`},
 	} {

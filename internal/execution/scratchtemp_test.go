@@ -61,23 +61,6 @@ func runMktempIn(t *testing.T, environment []string, directory string, arguments
 	for _, argument := range arguments {
 		script += " '" + argument + "'"
 	}
-	// On Linux a program just written cannot be run while a process another
-	// parallel test is starting still holds it open from before its own start,
-	// and the shell then fails with "Text file busy". That says nothing about
-	// the program, so the call is made again, a few times, after a moment.
-	for attempt := 1; ; attempt++ {
-		output, err := runMktempOnce(t, environment, directory, script, arguments)
-		if err == nil || attempt == 5 || !strings.Contains(strings.ToLower(output), "text file busy") {
-			return output, err
-		}
-		time.Sleep(time.Duration(attempt) * 50 * time.Millisecond)
-	}
-}
-
-// runMktempOnce is one call of runMktempIn's script, within mktempLimit.
-func runMktempOnce(t *testing.T, environment []string, directory, script string, arguments []string) (string, error) {
-	t.Helper()
-
 	ctx, cancel := context.WithTimeout(context.Background(), mktempLimit)
 	defer cancel()
 	command := exec.CommandContext(ctx, "sh", "-c", script)

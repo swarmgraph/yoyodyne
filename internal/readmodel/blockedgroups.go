@@ -79,10 +79,16 @@ func (g BlockedGroup) Heading() string {
 // BlockedEntry is one entry of a group: the identity of the problem it is
 // (Problem.Identity), the step the operator can take on an entry of his group,
 // and on an entry that names him and offers no step, the sentence saying so.
+// Decision is the key of the decision the dashboard's decisions window
+// approves, declines, or asks about (OperatorDecision.Key), on an entry of his
+// that is one; WaitsOn is the unfinished item an entry waiting on other work
+// waits for.
 type BlockedEntry struct {
 	Identity string        `json:"identity"`
 	Step     *OperatorStep `json:"step,omitempty"`
 	NoStep   string        `json:"no_step,omitempty"`
+	Decision string        `json:"decision,omitempty"`
+	WaitsOn  string        `json:"waits_on,omitempty"`
 }
 
 // OperatorStep is what the operator can do about one entry, in one of two
@@ -192,16 +198,24 @@ func GroupBlocked(problems []Problem, scope EpicScope) []BlockedGroup {
 		if entry.Mover.IsOperator() {
 			if step, ok := entry.OperatorStep(); ok {
 				listed.Step = &step
+				listed.Decision = entry.decisionKey()
 				yours.Entries = append(yours.Entries, listed)
 				continue
 			}
+			// The design tests a fault in the harness before work outside the
+			// open epics, so a fault is never hidden in the uncounted group.
 			listed.NoStep = BlockedNoStepSays
+			add(BlockedHarnessFault, blockedFaultName, blockedHarnessFaultSay, true, listed)
+			continue
+		}
+		if heldOnOtherWork(entry) {
+			listed.WaitsOn = entry.HeldWork.WaitsOn
 		}
 		if scope.On && scope.Outside != nil && entry.WorkItemID != "" && !isOpenEpic(scope, entry.WorkItemID) && scope.Outside(entry.WorkItemID) {
 			add(BlockedOutside, blockedOutsideName, BlockedOutsideSays, false, listed)
 			continue
 		}
-		key, name, says := blockedGroupOf(entry, listed.NoStep != "")
+		key, name, says := blockedGroupOf(entry)
 		add(key, name, says, true, listed)
 	}
 	yours.Count = len(yours.Entries)
@@ -225,9 +239,9 @@ func isOpenEpic(scope EpicScope, item string) bool {
 
 // blockedGroupOf is the group an entry that is not in the operator's group and
 // not outside the open epics goes to, by the owner it carries.
-func blockedGroupOf(entry Attention, noStep bool) (key, name, says string) {
+func blockedGroupOf(entry Attention) (key, name, says string) {
 	switch {
-	case noStep, entry.Mover == MoverHarness && !heldOnOtherWork(entry), entry.Mover == MoverUnnamed:
+	case entry.Mover == MoverHarness && !heldOnOtherWork(entry), entry.Mover == MoverUnnamed:
 		return BlockedHarnessFault, blockedFaultName, blockedHarnessFaultSay
 	case heldOnOtherWork(entry):
 		return BlockedOtherWork, blockedOtherWorkName, blockedOtherWorkSays
@@ -326,6 +340,19 @@ func outsideIdentities(groups []BlockedGroup) map[string]bool {
 		}
 	}
 	return outside
+}
+
+// NamesYouWithoutStep reports an entry of the Blocked list whose owner is the
+// operator and which offers him no step he can take now, or asks a question
+// and offers fewer answers than it takes. It is not his to move: it is a fault
+// in the harness, shown in the Blocked list's group for those, recorded as a
+// broken problem, and never counted as waiting on him.
+func (a Attention) NamesYouWithoutStep() bool {
+	if !a.Mover.IsOperator() || problemKindOf(a) != ProblemBlocked {
+		return false
+	}
+	_, ok := a.OperatorStep()
+	return !ok
 }
 
 // backticked is a command set in backticks within a sentence.

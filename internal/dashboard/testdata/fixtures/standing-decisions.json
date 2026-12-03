@@ -1097,7 +1097,8 @@
                 "causes": "v1-goals stays as it is, and the developer is told your reason"
               }
             ]
-          }
+          },
+          "decision": "amendment::amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d"
         },
         {
           "identity": "blocked:directive:directive-4f2c:",
@@ -1122,7 +1123,8 @@
                 "causes": "nothing reaches the repository, and the Lead Product Manager is told your reason"
               }
             ]
-          }
+          },
+          "decision": "document:product-manager:document-2328.1"
         }
       ]
     },

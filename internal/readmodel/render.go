@@ -610,9 +610,14 @@ func (s Standing) renderNeedsHuman() string {
 	}
 	byMover := map[Mover][]Attention{}
 	order := Movers()
-	var operator, hand []Attention
+	var operator, hand, noStep []Attention
 	for _, waiting := range s.NeedsHuman {
 		switch {
+		case waiting.NamesYouWithoutStep():
+			// It names him but offers no step he can take, so it is a fault in
+			// the harness and never counted as his (blockedgroups.go).
+			noStep = append(noStep, waiting)
+			continue
 		case waiting.Mover.IsOperator():
 			operator = append(operator, waiting)
 			continue
@@ -659,6 +664,12 @@ func (s Standing) renderNeedsHuman() string {
 		}
 		fmt.Fprintf(&rendered, "%s (%d):\n", mover.WaitingOn(), len(entries))
 		rendered.WriteString(renderWaiting(entries))
+	}
+	if len(noStep) > 0 {
+		fmt.Fprintf(&rendered, "%s (%d), each naming you without a step you can take:\n", blockedFaultName, len(noStep))
+		for _, waiting := range noStep {
+			fmt.Fprintf(&rendered, "  %s — %s\n", waiting.CitedWhat(), BlockedNoStepSays)
+		}
 	}
 	return rendered.String()
 }

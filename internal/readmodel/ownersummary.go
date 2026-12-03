@@ -581,11 +581,15 @@ func summarizeWaiting(in SummaryInputs, now time.Time, names summaryNames) (Summ
 	// Work outside every open epic is waiting by design while epic mode is on,
 	// so it is not said to be blocked here (docs/designs/blocked-list-groups.md).
 	outside := outsideIdentities(standing.BlockedGroups)
-	var mine, theirs []Attention
+	var mine, theirs, noStep []Attention
 	for _, waiting := range standing.NeedsHuman {
 		switch {
 		case waiting.Kind == AttentionHeldWork && groupsRead:
 			continue
+		case waiting.NamesYouWithoutStep():
+			// It offers him nothing he can do, so it is a fault in the
+			// harness and blocked on that, never put to him.
+			noStep = append(noStep, waiting)
 		case outside[string(ProblemBlocked)+":"+attentionIdentity(waiting)]:
 			continue
 		case waiting.Mover.IsOperator(), waiting.Ownership.NeedsHand():
@@ -613,6 +617,22 @@ func summarizeWaiting(in SummaryInputs, now time.Time, names summaryNames) (Summ
 	}
 	decisions.Entries = append(decisions.Entries, groupAttention(grouped, now, names, true)...)
 	blocked.Entries = append(blocked.Entries, groupAttention(theirs, now, names, false)...)
+	if len(noStep) > 0 {
+		says := "1 thing names you but offers no step you can take"
+		if len(noStep) > 1 {
+			says = fmt.Sprintf("%d things name you but offer no step you can take", len(noStep))
+		}
+		entry := SummaryEntry{
+			Says:      says,
+			WaitingOn: "a fault in the harness",
+			Next:      "the harness has to be fixed",
+			Count:     len(noStep),
+		}
+		for _, waiting := range noStep {
+			entry.Detail = append(entry.Detail, waiting.CitedWhat())
+		}
+		blocked.Entries = append(blocked.Entries, entry)
+	}
 	if groupsRead {
 		for _, group := range standing.NotStartableGroups {
 			entry := SummaryEntry{

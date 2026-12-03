@@ -2,11 +2,13 @@ package readmodel
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/backlog"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/report"
@@ -233,5 +235,91 @@ func TestStatusPrintsTheGroupsAndTheOperatorsStepsInPlainWords(t *testing.T) {
 		if flagged := words.Render(rendered); flagged != rendered {
 			t.Errorf("the word check flags the Blocked list's wording:\n%s", flagged)
 		}
+	}
+}
+
+// An entry that names the operator but offers fewer answers than its question
+// takes is a fault in the harness: it is recorded as a broken problem as well
+// as listed in the Blocked list's group for faults, and it is never counted as
+// waiting on him. The count of what waits on him in `yoyo status`'s Needs a
+// human line, and the summary's Needs your decision, agree with his group.
+func TestAnEntryNamingYouWithNoStepIsBrokenAndNotCountedAsYours(t *testing.T) {
+	t.Parallel()
+	hold := operatorHoldAttention(runstate.OperatorHold{HeldAt: moment.Add(-time.Hour)})
+	question := concernAttention(ConcernWait{
+		ConcernID: "c4.1", ConversationID: "chat-1", Agent: "product-manager", Role: domain.RoleProductManager,
+		Kind: "judgement", Subject: "a billing page", Question: "Should hosted billing be built?", Options: []string{"yes", "no"},
+	})
+	onlyYes := operatorActionAttention(OperatorAction{
+		Key: "report:report-00000000000000000000000000000031", Subject: "the meter readers' fix", ReportID: "report-00000000000000000000000000000031",
+		Needs:  "Does the fix for the meter readers belong in the upkeep epic? `yoyo epic add ex-1 ex-2` puts it there.",
+		Reason: ownership.OperatorFundamentalIntent, Since: moment.Add(-5 * time.Hour),
+	})
+	if !onlyYes.NamesYouWithoutStep() || hold.NamesYouWithoutStep() || question.NamesYouWithoutStep() {
+		t.Fatalf("NamesYouWithoutStep: question with one command %t, hold %t, question with both answers %t; want only the first",
+			onlyYes.NamesYouWithoutStep(), hold.NamesYouWithoutStep(), question.NamesYouWithoutStep())
+	}
+	standing := blockedStanding(hold, question, onlyYes)
+
+	var broken []Problem
+	for _, problem := range standing.Problems {
+		if problem.Kind == ProblemBroken {
+			broken = append(broken, problem)
+		}
+	}
+	if len(broken) != 1 || broken[0].Entry.ID != onlyYes.ID || broken[0].NoStep != BlockedNoStepSays {
+		t.Fatalf("broken problems = %+v, want the question offering one command, saying it offers no step", broken)
+	}
+
+	yours := standing.BlockedGroups[0]
+	rendered := standing.RenderLines()
+	if want := fmt.Sprintf("Needs a human (%d):", yours.Count); yours.Count != 2 || !strings.Contains(rendered, want) {
+		t.Errorf("his group counts %d and the Needs a human line reads:\n%s\nwant both to count his 2 steps", yours.Count, rendered)
+	}
+	if !strings.Contains(rendered, "Waiting on a fault in the harness (1), each naming you without a step you can take:") {
+		t.Errorf("the Needs a human line does not say the entry with no step apart:\n%s", rendered)
+	}
+	blocked, decisions := summarizeWaiting(SummaryInputs{Standing: &standing}, moment, summaryNames{})
+	if len(decisions.Entries) != yours.Count {
+		t.Errorf("Needs your decision has %d entries, want his group's %d", len(decisions.Entries), yours.Count)
+	}
+	found := false
+	for _, entry := range blocked.Entries {
+		found = found || entry.WaitingOn == "a fault in the harness" && entry.Says == "1 thing names you but offers no step you can take"
+	}
+	if !found {
+		t.Errorf("the summary's Blocked = %+v, want the entry with no step waiting on a fault in the harness", blocked.Entries)
+	}
+
+	// While epic mode is on, a fault on work outside the open epics is still a
+	// fault, tested before the outside group, and counted.
+	onlyYes.WorkItemID = "ex-out"
+	standing = blockedStanding(onlyYes)
+	on := GroupBlocked(standing.Problems, EpicScope{On: true, Outside: func(string) bool { return true }})
+	if slices.Contains(groupKeys(on), BlockedOutside) {
+		t.Fatalf("groups = %v, want the fault kept out of the outside group", groupKeys(on))
+	}
+	if fault := groupOf(t, on, BlockedHarnessFault); fault.Count != 1 || !fault.Counted || BlockedCount(on) != 1 {
+		t.Errorf("the harness's faults = %+v, counted %d, want the fault counted", fault, BlockedCount(on))
+	}
+}
+
+// An item held on unfinished work is an entry of the Blocked list's group for
+// other work, naming the item it waits on, on the page's data and in `yoyo
+// status --blocked`.
+func TestEachEntryWaitingOnOtherWorkNamesThatWork(t *testing.T) {
+	t.Parallel()
+	waiting := workWaitAttention(backlog.Entry{ID: "ex-5", AwaitingWork: "ex-9"})
+	standing := Standing{ObservedAt: moment, FactoryProblems: []Attention{waiting}}
+	standing.SetProblems(nil)
+	other := groupOf(t, standing.BlockedGroups, BlockedOtherWork)
+	if other.Count != 1 || other.Entries[0].WaitsOn != "ex-9" {
+		t.Fatalf("other work = %+v, want ex-5 naming ex-9", other)
+	}
+	if what := waiting.What(); !strings.Contains(what, "ex-5 waits on ex-9, which is not finished") {
+		t.Errorf("What() = %q, want it to name the work it waits on", what)
+	}
+	if rendered := standing.RenderBlocked(true); !strings.Contains(rendered, "  Waiting on other work: 1\n") || !strings.Contains(rendered, "ex-5 waits on ex-9") {
+		t.Errorf("RenderBlocked(true) does not name what the entry waits on:\n%s", rendered)
 	}
 }

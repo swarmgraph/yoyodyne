@@ -8096,16 +8096,27 @@ rules. The groups come in this order, and each entry is in exactly one:
    do: the command to type, whole, and what it does; or, for a question, every
    answer it takes, each with its command and what it causes. An entry leaves
    this group at the first reading after your answer is recorded. This group is
-   always printed, and reads `Nothing waits on you` when it is empty.
+   always printed, and reads `Nothing waits on you` when it is empty. Its count
+   is the count of what waits on you on the "Needs a human" line, the
+   dashboard's top band, and the summary's "Needs your decision", for the
+   entries the Blocked list holds: none of them counts an entry that offers you
+   no step.
 2. **Waiting on the Lead Product Manager**, **the architect**, and **the
    development manager**, then one group for each program manager instance,
    then one for any other part a record names, such as GitHub.
-3. **Waiting on other work**: stopped work the development manager decided to
-   wait on unfinished items for.
+3. **Waiting on other work**: one entry for each item whose stopped run the
+   development manager decided to wait on another item for, naming that item,
+   such as `ex-5 waits on ex-9, which is not finished`. Once it is closed, the
+   stopped item goes back to her for a decision.
 4. **Waiting on a fault in the harness**: what the harness has to fix, and any
    entry that names you but offers no step you can take, or asks a question and
    offers fewer answers than it takes. Such an entry says `This names you, but
-   offers no step you can take; the harness has to be fixed`.
+   offers no step you can take; the harness has to be fixed`. It is placed here
+   before anything is placed outside the open epics, so a fault is always
+   counted. It is also listed among the **broken** problems, carrying that
+   sentence as `no_step`, and it is never counted as waiting on you: the "Needs
+   a human" line prints it under `Waiting on a fault in the harness`, and the
+   summary lists it under "Blocked" as waiting on a fault in the harness.
 5. **Outside the open epics**, only while epic mode is on: every entry for
    work in no open epic, except one in your group, with the sentence `Nothing
    here starts until it is added to an open epic, or epic mode is turned off.`
@@ -8133,8 +8144,14 @@ Blocked (12, not counting 74 outside the open epics):
 `name`, `says` where it has a sentence, `count`, `counted` (whether its count
 is in the Blocked count), and its `entries`, each naming the problem in
 `standing.problems` by its `identity`, with the `step` on an entry of your
-group and `no_step` on an entry that names you and offers none. The dashboard
-draws the same groups from the same answer.
+group, `decision` where the dashboard's decisions window decides it,
+`waits_on` on an entry waiting on other work, and `no_step` on an entry that
+names you and offers none. An entry in `needs_human` that names you and offers
+no step carries `no_step: true`. The dashboard draws the same groups from the
+same answer, and on an entry of your group that the decisions window decides
+it puts that window's controls: **Approve**, **Decline**, and **Ask about it
+first**, each opening the window on that decision at that step, or only **Ask
+about it first** for a question a role asked you.
 
 ## Reading why the scheduler has not started an item
 

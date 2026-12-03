@@ -414,7 +414,7 @@ var standingWarningAgeSeconds = 5 * 60;
   function byMover(entries) {
     var counted = {};
     entries.forEach(function (entry) {
-      if (needsHand(entry)) {
+      if (needsHand(entry) || entry.no_step) {
         return;
       }
       counted[entry.mover] = (counted[entry.mover] || 0) + 1;
@@ -440,6 +440,17 @@ var standingWarningAgeSeconds = 5 * 60;
   // handCount is how many of the entries need the operator's hand.
   function handCount(entries) {
     return entries.filter(needsHand).length;
+  }
+
+  // noStepCounted is how many entries name the operator but offer him no step
+  // he can take, which the read model marks no_step: a fault in the harness,
+  // said apart and never in his figure. It is empty where there are none.
+  function noStepCounted(entries) {
+    var number = entries.filter(function (entry) { return entry.no_step; }).length;
+    if (number === 0) {
+      return "";
+    }
+    return (number === 1 ? "1 thing names you but offers no step you can take" : number + " things name you but offer no step you can take") + ", counted as a fault in the harness";
   }
 
   // handCounted is how many decisions roles made need the operator's hand, in
@@ -885,6 +896,9 @@ var standingWarningAgeSeconds = 5 * 60;
     if (hands > 0) {
       parts.push(handCounted(hands) + ", counted as the harness's missing capability");
     }
+    if (noStepCounted(entries)) {
+      parts.push(noStepCounted(entries));
+    }
     if (others.length) {
       parts.push(moverCounts(others));
     }
@@ -1270,6 +1284,9 @@ var standingWarningAgeSeconds = 5 * 60;
       var hands = handCount(standing.needs_human);
       if (hands > 0) {
         attention += "; " + handCounted(hands) + ", counted as the harness's missing capability";
+      }
+      if (noStepCounted(standing.needs_human)) {
+        attention += "; " + noStepCounted(standing.needs_human);
       }
       if (counts.length > 1) {
         attention += "; waiting on others: " + moverCounts(counts.slice(1));
@@ -1716,7 +1733,7 @@ var standingWarningAgeSeconds = 5 * 60;
 
   function problemRow(problem) {
     var entry = problem.entry;
-    var yours = entry.mover === "operator";
+    var yours = entry.mover === "operator" && !entry.no_step;
     var row = el("li", "held problem problem-" + problem.kind + (yours ? " problem-yours" : ""));
     var head = el("div", "held-head");
     head.appendChild(el("span", "held-kind", entry.label || entry.kind));
@@ -1741,6 +1758,9 @@ var standingWarningAgeSeconds = 5 * 60;
     row.appendChild(facts);
     if (problem.leftover) {
       row.appendChild(el("p", "held-reason", problem.leftover));
+    }
+    if (problem.no_step) {
+      row.appendChild(el("p", "held-reason", problem.no_step + "."));
     }
     if (named(problem.next_try)) {
       row.appendChild(el("p", "held-reason", "Next tried after " + localMoment(problem.next_try) + ", unless its run or item changes first."));
@@ -1793,6 +1813,34 @@ var standingWarningAgeSeconds = 5 * 60;
     return list;
   }
 
+  // decisionControls are the decisions window's own controls for one entry
+  // of the operator's: each opens the window on that decision at its step,
+  // where the act is taken and recorded as it is from the band's tile. A
+  // question, which is answered in its conversation, offers only asking first.
+  // Where the decision has left the window's list, nothing is offered.
+  function decisionControls(key) {
+    var controls = el("div", "blocked-decide");
+    var listed = waitingDecisions().filter(function (decision) { return decisionKey(decision) === key; })[0];
+    if (!listed) {
+      return controls;
+    }
+    var acts = listed.kind === "concern"
+      ? [{ form: "ask", text: "Ask about it first" }]
+      : [{ form: "", text: "Approve" }, { form: "decline", text: "Decline" }, { form: "ask", text: "Ask about it first" }];
+    acts.forEach(function (act) {
+      var button = opener("data-decide", key, el("button", "detail-toggle", act.text));
+      button.setAttribute("data-decide-step", act.form || "approve");
+      button.addEventListener("click", function () {
+        decideShown = key;
+        showDecide({ element: button, kind: "data-decide", key: key });
+        decideForm = act.form;
+        renderDecide(true);
+      });
+      controls.appendChild(button);
+    });
+    return controls;
+  }
+
   function blockedGroupHeading(group) {
     if (group.key === "yours") {
       return group.count === 0 ? "Nothing waits on you" : ">> Waiting on you: " + group.count + " <<";
@@ -1837,8 +1885,17 @@ var standingWarningAgeSeconds = 5 * 60;
           return;
         }
         var row = problemRow(problem);
+        if (entry.waits_on) {
+          var waits = el("p", "held-reason", "Waits on ");
+          waits.appendChild(itemOpener(entry.waits_on, itemName(entry.waits_on, "")));
+          waits.appendChild(el("span", null, ", which is not finished."));
+          row.appendChild(waits);
+        }
         if (entry.step) {
           row.appendChild(stepList(entry.step));
+        }
+        if (entry.decision) {
+          row.appendChild(decisionControls(entry.decision));
         }
         if (entry.no_step) {
           row.appendChild(el("p", "held-reason", entry.no_step));
@@ -2276,6 +2333,9 @@ var standingWarningAgeSeconds = 5 * 60;
     // The operator's first, then the roles' decisions that need his hand, then
     // everybody else's in the movers' order.
     var rank = function (entry) {
+      if (entry.no_step) {
+        return moverRank("harness");
+      }
       if (entry.mover === "operator") {
         return -2;
       }
@@ -2285,7 +2345,7 @@ var standingWarningAgeSeconds = 5 * 60;
       return (rank(a.entry) - rank(b.entry)) || (a.at - b.at);
     });
     var items = [];
-    var operators = entries.filter(function (each) { return each.entry.mover === "operator"; });
+    var operators = entries.filter(function (each) { return each.entry.mover === "operator" && !each.entry.no_step; });
     var hands = entries.filter(function (each) { return needsHand(each.entry); });
     if (operators.length > 0 || hands.length > 0) {
       items.push({ heading: yoursToDecide + (operators.length ? " (" + operators.length + ")" : ": nothing") });

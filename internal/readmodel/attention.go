@@ -573,10 +573,13 @@ const (
 
 // HeldWork is how many admitted items are in one of the waits. On a design
 // wait it is the one item the entry's WorkItemID names, with Since, Waited, and
-// Priority set.
+// Priority set; on a wait for other work it is the one item, with WaitsOn.
 type HeldWork struct {
 	Awaiting HeldWait `json:"awaiting"`
 	Count    int      `json:"count"`
+	// WaitsOn is the unfinished item the development manager decided the
+	// stopped item waits for, on a one-item wait for other work.
+	WaitsOn string `json:"waits_on,omitempty"`
 	// Since is when the harness first saw the item carrying the label, and
 	// Waited how long before the reading that was; both are absent where the
 	// harness has no record of when.
@@ -754,6 +757,9 @@ func (a Attention) What() string {
 	case AttentionHeldWork:
 		if a.HeldWork != nil && a.HeldWork.Awaiting == HeldAwaitingDesign {
 			return a.HeldWork.designWaitSays(a.WorkItemID)
+		}
+		if a.HeldWork != nil && a.HeldWork.Awaiting == HeldAwaitingWork && a.HeldWork.WaitsOn != "" {
+			return fmt.Sprintf("%s waits on %s, which is not finished; the development manager decided its stopped run waits for it", a.WorkItemID, a.HeldWork.WaitsOn)
 		}
 		if a.HeldWork != nil {
 			counted := count(a.HeldWork.Count, "admitted item")
@@ -991,6 +997,9 @@ func (a Attention) Whose() string {
 		if a.HeldWork != nil && a.HeldWork.Awaiting == HeldAwaitingCarryOut {
 			return a.Mover.Possessive() + " — the decision is made, and what is outstanding is the harness acting on it"
 		}
+		if a.HeldWork != nil && a.HeldWork.Awaiting == HeldAwaitingWork && a.HeldWork.WaitsOn != "" {
+			return a.Mover.Possessive() + " — once " + a.HeldWork.WaitsOn + " is closed, the harness puts the stoppage back on the development manager's list for a decision"
+		}
 		if a.HeldWork != nil && a.HeldWork.Awaiting == HeldAwaitingDesign {
 			return a.Mover.Possessive() + " — no developer run starts the item until a document in docs/designs naming the item among the items it answers lands and the development manager, for now, removes the " + domain.NeedsDesignLabel + " label; the entry clears when the label comes off"
 		}
@@ -1103,6 +1112,9 @@ type attentionWire struct {
 	// form; both are absent where they change nothing. The dashboard shows them.
 	SaidHand string `json:"said_hand,omitempty"`
 	HandEnds string `json:"hand_ends,omitempty"`
+	// NoStep marks an entry that names the operator and offers him no step
+	// he can take (Attention.NamesYouWithoutStep), derived like the sentences.
+	NoStep bool `json:"no_step,omitempty"`
 }
 
 // MarshalJSON writes the fields and, beside them, the two sentences derived
@@ -1111,7 +1123,7 @@ type attentionWire struct {
 // disagrees with the other, because the sentences are never taken from
 // anywhere but the fields.
 func (a Attention) MarshalJSON() ([]byte, error) {
-	wire := attentionWire{attentionFields: attentionFields(a), Label: a.Label(), What: a.What(), Whose: a.Whose(), OwnerReason: a.Ownership.ReasonSays()}
+	wire := attentionWire{attentionFields: attentionFields(a), Label: a.Label(), What: a.What(), Whose: a.Whose(), OwnerReason: a.Ownership.ReasonSays(), NoStep: a.NamesYouWithoutStep()}
 	if wire.HandSays = a.HandSays(); wire.HandSays != "" {
 		if said := a.CitedHand(); said != wire.HandSays {
 			wire.SaidHand = said
@@ -1178,6 +1190,9 @@ func (a *Attention) UnmarshalJSON(data []byte) error {
 	}
 	if wire.OwnerReason != "" && wire.OwnerReason != decoded.Ownership.ReasonSays() {
 		return fmt.Errorf("attention entry %s %s: its owner reason %q disagrees with its answer, which says %q", decoded.Kind, decoded.ID, wire.OwnerReason, decoded.Ownership.ReasonSays())
+	}
+	if wire.NoStep && !decoded.NamesYouWithoutStep() {
+		return fmt.Errorf("attention entry %s %s: it is marked as offering the operator no step, and its record offers one", decoded.Kind, decoded.ID)
 	}
 	*a = decoded
 	return nil
