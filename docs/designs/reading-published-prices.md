@@ -5,18 +5,30 @@ title: 'Reading the providers'' published prices: how the harness fills the pric
 supports:
     - v1-goals
     - operations-goals
+covers:
+    - internal/pricing
+checked_at: d7b37999fed3cbd2d06b384cce12d32f1599ba69
 status: active
 revisions:
     - action: created
       by: architect
       at: 2026-10-28T02:39:06.183006Z
       reason: 'yoyodyne-ifd.435.34: rules how the harness reads the providers'' published prices and fills the price list. It reuses the pinned outside files fetching limits, keeps dated page copies out of the repository, hands them to the developer who writes the reading, and lands every price change through a reviewed run. It also corrects the item''s third done condition: a subscription call is shown for comparison only, never as an estimate.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T23:55:13.32949Z
+      reason: 'Giving every design a list of the code it describes (yoyodyne-ihd7.8): this design changes the price list package, internal/pricing, which exists on main at c1585097f65b. Nothing the design adds is built yet: there is no list of pages and no code that reads them. The section''s words are unchanged.'
 approvals:
     - policy: approvals.designs
       revision: 0
       by: harness
       at: 2026-10-28T02:39:06.183006Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1878, for document-1878.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 1
+      by: harness
+      at: 2026-12-03T23:55:13.32949Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4996, for document-4996.1 under the automatic approval policy
 ---
 # Reading the providers' published prices
 
