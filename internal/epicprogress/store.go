@@ -648,7 +648,7 @@ func (s *Store) Point(naming Naming, id, purpose, heldBy string) error {
 // allowed may have been ended since. withdraw takes back what this reserved,
 // where the run's record was refused and so never made.
 func (s *Store) ReserveRun(runID string, items []string) (withdraw func() error, err error) {
-	return s.ReserveRunOf(runID, items, epicscope.DocumentWrite{})
+	return s.ReserveRunOf(runID, items, epicscope.DocumentWrite{}, false)
 }
 
 // ReserveRunOf is ReserveRun for a run that publishes the named write of a
@@ -656,8 +656,11 @@ func (s *Store) ReserveRun(runID string, items []string) (withdraw func() error,
 // (epicscope.Record.LetsLand) is for none of them, so nothing is reserved and
 // it is not refused. For a write he let land, the run's start is recorded in
 // the record of his answers here, before the run's own record is made and the
-// run is handed the document (epicscope.RecordLandStart).
-func (s *Store) ReserveRunOf(runID string, items []string, document epicscope.DocumentWrite) (withdraw func() error, err error) {
+// run is handed the document (epicscope.RecordLandStart). forPerson says a
+// person's own command asked for the write, which epic mode never refuses
+// (docs/designs/design-document-upkeep.md, section 7): where it serves no open
+// epic, nothing is reserved and it is not refused either.
+func (s *Store) ReserveRunOf(runID string, items []string, document epicscope.DocumentWrite, forPerson bool) (withdraw func() error, err error) {
 	record, err := epicscope.Read(s.stateRoot, s.product)
 	if err != nil {
 		return nil, err
@@ -707,6 +710,9 @@ func (s *Store) ReserveRunOf(runID string, items []string, document epicscope.Do
 		if !found {
 			return func() error { return nil }, nil
 		}
+	}
+	if !found && forPerson {
+		return func() error { return nil }, nil
 	}
 	if !found {
 		return nil, problem

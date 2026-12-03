@@ -1080,8 +1080,12 @@ run it again within the day once it has settled anything.
 turn of the same upkeep conversation on that document, through the same route
 and within the same weekly budget, and is recorded the same way. It refuses,
 saying why, when the budget is spent, when the upkeep conversation has no place
-left, when a revision of the document already waits there, or, while epic mode
-is on, when the document is inside none of the open epics.
+left, or when a revision of the document already waits there. Epic mode never
+refuses it, because it is your own command rather than something the harness
+starts: while epic mode is on it writes a document inside none of the open
+epics too, and the revision it writes is sent down the ordinary route without
+being kept waiting for the epics. A role's write of the same document, and the
+scheduled pass, are still held to the open epics.
 
 The quick checks, `yoyo document check`, the pass and its writing turns, and
 `yoyo document update` share one weekly budget, by provider reported

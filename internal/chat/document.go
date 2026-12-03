@@ -124,6 +124,9 @@ type PendingWrite struct {
 	// Covering are the members of an open epic whose code the document covers;
 	// see runstate.PendingWrite.Covering.
 	Covering []string `json:"covering,omitempty"`
+	// ForPerson says a person's own command asked for this write; see
+	// runstate.PendingWrite.ForPerson.
+	ForPerson bool `json:"for_person,omitempty"`
 }
 
 // writeRecord is one written document and whether confirmation and delivery finished
@@ -475,6 +478,7 @@ func (s *Session) recordWritesWithoutToolAudit(writes []artifact.Write) ([]Pendi
 			WrittenAt:      now,
 			Write:          write,
 			Covering:       s.epicCovering[strings.TrimSpace(write.ID)],
+			ForPerson:      s.forPersonsCommand(write),
 		}}
 		if write.Action == artifact.WriteRevise && s.options.Documents != nil {
 			// A path the store cannot name is left out: the record still names the
@@ -1057,6 +1061,7 @@ func (p PendingWrite) recorded() runstate.PendingWrite {
 		Answers:      p.Write.Answers,
 		Hold:         p.Write.Hold,
 		Covering:     p.Covering,
+		ForPerson:    p.ForPerson,
 		WaitsForRoom: p.WaitsForRoom,
 		// An invariant's own fields, carried so the invariant approved later is
 		// the one written.
@@ -1088,6 +1093,7 @@ func restoredWrite(conversationID string, recorded runstate.PendingWrite) Pendin
 		WaitsBehind:    recorded.WaitsBehind,
 		WaitsForRoom:   recorded.WaitsForRoom,
 		Covering:       recorded.Covering,
+		ForPerson:      recorded.ForPerson,
 
 		ReturnsHold:      recorded.ReturnsHold,
 		ReturnedFindings: recorded.ReturnedFindings,

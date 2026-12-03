@@ -7,7 +7,8 @@ package chat
 //
 //   - a write that is not inside is refused when the block arrives, before
 //     anything is recorded or checked, with the epics and members the role can
-//     name, so it writes the document again in the same reply;
+//     name, so it writes the document again in the same reply, except the one
+//     document a person's own command asked the pass for (ForPersonsCommand);
 //   - every turn of a role that writes documents opens with one line naming the
 //     open epics, so it does not draft one it cannot land;
 //   - a confirmed document kept waiting since before epic mode began, because it
@@ -114,9 +115,29 @@ func writeAnswers(write artifact.Write) []string {
 	return answers
 }
 
+// ForPersonsCommand marks the pass under way as one a person's own command
+// asked for, to revise the one document named: `yoyo document update`, run
+// through the architect's document upkeep conversation. Epic mode never refuses
+// a person's command (docs/designs/design-document-upkeep.md, section 7), so a
+// write of that document in this pass is not refused for being outside the open
+// epics, and its handoff is marked so its publishing run is not held for them
+// either (runstate.DocumentPublication.ForPerson). A write of any other
+// document in the same pass is judged as every role's write is. Only trusted
+// code calls this; nothing a role writes sets it. ForPass and EndPass clear it.
+func (s *Session) ForPersonsCommand(documentID string) {
+	s.forPerson = strings.TrimSpace(documentID)
+}
+
+// forPersonsCommand says the write is of the document a person's own command
+// asked this pass to revise.
+func (s *Session) forPersonsCommand(write artifact.Write) bool {
+	return s.forPerson != "" && strings.TrimSpace(write.ID) == s.forPerson
+}
+
 // refuseOutsideEpics refuses a block writing any document that is inside no open
 // epic, and remembers for the rest of the block the members whose code each
-// document covers, which recordWrites keeps on the write.
+// document covers, which recordWrites keeps on the write. The document a
+// person's own command asked for is never refused (ForPersonsCommand).
 func (s *Session) refuseOutsideEpics(ctx context.Context, writes []artifact.Write) error {
 	s.epicCovering = nil
 	scope, on := s.epicScope(ctx)
@@ -128,7 +149,9 @@ func (s *Session) refuseOutsideEpics(ctx context.Context, writes []artifact.Writ
 	for _, write := range writes {
 		inside, holds := scope.Inside(writeAnswers(write), s.writeCovers(write))
 		if !holds {
-			outside = append(outside, strings.TrimSpace(write.ID))
+			if !s.forPersonsCommand(write) {
+				outside = append(outside, strings.TrimSpace(write.ID))
+			}
 			continue
 		}
 		if len(inside.Covered) > 0 {

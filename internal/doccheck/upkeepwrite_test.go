@@ -225,20 +225,38 @@ func TestUpdateOneWritesTheNamedDocumentWithinTheBudget(t *testing.T) {
 	}
 }
 
-// While epic mode is on, yoyo document update writes a document inside an
-// open epic, as the pass settles one, and refuses one inside none of them,
-// writing nothing.
-func TestUpdateOneWhileEpicModeIsOnWritesOnlyADocumentInsideAnOpenEpic(t *testing.T) {
+// While epic mode is on, yoyo document update, a person's own command, writes
+// a document inside none of the open epics as well as one inside one, and marks
+// its turn as the person's so the revision is neither refused nor held. The
+// scheduled pass, given the same document outside the epics, still starts no
+// turn on it, and its turns are never marked as a person's.
+func TestUpdateOneWhileEpicModeIsOnWritesADocumentOutsideTheEpics(t *testing.T) {
 	t.Parallel()
 
-	repo, _, _, documents := untrueQueue(t)
+	repo, _, head, documents := untrueQueue(t)
 	outside := upkeepPass(t, repo, &asker{}, documents, Budget{Unlimited: true})
 	outside.MayStart = epicModeOn(t)
 	outside.Scope = memberTouches("internal/lease")
-	refused := &writer{free: 8, answer: wroteRevision()}
-	outside.Writer = refused
-	if _, err := outside.UpdateOne(context.Background(), "queue"); err == nil || !strings.Contains(err.Error(), "inside none of the epics") || len(refused.asked) != 0 {
-		t.Fatalf("UpdateOne() outside the open epics = %v; wrote %d", err, len(refused.asked))
+	written := &writer{free: 8, answer: wroteRevision()}
+	outside.Writer = written
+	check, err := outside.UpdateOne(context.Background(), "queue")
+	if err != nil || check.Written != "document-1.1" || len(written.asked) != 1 {
+		t.Fatalf("UpdateOne() outside the open epics = %+v, %v; wrote %d", check, err, len(written.asked))
+	}
+	if request := written.asked[0]; !request.ForPerson || request.Inside.Holds() {
+		t.Fatalf("the turn outside the open epics was handed %+v; want it marked as a person's command and inside nothing", request)
+	}
+
+	scheduled := upkeepPass(t, repo, &asker{}, documents, Budget{Unlimited: true})
+	scheduled.MayStart = epicModeOn(t)
+	scheduled.Scope = memberTouches("internal/lease")
+	held := &writer{free: 8, answer: wroteRevision()}
+	scheduled.Writer = held
+	if err := scheduled.Record.Append(Check{ID: "document-check-1", DocumentID: "queue", Path: "docs/designs/queue.md", Commit: head, At: at.Add(-1), Answer: doccoverage.AnswerUntrue, Reason: "order changed"}); err != nil {
+		t.Fatal(err)
+	}
+	if result, err := scheduled.Run(context.Background()); err != nil || result.Outside != 1 || len(held.asked) != 0 {
+		t.Fatalf("Run() outside the open epics = %+v, %v; wrote %d; want no turn", result, err, len(held.asked))
 	}
 
 	inside := upkeepPass(t, repo, &asker{}, documents, Budget{Unlimited: true})
@@ -248,5 +266,8 @@ func TestUpdateOneWhileEpicModeIsOnWritesOnlyADocumentInsideAnOpenEpic(t *testin
 	inside.Writer = write
 	if check, err := inside.UpdateOne(context.Background(), "queue"); err != nil || check.Written != "document-1.1" || len(write.asked) != 1 {
 		t.Fatalf("UpdateOne() inside an open epic = %+v, %v; wrote %d", check, err, len(write.asked))
+	}
+	if request := write.asked[0]; !request.ForPerson || !request.Inside.Holds() {
+		t.Fatalf("the turn inside an open epic was handed %+v; want it marked and told why it is inside", request)
 	}
 }

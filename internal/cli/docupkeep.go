@@ -243,6 +243,11 @@ func (c upkeepConversation) Write(ctx context.Context, permit budget.Permission,
 	// Each document is a turn of its own, in a provider session of its own;
 	// the conversation's record, and its waiting documents, carry on.
 	session.ForPass(doccheck.PassName + " on " + request.Document.ID)
+	if request.ForPerson {
+		// yoyo document update: a person's own command, which epic mode never
+		// refuses, for this one document only.
+		session.ForPersonsCommand(request.Document.ID)
+	}
 	before := session.Turns()
 	reply, sendErr := session.Send(ctx, upkeepMessage(request))
 	endErr := session.EndPass()
@@ -325,8 +330,13 @@ If, having read the code, you find the document is still true, write no document
 // upkeepEpicLine tells the turn, while epic mode is on, what keeps its
 // document inside the open epics, so the revision it writes is not refused:
 // the items to name in "answers", or that the covers the document keeps already
-// reach a member's code. It is empty while epic mode is off.
+// reach a member's code. A turn a person's own command asked for is told
+// instead that epic mode does not refuse its revision. It is otherwise empty
+// while epic mode is off.
 func upkeepEpicLine(request doccheck.WriteRequest) string {
+	if request.ForPerson {
+		return "# Asked for by a person\n\nA person asked for this revision with yoyo document update. Epic mode, if it is on, does not refuse or hold it, so it needs no open epic or member named in \"answers\" to land.\n\n"
+	}
 	if names := request.Names(); len(names) > 0 {
 		return fmt.Sprintf("# Epic mode\n\nEpic mode is on, and this document is inside the open epics because it answers %s. Put %s in \"answers\" in the revision you write, or the revision is refused.\n\n",
 			strings.Join(names, " and "), strings.Join(names, " and "))
