@@ -21,6 +21,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/home"
+	"github.com/mason-bryant/yoyodyne/internal/oneline"
 	"github.com/mason-bryant/yoyodyne/internal/repowrite"
 	"github.com/mason-bryant/yoyodyne/internal/sidestream"
 )
@@ -510,9 +511,10 @@ func validateMemorySummary(summary string) error {
 
 // CutMemorySummary makes one line of text a summary may carry: control
 // characters and runs of space flattened to single spaces, and anything past
-// MaxMemorySummaryBytes cut on a rune boundary and ended with "...", so a cut
-// summary says it was cut. It is what a caller composing a summary from longer
-// text uses, and what ListedSummary derives an older record's summary with.
+// MaxMemorySummaryBytes cut on a rune boundary by oneline.Fold and ended with
+// its "...", so a cut summary says it was cut. It is what a caller composing a
+// summary from longer text uses, and what ListedSummary derives an older
+// record's summary with.
 func CutMemorySummary(text string) string {
 	flattened := strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) {
@@ -520,20 +522,12 @@ func CutMemorySummary(text string) string {
 		}
 		return r
 	}, text)
-	line := strings.Join(strings.Fields(flattened), " ")
-	if len(line) <= MaxMemorySummaryBytes {
+	// The fold and the cut are oneline's, so the cut lands on a rune boundary;
+	// the marker it adds is counted inside the summary bound.
+	if line := oneline.Fold(flattened, MaxMemorySummaryBytes); len(line) <= MaxMemorySummaryBytes {
 		return line
 	}
-	const ellipsis = "..."
-	room := MaxMemorySummaryBytes - len(ellipsis)
-	kept := 0
-	for index := range line {
-		if index > room {
-			break
-		}
-		kept = index
-	}
-	return strings.TrimSpace(line[:kept]) + ellipsis
+	return oneline.Fold(flattened, MaxMemorySummaryBytes-len(oneline.Marker))
 }
 
 // ListedSummary is the summary the list shows for this revision, and whether it
