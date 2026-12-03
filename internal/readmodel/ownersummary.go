@@ -123,8 +123,6 @@ type OwnerSummary struct {
 	// something in it or could not be read, and a surface with room for one
 	// sentence shows it in place of the five.
 	Quiet string `json:"quiet,omitempty"`
-
-	wording *TextTerms
 }
 
 // SummaryAnswer is one answer: its heading, the answer in one sentence, and the
@@ -201,9 +199,6 @@ func Summarize(in SummaryInputs) OwnerSummary {
 		Period:     period,
 		Since:      since,
 		SinceSays:  periodSays(period, since),
-	}
-	if in.Standing != nil {
-		summary.wording = in.Standing.wording
 	}
 	names := summaryNames{standing: in.Standing, throughput: in.Throughput}
 
@@ -1028,7 +1023,7 @@ func (s OwnerSummary) Render(detail bool) string {
 			}
 		}
 	}
-	return s.wording.Render(rendered.String())
+	return rendered.String()
 }
 
 // line is one entry as the summary prints it.

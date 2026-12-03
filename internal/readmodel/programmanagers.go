@@ -354,7 +354,6 @@ func readProgramManagers(sources Sources, items []beads.WorkItem, itemsErr error
 	}
 	sort.Strings(agents)
 	now := sources.now()
-	wording := ReadTextTerms(sources.Repository)
 	derived := make([]ProgramManager, 0, len(agents))
 	for _, agent := range agents {
 		instance, problem := deriveProgramManager(sources, instances[agent], records, directives, directivesRead, passes, now)
@@ -362,7 +361,7 @@ func readProgramManagers(sources Sources, items []beads.WorkItem, itemsErr error
 		if problem != "" {
 			problems = append(problems, problem)
 		}
-		derived = append(derived, wordingProgramManager(instance, wording))
+		derived = append(derived, instance)
 	}
 	return derived, strings.Join(problems, "; ")
 }
@@ -460,17 +459,16 @@ func ReadProgramManagerReport(sources Sources, agent string) (ProgramManagerRepo
 		// the surface a person reads it on.
 		titles, _ := ReadWorkItemTitles(context.Background(), sources)
 		answer.Instance = citeProgramManager(answer.Instance, titles)
-		wording := ReadTextTerms(sources.Repository)
 		remaining := make([]string, 0, len(current.Report.Remaining))
 		for index, entry := range current.Report.Remaining {
 			var references []workref.Reference
 			if index < len(current.Report.RemainingReferences) {
 				references = current.Report.RemainingReferences[index]
 			}
-			remaining = append(remaining, wording.Render(titles.CiteRecorded(entry, references)))
+			remaining = append(remaining, titles.CiteRecorded(entry, references))
 		}
 		answer.Report = &LaneReportText{
-			Summary:        wording.Render(titles.CiteRecorded(current.Report.Summary, current.Report.SummaryReferences)),
+			Summary:        titles.CiteRecorded(current.Report.Summary, current.Report.SummaryReferences),
 			Remaining:      remaining,
 			Version:        current.Version,
 			Pass:           current.Stamp.Pass,

@@ -233,7 +233,7 @@ func (s Standing) RenderConversationPasses() string {
 	if s.ConversationPassesProblem != "" {
 		rendered.WriteString(partialRead + s.ConversationPassesProblem + "\n")
 	}
-	return s.wording.Render(s.Titles.Cite(rendered.String()))
+	return s.Titles.Cite(rendered.String())
 }
 
 // ItemConsideration is the last recurring pass that was handed one item:

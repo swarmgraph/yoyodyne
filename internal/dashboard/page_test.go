@@ -1253,6 +1253,10 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		"decide-from-blocked":  {`<textarea id="decide-reason"></textarea>`, "amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d"},
 		"attention-settled":    {`<p id="grouping-empty" class="empty">Nothing waits on the operator or anybody else.</p>`, "This entry is no longer waiting: it was settled since the page last read where the harness stands, at 14:15:09."},
 		"attention-unreadable": {`<p id="grouping-problem" class="problem">Could not be read: the recorded directives could not be read`, `<p id="card-problem" class="problem">Could not be read: the recorded directives could not be read`},
+		// The count of work outside the open epics is the Blocked list's
+		// group's wherever the page says it, though the needs-a-human line marks
+		// fewer of its entries outside.
+		"outside-epics": {"not counting 3 outside the open epics", "Outside the open epics: 3", "3 outside the open epics, not counted as waiting on anybody"},
 	} {
 		body := page(scenario)
 		for _, expected := range expectations {

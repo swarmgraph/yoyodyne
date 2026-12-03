@@ -557,7 +557,7 @@ func (s Standing) RenderBlocked(all bool) string {
 				continue
 			}
 			waiting := problem.Entry
-			waiting.titles, waiting.wording = s.Titles, s.wording
+			waiting.titles = s.Titles
 			fmt.Fprintf(&rendered, "    - %s — %s\n", waiting.CitedWhat(), waiting.CitedWhose())
 			if entry.Step != nil {
 				for _, step := range entry.Step.Lines() {
@@ -569,5 +569,5 @@ func (s Standing) RenderBlocked(all bool) string {
 			}
 		}
 	}
-	return s.wording.Render(s.Titles.Cite(rendered.String()))
+	return s.Titles.Cite(rendered.String())
 }

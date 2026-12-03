@@ -385,19 +385,18 @@ type Attention struct {
 	// assembled the entry, so the line a person reads names every item beside
 	// its title. It is not a field of the record: What and Whose are derived
 	// from the fields alone, and the titled sentences are carried beside them.
-	titles  *WorkItemTitles
-	wording *TextTerms
+	titles *WorkItemTitles
 }
 
 // CitedWhat is What with every work item it names shown beside its priority,
 // labels, and title.
 func (a Attention) CitedWhat() string {
-	return a.wording.Render(a.titles.CiteKnowing(a.What(), a.WorkItemID))
+	return a.titles.CiteKnowing(a.What(), a.WorkItemID)
 }
 
 // CitedWhose is Whose with every work item it names shown with its priority, labels, and title.
 func (a Attention) CitedWhose() string {
-	return a.wording.Render(a.titles.CiteKnowing(a.Whose(), a.WorkItemID))
+	return a.titles.CiteKnowing(a.Whose(), a.WorkItemID)
 }
 
 // HandSays is a role's decision that needs the operator's hand as the line
@@ -417,7 +416,7 @@ func (a Attention) CitedHand() string {
 	if says == "" {
 		return ""
 	}
-	return a.wording.Render(a.titles.CiteKnowing(says, a.WorkItemID, a.Ownership.Hand.ClosedBy))
+	return a.titles.CiteKnowing(says, a.WorkItemID, a.Ownership.Hand.ClosedBy)
 }
 
 // HandEnds is the item whose landing ends the need, named in the operator's

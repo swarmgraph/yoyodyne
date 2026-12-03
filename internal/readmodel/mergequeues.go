@@ -888,5 +888,5 @@ func (s Standing) RenderMergeQueues() string {
 	if s.MergeQueuesProblem != "" {
 		rendered.WriteString(partialRead + s.MergeQueuesProblem + "\n")
 	}
-	return s.wording.Render(rendered.String())
+	return rendered.String()
 }

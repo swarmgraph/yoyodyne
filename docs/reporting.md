@@ -730,16 +730,23 @@ carry the rendered sentences beside the derived ones as `said_what` and
 ## The words roles write for a person
 
 What a role writes for a person is held to [the terms register](terms.md),
-just as the documents and the strings in the code are. The read model checks
-a program manager's lane report and post-mortem, a digest, a sweep or pass
-account, and the words on the attention line as they are shown. Every message
-the Slack sink posts passes through the same check, including replies and
-direct messages. A word the register permits is left alone; a known coined
-word with no entry, or one listed as replaced, is flagged beside the text:
+just as the documents and the strings in the code are. A digest and its
+handling in `yoyo reports`, a sweep or pass account in `yoyo sweeps`, a
+conversation's replies and the reports they file, and every message the Slack
+sink posts, including replies and direct messages, are checked as they are
+shown. A word the register permits is left alone; a known coined word with no
+entry, or one listed as replaced, is flagged beside the text:
 
 ```text
 The provider's posture changed. [wording: "posture" was replaced; write tool access, meaning the tools a role may use]
 ```
+
+What the dashboard and `yoyo status` show of where the harness stands carries
+no flag: not the attention line, the Blocked list, the summary, the epics, or a
+program manager's lane report. There the operator is reading where the harness
+stands, and a flag added at the end of a block of lines lands on a heading the
+harness wrote. The role is still told: a pass's findings, below, include the
+words of its lane reports.
 
 The flag names the word and the wording to write instead, using the register's
 replacement where it gives one. It stays readable without colour or emphasis.

@@ -340,9 +340,10 @@ record back; the excuse is refused once the file no longer carries the wording. 
 dashboard's script is read comments and all, because nothing cheap tells a
 comment from a string in a language the check does not parse.
 
-The same vocabulary is applied to what roles write for a person at render time
-by the read model: lane reports, post-mortems, digests, sweep and pass accounts,
-attention lines, and every message the Slack sink posts. A term without an
+The same vocabulary is applied to what roles write for a person at render time:
+digests, sweep and pass accounts, conversation replies, and every message the
+Slack sink posts. What the dashboard and `yoyo status` show of where the harness
+stands is not flagged. A term without an
 entry or listed as replaced is flagged beside the original text, with the
 register's replacement where it supplies one. A newly replaced row takes effect
 without a code change too. A pass records its findings beside its account and
