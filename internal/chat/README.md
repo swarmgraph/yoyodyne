@@ -111,7 +111,7 @@ harness runs on the lightest model through this conversation's meter) →
 recorded as `tool.requested` then `tool.performed` or `tool.refused`) →
 `performRunReads` / `performHealthReads` (`tool.go`, `runinspect.go`,
 `health.go`) → `recordEvaluation` →
-`performMemoryWrites` → `writeLaneReport` → `performRestartRequest` →
+`performMemoryWrites` and `performMemoryLoads` → `writeLaneReport` → `performRestartRequest` →
 `performLandedDefect` (`landeddefect.go`: the development manager's record of
 a defect after landing on a run of the cheaper-model trial) →
 `conductAsk` (`exchange.go`). Whatever came back is carried into the next
@@ -205,7 +205,13 @@ waiting on the role and its handed-over reports.
 `compact.go`: `compactionDue`, `saveBeforeCompaction` (one turn for the
 role to save memories first, built by `memorySaveRequest` and
 `compactionSavePrompt`), `compact`, `measureSession`, `sessionBudget`.
-`memory.go`: `extractMemoryWrites`, `performMemoryWrites`,
+`memory.go`: `extractMemoryBlock` (the writes and, apart from them, the
+memories a block asks to load; `extractMemoryWrites`, which the save turn reads,
+keeps only the writes), `performMemoryWrites`,
+`performMemoryLoads` (a load hands a memory's full text back in the same
+message, bounded by `MaxMemoryLoadsPerBlock`, `maxMemoryLoadRounds` and
+`maxMemoryLoadRoundBytes`, each recorded as a `memory.loaded` event, rendered by
+`renderMemoryLoads` and reported by `reportMemoryLoads`),
 `applyMemoryWrite`, `renderMemories` (with `memoryFullness`, how full the
 memory is and the warning from `memoryWarnPercent`; `memoryBriefingFor`, which
 chooses the list and the memories given in full, matching subjects against the

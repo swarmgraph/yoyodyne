@@ -1364,6 +1364,9 @@ type Reply struct {
 	// order it asked, with the revision each became or why it was refused. They
 	// already happened, so they are reported rather than put to anybody.
 	Memories []MemoryOutcome `json:"memories,omitempty"`
+	// MemoryLoads are the rounds of loading memories in full this reply asked
+	// for, each memory by name, revision and size or why it was not loaded.
+	MemoryLoads []MemoryLoadRound `json:"memory_loads,omitempty"`
 	// CompactionSaves are the memory turns taken before rebuilding a session.
 	CompactionSaves []CompactionSave `json:"compaction_saves,omitempty"`
 	// ProviderCompactions are the times the provider compacted the session this
@@ -1848,6 +1851,8 @@ func (s *Session) Send(ctx context.Context, message string) (Reply, error) {
 	logRounds := 0
 	runRounds := 0
 	healthRounds := 0
+	// memoryLoadRounds counts the rounds that loaded memories in full.
+	memoryLoadRounds := 0
 	recoveryRounds := 0
 	s.toolUses = make(map[capability.Capability]*toolUse)
 	s.mcpMessage, s.mcpRounds = nil, nil
@@ -2324,20 +2329,40 @@ func (s *Session) Send(ctx context.Context, message string) (Reply, error) {
 			}
 		}
 		// What the role asked to remember, written into its own memory through the
-		// context actions. It never starts another round: what became of each write
+		// context actions. A write never starts another round: what became of each
 		// travels with whatever this round is already handing back, or waits for the
-		// next turn where it is handing back nothing.
-		if len(parsed.Memories) > 0 {
-			outcomes, err := s.performMemoryWrites(ctx, parsed.Memories)
-			reply.Memories = append(reply.Memories, outcomes...)
-			reply.Saved = append(reply.Saved, savedMemories(outcomes)...)
-			if err != nil {
-				return reply, err
+		// next turn where it is handing back nothing. A load does start one, because
+		// what it returns is for this message: the memories named are read after the
+		// writes, so a memory written and loaded in one block is given as written.
+		if len(parsed.Memories) > 0 || len(parsed.MemoryLoads) > 0 {
+			var outcomes []MemoryOutcome
+			if len(parsed.Memories) > 0 {
+				written, err := s.performMemoryWrites(ctx, parsed.Memories)
+				outcomes = written
+				reply.Memories = append(reply.Memories, written...)
+				reply.Saved = append(reply.Saved, savedMemories(written)...)
+				if err != nil {
+					return reply, err
+				}
 			}
-			if undelivered != "" || handBack {
-				undelivered += renderMemoryResults(outcomes)
-			} else if err := s.carryMemoryResults(outcomes); err != nil {
-				return reply, err
+			loaded := ""
+			if len(parsed.MemoryLoads) > 0 {
+				wasSpent := memoryLoadRounds >= maxMemoryLoadRounds
+				round := s.performMemoryLoads(parsed.MemoryLoads, &memoryLoadRounds)
+				reply.MemoryLoads = append(reply.MemoryLoads, round)
+				noteToolLimit(&spent, toolMemoryLoad, memoryLoadRounds, maxMemoryLoadRounds)
+				if wasSpent {
+					refusedPastLimit = true
+				} else {
+					loaded = renderMemoryLoads(round)
+				}
+			}
+			if undelivered != "" || handBack || loaded != "" {
+				undelivered += renderMemoryResults(outcomes) + loaded
+			} else if len(outcomes) > 0 {
+				if err := s.carryMemoryResults(outcomes); err != nil {
+					return reply, err
+				}
 			}
 		}
 		// What the program manager said about its lane, rewriting its report whole
@@ -2595,6 +2620,7 @@ const (
 	toolRuns       = "reading runs"
 	toolHealth     = "reading the factory's health"
 	toolRecovery   = "carrying out recoveries"
+	toolMemoryLoad = "loading memories"
 )
 
 // noteToolLimit tells the message's budget that a tool has reached its own
@@ -3487,6 +3513,9 @@ type parsedReply struct {
 	// Memories are what this reply asked to be remembered, revised, or retired
 	// in the agent's own memory. Most replies ask for none.
 	Memories []MemoryWrite
+	// MemoryLoads name the memories this reply asked to be given in full, in
+	// the order it named them, from the same block. Most replies ask for none.
+	MemoryLoads []string
 	// LaneReport is the lane report this reply rewrote, where it carried a
 	// readable one. LaneReportCarried says it carried the block at all, readable
 	// or not — which is what a role without the authority is refused for — and
@@ -3646,7 +3675,7 @@ func splitReply(role domain.AgentRole, answer string) (parsedReply, error) {
 	} else {
 		prose = next
 	}
-	next, memories, err := extractMemoryWrites(prose)
+	next, memories, memoryLoads, err := extractMemoryBlock(prose)
 	if err != nil {
 		refuse(blockMemory, memoryFence, &MemoryError{Err: err})
 	} else {
@@ -3710,6 +3739,7 @@ func splitReply(role domain.AgentRole, answer string) (parsedReply, error) {
 	parsed.Recoveries = recoveries
 	parsed.Ask = ask
 	parsed.Memories = memories
+	parsed.MemoryLoads = memoryLoads
 	parsed.Restart = restart
 	parsed.LandedDefect = landedDefect
 	parsed.StopCauses = stopCauses
@@ -4447,6 +4477,7 @@ func (s *Session) converse(ctx context.Context, screen console.Console) error {
 		// What it put into its own memory, because a memory enters every later turn
 		// and one the operator was never told about is agent state they cannot see.
 		s.harnessBlock(screen, func(w io.Writer) { s.reportMemories(w, reply) })
+		s.harnessBlock(screen, func(w io.Writer) { s.reportMemoryLoads(w, reply) })
 		s.harnessBlock(screen, func(w io.Writer) { s.reportCompactionSaves(w, reply) })
 		// What became of its lane report, because a refused one leaves the report
 		// before it standing and the operator reading this has to know which.
