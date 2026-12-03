@@ -6,6 +6,11 @@ supports:
     - v1-goals
     - operations-goals
     - milestone-goals
+covers:
+    - internal/runstate/mergequeue.go
+    - internal/orchestrator/mergequeueorder.go
+    - internal/orchestrator/mergequeueworker.go
+checked_at: e7a1195edec4b6c06bc5a3a50b006c61dd8e34a4
 status: active
 revisions:
     - action: created
@@ -16,6 +21,10 @@ revisions:
       by: architect
       at: 2026-11-26T08:30:21.602048Z
       reason: 'yoyodyne-32of.2: answers the review of run-5dae4f84. Returned changes stand in one list, so no ring of any length can form, and each has at most two hours of holding for each hand back. A hold ends when a change sharing its files comes to stand ahead; an attempt already running goes on, and the cases where two run together are complete. A hold''s files no longer grow. The three change case is in the reviewer list.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T17:10:04.339099Z
+      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers, the merge queue''s entry records, the code that chooses the next entry, and the queue worker, the three files the design itself says it read, each confirmed on main e7a1195edec4. The section is resent word for word; nothing the design says changes. Conflict files found on main by name are left out until read.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -27,6 +36,11 @@ approvals:
       by: harness
       at: 2026-11-26T08:30:21.602048Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4074, for document-4074.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 2
+      by: harness
+      at: 2026-12-03T17:10:04.339099Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4661, for document-4661.1 under the automatic approval policy
 ---
 # Purpose
 
