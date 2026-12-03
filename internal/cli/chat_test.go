@@ -131,7 +131,7 @@ func TestAMessageThatIsNotACommandIsStillSaidToTheProductManager(t *testing.T) {
 func TestASingleMessageReportsTheSaveBeforeCompaction(t *testing.T) {
 	t.Parallel()
 	remember := "I saved a conclusion.\n\n```yoyodyne-memory\n" +
-		`{"memories":[{"action":"remember","memory":"slow-checks","text":"The race check needs eleven minutes."}]}` + "\n```"
+		`{"memories":[{"action":"remember","memory":"slow-checks","summary":"What slow-checks holds","text":"The race check needs eleven minutes."}]}` + "\n```"
 	for _, test := range []struct {
 		name          string
 		save          string

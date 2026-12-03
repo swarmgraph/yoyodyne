@@ -195,6 +195,14 @@ func renderMemoryRevision(revision runstate.MemoryRevision) string {
 		fmt.Fprintf(&rendered, "> %s\n", line)
 	}
 	rendered.WriteString("\n")
+	if summary, derived := revision.ListedSummary(); derived {
+		fmt.Fprintf(&rendered, "- recorded with no summary; listed as %q, taken from its text\n", summary)
+	} else {
+		fmt.Fprintf(&rendered, "- listed as %q\n", summary)
+	}
+	if revision.EveryTurn {
+		rendered.WriteString("- given in full on every turn\n")
+	}
 	fmt.Fprintf(&rendered, "- written by %s\n", describeMemoryInvocation(revision.Invocation))
 	fmt.Fprintf(&rendered, "- %s\n", describeMemoryProvider(revision.Invocation))
 	fmt.Fprintf(&rendered, "- under the %s role\n", revision.Role.Title())

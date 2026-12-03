@@ -33,6 +33,7 @@ func rememberEarlier(t *testing.T, store *runstate.MemoryStore, role domain.Agen
 		Role:          role,
 		Memory:        name,
 		Continuity:    runstate.MemoryContinuityAgent,
+		Summary:       "what " + name + " holds",
 		Text:          text,
 		Invocation: runstate.MemoryInvocation{
 			Kind:    runstate.MemoryInvocationConversation,
@@ -68,8 +69,8 @@ func TestAManagementConversationIsBriefedWithItsMemoriesAndRecordsWhatItLearned(
 				"The operator reads the first sentence of a reply and skims the rest, so the answer goes first.")
 
 			answer := "Understood; I will remember that.\n\n" + memoryBlock(
-				`{"memories":[{"action":"remember","memory":"checks-are-slow","text":"make race takes eleven minutes here; the token sk-live-secret must never be quoted."},`+
-					`{"action":"remember","memory":"ifd-430-5-state","subject":"yoyodyne-ifd.430.5","text":"Waiting on the read verb before it can close."}]}`)
+				`{"memories":[{"action":"remember","memory":"checks-are-slow","summary":"What checks-are-slow holds","text":"make race takes eleven minutes here; the token sk-live-secret must never be quoted."},`+
+					`{"action":"remember","memory":"ifd-430-5-state","summary":"What ifd-430-5-state holds","subject":"yoyodyne-ifd.430.5","text":"Waiting on the read verb before it can close."}]}`)
 			provider := &fakeBackend{results: []backendapi.RunResult{
 				{SessionID: "session-1", ResolvedModel: "claude-opus-5-20260514", FinalText: answer},
 				{SessionID: "session-1", FinalText: "Noted."},
@@ -194,7 +195,7 @@ func TestTheRolesThatWorkInsideRunsKeepNoMemory(t *testing.T) {
 			}
 			provider := &fakeBackend{results: []backendapi.RunResult{{
 				SessionID: "session-1",
-				FinalText: "Noted.\n\n" + memoryBlock(`{"memories":[{"action":"remember","memory":"lesson","text":"something"}]}`),
+				FinalText: "Noted.\n\n" + memoryBlock(`{"memories":[{"action":"remember","memory":"lesson","summary":"What lesson holds","text":"something"}]}`),
 			}}}
 			options := testOptions(t, provider)
 			options.Role = role
@@ -237,7 +238,7 @@ func TestARetiredMemoryLeavesTheBriefingAndKeepsItsHistory(t *testing.T) {
 		t.Fatalf("NewMemoryStore() error = %v", err)
 	}
 	provider := &fakeBackend{results: []backendapi.RunResult{
-		{SessionID: "session-1", FinalText: "Recorded.\n\n" + memoryBlock(`{"memories":[{"action":"remember","memory":"branch-state","subject":"yoyodyne/some-branch","text":"The branch is waiting on review."}]}`)},
+		{SessionID: "session-1", FinalText: "Recorded.\n\n" + memoryBlock(`{"memories":[{"action":"remember","memory":"branch-state","summary":"What branch-state holds","subject":"yoyodyne/some-branch","text":"The branch is waiting on review."}]}`)},
 		{SessionID: "session-1", FinalText: "Retired.\n\n" + memoryBlock(`{"memories":[{"action":"retire","memory":"branch-state","text":"The branch merged, so this is no longer true."}]}`)},
 		{SessionID: "session-1", FinalText: "Noted."},
 	}}
@@ -315,20 +316,20 @@ func TestAMemoryBlockIsReadStrictly(t *testing.T) {
 	for name, payload := range map[string]string{
 		"empty list":          `{"memories":[]}`,
 		"unknown action":      `{"memories":[{"action":"forget","memory":"a","text":"b"}]}`,
-		"unknown field":       `{"memories":[{"action":"remember","memory":"a","text":"b","weight":3}]}`,
-		"no text":             `{"memories":[{"action":"remember","memory":"a","text":"  "}]}`,
+		"unknown field":       `{"memories":[{"action":"remember","memory":"a","summary":"What a holds","text":"b","weight":3}]}`,
+		"no text":             `{"memories":[{"action":"remember","memory":"a","summary":"What a holds","text":"  "}]}`,
 		"bad name":            `{"memories":[{"action":"remember","memory":"Not A Name","text":"b"}]}`,
 		"compact names none":  `{"memories":[{"action":"compact","memory":"a","text":"b"}]}`,
-		"remember compacts":   `{"memories":[{"action":"remember","memory":"a","text":"b","compacts":[1]}]}`,
-		"too many":            `{"memories":[` + strings.Repeat(`{"action":"remember","memory":"a","text":"b"},`, MaxMemoryWritesPerTurn) + `{"action":"remember","memory":"a","text":"b"}]}`,
-		"trailing content":    `{"memories":[{"action":"remember","memory":"a","text":"b"}]} {}`,
-		"text past the limit": `{"memories":[{"action":"remember","memory":"a","text":"` + strings.Repeat("x", runstate.MaxMemoryTextBytes+1) + `"}]}`,
+		"remember compacts":   `{"memories":[{"action":"remember","memory":"a","summary":"What a holds","text":"b","compacts":[1]}]}`,
+		"too many":            `{"memories":[` + strings.Repeat(`{"action":"remember","memory":"a","summary":"What a holds","text":"b"},`, MaxMemoryWritesPerTurn) + `{"action":"remember","memory":"a","summary":"What a holds","text":"b"}]}`,
+		"trailing content":    `{"memories":[{"action":"remember","memory":"a","summary":"What a holds","text":"b"}]} {}`,
+		"text past the limit": `{"memories":[{"action":"remember","memory":"a","summary":"What a holds","text":"` + strings.Repeat("x", runstate.MaxMemoryTextBytes+1) + `"}]}`,
 	} {
 		if _, _, err := extractMemoryWrites("prose\n\n" + memoryBlock(payload)); err == nil {
 			t.Errorf("%s: extractMemoryWrites() accepted %s", name, payload)
 		}
 	}
-	prose, writes, err := extractMemoryWrites("prose\n\n" + memoryBlock(`{"memories":[{"action":"remember","memory":"a","text":"b"}]}`))
+	prose, writes, err := extractMemoryWrites("prose\n\n" + memoryBlock(`{"memories":[{"action":"remember","memory":"a","summary":"What a holds","text":"b"}]}`))
 	if err != nil || prose != "prose" || len(writes) != 1 {
 		t.Fatalf("extractMemoryWrites() = %q, %v, %v", prose, writes, err)
 	}
@@ -344,8 +345,17 @@ func TestTheMemoryContractStatesTheBoundsTheHarnessHolds(t *testing.T) {
 	if runstate.MaxMemoryTextBytes != 8<<10 || !strings.Contains(memoryContract, "each at most 8 KiB") {
 		t.Errorf("the contract's per-memory bound does not match MaxMemoryTextBytes = %d", runstate.MaxMemoryTextBytes)
 	}
-	if runstate.MaxMemoryLiveBytes != 32<<10 || !strings.Contains(memoryContract, "held to 32 KiB") {
+	if runstate.MaxMemoryLiveBytes != 128<<10 || !strings.Contains(memoryContract, "held to 128 KiB") {
 		t.Errorf("the contract's live budget does not match MaxMemoryLiveBytes = %d", runstate.MaxMemoryLiveBytes)
+	}
+	if runstate.MaxMemoryListBytes != 12<<10 || !strings.Contains(memoryContract, "summaries to 12 KiB") {
+		t.Errorf("the contract's list bound does not match MaxMemoryListBytes = %d", runstate.MaxMemoryListBytes)
+	}
+	if runstate.MaxMemoryEveryTurnBytes != 4<<10 || !strings.Contains(memoryContract, "every turn to 4 KiB") {
+		t.Errorf("the contract's every-turn bound does not match MaxMemoryEveryTurnBytes = %d", runstate.MaxMemoryEveryTurnBytes)
+	}
+	if runstate.MaxMemorySummaryBytes != 160 || !strings.Contains(memoryContract, "at most 160 bytes") {
+		t.Errorf("the contract's summary bound does not match MaxMemorySummaryBytes = %d", runstate.MaxMemorySummaryBytes)
 	}
 	if memoryWarnPercent != 80 || !strings.Contains(memoryContract, "warns you from 80 percent full") {
 		t.Errorf("the contract's warning level does not match memoryWarnPercent = %d", memoryWarnPercent)
@@ -364,10 +374,10 @@ func TestEveryTurnSaysHowFullTheMemoryIsAndWarnsFromEightyPercent(t *testing.T) 
 		warning bool
 		largest string
 	}{
-		"empty":         {holds: "Your memory holds 0 of its 32768 bytes (0 percent full)."},
-		"below warning": {notes: []int{8192, 8192, 8192, 1638}, holds: "Your memory holds 26214 of its 32768 bytes (79 percent full)."},
-		"at warning":    {notes: []int{8192, 8192, 8192, 1639}, holds: "Your memory holds 26215 of its 32768 bytes (80 percent full).", warning: true, largest: `"note-0" (8192 bytes), "note-1" (8192 bytes), "note-2" (8192 bytes)`},
-		"nearly full":   {notes: []int{8192, 8192, 8192, 7000}, holds: "Your memory holds 31576 of its 32768 bytes (96 percent full).", warning: true, largest: `"note-0" (8192 bytes)`},
+		"empty":         {holds: "Your memory holds 0 of its 131072 bytes (0 percent full)."},
+		"below warning": {notes: fullNotes(12, 6553), holds: "Your memory holds 104857 of its 131072 bytes (79 percent full)."},
+		"at warning":    {notes: fullNotes(12, 6554), holds: "Your memory holds 104858 of its 131072 bytes (80 percent full).", warning: true, largest: `"note-00" (8192 bytes), "note-01" (8192 bytes), "note-02" (8192 bytes)`},
+		"nearly full":   {notes: fullNotes(15, 7000), holds: "Your memory holds 129880 of its 131072 bytes (99 percent full).", warning: true, largest: `"note-00" (8192 bytes)`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -379,7 +389,7 @@ func TestEveryTurnSaysHowFullTheMemoryIsAndWarnsFromEightyPercent(t *testing.T) 
 			}
 			role := domain.RoleArchitect
 			for index, size := range tc.notes {
-				rememberEarlier(t, memories, role, fmt.Sprintf("note-%d", index), strings.Repeat("a", size))
+				rememberEarlier(t, memories, role, fmt.Sprintf("note-%02d", index), strings.Repeat("a", size))
 			}
 			provider := &fakeBackend{results: []backendapi.RunResult{{SessionID: "session-1", FinalText: "Noted."}}}
 			options := testOptions(t, provider)
@@ -405,6 +415,17 @@ func TestEveryTurnSaysHowFullTheMemoryIsAndWarnsFromEightyPercent(t *testing.T) 
 	}
 }
 
+// fullNotes is the sizes of that many notes at the per-memory bound followed by
+// one of the given size, which is how the fullness test reaches a percentage of
+// the live budget exactly.
+func fullNotes(full, last int) []int {
+	notes := make([]int, 0, full+1)
+	for range full {
+		notes = append(notes, runstate.MaxMemoryTextBytes)
+	}
+	return append(notes, last)
+}
+
 // A note refused because the memory is full is handed back whole on the role's
 // next turn, saying it was not kept, so the finding it held is not lost with it.
 func TestANoteRefusedForWantOfRoomIsHandedBackInFull(t *testing.T) {
@@ -416,12 +437,12 @@ func TestANoteRefusedForWantOfRoomIsHandedBackInFull(t *testing.T) {
 		t.Fatalf("NewMemoryStore() error = %v", err)
 	}
 	role := domain.RoleArchitect
-	for index := 0; index < 4; index++ {
-		rememberEarlier(t, memories, role, fmt.Sprintf("note-%d", index), strings.Repeat("a", 8192))
+	for index := 0; index < runstate.MaxMemoryLiveBytes/runstate.MaxMemoryTextBytes; index++ {
+		rememberEarlier(t, memories, role, fmt.Sprintf("note-%d", index), strings.Repeat("a", runstate.MaxMemoryTextBytes))
 	}
 	finding := "The publishing design's build 7 still names the old evidence record; the reviewer will refuse the next change against it.\nSecond line, token sk-live-secret, kept whole."
 	block, err := json.Marshal(map[string]any{"memories": []map[string]any{
-		{"action": "remember", "memory": "design-finding", "subject": "publishing-design", "text": finding},
+		{"action": "remember", "memory": "design-finding", "subject": "publishing-design", "summary": "What the publishing design still names", "text": finding},
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -516,7 +537,7 @@ func TestAMistypedMemoryFieldIsRefusedNamingItsType(t *testing.T) {
 		want    string
 	}{
 		"compacts as a list of text": {
-			payload: `{"memories":[{"action":"remember","memory":"a","text":"b"},{"action":"compact","memory":"c","text":"d","compacts":["3", "4"]}]}`,
+			payload: `{"memories":[{"action":"remember","memory":"a","summary":"What a holds","text":"b"},{"action":"compact","memory":"c","text":"d","compacts":["3", "4"]}]}`,
 			want:    `memories[1]: "compacts" takes a list of revision numbers, such as [3, 4], and it was given ["3","4"]`,
 		},
 		"compacts as one piece of text": {
@@ -524,7 +545,7 @@ func TestAMistypedMemoryFieldIsRefusedNamingItsType(t *testing.T) {
 			want:    `memories[0]: "compacts" takes a list of revision numbers, such as [3, 4], and it was given "3, 4"`,
 		},
 		"text as a number": {
-			payload: `{"memories":[{"action":"remember","memory":"a","text":7}]}`,
+			payload: `{"memories":[{"action":"remember","memory":"a","summary":"What a holds","text":7}]}`,
 			want:    `memories[0]: "text" takes text, and it was given 7`,
 		},
 	} {
@@ -545,11 +566,89 @@ func TestAMistypedMemoryFieldIsRefusedNamingItsType(t *testing.T) {
 func TestAMemoryBlockNamedForAWorkItemIsRead(t *testing.T) {
 	t.Parallel()
 
-	writes, err := decodeMemoryWrites(`{"memories":[{"action":"remember","memory":"372-owes-rerun-decision","text":"372 owes a rerun decision."}]}`)
+	writes, err := decodeMemoryWrites(`{"memories":[{"action":"remember","memory":"372-owes-rerun-decision","summary":"What 372-owes-rerun-decision holds","text":"372 owes a rerun decision."}]}`)
 	if err != nil {
 		t.Fatalf("decodeMemoryWrites() = %v, want the write read", err)
 	}
 	if len(writes) != 1 || writes[0].Memory != "372-owes-rerun-decision" {
 		t.Fatalf("decodeMemoryWrites() = %+v", writes)
+	}
+}
+
+// A revision that leaves out the summary or the every-turn mark keeps the ones
+// its memory already carries, as it keeps its subject; a new memory without a
+// summary is refused as a write the role mends itself, which stops nothing else.
+func TestAMemoryWriteCarriesItsSummaryAndMarkAcrossAndANewOneNeedsASummary(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	memories, err := runstate.NewMemoryStore(root, "yoyodyne")
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider := &fakeBackend{results: []backendapi.RunResult{
+		{SessionID: "session-1", FinalText: "Recorded.\n\n" + memoryBlock(`{"memories":[{"action":"remember","memory":"review-order","summary":"Which reviews go first","every_turn":true,"text":"Security reviews go first."},{"action":"remember","memory":"no-summary","text":"Nothing lists this."}]}`)},
+		{SessionID: "session-1", FinalText: "Revised.\n\n" + memoryBlock(`{"memories":[{"action":"remember","memory":"review-order","text":"Security reviews go first, then documents."}]}`)},
+		{SessionID: "session-1", FinalText: "Unmarked.\n\n" + memoryBlock(`{"memories":[{"action":"remember","memory":"review-order","every_turn":false,"text":"Security reviews go first, then documents, then the rest."}]}`)},
+	}}
+	options := testOptions(t, provider)
+	options.Store = newTestStore(t, root)
+	options.Memories = memories
+	session := openTestSession(t, options)
+
+	first, err := session.Send(context.Background(), "Note the order.")
+	if err != nil {
+		t.Fatalf("Send() error = %v", err)
+	}
+	if len(first.Memories) != 2 || !first.Memories[0].Recorded || first.Memories[1].Recorded {
+		t.Fatalf("first.Memories = %+v, want the first recorded and the second refused", first.Memories)
+	}
+	if refused := first.Memories[1]; !refused.refusedOnlyTheWrite() || !strings.Contains(refused.Failure, `"summary"`) {
+		t.Errorf("the write without a summary was refused as %+v, want a refusal the role mends naming the summary", refused)
+	}
+	for _, message := range []string{"Add documents.", "Add the rest."} {
+		if _, err := session.Send(context.Background(), message); err != nil {
+			t.Fatalf("Send(%q) error = %v", message, err)
+		}
+	}
+	all, _, err := memories.Memories(string(domain.RoleProductManager))
+	if err != nil || len(all) != 1 {
+		t.Fatalf("Memories() = %+v, %v; want only review-order", all, err)
+	}
+	revisions := all[0].Revisions
+	if len(revisions) != 3 {
+		t.Fatalf("review-order has %d revisions, want 3", len(revisions))
+	}
+	for index, want := range []bool{true, true, false} {
+		if revisions[index].Summary != "Which reviews go first" || revisions[index].EveryTurn != want {
+			t.Errorf("revision %d carries summary %q and mark %v, want the first summary and mark %v",
+				revisions[index].Sequence, revisions[index].Summary, revisions[index].EveryTurn, want)
+		}
+	}
+}
+
+// Until a turn starts from the list, the memories marked for every turn are the
+// ones the turn's bound keeps first, however long ago they were recorded.
+func TestTheMemoriesMarkedForEveryTurnAreBriefedFirst(t *testing.T) {
+	t.Parallel()
+
+	at := time.Date(2026, 12, 3, 9, 0, 0, 0, time.UTC)
+	memory := func(name string, size int, everyTurn bool, age time.Duration) runstate.Memory {
+		return runstate.Memory{Name: name, Revisions: []runstate.MemoryRevision{{
+			Memory: name, Text: strings.Repeat("t", size), EveryTurn: everyTurn, RecordedAt: at.Add(-age),
+		}}}
+	}
+	held := []runstate.Memory{
+		memory("oldest-marked", 1024, true, 1000*time.Hour),
+		memory("newest", runstate.MaxMemoryTextBytes, false, 0),
+		memory("newer", runstate.MaxMemoryTextBytes, false, time.Hour),
+	}
+	carried, dropped := boundedMemories(held)
+	names := map[string]bool{}
+	for _, memory := range carried {
+		names[memory.Name] = true
+	}
+	if !names["oldest-marked"] || !names["newest"] || names["newer"] || dropped != 1 {
+		t.Errorf("boundedMemories() carried %v and dropped %d, want the marked memory and the newest", names, dropped)
 	}
 }

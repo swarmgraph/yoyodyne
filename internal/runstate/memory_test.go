@@ -1024,6 +1024,7 @@ func testMemoryRevision() MemoryRevision {
 		Role:          domain.RoleProductManager,
 		Memory:        "how-the-operator-reads",
 		Continuity:    MemoryContinuityAgent,
+		Summary:       "how the operator reads reports",
 		Text:          "the operator reads reports at leisure",
 		Sources: []MemorySource{
 			{Kind: MemorySourceConversation, ID: "chat-0123456789abcdef0123456789abcdef"},

@@ -64,7 +64,7 @@ func (b *reportRecoveryBackend) Run(_ context.Context, request backendapi.RunReq
 }
 
 const recoveredReport = "```yoyodyne-sweep\n" + `{"status":"complete","summary":"recorded the ruling","findings":[{"issue":"checks wait at review","disposition":"left","detail":"the ruling is in memory"}]}` + "\n```"
-const rememberedRuling = "Recorded the ruling.\n```yoyodyne-memory\n" + `{"memories":[{"action":"remember","memory":"review-wait","text":"The checks wait at review until the provider answers."}]}` + "\n```"
+const rememberedRuling = "Recorded the ruling.\n```yoyodyne-memory\n" + `{"memories":[{"action":"remember","memory":"review-wait","summary":"What review-wait holds","text":"The checks wait at review until the provider answers."}]}` + "\n```"
 
 type reportRecoveryPass struct {
 	trigger       orchestrator.Trigger

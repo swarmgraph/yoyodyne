@@ -1876,12 +1876,12 @@ to do, a mistake not to repeat, where a piece of work they are carrying stands.
 **Every turn opens with what the agent remembers**, under "What you remember",
 labelled as its own earlier conclusions rather than as evidence or instruction:
 the canonical documents, the tracker, and what you say now all outrank a memory,
-and the role is told that a memory they contradict is out of date. The newest
-memories are carried up to 16 KiB and the rest are named as left out rather than
-dropped silently. What an agent's side threads concluded still arrives in its own
+and the role is told that a memory they contradict is out of date. The memories
+the role marked to load every turn are carried first, then the newest, up to
+16 KiB, and the rest are named as left out rather than dropped silently. What an agent's side threads concluded still arrives in its own
 block, as before, and is not repeated here.
 
-**Every turn also says how full the memory is**: how many of the 32,768 bytes
+**Every turn also says how full the memory is**: how many of the 131,072 bytes
 everything the agent knows takes up, and what percent that is, counting the side
 threads' merges because the budget counts them too. From 80 percent full the turn
 also warns the role to compact or retire notes before a write is refused, and
@@ -1893,13 +1893,30 @@ out of the briefing and says why it stopped being true, and `compact` folds a
 memory's earlier revisions into a shorter one that names them. Each write goes
 through the same `agent-context` actions a side thread's merge does, so it is
 redacted before it reaches the disk, held to the store's budget (at most four
-writes a reply, 8 KiB each, 32 KiB for everything the agent knows), and recorded
+writes a reply, 8 KiB each, 128 KiB for everything the agent knows), and recorded
 with the conversation, turn, provider, model, account, and configuration that
-wrote it. A write the store refuses — past the budget, compacting a revision that
-does not exist — is told to the role on its next turn rather than failing the
-reply. A note refused because the memory is full is handed back to the role in
-full on that turn, with its subject, saying it was not kept, so a finding the
-note held is not lost with it; the role can make room and record it again. You are told what was written as it happens, in the transcript and in
+wrote it.
+
+Every write carries a `summary`: one line of at most 160 bytes saying what the
+memory holds, which is how the memory is listed. A write that leaves it out keeps
+the memory's current summary; a new memory, or one recorded before summaries
+existed, is refused until a write gives one. A memory recorded before then is
+read as it was written and listed by its first sentence, cut to 160 bytes and
+said to be taken from its text, until the role next writes it. A write may also
+set `every_turn` to mark the memory to be given in full on every turn, or to
+`false` to take the mark off; left out, the mark stays as it was. Two more bounds
+are held over what the agent knows after the write: the list of its memories,
+one line each, at 12 KiB, and the memories marked for every turn at 4 KiB
+together. A store already past one of these, because it was written before them,
+may still retire, compact, or unmark its way back under, and may not grow.
+
+A write the store refuses — past a bound, with no summary, compacting a revision
+that does not exist — is told to the role on its next turn rather than failing
+the reply. A note refused because the memory is full, or because the list or
+the memories marked for every turn would pass their bound, is handed back to
+the role in full on that turn, with its subject, saying it was not kept, so a
+finding the note held is not lost with it; the role can make room and record it
+again. You are told what was written as it happens, in the transcript and in
 `--json` (`memories`):
 
 ```text
@@ -1933,13 +1950,16 @@ A save turn or memory write that still fails leaves the waiting message
 unanswered. The old session stays in place unless a size refusal already set
 it aside; in that case the next turn rebuilds from the record. A memory-budget
 refusal refuses only the write, reports the sizes and largest memories to the
-role on its next turn, and lets the rebuild and waiting reply continue. Program
+role on its next turn, and lets the rebuild and waiting reply continue; so does a
+write refused for carrying no summary. Program
 managers receive this turn too; developers and reviewers, which keep no memory,
 do not.
 
 **`yoyo agent memory <name>` reads that history as text.** Every memory the
 agent holds is listed with all of its revisions, newest first, each quoted as it
-was written and followed by the invocation that wrote it — the conversation or
+was written and followed by the summary it is listed by (or, for one recorded
+before summaries, the line taken from its text), whether it is given in full on
+every turn, and the invocation that wrote it — the conversation or
 run and its turn, the provider, the model asked for and the one that answered,
 the account, and the configuration — with the records it cites and, for a
 compaction, the revisions it folded together. A retired memory says `(retired)`
@@ -4322,10 +4342,12 @@ the provider is started, with an error naming the size of the role's
 instructions, of the shortest briefing, and of the turn's own evidence; nothing
 is retried.
 
-A memory write that would exceed the 32,768-byte live memory budget is refused
+A memory write that would exceed the 131,072-byte live memory budget is refused
 whole, including a memory compaction: it changes no memory. The refusal names
 the proposed total, the current total, the budget, and the three largest current
-memories by name and size, so the role can shorten or retire one. A budget
+memories by name and size, so the role can shorten or retire one. A write that
+would take the list of memories past 12 KiB, or the memories marked for every
+turn past 4 KiB, is refused the same way, naming the size and the bound. A budget
 refusal during the save turn does not stop the session rebuild or the waiting
 reply. The role receives the refused write's result on its next turn, including
 the turn answering the waiting message after the rebuild, and with it the whole
