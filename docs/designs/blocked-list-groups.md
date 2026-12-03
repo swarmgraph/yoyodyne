@@ -4,18 +4,31 @@ kind: design
 title: 'The Blocked list in groups: what waits on the operator first, work outside the open epics apart and uncounted'
 supports:
     - v1-goals
+covers:
+    - internal/readmodel/blockedgroups.go
+    - internal/maystart/inside.go
+checked_at: 5d6a5397936996b589c0b497f09f2d346fd005f5
 status: active
 revisions:
     - action: created
       by: architect
       at: 2026-12-03T02:49:10.634651Z
       reason: 'Ruling for yoyodyne-sg5o, built by yoyodyne-vocj: the operator''s Dec 2 direction to group the Blocked list. Every group closed on load; waiting on you first with each step shown; an entry naming him with no step is a harness fault; work outside open epics one uncounted group last while epic mode is on; reports and epics placed; what yoyo status prints. A design of its own so it does not collide with two revisions owed on the dashboard design.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T17:37:13.698975Z
+      reason: The section said the design was written before the code that builds the list was read and that the build would read it first. The build has since landed (Dec 2, 21:39 PST), so the section now says the grouping is built and where. Adds a coverage header naming the read model's blocked groups code and the code that decides whether work is inside an open epic. No rule of the design changes.
 approvals:
     - policy: approvals.designs
       revision: 0
       by: harness
       at: 2026-12-03T02:49:10.634651Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4508, for document-4508.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 1
+      by: harness
+      at: 2026-12-03T17:37:13.698975Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4696, for document-4696.1 under the automatic approval policy
 ---
 # The Blocked list in groups
 
@@ -29,7 +42,9 @@ It adds to [the observability and dashboard design](observability-and-dashboard.
 
 ## What the Blocked list holds
 
-The Blocked list is the list the dashboard and `yoyo status` show today under Blocked, with its count: the entries waiting on a decision somebody owes or on other work. This design changes how those entries are arranged and counted, not which entries exist. It was written without reading the code that builds the list today; the build reads it first and keeps its choice of entries, except where a rule below removes or moves one.
+The Blocked list is the list the dashboard and `yoyo status` show under Blocked, with its count: the entries waiting on a decision somebody owes or on other work. This design changes how those entries are arranged and counted, not which entries exist. An entry is removed or moved only where a rule below says so.
+
+The grouping is built. The item for grouping the Blocked list (yoyodyne-vocj) landed on main on December 2, 2026, at 21:39 PST. The groups are worked out in the read model, in its code for blocked groups. Whether an item is inside an open epic is answered there by the same code that decides whether work may start while epic mode is on, as the section on work outside the open epics requires. Where a later reading of the built code finds it differs from a rule below, this design is revised to say so.
 
 ## The groups, in order
 
