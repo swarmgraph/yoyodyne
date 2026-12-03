@@ -5,6 +5,17 @@ title: How the harness's merge queue lands more than one change an hour
 supports:
     - milestone-goals
     - v1-goals
+covers:
+    - internal/config/mergequeuechecks.go
+    - internal/config/cichecks.go
+    - internal/orchestrator/mergequeuedeclared.go
+    - internal/orchestrator/mergequeueworker.go
+    - internal/orchestrator/mergequeueahead.go
+    - internal/orchestrator/mergequeuequick.go
+    - internal/orchestrator/mergequeuecheckstart.go
+    - internal/orchestrator/mergequeuedriver.go
+    - internal/maincheck
+checked_at: 11140936a4ce784d38de7d55a7fe30a08c7628ec
 status: active
 revisions:
     - action: created
@@ -27,6 +38,10 @@ revisions:
       by: architect
       at: 2026-11-29T05:42:39.599684Z
       reason: 'Rules on the reviewer''s report for the item on cutting the wait before a candidate''s checks start (yoyodyne-ifd.429.321): on the GitHub path the candidate is pushed for GitHub''s checks when its quick local checks start, not after they pass, because about 4 of 18 minutes per candidate went to waiting for GitHub to start. The review still starts only after the quick checks pass, and a failing quick check ends the candidate as a failed required check does. Adds build piece 7, reviewer lines and the rejected order. Whole revision from main e8970254b63d.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T23:05:50.33867Z
+      reason: 'yoyodyne-ihd7.8: adds the list of code this design describes, read at main 11140936a4: the queue''s declared checks and checks on GitHub in configuration, adding the race check a change owes, the worker that runs checks and review side by side, checking the next candidate ahead, the quick checks beside GitHub''s required checks, asking again for a required check that never started, the driver''s pass every minute while waiting on GitHub, and the check on main every four hours. The Documents section is copied word for word, so nothing else changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -53,6 +68,11 @@ approvals:
       by: harness
       at: 2026-11-29T05:42:39.599684Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4413, for document-4413.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 5
+      by: harness
+      at: 2026-12-03T23:05:50.33867Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4988, for document-4988.1 under the automatic approval policy
 ---
 # How the harness's merge queue lands more than one change an hour
 
