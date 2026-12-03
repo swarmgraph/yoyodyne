@@ -8002,9 +8002,18 @@ longer than they would have been — and on the "Needs a human" line's
 `needs_human_problem`, since the hold over every role reads the same evidence.
 
 `standing.problems` is everything broken, stalled, blocked, or degraded as one
-list, which the dashboard's problems section shows: every `needs_human` entry,
-every `factory_problems` entry, and each run and conversation above, each said
-once. Each carries its `kind` (`broken`, `stalled`, `blocked`, or `degraded`),
+list, with the leftovers of finished work listed apart, which the dashboard's
+problems section shows: every `needs_human` entry, every `factory_problems`
+entry, and each run and conversation above, each said once. Each carries its
+`kind` (`broken`, `stalled`, `blocked`, `degraded`, or `leftover`). A
+`leftover` is a finished run's unfinished step or unmerged pull request whose
+work item is closed, or whose run has a clean-up the maintenance pass handed
+to the development manager and she has not stopped; it is never counted as
+`stalled`, and it carries `leftover`, saying why, and `next_try`, when the
+harness next tries a clean-up handed to her where it waits for its daily try.
+A run whose every clean-up handed to her she stopped is left off the list. The
+cleanups handed to her are `standing.handed_on_tasks`, and while one stands
+its run's entry is the development manager's. Each entry also carries
 the `identity` repeats fold onto, the attention `entry` it came from — whose
 `mover` and `ownership` are the ownership registry's answer — `since` and
 `latest` where the record keeps them, its `count`, its `cost` (`runs`,
@@ -9532,12 +9541,18 @@ slowly or not at all`.
    per kind, broken first, each heading saying how many are under it:
    **broken**, the harness failing at its own doing (a product pass failing
    over and over, a part the supervisor left down, a run record that will not
-   read, the tracker or GitHub not answering); **stalled**, nothing moving that
-   should (a queue nothing pulls, a run that ended owing a step, a merge whose
-   checks cannot be read); **blocked**, a decision somebody owes that is
+   read, the tracker or GitHub not answering); **stalled**, work on an open
+   item, or a run still going, that should be moving and is not (a queue
+   nothing pulls, a run that ended owing a step on an item still open, a merge
+   whose checks cannot be read); **blocked**, a decision somebody owes that is
    unmade (stopped runs waiting on the development manager, proposed changes
    waiting on their owner, reports nobody has handled, a step only a person
-   can take); and **degraded**, running but worse. Every entry says what is
+   can take); and **degraded**, running but worse. Last comes **Leftovers of
+   finished work**, which opens closed with its count in the heading and is
+   never counted as stalled: a finished run's entry on a closed item, and a run
+   whose clean-up the maintenance pass handed to the development manager, each
+   saying why it is left over and, for a clean-up handed to her, the report that
+   handed it on and when it is next tried. Every entry says what is
    wrong; since when, in the reader's zone, with the latest occurrence where
    the record keeps one, or `not recorded`; how many it covers; what it has
    cost so far — the runs spent on it, what waits behind it, how long it has
