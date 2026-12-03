@@ -541,6 +541,10 @@ type PendingWrite struct {
 	// Hold is what its owning role put on sending it; see artifact.Write.
 	Answers []string              `json:"answers,omitempty"`
 	Hold    *artifact.SendingHold `json:"hold,omitempty"`
+	// Covering are the members of an open epic whose code the document covers,
+	// found when it was written while epic mode was on; see
+	// DocumentPublication.Covering.
+	Covering []string `json:"covering,omitempty"`
 	// WaitsForRoom says the harness kept this document, written while the
 	// conversation already had MaxPendingWrites documents waiting, rather than
 	// refusing it, and sends it once one of them is settled. Until then it is

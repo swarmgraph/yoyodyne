@@ -212,6 +212,14 @@ role to save memories first, built by `memorySaveRequest` and
 rendered by `renderDocumentRefusal` and handed back to the role with
 `carryResults` in `Send`. Accepted writes become `PendingWrite` through
 `recordWrites`, each answered to the role as it is recorded.
+While epic mode is on, `refuseWrites` first refuses a write inside no open
+epic (`refuseOutsideEpics` in `epicdocuments.go`, over
+`maystart.Scope.Inside`), before any check, listing the epics and members the
+role can name; a write inside only through the code it covers keeps the
+members it matched as `Covering`, which its handoff carries to the start
+decision. `renderEpicModeLine` opens each turn of a role that writes
+documents with the open epics, and `tieWrites` ties a confirmed document kept
+waiting for the epics to the member it serves.
 `waitingdocuments.go` holds the rules on waiting documents: one waiting
 revision per document and at most eight waiting documents per role, a
 document written while all eight are taken being kept until one is settled
@@ -222,8 +230,8 @@ waits behind a running one, or follows one a run handed back; `takePlace`
 carries that out, reading each run through the publisher's
 `DocumentStanding`; across conversations, `holdBehindPublishingCopy` in
 `documentpublication.go` keeps a revision unconfirmed while any run of its
-document is still going or waiting in a merge queue), the block's `withdraw` and `list` requests
-(`answerDocumentRequests`, `withdrawWrites`, `renderWaitingDocuments`), and
+document is still going or waiting in a merge queue), the block's `withdraw`, `tie` and `list` requests
+(`answerDocumentRequests`, `withdrawWrites`, `tieWrites`, `renderWaitingDocuments`), and
 `answerUnanswered`, which reports a write never answered as a harness defect. `documentpublication.go` confirms automatic-policy writes
 (`confirmDocument`, which holds a waiting document to `checkDocument` again,
 since it may have been written by a build without the check, and returns a
@@ -297,6 +305,7 @@ not be paired with its concern instead.
 | `document.go`, `documentpublication.go`, `documentlanded.go` | document writes, policy confirmation, durable publication and returns to the owner; documents found landed by another route, `/landed`, `/drop` |
 | `documentreturns.go` | a revision held after three returned runs, and the development manager's `held_document` action that releases or declines it |
 | `waitingdocuments.go` | one waiting revision per document, eight waiting documents per role, replacing, withdrawing and listing a role's own, and answering every write |
+| `epicdocuments.go` | documents while epic mode is on: the refusal of a write inside no open epic, the line naming the open epics, and `tie` |
 | `sendinghold.go` | a hold on sending one document, lifted when its named work item closes; the notes a document leaves on the items it answers |
 | `compact.go`, `memory.go` | session compaction and the role's own memory |
 | `passcontext.go` | what a recurring turn starts from: a provider session of its own, the product intent with other documents left out, the briefing's unchanging opening sent after the instructions so the provider's cache serves it, and its second part marked as a cached block of the message, bounded to a third of the window, the previous turn's account carried forward, the conversation's session set aside and put back (`EndPass`), and compactions the provider reports |
