@@ -95,6 +95,11 @@ jobs:
           # documents-only: end
       - uses: actions/checkout@v7
         if: steps.documents.outputs.only != 'true'
+        with:
+          # The document header check finds each document's checked_at commit
+          # among the commits the tested one descends from, so the history has
+          # to be there; without it the check says it cannot tell.
+          fetch-depth: 0
       - uses: actions/setup-go@v7
         if: steps.documents.outputs.only != 'true'
         with:
