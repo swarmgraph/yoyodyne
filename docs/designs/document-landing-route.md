@@ -4,6 +4,13 @@ kind: design
 title: A route of its own for landing confirmed documents
 supports:
     - v1-goals
+covers:
+    - internal/chat/documentreturns.go
+    - internal/chat/documentpublication.go
+    - internal/orchestrator/documentpublication.go
+    - internal/runstate/conversation.go
+    - internal/runstate/documentreturns.go
+checked_at: e53acf2d0fc59a8c795bc9573dc64237cb1c9678
 status: active
 revisions:
     - action: created
@@ -22,6 +29,10 @@ revisions:
       by: architect
       at: 2026-12-03T15:32:04.361093Z
       reason: 'amendment-3e867515f57ce462d8a4f430ad12ca60 and reviewer report 72494e3c: rule 2 names the parts folder, which the change for part descriptions landing like designs (yoyodyne-arwd) admits. Held until that item closes, because main at f2768e4fd71c still admits only the product, designs and decisions folders. Points 1 and 3 to 7 are copied unchanged from main.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T21:55:12.365768Z
+      reason: 'yoyodyne-ihd7.8: the header now names the code this design covers: the hold and release of stopped documents and their record, document publishing in the chat and orchestrator packages, and the conversation state holding the waiting documents. Each file was confirmed to exist at main e53acf2d0fc5. The section text is copied unchanged from main; nothing else in the design changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -43,6 +54,11 @@ approvals:
       by: harness
       at: 2026-12-03T15:32:04.361093Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4608, for document-4608.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 4
+      by: harness
+      at: 2026-12-03T21:55:12.365768Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4935, for document-4935.1 under the automatic approval policy
 ---
 # A route of its own for landing confirmed documents
 
