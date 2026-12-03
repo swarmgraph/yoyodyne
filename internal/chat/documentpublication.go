@@ -537,7 +537,7 @@ func (s *Session) publicationFor(record *writeRecord, candidate artifact.Confirm
 	// The handoff carries identifiers only, so a record from before they were
 	// checked when a document is written still publishes.
 	answers := slices.DeleteFunc(trimmedItems(record.pending.Write.Answers), func(id string) bool { return !beads.ValidIssueID(id) })
-	return &runstate.DocumentPublication{Candidate: candidate, ConversationID: record.pending.ConversationID, WriteID: record.pending.ID, Turn: record.pending.Turn, Owner: s.state.Role, AuthorSession: s.state.ProviderSessionID, AuthorBackend: string(s.state.Backend), AuthorModel: s.requestedModel(), AuthorAccount: s.options.AccountAlias, AuthorConfigRevision: s.options.ConfigRevision, Answers: answers, Covering: slices.Clone(record.pending.Covering)}
+	return &runstate.DocumentPublication{Candidate: candidate, ConversationID: record.pending.ConversationID, WriteID: record.pending.ID, Turn: record.pending.Turn, Owner: s.state.Role, AuthorSession: s.state.ProviderSessionID, AuthorBackend: string(s.state.Backend), AuthorModel: s.requestedModel(), AuthorAccount: s.options.AccountAlias, AuthorConfigRevision: s.options.ConfigRevision, Answers: answers, Covering: slices.Clone(record.pending.Covering), ForPerson: record.pending.ForPerson}
 }
 
 // resumeStoppedDocuments puts back a document whose automatic publication in

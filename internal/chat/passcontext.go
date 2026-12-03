@@ -144,6 +144,7 @@ func (s *Session) startFreshPass() {
 // task calls once its turn, and any request for its missing report, is over.
 func (s *Session) EndPass() error {
 	s.freshPass, s.passFresh, s.eventPass = false, false, false
+	s.forPerson = ""
 	s.passBriefing, s.passMessageOpening = "", ""
 	// What the pass was handed is the pass's: a later turn in the conversation
 	// counts no stop.

@@ -177,6 +177,11 @@ func TestInEpicModeADocumentOutsideGetsNoWritingTurnAndEachTurnIsToldWhatKeepsIt
 			t.Fatal("a turn was recorded for the document outside the epics")
 		}
 	}
+	for _, request := range write.asked {
+		if request.ForPerson {
+			t.Fatalf("the scheduled pass's turn on %s was marked as a person's command", request.Document.ID)
+		}
+	}
 	if queue := write.asked[0]; len(queue.Names()) != 0 || strings.Join(queue.Inside.Covered, ",") != epicMember {
 		t.Fatalf("the queue's turn was handed %+v; want it inside through the member's code, with nothing to name", queue.Inside)
 	}

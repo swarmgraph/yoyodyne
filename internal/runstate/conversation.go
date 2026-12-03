@@ -545,6 +545,10 @@ type PendingWrite struct {
 	// found when it was written while epic mode was on; see
 	// DocumentPublication.Covering.
 	Covering []string `json:"covering,omitempty"`
+	// ForPerson says a person's own command, `yoyo document update`, asked for
+	// this write, so epic mode did not refuse it and does not hold its run; see
+	// DocumentPublication.ForPerson.
+	ForPerson bool `json:"for_person,omitempty"`
 	// WaitsForRoom says the harness kept this document, written while the
 	// conversation already had MaxPendingWrites documents waiting, rather than
 	// refusing it, and sends it once one of them is settled. Until then it is

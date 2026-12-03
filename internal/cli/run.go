@@ -260,12 +260,12 @@ func sayNotKept(err error) {
 
 // epicStarts writes a run's start down in the progress of the epics it is for.
 func (c components) epicStarts() orchestrator.EpicStarts {
-	return func(runID string, items []string, document epicscope.DocumentWrite) (func() error, error) {
+	return func(runID string, items []string, document epicscope.DocumentWrite, forPerson bool) (func() error, error) {
 		store, err := c.epicProgress()
 		if err != nil {
 			return nil, err
 		}
-		return store.ReserveRunOf(runID, items, document)
+		return store.ReserveRunOf(runID, items, document, forPerson)
 	}
 }
 

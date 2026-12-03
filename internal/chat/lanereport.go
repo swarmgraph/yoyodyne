@@ -221,6 +221,7 @@ func (s *Session) ForPass(pass string) {
 	s.handedStops = nil
 	s.passFresh = s.pass != ""
 	s.eventPass = false
+	s.forPerson = ""
 }
 
 // ForEventPass is ForPass for a pass an event of a named epic started, whose
