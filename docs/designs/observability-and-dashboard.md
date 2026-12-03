@@ -4,6 +4,14 @@ kind: design
 title: One observability read model, and the local dashboard that projects it and takes the operator's own decisions
 supports:
     - v1-goals
+covers:
+    - internal/readmodel
+    - internal/dashboard
+    - internal/cli/dashboard.go
+    - internal/cli/dashboardaccess.go
+    - internal/cli/dashboardacts.go
+    - internal/cli/dashboardchild.go
+checked_at: 11140936a4ce784d38de7d55a7fe30a08c7628ec
 status: active
 revisions:
     - action: created
@@ -98,6 +106,10 @@ revisions:
       by: architect
       at: 2026-11-23T20:08:47.058199Z
       reason: 'Companion to the work queue page revision, for report 025d9724: the dashboard section says three further pages, places the page''s queue query in the read model''s list of queries and says it is not yet built, and says the page adds only the two acts named for it. Nothing else in the section changes. Written from main at 6e93792dea31.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T23:09:34.500435Z
+      reason: 'yoyodyne-ihd7.8: adds the list of code this design describes, found at main 11140936a4: the read model package, the dashboard server with its token and its acts, and the dashboard command files. The section text is unchanged, copied word for word; only the code list is added.'
 approvals:
     - policy: approvals.designs
       revision: 7
@@ -179,6 +191,11 @@ approvals:
       by: harness
       at: 2026-11-23T20:08:47.058199Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3735, for document-3735.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 23
+      by: harness
+      at: 2026-12-03T23:09:34.500435Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4990, for document-4990.1 under the automatic approval policy
 ---
 # One observability read model, and the local dashboard that projects it and takes the operator's own decisions
 

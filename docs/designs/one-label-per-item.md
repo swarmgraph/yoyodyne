@@ -4,6 +4,12 @@ kind: design
 title: At least one label per work item, from a configured list
 supports:
     - v1-goals
+covers:
+    - internal/chat/tracker.go
+    - internal/chat/lane.go
+    - internal/domain/label.go
+    - internal/config/config.go
+checked_at: 11140936a4ce784d38de7d55a7fe30a08c7628ec
 status: active
 revisions:
     - action: created
@@ -18,6 +24,10 @@ revisions:
       by: architect
       at: 2026-11-23T09:36:05.16896Z
       reason: 'Design review: brings the one-label design up to date. It says nothing of it is built yet, adds raised-by-operator as a second label held in code so it agrees with the design for reviewing goals that are not yet met, and says the label list reaches the configuration by a reviewed change to that one file until the typed configuration write is built. Resent after the first send was refused for an undefined word.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T23:11:54.353539Z
+      reason: 'yoyodyne-ihd7.8: adds the list of code this design describes, found at main 11140936a4: the tracker actions a role files and labels work through, the lane label check beside them, the label names held in code, and the configuration check on developer slot preferences. The section text is unchanged; the rule itself is still unbuilt (yoyodyne-ifd.433.44 is open), so these are the places it will change.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -34,6 +44,11 @@ approvals:
       by: harness
       at: 2026-11-23T09:36:05.16896Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3652, for document-3652.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 3
+      by: harness
+      at: 2026-12-03T23:11:54.353539Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4991, for document-4991.1 under the automatic approval policy
 ---
 # At least one label per work item, from a configured list
 

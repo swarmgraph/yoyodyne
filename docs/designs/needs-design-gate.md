@@ -4,6 +4,20 @@ kind: design
 title: 'Holding an item until its design is readable: the needs-design label'
 supports:
     - v1-goals
+covers:
+    - internal/backlog/backlog.go
+    - internal/domain/label.go
+    - internal/orchestrator/pipeline.go
+    - internal/orchestrator/needsdesignlift.go
+    - internal/orchestrator/needsdesignorder.go
+    - internal/orchestrator/needsdesignwait.go
+    - internal/orchestrator/needsdesignwake.go
+    - internal/landing/landing.go
+    - internal/runstate/needsdesignlabelled.go
+    - internal/runstate/needsdesignwake.go
+    - internal/readmodel/designwait.go
+    - internal/chat/designhold.go
+checked_at: 11140936a4ce784d38de7d55a7fe30a08c7628ec
 status: active
 revisions:
     - action: created
@@ -30,6 +44,10 @@ revisions:
       by: architect
       at: 2026-12-02T20:28:03.898041Z
       reason: Designs before a developer starts (yoyodyne-ihd7.6) landed on main at 7e3a225f8d94. This section now says, from the landed wake code, that held items are listed in backlog order, the architect is asked to take those nearest the front first, and an item is woken for again once each time it comes within twice the developer seats of the front. It replaces my earlier revision, which the merge queue's reviewer handed back for calling that work unfinished. Build 4 stays as written.
+    - action: amended
+      by: architect
+      at: 2026-12-03T23:07:34.815673Z
+      reason: 'yoyodyne-ihd7.8: adds the list of code this design describes, read at main 11140936a4: the backlog''s hold on labelled items, the label''s name, the pipeline''s refusal to start one, taking the label off when a design lands, the wake''s order, the wait and its P0 report, the architect''s wake, the developer''s raise in landing, the run state records, the factory problems display, and the instructions each role is given about the label. The section is copied word for word, so nothing else changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -61,6 +79,11 @@ approvals:
       by: harness
       at: 2026-12-02T20:28:03.898041Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4460, for document-4460.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 6
+      by: harness
+      at: 2026-12-03T23:07:34.815673Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4989, for document-4989.1 under the automatic approval policy
 ---
 # Holding an item until its design is readable
 
