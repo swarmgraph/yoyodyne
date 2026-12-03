@@ -1,0 +1,107 @@
+---
+id: provider-adapters
+kind: part
+title: 'Provider adapters: how the harness asks a provider for one invocation, and what it reads back'
+supports:
+    - design-document-upkeep
+covers:
+    - internal/backend
+checked_at: e106835d5c882fbc888fae11b885bbcc387eb584
+status: active
+revisions:
+    - action: created
+      by: architect
+      at: 2026-12-03T20:40:13.242153Z
+      reason: 'Eleventh part description for the part descriptions work: provider adapters, next in section 3 of the design document upkeep design. Written from the provider contract and the function that picks an adapter, read at main e106835d5c88. Covers the backend folder and lists what in it was not read, including both adapters, as not yet covered. The model failover folder is left out until its code is read. The design''s three unbuilt rules are named but not checked.'
+approvals:
+    - policy: approvals.designs
+      revision: 0
+      by: harness
+      at: 2026-12-03T20:40:13.242153Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4870, for document-4870.1 under the automatic approval policy
+---
+# Provider adapters: how the harness asks a provider for one invocation, and what it reads back
+
+## What the part does
+
+Every call the harness makes to an AI provider goes through one contract, whichever role made it: a developer run, a review, a conversation turn or a recurring pass. An adapter is the code that keeps that contract for one provider's program. This build ships two adapters, one for Claude Code and one for Codex.
+
+The contract asks three things of an adapter:
+
+- Say whether the provider's program is installed and logged in, and which version answered.
+- Declare what it can do, rather than have the harness assume it.
+- Run one invocation and hand back what the provider reported: its reply, its cost, its usage, the model that actually served it, and how it ended.
+
+One function builds the adapter for a provider description, and every caller asks it. A run and a conversation use it to invoke the provider, and a diagnosis uses it to ask whether the provider is installed. A project may declare a provider of its own that runs on one of the shipped adapters, with its own program and its own way of reading the provider's output. The invocation is then recorded under the provider the project declared, not under the shipped adapter that started it.
+
+## Rules that must hold
+
+1. Capabilities are declared, never assumed. There are five: a stream of structured events, resuming a session, structured output, control over which tools a session has, and authentication kept on this machine. A provider declared in configuration states its own. A combination the harness cannot support is refused when the configuration is checked, before any work is assigned. The code that refuses it is outside this folder.
+2. A program that was not found, or could not be executed, is reported as not installed. A program that started and did not answer, because it timed out, was cancelled or exited with an error, is an error saying which, and never reported as not installed. A program found nowhere it was looked for makes a dispatch wait for the program rather than fail.
+3. A request names no session mode. The mode follows the role, and the adapter that knows the provider's own spelling for it decides. A planning mode once reached a reviewer and told it to plan, on August 30, 2026, which is why no caller is allowed to name one.
+4. A request may hold a role to narrower tool access than its own, from writing in the worktree down to reading only, and never to wider access. Every adapter refuses a request for wider access, and refuses a role nobody has decided tool access for.
+5. The provider account is named on each request, not on the adapter, because one process serves runs made under different accounts. An empty account folder is the machine's own provider home. The harness never reads what the provider keeps in that folder.
+6. Each invocation has two time limits, a total and a limit on time without any event, and an adapter applies both. A process still running after the provider wrote its final reply is waited for up to its own limit and then ended. It is never read as a provider gone silent.
+7. Where the harness names a recorder, the adapter records what the invocation is sent before the provider starts, and starts the provider only if that record was written.
+8. Where the request carries the attempt the harness reserved for it, the provider is started only once that attempt is registered. A version check is never started that way.
+9. A developer run's scratch folder is confirmed to be that run's own folder before the run starts, and the run is refused where it is not. A developer with no folder for local services is not started.
+10. Text shown to somebody watching a reply form has already been masked and recorded. A watched invocation and an unwatched one record exactly the same thing.
+11. Six ways an invocation can end are not failures of the work, and each asks for something different:
+    - An exhausted usage limit asks for a wait until the reset the provider names. Where it names none, nobody guesses one.
+    - An overloaded provider server asks for a short wait and another attempt. It never names a reset time.
+    - A transient failure, such as a connection that closed during the reply, asks for another attempt against a budget the harness keeps.
+    - A model the provider has not got asks for a different model. A pinned model version falls back to its family on this answer and on nothing else.
+    - A provider nobody is logged into, or nobody can reach, asks for a wait that spends nothing: no relaunch is counted, no repair attempt is charged, and no blocker is recorded.
+    - A usage limit reached only on the model the developer's helper agents run on asks the run to go on without those helpers. The run neither waits nor moves to another provider endpoint.
+12. A transient failure is never reported together with an overload. An outage is never reported together with an overload or a transient failure, because the outage is the one wait that spends nothing.
+13. An invocation counts as served cleanly only when it ended without error, its process succeeded, and it carries no usage limit, overload or outage. Only that is evidence that the model asked for has capacity.
+14. Whether the provider reported a cost is recorded apart from the amount. A cost of zero and no cost reported are different facts. Usage the provider did not report is kept as nothing reported, never as zero. The adapter hands usage over in one shared shape, and the code that meters spend, not the adapter, works out what the invocation itself used.
+15. Once the provider's process has run, the result keeps whatever it reported even when a later step failed, so what it spent is recorded at its cost.
+16. A failure is described as the provider's own reason and its own message, folded to one line of at most 512 bytes.
+17. A move to another model, or a fall back from a pinned version, keeps the effort level the agent asked for. The exception is a move onto a provider that accepts no level, which is asked with none.
+18. An adapter whose provider cannot start helper agents refuses a request for them rather than dropping it.
+19. An empty list of allowed tools turns tools off on Claude Code. Codex holds a session to the sandbox for its role instead, and refuses a list that names tools.
+20. Which adapter runs a provider, and which environment variable names a provider's home, are each answered in one place and nowhere else. The variable is read from the adapter's own constant, so the variable a login command names and the variable an invocation sets cannot differ.
+
+## What it connects to
+
+- Developer runs, reviews, conversations and recurring passes, which build an adapter and make invocations through it.
+- The diagnosis command, which asks an adapter whether its provider is installed and logged in.
+- Configuration, where a project declares providers and accounts and where an unsupported combination of capabilities is refused.
+- The event log of each run, which receives every event an invocation produces.
+- Spend and usage metering, which settle what each invocation used and cost.
+- The waits a run takes on a usage limit, an overload or an outage, and the budget for asking again after a transient failure. Those are decided by the callers, not by the adapters.
+- Moving to another model or provider endpoint, decided in the model failover folder.
+
+## Where its code is
+
+The contract, its request, its result and the answers above are in the backend folder, `internal/backend`. The one function that builds an adapter, and the one that names a provider's home variable, are in that folder's adapters subfolder.
+
+The backend folder also holds code this description does not yet cover:
+
+- the Claude Code adapter and its reading of the provider's output;
+- the Codex adapter and its reading of the provider's output;
+- the record of which adapter a provider names, and providers a project declares itself;
+- the identity of a provider endpoint a record keeps;
+- effort levels;
+- helper agents, tool calls the stream shows, and compaction of a session;
+- the size of a request, the services folder, launch settings, and files loaded beside a prompt;
+- tracking of usage limits;
+- finding the provider's program;
+- recording what an invocation is sent;
+- the shared tests every adapter must pass.
+
+The model failover folder, `internal/modelfailover`, is not yet covered either. A developer changing any of those reads the code first, and adds what it does here in the same change. The provider adapters design lists three rules it says are not yet built. This description has not checked them against the adapters' code.
+
+## How to test it
+
+Run the project's Go tests for the backend folder and every folder under it. A change to the answers an invocation can end in needs a test that the answers which must never be set together are not. A change to an adapter must still pass the shared tests every adapter is held to.
+
+## Known traps
+
+- **The result that is the invocation's own cannot be told by its type or by its order.** A provider whose agents start other agents writes their results as well. A nested agent may finish before the session that started it, and one that finishes after is not a duplicate. Each adapter has to say which result is the invocation's.
+- **One category of error covers opposite answers.** Claude Code's `api_error` covers an overloaded server, a connection that closed mid reply, and a refused request alike. Keep the provider's own message beside the category, because a record holding only the category cannot say which happened.
+- **A cost of zero is not a missing cost.** Adding up costs without the flag saying whether the provider named one counts every unpriced invocation as free.
+- **An overload is not a usage limit with no reset.** A limit with no reset is checked again on the interval an exhausted limit deserves. An overload wants a wait about a hundred times shorter.
+- **An outage must spend nothing.** On September 17, 2026 an expired login made every run fail on an unreachable server. The runs spent their relaunch budgets and were recorded as blocked, the brake on new work tripped, and the maintenance job restarted the watch 158 times. Nobody was told until the operator asked three days later. That is why an outage is a wait that charges no budget.
+- **An empty list of allowed tools is not a portable request for a session with no tools.** It means no tools on Claude Code and is refused on Codex.
