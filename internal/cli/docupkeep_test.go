@@ -6,6 +6,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/doccheck"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
+	"github.com/mason-bryant/yoyodyne/internal/maystart"
 )
 
 // yoyo document update is listed in yoyo help and in the document command's
@@ -49,5 +50,25 @@ func TestTheUpkeepConversationIsNamedApartAndItsReplyIsRead(t *testing.T) {
 		if !strings.Contains(message, want) {
 			t.Errorf("the message does not say %q:\n%s", want, message)
 		}
+	}
+	if strings.Contains(message, "Epic mode") {
+		t.Errorf("the message speaks of epic mode while it is off:\n%s", message)
+	}
+}
+
+// While epic mode is on, a writing turn is told what keeps its document inside
+// the open epics: the member to name in "answers", or that the covers it keeps
+// already reach a member's code.
+func TestAnUpkeepTurnIsToldWhatKeepsItsDocumentInsideTheEpics(t *testing.T) {
+	t.Parallel()
+
+	document := doccoverage.Document{ID: "queue", Title: "The queue", Path: "docs/designs/queue.md", Covers: []string{"internal/queue"}}
+	answered := upkeepMessage(doccheck.WriteRequest{Document: document, Inside: maystart.Inside{Answered: []string{"yoyodyne-e1.1"}}})
+	if !strings.Contains(answered, `Put yoyodyne-e1.1 in "answers"`) {
+		t.Errorf("a document inside by what it answers was not told to name it:\n%s", answered)
+	}
+	covered := upkeepMessage(doccheck.WriteRequest{Document: document, Inside: maystart.Inside{Answered: []string{"yoyodyne-e1.1"}, Covered: []string{"yoyodyne-e1.2"}}})
+	if strings.Contains(covered, `in "answers"`) || !strings.Contains(covered, `code yoyodyne-e1.2 changes. Leave "covers" out`) {
+		t.Errorf("a document inside by its covered code was not told to keep its covers:\n%s", covered)
 	}
 }

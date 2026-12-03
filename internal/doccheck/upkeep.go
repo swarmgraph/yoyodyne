@@ -130,6 +130,26 @@ type WriteRequest struct {
 	Finding string
 	Text    string
 	Change  string
+	// Inside is why the document is inside an open epic while epic mode is
+	// on, decided before the turn was started: the open epics or members its
+	// latest revision answers, and the members whose code its covers reach.
+	// Its revision is judged by the same test when it is written, and that
+	// test reads the write's own "answers", not the reason of the revision
+	// before it, so a document inside only by what it answers has to name
+	// those items again (Names). Empty while epic mode is off.
+	Inside maystart.Inside
+}
+
+// Names is what the turn's revision has to put in "answers" to stay inside
+// the open epics: the items its document answers, where its covers reach no
+// member's code. A revision that leaves "covers" out is judged by the covers
+// the document keeps, so a document inside through its covered code needs
+// nothing named.
+func (r WriteRequest) Names() []string {
+	if len(r.Inside.Covered) > 0 {
+		return nil
+	}
+	return r.Inside.Answered
 }
 
 // Written is what one writing turn came to.
@@ -167,11 +187,20 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 	if err != nil {
 		return result, err
 	}
-	may := mayCheck(ctx, p.MayStart, p.Scope)
+	// Which documents are inside the open epics is decided here, before any
+	// turn is started, by the test a write's refusal uses, so no check and no
+	// writing turn is spent on a document outside: it stays on the list as due.
+	inside := insideOf(ctx, p.MayStart, p.Scope)
+	may := func(document doccoverage.Document) bool {
+		ok, _ := inside(document)
+		return ok
+	}
 	var due []doccoverage.Standing
+	why := map[string]maystart.Inside{}
 	for _, standing := range DueInOrder(standings) {
-		if may(standing.Document) {
+		if ok, placed := inside(standing.Document); ok {
 			due = append(due, standing)
+			why[standing.Document.ID] = placed
 		} else {
 			result.Outside++
 		}
@@ -266,7 +295,7 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 				return result, nil
 			}
 		}
-		written, wrote, err := p.write(ctx, allowed, head, standing, finding, true)
+		written, wrote, err := p.write(ctx, allowed, head, standing, finding, why[id], true)
 		if err != nil {
 			return result, err
 		}
@@ -313,7 +342,8 @@ func (p UpkeepPass) UpdateOne(ctx context.Context, name string) (Check, error) {
 	if !chosen[0].DescribesCode() {
 		return Check{}, fmt.Errorf("document %s covers no code, so there is nothing to revise it against", chosen[0].ID)
 	}
-	if !mayCheck(ctx, p.MayStart, p.Scope)(chosen[0]) {
+	may, placed := insideOf(ctx, p.MayStart, p.Scope)(chosen[0])
+	if !may {
 		return Check{}, fmt.Errorf("document %s is inside none of the epics the operator named, so it is not revised while the factory works only on them", chosen[0].ID)
 	}
 	head, err := p.Git.Head(ctx)
@@ -354,7 +384,7 @@ func (p UpkeepPass) UpdateOne(ctx context.Context, name string) (Check, error) {
 	if finding == "" {
 		finding = "yoyo document update asked for this document to be brought up to date with the code it covers"
 	}
-	check, wrote, err := p.write(ctx, decision.Permission, head, standing, finding, false)
+	check, wrote, err := p.write(ctx, decision.Permission, head, standing, finding, placed, false)
 	if err != nil {
 		return Check{}, err
 	}
@@ -368,8 +398,9 @@ func (p UpkeepPass) UpdateOne(ctx context.Context, name string) (Check, error) {
 // taken. What it came to is recorded as a check marked Writing: a revision
 // written leaves the document untrue until the revision lands, a turn that
 // found it true after all clears it, and a turn that did neither leaves it
-// untrue with what the turn said, for the architect.
-func (p UpkeepPass) write(ctx context.Context, permit budget.Permission, head string, standing doccoverage.Standing, finding string, scheduled bool) (Check, bool, error) {
+// untrue with what the turn said, for the architect. inside is why the
+// document is inside an open epic, which the turn is handed.
+func (p UpkeepPass) write(ctx context.Context, permit budget.Permission, head string, standing doccoverage.Standing, finding string, inside maystart.Inside, scheduled bool) (Check, bool, error) {
 	document := standing.Document
 	text, err := p.Git.Show(ctx, head, document.Path)
 	if err != nil || len(text) > MaxDocumentBytes {
@@ -383,7 +414,7 @@ func (p UpkeepPass) write(ctx context.Context, permit budget.Permission, head st
 	if err != nil {
 		return Check{}, false, err
 	}
-	written, err := p.Writer.Write(ctx, permit, WriteRequest{Document: document, Head: head, Finding: finding, Text: string(text), Change: change})
+	written, err := p.Writer.Write(ctx, permit, WriteRequest{Document: document, Head: head, Finding: finding, Text: string(text), Change: change, Inside: inside})
 	return WritingCheck(id, document, head, p.now(), scheduled, written, err), true, nil
 }
 
