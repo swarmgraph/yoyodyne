@@ -4,6 +4,13 @@ kind: design
 title: 'Execution routing: pinned invocations, developer slots, and safe provider fallback'
 supports:
     - v1-goals
+covers:
+    - internal/config/slotrouting.go
+    - internal/orchestrator/developerrouting.go
+    - internal/runstate/routing.go
+    - internal/runstate/launch.go
+    - internal/orchestrator/mergequeueworker.go
+checked_at: 695c04b3e4b5a638b18d7e676276cbd4c78615c6
 status: active
 revisions:
     - action: created
@@ -50,6 +57,10 @@ revisions:
       by: architect
       at: 2026-11-22T14:19:21.741013Z
       reason: 'Brings the routing design in line with main at 9ce85d1e, from the second reading of it against the code: the routing machinery is built; a slot pair''s enabled setting turns only fallback on or off; a run moved to a slot with no pair is pinned to that slot''s own endpoint; the merge queue''s review switches too; the four-slot table is the authorized adoption, not the shipped configuration, and a later configuration decision stands. Resends the returned document-3439.1, whose GitHub test log could not be read.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T22:07:38.079294Z
+      reason: 'yoyodyne-ihd7.8: adds the list of code this design covers to its header, so the design is shown beside the code it describes. The five paths are the slot pair setting, the switch decision, the routing and launch records, and the merge queue worker, each named in the design''s own text and each confirmed present at main 885c53a70929. The section carried here is copied unchanged from that commit, so no wording in the design changes.'
 approvals:
     - revision: 3
       by: operator
@@ -90,6 +101,11 @@ approvals:
       by: harness
       at: 2026-11-22T14:19:21.741013Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3452, for document-3452.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 11
+      by: harness
+      at: 2026-12-03T22:07:38.079294Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4952, for document-4952.1 under the automatic approval policy
 ---
 # Execution routing: pinned invocations, developer slots, and safe provider fallback
 
