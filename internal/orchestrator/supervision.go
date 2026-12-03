@@ -13,12 +13,14 @@ package orchestrator
 // before it died: it reads the records, finds out from the leases what is
 // actually being carried right now, and takes each exchange to the only place it
 // can go. A round whose carrier is gone is reclaimed and stays spent; a thread
-// that has spent every round it was given is closed and the operator is told.
+// that has spent every round it was given is closed and the operator is told;
+// one every work item of which is closed is closed with that recorded as why,
+// since what it was asked about is finished and nobody is left to close it.
 //
 // It carries no voice, and that is deliberate rather than unfinished. Recovering
 // from a lost process is a question about recorded evidence, and never a reason
 // to put a question in front of a role that nobody asked for. So this pass
-// reclaims, exhausts, and delivers nothing; what it says about the deliveries it
+// reclaims, exhausts, closes, and delivers nothing; what it says about the deliveries it
 // could have made is the plan, which the wakeup half of the loop is what acts
 // on.
 
@@ -53,6 +55,7 @@ type SupervisionStore interface {
 type SupervisionConductor interface {
 	Reclaim(recorded exchange.Exchange, because string) (exchange.Exchange, error)
 	Exhaust(recorded exchange.Exchange) (exchange.Exchange, error)
+	SettleItemsClosed(recorded exchange.Exchange, items []string) (exchange.Exchange, error)
 }
 
 // SupervisionOutcome is what one exchange's turn in a pass came to.
@@ -65,6 +68,9 @@ const (
 	// SupervisionSettled is a thread that has spent every round it was opened
 	// with, closed as unresolved with the operator told.
 	SupervisionSettled SupervisionOutcome = "settled"
+	// SupervisionItemsClosed is a thread every work item of which is closed,
+	// closed by this pass with that recorded as why.
+	SupervisionItemsClosed SupervisionOutcome = "items-closed"
 	// SupervisionCarried is an exchange a live process holds, which this pass left
 	// alone.
 	SupervisionCarried SupervisionOutcome = "carried"
@@ -85,6 +91,7 @@ func SupervisionOutcomes() []SupervisionOutcome {
 	return []SupervisionOutcome{
 		SupervisionReclaimed,
 		SupervisionSettled,
+		SupervisionItemsClosed,
 		SupervisionCarried,
 		SupervisionQueued,
 		SupervisionStale,
@@ -116,6 +123,13 @@ type SupervisionLoop struct {
 	// Revisions is what everything the records name is at now, by reference key.
 	// A pass given none was not asked about staleness and judges none.
 	Revisions map[string]string
+	// Prefixes are the tracker's id prefixes, and ItemStatuses reads the status of
+	// the work items named, by id, leaving out one the tracker holds nothing
+	// under (beads.Client.Statuses). With both, a pass closes each open exchange
+	// every work item of which is closed. A pass given no reader closes none, and
+	// one whose read failed closes none and says why.
+	Prefixes     []string
+	ItemStatuses func(ids []string) (map[string]string, error)
 }
 
 // Run takes one pass. It never acts on an exchange it does not hold the lease
@@ -146,6 +160,14 @@ func (l SupervisionLoop) Run() (SupervisionPass, error) {
 	if err != nil {
 		return SupervisionPass{}, err
 	}
+	var problems []error
+	// The tracker is read before any lease is taken, so no question a live
+	// conversation puts waits on it; the fresh copy each lease reads is judged
+	// against this answer, and an item named only since is one it does not hold.
+	items, itemsErr := l.namedItemStatuses(exchanges)
+	if itemsErr != nil {
+		problems = append(problems, itemsErr)
+	}
 
 	// The leases are what say who is carrying what. Taking one is how this pass
 	// finds out that nobody else has it, and it is the same lease the acting then
@@ -164,7 +186,6 @@ func (l SupervisionLoop) Run() (SupervisionPass, error) {
 			lease.Release()
 		}
 	}()
-	var problems []error
 	// held is what this pass reasons from: the exchange as it stands under the
 	// lease for every one this pass took, and the listing's own copy for the rest —
 	// which are the closed ones and the ones a live process is carrying, neither of
@@ -214,6 +235,8 @@ func (l SupervisionLoop) Run() (SupervisionPass, error) {
 		Carried:   carried,
 		Revisions: l.Revisions,
 		Bounds:    l.Bounds,
+		Prefixes:  l.Prefixes,
+		Items:     items,
 	})}
 
 	// Every lease this pass has nothing to do with goes back now rather than when
@@ -244,6 +267,9 @@ func (l SupervisionLoop) Run() (SupervisionPass, error) {
 	}
 	for _, exhaustion := range pass.Plan.Exhaust {
 		acting[exhaustion.ExchangeID] = true
+	}
+	for _, settlement := range pass.Plan.Settle {
+		acting[settlement.ExchangeID] = true
 	}
 	for id, lease := range mine {
 		if acting[id] {
@@ -322,6 +348,24 @@ func (l SupervisionLoop) Run() (SupervisionPass, error) {
 				exhaustion.Cap),
 		})
 	}
+	for _, settlement := range pass.Plan.Settle {
+		if mine[settlement.ExchangeID] == nil {
+			continue
+		}
+		if l.Conductor == nil {
+			problems = append(problems, fmt.Errorf("close %s: no conductor is wired to this pass", settlement.ExchangeID))
+			continue
+		}
+		if _, err := l.Conductor.SettleItemsClosed(recorded[settlement.ExchangeID], settlement.Items); err != nil {
+			problems = append(problems, err)
+			continue
+		}
+		pass.Results = append(pass.Results, SupervisionResult{
+			ExchangeID: settlement.ExchangeID,
+			Outcome:    SupervisionItemsClosed,
+			Detail:     "every work item it names is closed (" + strings.Join(settlement.Items, ", ") + "), so it was closed with that recorded as why",
+		})
+	}
 	for _, stale := range pass.Plan.Stale {
 		pass.Results = append(pass.Results, SupervisionResult{
 			ExchangeID: stale.ExchangeID,
@@ -345,6 +389,41 @@ func (l SupervisionLoop) Run() (SupervisionPass, error) {
 		})
 	}
 	return pass, errors.Join(problems...)
+}
+
+// namedItemStatuses reads, in one call, the status of every work item an open
+// exchange names, with an empty status for an id the tracker holds nothing
+// under. It is nil where nothing is wired to read them, nothing is named, or
+// the read failed, and then no exchange is closed on its items.
+func (l SupervisionLoop) namedItemStatuses(exchanges []exchange.Exchange) (map[string]string, error) {
+	if l.ItemStatuses == nil || len(l.Prefixes) == 0 {
+		return nil, nil
+	}
+	var named []string
+	seen := map[string]bool{}
+	for _, recorded := range exchanges {
+		if !recorded.Open() {
+			continue
+		}
+		for _, id := range recorded.NamedItems(l.Prefixes...) {
+			if !seen[id] {
+				seen[id] = true
+				named = append(named, id)
+			}
+		}
+	}
+	if len(named) == 0 {
+		return nil, nil
+	}
+	read, err := l.ItemStatuses(named)
+	if err != nil {
+		return nil, fmt.Errorf("whether the work items the open exchanges name are closed could not be read, so none was closed on them: %w", err)
+	}
+	statuses := make(map[string]string, len(named))
+	for _, id := range named {
+		statuses[id] = read[id]
+	}
+	return statuses, nil
 }
 
 // staleDetail says what moved under one exchange, and says separately what could

@@ -6070,11 +6070,17 @@ never got an answer to is closed saying which process was carrying it, with the
 round still spent and the thread still open; a thread that spent every round it
 was given and was never asked again is closed as unresolved and reported to you
 at warning severity, which is the ending the round cap would otherwise never
-reach on a thread nobody came back to. Nothing is put in front of a role by this:
+reach on a thread nobody came back to; and a thread every work item of which
+the tracker now holds as closed is closed as settled, recording that the harness
+closed it because those items are closed, since what it was asked about is
+finished and nobody is left who has to close it. The work items a thread names
+are the tracker ids in any of its questions and any work item a round rested
+on, read in one call to the tracker; a thread naming none is left alone, as is
+every thread when that call fails, which the sweep says. Nothing is put in front of a role by this:
 recovering from a lost process is never a reason to start a round nobody asked
 for, so a sweep that finds a thread simply waiting its turn leaves it waiting.
 
-Those two endings are the whole of what it prints, because they are the whole of
+Those three endings are the whole of what it prints, because they are the whole of
 what it changed. Everything else it comes back with is a description of what it
 found rather than something it did — a thread another process is carrying, one
 waiting its turn, one the [in-flight bound](conversation.md#roles-asking-each-other-things)

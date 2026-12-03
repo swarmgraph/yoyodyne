@@ -366,7 +366,18 @@ func TestAnEpicWithACancelledMemberOrAnOpenQuestionIsNeverDelivered(t *testing.T
 	b.wants(EpicIntegrated)
 	asked.Question = "Is " + stateOne + " enough?"
 	b.sources.Exchanges = fakeExchanges{exchanges: []exchange.Exchange{asked}}
-	b.wants(EpicWorking, "Waiting on the architect: Title "+stateOne+" ("+stateOne+") has a question between roles that is not settled")
+	b.wants(EpicWorking, "Waiting on the architect: Title "+stateOne+" ("+stateOne+") has a question between roles that is not answered")
+
+	// An answered question nobody closed holds nothing: the asker may ask again
+	// or close it, and owes neither.
+	answered := hours(5)
+	asked.Rounds = []exchange.Round{{Number: 1, Question: asked.Question, AskedAt: hours(4), Answer: "Yes.", AnsweredAt: &answered}}
+	b.sources.Exchanges = fakeExchanges{exchanges: []exchange.Exchange{asked}}
+	b.wants(EpicIntegrated)
+	// A further question in the same thread waits on the architect again.
+	asked.Rounds = append(asked.Rounds, exchange.Round{Number: 2, Question: "And " + stateOne + " alone?", AskedAt: hours(6)})
+	b.sources.Exchanges = fakeExchanges{exchanges: []exchange.Exchange{asked}}
+	b.wants(EpicWorking, "Waiting on the architect: Title "+stateOne+" ("+stateOne+") has a question between roles that is not answered")
 }
 
 func TestAMemberIsJudgedByItsSummaryOnlyOnACompleteApprovedRunWithNoChange(t *testing.T) {

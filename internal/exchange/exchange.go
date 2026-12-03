@@ -240,8 +240,9 @@ type Exchange struct {
 	// Outcome is empty while the exchange is open.
 	Outcome Outcome `json:"outcome,omitempty"`
 	// Settled is what the asker says the exchange came to, recorded when it
-	// closes one itself. An exchange the cap closed has none: that is the whole
-	// meaning of unresolved.
+	// closes one itself, or the harness's own account where it closed one because
+	// every work item it names is closed (ItemsClosedSettled). An exchange the cap
+	// closed has none: that is the whole meaning of unresolved.
 	Settled   string     `json:"settled,omitempty"`
 	OpenedAt  time.Time  `json:"opened_at"`
 	UpdatedAt time.Time  `json:"updated_at"`
@@ -276,6 +277,87 @@ func ValidID(id string) bool { return idPattern.MatchString(id) }
 
 // Open reports whether this exchange is still being conducted.
 func (e Exchange) Open() bool { return e.Outcome == "" }
+
+// AwaitsAnswer reports an open exchange whose latest question has no answer
+// yet. One whose latest round came back answered waits on nobody: the asker may
+// ask again or close it, and neither is owed, so nothing that waits on open
+// questions waits on it.
+func (e Exchange) AwaitsAnswer() bool { return e.AwaitsAnswerAt(time.Time{}) }
+
+// AwaitsAnswerAt is AwaitsAnswer as the exchange stood at a moment, read from
+// when each round was asked and answered; the zero time reads it as it stands
+// now. A round that failed is not an answer, so it still awaits one.
+func (e Exchange) AwaitsAnswerAt(at time.Time) bool {
+	now := at.IsZero()
+	if !now && e.OpenedAt.After(at) {
+		return false
+	}
+	if e.ClosedAt != nil && (now || !e.ClosedAt.After(at)) {
+		return false
+	}
+	for i := len(e.Rounds) - 1; i >= 0; i-- {
+		round := e.Rounds[i]
+		if !now && round.AskedAt.After(at) {
+			continue
+		}
+		answered := strings.TrimSpace(round.Answer) != "" && round.AnsweredAt != nil
+		return !answered || !now && round.AnsweredAt.After(at)
+	}
+	return true
+}
+
+// itemCandidate is anything shaped like a tracker id under one prefix: the
+// prefix, a hyphen, a short lower-case hash, and any dotted children. Whether
+// one is a work item is the tracker's to say; a word such as "yoyodyne-specific"
+// has the shape and is simply not held.
+func itemCandidate(prefix string) *regexp.Regexp {
+	return regexp.MustCompile(`(?:^|[^\w.-])(` + regexp.QuoteMeta(prefix) + `-[a-z0-9]{1,12}(?:\.[a-z0-9]+)*)(?:$|[^\w-])`)
+}
+
+// NamedItems is every work item id this exchange names, under the tracker's
+// prefixes: in the question of any round, and in any work item a round said it
+// rests on. Each is named once, in the order first named. They are candidates,
+// and the tracker says which are work items (SettleNamed).
+func (e Exchange) NamedItems(prefixes ...string) []string {
+	var named []string
+	seen := map[string]bool{}
+	add := func(id string) {
+		if id = strings.TrimSpace(id); id != "" && !seen[id] {
+			seen[id] = true
+			named = append(named, id)
+		}
+	}
+	texts := []string{e.Question}
+	references := append([]Reference(nil), e.Refers...)
+	for _, round := range e.Rounds {
+		texts = append(texts, round.Question)
+		references = append(references, round.Refers...)
+	}
+	for _, reference := range references {
+		if reference.What == string(EvidenceWorkItem) {
+			add(reference.ID)
+		}
+	}
+	for _, prefix := range prefixes {
+		if prefix = strings.TrimSpace(prefix); prefix == "" {
+			continue
+		}
+		pattern := itemCandidate(prefix)
+		for _, text := range texts {
+			// Matches are found one at a time from where the last one's id ended,
+			// so the separator between two ids next to each other is read for both.
+			for rest := text; ; {
+				found := pattern.FindStringSubmatchIndex(rest)
+				if found == nil {
+					break
+				}
+				add(rest[found[2]:found[3]])
+				rest = rest[found[3]:]
+			}
+		}
+	}
+	return named
+}
 
 // Spent is how many rounds this exchange has taken.
 func (e Exchange) Spent() int { return len(e.Rounds) }

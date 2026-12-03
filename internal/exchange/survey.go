@@ -206,7 +206,19 @@ type State struct {
 	// known about is named as unjudged rather than as unmoved.
 	Revisions map[string]string
 	Bounds    Bounds
+	// Prefixes are the tracker's id prefixes, which is how the work items an
+	// exchange names are found in its questions (NamedItems).
+	Prefixes []string
+	// Items is the status of each work item id the caller asked the tracker
+	// about, by id, with an empty status for an id the tracker holds nothing
+	// under, which is a word shaped like an id rather than a work item. An id not
+	// in it was not asked about, so nothing is known of it. A survey given none
+	// settles nothing on the items an exchange names.
+	Items map[string]string
 }
+
+// ItemClosed is the tracker status of a work item that is finished.
+const ItemClosed = "closed"
 
 // Reclamation is one exchange whose round was asked and never answered, by a
 // process that is no longer there.
@@ -250,6 +262,16 @@ type Delivery struct {
 	Reclaimed bool
 }
 
+// Settlement is one open exchange every work item of which is closed. What it
+// was asked about is finished, so nothing it could still settle is left, and
+// the harness closes it saying so rather than leaving it open for the asker to
+// remember.
+type Settlement struct {
+	ExchangeID string
+	// Items are the work items it names, every one of them closed.
+	Items []string
+}
+
 // Queued is one exchange the harness may not take a round on yet, and why.
 type Queued struct {
 	ExchangeID string
@@ -280,6 +302,7 @@ type Plan struct {
 	Carried  []string
 	Reclaim  []Reclamation
 	Exhaust  []Exhaustion
+	Settle   []Settlement
 	Deliver  []Delivery
 	Queued   []Queued
 	Stale    []Staleness
@@ -341,6 +364,12 @@ func Survey(state State) Plan {
 			})
 			continue
 		}
+		// A round being reclaimed is settled by a later pass, once the record says
+		// what became of it, so this one changes each record at most once.
+		if items, settled := settledByItems(recorded, state.Prefixes, state.Items); settled && !reclaimed {
+			plan.Settle = append(plan.Settle, Settlement{ExchangeID: recorded.ID, Items: items})
+			continue
+		}
 		if open >= plan.InFlight {
 			plan.Queued = append(plan.Queued, Queued{
 				ExchangeID: recorded.ID,
@@ -358,6 +387,31 @@ func Survey(state State) Plan {
 		open++
 	}
 	return plan
+}
+
+// settledByItems reports an exchange that names at least one work item and
+// whose every work item is closed, with the items. An id the tracker was not
+// asked about, or could not answer for, keeps it open: an exchange is closed
+// only on what the tracker said.
+func settledByItems(recorded Exchange, prefixes []string, items map[string]string) ([]string, bool) {
+	if items == nil {
+		return nil, false
+	}
+	var closed []string
+	for _, id := range recorded.NamedItems(prefixes...) {
+		status, asked := items[id]
+		switch {
+		case !asked:
+			return nil, false
+		case status == "":
+			// Shaped like an id and held by nothing: a word, not a work item.
+		case status != ItemClosed:
+			return nil, false
+		default:
+			closed = append(closed, id)
+		}
+	}
+	return closed, len(closed) > 0
 }
 
 // survey derives what has moved under one exchange since it was asked.

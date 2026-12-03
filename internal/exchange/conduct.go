@@ -525,6 +525,43 @@ func (c Conductor) Reclaim(recorded Exchange, because string) (Exchange, error) 
 	return recorded, nil
 }
 
+// SettleItemsClosed closes an exchange every work item of which is closed,
+// recording that this is why it ended. It is the ordinary ending reached without
+// the asker: what the question was about is finished, so the exchange settles
+// nothing further and holds nothing open, and no role is asked to close it. The
+// asker may still have meant to; what it would have said is lost, which is why
+// the record names the items rather than inventing an outcome for it.
+//
+// The caller holds the exchange's lease, for the reason Reclaim's does, and has
+// read from the tracker that every item named is closed (Survey).
+func (c Conductor) SettleItemsClosed(recorded Exchange, items []string) (Exchange, error) {
+	if !recorded.Open() {
+		return recorded, fmt.Errorf("%s already closed %s", recorded.ID, recorded.Outcome)
+	}
+	if len(items) == 0 {
+		return recorded, fmt.Errorf("%s names no closed work item to be settled by", recorded.ID)
+	}
+	closed := c.now()
+	recorded.Outcome = OutcomeResolved
+	recorded.Settled = ItemsClosedSettled(items)
+	recorded.ClosedAt = &closed
+	recorded.UpdatedAt = closed
+	if err := c.save(recorded); err != nil {
+		return Exchange{}, err
+	}
+	return recorded, nil
+}
+
+// ItemsClosedSettled is what an exchange closed by SettleItemsClosed records as
+// its outcome, bounded to what a settled outcome may hold.
+func ItemsClosedSettled(items []string) string {
+	said := "Closed by the harness, not by the asker: every work item it names is closed (" + strings.Join(items, ", ") + "), so nothing is left for it to settle."
+	if len(said) > MaxSettledBytes {
+		said = fmt.Sprintf("Closed by the harness, not by the asker: all %d work items it names are closed, so nothing is left for it to settle.", len(items))
+	}
+	return said
+}
+
 // Exhaust closes an exchange that has spent every round it was opened with and
 // tells the operator, for a thread nobody asked anything further.
 //
