@@ -4,6 +4,16 @@ kind: design
 title: 'Guarantees the whole system relies on: one owning component and one way in for each, checked in make test, moved onto one path at a time'
 supports:
     - v1-goals
+covers:
+    - internal/runstate
+    - internal/budget
+    - internal/cost
+    - internal/followup
+    - internal/beads
+    - internal/checks
+    - internal/maincheck
+    - internal/developerslot
+checked_at: c1585097f65bb5ebba20dd8182110983d565c2fb
 status: active
 revisions:
     - action: created
@@ -66,6 +76,10 @@ revisions:
       by: architect
       at: 2026-11-24T01:32:30.100238Z
       reason: 'Answers the review that returned document-3791.1. Guarantee 7 no longer describes what migration item 13 and the list of what was not read say: it decides over any passage about tracker listings that differs, which is true before and after each is corrected. It names the three things left of item 13, and says the status reading was looked for and not settled. Item 13 follows in the next revision, then the list of what was not read. Read whole at main b991d2000319; no code was read again.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T23:30:00.915758Z
+      reason: 'yoyodyne-ihd7.8: adds the list of code this design describes, the packages that own its guarantees as read at main 11140936a4: run records and the reservation, the budget for each message, cost, follow-ups, the tracker client, checks, the main branch check, and developer slots. The section''s text is copied unchanged.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -142,6 +156,11 @@ approvals:
       by: harness
       at: 2026-11-24T01:32:30.100238Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3793, for document-3793.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 15
+      by: harness
+      at: 2026-12-03T23:30:00.915758Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4992, for document-4992.1 under the automatic approval policy
 ---
 # Guarantees the whole system relies on: one owning component and one way in for each
 
