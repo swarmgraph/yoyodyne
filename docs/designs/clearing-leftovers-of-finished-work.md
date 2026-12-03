@@ -4,18 +4,34 @@ kind: design
 title: 'Clearing leftovers of finished work: kept changes on closed items, maintenance tasks that keep failing, and what the dashboard calls a stall'
 supports:
     - v1-goals
+covers:
+    - internal/orchestrator/closeditems.go
+    - internal/orchestrator/maintenancetasks.go
+    - internal/runstate/maintenancetasks.go
+    - internal/readmodel/problems.go
+    - internal/readmodel/maintenancetasks.go
+checked_at: 401ab4136f96d76ec3ca9986f81893bc2631e028
 status: active
 revisions:
     - action: created
       by: architect
       at: 2026-12-02T22:05:53.063735Z
       reason: Ruling on clearing leftover stall entries (yoyodyne-7750), answering it and its two builds. Kept changes on closed items are cleared by the harness, which closes the pull request and keeps the branch, when the closing names a replacement or a week after closing, or sooner by a development manager decision. A maintenance task failing the same way three passes in a row is reported to the development manager and tried once a day after that. The dashboard's stalled count excludes leftovers, which get their own section.
+    - action: amended
+      by: architect
+      at: 2026-12-03T19:23:23.625251Z
+      reason: 'Names the code this design covers, checked against main 401ab4136f96: section 1 in the orchestrator''s closed items file (from yoyodyne-aau3), section 2 in the orchestrator''s and run state''s maintenance tasks files, section 3 in the read model''s problems and maintenance tasks files. Each matches the design. The section text is unchanged.'
 approvals:
     - policy: approvals.designs
       revision: 0
       by: harness
       at: 2026-12-02T22:05:53.063735Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4467, for document-4467.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 1
+      by: harness
+      at: 2026-12-03T19:23:23.625251Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4812, for document-4812.1 under the automatic approval policy
 ---
 # Clearing leftovers of finished work
 
