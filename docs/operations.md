@@ -2402,9 +2402,12 @@ it took and how large what its sessions started from was, so the saving can be
 measured. Turning epic mode off brings the passes by the clock and the
 architect's needs-design passes back. A pass
 already begun takes all its turns. The review of unmet goals and the reading of outside
-messages do not start at all, and neither does the quick check of the documents
-a landing touched: those documents stay listed as behind the code
-([the quick check after each landing](artifacts.md#the-quick-check-after-each-landing)). A refused pass changes nothing else: its schedule,
+messages do not start at all. The quick check of the documents a landing
+touched, and the scheduled document pass, start only for a document inside an
+open epic, one that answers an open epic or a member of one or covers code such
+a member touches; every other document stays listed as behind the code
+([the quick check after each landing](artifacts.md#the-quick-check-after-each-landing)).
+`yoyo document check` is your own command and always runs. A refused pass changes nothing else: its schedule,
 events, requests, labels and reports wait as they were, it is not recorded as
 missed, and the pass after it in the order starts. An automatic hold is placed
 whatever the answer; the development manager's refused pass over it is tried again
@@ -9251,7 +9254,9 @@ to act next, as `yoyo status` lists them (see
 record of what epic mode did not start, beside the headers and history, and
 still changes nothing.
 
-`yoyo document behind` lists the same states in a terminal, `yoyo status`
+`yoyo document behind` and `yoyo document due` list the same states in a
+terminal, `due` with what each last check found and the week's budget,
+`yoyo document check <id>` checks one document by hand, `yoyo status`
 counts them and the code with no part description in one line, and
 [the artifacts guide](artifacts.md#what-a-document-covers) says how a
 document records the code it covers and how the quick check after each landing

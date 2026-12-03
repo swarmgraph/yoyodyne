@@ -19,6 +19,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/invariant"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 // KindInvariant is the kind a document read from the invariants directory is
@@ -48,6 +49,11 @@ type Document struct {
 	// time for one that records none, such as an invariant. A check or a
 	// finding older than it was about text the document no longer holds.
 	Revised time.Time `json:"revised,omitzero"`
+	// Answers is the work item the document's latest revision names by the
+	// first word of its reason (runstate.ReasonAnswers), empty where it names
+	// none. It is what the repository keeps of what a document answers; the
+	// "answers" of the write that made it are kept in the items' notes.
+	Answers []string `json:"answers,omitempty"`
 }
 
 // DescribesCode reports a document that names code it covers.
@@ -62,8 +68,12 @@ func Documents(set artifact.Set, invariants invariant.Set) []Document {
 	documents := make([]Document, 0, len(set.Artifacts)+len(invariants.Active))
 	for _, recorded := range set.InForce() {
 		var revised time.Time
+		var answers []string
 		if count := len(recorded.Revisions); count > 0 {
 			revised = recorded.Revisions[count-1].At
+			if named := runstate.ReasonAnswers(recorded.Revisions[count-1].Reason); named != "" {
+				answers = []string{named}
+			}
 		}
 		documents = append(documents, Document{
 			ID:        recorded.ID,
@@ -73,6 +83,7 @@ func Documents(set artifact.Set, invariants invariant.Set) []Document {
 			Covers:    cleaned(recorded.Covers),
 			CheckedAt: recorded.CheckedAt,
 			Revised:   revised,
+			Answers:   answers,
 		})
 	}
 	for _, recorded := range invariants.Active {

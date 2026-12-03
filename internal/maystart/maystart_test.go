@@ -22,6 +22,10 @@ const (
 	outside    = "yoyodyne-9k1y.99" // below the open epic by name, and not on its list
 )
 
+// epicScope is the open epic as a caller reads it for a document check: its
+// member touches internal/x/x.go.
+var epicScope = Scope{On: true, Epics: []ScopeEpic{{ID: openEpicID, Title: "Open", Members: []ScopeMember{{ID: member, Title: "Member", Touches: []string{"internal/x/x.go"}}}}}}
+
 var at = time.Date(2026, 11, 24, 9, 0, 0, 0, time.UTC)
 
 func operatorAt(t *testing.T, root string) *epicscope.Operator {
@@ -123,6 +127,12 @@ func TestEveryRule(t *testing.T) {
 		{"message reading", MessageReading(), false, out},
 		{"document check after a landing", DocumentCheckAfterLanding(), false, out},
 		{"document check by another path", Start{path: MessagesForWork, what: documentCheck}, false, unknown},
+		{"document check of a document answering a member", DocumentCheckOf(epicScope, []string{member}, nil), false, in},
+		{"document check of a document answering the epic", DocumentCheckOf(epicScope, []string{openEpicID}, nil), false, in},
+		{"document check of a document covering a member's code", DocumentCheckOf(epicScope, nil, []string{"internal/x"}), false, in},
+		{"document check of a document outside the epics", DocumentCheckOf(epicScope, []string{outside}, []string{"internal/y"}), false, out},
+		{"document check judged against epics read with epic mode off", DocumentCheckOf(Scope{}, []string{member}, nil), false, unknown},
+		{"document check inside only an epic that has ended", DocumentCheckOf(Scope{On: true, Epics: []ScopeEpic{{ID: endedEpic, Members: []ScopeMember{{ID: endedItem}}}}}, []string{endedItem}, nil), false, out},
 		{"team branch update", UpdateFromTeam("staging"), false, in},
 		{"team branch update of no branch", UpdateFromTeam(""), false, unknown},
 		{"judgment for an open epic", JudgmentOfAPiece(named(openEpicID)), false, in},

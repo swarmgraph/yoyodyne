@@ -104,5 +104,6 @@ func documentUpkeepPass(configPath string) (doccheck.UpkeepPass, error) {
 		Record:    record,
 		Budget:    upkeepBudget(parts.spend, cfg.Documents),
 		MayStart:  documentCheckMayStart(parts),
+		Scope:     documentCheckScope(parts),
 	}, nil
 }

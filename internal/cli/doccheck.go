@@ -82,6 +82,7 @@ func documentChecker(configPath string) (doccheck.Checker, error) {
 		Asker:     documentAsker{parts: parts, agent: name, model: model, account: account, backend: architect.Backend},
 		Record:    record,
 		MayStart:  documentCheckMayStart(parts),
+		Scope:     documentCheckScope(parts),
 		Budget:    upkeepBudget(parts.spend, cfg.Documents),
 	}, nil
 }
@@ -92,6 +93,16 @@ func documentChecker(configPath string) (doccheck.Checker, error) {
 func documentCheckMayStart(parts components) func(maystart.Start) maystart.Decision {
 	return func(start maystart.Start) maystart.Decision {
 		return maystart.Decide(parts.stateRoot, parts.config.Product.ID, start)
+	}
+}
+
+// documentCheckScope reads the open epics and the code their members touch,
+// which each document is judged against while epic mode is on: the same
+// reading a writing role's documents are judged by (epicdocuments.go), so a
+// document that may be written is one that may be checked.
+func documentCheckScope(parts components) func(context.Context) (maystart.Scope, error) {
+	return func(ctx context.Context) (maystart.Scope, error) {
+		return conversationEpicDocuments(parts, chatTracker(parts.runner, parts.repository)).DocumentScope(ctx, domain.RoleArchitect, true)
 	}
 }
 
