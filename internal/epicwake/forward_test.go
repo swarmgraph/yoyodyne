@@ -43,40 +43,47 @@ func passing(t *testing.T, end func(pass int) Ended) (map[domain.AgentRole][]tim
 	return started, record
 }
 
-// A pass that spends all its turns having recorded a document moved its work
-// forward: the next starts minutes after it ends, and no number of such passes
-// moves the work to another role or puts it on status as a problem.
-func TestAPassOutOfTurnsWithADocumentIsFollowedSoonAndNotCounted(t *testing.T) {
+// A pass that recorded a document moved its work forward, whether it spent all
+// its turns or finished with some left, as a part description written in five
+// of eight turns does: the next starts minutes after it ends, and no number of
+// such passes moves the work to another role or puts it on status as a problem.
+func TestAPassThatRecordedADocumentIsFollowedSoonAndNotCounted(t *testing.T) {
 	t.Parallel()
-	started, record := passing(t, func(int) Ended { return Ended{OutOfTurns: true, Documents: 1} })
-	architect := started[domain.RoleArchitect]
-	if len(started) != 1 || len(architect) < 15 {
-		t.Fatalf("passes started %v; want only the architect's, more than fifteen of them in eight hours", started)
-	}
-	for i := 1; i < len(architect); i++ {
-		if gap := architect[i].Sub(architect[i-1]); gap > 20*time.Minute+Soon {
-			t.Fatalf("pass %d started %v after the one before, which moved the work forward; want at most %v", i+1, gap, 20*time.Minute+Soon)
-		}
-	}
-	if len(record.Raised()) != 0 || len(record.Events) != 1 || record.Events[0].Role != domain.RoleArchitect || record.Events[0].From != "" {
-		t.Fatalf("events = %+v; want the event still the architect's and never raised", record.Events)
-	}
-	// The pass still running when the eight hours end is the only one counted.
-	if event := record.Events[0]; len(event.Woken) > 1 || event.Forward == nil {
-		t.Fatalf("event = %+v; want no ended pass counted and the latest that moved it forward kept", event)
+	for name, ended := range map[string]Ended{
+		"out of turns, a document": {OutOfTurns: true, Turns: 8, Documents: 1},
+		"a document, turns left":   {Turns: 5, Documents: 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			started, record := passing(t, func(int) Ended { return ended })
+			architect := started[domain.RoleArchitect]
+			if len(started) != 1 || len(architect) < 15 {
+				t.Fatalf("passes started %v; want only the architect's, more than fifteen of them in eight hours", started)
+			}
+			for i := 1; i < len(architect); i++ {
+				if gap := architect[i].Sub(architect[i-1]); gap > 20*time.Minute+Soon {
+					t.Fatalf("pass %d started %v after the one before, which moved the work forward; want at most %v", i+1, gap, 20*time.Minute+Soon)
+				}
+			}
+			if len(record.Raised()) != 0 || len(record.Events) != 1 || record.Events[0].Role != domain.RoleArchitect || record.Events[0].From != "" {
+				t.Fatalf("events = %+v; want the event still the architect's and never raised", record.Events)
+			}
+			// The pass still running when the eight hours end is the only one counted.
+			if event := record.Events[0]; len(event.Woken) > 1 || event.Forward == nil {
+				t.Fatalf("event = %+v; want no ended pass counted and the latest that moved it forward kept", event)
+			}
+		})
 	}
 }
 
 // A pass that records nothing keeps the rule as it was, whether it spent all its
-// turns or not, and so does one that recorded a document and ended for another
-// reason: the next an hour later, and after two the work moves up, and after two
+// turns or not: the next an hour later, and after two the work moves up, and after two
 // of the Lead Product Manager's it is on status as a problem.
 func TestAPassThatDidNotMoveTheWorkForwardKeepsTheHourAndCounts(t *testing.T) {
 	t.Parallel()
 	for name, ended := range map[string]Ended{
-		"out of turns, no document":  {OutOfTurns: true},
-		"a document, turns left":     {Documents: 2},
-		"finished, nothing recorded": {},
+		"out of turns, no document":  {OutOfTurns: true, Turns: 8},
+		"finished, nothing recorded": {Turns: 5},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

@@ -14,9 +14,9 @@
 //   - a pass that ends without settling it is followed by another after Again;
 //   - after PassesBeforeMoving such passes it goes to the next role up, and from
 //     the Lead Product Manager to status as a problem, where no pass follows;
-//   - a pass that ran out of turns having recorded a document moved its events
-//     forward, so it is followed by another after Soon and is not one of those
-//     passes.
+//   - a pass that recorded a document moved its events forward, however many
+//     of its turns it used, so it is followed by another after Soon and is not
+//     one of those passes.
 package epicwake
 
 import (
@@ -40,8 +40,8 @@ const (
 	// without being settled before it goes to the next role up.
 	PassesBeforeMoving = 2
 	// Soon is how long after a pass that moved its events forward the next one is
-	// started for them: one that ran out of turns having recorded at least one
-	// document. Work done a document a turn, such as a header on each of a hundred
+	// started for them: one that recorded at least one document, whether it used
+	// all its turns or finished with some left. Work done a document a turn, such as a header on each of a hundred
 	// designs, outlasts any one pass, and every such pass is progress, so waiting
 	// Again after each, and moving the work up after two, would stop it while it
 	// was moving.
@@ -118,17 +118,19 @@ type Ended struct {
 	SentBytes int       `json:"sent_bytes,omitempty"`
 	// OutOfTurns is whether the pass ended because all its turns were spent with
 	// more to do, and Documents how many documents it recorded, published or left
-	// waiting on a decision. A pass with both moved its events forward.
+	// waiting on a decision. A pass with at least one document moved its events
+	// forward, whichever way it ended.
 	OutOfTurns bool `json:"out_of_turns,omitempty"`
 	Documents  int  `json:"documents,omitempty"`
 }
 
-// MovedForward is whether the pass ran out of turns having recorded at least
-// one document. Everything a pass an event started is given is about its events
+// MovedForward is whether the pass recorded at least one document, however many
+// of its turns it used: a part description written in five of eight turns is
+// as much progress as one written in all eight. Everything a pass an event started is given is about its events
 // (the section "What a woken role is sent: piece 14" of
 // docs/designs/epic-mode-second-part.md), and epic mode refuses a document
 // inside no open epic, so a document it recorded is work for those events.
-func (e Ended) MovedForward() bool { return e.OutOfTurns && e.Documents > 0 }
+func (e Ended) MovedForward() bool { return e.Documents > 0 }
 
 // Record is the file.
 type Record struct {

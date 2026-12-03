@@ -907,8 +907,8 @@ func (r roleConversation) Wake(ctx context.Context, role domain.AgentRole, agent
 		// And the items whose finished documents the conversation keeps held
 		// for sending, which the pass's record says apart from items ruled.
 		HeldForSending: heldForSending(session),
-		// And how many documents it recorded, which says whether a pass that ran
-		// out of turns moved the work it was woken for forward.
+		// And how many documents it recorded, which says whether the pass moved
+		// the work it was woken for forward.
 		DocumentsWritten: reply.DocumentsWritten,
 		// And the times the provider compacted the session it ran in.
 		Compactions: reply.ProviderCompactions,
