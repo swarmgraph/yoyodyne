@@ -2,6 +2,12 @@
 id: entanglement-and-merge-affinity
 kind: decision
 title: Central code stays shared, its oversized files are split, and work touching the same files is ordered
+covers:
+    - internal/orchestrator/pipeline.go
+    - internal/orchestrator/actions.go
+    - internal/action
+    - internal/readmodel
+checked_at: 0fd4a681cc05ae011e2423b96a6767dac52619e5
 status: active
 revisions:
     - action: created
@@ -12,12 +18,21 @@ revisions:
       by: architect
       at: 2026-11-19T21:55:55.512559Z
       reason: 'Rewording under the item replacing the coined vocabulary in the governed documents (yoyodyne-ifd.437.21): seams, gated, spine, monoliths, merge affinity, the record''s own hyphenated compounds, and the short form DM are replaced with ordinary words, title included. The decision, what it rejected, and its consequences are unchanged.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T19:43:06.709111Z
+      reason: 'Names the code this decision governs, for the work naming the code each design covers (yoyodyne-ihd7.8): the central pipeline file, both candidate homes of the action registry, and the read model folder that holds the rendering split one file per section. All seen on main 0fd4a681cc05. The text is unchanged.'
 approvals:
     - policy: approvals.designs
       revision: 1
       by: harness
       at: 2026-11-19T21:55:55.512559Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3138, for document-3138.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 2
+      by: harness
+      at: 2026-12-03T19:43:06.709111Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4829, for document-4829.1 under the automatic approval policy
 ---
 # Central code stays shared, its oversized files are split, and work touching the same files is ordered
 
