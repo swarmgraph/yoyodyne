@@ -75,7 +75,9 @@ func TestEveryProblemKindIsListedWithItsAgeCountCostAndOwner(t *testing.T) {
 	if len(problems) != len(want) {
 		t.Fatalf("problems = %+v, want one of each kind", problems)
 	}
-	for index, kind := range ProblemKinds() {
+	// The four kinds of problem, in order; the leftovers of finished work, last
+	// of the kinds, have no entry here.
+	for index, kind := range ProblemKinds()[:len(want)] {
 		if problems[index].Kind != kind {
 			t.Fatalf("problem %d is %s, want %s: the list runs broken, stalled, blocked, degraded", index, problems[index].Kind, kind)
 		}
@@ -231,5 +233,130 @@ func TestAProblemIsSaidOnceAndNamesTheItemThatCitesIt(t *testing.T) {
 	}
 	if back.Identity != problems[0].Identity || back.Entry.Mover != problems[0].Entry.Mover {
 		t.Errorf("read back %+v from %s", back, encoded)
+	}
+}
+
+// A finished run's owed step or unsettled publication on a closed item, and a
+// run whose clean-up was handed to the development manager, are leftovers of
+// finished work: listed apart, saying why, and never counted as stalled. The
+// same entries on an open item stay stalled, and no other kind of entry is
+// ever a leftover.
+func TestLeftoversOfFinishedWorkAreNotCountedAsStalled(t *testing.T) {
+	t.Parallel()
+	fixtures := attentionOfEveryKind(t)
+	owed := fixtures[AttentionOwedStep].entry
+	published := awaitingForgeAttention(runstate.State{
+		RunID: "run-published", WorkItemID: "yoyodyne-ifd.412", Branch: "yoyodyne/item/published",
+		Integration: &runstate.Integration{TargetBranch: "main"},
+		PullRequest: &runstate.PullRequest{Number: 569, URL: "https://forge.example/pr/569"},
+	})
+	handedAt := moment.Add(-time.Hour)
+	reopened := owedStepAttention(runstate.State{RunID: "run-open", WorkItemID: "yoyodyne-open", Status: runstate.StatusSucceeded, Phase: runstate.PhaseCleaningUp, CleanupFailure: "remove worktree: directory busy"})
+	handed := owedStepAttention(runstate.State{RunID: "run-handed", WorkItemID: "yoyodyne-open", Status: runstate.StatusFailed, Phase: runstate.PhaseComplete,
+		ReconcileFindings: []runstate.ReconcileFinding{{Step: runstate.ReconcileRun, Problem: "move the worktree failed"}}})
+	standing := Standing{
+		ObservedAt: moment,
+		NeedsHuman: []Attention{owed, published, reopened, handed, fixtures[AttentionStall].entry},
+		HandedOnTasks: []runstate.MaintenanceTask{{
+			RunID: "run-handed", WorkItemID: "yoyodyne-open", Step: runstate.ReconcileRun, Problem: "move the worktree failed",
+			Passes: 3, FirstAt: moment.Add(-3 * time.Hour), LatestAt: handedAt, HandedOnAt: &handedAt, ReportID: "report-0123456789",
+		}},
+	}
+	items := []beads.WorkItem{
+		{ID: owed.WorkItemID, Status: "closed"},
+		{ID: published.WorkItemID, Status: "closed"},
+		{ID: "yoyodyne-open", Status: "open"},
+	}
+	problems := DeriveProblems(standing, items)
+	kinds := map[string]Problem{}
+	stalled := 0
+	for _, problem := range problems {
+		kinds[problem.Entry.ID] = problem
+		if problem.Kind == ProblemStalled {
+			stalled++
+		}
+	}
+	for _, id := range []string{owed.ID, published.ID} {
+		if problem := kinds[id]; problem.Kind != ProblemLeftover || !strings.Contains(problem.Leftover, "is closed and this run has ended") || problem.NextTry != nil {
+			t.Errorf("%s on a closed item = %+v, want a leftover saying its item is closed", id, problem)
+		}
+	}
+	if problem := kinds["run-handed"]; problem.Kind != ProblemLeftover || !strings.Contains(problem.Leftover, "handed to the development manager in report report-0123456789") ||
+		problem.NextTry == nil || !problem.NextTry.Equal(handedAt.Add(runstate.MaintenanceTaskRetryEvery)) {
+		t.Errorf("the run whose clean-up was handed on = %+v, want a leftover naming the report and its next try", problem)
+	}
+	if problem := kinds["run-handed"]; problem.Entry.Mover != MoverDevelopmentManager ||
+		!strings.Contains(problem.Entry.Whose(), "the development manager's") || !strings.Contains(problem.Entry.Whose(), "`stop-cleanup`") {
+		t.Errorf("the run whose clean-up was handed on is %s's, saying %q; want the development manager's, naming her two decisions", problem.Entry.Mover, problem.Entry.Whose())
+	}
+	if answer := ownership.Resolve(kinds["run-handed"].Entry.Kind, kinds["run-handed"].Entry.ownershipRecord()); answer.Owner != MoverDevelopmentManager {
+		t.Errorf("the registry gives the handed-on run to %s, want the development manager", answer.Owner)
+	}
+	if kinds["run-open"].Kind != ProblemStalled || stalled != 2 {
+		t.Errorf("stalled = %d and the open item's owed step is %s, want only the open item's step and the stall counted as stalled", stalled, kinds["run-open"].Kind)
+	}
+	if !ProblemLeftover.Valid() || ProblemKinds()[len(ProblemKinds())-1] != ProblemLeftover {
+		t.Error("the leftovers are not the last of the model's kinds")
+	}
+	// With no tracker listing nothing is known to be closed, so nothing on an
+	// item is set apart and the entries stay where somebody will see them.
+	for _, problem := range DeriveProblems(Standing{ObservedAt: moment, NeedsHuman: []Attention{owed, published}}, nil) {
+		if problem.Kind == ProblemLeftover {
+			t.Errorf("%s was set apart with no listing to say its item is closed", problem.Entry.ID)
+		}
+	}
+}
+
+// A run whose every clean-up handed to the development manager she has
+// stopped is taken off the list entirely, and one she asked to have tried
+// again says so among the leftovers.
+func TestACleanUpTheDevelopmentManagerStoppedClearsItsEntry(t *testing.T) {
+	t.Parallel()
+	handedAt := moment.Add(-time.Hour)
+	entry := func(run string) Attention {
+		return owedStepAttention(runstate.State{RunID: run, WorkItemID: "yoyodyne-open", Status: runstate.StatusFailed, Phase: runstate.PhaseComplete,
+			ReconcileFindings: []runstate.ReconcileFinding{{Step: runstate.ReconcileRun, Problem: "move the worktree failed"}}})
+	}
+	task := func(run, decision string) runstate.MaintenanceTask {
+		return runstate.MaintenanceTask{RunID: run, WorkItemID: "yoyodyne-open", Step: runstate.ReconcileRun, Problem: "move the worktree failed",
+			Passes: 3, LatestAt: handedAt, HandedOnAt: &handedAt, ReportID: "report-0123456789",
+			Decision: &runstate.MaintenanceTaskDecision{Decision: decision, Reason: "decided so", At: moment}}
+	}
+	standing := Standing{
+		ObservedAt:    moment,
+		NeedsHuman:    []Attention{entry("run-stopped"), entry("run-retried")},
+		HandedOnTasks: []runstate.MaintenanceTask{task("run-stopped", runstate.MaintenanceDecisionStop), task("run-retried", runstate.MaintenanceDecisionRetry)},
+	}
+	problems := DeriveProblems(standing, nil)
+	if len(problems) != 1 || problems[0].Entry.ID != "run-retried" || problems[0].Kind != ProblemLeftover ||
+		!strings.Contains(problems[0].Leftover, "asked for it to be tried again at the next pass") {
+		t.Fatalf("problems = %+v, want only the retried run, saying it is tried at the next pass", problems)
+	}
+	if problems[0].NextTry != nil {
+		t.Errorf("the retried run says it is next tried at %s, want no day's wait beside a try at the next pass", problems[0].NextTry)
+	}
+	if problems[0].Entry.Mover != MoverDevelopmentManager {
+		t.Errorf("the retried run is %s's, want the development manager's until the retry settles it", problems[0].Entry.Mover)
+	}
+}
+
+// The run's entry on the needs-a-human line names the same owner as its
+// problem once a clean-up of it is handed on.
+func TestTheLineAndTheProblemsNameOneOwnerForAHandedOnCleanUp(t *testing.T) {
+	t.Parallel()
+	handedAt := moment.Add(-time.Hour)
+	standing := Standing{
+		ObservedAt: moment,
+		NeedsHuman: []Attention{owedStepAttention(runstate.State{RunID: "run-handed", WorkItemID: "yoyodyne-open", Status: runstate.StatusSucceeded,
+			Phase: runstate.PhaseCleaningUp, CleanupFailure: "remove worktree: directory busy"})},
+		HandedOnTasks: []runstate.MaintenanceTask{{RunID: "run-handed", WorkItemID: "yoyodyne-open", Step: runstate.ReconcileRun,
+			Problem: "remove worktree: directory busy", Passes: 3, LatestAt: handedAt, HandedOnAt: &handedAt, ReportID: "report-0123456789"}},
+	}
+	if standing.NeedsHuman[0].Mover != MoverHarness {
+		t.Fatalf("the entry starts as %s's, want the harness's before anything is handed on", standing.NeedsHuman[0].Mover)
+	}
+	standing.SetProblems(nil)
+	if line, problem := standing.NeedsHuman[0].Mover, standing.Problems[0].Entry.Mover; line != MoverDevelopmentManager || problem != MoverDevelopmentManager {
+		t.Fatalf("the line names %s and the problem %s, want the development manager on both", line, problem)
 	}
 }

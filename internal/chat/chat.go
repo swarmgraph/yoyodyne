@@ -405,6 +405,11 @@ type Options struct {
 	// into her conversation and no other, and a conversation without one refuses
 	// both decisions rather than recording one nothing will carry out.
 	Publications StoppedPublications
+	// Cleanups is where the development manager's decision about a clean-up the
+	// maintenance pass handed to her is recorded: try it again now, or stop
+	// trying it (cleanupdecision.go). It is wired into her conversation and no
+	// other, and a conversation without one refuses both decisions.
+	Cleanups HandedOnCleanups
 	// Claims is where the development manager's decision about a spent re-run
 	// claim is recorded: give it back, or leave it spent (claimdecision.go). It is
 	// wired into her conversation and no other, and a conversation without one
