@@ -8,7 +8,7 @@ supports:
 covers:
     - internal/doccoverage
     - internal/doccheck
-checked_at: 5998dbcc2d032f4ead21fbe7fad84a49f4d21586
+checked_at: e7a1195edec4b6c06bc5a3a50b006c61dd8e34a4
 status: active
 revisions:
     - action: created
@@ -51,6 +51,10 @@ revisions:
       by: architect
       at: 2026-12-03T16:43:37.332758Z
       reason: 'Approves amendment-bcf55bc3d523f4a0276f84a68d1a4f6b from the developer of the history-less checkout fix (yoyodyne-wd2q): where the checkout lacks the target branch''s history, a checked_at the header check cannot find is reported as cannot tell, never as off the branch. The harness''s own document checks, which hold the history, still refuse a header truly off the branch. Two alternatives rejected. Only section 1 changes.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T17:05:16.821341Z
+      reason: 'Approves amendment-0b6b21400568ab3d26d131c1dd353ec1 from the developer of the fix for checkouts without history (yoyodyne-wd2q): GitHub''s test job fetches the whole history, so a header truly off main is refused there too; cannot tell covers any checkout still lacking it. Says the harness''s own document checks keep such a header off main. Replaces this morning''s rejection of the fetch, since only full test jobs pay for it. Section 1 only.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -102,6 +106,11 @@ approvals:
       by: harness
       at: 2026-12-03T16:43:37.332758Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4651, for document-4651.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 10
+      by: harness
+      at: 2026-12-03T17:05:16.821341Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4655, for document-4655.1 under the automatic approval policy
 ---
 # Design document upkeep
 
@@ -142,9 +151,15 @@ Both are built in the first build piece (yoyodyne-ihd7.2), with the header field
 
 Invariants keep their own scheme and already name the paths they constrain under scope; the map reads scope as covers and does not ask them to change.
 
-The header check, added to the document checks, refuses a header whose `covers` names a path that does not exist at the commit being checked, or whose `checked_at` is a commit the checkout holds that is not on the target branch. A document with no `covers` is not refused, and is listed by the map as describing no code.
+The header check, added to the document checks, refuses a header whose `covers` names a path that does not exist at the commit being checked, or whose `checked_at` is not a commit on the target branch. A document with no `covers` is not refused, and is listed by the map as describing no code.
 
-**A checkout made without its history.** Where the checkout running the check was made without the target branch's history, as GitHub's test job makes it, a `checked_at` the check cannot find in that checkout is not refused. The check reports, naming the document, that it cannot tell whether the commit is on the target branch because the history is missing, and it never reports such a header as off the target branch. On December 3, 2026 GitHub's test job, checking out without history, reported 31 correct headers as wrong; the fix for that (yoyodyne-wd2q) makes the check tell the two apart. The harness's own document checks run in a checkout that holds the history, so a header that is truly off the target branch is still refused before it lands. Two alternatives were rejected: having GitHub's job fetch the whole history, because it lengthens every documents-only job to check one field; and refusing a commit the check cannot find, because correct headers then fail whenever the history is missing.
+**A checkout without its history.** The check can tell that a commit is off the target branch only where the checkout holds that branch's history. On December 3, 2026, 31 correct headers failed GitHub's test job because that job checked out only the latest commit, so the commits their `checked_at` named were not there to find (the fix for checkouts without history, yoyodyne-wd2q). The rule is:
+
+- **Cannot tell, not refused.** Where the commit named in `checked_at` is not in the checkout at all, the check reports that it cannot tell because the history is missing, and does not refuse the header as off the target branch. A correct header is never failed for the way a checkout was made.
+- **GitHub's test job fetches the whole history,** so a `checked_at` truly off the target branch is refused there as it is in the harness's own checks. Only jobs that run the full tests pay for the fetch: a change that touches only documents passes in that job's first step, before any checkout.
+- **The harness's own document checks have the history** and refuse a header truly off the target branch before the document lands. That is what keeps such a header off main. GitHub's test job checks every document header in the repository, so a wrong header that did reach main would fail the next code change's job, a change that never touched it.
+
+Rejected: refusing a commit the check cannot find, because it fails correct headers in every checkout made without its history. Also rejected: leaving GitHub's test job without the history, which an earlier revision of this design chose to keep that job short. The cost falls only on jobs already running the full tests, and without the history that job cannot refuse a wrong header at all.
 
 **Why still true results are not written into the header at once.** A quick check after a landing (section 4) that finds a document still true would, if it moved `checked_at` in the file, make a document landing for nearly every code landing. That breaks the second rule. So the harness records each check's result in its own record of document checks, kept in its state folder, and the header's `checked_at` moves only when the document's text changes, or in the one landing a week that section 5 describes. Wherever the harness says when a document was last checked, it reads the later of the header and that record.
 
