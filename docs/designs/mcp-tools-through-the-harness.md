@@ -4,6 +4,19 @@ kind: design
 title: 'MCP tools through the harness: a role asks, the harness checks, calls and records, and no agent holds a server'
 supports:
     - v1-goals
+covers:
+    - internal/mcpcall
+    - internal/mcpcredential
+    - internal/config/mcp.go
+    - internal/chat/mcp.go
+    - internal/cli/mcp.go
+    - internal/cli/chatmcp.go
+    - internal/cli/mcppath.go
+    - internal/orchestrator/mcpask.go
+    - internal/review/mcpcalls.go
+    - internal/readmodel/mcpcalls.go
+    - internal/backend/conformance/mcp_test.go
+checked_at: 11140936a4ce784d38de7d55a7fe30a08c7628ec
 status: active
 revisions:
     - action: created
@@ -30,6 +43,10 @@ revisions:
       by: architect
       at: 2026-11-22T22:15:50.167118Z
       reason: 'Brings the list of what is enforced into line with the code, from the second reading of the design review for tools and intake: signing in, renewal and the Slack route move to not built, as does the rule for runs started from a message; the record is two lines; and the claim that a developer cannot touch .yoyodyne is corrected, with the decision that a change may not alter mcp or mcp_tools even under a grant, as new build piece 13.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T23:03:41.163482Z
+      reason: 'yoyodyne-ihd7.8: adds the list of code this design describes, read at main 11140936a4: the MCP package and credential stores, the configuration loading, the conversation and developer-run ways of asking, the reviewer''s copy of call records, the status read of them, the MCP commands, and the test that no role is launched with a server. The section''s text is unchanged.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -61,6 +78,11 @@ approvals:
       by: harness
       at: 2026-11-22T22:15:50.167118Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3597, for document-3597.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 6
+      by: harness
+      at: 2026-12-03T23:03:41.163482Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4986, for document-4986.1 under the automatic approval policy
 ---
 # MCP tools through the harness
 
