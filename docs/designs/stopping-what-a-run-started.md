@@ -4,6 +4,18 @@ kind: design
 title: Stopping every process a run started when the run ends
 supports:
     - v1-goals
+covers:
+    - internal/execution/runprocesses.go
+    - internal/execution/runprocesses_connections.go
+    - internal/execution/runprocesses_connections_linux.go
+    - internal/execution/runprocesses_darwin.go
+    - internal/execution/runprocesses_linux.go
+    - internal/execution/runprocesses_lsof.go
+    - internal/execution/runprocesses_other.go
+    - internal/execution/runprocesses_systemread.go
+    - internal/execution/runprocesses_inuse.go
+    - internal/execution/startedby.go
+checked_at: ff67eb230966c0e653fd5545736764b25a1378d1
 status: active
 revisions:
     - action: created
@@ -22,6 +34,10 @@ revisions:
       by: architect
       at: 2026-11-28T10:38:49.932105Z
       reason: 'Answers reviewer report ebda7f24 on yoyodyne-ifd.428.218.2: Decisions 5 and 6 and ''Where it lives'' now say connections are read with lsof on macOS, and on Linux from /proc and by asking the kernel, as that piece built. Decision 2 again says a process with a sign of the run is stopped unless Decision 6 leaves it running, which the last revision lost. Nothing else changes.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T14:43:21.515346Z
+      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers, the files in internal/execution that find a run''s processes, read their connections, decide when one is still in use, and stop them, as listed at main ff67eb230966. The section is resent word for word; nothing the design says changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -43,6 +59,11 @@ approvals:
       by: harness
       at: 2026-11-28T10:38:49.932105Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4354, for document-4354.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 4
+      by: harness
+      at: 2026-12-03T14:43:21.515346Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4569, for document-4569.1 under the automatic approval policy
 ---
 # Stopping every process a run started when the run ends
 
