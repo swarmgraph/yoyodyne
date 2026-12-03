@@ -27,6 +27,10 @@ revisions:
       by: architect
       at: 2026-12-03T00:38:15.274184Z
       reason: 'Reviewer report 9342d7c1 on the waiting document piece (yoyodyne-xi5w): section 7 asks the operator whether a kept document should land now, but no build piece carried out his answer. Adds a fourth piece: the answer is recorded once on the waiting record, let it land starts the publishing run through the same start tie uses, keep it is recorded and asks nothing more, and the answer comes in through the epic mode design''s existing path. Adds the reviewer check. Rest unchanged.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T02:06:57.597564Z
+      reason: 'Answers the two questions holding the second half of the scheduled document pass (yoyodyne-ihd7.5.1), decided Dec 2 under amendment-797f816356c950d2d412cd2a193cfda1 and not written until now: revisions are written in an architect upkeep conversation of her own, one fresh turn per document, no tools, own limits; the weekly header landing is the harness''s own reviewed write with no revision entry. The command that writes one document is built there, not in the epic mode piece (yoyodyne-ihd7.7).'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -53,6 +57,11 @@ approvals:
       by: harness
       at: 2026-12-03T00:38:15.274184Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4480, for document-4480.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 5
+      by: harness
+      at: 2026-12-03T02:06:57.597564Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4493, for document-4493.1 under the automatic approval policy
 ---
 # Design document upkeep
 
@@ -172,16 +181,27 @@ Status shows how many documents are in each of the first two states and the olde
 
 ## 5. The scheduled run within a weekly budget
 
-**The run.** Once a day, the architect's scheduled document run takes documents due, needs update first, then needs review, the longest waiting first in each. For each one it gets a fresh session on the model configured for document upkeep, defaulting to the standard model and never the strongest, with tools that read the repository at main and nothing else. It either:
+**The run.** Once a day, the harness takes documents due, needs update first, then needs review, the longest waiting first in each, and works them in a conversation of the architect's own kept for document upkeep, apart from the conversation where she does her other work. Each document is one turn of that conversation, started afresh, on the model configured for document upkeep, defaulting to the standard model and never the strongest.
 
-- writes a revision of the document from the code as it is, which takes the ordinary route for the architect's documents: the word and link checks, confirmation under the designs approval setting, and a reviewed landing; or
-- records that the document is still true after all, which clears it from the list.
+- **No tools.** The provider adapters refuse every tool to a role that only reads, and this design does not change that. The turn reads the repository the way the architect's conversation already does: it names paths, and the harness reads them at the current commit of main and hands them back. It is handed the document whole, what the last check found, and the change to its covered paths since it was last checked.
+- **The ordinary route.** It writes through the same document block the architect's conversation uses, so a revision gets the word and link checks, confirmation under the designs approval setting, and a reviewed landing, recorded under the architect with the upkeep conversation named. Or it records that the document is still true after all, which clears it from the list.
+- **Its own limits.** The upkeep conversation has its own count of waiting documents, with the same limit as any conversation, and its own count of returned runs, so it never takes the places of the architect's ordinary conversation and never stops her ordinary writing. When its waiting places are full, the documents still due stay on the list and the run stops for the day, saying so on status. A document it wrote that epic mode keeps waiting is shown and handled as section 7 says for any writer.
+- **One document per turn.** A second document written in the same turn is refused and stays due.
+- **Not asked again.** A document whose latest recorded answer is untrue, and whose covered paths have not changed since, is taken straight to a turn with no further quick check.
 
-The run is the architect's: what it writes is recorded under the architect, and a part description or design it cannot settle from the code is left on the list as needs update with what it found, for the architect's next pass. It never takes a developer seat.
+The run is the architect's: what it writes is recorded under the architect, and a document it cannot settle from the code is left on the list as needs update with what it found, for the architect's next pass. It never takes a developer seat. A turn stopped by a restart leaves its document due.
 
-**The budget.** The setting `documents.upkeep_weekly_budget` names the most the harness spends on document upkeep in one week, in dollars. Left unset, it is a tenth of the previous week's known provider spend, as the weekly figures record it; in a project's first week it is unlimited until one week has been recorded. The week is the one the weekly figures already use. Both quick checks and scheduled runs count, by provider reported cost. The run checks the budget before each document and stops when what is left would not cover the larger of that document's last upkeep cost or one dollar. Status shows the budget, what has been spent, and when spent, that documents due wait until the next week begins, with its start in local time.
+**The command that writes one document.** `yoyo document update` (section 8) is one turn of the same upkeep conversation on the one document named, through the same route and the same budget. It is built with the revision writing, in the second half of piece 4 (yoyodyne-ihd7.5.1), not in the epic mode piece (yoyodyne-ihd7.7), which lands without it; nothing waits for it. Until it is built, the command is not offered.
+
+**The budget.** The setting `documents.upkeep_weekly_budget` names the most the harness spends on document upkeep in one week, in dollars. Left unset, it is a tenth of the previous week's known provider spend, as the weekly figures record it; in a project's first week it is unlimited until one week has been recorded. The week is the one the weekly figures already use. Both quick checks and scheduled runs count, by provider reported cost, and so does the command that writes one document. The run checks the budget before each document and stops when what is left would not cover the larger of that document's last upkeep cost or one dollar. Status shows the budget, what has been spent, and when spent, that documents due wait until the next week begins, with its start in local time.
 
 **The weekly header landing.** Once a week, the first scheduled run of the week makes one landing that moves `checked_at` in every document whose record says still true at a later commit. It is one document landing for the whole week.
+
+- **The harness's own write, not a role's.** It changes only that one header field in each file. It starts from no conversation, needs no confirmation, adds no entry to any document's revision log, and is recorded in the harness's record of document checks with each file and the commit it moved to.
+- **Still reviewed.** It goes through the route for landing documents and runs the document checks. Its reviewer is told that only `checked_at` may change, and refuses the landing if anything else did.
+- **Handed back.** Every header stays as it was. The record of document checks still says what was checked when, so nothing is lost, and the next week's landing tries again.
+
+**Rejected.** A fresh architect conversation for each document, because it would escape the limit on waiting documents that every conversation is held to. Giving the upkeep turn tools that read the repository, because roles that only read are refused tools, and reads through the harness already serve. Recording the header landing as an architect revision of each document, because it changes no text a role decided, and would fill every revision log with entries saying nothing.
 
 **Documents do not take code's turns.** A document landing runs the project's document checks only, on its own count of landings, never on a developer seat, as the route for landing documents already says. Where the merge queue is on, a document entry never starts ahead of a code entry already waiting. That route also says documents merge through the queue where it is on; whether the queue today orders entries so that a document never delays a code entry is settled by the decision record on documents and code in one merge queue, which this design has not been checked against. Piece 4 reads that record and the queue's code first. Where they already meet this rule, piece 4 adds a test that shows it; where they do not, piece 4 changes the order, and the architect revises that record to match.
 
