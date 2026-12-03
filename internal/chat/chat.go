@@ -2308,7 +2308,7 @@ func (s *Session) Send(ctx context.Context, message string) (Reply, error) {
 			}
 			if undelivered != "" || handBack {
 				undelivered += renderMemoryResults(outcomes)
-			} else if err := s.carryResults(renderMemoryResults(outcomes)); err != nil {
+			} else if err := s.carryMemoryResults(outcomes); err != nil {
 				return reply, err
 			}
 		}

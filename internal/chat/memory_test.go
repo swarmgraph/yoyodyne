@@ -2,7 +2,9 @@ package chat
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -344,6 +346,128 @@ func TestTheMemoryContractStatesTheBoundsTheHarnessHolds(t *testing.T) {
 	}
 	if runstate.MaxMemoryLiveBytes != 32<<10 || !strings.Contains(memoryContract, "held to 32 KiB") {
 		t.Errorf("the contract's live budget does not match MaxMemoryLiveBytes = %d", runstate.MaxMemoryLiveBytes)
+	}
+	if memoryWarnPercent != 80 || !strings.Contains(memoryContract, "warns you from 80 percent full") {
+		t.Errorf("the contract's warning level does not match memoryWarnPercent = %d", memoryWarnPercent)
+	}
+}
+
+// Every turn of a role that keeps a memory says how full it is. Below the warning
+// level that is all it says; from the warning level on it also tells the role to
+// make room and names its largest notes.
+func TestEveryTurnSaysHowFullTheMemoryIsAndWarnsFromEightyPercent(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		notes   []int
+		holds   string
+		warning bool
+		largest string
+	}{
+		"empty":         {holds: "Your memory holds 0 of its 32768 bytes (0 percent full)."},
+		"below warning": {notes: []int{8192, 8192, 8192, 1638}, holds: "Your memory holds 26214 of its 32768 bytes (79 percent full)."},
+		"at warning":    {notes: []int{8192, 8192, 8192, 1639}, holds: "Your memory holds 26215 of its 32768 bytes (80 percent full).", warning: true, largest: `"note-0" (8192 bytes), "note-1" (8192 bytes), "note-2" (8192 bytes)`},
+		"nearly full":   {notes: []int{8192, 8192, 8192, 7000}, holds: "Your memory holds 31576 of its 32768 bytes (96 percent full).", warning: true, largest: `"note-0" (8192 bytes)`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			root := t.TempDir()
+			memories, err := runstate.NewMemoryStore(root, "yoyodyne")
+			if err != nil {
+				t.Fatalf("NewMemoryStore() error = %v", err)
+			}
+			role := domain.RoleArchitect
+			for index, size := range tc.notes {
+				rememberEarlier(t, memories, role, fmt.Sprintf("note-%d", index), strings.Repeat("a", size))
+			}
+			provider := &fakeBackend{results: []backendapi.RunResult{{SessionID: "session-1", FinalText: "Noted."}}}
+			options := testOptions(t, provider)
+			options.Role, options.Agent = role, string(role)
+			options.Store = newTestStore(t, root)
+			options.Memories = memories
+			session := openTestSession(t, options)
+			if _, err := session.Send(context.Background(), "Anything?"); err != nil {
+				t.Fatalf("Send() error = %v", err)
+			}
+			prompt := provider.requests[0].Prompt
+			if !strings.Contains(prompt, "# What you remember") || !strings.Contains(prompt, tc.holds) {
+				t.Errorf("the turn does not say %q:\n%s", tc.holds, prompt)
+			}
+			warned := strings.Contains(prompt, "Warning: your memory is")
+			if warned != tc.warning {
+				t.Errorf("warned = %v, want %v:\n%s", warned, tc.warning, prompt)
+			}
+			if tc.warning && (!strings.Contains(prompt, "compact or retire notes now") || !strings.Contains(prompt, tc.largest)) {
+				t.Errorf("the warning does not say how to make room or name %s:\n%s", tc.largest, prompt)
+			}
+		})
+	}
+}
+
+// A note refused because the memory is full is handed back whole on the role's
+// next turn, saying it was not kept, so the finding it held is not lost with it.
+func TestANoteRefusedForWantOfRoomIsHandedBackInFull(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	memories, err := runstate.NewMemoryStore(root, "yoyodyne", "sk-live-secret")
+	if err != nil {
+		t.Fatalf("NewMemoryStore() error = %v", err)
+	}
+	role := domain.RoleArchitect
+	for index := 0; index < 4; index++ {
+		rememberEarlier(t, memories, role, fmt.Sprintf("note-%d", index), strings.Repeat("a", 8192))
+	}
+	finding := "The publishing design's build 7 still names the old evidence record; the reviewer will refuse the next change against it.\nSecond line, token sk-live-secret, kept whole."
+	block, err := json.Marshal(map[string]any{"memories": []map[string]any{
+		{"action": "remember", "memory": "design-finding", "subject": "publishing-design", "text": finding},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider := &fakeBackend{results: []backendapi.RunResult{
+		{SessionID: "session-1", FinalText: "Found something.\n\n" + memoryBlock(string(block))},
+		{SessionID: "session-1", FinalText: "Noted."},
+	}}
+	options := testOptions(t, provider)
+	options.Role, options.Agent = role, string(role)
+	options.Store = newTestStore(t, root)
+	options.Memories = memories
+	options.RedactValues = []string{"sk-live-secret"}
+	session := openTestSession(t, options)
+
+	reply, err := session.Send(context.Background(), "Look at the design.")
+	if err != nil {
+		t.Fatalf("Send() error = %v", err)
+	}
+	if len(reply.Memories) != 1 || reply.Memories[0].Recorded || !reply.Memories[0].budgetRefused {
+		t.Fatalf("reply.Memories = %+v, want one write refused for want of room", reply.Memories)
+	}
+	if strings.Contains(session.state.PendingTrackerResults, "sk-live-secret") {
+		t.Errorf("the conversation record holds the note unredacted:\n%s", session.state.PendingTrackerResults)
+	}
+	if _, err := session.Send(context.Background(), "And?"); err != nil {
+		t.Fatalf("Send() error = %v", err)
+	}
+	next := provider.requests[1].Prompt
+	for _, required := range []string{
+		`remember "design-finding": not recorded:`,
+		"Your memory was too full, so this note was not kept. Here it is in full",
+		"About: publishing-design",
+		`--- start of the note "design-finding" that was not kept ---`,
+		strings.Replace(finding, "sk-live-secret", "[REDACTED]", 1),
+		`--- end of the note "design-finding" that was not kept ---`,
+		"Warning: your memory is 100 percent full.",
+	} {
+		if !strings.Contains(next, required) {
+			t.Errorf("the next turn does not carry %q:\n%s", required, next)
+		}
+	}
+	// A write refused for another reason hands nothing back: its note was never
+	// short of room, and the refusal itself says what to fix.
+	if outcome := (MemoryOutcome{ID: "m1.1", Write: MemoryWrite{Action: memoryCompact, Memory: "x", Text: "y"}, Failure: "no revision 9"}); strings.Contains(renderMemoryResults([]MemoryOutcome{outcome}), "was not kept") {
+		t.Error("a write refused for something other than room was handed back")
 	}
 }
 

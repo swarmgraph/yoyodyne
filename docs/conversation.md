@@ -1847,6 +1847,12 @@ memories are carried up to 16 KiB and the rest are named as left out rather than
 dropped silently. What an agent's side threads concluded still arrives in its own
 block, as before, and is not repeated here.
 
+**Every turn also says how full the memory is**: how many of the 32,768 bytes
+everything the agent knows takes up, and what percent that is, counting the side
+threads' merges because the budget counts them too. From 80 percent full the turn
+also warns the role to compact or retire notes before a write is refused, and
+names its three largest notes by name and size.
+
 **A turn records what it learned** by ending its reply with a `yoyodyne-memory`
 block: `remember` records a memory or a new revision of one, `retire` takes one
 out of the briefing and says why it stopped being true, and `compact` folds a
@@ -1857,7 +1863,9 @@ writes a reply, 8 KiB each, 32 KiB for everything the agent knows), and recorded
 with the conversation, turn, provider, model, account, and configuration that
 wrote it. A write the store refuses — past the budget, compacting a revision that
 does not exist — is told to the role on its next turn rather than failing the
-reply. You are told what was written as it happens, in the transcript and in
+reply. A note refused because the memory is full is handed back to the role in
+full on that turn, with its subject, saying it was not kept, so a finding the
+note held is not lost with it; the role can make room and record it again. You are told what was written as it happens, in the transcript and in
 `--json` (`memories`):
 
 ```text
@@ -4286,7 +4294,8 @@ the proposed total, the current total, the budget, and the three largest current
 memories by name and size, so the role can shorten or retire one. A budget
 refusal during the save turn does not stop the session rebuild or the waiting
 reply. The role receives the refused write's result on its next turn, including
-the turn answering the waiting message after the rebuild.
+the turn answering the waiting message after the rebuild, and with it the whole
+text of the refused note.
 
 **A recurring turn starts a provider session of its own.** Everything above
 is about a turn the operator opens, which resumes the conversation's session

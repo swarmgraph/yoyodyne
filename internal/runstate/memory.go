@@ -1015,6 +1015,20 @@ func (t *memoryTip) record(revision MemoryRevision) {
 	t.Live = live
 }
 
+// LiveMemoryBytes is how much of MaxMemoryLiveBytes the given memories spend:
+// the text of the current revision of each one not retired, measured exactly as
+// a write is measured against the budget, so what a role is told it holds is
+// what its next write is refused over.
+func LiveMemoryBytes(memories []Memory) int {
+	total := 0
+	for _, memory := range memories {
+		if !memory.Retired() {
+			total += len(memory.Current().Text)
+		}
+	}
+	return total
+}
+
 // affordable is the budget, asked of the write that is about to happen.
 //
 // It is the live budget and only the live budget. What an agent knows is what
