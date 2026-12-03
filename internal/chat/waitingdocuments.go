@@ -538,3 +538,37 @@ func (s *Session) answerDocumentRequests(ctx context.Context, parsed parsedReply
 	}
 	return answer, nil
 }
+
+// keepWritesPerMessage keeps the writes Options.WritesPerMessage still allows
+// this message, given how many it has already recorded, and says what was
+// refused past it. A refused write is recorded nowhere: the document it would
+// have revised stays as it was, and the role is told why.
+func (s *Session) keepWritesPerMessage(writes []artifact.Write, recorded int) ([]artifact.Write, string) {
+	limit := s.options.WritesPerMessage
+	if limit <= 0 || recorded+len(writes) <= limit {
+		return writes, ""
+	}
+	room := max(limit-recorded, 0)
+	var refused []string
+	for _, write := range writes[room:] {
+		refused = append(refused, strings.TrimSpace(write.ID))
+	}
+	told := fmt.Sprintf("Refused: %s. This conversation writes %d document(s) in one turn, and this turn already wrote what it may, so nothing of %s was recorded and it stays on the list of documents due.\n",
+		strings.Join(refused, ", "), limit, strings.Join(refused, ", "))
+	return writes[:room], told
+}
+
+// Turns is how many turns the conversation has taken.
+func (s *Session) Turns() int { return s.state.Turns }
+
+// WrittenAfter is every write this conversation recorded after turn, in the
+// order written, whatever has become of it since.
+func (s *Session) WrittenAfter(turn int) []PendingWrite {
+	var written []PendingWrite
+	for _, record := range s.writes {
+		if record.pending.Turn > turn {
+			written = append(written, record.pending)
+		}
+	}
+	return written
+}

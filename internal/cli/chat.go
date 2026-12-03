@@ -679,6 +679,12 @@ type preparedChat struct {
 	// model is the selector this session's turns ask for in place of the agent's
 	// own, and empty for every session but a recurring task's that named one.
 	model string
+	// spendPhase is what the session's turns are charged as, empty for a
+	// conversation, and writesPerMessage the most documents one message may
+	// write, zero for no limit. Both are set for the architect's document
+	// upkeep conversation alone (docupkeep.go).
+	spendPhase       runstate.SpendPhase
+	writesPerMessage int
 }
 
 // definitionCapabilities is the capability set a conversation is held to where
@@ -1306,9 +1312,14 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 		Remit:           agent.Remit.Text,
 		// The lane the instance's tracker writes are confined to, enforced at the
 		// act in the conversation's authority table.
-		Lane:     agent.Lane,
-		Agent:    name,
-		Provider: agent.Backend,
+		Lane: agent.Lane,
+		// The name the conversation is kept under, which is the agent's own for
+		// every conversation but the architect's document upkeep one, kept
+		// beside her ordinary conversation under a name of its own.
+		Agent:            p.identity.Agent,
+		SpendPhase:       p.spendPhase,
+		WritesPerMessage: p.writesPerMessage,
+		Provider:         agent.Backend,
 		// The lightest model of the provider this agent runs on, which is the one
 		// the reading helper's session asks for; empty where the provider names
 		// none, and the helper is then refused for it, saying why.

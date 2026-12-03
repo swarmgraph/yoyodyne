@@ -304,7 +304,7 @@ not be paired with its concern instead.
 | `role.go` | role authority, `SystemPrompt`, `WithRemit` |
 | `document.go`, `documentpublication.go`, `documentlanded.go` | document writes, policy confirmation, durable publication and returns to the owner; documents found landed by another route, `/landed`, `/drop` |
 | `documentreturns.go` | a revision held after three returned runs, and the development manager's `held_document` action that releases or declines it |
-| `waitingdocuments.go` | one waiting revision per document, eight waiting documents per role, replacing, withdrawing and listing a role's own, and answering every write |
+| `waitingdocuments.go` | one waiting revision per document, eight waiting documents per role, replacing, withdrawing and listing a role's own, and answering every write; `keepWritesPerMessage`, which refuses a write past `Options.WritesPerMessage` (one, for the architect's document upkeep conversation, `internal/cli/docupkeep.go`), and `Turns` / `WrittenAfter`, which say what one message wrote |
 | `epicdocuments.go` | documents while epic mode is on: the refusal of a write inside no open epic, the line naming the open epics, and `tie` |
 | `sendinghold.go` | a hold on sending one document, lifted when its named work item closes; the notes a document leaves on the items it answers |
 | `compact.go`, `memory.go` | session compaction and the role's own memory |
@@ -331,7 +331,7 @@ not be paired with its concern instead.
 | `tool.go`, `runinspect.go`, `health.go`, `recover.go` | the audit every tool call passes (`auditTool`); `log.read`; `run.inspect` and `run.verify` over `internal/runinspect`; `health.observe` and `health.follow` over `internal/health`; `run.recover` over `internal/runrecover` (`performRecoveries`) |
 | `shorten.go` | showing a long block of the harness's output after an answer as its first lines on a terminal, and in full on Ctrl-O |
 | `stream.go`, `activity.go`, `wording.go`, `replycut.go` | showing a reply while it arrives; plain-words findings; cut replies |
-| `spend.go` | what a turn spends, attributed |
+| `spend.go` | what a turn spends, attributed, under `Options.SpendPhase` where it is set (document upkeep, for the architect's document upkeep conversation) |
 
 ## Tests
 

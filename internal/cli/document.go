@@ -4,9 +4,12 @@ package cli
 // history alone, which documents cover a file, which code no part description
 // covers, which documents are behind the code they cover, and which are due;
 // those spend nothing and change nothing, and internal/doccoverage works out
-// every answer. `yoyo document check` is the one that spends: it makes the
-// quick check of the one document a person names (internal/doccheck, one.go),
-// for a project run by hand (docs/designs/design-document-upkeep.md, section 8).
+// every answer. `yoyo document check` and `yoyo document update` spend: the
+// first makes the quick check of the one document a person names
+// (internal/doccheck, one.go), for a project run by hand
+// (docs/designs/design-document-upkeep.md, section 8), and the second takes one
+// writing turn of the architect's document upkeep conversation on it
+// (docupkeep.go).
 
 import (
 	"context"
@@ -43,6 +46,8 @@ func runDocument(ctx context.Context, args []string, stdout, stderr io.Writer) i
 		return documentCommand(ctx, "due", args[1:], 0, stdout, stderr, documentDue)
 	case "check":
 		return documentCommand(ctx, "check", args[1:], 1, stdout, stderr, documentCheckOne)
+	case "update":
+		return runDocumentUpdate(ctx, args[1:], stdout, stderr)
 	case "help", "-h", "--help":
 		printDocumentUsage(stdout)
 		return 0
@@ -63,11 +68,35 @@ Commands:
                   week's budget for document upkeep
   check <id>      make the quick check of that one document against the target
                   branch now, record what it found, and spend against the budget
+  update <document>
+                  have the architect revise one document, by id or path, to match
+                  the code it covers
 
-All but check read only the documents' headers, the record of document checks
-and the target branch's history, and spend nothing. Check asks the lightest
-model of the architect's provider about the one document named and nothing
-else; epic mode never refuses it. Options: --config <path>, --json.`)
+All but check and update read only the documents' headers, the record of
+document checks and the target branch's history, and spend nothing. Check asks
+the lightest model of the architect's provider about the one document named and
+nothing else; epic mode never refuses it. Options: --config <path>, --json.
+
+update takes one turn of the architect's conversation kept for document
+upkeep, on the cheaper model, charged against the week's budget for document
+upkeep. What it writes is checked, confirmed and landed through a reviewed run
+like anything the architect writes. Options: --config <path>.`)
+}
+
+func runDocumentUpdate(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("document update", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	configPath := flags.String("config", "", "configuration file path (default: the nearest project configuration)")
+	parsed, err := parseArguments(flags, args)
+	if err != nil {
+		return 2
+	}
+	if len(parsed) != 1 {
+		fmt.Fprintf(stderr, "document update takes 1 argument, the document's id or path, and was given %d\n", len(parsed))
+		printDocumentUsage(stderr)
+		return 2
+	}
+	return documentUpdate(ctx, *configPath, parsed[0], stdout, stderr)
 }
 
 // documentMap is what every document command reads: the documents in force
@@ -82,8 +111,11 @@ type documentMap struct {
 	// checks is the latest quick check of each document, empty where the
 	// record of document checks is not there to read.
 	checks map[string]doccoverage.CheckResult
-	// budget reads the week's budget for document upkeep.
-	budget func() (doccheck.Budget, error)
+	// budget reads the week's budget for document upkeep, and upkeepRoom the
+	// places for waiting documents free in the architect's document upkeep
+	// conversation.
+	budget     func() (doccheck.Budget, error)
+	upkeepRoom func() (int, error)
 	// configPath is the configuration the map was read from, which a command
 	// that builds more than the map reads again.
 	configPath string
@@ -144,6 +176,7 @@ func loadDocumentMap(configPath string) (documentMap, error) {
 		git:         doccoverage.Git{Process: execution.OSProcessRunner{}, Directory: repository},
 		checks:      checks,
 		budget:      statusUpkeepBudget(resolved),
+		upkeepRoom:  upkeepRoomFor(resolved),
 		configPath:  resolved.Path,
 	}, nil
 }

@@ -717,6 +717,16 @@ type Options struct {
 	// like the rest, and a conversation without one costs what it costs and
 	// records nothing.
 	Spend spend.Log
+	// SpendPhase is what every turn's cost line is charged as. Empty is
+	// runstate.SpendPhaseConversation; the architect's document upkeep
+	// conversation is charged as document upkeep, so its turns count against
+	// the week's budget for it (upkeep.go in internal/doccheck).
+	SpendPhase runstate.SpendPhase
+	// WritesPerMessage is the most documents one message may write; a write
+	// past it is refused and handed back, and the documents before it go on as
+	// any write does. Zero sets no limit. The document upkeep conversation
+	// writes one document a turn, so a second is refused and stays due.
+	WritesPerMessage int
 	// ToolUse compares the tool calls each invocation made with the tool access
 	// it was launched under and reports what does not match (internal/tooluse).
 	// It only observes; nil reports nothing, which is for a test.
@@ -1787,6 +1797,9 @@ func (s *Session) Send(ctx context.Context, message string) (Reply, error) {
 	// repositoryAskRounds counts the reading helper's sessions this message.
 	repositoryAskRounds := 0
 	documentHandedBack := false
+	// writtenThisMessage counts the documents this message has recorded, which
+	// Options.WritesPerMessage bounds.
+	writtenThisMessage := 0
 	concernHandedBack := false
 	logRounds := 0
 	runRounds := 0
@@ -1930,6 +1943,11 @@ func (s *Session) Send(ctx context.Context, message string) (Reply, error) {
 		// other actions and return the reason to the role once in this message;
 		// another refusal waits durably for its next turn instead of looping.
 		var documentResult string
+		var pastLimit string
+		parsed.Writes, pastLimit = s.keepWritesPerMessage(parsed.Writes, writtenThisMessage)
+		if pastLimit != "" {
+			reply.DocumentRefusals = append(reply.DocumentRefusals, pastLimit)
+		}
 		if err := s.refuseWrites(ctx, parsed.Writes); err != nil {
 			if auditErr := s.auditRefusedWrites(ctx, len(parsed.Writes), err); auditErr != nil {
 				return reply, auditErr
@@ -1946,6 +1964,7 @@ func (s *Session) Send(ctx context.Context, message string) (Reply, error) {
 				documentHandedBack = true
 			}
 		}
+		documentResult += pastLimit
 		// A concern naming a goal nothing records is refused the way a document is:
 		// as a result handed back to the role once in this message, and carried to
 		// its next turn after that, while the rest of the reply goes on. A whole
@@ -2032,6 +2051,7 @@ func (s *Session) Send(ctx context.Context, message string) (Reply, error) {
 		// approval arriving in a later process names something that was written
 		// down rather than something a process remembered.
 		written, err := s.recordWrites(parsed.Writes)
+		writtenThisMessage += len(written)
 		if err == nil {
 			err = s.noteAnsweredItems(ctx, written)
 		}
