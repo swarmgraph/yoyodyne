@@ -5,6 +5,11 @@ title: Fresh factory health and preserved-run recovery
 supports:
     - management-and-supervision
     - program-manager
+covers:
+    - internal/health
+    - internal/runinspect
+    - internal/runrecover
+checked_at: cf26a4be719f10258f1298f71e3e10c4d46a2d4d
 status: active
 revisions:
     - action: created
@@ -51,6 +56,10 @@ revisions:
       by: architect
       at: 2026-11-23T23:53:42.645941Z
       reason: 'Sent again after review of run-b956df79: the section no longer cites the program manager design for a rule it does not yet state. It names that design''s November 21 wording as replaced beside the October 17 decision, and says which design decides meanwhile. The lane rule itself is unchanged: internal/chat/runinspect.go and health.go refuse any instance outside factory-flow. Read at main 1998757b3508.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T22:04:28.275767Z
+      reason: 'yoyodyne-ihd7.8: names the code this design covers, so a reader can go from the design to the code it describes. The health observation, run inspection and run recovery folders were each confirmed at main cf26a4be719f. The chat files the design names were not listed this turn, so they are left out. The design''s text is unchanged; this section is sent back word for word.'
 approvals:
     - revision: 0
       by: operator
@@ -106,6 +115,11 @@ approvals:
       by: harness
       at: 2026-11-23T23:53:42.645941Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3776, for document-3776.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 11
+      by: harness
+      at: 2026-12-03T22:04:28.275767Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4945, for document-4945.1 under the automatic approval policy
 ---
 # Purpose and scope
 
