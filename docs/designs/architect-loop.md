@@ -4,6 +4,10 @@ kind: design
 title: 'The architect loop: a windowed pass over what landed, reconciling decisions against documents first'
 supports:
     - v1-goals
+covers:
+    - internal/orchestrator/conversationlanding.go
+    - internal/orchestrator/standingrulings.go
+checked_at: 5d6a5397936996b589c0b497f09f2d346fd005f5
 status: active
 revisions:
     - action: created
@@ -34,6 +38,10 @@ revisions:
       by: architect
       at: 2026-11-22T22:45:44.570844Z
       reason: 'Part of checking every design against the code at main 7120a8560: the window over what landed is not built as this section said. What is built is the check that skips a scheduled pass when nothing it would be handed has moved, plus the bounded start with reads on demand. The section now says which parts are built, keeps the marker as the decided design, and says how a pass takes its window until the marker exists.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T17:32:23.673311Z
+      reason: 'Coverage header and check against the code at main 5d6a53979369, for the coverage headers work (yoyodyne-ihd7.8). The closing of ruled items is built as described; the section now adds what the code also does: a parked item is never closed, an item waiting on unfinished work closes after it, a reopened item stays open, and only the item''s own text is read for document names. It adds that a pass is no longer handed an item whose ruling stands, replacing the sentence saying every open item is handed. The opening''s first sentence is reworded in plain words.'
 approvals:
     - policy: approvals.designs
       revision: 1
@@ -65,12 +73,17 @@ approvals:
       by: harness
       at: 2026-11-22T22:45:44.570844Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3577, for document-3577.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 7
+      by: harness
+      at: 2026-12-03T17:32:23.673311Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4690, for document-4690.1 under the automatic approval policy
 ---
 # The architect loop: a windowed pass over what landed, reconciling decisions against documents first
 
 ## What this is for
 
-The per-item roles cannot see drift that lives in the accumulation: a decision made and never landed, a pattern repeated across items that wants a shared home, a design a run quietly moved past, an invariant eroding one correct change at a time. The architect's recurring pass looks for exactly that and nothing else, and serves the chain goal directly: a decision that never reaches its document is a broken link in the chain, and nine such links cost weeks in 2026-09 before anything noticed.
+The roles that work one item at a time cannot see drift that lives in the accumulation: a decision made and never landed, a pattern repeated across items that wants a shared home, a design a run quietly moved past, an invariant eroding one correct change at a time. The architect's recurring pass looks for exactly that and nothing else, and serves the chain goal directly: a decision that never reaches its document is a broken link in the chain, and nine such links cost weeks in 2026-09 before anything noticed.
 
 ## What a pass is
 
@@ -102,12 +115,13 @@ Each pass starts a fresh provider session from: the role contract, persona and r
 
 ## The first shipment: decided against landed
 
-Before any drift review, a pass reconciles the architect's own decisions against the governed documents, because that gap is cheap to check and has already cost the most. Two derivations are meant to be supplied by the harness rather than reconstructed by the role. Checked against the code at main 7120a8560, one is built and one is not.
+Before any drift review, a pass reconciles the architect's own decisions against the governed documents, because that gap is cheap to check and has already cost the most. Three derivations are meant to be supplied by the harness rather than reconstructed by the role. The first two were checked against the code at main 5d6a53979369 and are built; the third was checked at main 7120a8560 and is not.
 
-- **Ruled, not landed: built.** Every open work item carried by the architect's conversation whose notes or conversation record hold a ruling, and for which a document the item names, by path or identifier, has no revision whose reason opens with the item's identifier. An item counts as landed, and the harness closes it, only when each document it names has such a revision. A revision of a document the item does not name, whatever its reason says, is written onto the item's notes as related and leaves the item open. An item that names no document closes on its first such revision, with a note saying no named document was checked. An invariant revision closes no item, because the closing reads design and decision files and not the invariants directory: the pass names such an item to the Lead Product Manager to close once the invariant lands. What is built hands the pass every open item its conversation carries, not only the ruled ones; for each it writes the revision or says what still blocks it.
+- **Ruled, not landed: built.** At every pull the harness reads each open item carried by a role's conversation, where that role owns some kind of document; an item the development manager's conversation carries is never read for one. It closes the item once each document the item's own text names, by path or by identifier as a whole word, and that the role owns, carries a revision by that role whose reason opens with the item's identifier as a whole word. Only the item's title, description, design and acceptance criteria are read for those names, never its notes. A revision opening with the identifier in a document the item does not name is written onto the item's notes as related, once, and leaves it open. An item that names no document the role owns closes on its first such revision, and the close says no named document was checked. The close reason names every revision it rests on. Three things keep an item open whatever has landed: a parked item is never closed, and the harness names it so the Lead Product Manager closes, retires or releases it, after which the next pull closes it on that revision; an item waiting on unfinished work closes at the first pull after that work closes; and a close the tracker refuses is reported and leaves the item in the queue. The revision an item is closed on is recorded on the item before the close, so an item somebody reopens stays open until a later revision opening with its identifier lands. An invariant revision closes no item, because the closing reads the role's governed documents and not the invariants directory: the pass names such an item to the Lead Product Manager to close once the invariant lands.
+- **Rulings that stand are left out: built.** A pass is not handed an item whose newest note is the architect's ruling on it, leaving out only the harness's notes about her passes and her recorded agreements, where the item's text, notes, status, priority, labels, the documents it cites, and the reports naming it are all as they were when her last completed pass dealt with it. Anything that cannot be read counts as a change, and the item is handed to her. The pass's message names the items left out and what puts one back, and the pass record names them too. Every other open item the conversation carries is handed to the pass; for each it writes the revision or says what still blocks it.
 - **Decided, not landed: not yet built.** Every amendment against an architect document decided as approved whose identifier appears in no later reason in that document's revision log. The pass writes the revision that carries it, or names the revision that already carries it under another wording. At main 7120a8560 the amendment log is read only for undecided proposals and the owner's recommendations on them, `yoyo amendment list --json` carries proposals and their decisions and no `unlanded` field, and no pass is handed this list. Until it is built, the architect keeps each approved change it still owes in its own memory, by the amendment's full identifier, and writes it when the document it names can carry it. That memory is the gap this derivation exists to close, and building it is work put to the Lead Product Manager.
 
-Once built, both are derived by the harness from the amendment log, the revision logs, and the tracker, delivered into the pass as a list, and carried in `yoyo amendment list --json` under `unlanded` so an operator can read the same answer without a turn. The pass never computes them from prose, per `surfaces-project-one-read-model`.
+Once built, the third is derived by the harness from the amendment log, the revision logs, and the tracker, delivered into the pass as a list, and carried in `yoyo amendment list --json` under `unlanded` so an operator can read the same answer without a turn. The pass never computes it from prose, per `surfaces-project-one-read-model`.
 
 ## The drift review, after that
 
