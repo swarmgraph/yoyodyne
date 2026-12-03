@@ -1166,8 +1166,97 @@ func TestWaitingCopiesOfADecisionRecordAreResolvedAtTheNextTurn(t *testing.T) {
 	}
 }
 
-// Only a change wholly inside the artifact homes takes the document landing
-// route, a home's directory index included.
+// partDescriptionBody is a part description carrying the six sections in
+// order, so it passes the part checks.
+func partDescriptionBody(title string) string {
+	var body strings.Builder
+	body.WriteString("# " + title + "\n")
+	for _, section := range artifact.PartSections() {
+		body.WriteString("\n## " + section + "\n\nWhat this part says about " + strings.ToLower(section) + ".\n")
+	}
+	return body.String()
+}
+
+// A part description the architect writes is confirmed under approvals.designs,
+// as a design is, and lands through a reviewed run without being put to the
+// operator, because the parts folder is among the folders a document lands
+// from.
+func TestAPartDescriptionFromConversationLandsThroughIndependentReview(t *testing.T) {
+	t.Parallel()
+
+	repository, _, provider, pipeline, runs := automaticFixture(t)
+	original := provider.Respond
+	provider.Respond = func(request backend.RunRequest) (backend.RunResult, error) {
+		if request.Role == domain.RoleArchitect {
+			written := fmt.Sprintf("Written.\n%s\n{\"documents\":[{\"action\":\"create\",\"id\":\"the-tracker\",\"kind\":\"part\",\"title\":\"The tracker\",\"directory\":%q,\"body\":%q,\"reason\":\"describe the part\"}]}\n```", artifact.WriteFence, config.DefaultParts, partDescriptionBody("The tracker"))
+			return backend.RunResult{Backend: domain.BackendClaudeCode, SessionID: "author-session", FinalText: written}, nil
+		}
+		return original(request)
+	}
+	options, _ := publicationConversation(t, pipeline, provider)
+	session, err := chat.Open(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reply, err := session.Send(context.Background(), "Describe the tracker part.")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(reply.Writes) != 0 || len(session.Writes()) != 0 {
+		t.Fatalf("the part description was put to the operator: %+v", session.Writes())
+	}
+	records := documentRuns(t, runs)
+	if len(records) != 1 || records[0].Status != runstate.StatusSucceeded || records[0].Integration == nil {
+		t.Fatalf("part description runs = %+v", records)
+	}
+	if records[0].ReviewSessionID == "" || len(provider.RequestsForRole(domain.RoleReviewer)) != 1 || len(provider.RequestsForRole(domain.RoleDeveloper)) != 0 {
+		t.Fatal("the part description did not land through exactly an independent review")
+	}
+	content := publicationGit(t, repository, "show", "main:"+config.DefaultParts+"/the-tracker.md")
+	if !strings.Contains(content, "kind: part") || !strings.Contains(content, "by: harness") || !strings.Contains(content, "policy: approvals.designs") {
+		t.Fatalf("part description was not confirmed under approvals.designs:\n%s", content)
+	}
+}
+
+// A part description that was put to the operator because the parts folder was
+// not among the folders a document lands from is still saved in its
+// conversation unconfirmed. Once the conversation is opened on a build that
+// lands parts, it is confirmed under approvals.designs and lands at the next
+// turn, with nobody asked.
+func TestAPartDescriptionAlreadyWaitingForTheOperatorLandsAtTheNextTurn(t *testing.T) {
+	t.Parallel()
+	repository, _, provider, pipeline, runs := automaticFixture(t)
+	options, store := publicationConversation(t, pipeline, provider)
+	if _, err := chat.Open(options); err != nil {
+		t.Fatal(err)
+	}
+	prior := conversationRecord(t, store)
+	prior.PendingWrites = []runstate.PendingWrite{{ID: "document-4558.1", Turn: 4558, Action: "create", Artifact: "the-tracker", Kind: "part", Title: "The tracker and how the harness reads and writes it", Directory: config.DefaultParts, Body: partDescriptionBody("The tracker"), Reason: "describe the part"}}
+	if err := store.Save(prior); err != nil {
+		t.Fatal(err)
+	}
+	session, err := chat.Open(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := session.PublishDocuments(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	records := documentRuns(t, runs)
+	if len(records) != 1 || records[0].Status != runstate.StatusSucceeded || records[0].Integration == nil || records[0].Document.WriteID != "document-4558.1" {
+		t.Fatalf("part description runs = %+v", records)
+	}
+	content := publicationGit(t, repository, "show", "main:"+config.DefaultParts+"/the-tracker.md")
+	if !strings.Contains(content, "policy: approvals.designs") {
+		t.Fatalf("part description was not confirmed under approvals.designs:\n%s", content)
+	}
+	if saved := conversationRecord(t, store); len(saved.PendingWrites) != 0 || len(session.Writes()) != 0 {
+		t.Fatalf("the part description still waits: %+v", saved.PendingWrites)
+	}
+}
+
+// Only a change wholly inside the artifact homes or the parts folder takes the
+// document landing route, a home's directory index included.
 func TestTheDocumentRouteTakesOnlyChangesInsideTheArtifactHomes(t *testing.T) {
 	t.Parallel()
 
@@ -1177,6 +1266,8 @@ func TestTheDocumentRouteTakesOnlyChangesInsideTheArtifactHomes(t *testing.T) {
 		{"docs/designs/README.md"},
 		{"docs/product/goals/v1-goals.md"},
 		{"docs/decisions/a-decision.md", "docs/decisions/invariants/an-invariant.md"},
+		{"docs/parts/the-tracker.md"},
+		{"docs/parts/the-tracker.md", "docs/designs/recovery-design.md"},
 	} {
 		if err := documentRouteRefusal(cfg, inside); err != nil {
 			t.Errorf("documentRouteRefusal(%v) = %v, want it on the route", inside, err)
@@ -1187,6 +1278,8 @@ func TestTheDocumentRouteTakesOnlyChangesInsideTheArtifactHomes(t *testing.T) {
 		{"Makefile"},
 		{"docs/operations.md"},
 		{"docs/designs-old/recovery-design.md"},
+		{"docs/parts-old/the-tracker.md"},
+		{"docs/parts/the-tracker.md", "internal/beads/client.go"},
 		{},
 	} {
 		if err := documentRouteRefusal(cfg, outside); err == nil {
