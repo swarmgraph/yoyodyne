@@ -1,0 +1,90 @@
+---
+id: reports-and-asks
+kind: part
+title: 'Reports and asks: how a role says what it noticed, and how one role asks another'
+covers:
+    - internal/report
+    - internal/exchange
+checked_at: e106835d5c882fbc888fae11b885bbcc387eb584
+status: active
+revisions:
+    - action: created
+      by: architect
+      at: 2026-12-03T20:50:32.595625Z
+      reason: 'Second submission of the part description for reports and asks between roles (yoyodyne-ufy5). The first, document-4883.1, was refused before review because three section headings used the wrong words. This one uses the six required headings, and adds what reading the remaining report and exchange code at main e106835d5c88 showed: refused reports, the digest, build counting, the survey, rendering and attached records. Only the amendment attachment, the stores and the callers stay unread, and it says so.'
+approvals:
+    - policy: approvals.designs
+      revision: 0
+      by: harness
+      at: 2026-12-03T20:50:32.595625Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4887, for document-4887.1 under the automatic approval policy
+---
+# Reports and asks between roles
+
+This describes two parts as main e106835d5c88 holds them: how a role reports something it noticed, and how one role puts a question to another. They sit together because an ask that runs out of rounds ends as a report, and the same passes read both.
+
+## What the part does
+
+Reports. A report is something a role noticed while its own work went on: a risk it worked around, an assumption that may not hold, a defect outside its work. It is kept beside the work and never on it. Nothing waits on a report, and the run or turn that filed it ends exactly as it would have. The role writes a severity, a message, and optionally the role the report is for and the standing report it repeats. The harness adds everything else: the reporting role and agent, the run or conversation, the work item, the epic the item was in, the harness build that ran, the project, the time, and the work items the message names. Once filed, a report is never changed. What became of it is a separate record, a handling, written later by whoever dealt with it. A program manager files one report per pass in a fixed shape, its digest, carrying everything it has to say outside its lane.
+
+Asks. An ask is one role putting a question to another through the harness, and the whole thread, called an exchange, is kept where the operator can read it. The asking role writes one block. The harness records the round, reads any records the question names, invokes the answering role in a session of its own, checks what came back, records it, and hands it to the asker inside the reply it was writing. The asker then asks again in the same thread or closes it with what it took from it.
+
+## Rules that must hold
+
+Reports:
+
+- One block per reply, at most 5 reports, the block at most 16 KiB, a message at most 4 KiB. Severity is critical, warning or note. In plain text a critical report is marked with two exclamation marks, a warning with one, and a note with nothing.
+- The block is read strictly: an unknown field or trailing text refuses it. A report is refused only for what cannot be accepted as written: a message past the limit, a severity not on the list, or an addressee that is not a role. Nothing is refused for lack of a reader. Inside a run a refused report is refused alone, and what it said, cut to 4 KiB with the cut said, is printed in the run's closing lines and kept in the work item's notes beside the reason. A filed report that no pass will read is printed there too, whole.
+- A report may be for the Lead Product Manager, the architect, the development manager or a program manager, and never the operator. A report naming none waits on the Lead Product Manager, and so does one for a program manager. Where the role a report waits on has no recurring pass enabled, the Lead Product Manager's pass reads it instead and is told why. Where she has none either, status names it as waiting on a person.
+- A handling needs a reason of at most 4 KiB. It may map up to 10 requests, each one line of at most 512 bytes with exactly one answer: covered by an item, admitted as one, or declined. A handling may say the operator has to act, and then needs a reason from his closed list; under credential it also says which secret or account. A missing ability to read an outside system is a defect for the Lead Product Manager and never his. Where a report has been handled more than once, the latest handling counts.
+- Waiting reports are worked through oldest first, by filing time and then identifier. Each reader keeps a position and a record of what it was shown. The position moves only over what the walk showed. A critical report is shown wherever it sits. When the walk reaches the end it starts again from the beginning for anything the reader no longer remembers being shown. The start of a recurring pass shows again everything shown before and still undecided.
+- Status and the reports listing count the waiting reports from one summary, so they cannot disagree: how many are collected and unhandled, how old the oldest is, the worst severity, how many are critical, and how many wait on each role.
+- A listing says, for each report, how many changes the target branch holds that the report's build did not, so a reader can check whether a fix has landed since before admitting work from it. It asks Git once per build. A build that could not be counted is marked on its report, and the reason is given once for the whole listing. A report with no build recorded says so rather than reading as current.
+- A report that says again what a standing unhandled report says is kept as a repeat of it, and the standing report counts its repeats. It is a repeat only in the same project, for the same role or both for none, at the same severity or lower, and either named by the run from the list it was handed or equal to the standing one once case, spacing, identifiers, hashes, dates, times and numbers are set aside. The list a run is handed holds at most 10 reports, most repeated first and then newest, each cut to 160 bytes, at most 2 KiB together.
+- A digest is filed only by a program manager, one per pass. It lists the items the pass admitted, requests outside the lane (each with the work, the goal, a priority from 0 to 4, and why), objections to admissions (each an item and a concern), earlier requests still open by identifier, and one line per repeated cause of stopped runs. Each list holds at most 20 entries, each field at most 1 KiB, each identifier at most 128 bytes and a single word, and the whole digest at most 12 KiB. It is filed at note, or at warning where it carries an objection, and never at critical. The harness stamps the lane and the pass; a digest naming either is refused. An empty digest is refused. Two digests in one reply file neither. A refused digest is dropped alone, so the reports beside it are still filed. A digest never repeats and is never repeated, and it is shown as ordinary report text, so every surface reads it without knowing it is one.
+
+Asks:
+
+- One ask per block, read as strictly as a report block, the block at most 16 KiB. A question is at most 4 KiB and ends with a question mark; context is at most 8 KiB; what the asker settles is at most 4 KiB; an answer is at most 16 KiB.
+- Opening an exchange names the role asked, and a role cannot ask itself. A follow up names the exchange and may leave the role out, but naming a different role is refused rather than redirected, and only the role that opened the exchange may continue or close it. Closing asks nothing and names no records.
+- An ask naming the operator opens no exchange. Whether its reason is on his closed list is checked by the conversation, not here.
+- Each exchange copies its round limit when it opens, 10 where the project sets none, so a later change of setting does not lengthen a thread already open. An ask past the limit closes the exchange and is refused.
+- At most 4 exchanges across a product have a round open at once where nothing sets otherwise. An exchange held back by that is queued, never refused.
+- An exchange names at most 32 records, each part of a name at most 200 bytes. A record of the kind document, goal or design must name the revision the asker read; a work item, run, report, amendment or turn needs none, and one named without a revision is stamped with when the harness read it for that round.
+- Records a round may name are a closed list: amendment, work item, document, run, report and turn. Memory, credentials, tokens, secrets, a provider's own session and a whole conversation are never supplied, each refused with its own reason. A turn is supplied only from the asking or answering role's own conversations. A record belonging to another product is refused.
+- A round is written down before the answering role is invoked, naming the process carrying it, so a crash spends the round rather than losing count of it. Records the question names are read first, redacted, and attached for both sides from one rendering, quoted line by line and framed as evidence, never as instructions. Each record is cut at 8 KiB and a round carries at most 32 KiB of them; a record past that is named as left out for size. A store that fails is read once more in the same delivery. A record that cannot be supplied goes with the question saying why and what to do, and never stops the round.
+- An answer with any harness block opening a line is refused whole, as is an empty answer or one over the limit. A refused or failed round records why, still counts against the limit, and leaves the question waiting for an answer.
+- Each exchange is carried by one process at a time. A thread another process holds is refused, not waited for.
+- Each round records what it cost and what served it: the backend, the model asked for and the model served, the effort, the account, the configuration revision and the harness build. What the asker spent carrying an answer back is added to the last round. The answering session continues across rounds and starts afresh when the backend or account changes.
+- Wherever an exchange is shown, its rounds and its cost are shown together. A round whose provider reported no cost is never shown as costing nothing: its tokens are shown instead, and no price is estimated from them. Open exchanges are listed first, most recently moved first.
+
+## What it connects to
+
+- Every role's fixed instructions carry the reporting text and, where the role may ask, the asking text; a role being asked carries the answering text; a program manager also carries the digest text, kept beside the check of its shape. All are written in the code, so a persona cannot widen them, and each takes the operator's closed reasons from the ownership part.
+- The run and conversation code take the blocks out of a reply, file reports, hand a run the list of standing reports, and put asks to the part that carries them.
+- Status, the reports listing, the dashboard and Slack word the waiting reports from the same summary.
+- An exchange that reaches its round limit closes as unresolved and files a warning report attributed to the asker and naming no role, so the Lead Product Manager reads it; the report names the command that shows the exchange. A store an exchange could not read in two rounds files a warning for the development manager, once.
+- A recurring pass surveys the exchanges and acts on what the survey returns; the survey itself invokes nothing, because only the harness invokes a role. It reclaims a round whose process is gone, judged by the free lease rather than by a timeout; closes an exchange whose rounds are spent when nobody asked again; closes one whose named work items are all closed, saying so in what it settled; and tells the asker when a record it named has moved since, naming any record nothing current is known about rather than counting it as unmoved.
+- Reports and handlings copied from a teammate's factory name that factory. A handling's identifier leaves it out, so every machine names the same handling the same way.
+
+## Where its code is
+
+The reports folder holds the report and handling record, who reports are for and which passes read them, the summary and the walk, repeats, refused reports and the run's closing lines, the digest, and counting a report's build against the target branch. The exchanges folder holds the exchange record and the ask, carrying a round, the asking and answering texts, the attached records, how an exchange is shown to a person and handed back to the asker, and the survey a recurring pass reads. Their stores live with the other harness records.
+
+Read for this description: all of both folders except the amendment attachment. Not read: the amendment attachment, the stores, and where runs and conversations call these parts. What this says of those comes only from how the code read calls them.
+
+## How to test it
+
+Each file in the two folders that holds a rule has its tests beside it: addressing, the build count, the digest, the walk and summary, refused reports, repeats, carrying a round, attached records, recovering an interrupted round, records named, closing an exchange, how an exchange is shown and the survey. The examples in the asking text are decoded by a test, and a test keeps the report limit the reporting text states equal to the one enforced. A change to a limit or a text should change its test in the same piece of work.
+
+## Known traps
+
+- A bad report is refused alone in a run, but a conversation still refuses the whole block through the older way of refusing a block, which the refused reports code keeps only for callers not yet moved. The architect ruled on December 3, 2026 that a report is refused alone everywhere, with what it said kept; until the conversation path is changed, a conversation loses good reports filed beside a bad one.
+- A report's message is never rewritten; the work items it names are kept beside it. Show the expanded message to a person, and never edit the stored one.
+- Handling a report takes it off every list for good, so a handling that says covered must name what covers each request, or the uncovered part is lost without anyone noticing.
+- The position in the walk moves only over what the walk showed. Moving it past a critical report or a report shown again would skip everything between.
+- Only the last round of an exchange may be unanswered. Reclaiming a round needs both the exchange held and the record read after taking it, or an answer that came back in between is written over.
+- A failed round is not an answer: the exchange still waits for one, and the round still counts.
+- A harness block quoted in the middle of a line in an answer is prose; only one opening a line is refused.
+- The asking text gives no number for the round limit, because it is set per project; each delivered round says where the thread stands against it.
+- A record attached to a round is the record as it is now, even where the asker named an older revision; it is marked as moved, and the answer is read against the current one.
