@@ -4,6 +4,9 @@ kind: design
 title: 'Pinned outside files: how a file from outside the project reaches the repository without widening what developer runs can reach'
 supports:
     - v1-goals
+covers:
+    - internal/outsidefile
+checked_at: 1c06799f44d9cdb989e43d7acbf0921efc86a47c
 status: active
 revisions:
     - action: created
@@ -22,6 +25,10 @@ revisions:
       by: architect
       at: 2026-10-29T03:54:09.486703Z
       reason: 'Approves the developer''s proposal (amendment-de9bda6e) from the fix for pinned-file runs that could never land: a new build starts a record stopped at the merge step again only while it has runs left, six for one content of the record, and a record whose runs are spent stays stopped until it changes on main, as the code already holds.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T15:38:10.292936Z
+      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers, the folder that reads a pinned file''s record, fetches it and compares it with its record, listed at main 694d4abff6cd. The section is resent word for word; nothing the design says changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -43,6 +50,11 @@ approvals:
       by: harness
       at: 2026-10-29T03:54:09.486703Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1934, for document-1934.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 4
+      by: harness
+      at: 2026-12-03T15:38:10.292936Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4624, for document-4624.1 under the automatic approval policy
 ---
 # Pinned outside files
 
