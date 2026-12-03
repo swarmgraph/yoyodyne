@@ -929,13 +929,13 @@ func (a Attention) Whose() string {
 			case a.Publication.PullRequest.TargetRed != nil:
 				return a.Mover.Possessive() + " — the checks fail on the target itself rather than on this change, so the failure is filed as the target's and the merge waits on " + strings.Join(a.Publication.PullRequest.TargetRed.WaitingOn(), ", ") + "; once that closes the watch re-arms it on a level head that passes, or `yoyo reconcile` brings a head the fix left behind up to date, and nothing here needs a person"
 			case a.Publication.MergeDrop != nil:
-				return a.Mover.Possessive() + " — the forge dropped the merge: " + a.Publication.MergeDrop.Reason + "; she decides a repair, re-run, or re-arm, which the harness carries out; `yoyo reconcile` settles it once the forge records the merge"
+				return a.Mover.Possessive() + " — the forge dropped the merge: " + a.Publication.MergeDrop.Reason + "; she decides a repair, re-run, or re-arm, which the harness carries out; `yoyo reconcile` settles it once the forge records the merge" + keptChangeIfClosed
 			case a.Publication.Unarmed && a.Publication.PullRequest.Closed():
 				return a.Mover.Possessive() + " — nothing ever asked the forge to merge the request and the forge has closed it, so there is nothing left to arm: it is on her docket, and a re-run hands the change back for a fresh run"
 			case a.Publication.Unarmed:
-				return a.Mover.Possessive() + " — nothing ever asked the forge to merge the request, and it is on her docket: a re-arm has the harness arm it under the same landing checks the run's merge makes, a re-run hands the change back for a fresh run, and `yoyo reconcile` settles it once the forge records the merge"
+				return a.Mover.Possessive() + " — nothing ever asked the forge to merge the request, and it is on her docket: a re-arm has the harness arm it under the same landing checks the run's merge makes, a re-run hands the change back for a fresh run, and `yoyo reconcile` settles it once the forge records the merge" + keptChangeIfClosed
 			default:
-				return a.Mover.Possessive() + " — the request is on the forge unmerged and nothing is merging it: she decides a re-arm or a re-run, which the harness carries out, and `yoyo reconcile` settles it once the forge records the merge"
+				return a.Mover.Possessive() + " — the request is on the forge unmerged and nothing is merging it: she decides a re-arm or a re-run, which the harness carries out, and `yoyo reconcile` settles it once the forge records the merge" + keptChangeIfClosed
 			}
 		}
 	case AttentionOutage:
@@ -1388,6 +1388,16 @@ func ReconcileFindingAttention(state runstate.State) Attention {
 	return attention
 }
 
+// keptChangeClears is how a closed item's kept change clears, said on every
+// entry that can be one (docs/designs/clearing-leftovers-of-finished-work.md,
+// section 1): the harness closes the pull request and keeps its branch.
+// keptChangeIfClosed is keptChangeClears as a clause on a publication entry,
+// which is read without the item's status: where the item is closed, that is
+// how the entry clears.
+const keptChangeIfClosed = "; if its item is closed, " + keptChangeClears + ", or sooner on her \"retire-kept-change\" decision"
+
+const keptChangeClears = "the harness closes this pull request and keeps its branch at its next maintenance pass once the item's closing names a commit on the target branch or another item that has landed, or once the item has been closed a week with no run going on it"
+
 func reconcileFindingWhat(item string, findings []runstate.ReconcileFinding) string {
 	problems := make([]string, 0, len(findings))
 	for _, finding := range findings {
@@ -1417,7 +1427,7 @@ func reconcileFindingWhose(mover Mover, findings []runstate.ReconcileFinding) st
 	case strings.Contains(problem, ownership.PublicationKeptForDecision) && strings.Contains(problem, "retired without being done"):
 		return mover.Possessive() + " — the next `yoyo reconcile` closes this pull request, saying the item was retired, and keeps its branch; to keep the change instead, reopen the item before then"
 	case strings.Contains(problem, ownership.PublicationKeptForDecision):
-		return mover.Possessive() + " — decide what becomes of the kept change: close the pull request on the forge if the work is not wanted, or reopen the item so the change can land; the next `yoyo reconcile` sees either and clears this"
+		return mover.Possessive() + " — " + keptChangeClears + "; she can clear it sooner by recording \"retire-kept-change\" on this run, and to let the change land instead the item is reopened"
 	case strings.Contains(problem, ownership.PublicationNotClosed):
 		return mover.Possessive() + " — the next `yoyo reconcile` tries the close again; if the cause named persists, close the pull request on the forge by hand"
 	}

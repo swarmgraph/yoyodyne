@@ -587,7 +587,7 @@ var Unread = []string{
 	"recurring-task", "red-target", "registered-assessor", "release-and-record",
 	"release-readiness", "released-claim", "remote-boundary", "remote-target",
 	"repeated-failure", "replay-test", "reportable-event", "repository-setting",
-	"resolve-then-write", "restart-requests", "restart-surviving", "retire-raise",
+	"resolve-then-write", "restart-requests", "restart-surviving", "retire-kept-change", "retire-raise",
 	"review-independence", "review-input", "review-round", "revision-bound", "revision-log",
 	"role-capability", "role-contract", "role-definition", "role-definitions", "role-name",
 	"rolled-back", "run-activity", "run-by-run", "run-ending", "run-state", "run-status",
