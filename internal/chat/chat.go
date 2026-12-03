@@ -233,6 +233,10 @@ type Options struct {
 	// commit the operator names. Nil checks nothing, and /landed refuses.
 	DocumentLandings DocumentLandings
 	DocumentPolicy   artifact.Policy
+	// ReadCheckouts keeps the clean checkout of the target branch the
+	// architect's turns read (readcheckout.go). It is wired for the architect
+	// alone; nil keeps no checkout and records none.
+	ReadCheckouts ReadCheckouts
 	// Role is the logical agent this conversation is with. It is required, and
 	// it decides three things that must not be able to disagree: the contract
 	// sent to the provider, what the role may ask the harness for, and which
@@ -1236,6 +1240,9 @@ type Reply struct {
 	// research is: a read already happened and is recorded, and what a reply's
 	// advice rests on is something the operator reading it is owed.
 	RepositoryReads []RepositoryRound `json:"repository_reads,omitempty"`
+	// Checkout is the clean checkout this message's turns read and the commit it
+	// stood at throughout, where the conversation keeps one; see readcheckout.go.
+	Checkout *ReadCheckout `json:"checkout,omitempty"`
 	// RepositoryAsks are what the reading helper was asked in this reply, and
 	// what each ask came to.
 	RepositoryAsks []repositoryask.Answer `json:"repository_asks,omitempty"`
@@ -1782,6 +1789,15 @@ func (s *Session) Send(ctx context.Context, message string) (Reply, error) {
 		s.startFreshPass()
 		defer func() { s.freshPass = false }()
 	}
+	// The checkout this message reads is readied and held before its first
+	// round and let go when it ends, so it never moves while the role reads it.
+	checkout, releaseCheckout, err := s.holdReadCheckout(ctx)
+	if err != nil {
+		reply.Evidence = s.Evidence()
+		return reply, fmt.Errorf("%w: %w", ErrTurnUnassembled, err)
+	}
+	defer releaseCheckout()
+	reply.Checkout = checkout
 	afterTurn := s.state.Turns
 	s.messageTurn = &afterTurn
 	defer func() { s.messageTurn = nil }()

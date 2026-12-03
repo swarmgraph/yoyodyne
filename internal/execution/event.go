@@ -286,6 +286,13 @@ const (
 	// tool's own limit was reached. It carries the reason in the words the
 	// operator is shown, and what the message had spent.
 	EventMessageStopped EventType = "message.stopped"
+	// The clean checkout of the target branch a message of the architect's
+	// conversation reads: where it is, the commit it stood at for the whole
+	// message, the commit it was moved from, why it was rebuilt, and whether
+	// another message was already reading it. The second is a message that read
+	// without one, with why it could not be readied.
+	EventCheckoutHeld        EventType = "checkout.held"
+	EventCheckoutUnavailable EventType = "checkout.unavailable"
 )
 
 // MaxEventTextBytes bounds the text one recorded event carries — a command's

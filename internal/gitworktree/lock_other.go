@@ -29,3 +29,9 @@ func lockRegistryFile(context.Context, *os.File) error {
 func lockRegistryFileShared(context.Context, *os.File) error {
 	return errors.New("cross-process worktree registry locking is unsupported on this platform")
 }
+
+// tryLockExclusive has no lock to take here, so the architect's checkout is
+// refused rather than moved under a turn reading it.
+func tryLockExclusive(*os.File) (bool, error) {
+	return false, errors.New("cross-process locking of the architect's checkout is unsupported on this platform")
+}
