@@ -1,0 +1,76 @@
+---
+id: dashboard
+kind: part
+title: 'Dashboard: the local web page that shows what the harness is doing and takes the operator''s own decisions'
+covers:
+    - internal/dashboard/server.go
+    - internal/dashboard/snapshot.go
+    - internal/dashboard/acts.go
+    - internal/dashboard/token.go
+    - internal/dashboard/readiness.go
+    - internal/dashboard/listen_shared.go
+checked_at: 63886c302fce1100f641469ca303bbc34144b469
+status: active
+revisions:
+    - action: created
+      by: architect
+      at: 2026-12-03T20:57:28.471548Z
+      reason: Part description for the dashboard under the part descriptions item (yoyodyne-ufy5) of design document upkeep. Written from six code files in the dashboard folder read at main 63886c302fce on December 3, 2026; it covers only those files and says which files in the folder were not read.
+approvals:
+    - policy: approvals.designs
+      revision: 0
+      by: harness
+      at: 2026-12-03T20:57:28.471548Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4899, for document-4899.1 under the automatic approval policy
+---
+# Dashboard
+
+This description was written on December 3, 2026 from six code files in the dashboard folder at main 63886c302fce: the server, the readings it keeps, the operator's acts, the access token, readiness, and the code that shares a port with the dashboard being replaced. The other code files in that folder (the chart library check, the node code, the listening code for platforms that cannot share a port, and the platform port option numbers), its tests, and the page's own script and style were not read, and nothing here describes them.
+
+## What the part does
+
+The dashboard is a web server on this machine that shows the harness's read model to a browser on this machine and to nothing else. It serves four pages: the main page, a backlog page, a delivery page, and a Design Documents page. Each page is static text compiled into the binary, filled in by the page's own script from answers the server gives as JSON.
+
+It reads, and takes exactly three acts besides: approve, decline, and ask about one thing waiting on the operator's decision. Every act is carried out by the same code the command line runs for the same decision, and recorded the same way. The dashboard owns no workflow, conversation, provider, or configuration state. What it holds is its tokens and the latest copy of each reading, in memory, for as long as the process runs; restarting it loses nothing, because the history is in the durable records it reads.
+
+The readings it serves are: the standing (what is running and waiting), the owner summary for today or the last seven days, the throughput, the spend, the delivery measures, what the spend accomplished, every document that covers code and where it stands against the target branch, every work item the tracker holds for the backlog page, one work item whole for the card the page opens, and one program manager instance's lane report.
+
+## Rules that must hold
+
+1. It listens only on a loopback address. A configured bind address that is not loopback is refused with words naming the default to use instead, by the dashboard, the supervisor, and the status output alike.
+2. Every request for anything that reads state carries a bearer token in the Authorization header. The token is never accepted from a web address or a cookie: a web address reaches browser history and logs, and a cookie on 127.0.0.1 is sent to every other port on the machine. The page keeps it in the browser's local storage for this origin. Tokens are compared in constant time.
+3. The Host header must name the bound address, localhost beside a loopback address, or a host the configuration allows, on the bound port. An Origin header, where present, must name the same. Anything else is refused and nothing from the request is echoed back.
+4. Every response, refusals included, carries a content security policy that allows only this origin's own script and style and no inline script, and forbids framing, sniffing, referrers and caching.
+5. Every value that reaches HTML goes through Go's HTML template escaping; everything else reaches the page as JSON and is written by the script as text.
+6. Every failure refuses the whole answer. A missing or wrong token, a foreign Host or Origin, a reading no build has ever produced, and an item that cannot be read each give a refusal with its reason and no part of the read model. A reading whose later build failed is served whole as the last good one, with the failure beside its age.
+7. Only GET and HEAD are served, plus POST to the two act addresses; any other method or POST address is refused.
+8. An act is taken by a person, never by a token. The shared token reads everything and resolves to nobody, so it is refused every act with words telling the person to use their own token. A person's own token must be at least 64 characters, must not be the shared token, and must not be one another person also holds; a token two people hold resolves to neither.
+9. A person may decide only where they hold the grant the decision needs: the grant to own intent for a document, proposed work, or a concern; the grant to decide amendments for a proposed change, with the grant to own intent beside it where the document belongs to the Lead Product Manager. Asking is held to the same grant as deciding.
+10. An act arrives as one JSON object of at most 16 KiB with no unknown fields. The decision is read fresh from the durable records before anything is done; one decided since the page last read is refused, and nothing is done.
+11. A dashboard the supervisor starts serves nothing but its health answer until the supervisor has made one request with its token and had it accepted. A dashboard whose token could not be published never becomes ready and never says the token anywhere else.
+
+## What it connects to
+
+- **The read model.** The server is handed the read model through a small interface with one method per reading, which is what lets tests drive the security rules without a state directory. The dashboard never reads the tracker itself; work items and the backlog come from the read model.
+- **The configuration.** It reads the bind address, the allowed hosts, whether to hide the owner summary, where the shared token is stored, and each person's own token and grants under the operators settings.
+- **The command line.** The process that starts the dashboard re-reads who it accepts every ten seconds (the people with their own tokens, the stored shared token, and the allowed hosts) and replaces each set whole, so a change takes effect from the next request. The address and port are fixed for the dashboard's life. That process also supplies what carries out the acts; a dashboard started with nothing to carry them out reads only, and says so.
+- **Token stores.** A supplied token is read from the macOS keychain, under the same account the Slack tokens use and an item name carrying the product id, or from a file in the product's state directory. Under the default, the token is generated at each start and printed once. A refusal to read a stored token names the command that stores one, and the doctor check prints the same remedy.
+- **The supervisor.** A supervised dashboard listens on a second loopback port the operating system chooses, which answers only the health and readiness requests. Moving onto a new build starts the new dashboard while the old one still holds the configured port; the two share that port through the operating system's option for sharing a port, which only sockets that both ask for it can use, and the second port reaches only the new dashboard, so the supervisor confirms it before stopping the old one.
+
+## Where its code is
+
+The dashboard folder under the code folder. The server file holds the request checks, the routes, and the page shells; the readings file holds the background building of each polled reading; the acts file holds persons, grants and the three acts; the token file holds where a supplied token is stored and how it is read; the readiness file holds the health answer, the readiness request and the second port. Each polled reading is rebuilt on its own clock, waiting from the end of one build to the start of the next: the standing every ten seconds; the throughput, spend, delivery measures and documents every minute; what the spend accomplished every fifteen minutes.
+
+## How to test it
+
+Run the Go tests for the dashboard folder. The folder holds tests covering access, acts, the backlog, delivery, documents, the page, problems, readiness, the server, the readings, a run that cannot be read, and work without a recorded trace, and a test server folder; none of them was read for this description. The read model interface and a waiting function that tests can replace are there so the security rules and the reading clocks can be tested without a state directory or real waiting.
+
+## Known traps
+
+- A reading nobody has asked for in five minutes stops being built. The next request is served the last reading with its age and starts the building again.
+- Until the first build of a reading ends, a request waits at most four seconds and is then refused, saying how long the first build has been under way; the page asks again. Only the standing starts building as soon as the dashboard starts.
+- A reading is marked stale only when it is older than twice the sum of its interval and its latest build time, so a reading that is slow to build is old without being stale.
+- The backlog and a single work item's card are not kept between requests: each request reads afresh, and a work item card costs a tracker command.
+- The second port for readiness is always on 127.0.0.1, whatever loopback address the dashboard itself is bound to.
+- Where the stored shared token cannot be read, the server accepts no shared token at all until it can be read again: a token taken out of its store stops working at once.
+- A person refused binding (too short a token, the shared token, or a token another person holds) is left unbound, and the reason is returned by name to the process that bound them.
