@@ -23,6 +23,10 @@ revisions:
       by: architect
       at: 2026-11-22T11:10:25.94603Z
       reason: 'Review against the code, execution group: the instruction table now matches the built family reading (Haiku recognised; a sub-agent model of unrecognised family gets the general instruction), repository sub-agent definitions are refused when called, and the trial section records that Opus main with Sonnet sub-agents ended at higher cost with no quality gain, so sub-agents are off on every slot. No new build. Read whole at main d83037d02c03 with the second reading at 848d86190.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T15:27:24.362614Z
+      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers: the provider''s sub-agent declaration, the sub-agent settings, and the Claude Code adapter that holds the containment and accounting, each confirmed by listing this morning. The section is resent word for word; nothing the design says changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -44,6 +48,11 @@ approvals:
       by: harness
       at: 2026-11-22T11:10:25.94603Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3441, for document-3441.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 4
+      by: harness
+      at: 2026-12-03T15:27:24.362614Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4601, for document-4601.1 under the automatic approval policy
 ---
 # Developer runs that hand coding to sub-agents on a cheaper model
 
