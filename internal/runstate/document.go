@@ -87,11 +87,37 @@ func (d DocumentPublication) AnsweredItems() []string {
 // starts, a run recorded by a build that did not keep them still carries on,
 // and a document tied to a member after it was confirmed is still the same
 // handoff.
+//
+// Nor is the checked_at commit a run records in its own copy of a document
+// that covers code (artifact.ConfirmedDocument.CheckedAgainst): the run saves
+// that stamped copy before it writes the file, while the owning conversation
+// keeps the text as it was confirmed and offers it again at each message until
+// the document lands. Without this, a run already waiting in a merge queue, or
+// one that landed, read as holding a different handoff, and its owner was told
+// the run could not start or finish.
 func (d DocumentPublication) SameHandoff(other DocumentPublication) bool {
 	d.Answers, other.Answers = nil, nil
 	d.Covering, other.Covering = nil, nil
 	d.ForPerson, other.ForPerson = false, false
-	return reflect.DeepEqual(d, other)
+	if reflect.DeepEqual(d, other) {
+		return true
+	}
+	return sameOnceStamped(d, other) || sameOnceStamped(other, d)
+}
+
+// sameOnceStamped reports whether unstamped, given the checked_at commit
+// stamped carries, is stamped exactly.
+func sameOnceStamped(stamped, unstamped DocumentPublication) bool {
+	commit := stamped.Candidate.Artifact.CheckedAt
+	if commit == "" || commit == unstamped.Candidate.Artifact.CheckedAt {
+		return false
+	}
+	candidate, changed, err := unstamped.Candidate.CheckedAgainst(commit)
+	if err != nil || !changed {
+		return false
+	}
+	unstamped.Candidate = candidate
+	return reflect.DeepEqual(stamped, unstamped)
 }
 
 // DocumentCountRestart is the reason a document's count of returned runs began
