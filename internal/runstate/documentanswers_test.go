@@ -33,3 +33,19 @@ func TestTheSameHandoffMayDifferOnlyInWhatItAnswers(t *testing.T) {
 		t.Error("another write reads as the same handoff")
 	}
 }
+
+func TestADocumentIsInTheEpicsByWhatItAnswersAndTheMembersWhoseCodeItCovers(t *testing.T) {
+	t.Parallel()
+	document := DocumentPublication{Answers: []string{"yoyodyne-a.1"}, Covering: []string{"yoyodyne-b", "yoyodyne-a.1"}}
+	if got := document.EpicItems(); !slices.Equal(got, []string{"yoyodyne-a.1", "yoyodyne-b"}) {
+		t.Fatalf("EpicItems() = %v, want each once", got)
+	}
+	if got := document.AnsweredItems(); !slices.Equal(got, []string{"yoyodyne-a.1"}) {
+		t.Fatalf("AnsweredItems() = %v, want a covered member left out of what it answers", got)
+	}
+	other := document
+	other.Covering = nil
+	if !document.SameHandoff(other) {
+		t.Error("a handoff that also names the members whose code it covers reads as a different one")
+	}
+}

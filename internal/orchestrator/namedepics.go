@@ -56,13 +56,14 @@ func (r Reconciler) updateNotDue(path maystart.Path, state runstate.State) {
 }
 
 // refuseDocument is why a run that publishes the document may not start, and nil
-// where it may.
+// where it may. It is judged by the items the document answers and the members
+// whose code it covers (runstate.DocumentPublication.EpicItems).
 func (d StartDecision) refuseDocument(document runstate.DocumentPublication) *OutsideNamedEpicsError {
 	if d == nil {
 		return nil
 	}
 	written := document.Candidate.Artifact
-	decision := d(maystart.DocumentRun(maystart.PublishDocument, document.AnsweredItems()...).Of(maystart.Document{
+	decision := d(maystart.DocumentRun(maystart.PublishDocument, document.EpicItems()...).Of(maystart.Document{
 		ID: written.ID, Title: written.Title, WriteID: document.WriteID, ConfirmedAt: written.ConfirmedAt(),
 	}))
 	if decision.MayStart() {
@@ -86,7 +87,7 @@ func (e EpicStarts) reserve(state runstate.State) (func() error, error) {
 	items := []string{state.WorkItemID}
 	switch {
 	case state.Document != nil:
-		items = state.Document.AnsweredItems()
+		items = state.Document.EpicItems()
 	case state.OutsideFile != nil:
 		items = []string{state.OutsideFile.For}
 	}

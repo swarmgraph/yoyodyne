@@ -148,6 +148,22 @@ func (g Git) ChangesSince(ctx context.Context, from, to string, paths []string) 
 	return commits, nil
 }
 
+// ChangedFiles lists the files that differ between from and to, by repository
+// path: what a run's change touched, from the commit it started on to its last.
+func (g Git) ChangedFiles(ctx context.Context, from, to string) ([]string, error) {
+	out, err := g.run(ctx, "diff", "--name-only", "-z", from, to, "--")
+	if err != nil {
+		return nil, err
+	}
+	var files []string
+	for _, name := range strings.Split(out, "\x00") {
+		if name != "" {
+			files = append(files, name)
+		}
+	}
+	return files, nil
+}
+
 // Show returns the content of path as commit holds it.
 func (g Git) Show(ctx context.Context, commit, path string) ([]byte, error) {
 	out, err := g.run(ctx, "show", commit+":"+path)
