@@ -4,6 +4,15 @@ kind: design
 title: 'Configurable workflows: a declarative runtime over trusted actions'
 supports:
     - v1-goals
+covers:
+    - internal/workflow
+    - internal/action
+    - internal/capability
+    - internal/rolecapability
+    - internal/authority
+    - internal/separation
+    - internal/agentcontext
+checked_at: d0d048791f0d1315572c90f33cde8f683b27c2da
 status: active
 revisions:
     - action: created
@@ -78,6 +87,10 @@ revisions:
       by: architect
       at: 2026-11-24T01:24:05.281487Z
       reason: 'yoyodyne-ifd.428.204: rules what the workflow record says when a run''s checks reach a time limit. The record stays at its checks step, a continued run carries on from there, only the run record says whether a run is going, and one build piece is named with its tests. Nothing else in the section changes. Written from main b7991bace3a0.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T21:41:28.618678Z
+      reason: 'yoyodyne-ihd7.8: names the code this design covers: workflow definitions and their loader, registered actions, the permissions each role holds and how they are checked, the rules keeping a role from approving or vouching for its own work, and agent memory. The folders were chosen from the code folder listing at main d0d048791f0d and what the design describes; the code inside them was not read. Recurring tasks are left out because no folder clearly holds them. The section text is unchanged; only the header and revision log change.'
 approvals:
     - policy: approvals.designs
       revision: 12
@@ -109,6 +122,11 @@ approvals:
       by: harness
       at: 2026-11-24T01:24:05.281487Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3788, for document-3788.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 18
+      by: harness
+      at: 2026-12-03T21:41:28.618678Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4927, for document-4927.1 under the automatic approval policy
 ---
 # Configurable workflows: a declarative runtime over trusted actions
 
