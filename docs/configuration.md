@@ -3835,8 +3835,8 @@ absolute or leaves the repository, is refused when the configuration loads.
 
 ### The document checks
 
-A design, a decision record, or the goals a role writes and the harness
-confirms lands through a reviewed run of its own, a document landing, with no
+A design, a decision record, a part description, or the goals a role writes
+and the harness confirms lands through a reviewed run of its own, a document landing, with no
 developer in it ([documents written in conversation](artifacts.md)). Those runs
 are counted apart from the developer slots: at most
 `execution.document_landings` of them go at once, two unless you say otherwise,
@@ -3864,7 +3864,8 @@ record if the list in force has changed since.
 
 Only a change whose every path lies inside the artifact homes — `product.specifications`
 with its goals, `product.designs`, `product.decisions`, and
-`product.invariants`, each home's `README.md` included — takes this route.
+`product.invariants`, each home's `README.md` included — or inside
+`docs/parts`, where part descriptions are filed, takes this route.
 Anything else is refused from it before any check runs. Independent review and
 the promotion through the pull request, and the merge queue where it is on,
 are the same as for any run. With `execution.merge_queue` on, the document's

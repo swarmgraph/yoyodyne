@@ -313,7 +313,8 @@ them takes or waits for a developer slot, so a design is never stuck behind
 development work and no development run waits on a design. Only a change whose
 every path lies inside the artifact homes — the product specifications with
 their goals, the designs, the decisions and their invariants, each home's
-`README.md` included — lands this way; anything else is refused from it before
+`README.md` included — or inside `docs/parts`, where part descriptions are
+filed, lands this way; anything else is refused from it before
 any check runs. Its checks are the project's `document_checks` where it declares
 any, the tests that read the governed documents rather than the whole suite,
 and the full `checks` where it declares none; see

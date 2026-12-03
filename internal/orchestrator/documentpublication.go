@@ -1582,27 +1582,45 @@ func changeIsDocument(cfg config.Config, changed []string) bool {
 // or nil where it may: only a change whose every path lies inside one of the
 // artifact homes the configuration names — the product specifications with
 // their goals, the designs, the decisions, and the invariants, each home's
-// directory index included — lands as a document. Anything else goes the
-// ordinary way, as a developer's work item.
+// directory index included — or inside the parts folder lands as a document.
+// Anything else goes the ordinary way, as a developer's work item.
 func documentRouteRefusal(cfg config.Config, changed []string) error {
-	homes := artifacthome.Homes(cfg)
+	directories := documentRouteDirectories(cfg)
 	var outside []string
 	for _, changedPath := range changed {
-		inside := slices.ContainsFunc(homes, func(home artifacthome.Home) bool {
-			return strings.HasPrefix(changedPath, home.Directory+"/")
+		inside := slices.ContainsFunc(directories, func(directory string) bool {
+			return strings.HasPrefix(changedPath, directory+"/")
 		})
 		if !inside {
 			outside = append(outside, changedPath)
 		}
 	}
 	if len(changed) == 0 || len(outside) > 0 {
-		directories := make([]string, 0, len(homes))
-		for _, home := range homes {
-			directories = append(directories, home.Directory)
-		}
 		return fmt.Errorf("only a change wholly inside the artifact homes (%s) lands as a document; %v is not", strings.Join(directories, ", "), outside)
 	}
 	return nil
+}
+
+// documentRouteDirectories are the folders a document may land from: every
+// artifact home, and the parts folder where part descriptions are filed.
+//
+// The parts folder is added here rather than to artifacthome.Homes because
+// those homes are also the protected paths a developer's change may not touch,
+// and a developer whose change makes a part description untrue corrects it in
+// that same change (config.DefaultParts). A part description is the
+// architect's document all the same, confirmed under approvals.designs as a
+// design is, so it lands through the same reviewed run rather than being put
+// to the operator.
+func documentRouteDirectories(cfg config.Config) []string {
+	homes := artifacthome.Homes(cfg)
+	directories := make([]string, 0, len(homes)+1)
+	for _, home := range homes {
+		directories = append(directories, home.Directory)
+	}
+	if parts := cfg.Product.PartsHome(); !slices.Contains(directories, parts) {
+		directories = append(directories, parts)
+	}
+	return directories
 }
 
 // documentChecks is the list a confirmed document's landing runs in place of
