@@ -6,23 +6,30 @@ supports:
     - design-document-upkeep
 covers:
     - internal/beads
-checked_at: 080e2249d141335df5fba1c499c9ea67649ca580
+checked_at: e843743b672a66385272156e73f8ea6347e73a7b
 status: active
 revisions:
     - action: created
       by: architect
       at: 2026-12-03T17:47:58.463882Z
       reason: The tracker part description, resent unchanged for the part descriptions work. The reviewer approved it; GitHub's test job then failed it twice only because that job checked out without branch history, and the fix for that (yoyodyne-wd2q) landed at 09:28 PST Dec 3. Covers the tracker folder; the publishing run records the checked commit.
+    - action: amended
+      by: architect
+      at: 2026-12-03T18:11:19.258222Z
+      reason: 'For the part descriptions work. Corrects the landed tracker part from main e843743b: drops the opening sentence naming a checked commit, which repeated the header and was already wrong, and says the store lock file and the Unix item write lock file have no test file of their own. Nothing else changes; covers stays the tracker folder.'
 approvals:
     - policy: approvals.designs
       revision: 0
       by: harness
       at: 2026-12-03T17:47:58.463882Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4707, for document-4707.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 1
+      by: harness
+      at: 2026-12-03T18:11:19.258222Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4715, for document-4715.1 under the automatic approval policy
 ---
 # The tracker and how the harness reads and writes it
-
-Checked against main at commit b9e0675fdbb8 on December 3, 2026.
 
 ## What the part does
 
@@ -61,7 +68,7 @@ It does five things:
 
 ## Where its code is
 
-All of it is in the tracker folder, `internal/beads`, with a test file beside each file. The parts described here are:
+All of it is in the tracker folder, `internal/beads`. Most files there have a test file beside them; the store lock file and the Unix file for the lock on each item's writes do not, and are tested through the client's tests. The parts described here are:
 
 - the client: every item read and write, the one path every call takes, and how unusual stored values are read;
 - the shared listings and the shared listing reads;
