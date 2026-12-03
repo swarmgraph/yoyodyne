@@ -82,7 +82,7 @@ func TestProviderRequestSizeShortensAnOversizedCompactionAndKeepsDurableRecords(
 			}
 			options.Memories = memories
 			session := sizeTestHistory(t, options, provider.speakingBackend)
-			outcomes, err := session.performMemoryWrites(context.Background(), []MemoryWrite{{Action: "remember", Memory: "checks", Text: "Keep independent review before integration."}})
+			outcomes, err := session.performMemoryWrites(context.Background(), []MemoryWrite{{Action: "remember", Memory: "checks", Summary: "Independent review comes first", Text: "Keep independent review before integration."}})
 			if err != nil || len(outcomes) != 1 || !outcomes[0].Recorded {
 				t.Fatalf("memory seed: %+v, %v", outcomes, err)
 			}
@@ -128,7 +128,7 @@ func TestProviderRequestSizeShortensAnOversizedCompactionAndKeepsDurableRecords(
 			}
 			saveAnswer := "Nothing to save."
 			if test.retrySave {
-				saveAnswer = memoryBlock(`{"memories":[{"action":"remember","memory":"recovered-memory","text":"Keep the waiting evidence intact."}]}`)
+				saveAnswer = memoryBlock(`{"memories":[{"action":"remember","memory":"recovered-memory","summary":"What recovered-memory holds","text":"Keep the waiting evidence intact."}]}`)
 			}
 			provider.results = append(provider.results, backendapi.RunResult{SessionID: "saved", FinalText: saveAnswer}, backendapi.RunResult{SessionID: "new", FinalText: "The pass carried on."})
 			provider.beforeRun = func(request backendapi.RunRequest) {

@@ -161,7 +161,7 @@ func TestAProposalUnderAnUnstatedGoalIsRefusedAloneBesideAMemory(t *testing.T) {
 	tracker := &fakeTracker{}
 	answer := proposalReply("Two things.",
 		`{"kind":"feature","title":"A plugin marketplace","description":"Third-party extensions.","rationale":"You raised it.","goal":"Grow the ecosystem."}`) +
-		"\n" + memoryBlock(`{"memories":[{"action":"remember","memory":"marketplace","text":"The operator raised a marketplace."}]}`)
+		"\n" + memoryBlock(`{"memories":[{"action":"remember","memory":"marketplace","summary":"What marketplace holds","text":"The operator raised a marketplace."}]}`)
 	provider := &fakeBackend{results: []backendapi.RunResult{
 		{SessionID: "session-1", FinalText: answer},
 		{SessionID: "session-1", FinalText: "Understood."},
@@ -214,7 +214,7 @@ func TestAnUnreadableTrackerBlockIsHandedBackBesideTheRestOfTheReply(t *testing.
 	provider := &fakeBackend{results: []backendapi.RunResult{
 		{SessionID: "session-1", FinalText: trackerReply("Settling it and remembering it.",
 			`{"action":"handle","report":"not-a-report-id","reason":"already fixed"}`) +
-			"\n" + memoryBlock(`{"memories":[{"action":"remember","memory":"settling","text":"Reports are settled by identifier."}]}`)},
+			"\n" + memoryBlock(`{"memories":[{"action":"remember","memory":"settling","summary":"What settling holds","text":"Reports are settled by identifier."}]}`)},
 		{SessionID: "session-1", FinalText: trackerReply("Again, correctly.",
 			`{"action":"update","id":"yoyodyne-ifd.138","note":"the brief is promoted","reason":"the architect carried it out"}`)},
 		{SessionID: "session-1", FinalText: "Done."},
@@ -272,7 +272,7 @@ func TestAnUnhandedTrackerRefusalStillCarriesOutTheRestOfTheReply(t *testing.T) 
 	}
 	results = append(results, backendapi.RunResult{SessionID: "session-1",
 		FinalText: trackerReply("Settling the report.", `{"action":"handle","report":"not-a-report-id","reason":"already fixed"}`) +
-			"\n" + memoryBlock(`{"memories":[{"action":"remember","memory":"settling","text":"Reports are settled by identifier."}]}`)})
+			"\n" + memoryBlock(`{"memories":[{"action":"remember","memory":"settling","summary":"What settling holds","text":"Reports are settled by identifier."}]}`)})
 	backend := &fakeBackend{results: results}
 	options := testOptions(t, backend)
 	options.Role = domain.RoleDevelopmentManager

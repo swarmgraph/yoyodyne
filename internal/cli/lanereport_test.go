@@ -150,7 +150,7 @@ func TestAPassThatFailsAfterSavingKeepsItsWritesAndTheNextPassIsToldOfThem(t *te
 		// The first pass's first turn saves a memory and a report and gives no
 		// account of itself.
 		"Half way down the line.\n\n```yoyodyne-memory\n" +
-			`{"memories":[{"action":"remember","memory":"line-stalls-at-review","text":"The line stalls at review when the reviewer is on the small model."}]}` +
+			`{"memories":[{"action":"remember","memory":"line-stalls-at-review","summary":"What line-stalls-at-review holds","text":"The line stalls at review when the reviewer is on the small model."}]}` +
 			"\n```\n\n```yoyodyne-lane-report\n" +
 			`{"summary":"half way down the line","remaining":[],"blockers":[]}` +
 			"\n```\n",

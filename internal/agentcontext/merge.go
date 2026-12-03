@@ -289,7 +289,11 @@ func (c Conclusion) Revision() (runstate.MemoryRevision, error) {
 		// standing knowledge would remember one question's answer as a general rule.
 		Continuity: runstate.MemoryContinuitySubject,
 		Subject:    subjectOf(c.Stream.Topic),
-		Text:       c.text(),
+		// The summary every revision carries, written by the harness because the
+		// thread's own answer is prose rather than a line for a list: what kind of
+		// record this is and the topic it was opened on, cut to the summary bound.
+		Summary: runstate.CutMemorySummary("What a side conversation worked out on: " + singleLine(c.Stream.Topic)),
+		Text:    c.text(),
 		Sources: []runstate.MemorySource{
 			{Kind: runstate.MemorySourceSideStream, ID: c.Stream.ID},
 			{Kind: runstate.MemorySourceConversation, ID: c.Stream.Conversation},

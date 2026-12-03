@@ -51,12 +51,15 @@ const (
 	MaxMemoryBlockBytes    = MaxMemoryWritesPerTurn * (runstate.MaxMemoryTextBytes + 1<<10)
 )
 
-// What one turn is briefed with. The live budget bounds the store, and it is
-// already small; this is a bound of the turn's own, for the reason the merges
-// have one: memory competes for the same context as the canonical artifacts and
-// the operator's message. Half the live budget is carried, newest first, and the
-// rest is named rather than silently left out.
-const maxBriefedMemoryBytes = runstate.MaxMemoryLiveBytes / 2
+// What one turn is briefed with. The live budget bounds the store; this is a
+// bound of the turn's own, for the reason the merges have one: memory competes
+// for the same context as the canonical artifacts and the operator's message.
+// It is a number of its own rather than a share of the live budget, because the
+// live budget rose to 128 KiB on the understanding that a turn does not carry it
+// all (docs/decisions/loading-memories-on-request.md). The memories marked for
+// every turn are carried first, then the newest, and the rest are named rather
+// than silently left out.
+const maxBriefedMemoryBytes = 16 << 10
 
 // memoryWarnPercent is how full a role's memory is, of the live budget, when
 // every turn starts warning it to compact or retire notes. A role is otherwise
@@ -96,6 +99,14 @@ type MemoryWrite struct {
 	// Subject is what a memory about one thing is about — a work item, a
 	// document, a branch — and is empty for what the agent knows generally.
 	Subject string `json:"subject,omitempty"`
+	// Summary is the one line the memory is listed by. A write that leaves it out
+	// keeps the summary the memory's current revision carries, as it keeps its
+	// subject; a memory that has none yet — a new one, or one recorded before
+	// summaries existed — is refused by the store until a write gives one.
+	Summary string `json:"summary,omitempty"`
+	// EveryTurn marks the memory to be given in full on every turn. Left out, a
+	// write keeps whatever mark the memory's current revision carries.
+	EveryTurn *bool `json:"every_turn,omitempty"`
 	// Compacts are the earlier revisions a compaction folds together.
 	Compacts []int `json:"compacts,omitempty"`
 }
@@ -118,6 +129,16 @@ type MemoryOutcome struct {
 	// redacted as the store would have redacted it, so the role's next turn can be
 	// given it back whole rather than lose it.
 	handBack string
+	// summaryMissing is a write refused for carrying no summary, which the role
+	// mends by writing again with one, as it mends a spent budget by making room.
+	summaryMissing bool
+}
+
+// refusedOnlyTheWrite reports a refusal the role mends itself on a later write —
+// a spent budget or a missing summary — which refuses that one write and stops
+// nothing else, including the save turn before a session is compacted.
+func (o MemoryOutcome) refusedOnlyTheWrite() bool {
+	return o.budgetRefused || o.summaryMissing
 }
 
 // MemoryError reports a memory block the harness could not read. Nothing in it
@@ -194,12 +215,14 @@ func decodeMemoryWrites(payload string) ([]MemoryWrite, error) {
 // takes, keyed by the path the JSON decoder names a mistyped field by. The
 // contract states the same types, and a test holds the two together.
 var memoryFieldTypes = map[string]string{
-	"memories":          "a list of memories",
-	"memories.action":   `text: "remember", "compact", or "retire"`,
-	"memories.memory":   "text: the memory's short lowercase name",
-	"memories.text":     "text",
-	"memories.subject":  "text",
-	"memories.compacts": "a list of revision numbers, such as [3, 4]",
+	"memories":            "a list of memories",
+	"memories.action":     `text: "remember", "compact", or "retire"`,
+	"memories.memory":     "text: the memory's short lowercase name",
+	"memories.text":       "text",
+	"memories.subject":    "text",
+	"memories.summary":    "text: one line of at most 160 bytes",
+	"memories.every_turn": "true or false",
+	"memories.compacts":   "a list of revision numbers, such as [3, 4]",
 }
 
 // maxMistypedValueBytes bounds how much of a mistyped value the refusal repeats.
@@ -289,6 +312,11 @@ func (w MemoryWrite) validate() error {
 	if len(w.Subject) > runstate.MaxMemorySubjectBytes {
 		problems = append(problems, fmt.Errorf("subject is %d bytes, limit is %d", len(w.Subject), runstate.MaxMemorySubjectBytes))
 	}
+	if summary := strings.TrimSpace(w.Summary); len(summary) > runstate.MaxMemorySummaryBytes {
+		problems = append(problems, fmt.Errorf("summary is %d bytes, limit is %d", len(summary), runstate.MaxMemorySummaryBytes))
+	} else if strings.ContainsAny(summary, "\r\n") {
+		problems = append(problems, errors.New("summary is one line"))
+	}
 	switch {
 	case w.Action == memoryCompact && len(w.Compacts) == 0:
 		problems = append(problems, errors.New("a compaction names the revisions it folds, in \"compacts\""))
@@ -358,7 +386,7 @@ func (s *Session) applyMemoryWrite(ctx context.Context, registry action.Registry
 		outcome.Failure = fmt.Sprintf("no context action is registered for %q", outcome.Write.Action)
 		return
 	}
-	continuity, subject, err := s.memoryContinuity(outcome.Write)
+	carried, err := s.memoryCarried(outcome.Write)
 	if err != nil {
 		outcome.Failure = singleLine(err.Error(), maxTrackerFailureBytes)
 		return
@@ -375,8 +403,10 @@ func (s *Session) applyMemoryWrite(ctx context.Context, registry action.Registry
 			Agent:         s.options.Agent,
 			Role:          s.state.Role,
 			Memory:        outcome.Write.Memory,
-			Continuity:    continuity,
-			Subject:       subject,
+			Continuity:    carried.continuity,
+			Subject:       carried.subject,
+			Summary:       carried.summary,
+			EveryTurn:     carried.everyTurn,
 			Text:          strings.TrimSpace(outcome.Write.Text),
 			Retired:       outcome.Write.Action == memoryRetire,
 			Compacts:      outcome.Write.Compacts,
@@ -399,6 +429,7 @@ func (s *Session) applyMemoryWrite(ctx context.Context, registry action.Registry
 	}
 	if err := registered.Perform(ctx, write); err != nil {
 		outcome.budgetRefused = errors.Is(err, runstate.ErrMemoryBudget)
+		outcome.summaryMissing = errors.Is(err, runstate.ErrMemorySummaryMissing)
 		outcome.Failure = singleLine(err.Error(), maxTrackerFailureBytes)
 		if outcome.budgetRefused {
 			// Keep the memory names and sizes intact so the role can make room.
@@ -411,26 +442,60 @@ func (s *Session) applyMemoryWrite(ctx context.Context, registry action.Registry
 	outcome.Sequence = write.Recorded.Sequence
 }
 
-// memoryContinuity is what a write is about. A named subject makes it a memory
-// about that one thing; no subject is the agent's own knowledge — except where
-// the agent already holds a memory of that name, whose subject is carried
-// across, so that revising or retiring one never has to restate what it was
-// about and never quietly turns it into a different memory.
-func (s *Session) memoryContinuity(write MemoryWrite) (runstate.MemoryContinuity, string, error) {
-	subject := strings.TrimSpace(write.Subject)
-	if subject != "" {
-		return runstate.MemoryContinuitySubject, subject, nil
+// memoryFields is what a write records besides its text: what it is about, the
+// line it is listed by, and whether it is given in full on every turn.
+type memoryFields struct {
+	continuity runstate.MemoryContinuity
+	subject    string
+	summary    string
+	everyTurn  bool
+}
+
+// memoryCarried is what a write is about and how it is listed. A named subject
+// makes it a memory about that one thing; no subject is the agent's own knowledge
+// — except where the agent already holds a memory of that name, whose subject is
+// carried across, so that revising or retiring one never has to restate what it
+// was about and never quietly turns it into a different memory. The summary and
+// the every-turn mark are carried across the same way where the write leaves them
+// out. A summary is carried only where the current revision was written with
+// one: one derived from an older record's text is a stand-in for the list, not
+// something the agent wrote, so the store refuses the write until it gives one.
+func (s *Session) memoryCarried(write MemoryWrite) (memoryFields, error) {
+	fields := memoryFields{
+		continuity: runstate.MemoryContinuityAgent,
+		subject:    strings.TrimSpace(write.Subject),
+		summary:    strings.TrimSpace(write.Summary),
+	}
+	if write.EveryTurn != nil {
+		fields.everyTurn = *write.EveryTurn
+	}
+	if fields.subject != "" {
+		fields.continuity = runstate.MemoryContinuitySubject
+	}
+	if fields.subject != "" && fields.summary != "" && write.EveryTurn != nil {
+		return fields, nil
 	}
 	live, _, err := s.options.Memories.Live(s.options.Agent)
 	if err != nil {
-		return "", "", fmt.Errorf("read what %s already remembers: %w", s.options.Agent, err)
+		return memoryFields{}, fmt.Errorf("read what %s already remembers: %w", s.options.Agent, err)
 	}
 	for _, memory := range live {
-		if memory.Name == write.Memory {
-			return memory.Continuity, memory.Subject, nil
+		if memory.Name != write.Memory {
+			continue
 		}
+		current := memory.Current()
+		if fields.subject == "" {
+			fields.continuity, fields.subject = memory.Continuity, memory.Subject
+		}
+		if fields.summary == "" {
+			fields.summary = current.Summary
+		}
+		if write.EveryTurn == nil {
+			fields.everyTurn = current.EveryTurn
+		}
+		break
 	}
-	return runstate.MemoryContinuityAgent, "", nil
+	return fields, nil
 }
 
 // savedMemories is the writes among outcomes that the store recorded, as a
@@ -646,13 +711,19 @@ func ownMemories(memories []runstate.Memory) []runstate.Memory {
 }
 
 // boundedMemories is what the turn carries and how many it left, in the store's
-// own order. What is kept is chosen newest first, so the bound drops what the
-// agent recorded longest ago rather than whatever sorted last; the newest is
-// always carried, since one memory is never larger than the bound.
+// own order. The memories marked for every turn are chosen first — the store holds
+// them to MaxMemoryEveryTurnBytes, well inside this bound — and the rest newest
+// first, so the bound drops what the agent recorded longest ago rather than
+// whatever sorted last; the first chosen is always carried, since one memory is
+// never larger than the bound.
 func boundedMemories(memories []runstate.Memory) ([]runstate.Memory, int) {
 	byRecency := append([]runstate.Memory(nil), memories...)
 	sort.SliceStable(byRecency, func(i, j int) bool {
-		return byRecency[i].Current().RecordedAt.After(byRecency[j].Current().RecordedAt)
+		a, b := byRecency[i].Current(), byRecency[j].Current()
+		if a.EveryTurn != b.EveryTurn {
+			return a.EveryTurn
+		}
+		return a.RecordedAt.After(b.RecordedAt)
 	})
 	kept := map[string]bool{}
 	spent := 0
@@ -684,15 +755,17 @@ You keep a memory of your own across conversations: short conclusions that shoul
 To record, revise, or retire a memory, end your reply with exactly one block, after the prose:
 
 ` + "```" + `yoyodyne-memory
-{"memories":[{"action":"remember","memory":"short-lowercase-name","text":"what you concluded, in a sentence or two","subject":"optional: the work item, document, or branch it is about"}]}
+{"memories":[{"action":"remember","memory":"short-lowercase-name","summary":"one line saying what this memory holds","text":"what you concluded, in a sentence or two","subject":"optional: the work item, document, or branch it is about"}]}
 ` + "```" + `
 
 "remember" records a new memory, or a new revision of one you already hold under that name. "retire" takes a memory out of what you are briefed with, and its text says why it stopped being true. "compact" replaces a memory with a shorter revision and names the earlier revisions it folds, in "compacts".
 
-Every field but one takes text: "action" is "remember", "retire", or "compact"; "memory" is the short lowercase name; "text" and "subject" are text. "compacts" takes a list of revision numbers, written as numbers rather than text — [3, 4], never ["3", "4"] or "3, 4" — and only a compaction carries it. A compaction looks like this:
+"summary" is the one line, at most 160 bytes, your memory is listed by, so write it to say what the memory holds rather than repeating its name. A new memory needs one; a revision, compaction, or retirement that leaves it out keeps the memory's current summary, except a memory recorded before summaries existed, which needs one the next time you write it. "every_turn" set to true marks a memory to be given to you in full on every turn; leave it out to keep the memory's current mark, and set it to false to take the mark off.
+
+Every field but two takes text: "action" is "remember", "retire", or "compact"; "memory" is the short lowercase name; "summary", "text" and "subject" are text. "every_turn" is true or false, written without quotes. "compacts" takes a list of revision numbers, written as numbers rather than text — [3, 4], never ["3", "4"] or "3, 4" — and only a compaction carries it. A compaction looks like this:
 
 ` + "```" + `yoyodyne-memory
 {"memories":[{"action":"compact","memory":"short-lowercase-name","text":"the shorter revision that replaces them","compacts":[3, 4]}]}
 ` + "```" + `
 
-A block with a field of the wrong type is refused whole, and nothing in it is remembered. A memory keeps the subject it was first recorded with, so leave "subject" out when revising or retiring one. Record at most four in one reply, each at most 8 KiB; everything you remember together is held to 32 KiB, and a write past that is refused until you compact or retire something. Every turn says how full your memory is and warns you from 80 percent full; a note refused for want of room is handed back to you in full on your next turn, so you can make room and record it again. Reference documents, work items, and conversations by identifier rather than copying their text, and never put a secret in a memory. The harness records each write through your context actions, tells the operator, and tells you on your next turn what became of it. Leave the block out when you have nothing worth remembering, which is most replies.`
+A block with a field of the wrong type is refused whole, and nothing in it is remembered. A memory keeps the subject it was first recorded with, so leave "subject" out when revising or retiring one. Record at most four in one reply, each at most 8 KiB; everything you remember together is held to 128 KiB, the list of your memories' summaries to 12 KiB, and the memories marked for every turn to 4 KiB together, and a write past any of these is refused until you compact, retire, or unmark something. Every turn says how full your memory is and warns you from 80 percent full; a note refused for want of room is handed back to you in full on your next turn, so you can make room and record it again. Reference documents, work items, and conversations by identifier rather than copying their text, and never put a secret in a memory. The harness records each write through your context actions, tells the operator, and tells you on your next turn what became of it. Leave the block out when you have nothing worth remembering, which is most replies.`

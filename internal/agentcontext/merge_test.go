@@ -227,6 +227,11 @@ func TestTheWidestMergeFitsARevision(t *testing.T) {
 	if len(revision.Text) > runstate.MaxMemoryTextBytes {
 		t.Errorf("the widest merge is %d bytes and one revision holds %d", len(revision.Text), runstate.MaxMemoryTextBytes)
 	}
+	// Every revision the store takes carries a summary, and the widest topic is
+	// cut to the summary bound rather than losing the merge to it.
+	if revision.Summary == "" || len(revision.Summary) > runstate.MaxMemorySummaryBytes || !strings.HasSuffix(revision.Summary, "...") {
+		t.Errorf("the widest merge's summary is %d bytes, want one cut to at most %d: %q", len(revision.Summary), runstate.MaxMemorySummaryBytes, revision.Summary)
+	}
 	// The sequence is the store's, so a revision composed here is unnumbered until
 	// it is written; everything else about it has to stand on its own.
 	revision.Sequence = 1

@@ -190,6 +190,7 @@ func testRevision() runstate.MemoryRevision {
 		Role:          domain.RoleProductManager,
 		Memory:        "how-the-operator-reads",
 		Continuity:    runstate.MemoryContinuityAgent,
+		Summary:       "how the operator reads reports",
 		Text:          "the operator reads reports at leisure",
 		Invocation: runstate.MemoryInvocation{
 			Kind:    runstate.MemoryInvocationConversation,
