@@ -11,6 +11,7 @@ package readmodel
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
@@ -41,6 +42,9 @@ type HeldDocument struct {
 	// Asked is the report that put the one question to the operator, once one
 	// has.
 	Asked string `json:"asked,omitempty"`
+	// Kept is the operator's answer to keep it until epic mode ends, once he
+	// has given it. A write he let land is not kept waiting, and is not listed.
+	Kept *epicscope.DocumentAnswer `json:"kept,omitempty"`
 	// Answer is the registry's answer for who has to act next, and Next that
 	// answer in the words status and the page print.
 	Answer ownership.Answer `json:"answer"`
@@ -57,11 +61,13 @@ func (h HeldDocument) Key() maystart.DocumentKey {
 // heldDocuments is each refused document that serves none of the open epics,
 // oldest confirmed first. inside says whether a work item is a member of an
 // open epic or is one; a document answering one is about to start rather than
-// kept waiting, and is left out.
-func heldDocuments(refused []maystart.RefusedDocument, inside func(id string) bool) []HeldDocument {
+// kept waiting, and is left out, and so is a write the record of named epics
+// says the operator let land.
+func heldDocuments(refused []maystart.RefusedDocument, inside func(id string) bool, record epicscope.Record) []HeldDocument {
 	var held []HeldDocument
 	for _, entry := range refused {
-		if slices.ContainsFunc(entry.Answers, inside) {
+		write := epicscope.DocumentWrite{DocumentID: entry.DocumentID, WriteID: entry.WriteID}
+		if slices.ContainsFunc(entry.Answers, inside) || record.LetsLand(write) {
 			continue
 		}
 		document := HeldDocument{
@@ -76,7 +82,12 @@ func heldDocuments(refused []maystart.RefusedDocument, inside func(id string) bo
 		if entry.Asked != nil {
 			document.Asked = entry.Asked.Report
 		}
-		document.Answer = ownership.Resolve(ownership.KindHeldDocument, ownership.Record{Role: entry.Owner, WriterPassEnded: document.WriterPassEnded})
+		if answer, answered := record.DocumentAnswerFor(write); answered && answer.Choice == epicscope.DocumentKeep {
+			document.Kept = &answer
+		}
+		document.Answer = ownership.Resolve(ownership.KindHeldDocument, ownership.Record{
+			Role: entry.Owner, WriterPassEnded: document.WriterPassEnded, KeptByOperator: document.Kept != nil,
+		})
 		document.Next = nextSaid(document.Answer)
 		document.Line = document.says()
 		held = append(held, document)
@@ -105,6 +116,9 @@ func nextSaid(answer ownership.Answer) string {
 	if answer.Owner.IsOperator() {
 		return "waiting on you: " + answer.Remedy
 	}
+	if answer.Owner == ownership.MoverNobody {
+		return strings.TrimPrefix(answer.Remedy, "nothing: ")
+	}
 	role := domain.AgentRole(answer.Owner)
 	if role.Valid() {
 		return fmt.Sprintf("waiting on the %s, to %s", role.Title(), answer.Remedy)
@@ -127,9 +141,22 @@ func (h HeldDocument) says() string {
 	if !h.ConfirmedAt.IsZero() {
 		confirmed = "on " + h.ConfirmedAt.Local().Format("2006-01-02")
 	}
+	next := h.Next
+	switch {
+	case h.Kept != nil:
+		next += fmt.Sprintf(", given by %s from %s at %s", h.Kept.By, h.Kept.From, h.Kept.At.Local().Format("2006-01-02 15:04 MST"))
+	case h.Answer.Owner.IsOperator():
+		next += fmt.Sprintf(": %s, or %s", HeldDocumentCommand(epicscope.DocumentLand, h.DocumentID), HeldDocumentCommand(epicscope.DocumentKeep, h.DocumentID))
+	}
 	// The write is left out: status names it once, on the line that says why
 	// the document was not started.
-	return fmt.Sprintf("%s (%s), written by %s and confirmed %s; %s", title, h.DocumentID, writer, confirmed, h.Next)
+	return fmt.Sprintf("%s (%s), written by %s and confirmed %s; %s", title, h.DocumentID, writer, confirmed, next)
+}
+
+// HeldDocumentCommand is the command that gives one answer about a document
+// kept waiting, as the question, status and the page print it.
+func HeldDocumentCommand(choice epicscope.DocumentChoice, documentID string) string {
+	return fmt.Sprintf("`yoyo epic %s %s`", choice, documentID)
 }
 
 // renderHeldDocuments is status's line for the documents kept waiting, and the
@@ -166,7 +193,7 @@ func ReadHeldDocuments(stateRoot string, product domain.ProductID) ([]HeldDocume
 		return nil, err
 	}
 	facts := epicFacts{record: record, view: view}
-	return heldDocuments(refusals.Documents, facts.servesAnEpic), nil
+	return heldDocuments(refusals.Documents, facts.servesAnEpic, record), nil
 }
 
 // servesAnEpic is whether a work item a document answers is a member of an

@@ -142,4 +142,15 @@ func TestADocumentKeptWaitingWakesItsWriterOnce(t *testing.T) {
 	if owed = events(); len(owed) != 1 || owed[0].Key != lane.Key {
 		t.Fatalf("after the architect's wake, events = %+v, want only the other document's", owed)
 	}
+	// A document the operator answered to keep wakes nobody.
+	operator, err := epicscope.ForOperator(root, "yoyodyne")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := operator.AnswerDocument(epicscope.DocumentAnswer{DocumentID: "d-lane", WriteID: "document-2.2", Choice: epicscope.DocumentKeep, By: epicscope.AnsweredBy, From: "terminal"}, moment); err != nil {
+		t.Fatal(err)
+	}
+	if owed = events(); len(owed) != 0 {
+		t.Fatalf("after the keep answer, events = %+v, want none", owed)
+	}
 }
