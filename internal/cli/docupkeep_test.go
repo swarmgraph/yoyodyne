@@ -3,10 +3,13 @@ package cli
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/doccheck"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
+	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
+	"github.com/mason-bryant/yoyodyne/internal/report"
 )
 
 // yoyo document update is listed in yoyo help and in the document command's
@@ -70,5 +73,34 @@ func TestAnUpkeepTurnIsToldWhatKeepsItsDocumentInsideTheEpics(t *testing.T) {
 	covered := upkeepMessage(doccheck.WriteRequest{Document: document, Inside: maystart.Inside{Answered: []string{"yoyodyne-e1.1"}, Covered: []string{"yoyodyne-e1.2"}}})
 	if strings.Contains(covered, `in "answers"`) || !strings.Contains(covered, `code yoyodyne-e1.2 changes. Leave "covers" out`) {
 		t.Errorf("a document inside by its covered code was not told to keep its covers:\n%s", covered)
+	}
+}
+
+// A revision epic mode refused, of a document the scheduled pass chose as
+// inside, is reported to the architect at warning as a fault in that choosing,
+// naming the document, the member it was chosen for and the refusal's words.
+func TestARefusedUpkeepRevisionIsReportedToTheArchitect(t *testing.T) {
+	t.Parallel()
+
+	refused := doccheck.RefusedWrite{
+		Document:  doccoverage.Document{ID: "queue", Title: "The queue", Path: "docs/designs/queue.md"},
+		ChosenFor: []string{"yoyodyne-e1.1"},
+		Refusal:   "Epic mode is on, and queue names no open epic or member of one in \"answers\".",
+		Check:     doccheck.Check{ID: "document-check-1"},
+	}
+	reported, err := refusedUpkeepReport(refused, "yoyodyne", "yoyodyne", time.Now())
+	if err != nil {
+		t.Fatalf("refusedUpkeepReport() error = %v", err)
+	}
+	if err := reported.Validate(); err != nil {
+		t.Fatalf("the report is not one the record accepts: %v", err)
+	}
+	if reported.For != domain.RoleArchitect || reported.Severity != report.SeverityWarning || reported.Role != report.HarnessReporter || reported.RunID != "document-upkeep-refused:document-check-1" {
+		t.Fatalf("report = %+v; want a warning from the harness for the architect", reported)
+	}
+	for _, want := range []string{"queue (The queue, docs/designs/queue.md)", "for yoyodyne-e1.1", "fault in how it chose the document", "stays due", refused.Refusal} {
+		if !strings.Contains(reported.Message, want) {
+			t.Errorf("the report does not say %q:\n%s", want, reported.Message)
+		}
 	}
 }
