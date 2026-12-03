@@ -2001,7 +2001,7 @@ func TestStatusOpensWithThePauseAboveTheSummary(t *testing.T) {
 	standing := readmodel.Standing{Paused: paused, ObservedAt: time.Now(), Running: []readmodel.RunningRun{}, NotStartable: []readmodel.Refused{}}
 	summary := readmodel.Summarize(readmodel.SummaryInputs{Standing: &standing})
 	var out bytes.Buffer
-	printStanding(&out, &standing, &summary, false)
+	printStanding(&out, &standing, &summary, false, false)
 	printed := out.String()
 	if !strings.HasPrefix(printed, paused+"\nSummary, today, since ") {
 		t.Fatalf("status does not open with the pause above the summary:\n%s", printed)
@@ -2015,7 +2015,7 @@ func TestStatusOpensWithThePauseAboveTheSummary(t *testing.T) {
 
 	standing.Paused = ""
 	out.Reset()
-	printStanding(&out, &standing, &summary, false)
+	printStanding(&out, &standing, &summary, false, false)
 	if !strings.HasPrefix(out.String(), "Summary, today, since ") {
 		t.Fatalf("with no pause, status does not open with the summary:\n%s", out.String())
 	}

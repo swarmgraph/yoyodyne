@@ -414,7 +414,7 @@ var standingWarningAgeSeconds = 5 * 60;
   function byMover(entries) {
     var counted = {};
     entries.forEach(function (entry) {
-      if (needsHand(entry)) {
+      if (needsHand(entry) || entry.no_step || entry.outside_epics) {
         return;
       }
       counted[entry.mover] = (counted[entry.mover] || 0) + 1;
@@ -440,6 +440,28 @@ var standingWarningAgeSeconds = 5 * 60;
   // handCount is how many of the entries need the operator's hand.
   function handCount(entries) {
     return entries.filter(needsHand).length;
+  }
+
+  // noStepCounted is how many entries name the operator but offer him no step
+  // he can take, which the read model marks no_step: a fault in the harness,
+  // said apart and never in his figure. It is empty where there are none.
+  function noStepCounted(entries) {
+    var number = entries.filter(function (entry) { return entry.no_step; }).length;
+    if (number === 0) {
+      return "";
+    }
+    return (number === 1 ? "1 thing names you but offers no step you can take" : number + " things name you but offer no step you can take") + ", counted as a fault in the harness";
+  }
+
+  // outsideCounted is how many entries the read model marked outside every
+  // open epic (outside_epics), said once with the Blocked list's sentence for
+  // them and never under an owner. It is empty where there are none.
+  function outsideCounted(entries) {
+    var number = entries.filter(function (entry) { return entry.outside_epics; }).length;
+    if (number === 0) {
+      return "";
+    }
+    return number + " outside the open epics, not counted as waiting on anybody";
   }
 
   // handCounted is how many decisions roles made need the operator's hand, in
@@ -885,10 +907,17 @@ var standingWarningAgeSeconds = 5 * 60;
     if (hands > 0) {
       parts.push(handCounted(hands) + ", counted as the harness's missing capability");
     }
+    if (noStepCounted(entries)) {
+      parts.push(noStepCounted(entries));
+    }
+    if (outsideCounted(entries)) {
+      parts.push(outsideCounted(entries));
+    }
     if (others.length) {
       parts.push(moverCounts(others));
     }
-    var detail = parts.length ? "of " + count(entries.length, "thing") + " waiting in all; " + parts.join("; ") : null;
+    var waiting = entries.filter(function (entry) { return !entry.outside_epics; }).length;
+    var detail = parts.length ? "of " + count(waiting, "thing") + " waiting in all; " + parts.join("; ") : null;
     return tile(label, String(operator.number), plural(operator.number, "thing") + " waiting on the operator", detail, operator.number > 0 ? "tile-attention" : null, "attention");
   }
 
@@ -1270,6 +1299,12 @@ var standingWarningAgeSeconds = 5 * 60;
       var hands = handCount(standing.needs_human);
       if (hands > 0) {
         attention += "; " + handCounted(hands) + ", counted as the harness's missing capability";
+      }
+      if (noStepCounted(standing.needs_human)) {
+        attention += "; " + noStepCounted(standing.needs_human);
+      }
+      if (outsideCounted(standing.needs_human)) {
+        attention += "; " + outsideCounted(standing.needs_human);
       }
       if (counts.length > 1) {
         attention += "; waiting on others: " + moverCounts(counts.slice(1));
@@ -1716,7 +1751,7 @@ var standingWarningAgeSeconds = 5 * 60;
 
   function problemRow(problem) {
     var entry = problem.entry;
-    var yours = entry.mover === "operator";
+    var yours = entry.mover === "operator" && !entry.no_step;
     var row = el("li", "held problem problem-" + problem.kind + (yours ? " problem-yours" : ""));
     var head = el("div", "held-head");
     head.appendChild(el("span", "held-kind", entry.label || entry.kind));
@@ -1742,10 +1777,153 @@ var standingWarningAgeSeconds = 5 * 60;
     if (problem.leftover) {
       row.appendChild(el("p", "held-reason", problem.leftover));
     }
+    if (problem.no_step) {
+      row.appendChild(el("p", "held-reason", problem.no_step + "."));
+    }
     if (named(problem.next_try)) {
       row.appendChild(el("p", "held-reason", "Next tried after " + localMoment(problem.next_try) + ", unless its run or item changes first."));
     }
     return row;
+  }
+
+  // ---- the Blocked list, in the read model's groups --------------------------
+
+  // The read model puts every blocked entry in one group (blocked_groups), and
+  // the page draws the groups as it is given them, grouping nothing itself
+  // (docs/designs/blocked-list-groups.md). Every group opens and closes and is
+  // closed when the page loads; a closed group still shows its name and count.
+  // openBlockedGroups is the groups the operator opened, kept only until the
+  // page is reloaded, so a poll that draws the list again leaves them open.
+  var openBlockedGroups = {};
+
+  function stepLines(step) {
+    var lines = [];
+    if (!step.question) {
+      lines.push(step.command ? { command: step.command, says: step.does } : { says: "What you can do: " + step.does });
+      return lines;
+    }
+    lines.push({ says: "It asks: " + step.question });
+    (step.answers || []).forEach(function (answer) {
+      lines.push({
+        lead: answer.answer ? "To answer " + answer.answer + ", type" : "Type",
+        command: answer.command,
+        says: answer.causes || ""
+      });
+    });
+    return lines;
+  }
+
+  function stepList(step) {
+    var list = el("ul", "blocked-step");
+    stepLines(step).forEach(function (line) {
+      var item = el("li", "held-reason");
+      if (line.command) {
+        item.appendChild(el("span", null, (line.lead || "Type") + " "));
+        item.appendChild(el("code", "blocked-command", line.command));
+        if (line.says) {
+          item.appendChild(el("span", null, ": " + line.says));
+        }
+      } else {
+        item.textContent = line.says;
+      }
+      list.appendChild(item);
+    });
+    return list;
+  }
+
+  // decisionControls are the decisions window's own controls for one entry
+  // of the operator's: each opens the window on that decision at its step,
+  // where the act is taken and recorded as it is from the band's tile. A
+  // question, which is answered in its conversation, offers only asking first.
+  // Where the decision has left the window's list, nothing is offered.
+  function decisionControls(key) {
+    var controls = el("div", "blocked-decide");
+    var listed = waitingDecisions().filter(function (decision) { return decisionKey(decision) === key; })[0];
+    if (!listed) {
+      return controls;
+    }
+    var acts = listed.kind === "concern"
+      ? [{ form: "ask", text: "Ask about it first" }]
+      : [{ form: "", text: "Approve" }, { form: "decline", text: "Decline" }, { form: "ask", text: "Ask about it first" }];
+    acts.forEach(function (act) {
+      var button = opener("data-decide", key, el("button", "detail-toggle", act.text));
+      button.setAttribute("data-decide-step", act.form || "approve");
+      button.addEventListener("click", function () {
+        decideShown = key;
+        showDecide({ element: button, kind: "data-decide", key: key });
+        decideForm = act.form;
+        renderDecide(true);
+      });
+      controls.appendChild(button);
+    });
+    return controls;
+  }
+
+  function blockedGroupHeading(group) {
+    if (group.key === "yours") {
+      return group.count === 0 ? "Nothing waits on you" : ">> Waiting on you: " + group.count + " <<";
+    }
+    return group.name + ": " + group.count + (group.says ? ". " + group.says : "");
+  }
+
+  function renderBlockedGroups(groups, problems) {
+    var byIdentity = {};
+    problems.forEach(function (problem) { byIdentity[problem.identity] = problem; });
+    var counted = 0;
+    var outside = 0;
+    groups.forEach(function (group) {
+      if (group.counted) {
+        counted += group.count;
+      } else {
+        outside += group.count;
+      }
+    });
+    var section = el("div", "problem-kind problem-kind-blocked");
+    section.appendChild(el("h3", "problem-kind-heading", "Blocked (" + counted + (outside ? ", not counting " + outside + " outside the open epics" : "") + "): work waiting on a decision somebody has not made yet"));
+    groups.forEach(function (group) {
+      var details = el("details", "blocked-group blocked-group-" + group.key.replace(/[^a-z0-9-]/g, "-") + (group.key === "yours" ? " blocked-yours" : ""));
+      details.setAttribute("data-blocked-group", group.key);
+      if (openBlockedGroups[group.key]) {
+        details.setAttribute("open", "");
+      }
+      details.addEventListener("toggle", function () {
+        if (details.open) {
+          openBlockedGroups[group.key] = true;
+        } else {
+          delete openBlockedGroups[group.key];
+        }
+      });
+      var summary = el("summary", "problem-kind-summary");
+      summary.appendChild(el("h4", "problem-kind-heading", blockedGroupHeading(group)));
+      details.appendChild(summary);
+      var list = el("ul", "held-list");
+      (group.entries || []).forEach(function (entry) {
+        var problem = byIdentity[entry.identity];
+        if (!problem) {
+          return;
+        }
+        var row = problemRow(problem);
+        if (entry.waits_on) {
+          var waits = el("p", "held-reason", "Waits on ");
+          waits.appendChild(itemOpener(entry.waits_on, itemName(entry.waits_on, "")));
+          waits.appendChild(el("span", null, ", which is not finished."));
+          row.appendChild(waits);
+        }
+        if (entry.step) {
+          row.appendChild(stepList(entry.step));
+        }
+        if (entry.decision) {
+          row.appendChild(decisionControls(entry.decision));
+        }
+        if (entry.no_step) {
+          row.appendChild(el("p", "held-reason", entry.no_step));
+        }
+        list.appendChild(row);
+      });
+      details.appendChild(list);
+      section.appendChild(details);
+    });
+    return section;
   }
 
   function renderFactory() {
@@ -1768,6 +1946,10 @@ var standingWarningAgeSeconds = 5 * 60;
     clear(kinds);
     problemKinds.forEach(function (named) {
       var ofKind = problems.filter(function (problem) { return problem.kind === named.kind; });
+      if (named.kind === "blocked" && standing.blocked_groups) {
+        kinds.appendChild(renderBlockedGroups(standing.blocked_groups, ofKind));
+        return;
+      }
       if (ofKind.length === 0) {
         return;
       }
@@ -2165,10 +2347,15 @@ var standingWarningAgeSeconds = 5 * 60;
   // thing waiting, with its kind and who it is waiting on beside, and each opening
   // its card.
   function attentionGrouping(standing) {
-    var entries = (standing.needs_human_problem ? [] : standing.needs_human).map(function (entry, at) { return { entry: entry, at: at }; });
+    // Work outside every open epic is listed in the Blocked list's own group
+    // for it, and not here among what waits on somebody.
+    var entries = (standing.needs_human_problem ? [] : standing.needs_human).filter(function (entry) { return !entry.outside_epics; }).map(function (entry, at) { return { entry: entry, at: at }; });
     // The operator's first, then the roles' decisions that need his hand, then
     // everybody else's in the movers' order.
     var rank = function (entry) {
+      if (entry.no_step) {
+        return moverRank("harness");
+      }
       if (entry.mover === "operator") {
         return -2;
       }
@@ -2178,7 +2365,7 @@ var standingWarningAgeSeconds = 5 * 60;
       return (rank(a.entry) - rank(b.entry)) || (a.at - b.at);
     });
     var items = [];
-    var operators = entries.filter(function (each) { return each.entry.mover === "operator"; });
+    var operators = entries.filter(function (each) { return each.entry.mover === "operator" && !each.entry.no_step; });
     var hands = entries.filter(function (each) { return needsHand(each.entry); });
     if (operators.length > 0 || hands.length > 0) {
       items.push({ heading: yoursToDecide + (operators.length ? " (" + operators.length + ")" : ": nothing") });

@@ -543,6 +543,7 @@ const scenarios = pages.concat([
   // everything decided by the next poll; over a record of the decisions that
   // could not be read; and closed with Escape.
   over("decide", "decisions", { acts: { "/api/session": ok(boundSession) }, open: [{ decide: "list" }] }),
+  over("decide-from-blocked", "decisions", { acts: { "/api/session": ok(boundSession) }, open: [{ blocked: "amendment::amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d", at: "decline" }] }),
   over("decide-next", "decisions", { acts: { "/api/session": ok(boundSession) }, open: [{ decide: "list" }, { act: "next" }] }),
   over("decide-approve", "decisions", { acts: { "/api/session": ok(boundSession), "/api/acts/decide": ok({ done: "approved the proposed change amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d to v1-goals, under the Lead Product Manager's authority; nothing was written to v1-goals, and the Lead Product Manager makes the change", decided: true, person: "mason-bryant", decision: "amendment::amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d" }) }, open: [{ decide: "list" }, { act: "approve" }] }),
   over("decide-decline", "decisions", { acts: { "/api/session": ok(boundSession), "/api/acts/decide": ok({ done: "declined the proposed change amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d to v1-goals, under the Lead Product Manager's authority, because: the goal already says this", decided: true, person: "mason-bryant", decision: "amendment::amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d" }) }, open: [{ decide: "list" }, { act: "decline" }, { type: { "decide-reason": "the goal already says this" } }, { act: "decline-confirm" }] }),
@@ -723,6 +724,18 @@ async function run(scenario, shared) {
         }
         field.value = step.type[id];
       });
+      continue;
+    }
+    // A press on one of the controls on an entry of the Blocked list's group
+    // for the operator opens the decisions pop-up on that decision, at the
+    // step the control names.
+    if (step.blocked) {
+      const found = document.find((element) => element.tagName === "button" && element.getAttribute("data-decide") === step.blocked && element.getAttribute("data-decide-step") === step.at);
+      if (found.length === 0) {
+        throw new Error(`${scenario.name}: no entry of the Blocked list offers ${step.at} for ${step.blocked}`);
+      }
+      found[0].dispatch("click", {});
+      await settle();
       continue;
     }
     // A press on one of the decision's buttons acts on what is open rather

@@ -51,5 +51,14 @@
     "recorded": 31,
     "unknown_acts": 1
   },
-  "problems": []
+  "problems": [],
+  "blocked_groups": [
+    {
+      "key": "yours",
+      "name": "Waiting on you",
+      "count": 0,
+      "counted": true,
+      "entries": []
+    }
+  ]
 }

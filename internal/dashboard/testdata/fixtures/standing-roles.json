@@ -718,5 +718,53 @@
         "yoyodyne-ifd.230"
       ]
     }
+  ],
+  "blocked_groups": [
+    {
+      "key": "yours",
+      "name": "Waiting on you",
+      "count": 0,
+      "counted": true,
+      "entries": []
+    },
+    {
+      "key": "product-manager",
+      "name": "Waiting on the Lead Product Manager",
+      "count": 2,
+      "counted": true,
+      "entries": [
+        {
+          "identity": "blocked:report::"
+        },
+        {
+          "identity": "blocked:conversation-carried-item:yoyodyne-ifd.188:yoyodyne-ifd.188"
+        }
+      ]
+    },
+    {
+      "key": "architect",
+      "name": "Waiting on the architect",
+      "count": 2,
+      "counted": true,
+      "entries": [
+        {
+          "identity": "blocked:amendment:amendment-3f9a1c2e8b7d4f6a9c1e2b3d4f5a6b7c:yoyodyne-ifd.210"
+        },
+        {
+          "identity": "blocked:amendment:amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d:yoyodyne-ifd.432.5"
+        }
+      ]
+    },
+    {
+      "key": "development-manager",
+      "name": "Waiting on the development manager",
+      "count": 1,
+      "counted": true,
+      "entries": [
+        {
+          "identity": "blocked:held-work::"
+        }
+      ]
+    }
   ]
 }
