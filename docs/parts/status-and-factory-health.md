@@ -1,0 +1,79 @@
+---
+id: status-and-factory-health
+kind: part
+title: 'Status and factory health: how the harness says what the factory is doing and what is wrong with it'
+supports:
+    - design-document-upkeep
+covers:
+    - internal/health
+checked_at: e106835d5c882fbc888fae11b885bbcc387eb584
+status: active
+revisions:
+    - action: created
+      by: architect
+      at: 2026-12-03T20:55:12.787098Z
+      reason: The first writing of this part description was refused for a coined word on two lines, and a refused document is not kept. This is the same description, read again from main at e106835d5c88 on Dec 3 at 12:54 PST, using plain words instead. It claims only the factory health folder, which was read whole, and says which part of the status rendering was read.
+approvals:
+    - policy: approvals.designs
+      revision: 0
+      by: harness
+      at: 2026-12-03T20:55:12.787098Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4896, for document-4896.1 under the automatic approval policy
+---
+# Status and factory health
+
+## What the part does
+
+This part answers two questions about the factory: what is it doing now, and what is wrong with it.
+
+Factory health takes one observation of the factory each time it is asked. It reads the runs in flight, the work held after a stopped run, the finished runs whose checkout was kept, the factory problems the shared status reading raised, the merge queues, the supervisor's record of the services, what each running copy of a service recorded as it started, and the pass records. From those it lists every condition it finds, each with who acts next and what moves it. A management role asks for an observation through the observe tool, and the harness takes one by itself before every scheduled pass of the development manager and of the program manager that watches how work flows through the factory. An observation is always taken fresh from the records; it never comes from the events since a pass or from what a conversation was briefed with when it opened.
+
+The status command prints the factory's standing as four labelled lines: Running, Working, Not startable, and Needs a human. A banner can stand above them, and only for two causes: the harness paused on the provider, or new work held back because as many pull requests as the limit allows wait for a person to merge them. The same lines are printed in a terminal and said in a channel. A message nobody asked for carries a brief form of them, which drops the entries under each line and keeps the heads.
+
+This description claims the factory health folder, which was read whole. Of the folder that builds the status reading, only the first 29 KiB of the 48 KiB file that renders the four lines was read; the rest of that folder is not described here, and a later revision extends this once it has been read.
+
+## Rules that must hold
+
+1. Every source an observation reads is named with whether it was read whole, and each read failure is said. An observation with any source not read whole is never called healthy, whatever it found; its sentence opens with "Partial".
+2. Every condition has an identity made of the product, the run where it is a run's, and the condition. A newer run of an item is never the same condition as an older stoppage of it.
+3. When a condition was first seen, and how many passes it has been put to, come from the pass records: each pass record keeps the identities its observation found.
+4. One observation shows at most 20 conditions, actionable ones first. The rest are counted exactly, named by identity, and handed back 20 at a time by the follow tool for fifteen minutes. After that a follow is refused and the caller observes again.
+5. A wait is not actionable. Waiting on other work, any other legitimate wait, an approved change waiting its turn in the merge queue, and a kept checkout ask nothing of a role; every other kind of condition asks for a decision or an action.
+6. What a condition says is cut at 600 bytes and what it needs at 2 KiB, at the end of a whole word with the cut marked, and both are masked for secrets, as are search paths, configuration file names, maintenance problems, and merge queue titles and steps.
+7. Restricting an observation to named runs restricts only the run conditions. Factory problems, empty slots, services, missing commands and configuration files, and maintenance failures are then left out, though their sources are still read.
+8. Every status line is always printed. A line with nothing in it says "nothing" in words, and a line whose source could not be read says so rather than saying "nothing". A count read from a source that answered in part says so under itself, and the brief form keeps that caveat.
+9. The brief form is the full rendering with the entries removed, never a second derivation, so the two can differ in how much they say and never in what they say.
+10. The Needs a human line counts only what waits on the operator, each with the reason from his closed list. A role's decision the harness cannot yet carry out for it is counted apart, as the harness's missing capability. What waits on a role, the harness, the forge, or nobody is printed under its own head. Work outside every open epic is counted once and under no owner. An entry that names the operator without a step he can take is printed as a fault in the harness.
+
+## What it connects to
+
+- The run store. Factory health asks it for the runs in flight, whether a process is behind each, and the finished runs whose checkout was kept. The kept checkouts are an optional capability: where the store cannot be asked, nothing is said and no source is marked unread.
+- The shared status reading. It gives the held work, what holds each developer slot, why a slot stands empty, the factory problems, the merge queues, and the services. The status command prints from the same reading.
+- The ownership rules. They name who acts next on each condition.
+- The supervisor's record. It gives each service's state, the build on disk, and the stops it had to force. Each running copy's own record gives its build, start time, search path, and configuration file.
+- The pass records. They give each condition's history, and the maintenance failures since the caller's last pass, each with whether a finding has carried it to a role. A finding is raised once a pass has failed the threshold number of times in a row.
+- The observation keeper. It keeps each observation for following, up to the number of identities a pass record holds.
+
+## Where its code is
+
+Factory health is the health folder under internal, in three files:
+
+- The tool and its types: the request and its checks, the descriptions of both tools, the closed list of condition kinds, and the observation's shape.
+- Taking an observation: reading each source, classifying what it finds, ordering it, counting it, masking it, keeping it, and following it.
+- Delivering an observation to a scheduled pass, together with what the pass record keeps of it.
+
+The four status lines are written in one file in the folder under internal that builds the shared status reading. It is the only place the format of those lines is written down.
+
+## How to test it
+
+The observer takes its clock, its file lookups, its sources, and its keeper as fields, so a test can arrange a missing configuration file, a missing provider command, a run with no process behind it, or a source that fails without touching the machine. The folder carries tests of the observation and of how waits are classified; they were not read for this description. A reviewer can check rules 1, 4, and 7 by arranging one failing source, 25 conditions, and a restriction to one run, then reading the sentence, the cursor, and the conditions back. Rules 8 and 9 can be checked by rendering one standing both ways and confirming every line of the brief form appears in the full one.
+
+## Known traps
+
+- Three kinds of condition have no place in the order conditions are listed in: an empty developer slot, an unresolved recovery hold, and a recovery whose outcome is not known. They tie for first place with a run whose developer slot was freed, and so sort ahead of runs with no process behind them. That may be intended for the two recovery kinds; it is probably not intended for the empty slot.
+- A running copy whose build recorded no search path makes the environment source not read whole, so every observation is partial until that copy restarts.
+- A run's checks follow a fixed precedence. An unread recovery request comes first, then a recovery hold, then a wait, then a freed slot, and only then whether a process is behind it. A run with a recovery hold and no process is therefore listed only as held.
+- A pass record keeps the identities its observation left out as well as those it showed. A condition's count of passes therefore includes passes that only named it.
+- A copy on an old build is not a condition while the scheduler or the supervisor is moving onto the new build within its limit. It becomes one only once that limit has passed, or where the supervisor did not start the copy.
+- A provider command is looked for only for the scheduler and the Slack service, because no other service launches one. A command absent from the search path but present in one of the usual install folders is not missing, because the service will start it from there.
+- The status reading's Running head counts empty developer slots and dispatches waiting out a tracker failure, because the brief form keeps only heads. A long wait reads as a problem rather than as nothing.

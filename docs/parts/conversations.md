@@ -1,0 +1,97 @@
+---
+id: conversations
+kind: part
+title: 'Conversations: how a management role is spoken to, turn by turn, and what each turn is briefed with'
+supports:
+    - design-document-upkeep
+covers:
+    - internal/chat
+    - internal/contextbundle
+checked_at: e106835d5c882fbc888fae11b885bbcc387eb584
+status: active
+revisions:
+    - action: created
+      by: architect
+      at: 2026-12-03T20:44:20.993754Z
+      reason: 'Next part description for the part descriptions work, after provider adapters: conversations. Written from the chats folder''s own map, the briefing assembly and the briefing fitting code, read at main e106835d5c88. Covers the chats and context bundle folders. Rules taken only from the folder''s map are marked as such, and the conversation code not yet read is listed as not yet covered.'
+approvals:
+    - policy: approvals.designs
+      revision: 0
+      by: harness
+      at: 2026-12-03T20:44:20.993754Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4877, for document-4877.1 under the automatic approval policy
+---
+# Conversations: how a management role is spoken to, turn by turn, and what each turn is briefed with
+
+## What the part does
+
+A conversation is how a person, or a recurring pass, talks to one management role: the Lead Product Manager, the development manager, the architect, or a program manager. It is not a run. It has no worktree, no checks and no reviewer. It shares the provider boundary, the event log and a durable record with runs, so a later process carries on where the last one stopped.
+
+This part does four things:
+
+- Turns one message into one or more provider turns. Each reply is split into prose and typed blocks, each block is checked against the role's authority, what is allowed is carried out, and the results go back to the role until it asks for nothing more.
+- Starts each recurring pass in a provider session of its own, from a briefing held to a bound.
+- Fits a briefing to what the provider serving the turn accepts, letting sections give way in a fixed order and saying what gave way.
+- Assembles the briefing a developer or reviewer reads for one work item: the item, the product intent, the documents covering the code it touches, and what the item names.
+
+The same entry point serves the interactive console, a single message from the command line, and every recurring role pass.
+
+## Rules that must hold
+
+Rules 1 to 6 are stated as the chats folder's own map states them; the conversation code itself was not read for this description. Rules 7 to 14 were read in the code.
+
+1. Nothing a role's reply asks for is carried out before its block has been checked against that role's authority. A block that cannot be read is refused alone, recorded, and told to the role with the round's results.
+2. A message's rounds end when a round asks for nothing more, or when the spending decision refuses the next turn. A tool that reaches its round limit allows one closing turn after it.
+3. Results not yet delivered to the role are kept on the conversation's record, so a later process can deliver them. They are removed only once a turn has delivered them.
+4. One process holds a conversation at a time. A recurring pass that finds it held records a miss, not a failure. A wait for a usage limit or a provider outage puts the conversation down before sleeping and takes it back afterwards, so another process can use it meanwhile.
+5. A recurring pass sets the conversation's own session aside and starts a provider session of its own, and puts the conversation's session back when the pass ends. Opening the conversation puts it back for a pass whose process died. The start of a pass is held to its bound before anything is recorded. A pass whose reply carries no closing account is asked for it once, and a refused account is asked to be corrected once.
+6. A document a role writes is checked for where it is filed, for coined words and for broken links before it is recorded. While epic mode is on, a document inside no open epic is refused before any other check. Each document keeps one waiting revision, and each role at most eight waiting documents; one written past that is kept until a place frees. After three returned runs for one document in one conversation, its next revision is held for the development manager.
+7. Before a turn is sent, it is measured against the input limit of the endpoint that will serve it. Replayed history is shortened first, then the briefing gives way. If what never gives way is still too large, the turn is refused as too large. A refusal for size from the provider is retried once.
+8. Briefing sections give way in this order: shipped documentation, command help, decision records, designs, architectural invariants, directory indexes, then product intent; within one kind the longest goes first. The header and its rules, the section saying whether a brief and goals are recorded, the work items, the docket, the lists of what was left out or malformed, and any document carrying the standing goals never give way.
+9. A section that gives way keeps its heading, says in place what became of it, and is listed at the end of the briefing with how to read it in full. Part of a section is kept only where at least 4 KiB of it would survive; otherwise it is left out whole.
+10. A recurring pass keeps the product intent and the directory indexes whole and leaves every other document out, listed. A pass an event of a named epic started also leaves out the work items, the docket and what the product ships, and closes with a note saying how to read any of them by name.
+11. A work item's briefing carries the item first, then the product intent up to its share of the budget, then the documents covering the code it touches with part descriptions first, then what the item names. What it costs to say a reference was left out is reserved before any reference is read, so the briefing is never silent about one.
+12. A reference the work item's own text names never fails the briefing: one that does not resolve, or does not fit, is stated as left out. Only a reference the caller requires fails it. A reference too large to carry whole is carried as whole sections, chosen by how much of the item's vocabulary they hold, kept in the document's order, with a marker at every gap. A document with no headings is left out rather than cut mid sentence.
+13. Where a work item's notes do not fit, the oldest notes are dropped and a marker says how many and how much. The description and the acceptance criteria are never cut. An item that does not fit with none of its notes is refused, and the run stops as over its context bound.
+14. A reviewer's briefing reads every reference at the change's recorded base commit. Intent kept in a companion repository is read at that repository's recorded commit where one is given, never from its checkout. The line naming what an item waits on always says nothing waits when nothing does.
+
+## What it connects to
+
+- The provider backends, through the same boundary runs use, and the failover that moves a turn to another model or account.
+- The durable conversation record and the event log, kept by the run state.
+- The tracker, which it reads and writes on the role's behalf.
+- The document publisher and the merge queue, which carry a confirmed document to the target branch and return a refused one to its owner.
+- The spending decision, which grants each turn.
+- The recurring triggers in the orchestrator and the command line, which open a pass, wake the role and record misses.
+- The reading helper, MCP calls, run inspection and factory health observations, each carried out when a role asks for one.
+- The document check, which holds every written document to the coined words and link rules.
+
+## Where its code is
+
+The conversation loop, authority checks, document writes, memory, compaction, recurring pass starts and every tool a role asks for are in the chats folder, `internal/chat`, which keeps its own map of where each of these lives. Assembling a briefing, fitting it to a provider and leaving documents out of a recurring pass are in the context bundle folder, `internal/contextbundle`.
+
+This description does not yet cover, and was written without reading:
+
+- the conversation code itself, beyond its folder's map;
+- tracker actions and how their results are rendered;
+- proposals, concerns, admission and the console's questions;
+- the console, its commands and what a command typed during a turn does;
+- development manager decisions on stopped runs and clear ups;
+- asks between roles, reports and lane reports;
+- usage limit and outage waits, and failover;
+- how the product briefing is assembled: the intent section, the shipped documentation, the docket window and its position.
+
+A developer changing any of those reads the code first, and adds what it does here in the same change.
+
+## How to test it
+
+Run the project's Go tests for the chats folder and the context bundle folder. A change to the order sections give way needs a test that a document carrying the standing goals never gives way. A change to how a pass starts needs a test that the conversation's session is put back after the pass and after a process that died. A change to how notes are cut needs a test that the marker still fits what is charged for it.
+
+## Known traps
+
+- **Read the folder's map first.** The conversation code's main file is about 4,500 lines and its tracker file about 2,800. The map names each function to search for.
+- **The unchanging opening of a pass's briefing is cached by the provider.** It is sent after the instructions on every round of a pass so later passes read it from the provider's cache. Changing its text every pass spends that saving.
+- **Notes with no heading of their own.** Some notes the briefing writes follow the shipped documentation with no heading. Splitting on headings alone would attach them to the last document above them, so fitting cuts a section short where one begins.
+- **Work item notes are append only.** A note may name a path outside the repository or a document that has since grown. That must never stop a run from starting, which is why such a reference is stated as left out and never fails the briefing.
+- **One endpoint takes much less than the briefing allowance.** Codex accepts at most 1,048,576 characters of input, instructions and turn included, so fitting is what keeps a turn on it from being refused.
+- **A conversation's picture crosses processes as text.** Fitting reads the briefing back as text for that reason, not from the structure it was built from.
