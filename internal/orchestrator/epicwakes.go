@@ -203,11 +203,18 @@ func epicWakeMessage(name string, events []epicwake.Kept, owed EpicWakeDue) stri
 		}
 		said := singleLine(event.Says, maxEpicEventBytes)
 		if event.From != "" {
-			said += fmt.Sprintf(" (it waited on the %s through %d passes that did not settle it, so it is yours now)", event.From.Title(), epicwake.PassesBeforeMoving)
+			said += fmt.Sprintf(" (it waited on the %s through %d passes that did not settle it, so it is yours now", event.From.Title(), epicwake.PassesBeforeMoving)
+			if item := event.Item(); item != "" {
+				said += fmt.Sprintf("; if the %s is the one to finish it, {\"action\":\"send-back\",\"id\":%q} with your reason gives it back with its count started again", event.From.Title(), item)
+			}
+			said += ")"
 		} else if forward, latest := event.MovedForwardLast(); latest {
 			said += fmt.Sprintf(" (a pass of yours that ended at %s recorded a document for it, so this one carries it on)", runstate.LocalStamp(forward))
 		} else if len(event.Woken) > 0 {
 			said += fmt.Sprintf(" (a pass of yours at %s ended without settling it)", runstate.LocalStamp(event.Woken[len(event.Woken)-1]))
+		} else if back := event.SentBack; back != nil {
+			said += fmt.Sprintf(" (it had moved up from you, and %s sent it back to you at %s with your count of passes started again: %s)",
+				back.By.Title(), runstate.LocalStamp(back.At), singleLine(back.Reason, maxEpicEventBytes))
 		}
 		lines = append(lines, "- "+said)
 	}

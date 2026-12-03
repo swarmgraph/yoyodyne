@@ -299,8 +299,15 @@ var conversationAuthorities = map[domain.AgentRole]conversationAuthority{
 // report.handle-addressed (yoyodyne-ifd.430.72): reports a role had already acted
 // on came back on every pass until the Lead Product Manager recorded a handling
 // for it, so the role records its own.
+//
+// The product manager's `send-back` gives work of a named epic that moved up to
+// her back to the role that carried it, with her reason and its count of passes
+// started again (yoyodyne-nxlt): two of the architect's document-a-turn pieces
+// moved up to her, and neither parking nor releasing the item gave them back.
+// Who takes work next is ordering, so it is held under backlog.order, which only
+// she holds, with no lane-scoped name.
 var grantedSinceTheConversion = map[domain.AgentRole][]string{
-	domain.RoleProductManager:     {"repair", "label", "inflight", "withdraw", "directive", "amendment", "place", "unplace", "put-first", "drop-first", "grant", "operator_raised"},
+	domain.RoleProductManager:     {"repair", "label", "inflight", "withdraw", "directive", "amendment", "place", "unplace", "put-first", "drop-first", "grant", "operator_raised", "send-back"},
 	domain.RoleArchitect:          {"handle", "amendment", "agree"},
 	domain.RoleDevelopmentManager: {"brake", "held_document", "keep_version", "label", "queue", "team_conflict", "handle"},
 }

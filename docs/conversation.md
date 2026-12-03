@@ -38,7 +38,12 @@ uses `put-first`, naming the item and the role (`development-manager` or
 else it carries and is handed it first, whatever its priority. The request ends
 when a pass of that role takes the item or the item closes, `drop-first` takes it
 back, and while a pass leaves it `yoyo status` shows it as NOT TAKEN with the
-role's reason. An item you raised on
+role's reason. While epic mode is on, work of an epic that moved up to her
+because two passes of the role that carried it left it as it was can go back to
+that role with `send-back`, naming the item and her reason: that role is woken for
+it again with its count of passes started over, and the item is noted
+([operations](operations.md) has the rules, and `yoyo epic send-back` is yours).
+An item you raised on
 purpose stays where you put it: the Lead Product Manager records it with
 `operator_raised`, quoting your own words from a message you sent, and the
 harness puts the `raised-by-operator` label on it with a note saying what you

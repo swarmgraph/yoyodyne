@@ -1917,6 +1917,7 @@ Naming an epic is your act alone:
 ./bin/yoyo epic end yoyodyne-ab1                                 # ends it; its record is kept
 ./bin/yoyo epic land design-x                                    # lets one document kept waiting for the epics land now
 ./bin/yoyo epic keep design-x                                    # keeps it until epic mode ends, and asks nothing more
+./bin/yoyo epic send-back yoyodyne-ab1.4 --reason "she publishes one a pass"   # gives work that moved up back to the role that carried it
 ./bin/yoyo epic off                                              # back to goal mode
 ```
 
@@ -2377,7 +2378,18 @@ or recorded at least one document moved its work forward instead, whether it use
 all its turns or finished with some left: the next pass for that work starts
 about ten minutes after it ends, and it is not one of the two, so work done a
 document at a time, such as a header on every design or a part description each
-pass, keeps going until it is finished. Some of the steps
+pass, keeps going until it is finished. Work that moved up can
+be sent back to the role it moved up from: by the Lead Product Manager from her
+pass, with the `send-back` action naming the item, or by you with
+`yoyo epic send-back <item> --reason <why>`, which status names beside each such
+problem. The role is woken for it about ten minutes after the harness next looks
+at the epics, is told who sent it back and why, and its count of passes starts
+again, so it moves up only after two more passes of its own leave it as it was.
+Sending back is refused, with nothing changed, where the work never moved up,
+where nothing of an open epic about the item waits on anyone, or where no enabled
+recurring task wakes that role, because work sent there would wait on nobody.
+Parking or releasing the item changes none of this: the count is kept on the
+epic's work in `epic-wakes.json`, not on the item. Some of the steps
 status names come from records of their own rather than from the members' runs:
 a member with neither a description nor acceptance criteria wakes the Lead
 Product Manager; a follow-up about a member that has fallen due wakes the role
