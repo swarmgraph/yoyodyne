@@ -20,9 +20,9 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/sweep"
 )
 
-// countedRole answers every turn complete, at a cost, and keeps what it was asked.
-// Where more is set it answers each turn with more to do instead, having recorded
-// that many documents.
+// countedRole answers every turn complete, at a cost, having recorded that many
+// documents, and keeps what it was asked. Where more is set it answers each turn
+// with more to do instead.
 type countedRole struct {
 	roles    []domain.AgentRole
 	messages []string
@@ -36,7 +36,7 @@ func (r *countedRole) Wake(_ context.Context, role domain.AgentRole, _, _, _, me
 	if r.more {
 		return Turn{ConversationID: "chat-" + string(role), CostUSD: 0.5, Result: &sweep.Result{Status: sweep.StatusMore, Summary: "more to write"}, DocumentsWritten: r.recorded}, nil
 	}
-	return Turn{ConversationID: "chat-" + string(role), CostUSD: 0.5, Result: complete("looked")}, nil
+	return Turn{ConversationID: "chat-" + string(role), CostUSD: 0.5, Result: complete("looked"), DocumentsWritten: r.recorded}, nil
 }
 
 // wakeSource is the harness's events over a real record of them: the events owed
@@ -210,14 +210,19 @@ func TestEventsArePacedGatheredRepeatedAndMovedUp(t *testing.T) {
 	}
 }
 
-// A pass that spends all its turns having recorded a document is followed within
-// minutes and is never one of the passes that move the work up, however many
-// there are; one that spends them recording nothing keeps the hour and the count.
-func TestAPassOutOfTurnsThatRecordedADocumentIsFollowedSoon(t *testing.T) {
+// A pass that recorded a document is followed within minutes and is never one of
+// the passes that move the work up, however many there are, whether it spent all
+// its turns or finished with turns left and the work still owed; one that spends
+// them recording nothing keeps the hour and the count.
+func TestAPassThatRecordedADocumentIsFollowedSoon(t *testing.T) {
 	t.Parallel()
-	for _, recorded := range []int{1, 0} {
+	for _, pass := range []struct {
+		more     bool
+		recorded int
+	}{{true, 1}, {false, 1}, {true, 0}} {
+		recorded := pass.recorded
 		b := newWakeBench(t)
-		b.role.more, b.role.recorded = true, recorded
+		b.role.more, b.role.recorded = pass.more, recorded
 		b.owe(event("a header on each design", domain.RoleArchitect))
 		b.pull(recurringNow)
 		woken := b.day(recurringNow.Add(epicwake.Gather), 6*time.Hour)
@@ -237,10 +242,10 @@ func TestAPassOutOfTurnsThatRecordedADocumentIsFollowedSoon(t *testing.T) {
 			t.Fatalf("passes recording a document over six hours = %v, raised %+v; want the architect's every few minutes and nothing moved up", woken, record.Raised())
 		}
 		last := record.Passes[len(record.Passes)-1]
-		if last.Ended == nil || !last.Ended.OutOfTurns || last.Ended.Documents != 1 {
-			t.Fatalf("the pass ended as %+v; want out of turns with one document", last.Ended)
+		if last.Ended == nil || last.Ended.OutOfTurns != pass.more || last.Ended.Documents != 1 {
+			t.Fatalf("the pass ended as %+v; want one document, out of turns %v", last.Ended, pass.more)
 		}
-		if message := b.role.messages[len(b.role.messages)-1]; !strings.Contains(message, "spent all its turns having recorded a document for it") {
+		if message := b.role.messages[len(b.role.messages)-1]; !strings.Contains(message, "recorded a document for it") {
 			t.Fatalf("the next pass was not told the one before moved the work forward:\n%s", message)
 		}
 	}
