@@ -4,6 +4,10 @@ kind: design
 title: The Lead Product Manager can place an item first among work of its own priority
 supports:
     - v1-goals
+covers:
+    - internal/backlog/backlog.go
+    - internal/beads
+checked_at: eba0f22103255b649cd5cdb5d35ea5b1260c064e
 status: active
 revisions:
     - action: created
@@ -22,6 +26,10 @@ revisions:
       by: architect
       at: 2026-11-23T10:22:08.0002Z
       reason: 'Part of the design review against the code: point 4 no longer names the slot kept for reliability work, which the operator ended on November 22, 2026. Work on a change a run already wrote still goes first for every freed slot, any dedicated slot included. Nothing else in the decision changes. Section read at main ad38d3ead81b.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T15:55:59.036286Z
+      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers, the backlog sort that puts placed items first and the tracker adapter that keeps the placement on the item, both listed this morning. The section is resent word for word; nothing the design says changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -43,6 +51,11 @@ approvals:
       by: harness
       at: 2026-11-23T10:22:08.0002Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3654, for document-3654.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 4
+      by: harness
+      at: 2026-12-03T15:55:59.036286Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4644, for document-4644.1 under the automatic approval policy
 ---
 # Placing an item first among work of its own priority
 
