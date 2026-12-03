@@ -70,6 +70,10 @@ revisions:
       by: architect
       at: 2026-11-22T16:03:28.031713Z
       reason: 'Design review against the code: the accounts line under One home now names where each Codex account keeps its own Codex home, accounts/<account>/codex-home/, which the line did not say. Read at main 828db957; no other sentence in the section changes and no requirement changes.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T15:28:39.198833Z
+      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers, the folder that resolves and lays out the machine home, listed this morning. The section is resent word for word; nothing the design says changes.'
 approvals:
     - policy: approvals.designs
       revision: 1
@@ -146,6 +150,11 @@ approvals:
       by: harness
       at: 2026-11-22T16:03:28.031713Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3464, for document-3464.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 16
+      by: harness
+      at: 2026-12-03T15:28:39.198833Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4603, for document-4603.1 under the automatic approval policy
 ---
 # The machine home
 
