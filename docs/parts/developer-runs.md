@@ -1,0 +1,72 @@
+---
+id: developer-runs
+kind: part
+title: Developer runs
+supports:
+    - design-document-upkeep
+covers:
+    - internal/orchestrator
+    - internal/execution
+    - internal/developerslot
+checked_at: c7fcdb85e04471f56c44de137a9513ed393b87a6
+status: active
+revisions:
+    - action: created
+      by: architect
+      at: 2026-12-03T20:03:53.529359Z
+      reason: Part description for the developer runs part (yoyodyne-ufy5), written again from the code at main c7fcdb85e044 after the earlier text was refused for one coined word. Each rule says whether it rests on code read or on the orchestrator's code map, and what was not read is named.
+approvals:
+    - policy: approvals.designs
+      revision: 0
+      by: harness
+      at: 2026-12-03T20:03:53.529359Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4849, for document-4849.1 under the automatic approval policy
+---
+# Developer runs
+
+This part was written from the code at main c7fcdb85e044. Each rule says what it rests on: "code" where the code itself was read, and "code map" where it rests on the orchestrator folder's own map of its code, which names the functions but was not checked line by line. Not read for this description: how a developer slot is assigned, how the provider process is started and bounded, how a run's scratch folder and the services folder are handled, how the development manager's decisions are carried out, and the second half of the code map.
+
+## What the part does
+
+A developer run takes one work item from claim to closure. It claims the item, creates a checkout on its own branch, starts the developer's AI session, puts the change through path checks, the developer's own verification and the project's configured checks, gets an independent review, hands failures back to the developer within a budget, lands the approved change on the target branch, records the outcome on the item, and cleans up. Every way a run can pause or end is decided here too. The run's durable record is kept by the run state code, and the run reads and writes it only through that record.
+
+## Rules that must hold
+
+1. A run starts in one fixed order: it validates the start, reads holds the operator placed, reads the work item and its dependencies, adopts a run already in flight or refuses to start a second one, reads the intake hold, asks whether the epics the operator named allow it to start, refuses an item held for a design unless the operator chose it, checks the checkout, provider and launch settings are ready, reserves the run, claims the item, fetches the target branch while holding the right to land on it, creates the checkout, records the target it started from, prepares the scratch folder, runs the project's declared install steps, and only then starts the developer. (code map)
+2. The model, the effort and the account are chosen once, when the run is reserved, and read back off the run's record afterwards. A run recorded on a provider other than the configured developer's runs on the recorded one or is refused before any provider is called. (code map)
+3. Every developer run records a slot. A run started without one takes the first free slot in the order slot assignment gives. A run taken up again while another run holds its slot is moved to a free slot, unless it is tied to that slot's pair of accounts, in which case it waits for the slot. (code map)
+4. Taking up a waiting run is limited to ten minutes by default; past that, taking it up ends with the run's work kept. A refusal before the run is under way puts its wait back and gives its slot back at once. (code map)
+5. A record of checks passing is bound to the fingerprint of the change's content. Landing compares the fingerprint again and refuses evidence from checks that were told less than the whole project. (code map)
+6. A path refusal, missing verification by the developer, or a failing check goes back to the developer with a matching prompt while the repair budget lasts. A change too large for review goes back once; a second time, or with the budget spent, ends the run. (code map)
+7. A change is never landed when the developer's session and the reviewer's session are not distinct. (code map)
+8. Before a missing checkout is restored from its branch, the run's record is saved with its passed checks, its landing and any approving review cleared, so that a process dying part way can never reuse old checks. A restored checkout counts as restored only once it is registered, on the recorded branch, and holds no uncommitted changes. (code)
+9. A claim spent on running an item again goes back only where the development manager decided so, or where the harness can prove the fresh run bought nothing. It is never given back while the fresh run may still be going, or once the item has been run again since by another run. Giving a claim back starts nothing; the next pull fires the run again under every condition such a run already meets. (code)
+10. Every kind of run that may be taken up again is in one list. A pause added to the run's record that the list does not account for fails a test. (code map)
+11. A stop is either a pause or an ending. Anything else fails the run, which records any cause outside the work, classifies the stop, writes the failure on the item and puts the run on the development manager's list. (code map)
+12. A provider session that dies for a passing reason is started again within a budget. The first stop for silence or for spending its time limit is continued once by the harness. (code map)
+
+## What it connects to
+
+- The scheduler, which decides what starts and in which slot, and fires the recurring role passes.
+- The run state code, which holds the durable run record, the claims to run an item again, and the record of places for heavy checks.
+- The tracker, through the harness, for reading the item and writing notes and outcomes; a developer run never runs the tracker's command itself.
+- The reviewer, in its own session, and the merge queue, which takes an approved change where the queue is on.
+- The development manager, who decides about stopped runs; the code carrying out her decisions sits beside this part.
+
+## Where its code is
+
+- `internal/orchestrator`: one run from claim to closure, its continuations, the carrying out of decisions, and the code map that describes them.
+- `internal/developerslot`: the order slots are assigned in.
+- `internal/execution`: by the names its files carry, starting and bounding the provider process, a run's scratch folder, and the folder holding the harness's own service secrets; that code was not read for this description.
+- `internal/runstate`: the run's durable record.
+
+## How to test it
+
+The tests sit beside the code in each folder. The orchestrator's tests include two that fail when its code map names a file or a Go identifier that no longer exists, and one that fails when a pause on the run's record is missing from the list of runs that may be taken up again.
+
+## Known traps
+
+- The run's main file and the scheduler's file are very large; start from the code map and search for the function it names.
+- Adding a pause to the run's record without adding it to the list of runs that may be taken up again fails a test, by design.
+- An install step the change itself broke comes back to the developer as a failing check, not as a stop.
+- A claim to run an item again counts as spent whatever the fresh run came to; only a decision or proof that it bought nothing gives it back.
