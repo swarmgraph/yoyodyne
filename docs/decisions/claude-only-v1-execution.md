@@ -12,12 +12,21 @@ revisions:
       by: architect
       at: 2026-10-14T06:48:37.51649Z
       reason: 'yoyodyne-ema: the record still said, as if current, that every role runs on Claude Code and that Codex is parked at priority 4, while the approved goals clause of 2026-09-07 and the provider adapter design let both providers serve all six roles. The record now states its scope as historical, names where current eligibility and routing are decided, keeps the protections it relied on, and says that a priority orders work while only parking with a release condition defers it. Execution routing already withdrew its own Claude-only statements on 2026-10-05 and needs no change.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T21:37:16.033511Z
+      reason: 'yoyodyne-ihd7.8: this decision describes no code. It is a historical record of the operator''s August 22 choice to run every role on Claude Code, and it names the provider adapters design and the execution routing design as the places that now decide which provider serves a role and how runs are routed; those designs name the code. The text is unchanged; this revision records that the decision covers no code, as the work on naming covered code asks of every decision.'
 approvals:
     - policy: approvals.designs
       revision: 1
       by: harness
       at: 2026-10-14T06:48:37.51649Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 907, for document-907.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 2
+      by: harness
+      at: 2026-12-03T21:37:16.033511Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4919, for document-4919.1 under the automatic approval policy
 ---
 # V1 first ran every role on Claude Code; that scope ended when the goals admitted more than one provider
 
