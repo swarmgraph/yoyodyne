@@ -264,6 +264,9 @@ func (r Reconciler) Converge(ctx context.Context) (Convergence, error) {
 	convergence.ClosedItems = closedItems
 	convergence.Unsuperseded = withoutClosed(convergence.Unsuperseded, closedItems)
 	for _, state := range sweepableWorktrees(recorded) {
+		if r.putOff(state.RunID, runstate.ReconcileWorktree) != "" {
+			continue
+		}
 		sweep, swept := r.sweepWorktree(ctx, state)
 		if swept {
 			convergence.Worktrees = append(convergence.Worktrees, sweep)
@@ -272,6 +275,9 @@ func (r Reconciler) Converge(ctx context.Context) (Convergence, error) {
 	convergence.Registrations = r.pruneRegistrations(ctx)
 	released := r.releasedClaims()
 	for _, state := range recorded {
+		if r.putOff(state.RunID, runstate.ReconcileBranch) != "" {
+			continue
+		}
 		sweep, swept := r.sweepBranch(ctx, state, released)
 		if swept {
 			convergence.Branches = append(convergence.Branches, sweep)

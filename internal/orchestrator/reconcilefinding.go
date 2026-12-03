@@ -24,6 +24,7 @@ func (r Reconciler) recordReconcileFinding(ctx context.Context, runID string, st
 	}
 	defer lease.Release()
 	r = r.forDocument(state)
+	defer func() { r.noteTry(runID, state.WorkItemID, step, problem) }()
 	// Another settlement can record the forge's final answer before the refresh
 	// sweep revisits the request. That answer settles its earlier read refusal.
 	if published := state.PullRequest; published != nil && (published.Merged || published.Superseded != "" || published.HandedBack != nil || strings.EqualFold(strings.TrimSpace(published.State), "CLOSED")) {
@@ -208,6 +209,7 @@ func (r Reconciler) maintainRunFindings(ctx context.Context, recorded runstate.S
 	})
 	for _, finding := range before {
 		if !hasReconcileFinding(state, finding.Step) {
+			r.noteTry(state.RunID, state.WorkItemID, finding.Step, "")
 			result.Cleared = append(result.Cleared, finding.Step)
 		}
 	}

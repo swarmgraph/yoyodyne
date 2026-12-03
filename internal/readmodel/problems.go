@@ -1,6 +1,7 @@
 package readmodel
 
-// What is broken, stalled, blocked, or degraded, as one list.
+// What is broken, stalled, blocked, or degraded, as one list, with the
+// leftovers of finished work listed apart from them.
 //
 // The observability design (docs/designs/observability-and-dashboard.md, the
 // factory problems entry of the read model's queries) asks for one list of
@@ -19,6 +20,7 @@ package readmodel
 // so the two can never show the operator different things.
 
 import (
+	"fmt"
 	"slices"
 	"sort"
 	"strings"
@@ -28,8 +30,9 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
-// ProblemKind is which of the four kinds of problem an entry is, from a closed
-// set. It is owned here so no surface redeclares it.
+// ProblemKind is which kind of problem an entry is, from a closed set: the
+// four kinds of problem, and the leftovers of finished work. It is owned here
+// so no surface redeclares it.
 type ProblemKind string
 
 const (
@@ -39,7 +42,8 @@ const (
 	ProblemBroken ProblemKind = "broken"
 	// ProblemStalled is nothing moving that should: a queue nothing pulls, the
 	// factory completing nothing, a run that ended owing a step, a merge whose
-	// checks cannot be read.
+	// checks cannot be read — on an open item, or a run still going. The same
+	// entry on a closed item is a ProblemLeftover.
 	ProblemStalled ProblemKind = "stalled"
 	// ProblemBlocked is a decision somebody owes that is unmade: stopped runs
 	// waiting on the development manager, proposed changes waiting on their
@@ -48,15 +52,22 @@ const (
 	// ProblemDegraded is running but worse: a provider usage limit past its
 	// threshold or holding work, the provider answering nobody.
 	ProblemDegraded ProblemKind = "degraded"
+	// ProblemLeftover is left over from finished work rather than work that is
+	// not moving: an ended run's owed step or unsettled publication whose item
+	// is closed, and a run whose clean-up the maintenance pass handed to the
+	// development manager after it failed the same way three passes in a row
+	// (docs/designs/clearing-leftovers-of-finished-work.md, section 3). It is
+	// never counted as stalled.
+	ProblemLeftover ProblemKind = "leftover"
 )
 
 // ProblemKinds is the closed set, in the order the section lists them: broken
-// first.
+// first, and the leftovers of finished work last.
 func ProblemKinds() []ProblemKind {
-	return []ProblemKind{ProblemBroken, ProblemStalled, ProblemBlocked, ProblemDegraded}
+	return []ProblemKind{ProblemBroken, ProblemStalled, ProblemBlocked, ProblemDegraded, ProblemLeftover}
 }
 
-// Valid reports whether a token is one of the four kinds.
+// Valid reports whether a token is one of the kinds.
 func (k ProblemKind) Valid() bool { return slices.Contains(ProblemKinds(), k) }
 
 // MoneyNotRecorded is what a problem's money figure says while no record ties
@@ -99,6 +110,14 @@ type Problem struct {
 	FixedBySays string `json:"fixed_by_says,omitempty"`
 	// Sources is the identifiers of the records the problem was derived from.
 	Sources []string `json:"sources"`
+	// Leftover says why a ProblemLeftover is left over from finished work, and
+	// for a clean-up that was handed on, whose it is and when it is next tried.
+	// It is empty on every other kind.
+	Leftover string `json:"leftover,omitempty"`
+	// NextTry is when the harness next tries a clean-up that was handed on, if
+	// nothing it depends on changes first; the earliest where a run has more
+	// than one. It is absent on every other problem.
+	NextTry *time.Time `json:"next_try,omitempty"`
 }
 
 // OperatorsMove reports a problem whose owner is the operator.
@@ -300,11 +319,22 @@ func DeriveProblems(s Standing, items []beads.WorkItem) []Problem {
 	entries = append(entries, s.CapacityBlocked.Attention()...)
 	problems := []Problem{}
 	at := map[string]int{}
+	leftovers := newLeftoverReading(s.HandedOnTasks, items)
 	for _, entry := range entries {
 		if greenQueuedMerge(entry) {
 			continue
 		}
 		kind := problemKindOf(entry)
+		if leftovers.stoppedRun(entry) {
+			// The development manager stopped every clean-up of this run that was
+			// handed to her, so its entry clears: nothing is left to move.
+			continue
+		}
+		entry = leftovers.handedTo(entry)
+		leftover, nextTry := leftovers.of(entry)
+		if leftover != "" {
+			kind = ProblemLeftover
+		}
 		identity := string(kind) + ":" + attentionIdentity(entry)
 		since, latest, count, runs, waiting := problemFacts(entry)
 		if count < 1 {
@@ -332,6 +362,8 @@ func DeriveProblems(s Standing, items []beads.WorkItem) []Problem {
 			Count:    count,
 			Cost:     ProblemCost{Runs: runs, Waiting: waiting, Money: MoneyNotRecorded},
 			Sources:  problemSources(entry),
+			Leftover: leftover,
+			NextTry:  nextTry,
 		}
 		at[identity] = len(problems)
 		problems = append(problems, problem)
@@ -410,6 +442,12 @@ func OperatorsProblems(problems []Problem) []Problem {
 // needs-a-human line any problem of the operator's it does not carry yet.
 // Items is the tracker listing the standing read, or nil.
 func (s *Standing) SetProblems(items []beads.WorkItem) {
+	// An ended run whose clean-up was handed to the development manager is hers
+	// on the line too, so the line and the problems name one owner for it.
+	leftovers := newLeftoverReading(s.HandedOnTasks, items)
+	for index := range s.NeedsHuman {
+		s.NeedsHuman[index] = leftovers.handedTo(s.NeedsHuman[index])
+	}
 	s.Problems = DeriveProblems(*s, items)
 	s.ProblemsProblem = joinProblems(joinProblems(s.NeedsHumanProblem, s.FactoryProblemsProblem),
 		joinProblems(s.CapacityBlocked.RunsProblem, s.CapacityBlocked.ConversationsProblem))
@@ -432,4 +470,99 @@ func (s *Standing) reconcileOperatorSlice() {
 			carried[identity] = true
 		}
 	}
+}
+
+// leftoverReading is what tells a leftover of finished work from work that is
+// not moving: which items the tracker listing holds as closed, and which runs
+// have a clean-up handed to the development manager.
+type leftoverReading struct {
+	closed map[string]bool
+	handed map[string][]runstate.MaintenanceTask
+}
+
+func newLeftoverReading(handed []runstate.MaintenanceTask, items []beads.WorkItem) leftoverReading {
+	reading := leftoverReading{closed: map[string]bool{}, handed: map[string][]runstate.MaintenanceTask{}}
+	for _, item := range items {
+		if strings.TrimSpace(item.Status) == "closed" {
+			reading.closed[strings.TrimSpace(item.ID)] = true
+		}
+	}
+	for _, task := range handed {
+		reading.handed[task.RunID] = append(reading.handed[task.RunID], task)
+	}
+	return reading
+}
+
+// of says why an entry is left over from finished work, and is empty where it
+// is not. Only an ended run's owed step or unsettled publication can be one: an
+// entry on anything still going is work that should be moving. An item the
+// listing does not hold, or a standing read with no listing, is not known to be
+// closed, and its entry stays among the problems.
+func (l leftoverReading) of(entry Attention) (string, *time.Time) {
+	if entry.Kind != AttentionOwedStep && entry.Kind != AttentionPublication {
+		return "", nil
+	}
+	if tasks := l.handed[entry.ID]; len(tasks) > 0 {
+		says := make([]string, 0, len(tasks))
+		var next time.Time
+		for _, task := range tasks {
+			says = append(says, task.Says())
+			// Neither a stopped clean-up nor one she asked to have tried at the
+			// next pass waits for a day's try, so neither sets the time.
+			if task.Stopped() || task.RetryAsked() {
+				continue
+			}
+			if next.IsZero() || task.NextTry().Before(next) {
+				next = task.NextTry()
+			}
+		}
+		return "Left over: " + strings.Join(says, "; ") + ".", problemMoment(next)
+	}
+	if l.closed[entry.WorkItemID] {
+		return fmt.Sprintf("Left over from finished work: %s is closed and this run has ended, so nothing here is work that should be moving; who clears it is said beside it.", entry.WorkItemID), nil
+	}
+	return "", nil
+}
+
+// stoppedRun reports an ended run's entry whose every clean-up handed to the
+// development manager she has stopped. An entry the operator owns is never
+// dropped, so his line and his slice of the problems stay one set.
+func (l leftoverReading) stoppedRun(entry Attention) bool {
+	if entry.Kind != AttentionOwedStep && entry.Kind != AttentionPublication || entry.Mover.IsOperator() {
+		return false
+	}
+	tasks := l.handed[entry.ID]
+	if len(tasks) == 0 {
+		return false
+	}
+	for _, task := range tasks {
+		if !task.Stopped() {
+			return false
+		}
+	}
+	return true
+}
+
+// handedTo is an ended run's entry with the fact that a clean-up of the run was
+// handed to the development manager, and not stopped by her, written on its
+// record and the owner asked of the ownership registry again, which gives it
+// to her (docs/designs/clearing-leftovers-of-finished-work.md, section 3). Any
+// other entry is returned as it was.
+func (l leftoverReading) handedTo(entry Attention) Attention {
+	if !slices.ContainsFunc(l.handed[entry.ID], func(task runstate.MaintenanceTask) bool { return !task.Stopped() }) {
+		return entry
+	}
+	switch {
+	case entry.Kind == AttentionOwedStep && entry.OwedStep != nil:
+		step := *entry.OwedStep
+		step.CleanupHandedOn = true
+		entry.OwedStep = &step
+	case entry.Kind == AttentionPublication && entry.Publication != nil:
+		publication := *entry.Publication
+		publication.CleanupHandedOn = true
+		entry.Publication = &publication
+	default:
+		return entry
+	}
+	return resolved(entry)
 }

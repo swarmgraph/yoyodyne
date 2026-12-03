@@ -1094,6 +1094,9 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 		// publication, which has no work item to record either on. Wired for that
 		// role alone.
 		Publications: conversationPublications(parts, role),
+		// Where her decision about a clean-up the maintenance pass handed her is
+		// recorded, with the failing count. Wired for that role alone.
+		Cleanups: conversationCleanups(parts, role),
 		// Where her decision about a spent re-run claim is recorded, on the claim
 		// itself. Wired for that role alone; the harness carries a give-back out.
 		Claims: conversationClaims(parts, role),

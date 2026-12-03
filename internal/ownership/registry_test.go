@@ -346,3 +346,23 @@ func TestCapacityBlockedWorkIsNeverTheOperators(t *testing.T) {
 		}
 	}
 }
+
+// A finished run whose clean-up the maintenance pass handed to the development
+// manager is hers, on its owed step and on its publication, except a request a
+// person merges, which stays that person's.
+func TestAHandedOnCleanUpIsTheDevelopmentManagers(t *testing.T) {
+	t.Parallel()
+	for name, check := range map[string]struct {
+		kind   Kind
+		record Record
+		want   Mover
+	}{
+		"owed step":       {KindOwedStep, Record{CleanupHandedOn: true}, MoverDevelopmentManager},
+		"publication":     {KindPublication, Record{CleanupHandedOn: true, PullRequest: true, MergeQueued: true}, MoverDevelopmentManager},
+		"a person merges": {KindPublication, Record{CleanupHandedOn: true, PullRequest: true, WaitingForPerson: true}, MoverOperator},
+	} {
+		if answer := Resolve(check.kind, check.record); answer.Owner != check.want {
+			t.Errorf("%s: owner %s, want %s", name, answer.Owner, check.want)
+		}
+	}
+}

@@ -568,6 +568,10 @@ type Sources struct {
 	// the system certificate store, as its forge check records it. Nil says
 	// nothing about them.
 	ForgeCertificates ForgeCertificateRecord
+	// MaintenanceTasks is the reconcile sweep's count of its cleanups that
+	// keep failing, as runstate's maintenancetasks.go keeps it. Nil says
+	// nothing about them.
+	MaintenanceTasks MaintenanceTaskRecord
 	// HeavyChecks is the record of places for the machine's heavy checks, which
 	// every product under the state root shares. Nil says nothing about them.
 	HeavyChecks HeavyCheckPlaces
@@ -928,7 +932,11 @@ type Standing struct {
 	// source the list could not read whole.
 	Problems        []Problem `json:"problems"`
 	ProblemsProblem string    `json:"problems_problem,omitempty"`
-	ObservedAt      time.Time `json:"observed_at"`
+	// HandedOnTasks is each clean-up the maintenance pass handed to the
+	// development manager after it failed the same way three passes in a row,
+	// which puts its run's entries among the leftovers of finished work.
+	HandedOnTasks []runstate.MaintenanceTask `json:"handed_on_tasks,omitempty"`
+	ObservedAt    time.Time                  `json:"observed_at"`
 	// TrackerListing is when the tracker's open and ready listings this
 	// standing was read from were taken, which can be up to a minute before
 	// ObservedAt (sharedlisting.go), and what the latest listing said where it
@@ -1876,6 +1884,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	if listedErr == nil {
 		fixing = listed
 	}
+	standing.HandedOnTasks, standing.FactoryProblemsProblem = readHandedOnTasks(sources, standing.FactoryProblemsProblem)
 	standing.SetProblems(fixing)
 	for index := range standing.NeedsHuman {
 		standing.NeedsHuman[index].titles = standing.Titles

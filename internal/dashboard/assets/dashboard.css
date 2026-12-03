@@ -961,6 +961,16 @@ input:focus-visible {
   margin: 0 0 0.5rem;
 }
 
+/* The leftovers of finished work open closed: their heading is the summary
+   that opens them, kept on the line its disclosure marker is on. */
+.problem-kind-summary {
+  cursor: pointer;
+}
+
+.problem-kind-summary .problem-kind-heading {
+  display: inline;
+}
+
 .problem-broken,
 .problem-stalled {
   border-left-color: var(--attention);

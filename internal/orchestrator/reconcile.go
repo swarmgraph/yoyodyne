@@ -336,6 +336,10 @@ type Reconciler struct {
 	// steps share (closedlisting.go). Optional: a sweep wired without it lists
 	// the closed work through Tracker each time a step needs it.
 	ClosedListing *ClosedListing
+	// MaintenanceTasks counts the sweep's cleanups that keep failing and puts
+	// off the ones handed to the development manager (maintenancetasks.go).
+	// Optional: a sweep wired without it tries every clean-up on every pass.
+	MaintenanceTasks *MaintenanceTasks
 	// Feedback reads the reviews and comments on a pull request waiting for a
 	// person to merge it, and Reports is where an ordinary comment among them is
 	// put on the development manager's list (forgefeedback.go). RepairLimit is
@@ -509,6 +513,11 @@ func (r Reconciler) Reconcile(ctx context.Context) ([]Reconciliation, error) {
 	results := make([]Reconciliation, len(outstanding))
 	var askingForge []int
 	for index, recorded := range outstanding {
+		if detail := r.putOff(recorded.RunID, runstate.ReconcileRun); detail != "" {
+			results[index] = reconciliationOf(recorded, ActionPutOff)
+			results[index].Detail = detail
+			continue
+		}
 		if asksForge(recorded) {
 			askingForge = append(askingForge, index)
 			continue
@@ -528,7 +537,7 @@ func (r Reconciler) Reconcile(ctx context.Context) ([]Reconciliation, error) {
 func (r Reconciler) recordRunFindings(ctx context.Context, recorded []runstate.State, results []Reconciliation) {
 	for index := range results {
 		result := &results[index]
-		if result.Action != ActionHeld && (result.Failure != "" || result.Action == ActionCompleted || recorded[index].ReconcileFindings != nil) {
+		if result.Action != ActionHeld && result.Action != ActionPutOff && (result.Failure != "" || result.Action == ActionCompleted || recorded[index].ReconcileFindings != nil) {
 			result.Finding, result.FindingProblem = r.recordReconcileFinding(ctx, result.RunID, runstate.ReconcileRun, result.Failure)
 		}
 	}

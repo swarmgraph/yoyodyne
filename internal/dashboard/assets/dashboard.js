@@ -1680,14 +1680,16 @@ var standingWarningAgeSeconds = 5 * 60;
 
   // ---- the problems: broken, stalled, blocked, or degraded -------------------
 
-  // problemKinds is the read model's four kinds of problem, in the order the
+  // problemKinds is the read model's kinds of problem, in the order the
   // section lists them, each with the heading and the line it is introduced
-  // by. A test holds this list to the model's.
+  // by. A test holds this list to the model's. The leftovers of finished work
+  // come last, in a group that opens closed, and are never counted as stalled.
   var problemKinds = [
     { kind: "broken", heading: "Broken", says: "the harness failed at its own doing" },
-    { kind: "stalled", heading: "Stalled", says: "nothing is moving that should" },
+    { kind: "stalled", heading: "Stalled", says: "work on an open item, or a run still going, that should be moving and is not" },
     { kind: "blocked", heading: "Blocked", says: "a decision somebody owes is unmade" },
-    { kind: "degraded", heading: "Degraded", says: "running, but worse; work held on provider capacity is here" }
+    { kind: "degraded", heading: "Degraded", says: "running, but worse; work held on provider capacity is here" },
+    { kind: "leftover", heading: "Leftovers of finished work", says: "on closed items, or cleanups handed to the development manager; none of it is counted as stalled", closed: true }
   ];
 
   // problemCostSays is what one problem has cost, every figure the record does
@@ -1737,6 +1739,12 @@ var standingWarningAgeSeconds = 5 * 60;
     fix.appendChild(fixedBy);
     facts.appendChild(fix);
     row.appendChild(facts);
+    if (problem.leftover) {
+      row.appendChild(el("p", "held-reason", problem.leftover));
+    }
+    if (named(problem.next_try)) {
+      row.appendChild(el("p", "held-reason", "Next tried after " + localMoment(problem.next_try) + ", unless its run or item changes first."));
+    }
     return row;
   }
 
@@ -1763,8 +1771,17 @@ var standingWarningAgeSeconds = 5 * 60;
       if (ofKind.length === 0) {
         return;
       }
-      var group = el("div", "problem-kind problem-kind-" + named.kind);
-      group.appendChild(el("h3", "problem-kind-heading", named.heading + " (" + ofKind.length + "): " + named.says));
+      var heading = named.heading + " (" + ofKind.length + "): " + named.says;
+      // A group that opens closed is a details element whose summary carries
+      // the heading and the count, so the number is read without opening it.
+      var group = el(named.closed ? "details" : "div", "problem-kind problem-kind-" + named.kind);
+      if (named.closed) {
+        var summary = el("summary", "problem-kind-summary");
+        summary.appendChild(el("h3", "problem-kind-heading", heading));
+        group.appendChild(summary);
+      } else {
+        group.appendChild(el("h3", "problem-kind-heading", heading));
+      }
       var list = el("ul", "held-list");
       ofKind.forEach(function (problem) { list.appendChild(problemRow(problem)); });
       group.appendChild(list);
