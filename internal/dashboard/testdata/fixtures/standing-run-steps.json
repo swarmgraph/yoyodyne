@@ -335,19 +335,20 @@
         "id": "run-cleanup",
         "kind": "owed-step",
         "label": "run not finished",
-        "mover": "harness",
+        "mover": "development-manager",
         "owed_step": {
           "cleanup_failure": "remove worktree: directory busy",
+          "cleanup_handed_on": true,
           "phase": "cleaning_up",
           "status": "succeeded"
         },
         "ownership": {
-          "capability": "yoyo reconcile",
-          "owner": "harness",
-          "remedy": "settle the run"
+          "capability": "triage decision",
+          "owner": "development-manager",
+          "remedy": "decide the clean-up handed to her: try it again at the next pass, or stop trying it"
         },
         "what": "cleanup of the branch and worktree for yoyodyne-ifd.222 is not finished: remove worktree: directory busy",
-        "whose": "the harness's — `yoyo reconcile` finishes the run's cleanup and records it",
+        "whose": "the development manager's — a clean-up of this run failed the same way on three maintenance passes in a row and was handed to her; her `retry-cleanup` has the next pass try it again and her `stop-cleanup` has the harness never try it again, and until it succeeds or she stops it, the harness goes on trying it, as the line beside it says when",
         "work_item_id": "yoyodyne-ifd.222"
       },
       "identity": "leftover:owed-step:run-cleanup:yoyodyne-ifd.222",

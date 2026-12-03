@@ -330,6 +330,7 @@ func DeriveProblems(s Standing, items []beads.WorkItem) []Problem {
 			// handed to her, so its entry clears: nothing is left to move.
 			continue
 		}
+		entry = leftovers.handedTo(entry)
 		leftover, nextTry := leftovers.of(entry)
 		if leftover != "" {
 			kind = ProblemLeftover
@@ -441,6 +442,12 @@ func OperatorsProblems(problems []Problem) []Problem {
 // needs-a-human line any problem of the operator's it does not carry yet.
 // Items is the tracker listing the standing read, or nil.
 func (s *Standing) SetProblems(items []beads.WorkItem) {
+	// An ended run whose clean-up was handed to the development manager is hers
+	// on the line too, so the line and the problems name one owner for it.
+	leftovers := newLeftoverReading(s.HandedOnTasks, items)
+	for index := range s.NeedsHuman {
+		s.NeedsHuman[index] = leftovers.handedTo(s.NeedsHuman[index])
+	}
 	s.Problems = DeriveProblems(*s, items)
 	s.ProblemsProblem = joinProblems(joinProblems(s.NeedsHumanProblem, s.FactoryProblemsProblem),
 		joinProblems(s.CapacityBlocked.RunsProblem, s.CapacityBlocked.ConversationsProblem))
@@ -500,7 +507,9 @@ func (l leftoverReading) of(entry Attention) (string, *time.Time) {
 		var next time.Time
 		for _, task := range tasks {
 			says = append(says, task.Says())
-			if task.Stopped() {
+			// Neither a stopped clean-up nor one she asked to have tried at the
+			// next pass waits for a day's try, so neither sets the time.
+			if task.Stopped() || task.RetryAsked() {
 				continue
 			}
 			if next.IsZero() || task.NextTry().Before(next) {
@@ -532,4 +541,28 @@ func (l leftoverReading) stoppedRun(entry Attention) bool {
 		}
 	}
 	return true
+}
+
+// handedTo is an ended run's entry with the fact that a clean-up of the run was
+// handed to the development manager, and not stopped by her, written on its
+// record and the owner asked of the ownership registry again, which gives it
+// to her (docs/designs/clearing-leftovers-of-finished-work.md, section 3). Any
+// other entry is returned as it was.
+func (l leftoverReading) handedTo(entry Attention) Attention {
+	if !slices.ContainsFunc(l.handed[entry.ID], func(task runstate.MaintenanceTask) bool { return !task.Stopped() }) {
+		return entry
+	}
+	switch {
+	case entry.Kind == AttentionOwedStep && entry.OwedStep != nil:
+		step := *entry.OwedStep
+		step.CleanupHandedOn = true
+		entry.OwedStep = &step
+	case entry.Kind == AttentionPublication && entry.Publication != nil:
+		publication := *entry.Publication
+		publication.CleanupHandedOn = true
+		entry.Publication = &publication
+	default:
+		return entry
+	}
+	return resolved(entry)
 }

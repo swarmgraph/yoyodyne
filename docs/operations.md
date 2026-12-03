@@ -563,7 +563,9 @@ Each pass takes sixteen steps, in this order, and each is recorded:
   in `maintenance-tasks.json` in the product's state directory
   ([the design](designs/clearing-leftovers-of-finished-work.md), section 2),
   and each pass's `yoyo reconcile` output names what it handed on, put off, or
-  cleared. On the dashboard such a run, and a finished run's entry on a closed
+  cleared. Until such a clean-up succeeds or she stops it, its run's entry is
+  the development manager's, naming her two decisions. On the dashboard such a
+  run, and a finished run's entry on a closed
   item, is listed under *Leftovers of finished work*, which opens closed and is
   never counted as stalled.
 - **scratch** — the scratch folders runs were given under the repository's

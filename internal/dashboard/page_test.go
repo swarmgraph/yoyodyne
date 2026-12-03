@@ -904,7 +904,8 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		// A run whose clean-up was handed to the development manager is listed
 		// among the leftovers of finished work, in a group that opens closed, and
 		// not counted as stalled.
-		"run-steps":                {"Stalled (3): work on an open item", `<details class="problem-kind problem-kind-leftover">`, "Leftovers of finished work (1): on closed items, or cleanups handed to the development manager; none of it is counted as stalled", `<span class="held-state">leftover</span>`, "handed to the development manager in report report-0123456789abcdef0123456789abcdef", "Next tried after "},
+		"run-steps": {"Stalled (3): work on an open item", `<details class="problem-kind problem-kind-leftover">`, "Leftovers of finished work (1): on closed items, or cleanups handed to the development manager; none of it is counted as stalled", `<span class="held-state">leftover</span>`, "handed to the development manager in report report-0123456789abcdef0123456789abcdef", "Next tried after ",
+			"the development manager's — a clean-up of this run failed the same way on three maintenance passes in a row and was handed to her; her `retry-cleanup` has the next pass try it again"},
 		"pass-failures":            {"Problems: broken, stalled, blocked, or degraded", "Broken (1): the harness failed at its own doing", `<span class="held-state">broken</span>`, "maintenance has failed 5 times", "2026-10-04 12:00 UTC; latest 2026-10-04 12:20 UTC", "5 runs spent on it", "none admitted yet", "factory-flow program manager factory-flow-pm", "development manager resolves the cause"},
 		"pass-failures-unreadable": {"product pass failures could not be read whole: permission denied"},
 		// Each queued change by identifier and title, in the read model's words

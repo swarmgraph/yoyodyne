@@ -109,6 +109,10 @@ type Record struct {
 	// UnresolvedFindings is what reconcile could not settle, in its own words, on
 	// an owed step or a publication.
 	UnresolvedFindings []string
+	// CleanupHandedOn says a clean-up of the run, on an owed step or a
+	// publication, failed the same way on three maintenance passes in a row and
+	// was handed to the development manager, who has not stopped it.
+	CleanupHandedOn bool
 	// The publication's facts: whether its record holds a pull request, whether
 	// the forge has the merge queued, whether the checks are unread or red, and
 	// whether it waits on a red target, was dropped by the forge, or was never
@@ -399,6 +403,12 @@ func owedStepRule(r Record) (Answer, bool) {
 	if reconcileNeedsForgeHand(r.UnresolvedFindings) {
 		return operator(OperatorRepositorySetting, "give the harness's forge account the right to close pull requests on the repository, or close the pull request named by hand", "")
 	}
+	// A clean-up the maintenance pass handed on is hers until it succeeds or she
+	// stops it: she decides whether it is tried again now or never again
+	// (docs/designs/clearing-leftovers-of-finished-work.md, sections 2 and 3).
+	if r.CleanupHandedOn {
+		return owned(MoverDevelopmentManager, "decide the clean-up handed to her: try it again at the next pass, or stop trying it", "triage decision")
+	}
 	if reconcileNeedsDevelopmentManager(r.UnresolvedFindings) {
 		return owned(MoverDevelopmentManager, "decide what becomes of the run's preserved work", "triage decision")
 	}
@@ -406,7 +416,8 @@ func owedStepRule(r Record) (Answer, bool) {
 }
 
 func publicationRule(r Record) (Answer, bool) {
-	if len(r.UnresolvedFindings) > 0 {
+	// A request a person merges stays theirs whatever its clean-up does.
+	if len(r.UnresolvedFindings) > 0 || r.CleanupHandedOn && !r.WaitingForPerson {
 		return owedStepRule(r)
 	}
 	switch {

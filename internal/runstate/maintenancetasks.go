@@ -171,9 +171,9 @@ func (t MaintenanceTask) Stopped() bool {
 	return t.Decision != nil && t.Decision.Decision == MaintenanceDecisionStop
 }
 
-// retryAsked reports a clean-up the development manager asked to have tried
+// RetryAsked reports a clean-up the development manager asked to have tried
 // again, and that has not been tried since she asked.
-func (t MaintenanceTask) retryAsked() bool {
+func (t MaintenanceTask) RetryAsked() bool {
 	return t.Decision != nil && t.Decision.Decision == MaintenanceDecisionRetry && t.Decision.At.After(t.LatestAt)
 }
 
@@ -192,7 +192,7 @@ func (t MaintenanceTask) Due(now time.Time, current MaintenanceTaskSeen) bool {
 	if t.Stopped() {
 		return false
 	}
-	return !t.HandedOn() || t.retryAsked() || !now.Before(t.NextTry()) || current.ChangedFrom(t.Seen)
+	return !t.HandedOn() || t.RetryAsked() || !now.Before(t.NextTry()) || current.ChangedFrom(t.Seen)
 }
 
 // Says is the clean-up as a person reads it on a surface: what it is for, how
@@ -208,7 +208,7 @@ func (t MaintenanceTask) Says() string {
 	switch {
 	case t.Stopped():
 		return says + fmt.Sprintf(", who stopped it, so the harness never tries it again: %s", t.Decision.Reason)
-	case t.retryAsked():
+	case t.RetryAsked():
 		return says + fmt.Sprintf(", who asked for it to be tried again at the next pass: %s", t.Decision.Reason)
 	}
 	return says + ", and the harness now tries it once a day, or at once when its run or item changes or the harness moves to a new build, until it succeeds or she decides to try it again now or to stop trying it"

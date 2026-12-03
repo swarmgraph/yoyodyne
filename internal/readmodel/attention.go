@@ -487,6 +487,10 @@ type OwedStep struct {
 	LandingChecks              *runstate.LandingChecks    `json:"landing_checks,omitempty"`
 	CompletionRecordingFailure string                     `json:"completion_recording_failure,omitempty"`
 	ConfigComparison           *runstate.ConfigComparison `json:"config_comparison,omitempty"`
+	// CleanupHandedOn says a clean-up of this run was handed to the development
+	// manager after failing the same way on three maintenance passes in a row,
+	// and she has not stopped it, which makes the entry hers (problems.go).
+	CleanupHandedOn bool `json:"cleanup_handed_on,omitempty"`
 }
 
 // queuedMerge excludes an obsolete publication without discarding the run's
@@ -523,6 +527,8 @@ type Publication struct {
 	// the project's merge setting leaves to that person rather than the forge
 	// or the harness (runstate.State.WaitingForPersonMerge).
 	PersonMerge *runstate.PersonMerge `json:"person_merge,omitempty"`
+	// CleanupHandedOn is the owed step's field of the same name.
+	CleanupHandedOn bool `json:"cleanup_handed_on,omitempty"`
 }
 
 // HumanGateWait is one step an admitted item reserves for a person: the gate's
@@ -867,6 +873,9 @@ func (a Attention) Whose() string {
 		return a.Mover.Possessive() + " — decided from its conversation with the amendment action, and the operator is told afterwards; nothing reaches the document until it is decided"
 	case AttentionOwedStep:
 		if step := a.OwedStep; step != nil {
+			if step.CleanupHandedOn && a.Mover == MoverDevelopmentManager {
+				return handedOnCleanupWhose(a.Mover)
+			}
 			if step.SchedulingWaitClearFailure != "" {
 				return a.Mover.Possessive() + " — the old reason this item had not started could not be removed; the run went ahead and `yoyo reconcile` will remove it"
 			}
@@ -905,6 +914,9 @@ func (a Attention) Whose() string {
 		}
 	case AttentionPublication:
 		if a.Publication != nil {
+			if a.Publication.CleanupHandedOn && a.Mover == MoverDevelopmentManager {
+				return handedOnCleanupWhose(a.Mover)
+			}
 			if len(a.Publication.ReconcileFindings) > 0 {
 				return reconcileFindingWhose(a.Mover, a.Publication.ReconcileFindings)
 			}
@@ -1435,6 +1447,12 @@ func reconcileFindingWhose(mover Mover, findings []runstate.ReconcileFinding) st
 	return mover.Possessive() + " — " + remedy
 }
 
+// handedOnCleanupWhose is whose move an ended run's entry is once a clean-up of
+// it was handed to the development manager, and what moves it.
+func handedOnCleanupWhose(mover Mover) string {
+	return mover.Possessive() + " — a clean-up of this run failed the same way on three maintenance passes in a row and was handed to her; her `retry-cleanup` has the next pass try it again and her `stop-cleanup` has the harness never try it again, and until it succeeds or she stops it, the harness goes on trying it, as the line beside it says when"
+}
+
 // resolved is the entry with the ownership registry's answer on it: the one
 // place an entry's owner is set. Every constructor returns through it.
 func resolved(a Attention) Attention {
@@ -1472,10 +1490,12 @@ func (a Attention) ownershipRecord() ownership.Record {
 	case AttentionOwedStep:
 		if a.OwedStep != nil {
 			record.UnresolvedFindings = unresolvedFindings(a.OwedStep.ReconcileFindings)
+			record.CleanupHandedOn = a.OwedStep.CleanupHandedOn
 		}
 	case AttentionPublication:
 		if p := a.Publication; p != nil {
 			record.UnresolvedFindings = unresolvedFindings(p.ReconcileFindings)
+			record.CleanupHandedOn = p.CleanupHandedOn
 			record.MergeDropped, record.Unarmed = p.MergeDrop != nil, p.Unarmed
 			record.WaitingForPerson = p.PersonMerge != nil
 			record.UpdateRefused = p.PersonMerge != nil && p.PersonMerge.UpdateRefused != ""

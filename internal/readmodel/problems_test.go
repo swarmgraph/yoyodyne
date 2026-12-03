@@ -285,6 +285,13 @@ func TestLeftoversOfFinishedWorkAreNotCountedAsStalled(t *testing.T) {
 		problem.NextTry == nil || !problem.NextTry.Equal(handedAt.Add(runstate.MaintenanceTaskRetryEvery)) {
 		t.Errorf("the run whose clean-up was handed on = %+v, want a leftover naming the report and its next try", problem)
 	}
+	if problem := kinds["run-handed"]; problem.Entry.Mover != MoverDevelopmentManager ||
+		!strings.Contains(problem.Entry.Whose(), "the development manager's") || !strings.Contains(problem.Entry.Whose(), "`stop-cleanup`") {
+		t.Errorf("the run whose clean-up was handed on is %s's, saying %q; want the development manager's, naming her two decisions", problem.Entry.Mover, problem.Entry.Whose())
+	}
+	if answer := ownership.Resolve(kinds["run-handed"].Entry.Kind, kinds["run-handed"].Entry.ownershipRecord()); answer.Owner != MoverDevelopmentManager {
+		t.Errorf("the registry gives the handed-on run to %s, want the development manager", answer.Owner)
+	}
 	if kinds["run-open"].Kind != ProblemStalled || stalled != 2 {
 		t.Errorf("stalled = %d and the open item's owed step is %s, want only the open item's step and the stall counted as stalled", stalled, kinds["run-open"].Kind)
 	}
@@ -324,5 +331,32 @@ func TestACleanUpTheDevelopmentManagerStoppedClearsItsEntry(t *testing.T) {
 	if len(problems) != 1 || problems[0].Entry.ID != "run-retried" || problems[0].Kind != ProblemLeftover ||
 		!strings.Contains(problems[0].Leftover, "asked for it to be tried again at the next pass") {
 		t.Fatalf("problems = %+v, want only the retried run, saying it is tried at the next pass", problems)
+	}
+	if problems[0].NextTry != nil {
+		t.Errorf("the retried run says it is next tried at %s, want no day's wait beside a try at the next pass", problems[0].NextTry)
+	}
+	if problems[0].Entry.Mover != MoverDevelopmentManager {
+		t.Errorf("the retried run is %s's, want the development manager's until the retry settles it", problems[0].Entry.Mover)
+	}
+}
+
+// The run's entry on the needs-a-human line names the same owner as its
+// problem once a clean-up of it is handed on.
+func TestTheLineAndTheProblemsNameOneOwnerForAHandedOnCleanUp(t *testing.T) {
+	t.Parallel()
+	handedAt := moment.Add(-time.Hour)
+	standing := Standing{
+		ObservedAt: moment,
+		NeedsHuman: []Attention{owedStepAttention(runstate.State{RunID: "run-handed", WorkItemID: "yoyodyne-open", Status: runstate.StatusSucceeded,
+			Phase: runstate.PhaseCleaningUp, CleanupFailure: "remove worktree: directory busy"})},
+		HandedOnTasks: []runstate.MaintenanceTask{{RunID: "run-handed", WorkItemID: "yoyodyne-open", Step: runstate.ReconcileRun,
+			Problem: "remove worktree: directory busy", Passes: 3, LatestAt: handedAt, HandedOnAt: &handedAt, ReportID: "report-0123456789"}},
+	}
+	if standing.NeedsHuman[0].Mover != MoverHarness {
+		t.Fatalf("the entry starts as %s's, want the harness's before anything is handed on", standing.NeedsHuman[0].Mover)
+	}
+	standing.SetProblems(nil)
+	if line, problem := standing.NeedsHuman[0].Mover, standing.Problems[0].Entry.Mover; line != MoverDevelopmentManager || problem != MoverDevelopmentManager {
+		t.Fatalf("the line names %s and the problem %s, want the development manager on both", line, problem)
 	}
 }
