@@ -1,0 +1,121 @@
+---
+id: slack
+kind: part
+title: 'Slack: the channel that reports the work and carries replies and questions back to it'
+supports:
+    - design-document-upkeep
+covers:
+    - internal/slack/sink.go
+    - internal/slack/conversation.go
+    - internal/slack/inbound.go
+checked_at: 5c2ddeaf1bafb2ae675e3eb65f7cfd17905801f4
+status: active
+revisions:
+    - action: created
+      by: architect
+      at: 2026-12-03T21:10:51.656989Z
+      reason: 'Part description for Slack under the part descriptions item (yoyodyne-ufy5). Written from three files read at main 5c2ddeaf1baf: the conversation code whole, and the first parts of the sending code and the incoming message code. It covers only those three files and says what was not read, so it claims nothing about the connection, supervision or launch code.'
+approvals:
+    - policy: approvals.designs
+      revision: 0
+      by: harness
+      at: 2026-12-03T21:10:51.656989Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4902, for document-4902.1 under the automatic approval policy
+---
+# Slack
+
+## What the part does
+
+Slack is one of the ways a person sees and steers the harness. For each product, one process runs until it is stopped. It reads the harness's durable records and posts what has happened into one Slack channel, one thread per work item. Anything about the whole product goes to the top of the channel rather than into a thread.
+
+It also reads what people write back.
+
+- A reply in one of its threads becomes a directive. It is the same record `yoyo directive record` writes, and the run pipeline consults it in the same way.
+- A question in a thread, or a message addressed to the app, is carried to the Lead Product Manager's conversation. Her answer comes back in the same thread.
+
+That conversation is the same durable conversation `yoyo chat` holds, not a second one. A question asked at a terminal can be answered from a phone, and the other way round.
+
+The channel is a view of the records, never the record itself. Everything it says can be found in the records it was read from.
+
+## Rules that must hold
+
+**One process per product.** It takes the product's lease before it starts, and refuses to start without it. Two would each keep their own map of threads and post everything twice.
+
+**Post first, then move the reading position.** A message is posted, and only then is its reading position saved. A process killed between the two repeats one message when it comes back; it never loses one. Losing a message would be a false account of the work, while repeating one is only a repetition.
+
+**The starting point is set once.** The time this product's reporting starts from is taken on its first pass ever, and written before anything is read. Taking it again on every start would skip whatever was recorded while the process was down.
+
+**Pacing.** Every message goes through one pacer shared by everything that posts. That includes the message that opens a thread and the emoji marks.
+
+**Length.** One message is held under about 3,800 bytes. A longer one is cut, with a marker naming the record that holds the whole text. It is never split into many messages.
+
+**Refusals a person must clear.** Examples are an app nobody invited to the channel, a revoked token, or a missing permission. These are logged once, then tried again quietly every five minutes. Any other failure of a pass is tried again after thirty seconds. Either way, the reading positions are unchanged.
+
+**Status marks.** Each thread's first message wears one status mark, so the top of the channel reads as a board of what each item is doing. A change takes every other status mark off before putting the new one on, and records the change last. If the record and the message disagree after a crash, the next change still settles it.
+
+**Who may steer.** Authority is closed by default. A reply records a directive, or reaches the Lead Product Manager, only if it comes from a Slack member the project bound to a person granted the right to direct work. The configuration derives that list.
+
+- A person the project knows but has not granted that right is told which grant they are missing.
+- Somebody the project does not know at all is refused once in that thread, and what they wrote is not read.
+- If the project lists nobody it knows, everybody counts as known.
+
+**What a reply becomes.** Only an instruction reaches the directive record.
+
+- A question goes to the Lead Product Manager instead.
+- A reply that could be either is asked back in one line, and nothing is recorded.
+- A directive that pauses work is recorded only when the reply opens with the stated word for it: ambiguous, or artifact, each followed by a colon. Nothing guesses which sentences should stop work.
+
+**Where a directive applies.** A directive from a thread is scoped to that thread's work item. A thread that is not about a work item records nothing.
+
+**Every message is answered.** Every message read is answered in its own thread, with the person who wrote it named. The answer contains no identifiers.
+
+**One conversation turn at a time.** Messages that arrive while a turn is running wait in a queue, are told so, and are passed on in the order they arrived.
+
+**A bounded wait.** The wait for one turn is bounded by this channel itself. The bound is the Lead Product Manager's Slack turn time limit, or the shipped default when she sets none. The call runs beside the wait rather than inside it, so the thread is answered when the bound passes even if the code underneath never stops.
+
+**Whose voice an answer is in.** An answer the Lead Product Manager gave is posted under her name. An answer the harness gave, such as a decision it carried out, is posted under the harness's name. A failure is never attributed to a role that did not speak.
+
+## What it connects to
+
+**The notifier.** It decides what each message says and in whose voice. This part only carries the message into the workspace.
+
+**The durable records.** A feed reads them: run logs, reports, directives, and the conversation's own log. Anything a conversation turn did beyond its words reaches the channel through that feed, not through the answer.
+
+**The read model.** It supplies where the harness stands, when somebody asks. It also says which directives are holding a thread's item when a reply settles one without naming it, and how each work item a message names is shown: with its priority, labels and title, once per message.
+
+**The directive record.** The incoming side may record a directive, load one, and settle one; it can do nothing more to the record. In team mode a directive is recorded through the shared team records instead. If it has not yet reached the other machines, the thread is told it applies on this machine only.
+
+**The tracker.** It is asked for a work item's title only when a thread must be opened for an item whose record carried none.
+
+**The operators directly.** Messages about the harness itself being degraded also go to the operators as direct messages. Messages that are theirs to act on name them in the channel, so the workspace notifies them. A reply in a direct message is the answer to a decision the sink asked for there.
+
+**The doctor check.** The process writes down what it is running as (its process number, channel, workspace and start time), so `yoyo doctor` can see it. It removes that note when it stops.
+
+**The supervisor.** It restarts this process between passes. Each pass holds a short lease that tells the supervisor not to restart in the middle of one. How the supervisor and the launch code do this is in files this description has not read.
+
+## Where its code is
+
+This description was written from three files in the Slack folder, read at main commit 5c2ddeaf1baf:
+
+- **The sending code:** the process, its passes, the status marks and the pacing. Read in part.
+- **The conversation code:** carrying a message to the Lead Product Manager and bounding the wait. Read whole.
+- **The incoming message code:** turning replies into directives or questions, and who may steer. Read in part.
+
+The folder holds about thirty more code files that are not yet described here. Among them are the live connection, supervision and launch, the queue of waiting messages, catching up after a long outage, decisions asked in direct messages, messages addressed to the app, and strangers.
+
+## How to test it
+
+The tests beside each file in the folder were not read for this description. What the code read shows is how it is built to be tested:
+
+- The sink accepts a clock, a way to wait between passes, a way to open the connection, and a handler for incoming messages. A test can therefore drive passes one at a time and feed messages without a network or a workspace.
+- A single pass can be run on its own. It takes the same lease a running sink does.
+- The conversation is an interface with one method, so a test can stand in for the Lead Product Manager, including one that never answers.
+
+## Known traps
+
+- **A restart can repeat a message.** This is by design: a repeat is chosen over a loss.
+- **An abandoned turn keeps running.** When the wait for a turn runs out, the call underneath is still going and still holds the conversation. Until it lands, `yoyo chat` waits behind it, and new Slack messages are queued behind it. The thread is told so.
+- **Duplicate deliveries are caught only in memory.** The memory of replies already acted on is kept in the process and holds the last 256. A reply Slack delivers again after a restart is not caught by it.
+- **Pausing directives depend on the opening word.** A reply meant to pause work that does not open with ambiguous or artifact followed by a colon is recorded as an ordinary directive and stops nothing.
+- **Status changes cost several calls.** Each change removes every other status mark first, so most of those calls find nothing to remove. This happens only when a status actually moves.
+- **Steering is off until somebody is named.** If no operator is bound to a Slack member, replies are acknowledged and steer nothing. The process says so in its log at startup.
