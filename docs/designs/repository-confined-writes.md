@@ -4,6 +4,9 @@ kind: design
 title: 'Repository-confined writes: physical containment for every owned writer'
 supports:
     - v1-goals
+covers:
+    - internal/repowrite
+checked_at: eba0f22103255b649cd5cdb5d35ea5b1260c064e
 status: active
 revisions:
     - action: created
@@ -26,6 +29,10 @@ revisions:
       by: architect
       at: 2026-11-22T06:04:54.212799Z
       reason: 'Brings the design into line with the code at main 62d9a16a5, from the second comparison reading of the checks designs. Adds what is built and what is not: most state stores write with plain file calls, the Slack log descriptor goes to its child, the writer cuts files in place, and none of the descriptor walk or link checks exist. The standing rule stays. Adds an eight step build order (pipe, replacement, a shrinking list of direct writers in make test, the stores, locks, then strengthening) and how review holds the rule meanwhile.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T15:50:40.661857Z
+      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers, the confined writer package and its shared test tables, listed at main eba0f2210325. The section is resent word for word; nothing the design says changes. The whole rewrite owed for the confined writes item waits until epic mode ends.'
 approvals:
     - policy: approvals.designs
       revision: 1
@@ -47,6 +54,11 @@ approvals:
       by: harness
       at: 2026-11-22T06:04:54.212799Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3410, for document-3410.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 5
+      by: harness
+      at: 2026-12-03T15:50:40.661857Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4640, for document-4640.1 under the automatic approval policy
 ---
 # Repository-confined writes: physical containment for every owned writer
 
