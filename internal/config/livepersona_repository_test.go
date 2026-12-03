@@ -29,6 +29,9 @@ import (
 // an entry that no longer matches a missing passage fails the test, so the list
 // cannot outlive what it declares.
 var templateOnlyPassages = map[string]map[string]string{
+	"architect.md": {
+		"- While epic mode is on, every document you write names what it serves": "the design document upkeep design (section 7) puts this rule in this repository's architect persona too, and the work item that added it to the template (yoyodyne-vlzr) granted no write to .yoyodyne/personas; remove this entry when the live copy carries it",
+	},
 	"program-manager.md": {
 		"You own one outcome": "the live copy also names docs/designs/program-manager.md, this repository's own design for the role, which a new project does not have",
 	},
