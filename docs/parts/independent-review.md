@@ -1,0 +1,78 @@
+---
+id: independent-review
+kind: part
+title: 'Independent review: how a change is judged by a role that did not write it'
+supports:
+    - design-document-upkeep
+covers:
+    - internal/review
+    - internal/separation
+checked_at: c3e7f7183ce72e2dc2b2ec5e53a8a1600a64f5d6
+status: active
+revisions:
+    - action: created
+      by: architect
+      at: 2026-12-03T18:50:18.587965Z
+      reason: 'Sixth part description for the part descriptions work (yoyodyne-ufy5): independent review, written from the reviewer code (first 48 KiB), the verdict rules and the separation rules read at main c3e7f7183ce7 on Dec 3. Goal review is left out because its code was not read; a correction can add it.'
+approvals:
+    - policy: approvals.designs
+      revision: 0
+      by: harness
+      at: 2026-12-03T18:50:18.587965Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4769, for document-4769.1 under the automatic approval policy
+---
+# Independent review
+
+## What the part does
+
+Every change is judged before it lands by a reviewer that did not write it. The reviewer is its own call to the provider: it never resumes the developer's session, it is started with no tools at all, and it only reads. It returns one verdict, which the run then acts on.
+
+A review has one of two scopes. At work item scope it judges one developer's change in one worktree against the commit the worktree began at. At branch scope it judges the commits a branch gathered over its base, because a defect can be invisible in each commit and plain in their sum. A merge queue candidate is reviewed too; where a candidate carries several approved changes, the reviewer judges each against its own work item and may refuse named changes, so only those go back to their developers.
+
+The reviewer is handed, apart from its fixed instructions and any persona the project configures after them:
+
+- the work item context and the architectural invariants the harness selected, shown apart from the untrusted evidence because the change could not have edited them;
+- the patch, a listing of the repository and copies of files it names, with every file the size limit kept out named, and test data kept out listed with its size and digest;
+- the result of each configured check, quoting the last 4 KiB of each output stream and every line matching what the item's acceptance criteria quote;
+- what the developer claimed the change does, what it recorded having run, and the accounts its attempts ended on, all marked as the developer's own word;
+- where they apply: forge check results the harness read, tests that failed only outside the change and passed when run again, environment results, the calls the developer made to outside tools (marked as outside data nobody checked), and, for a queue candidate, the review that first approved it.
+
+The whole input is held to a fixed limit kept beside the project's own patch limits; a review that would exceed it stops the run rather than being cut silently.
+
+The verdict is one of three decisions. Approve lands the change and says whether it approves the implementation, which closes the item, or evidence worth keeping, which lands and closes nothing. Repair sends the change back with at least one finding. Escalate says no change could meet the item as it stands, and sends the item to the development manager. Each finding has a severity (blocker, major or minor), a message, optionally a place in the change, and optionally the mark that it lies outside what this change owes.
+
+## Rules that must hold
+
+1. The reviewer is never the author. Its call is separate from the developer's, has no tools, and resumes only its own session, and only when asking it again for a reply that could not be read.
+2. These separation rules hold over any workflow a project writes, not only the built one: no step both writes the change and returns the verdict on it; no step that returns a verdict also moves the branch; no role holds the branch move or the lease that admits one move at a time; the branch move is taken with that lease; and every path to the branch move crosses both a check step and a review step after the last step that wrote the change.
+3. Nothing the verdict rules do not accept is an approval, including a provider failure.
+4. An approval that carries a blocker or major finding the change still owes is refused as contradicting itself. An approval of a work item's change that names any finding the change still owes becomes a repair.
+5. An approval of a work item's change must say whether it approves the implementation or evidence, and an approval over test data the patch left out must name each such file it accounted for.
+6. A reviewer whose every attempt to read the repository came back empty judged from what it was handed alone; its verdict is kept as evidence and refused as a verdict.
+7. A finding that claims a file is missing is checked against the repository evidence, never inferred from the patch.
+8. Escalate is refused at branch scope, which has no work item to send it about.
+9. A reviewer must be given a model; there is no default.
+10. What each review is sent is recorded before the provider starts, and a review whose record cannot be written is not started.
+11. Each review writes one line to the cost log, marked as review by the reviewer itself and never by its caller, whatever its verdict and including reviews that gave none.
+
+## What it connects to
+
+It takes the change and its size limits from the worktree code, check results from the checks part, and the work item from the tracker part through the run that asks for the review. It calls the provider through the provider adapters and records its cost through the spend log. Reports the reviewer writes beside its verdict are taken out of its reply before the verdict is read and handed to the report store; a report that cannot be read costs the verdict nothing. The separation rules are read by the workflow loader, the registry of actions and the registry of what each role may do.
+
+## Where its code is
+
+The review folder holds the reviewer (what it is handed, how it is started, and how its reply is settled), the verdict rules and their validation, the count of the reviewer's reads, the repository evidence and the check of absence claims, the evidence of outside tool calls, and the record of what each review is sent. The separation folder holds the separation rules, written over the list of capabilities rather than over any one workflow. Goal review has its own folder and is not described here.
+
+## How to test it
+
+Run the Go tests for both folders. The review folder's tests cover the verdict rules, the reviewer's contract, input and time limits, cost lines, a refused resume, candidates of several changes, deleted files, branch scope, and the reads each provider reports. A test holds the verdict words and the stored run schema together. The separation folder's test holds each rule against workflows built to break it.
+
+## Known traps
+
+- A word added to the decisions, severities, approvals or finding marks must also be added to the stored run schema, which keeps its own copy. If it is not, the verdict is accepted and then refused when the run stores it; the test above catches this.
+- The review budget reads whether a finding is owed, never its severity. A repair whose only finding is one marked as outside the change costs the item no round; two such findings do.
+- A reply that cannot be read as a verdict, an approval that does not say what it approves, and an approval missing its test data list are asked for once more rather than ending the run.
+- A second asking made on another provider or account, or refused by the provider, goes to a fresh session with the evidence given whole. A resume answered from a different session is refused.
+- A reviewer the harness stopped for falling silent or running out of time is not described as having reported a failure.
+- A usage limit, a provider overload, a brief provider error or nobody being signed in means the review was never made; the caller waits or asks again rather than ending the run.
+- Extra fields in a verdict are recorded as drift and dropped, not refused. A verdict inside one code fence, or the single verdict object in a reply with words around it, is read; a reply with two verdict objects is not.
