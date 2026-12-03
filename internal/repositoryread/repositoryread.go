@@ -94,8 +94,14 @@ const (
 )
 
 // MaxEntries bounds the names one listing returns. A directory holding more is
-// cut at this many, in the order Git lists them, with the cut declared.
-const MaxEntries = 400
+// cut at this many, in the order Git lists them, with the cut declared and the
+// number of names that remain; a role that wants the rest lists again with
+// "offset" set to where the part it was given ended, counted in names, exactly
+// as a long file is read in parts.
+const (
+	MaxEntries     = 400
+	maxEntriesText = "400"
+)
 
 // MaxBlockBytes bounds the untrusted payload the block is decoded from.
 const MaxBlockBytes = 8 << 10
@@ -133,10 +139,13 @@ type Request struct {
 	// Repository says which repository the path is in: empty or "project" is the
 	// project's own, and "intent" is the companion intent repository.
 	Repository string `json:"repository,omitempty"`
-	// Offset is the byte of the file a read starts at, counted in the file as the
-	// commit holds it. It is taken on a read alone; left out, a read starts at the
-	// beginning. A start inside a multi-byte character moves on to the next whole
-	// one, and the result says where the part really started.
+	// Offset is where a read or a list starts. On a read it is the byte of the
+	// file, counted in the file as the commit holds it; a start inside a
+	// multi-byte character moves on to the next whole one, and the result says
+	// where the part really started. On a list it is the name, counted in the
+	// order Git lists the directory, so a directory holding more names than one
+	// list returns is listed in parts. Left out, either starts at the beginning.
+	// A search does not take it.
 	Offset int `json:"offset,omitempty"`
 }
 
@@ -153,13 +162,13 @@ func (r Request) Validate() error {
 	action := strings.TrimSpace(r.Action)
 	switch action {
 	case ActionRead, ActionList:
-		if r.Offset != 0 && action != ActionRead {
-			problems = append(problems, fmt.Errorf("offset is taken on a %q alone", ActionRead))
-		}
 		if r.Pattern != "" || r.Regexp {
 			problems = append(problems, fmt.Errorf("pattern and regexp are taken on a %q alone", ActionSearch))
 		}
 	case ActionSearch:
+		if r.Offset != 0 {
+			problems = append(problems, fmt.Errorf("offset is taken on a %q or a %q alone", ActionRead, ActionList))
+		}
 		switch {
 		case r.Pattern == "":
 			problems = append(problems, errors.New("pattern is required on a search"))
@@ -269,11 +278,15 @@ type Result struct {
 	// Offset is the byte of the file the returned content starts at, and
 	// Remaining is how many bytes of the file lie past the end of it, so a part
 	// says where it sits and a read of the next one is "offset" set to
-	// Offset plus the bytes returned. Both are on a read only.
+	// Offset plus the bytes returned.
 	//
 	// Returned is how many bytes of the file the content covers. It is the
 	// number the next offset is counted from: Content has secrets removed from
 	// it, which can change its length, so its own length is not.
+	//
+	// On a list the three count names rather than bytes: Offset is the first
+	// name returned, Returned how many were, and Remaining how many follow them,
+	// so the next part is "offset" set to Offset plus Returned.
 	Offset    int `json:"offset,omitempty"`
 	Returned  int `json:"returned,omitempty"`
 	Remaining int `json:"remaining,omitempty"`
@@ -395,13 +408,7 @@ func Render(results []Result, framing Framing) string {
 		case ActionSearch:
 			renderSearch(&rendered, result)
 		case ActionList:
-			fmt.Fprintf(&rendered, "%d name(s); a trailing slash marks a directory:\n\n", result.Size)
-			for _, entry := range result.Entries {
-				rendered.WriteString("- " + entry + "\n")
-			}
-			if result.Truncated {
-				fmt.Fprintf(&rendered, "\n(cut to %d of %d names; %s)\n", len(result.Entries), result.Size, result.TruncatedBy)
-			}
+			renderList(&rendered, result)
 		default:
 			fmt.Fprintf(&rendered, "%d bytes at this commit", result.Size)
 			switch {
@@ -416,6 +423,29 @@ func Render(results []Result, framing Framing) string {
 		rendered.WriteString("\n")
 	}
 	return rendered.String()
+}
+
+// renderList writes what one listing returned. A listing that is one part of a
+// longer one says which names it holds, how many remain after them, and the
+// request that lists the next part, because a cut with no way on is what left a
+// role searching again for names it had been told existed.
+func renderList(rendered *strings.Builder, result Result) {
+	partial := result.Truncated || result.Offset > 0
+	if partial {
+		fmt.Fprintf(rendered, "%d name(s) in all; names %d to %d are below, counted from 0 in the order Git lists them; a trailing slash marks a directory:\n\n", result.Size, result.Offset, result.Offset+len(result.Entries))
+	} else {
+		fmt.Fprintf(rendered, "%d name(s); a trailing slash marks a directory:\n\n", result.Size)
+	}
+	for _, entry := range result.Entries {
+		rendered.WriteString("- " + entry + "\n")
+	}
+	switch {
+	case result.Truncated:
+		next := result.Offset + len(result.Entries)
+		fmt.Fprintf(rendered, "\n(cut %s, and %d name(s) remain after these. The rest is not somewhere else in this turn: list them with the same request and \"offset\":%d)\n", result.TruncatedBy, result.Remaining, next)
+	case partial:
+		rendered.WriteString("\n(these are the last names in the directory)\n")
+	}
 }
 
 // Describe says what one result was, in one line, for the operator reading what
@@ -433,8 +463,11 @@ func (r Result) Describe() string {
 		line += fmt.Sprintf(" — %d match(es) in %d file(s) searched, cut", len(r.Matches), r.Searched)
 	case r.Action == ActionSearch:
 		line += fmt.Sprintf(" — %d match(es) in %d file(s) searched", len(r.Matches), r.Searched)
-	case r.Action == ActionList && r.Truncated:
-		line += fmt.Sprintf(" — %d of %d name(s), cut", len(r.Entries), r.Size)
+	case r.Action == ActionList && (r.Truncated || r.Offset > 0):
+		line += fmt.Sprintf(" — names %d to %d of %d", r.Offset, r.Offset+len(r.Entries), r.Size)
+		if r.Truncated {
+			line += fmt.Sprintf(", cut, %d remain", r.Remaining)
+		}
 	case r.Action == ActionList:
 		line += fmt.Sprintf(" — %d name(s)", len(r.Entries))
 	case r.Truncated:
@@ -504,7 +537,7 @@ To read, end your reply with exactly one block, after the prose:
 {"requests":[{"action":"read","path":"docs/example.md","why":"what this would settle"},{"action":"list","path":"docs","why":"what this would settle"}]}
 ` + "```" + `
 
-"read" returns one file's content and "list" returns the names one directory holds, and nothing further: a list does not descend, and a read does not follow a link. "path" is relative to the repository root, with forward slashes, and is required on a read; a list may leave it empty for the root. "why" is optional and is what the operator reads afterwards. Name at most ` + maxRequestsPerReplyText + ` paths in one reply. A read returns at most ` + maxContentBytesText + ` of a file, and one reply's reads together return at most ` + maxBytesPerReplyText + `: a file longer than that is cut with the cut declared, the file's whole size named, where the part starts, and how many bytes remain. To read the next part, ask again with "offset" set to where the last part ended, as in {"action":"read","path":"docs/example.md","offset":49152}; a read that names no offset starts at the beginning. A path that names nothing at that commit, a directory asked for as a file, a file that is not text, and a path that is absolute or climbs out of the repository are each refused with the reason, the refusal is handed back to you beside the paths that were read, and it is recorded like a read. A block the harness cannot read at all — an action it does not perform, a field it does not take, more paths than it permits — is different: nothing in it is read, the operator is told, and you are not.
+"read" returns one file's content and "list" returns the names one directory holds, and nothing further: a list does not descend, and a read does not follow a link. "path" is relative to the repository root, with forward slashes, and is required on a read; a list may leave it empty for the root. "why" is optional and is what the operator reads afterwards. Name at most ` + maxRequestsPerReplyText + ` paths in one reply. A read returns at most ` + maxContentBytesText + ` of a file, and one reply's reads together return at most ` + maxBytesPerReplyText + `: a file longer than that is cut with the cut declared, the file's whole size named, where the part starts, and how many bytes remain. To read the next part, ask again with "offset" set to where the last part ended, as in {"action":"read","path":"docs/example.md","offset":49152}; a read that names no offset starts at the beginning. A list returns at most ` + maxEntriesText + ` names; a directory holding more is cut with the cut declared, the whole number of names given, and how many remain, and the next part is listed the same way, with "offset" counted in names, as in {"action":"list","path":"internal/example","offset":` + maxEntriesText + `}. A path that names nothing at that commit, a directory asked for as a file, a file that is not text, and a path that is absolute or climbs out of the repository are each refused with the reason, the refusal is handed back to you beside the paths that were read, and it is recorded like a read. A block the harness cannot read at all — an action it does not perform, a field it does not take, more paths than it permits — is different: nothing in it is read, the operator is told, and you are not.
 
 Where the project keeps its governed documents — the brief, the goals, the designs, the decision records — in a companion intent repository, add "repository":"intent" to a request to read, list, or search there. The harness resolves it against the commit that repository's target branch names, never its working tree, and records which repository and which commit. A request naming no repository reads the project's; in a project that keeps its intent in its own repository, a request naming "intent" is refused with the reason.
 

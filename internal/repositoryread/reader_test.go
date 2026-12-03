@@ -418,8 +418,110 @@ func TestReaderReadsALongFileInPartsByOffset(t *testing.T) {
 	if err := (Request{Action: ActionRead, Path: "x", Offset: -1}).Validate(); err == nil {
 		t.Fatal("a negative offset was accepted")
 	}
-	if err := (Request{Action: ActionList, Path: "x", Offset: 1}).Validate(); err == nil {
-		t.Fatal("an offset on a list was accepted")
+	if err := (Request{Action: ActionSearch, Pattern: "x", Offset: 1}).Validate(); err == nil {
+		t.Fatal("an offset on a search was accepted")
+	}
+}
+
+// A directory holding more names than one list returns is listed in parts: a
+// cut part says how many names remain and the request that lists on, and
+// following those requests returns every name exactly once.
+func TestReaderListsALargeDirectoryInPartsByOffset(t *testing.T) {
+	t.Parallel()
+
+	const files = 2*MaxEntries + 59
+	contents := map[string]string{"big/sub/inner.md": "inner\n"}
+	for i := 0; i < files; i++ {
+		contents[fmt.Sprintf("big/file-%04d.md", i)] = "x\n"
+	}
+	repository := newRepository(t, contents)
+	reader := Reader{Process: execution.OSProcessRunner{}, Directory: repository}
+	whole := files + 1 // the files and the one subdirectory
+
+	seen := map[string]int{}
+	var order []string
+	offset := 0
+	for parts := 0; ; parts++ {
+		if parts > 5 {
+			t.Fatal("listing on never reached the end of the directory")
+		}
+		results, err := reader.Read(context.Background(), []Request{{Action: ActionList, Path: "big", Offset: offset}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		part := results[0]
+		if part.Problem != "" {
+			t.Fatalf("part at %d refused: %s", offset, part.Problem)
+		}
+		if part.Size != whole || part.Offset != offset || part.Returned != len(part.Entries) || len(part.Entries) > MaxEntries {
+			t.Fatalf("part at %d = size %d, offset %d, returned %d, %d entries", offset, part.Size, part.Offset, part.Returned, len(part.Entries))
+		}
+		if want := whole - offset - len(part.Entries); part.Remaining != want {
+			t.Fatalf("part at %d says %d names remain, want %d", offset, part.Remaining, want)
+		}
+		for _, entry := range part.Entries {
+			seen[entry]++
+			order = append(order, entry)
+		}
+		rendered := Render(results, AsEvidence)
+		next := offset + len(part.Entries)
+		if part.Truncated {
+			for _, want := range []string{fmt.Sprintf("%d name(s) remain after these", part.Remaining), fmt.Sprintf(`"offset":%d`, next)} {
+				if !strings.Contains(rendered, want) {
+					t.Fatalf("a cut part does not say %q: %q", want, rendered[len(rendered)-400:])
+				}
+			}
+			if !strings.Contains(part.Describe(), fmt.Sprintf("%d remain", part.Remaining)) {
+				t.Fatalf("Describe() = %q, want the names remaining", part.Describe())
+			}
+		} else if part.Remaining != 0 || strings.Contains(rendered, `"offset"`) {
+			t.Fatalf("the last part offers a further part: %#v", part)
+		}
+		offset = next
+		if !part.Truncated {
+			break
+		}
+	}
+	if len(order) != whole || len(seen) != whole {
+		t.Fatalf("the parts returned %d names, %d distinct, want %d each", len(order), len(seen), whole)
+	}
+	for name, count := range seen {
+		if count != 1 {
+			t.Fatalf("%s was returned %d times", name, count)
+		}
+	}
+	if seen["sub/"] != 1 || seen["file-0000.md"] != 1 || seen[fmt.Sprintf("file-%04d.md", files-1)] != 1 {
+		t.Fatalf("expected names are missing from the parts")
+	}
+
+	// An unbounded listing in one go, as Git gives it, is the same names in the
+	// same order the parts gave them.
+	listing, err := exec.Command("git", "-C", repository, "ls-tree", "--name-only", "HEAD", "--", "big/").Output()
+	if err != nil {
+		t.Fatalf("git ls-tree error = %v", err)
+	}
+	var gitOrder []string
+	for _, line := range strings.Split(strings.TrimSpace(string(listing)), "\n") {
+		gitOrder = append(gitOrder, strings.TrimPrefix(line, "big/"))
+	}
+	for i := range gitOrder {
+		if strings.TrimSuffix(order[i], "/") != gitOrder[i] {
+			t.Fatalf("name %d is %q in the parts and %q in Git's order", i, order[i], gitOrder[i])
+		}
+	}
+
+	results, err := reader.Read(context.Background(), []Request{
+		{Action: ActionList, Path: "big", Offset: whole + 1},
+		{Action: ActionList, Path: "big", Offset: whole},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(results[0].Problem, "past the end of the listing of big") {
+		t.Fatalf("an offset past the end = %#v", results[0])
+	}
+	if results[1].Problem != "" || len(results[1].Entries) != 0 || results[1].Truncated || results[1].Remaining != 0 {
+		t.Fatalf("an offset at the end = %#v", results[1])
 	}
 }
 

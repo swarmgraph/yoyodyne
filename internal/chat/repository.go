@@ -143,6 +143,14 @@ func repositoryReadPayload(result repositoryread.Result) map[string]any {
 	case repositoryread.ActionList:
 		payload["size"] = result.Size
 		payload["entries"] = len(result.Entries)
+		// A part of a longer listing records where it started and how many
+		// names followed it, as a part of a long file does in bytes.
+		if result.Offset > 0 {
+			payload["offset"] = result.Offset
+		}
+		if result.Remaining > 0 {
+			payload["remaining"] = result.Remaining
+		}
 	default:
 		payload["size"] = result.Size
 		payload["bytes"] = len(result.Content)
