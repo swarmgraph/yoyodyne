@@ -86,8 +86,12 @@ func (f EpicFindingQuestion) Line() string {
 		f.Question, f.WorkItemID, f.Report, f.Why, f.Add)
 }
 
-// findingAttention is each such question as the operator's own decision, under
-// "Needs your decision", for the reason of lifting a hold he placed.
+// findingAttention is each such question as the operator's own decision, for
+// the reason of lifting a hold he placed. It is said as the question it is,
+// because it takes two answers and offers a command for one: yes is the add,
+// and nothing records no. A question offering fewer answers than it takes is
+// a fault in the harness rather than a step he can take, so the Blocked list
+// puts it in the group for those (blockedgroups.go, writtenStep).
 func (e *Epics) findingAttention() []Attention {
 	if e == nil {
 		return nil
@@ -97,7 +101,7 @@ func (e *Epics) findingAttention() []Attention {
 		for _, finding := range open.Findings {
 			needs = append(needs, operatorActionAttention(OperatorAction{
 				Key: operatorActionKey(finding.Question), Subject: finding.WorkItemID, ReportID: finding.Question, WorkItemID: finding.WorkItemID,
-				Needs:  fmt.Sprintf("decide whether %s belongs in epic %s: it did not join, because %s; `%s` puts it in", finding.WorkItemID, open.WorkItemID, finding.Why, finding.Add),
+				Needs:  fmt.Sprintf("does %s belong in epic %s? It did not join, because %s; `%s` puts it in, and no command answers no", finding.WorkItemID, open.WorkItemID, finding.Why, finding.Add),
 				Reason: ownership.OperatorOwnHold, RecordedIn: "report " + finding.Question, FoundBy: "the harness, judging a finding the Lead Product Manager admitted",
 				Ends: "adding it to the epic, or its being closed, ends it",
 			}))

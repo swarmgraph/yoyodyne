@@ -10,7 +10,11 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
-func TestALaneReportWithARetiredWordIsFlaggedWithoutChangingTheRecord(t *testing.T) {
+// A program manager's lane report is shown on the dashboard's card and in the
+// standing in the role's own words, with no word-check note beside them: the
+// note is for the role, which is told what to correct by its next pass, and not
+// for the operator reading where the harness stands.
+func TestALaneReportIsShownWithoutAWordCheckNoteAndUnchanged(t *testing.T) {
 	t.Parallel()
 	current := blockedBy("factory-pgm", "report-unknown")
 	current.Report.Summary = "The provider's posture changed."
@@ -23,13 +27,13 @@ func TestALaneReportWithARetiredWordIsFlaggedWithoutChangingTheRecord(t *testing
 	if err != nil || answer.Report == nil {
 		t.Fatalf("ReadProgramManagerReport() = %+v, %v", answer, err)
 	}
-	for _, test := range []struct{ text, term, replacement string }{
-		{answer.Report.Summary, "posture", "tool access"},
-		{answer.Report.Remaining[0], "cadence", "how often it repeats"},
-		{answer.Instance.Claims[0].What, "idle bound", "produced no output"},
+	for _, test := range []struct{ text, words string }{
+		{answer.Report.Summary, "posture"},
+		{answer.Report.Remaining[0], "cadence"},
+		{answer.Instance.Claims[0].What, "idle-bound"},
 	} {
-		if !strings.Contains(test.text, `[wording: "`+test.term+`" was replaced`) || !strings.Contains(test.text, test.replacement) {
-			t.Errorf("text = %q, want a flag naming %q and %q", test.text, test.term, test.replacement)
+		if !strings.Contains(test.text, test.words) || strings.Contains(test.text, "[wording:") {
+			t.Errorf("text = %q, want the role's words %q with no word-check note", test.text, test.words)
 		}
 	}
 	stored, _, _ := sources.LaneReports.Current("factory-pgm")
@@ -37,8 +41,8 @@ func TestALaneReportWithARetiredWordIsFlaggedWithoutChangingTheRecord(t *testing
 		t.Fatalf("rendering changed the author's report: %+v", stored.Report)
 	}
 	standing := ReadStanding(context.Background(), sources)
-	if !strings.Contains(standing.ProgramManagers[0].Claims[0].What, "[wording:") {
-		t.Fatal("the standing did not carry the same language flag as the report query")
+	if strings.Contains(standing.ProgramManagers[0].Claims[0].What, "[wording:") {
+		t.Fatal("the standing carries a word-check note the report query does not")
 	}
 }
 
@@ -93,18 +97,13 @@ func TestWordingReadsTheCurrentRegisterAndNamesAnUnreadableOne(t *testing.T) {
 	}
 }
 
-func TestTheAttentionLineFlagsARolesWords(t *testing.T) {
+func TestTheAttentionLineShowsARolesWordsWithoutANote(t *testing.T) {
 	t.Parallel()
-	words := ReadTextTerms("../..")
 	entry := Attention{
 		Kind:         AttentionUntracedPass,
 		UntracedPass: &UntracedPass{Task: "report-pass", Findings: 1, First: "the posture changed"},
-		wording:      words,
 	}
-	if said := entry.CitedWhat(); !strings.Contains(said, `"posture" was replaced; write tool access`) {
-		t.Errorf("CitedWhat() = %q, want the language flag beside the role's finding", said)
-	}
-	if strings.Contains(entry.What(), "[wording:") {
-		t.Fatal("the entry's original words were changed")
+	if said := entry.CitedWhat(); !strings.Contains(said, "the posture changed") || strings.Contains(said, "[wording:") {
+		t.Errorf("CitedWhat() = %q, want the role's finding with no word-check note", said)
 	}
 }

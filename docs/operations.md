@@ -8165,7 +8165,9 @@ rules. The groups come in this order, and each entry is in exactly one:
    `Outside the open epics (N), not counted as waiting on anybody`, with the
    group's sentence; the dashboard's top band and the list it opens leave them
    out the same way, and each such entry in `needs_human` carries
-   `outside_epics: true`. Whether an item is outside is the same rule that decides whether it
+   `outside_epics: true`. Every place that says how many are outside says this
+   group's count, on the dashboard and in `yoyo status` alike, although the
+   group can hold entries `needs_human` does not carry. Whether an item is outside is the same rule that decides whether it
    may start. A report naming no work item is never put here, and an open epic
    is never an entry of its own.
 

@@ -703,7 +703,7 @@ func (s Standing) RenderEpics() string {
 		fmt.Fprintf(&rendered, "  %s\n", problem)
 	}
 	rendered.WriteString(remainder(further, "problem"))
-	return s.wording.Render(rendered.String())
+	return rendered.String()
 }
 
 // RenderEpicStanding is where one named epic stands and what it waits for, in the
@@ -714,10 +714,10 @@ func (s Standing) RenderEpicStanding(id string) string {
 		return ""
 	}
 	if at := slices.IndexFunc(s.Epics.Open, func(epic OpenEpic) bool { return epic.WorkItemID == id }); at >= 0 {
-		return s.wording.Render(s.Epics.Open[at].render())
+		return s.Epics.Open[at].render()
 	}
 	if at := slices.IndexFunc(s.Epics.Ended, func(epic EndedEpic) bool { return epic.WorkItemID == id }); at >= 0 {
-		return s.wording.Render(s.Epics.Ended[at].render())
+		return s.Epics.Ended[at].render()
 	}
 	return ""
 }

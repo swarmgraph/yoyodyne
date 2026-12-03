@@ -453,11 +453,19 @@ var standingWarningAgeSeconds = 5 * 60;
     return (number === 1 ? "1 thing names you but offers no step you can take" : number + " things name you but offer no step you can take") + ", counted as a fault in the harness";
   }
 
-  // outsideCounted is how many entries the read model marked outside every
-  // open epic (outside_epics), said once with the Blocked list's sentence for
-  // them and never under an owner. It is empty where there are none.
-  function outsideCounted(entries) {
-    var number = entries.filter(function (entry) { return entry.outside_epics; }).length;
+  // outsideCounted is how many entries the Blocked list put in its group for
+  // work outside every open epic, said once with that group's sentence and
+  // never under an owner. It is the group's own count (blocked_groups), as the
+  // terminal's line and the Blocked list say it, rather than a count of the
+  // entries marked outside_epics, because the list holds entries the
+  // needs-a-human line does not carry. It is empty where there are none.
+  function outsideCounted(standing) {
+    var number = 0;
+    (standing.blocked_groups || []).forEach(function (group) {
+      if (group.key === "outside") {
+        number += group.count;
+      }
+    });
     if (number === 0) {
       return "";
     }
@@ -873,7 +881,7 @@ var standingWarningAgeSeconds = 5 * 60;
         });
       }
       if (line.list === "needs_human") {
-        tiles.appendChild(needsHumanTile(line.label, standing.needs_human));
+        tiles.appendChild(needsHumanTile(line.label, standing));
         return;
       }
       tiles.appendChild(tile(line.label, String(items), plural(items, line.noun) + line.suffix, detail));
@@ -895,7 +903,8 @@ var standingWarningAgeSeconds = 5 * 60;
   // is the figure the terminal prints, and then each role's and the harness's
   // beside it. It asks for attention when something waits on the operator.
   // Its label opens the list of the entries, each of which opens a card.
-  function needsHumanTile(label, entries) {
+  function needsHumanTile(label, standing) {
+    var entries = standing.needs_human;
     if (entries.length === 0) {
       return tile(label, "nothing", "waiting on the operator or anybody else", null, "tile-quiet", "attention");
     }
@@ -910,8 +919,8 @@ var standingWarningAgeSeconds = 5 * 60;
     if (noStepCounted(entries)) {
       parts.push(noStepCounted(entries));
     }
-    if (outsideCounted(entries)) {
-      parts.push(outsideCounted(entries));
+    if (outsideCounted(standing)) {
+      parts.push(outsideCounted(standing));
     }
     if (others.length) {
       parts.push(moverCounts(others));
@@ -1303,8 +1312,8 @@ var standingWarningAgeSeconds = 5 * 60;
       if (noStepCounted(standing.needs_human)) {
         attention += "; " + noStepCounted(standing.needs_human);
       }
-      if (outsideCounted(standing.needs_human)) {
-        attention += "; " + outsideCounted(standing.needs_human);
+      if (outsideCounted(standing)) {
+        attention += "; " + outsideCounted(standing);
       }
       if (counts.length > 1) {
         attention += "; waiting on others: " + moverCounts(counts.slice(1));

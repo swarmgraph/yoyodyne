@@ -1319,7 +1319,6 @@ type Standing struct {
 	// dashboard's cards and groupings show these and assemble no name of their
 	// own. It is absent where no tracker was wired.
 	WorkItemNames map[string]string `json:"work_item_names,omitempty"`
-	wording       *TextTerms
 }
 
 // maxUndecidedReportAge is how long the oldest report nobody has decided about
@@ -1874,17 +1873,14 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 		standing.Paused = SayWaitingForGitHub(standing.PausedRuns, standing.Titles)
 	}
 	standing.WorkItemNames = standing.Titles.Names(standing.namedItems()...)
-	standing.wording = ReadTextTerms(sources.Repository)
 	for index := range standing.NeedsHuman {
 		standing.NeedsHuman[index].titles = standing.Titles
-		standing.NeedsHuman[index].wording = standing.wording
 	}
 	// The items waiting on design are named with their titles in the factory
 	// problems as they are on the attention line.
 	for index := range standing.FactoryProblems {
 		if standing.FactoryProblems[index].WorkItemID != "" {
 			standing.FactoryProblems[index].titles = standing.Titles
-			standing.FactoryProblems[index].wording = standing.wording
 		}
 	}
 	// Everything broken, stalled, blocked, or degraded, as one list, built
@@ -1902,7 +1898,6 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	standing.MarkOutsideEpics()
 	for index := range standing.NeedsHuman {
 		standing.NeedsHuman[index].titles = standing.Titles
-		standing.NeedsHuman[index].wording = standing.wording
 	}
 	for index := range standing.ProgramManagers {
 		standing.ProgramManagers[index] = citeProgramManager(standing.ProgramManagers[index], standing.Titles)

@@ -46,5 +46,5 @@ func (s Standing) RenderLandingHolds() string {
 	if s.LandingHoldsProblem != "" {
 		rendered.WriteString(partialRead + s.LandingHoldsProblem + "\n")
 	}
-	return s.wording.Render(rendered.String())
+	return rendered.String()
 }

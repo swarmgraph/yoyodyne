@@ -69,7 +69,7 @@ func (s Standing) RenderBanner() string {
 	if s.Paused == "" {
 		return ""
 	}
-	return s.wording.Render(s.Titles.Cite(s.Paused)) + "\n"
+	return s.Titles.Cite(s.Paused) + "\n"
 }
 
 // RenderLines is the four lines without the banner, for the one caller that has
@@ -89,7 +89,7 @@ func (s Standing) RenderLines() string {
 	rendered.WriteString(s.renderWorking())
 	rendered.WriteString(s.renderNotStartable())
 	rendered.WriteString(s.renderNeedsHuman())
-	return s.wording.Render(s.Titles.Cite(rendered.String()))
+	return s.Titles.Cite(rendered.String())
 }
 
 // RenderBrief is the same four lines with the queues counted and not listed, and
@@ -114,7 +114,7 @@ func (s Standing) RenderBrief() string {
 	if s.Paused == "" {
 		return s.RenderBriefLines()
 	}
-	return s.wording.Render(s.Titles.Cite(s.Paused)) + "\n" + s.RenderBriefLines()
+	return s.Titles.Cite(s.Paused) + "\n" + s.RenderBriefLines()
 }
 
 // RenderBriefLines is the brief four lines without the banner, for the caller
@@ -130,7 +130,7 @@ func (s Standing) RenderBriefLines() string {
 	rendered.WriteString(brief(s.renderWorking()))
 	rendered.WriteString(brief(s.renderNotStartable()))
 	rendered.WriteString(brief(s.renderNeedsHuman()))
-	return s.wording.Render(s.Titles.Cite(rendered.String()))
+	return s.Titles.Cite(rendered.String())
 }
 
 // brief is one rendered line with the entries under it dropped. It reads the
@@ -611,13 +611,15 @@ func (s Standing) renderNeedsHuman() string {
 	byMover := map[Mover][]Attention{}
 	order := Movers()
 	var operator, hand, noStep []Attention
-	outside := 0
+	// Work outside every open epic waits by design while epic mode is on, so
+	// it is counted once, below, and under no owner. The count is the Blocked
+	// list's own group's: the list holds entries this line does not carry,
+	// and two numbers for one group is a disagreement the operator would have
+	// to settle.
+	outside := OutsideEpicsCount(s.BlockedGroups)
 	for _, waiting := range s.NeedsHuman {
 		switch {
 		case waiting.OutsideEpics:
-			// Work outside every open epic waits by design while epic mode is
-			// on, so it is counted once, below, and under no owner.
-			outside++
 			continue
 		case waiting.NamesYouWithoutStep():
 			// It names him but offers no step he can take, so it is a fault in
@@ -1040,7 +1042,7 @@ func (s Standing) RenderProgramManagers() string {
 	if s.ProgramManagersProblem != "" {
 		rendered.WriteString(partialRead + s.ProgramManagersProblem + "\n")
 	}
-	return s.wording.Render(s.Titles.Cite(rendered.String()))
+	return s.Titles.Cite(rendered.String())
 }
 
 // RenderOpeningLists is the three lists a lane report opens with, as plain
