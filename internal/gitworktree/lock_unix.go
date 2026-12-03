@@ -46,3 +46,16 @@ func lockRegistryFileHow(ctx context.Context, file *os.File, how int) error {
 		}
 	}
 }
+
+// tryLockExclusive takes an exclusive lock if nobody holds the file, and
+// answers false at once rather than waiting where somebody does.
+func tryLockExclusive(file *os.File) (bool, error) {
+	err := syscall.Flock(int(file.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+	if err == nil {
+		return true, nil
+	}
+	if errors.Is(err, syscall.EWOULDBLOCK) || errors.Is(err, syscall.EAGAIN) {
+		return false, nil
+	}
+	return false, err
+}

@@ -95,7 +95,9 @@ message from the command line, and every recurring role pass
 
 ### Where is the turn loop?
 `Session.Send`. It validates the message, measures the picture
-(`measurePicture`, `freshness.go`), builds the prompt with `turnPrompt`, then
+(`measurePicture`, `freshness.go`), readies and holds the architect's clean
+checkout for the whole message (`holdReadCheckout`, `readcheckout.go`; nil for
+every other role), builds the prompt with `turnPrompt`, then
 loops: `takeTurn` → `splitReply` → `collectReply` → `authorize` (`role.go`)
 → `refuseWrites` / `recordWrites` (`document.go`) → `recordConcerns` →
 `verifyProposalGoals` / `verifyProposalConditions` /
@@ -330,6 +332,7 @@ not be paired with its concern instead.
 | `exchange.go` | one role asking another (`conductAsk`) |
 | `freshness.go`, `refresh.go` | how old the role's picture of the product is, and refreshing it |
 | `research.go`, `repository.go` | outside research and repository reads at a commit |
+| `readcheckout.go` | the architect's clean checkout of the target branch: `ReadCheckouts` readies and holds it for one message, and `holdReadCheckout` records the commit it stood at (`checkout.held`) or why it could not be readied (`checkout.unavailable`); the checkout itself is `internal/gitworktree/readcheckout.go` |
 | `mcp.go` | MCP calls a role asks for in a `yoyodyne-mcp` block, made through `internal/mcpcall` (`performMCPCalls`), and the MCP section of the instructions of an agent holding tools (`mcpInstructions`, read by `systemPrompt` in `role.go`) |
 | `tool.go`, `runinspect.go`, `health.go`, `recover.go` | the audit every tool call passes (`auditTool`); `log.read`; `run.inspect` and `run.verify` over `internal/runinspect`; `health.observe` and `health.follow` over `internal/health`; `run.recover` over `internal/runrecover` (`performRecoveries`) |
 | `shorten.go` | showing a long block of the harness's output after an answer as its first lines on a terminal, and in full on Ctrl-O |
