@@ -1185,3 +1185,108 @@ func TestAnOutsideBlockerAskedAboutIsAStepOfTheLeadProductManagers(t *testing.T)
 		t.Errorf("a closed blocker is still named: %s", standing.render())
 	}
 }
+
+// An epic whose unfinished members wait on GitHub's checks or the merge queue is
+// moving: each member names what it waits on, no role is given a step, and the
+// line saying the members wait only for each other is kept for members that
+// really do, through a blocking link.
+func TestAnEpicWaitingOnGitHubOrTheMergeQueueIsMovingAndOnlyALinkBetweenMembersIsStuck(t *testing.T) {
+	t.Parallel()
+	const stuck = "its members wait only for each other"
+	onlyOutsideRoles := func(t *testing.T, standing EpicStanding) {
+		t.Helper()
+		if standing.Problem != "" {
+			t.Errorf("problem = %q, want none", standing.Problem)
+		}
+		for _, wait := range standing.Waits {
+			if _, role := wakesRole(wait.Owner); role || wait.Owner.IsOperator() {
+				t.Errorf("wait %+v is a step for %s, want none for any role", wait, wait.Owner)
+			}
+		}
+	}
+	ciWait := func(b *stateBench, id string) {
+		b.status(id, "in_progress")
+		b.inFlight = append(b.inFlight, runstate.State{RunID: "run-ci-" + id, WorkItemID: id, Status: runstate.StatusRunning, StartedAt: hours(1),
+			CIWait: &runstate.CIWait{Commit: "0123456789abcdef", Branch: "yoyodyne/" + id, PushedAt: hours(1), Required: []string{"build"}}})
+	}
+	mergeQueued := func(b *stateBench, id string) {
+		b.status(id, "in_progress")
+		b.run(id, 1, func(run *runstate.State) {
+			run.MergeQueue = &runstate.MergeQueueAdmissionRecord{EntryID: "mqe-" + id, TargetBranch: "main", ApprovedHead: "abc", AdmittedAt: hours(2)}
+		})
+	}
+
+	t.Run("one member waits on GitHub's checks", func(t *testing.T) {
+		t.Parallel()
+		b := newStateBench(t)
+		b.landed(stateOne)
+		ciWait(b, stateTwo)
+		standing := b.wants(EpicWorking, "Waiting on the forge: Title "+stateTwo+" ("+stateTwo+") has its change waiting on the forge's checks (build) on commit 0123456789ab")
+		onlyOutsideRoles(t, standing)
+		if len(standing.Waits) != 1 || strings.Contains(standing.render(), stuck) {
+			t.Errorf("waits = %+v, want only the wait on GitHub's checks", standing.Waits)
+		}
+	})
+	t.Run("one member waits in the merge queue", func(t *testing.T) {
+		t.Parallel()
+		b := newStateBench(t)
+		b.landed(stateOne)
+		mergeQueued(b, stateTwo)
+		standing := b.wants(EpicWorking, "Waiting on the harness: Title "+stateTwo+" ("+stateTwo+") has its approved change waiting in the merge queue")
+		onlyOutsideRoles(t, standing)
+		if len(standing.Waits) != 1 || strings.Contains(standing.render(), stuck) {
+			t.Errorf("waits = %+v, want only the wait in the merge queue", standing.Waits)
+		}
+	})
+	t.Run("one on GitHub's checks, one in the merge queue", func(t *testing.T) {
+		t.Parallel()
+		b := newStateBench(t)
+		ciWait(b, stateOne)
+		mergeQueued(b, stateTwo)
+		standing := b.wants(EpicWorking, "forge's checks (build)", "merge queue")
+		onlyOutsideRoles(t, standing)
+		if len(standing.Waits) != 2 {
+			t.Errorf("waits = %+v, want one for each member", standing.Waits)
+		}
+		// Under empty developer slots, each member is named with what it waits on.
+		whole := b.standing()
+		whole.Epics.Mode = epicscope.ModeEpic
+		whole.settleEmptySlotsForEpics(1)
+		rendered := whole.renderEmptySlotsForEpics()
+		for _, want := range []string{"waiting on the forge: ", "waiting on the harness: "} {
+			if !strings.Contains(rendered, want) {
+				t.Errorf("empty slot lines = %q, want %q", rendered, want)
+			}
+		}
+		if strings.Contains(rendered, stuck) || strings.Contains(rendered, "development manager") {
+			t.Errorf("empty slot lines = %q, want no step for the development manager", rendered)
+		}
+	})
+	t.Run("the members truly wait on each other", func(t *testing.T) {
+		t.Parallel()
+		b := newStateBench(t)
+		b.set(stateOne, func(item *beads.WorkItem) {
+			item.Dependencies = []beads.Dependency{{ID: stateTwo, Type: beads.BlocksDependency}}
+		})
+		b.set(stateTwo, func(item *beads.WorkItem) {
+			item.Dependencies = []beads.Dependency{{ID: stateOne, Type: beads.BlocksDependency}}
+		})
+		standing := b.wants(EpicWorking, "Waiting on the development manager: "+stuck)
+		if len(standing.Waits) != 1 || standing.Waits[0].Owner != MoverDevelopmentManager {
+			t.Errorf("waits = %+v, want only the development manager's", standing.Waits)
+		}
+	})
+	t.Run("one member waits on GitHub's checks and the other on it", func(t *testing.T) {
+		t.Parallel()
+		b := newStateBench(t)
+		ciWait(b, stateOne)
+		b.set(stateTwo, func(item *beads.WorkItem) {
+			item.Dependencies = []beads.Dependency{{ID: stateOne, Type: beads.BlocksDependency}}
+		})
+		standing := b.wants(EpicWorking, "forge's checks (build)")
+		onlyOutsideRoles(t, standing)
+		if strings.Contains(standing.render(), stuck) {
+			t.Errorf("it says %q, want the members not said to wait only for each other", standing.render())
+		}
+	})
+}

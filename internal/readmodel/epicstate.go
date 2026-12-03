@@ -297,9 +297,10 @@ type epicStandings struct {
 	groups     map[string]WaitGroup
 	held       map[string]Refused
 	capacity   map[string]bool
-	paused     map[string]bool
-	// checks is each paused member whose run waits on GitHub's checks.
-	checks     map[string]bool
+	// paused is each member's run in flight that holds no developer slot: one
+	// paused on work its item waits on, one waiting on GitHub's checks, or one
+	// waiting for GitHub to be reachable again.
+	paused     map[string]RunningRun
 	needs      []Attention
 	exchanges  []exchange.Exchange
 	directives []directive.Directive
@@ -322,7 +323,7 @@ type epicStandings struct {
 
 func newEpicStandings(ctx context.Context, facts epicFacts, sources Sources, standing Standing, needs []Attention, needsProblem, problem string, progressErr error) *epicStandings {
 	s := &epicStandings{epicFacts: facts, needs: needs, needsProblem: needsProblem, conversations: sources.Conversations, problem: problem, recorded: map[string][]runstate.State{}, groups: map[string]WaitGroup{},
-		held: map[string]Refused{}, capacity: map[string]bool{}, paused: map[string]bool{}, checks: map[string]bool{}, unfinished: map[string]struct{}{}}
+		held: map[string]Refused{}, capacity: map[string]bool{}, paused: map[string]RunningRun{}, unfinished: map[string]struct{}{}}
 	s.ctx, s.carried, s.onBranch, s.onBranchAt = ctx, map[[2]string]bool{}, map[string]EpicLandedCommit{}, map[string]EpicLandedCommit{}
 	s.contents, _ = sources.Remains.(TargetContents)
 	s.runs, _ = sources.Runs.(itemRuns)
@@ -356,8 +357,7 @@ func newEpicStandings(ctx context.Context, facts epicFacts, sources Sources, sta
 		s.capacity[run.WorkItemID] = s.capacity[run.WorkItemID] || run.State == CapacityStateWaiting
 	}
 	for _, run := range standing.PausedRuns {
-		s.paused[run.WorkItemID] = true
-		s.checks[run.WorkItemID] = s.checks[run.WorkItemID] || run.WaitingForCI
+		s.paused[run.WorkItemID] = run
 	}
 	return s
 }
@@ -402,11 +402,12 @@ func (s *epicStandings) runsOf(id string) ([]runstate.State, error) {
 	return runs, nil
 }
 
-// epicMember is where one item of an epic stands. One that is none of these and
-// waits for nothing is held only by another item of the epic.
+// epicMember is where one item of an epic stands. onMember is a member held by
+// another unfinished member of the epic through a blocking link, or by a child
+// in it, which is the one way a member waits for nothing but the epic itself.
 type epicMember struct {
-	done, handed, underway, refusedByBudget bool
-	waits                                   []EpicWait
+	done, handed, underway, refusedByBudget, onMember bool
+	waits                                             []EpicWait
 	// heads is each approved head handed over for a person to merge.
 	heads []string
 }
@@ -486,7 +487,7 @@ func (s *epicStandings) stateOf(epic epicscope.Epic, cost *epiccost.Standing, co
 			standing.DeliveredBefore = &at
 		}
 	}
-	allDone, handed, underway, refused := true, false, false, false
+	allDone, handed, underway, refused, onMember := true, false, false, false, false
 	var heads []string
 	for _, id := range s.view.Items(epic) {
 		member, err := s.member(epic, entry, id, standing.Budget != "", map[string]bool{})
@@ -503,6 +504,7 @@ func (s *epicStandings) stateOf(epic epicscope.Epic, cost *epiccost.Standing, co
 		heads = append(heads, member.heads...)
 		underway = underway || member.underway
 		refused = refused || member.refusedByBudget
+		onMember = onMember || member.onMember && !member.done
 		if !member.done {
 			member.waits = append(member.waits, s.otherHolds(id)...)
 		}
@@ -549,8 +551,15 @@ func (s *epicStandings) stateOf(epic epicscope.Epic, cost *epiccost.Standing, co
 		}
 		standing.Waits = append(standing.Waits, waits...)
 	}
-	if len(standing.Waits) == 0 && !underway && !refused {
+	// The members wait only for each other where one is held by another through
+	// a blocking link. A member waiting on GitHub's checks, the merge queue or a
+	// run is under way and names what it waits on, so it never reaches this.
+	switch {
+	case len(standing.Waits) > 0 || underway || refused:
+	case onMember:
 		standing.Waits = append(standing.Waits, EpicWait{Owner: MoverDevelopmentManager, Says: "its members wait only for each other, so none can start: decide what to change"})
+	default:
+		standing.Waits = append(standing.Waits, EpicWait{Owner: MoverDevelopmentManager, Says: "no member is running, ready or waiting on anything this reading can name: find out why"})
 	}
 	working := underway || slices.ContainsFunc(standing.Waits, func(wait EpicWait) bool { return !wait.outside() && !wait.Owner.IsOperator() })
 	switch {
@@ -1042,7 +1051,9 @@ func (s *epicStandings) member(epic epicscope.Epic, entry epicprogress.Entry, id
 		}
 		return epicMember{underway: true}, nil
 	}
-	if refused, held := s.held[id]; held && (refused.MergeQueued || refused.AwaitingNamedEpics) {
+	if refused, held := s.held[id]; held && refused.MergeQueued {
+		return s.mergeQueued(id), nil
+	} else if held && refused.AwaitingNamedEpics {
 		return epicMember{underway: true}, nil
 	} else if held && refused.AwaitingUnparking != "" {
 		return epicMember{waits: []EpicWait{s.wait(id, MoverProductManager, "parking", "has a decision that waits for it to be taken out of parking")}}, nil
@@ -1070,14 +1081,15 @@ func (s *epicStandings) member(epic epicscope.Epic, entry epicprogress.Entry, id
 		}
 		return epicMember{waits: []EpicWait{s.wait(id, group.Mover, epicHoldSteps[group.Kind], "%s", epicHoldSays[group.Kind])}}, nil
 	}
-	switch {
-	case s.paused[id]:
-		// A member whose change waits on GitHub's checks waits on nothing in the
-		// factory, and is said as that rather than left unexplained.
-		if member := s.waitsOnItems(epic, id); len(member.waits) > 0 || !s.checks[id] {
+	if paused, held := s.paused[id]; held {
+		if member, outside := s.pausedOnGitHub(id, paused); outside {
 			return member, nil
 		}
-		return waits(MoverForge, "has a change waiting on GitHub's checks")
+		return s.waitsOnItems(epic, id), nil
+	}
+	switch {
+	case slices.ContainsFunc(runs, runstate.State.AwaitingMergeQueue):
+		return s.mergeQueued(id), nil
 	case slices.ContainsFunc(runs, runstate.State.AwaitingForge):
 		return waits(MoverForge, "has a change the forge has not merged yet")
 	case slices.ContainsFunc(runs, runstate.State.WaitingForTeamMerge):
@@ -1092,6 +1104,33 @@ func (s *epicStandings) member(epic epicscope.Epic, entry epicprogress.Entry, id
 		return epicMember{waits: waits}, nil
 	}
 	return waits(MoverDevelopmentManager, "is neither running, ready nor held: find out why")
+}
+
+// pausedOnGitHub is a member whose run gave its slot back to wait on GitHub:
+// for the checks on the commit it pushed, or for GitHub to be reachable again.
+// It is moving, and the wait is GitHub's or, once the checks are decided, the
+// harness's to continue it; no role has anything to do. outside is false for a
+// run paused on work its item waits on, which is said by what holds it.
+func (s *epicStandings) pausedOnGitHub(id string, run RunningRun) (member epicMember, outside bool) {
+	switch {
+	case run.WaitingForGitHub != "":
+		return epicMember{underway: true, waits: []EpicWait{s.wait(id, MoverForge, "", "has a run %s", run.WaitingForGitHub)}}, true
+	case run.WaitingForCI && run.CIDecided != "":
+		return epicMember{underway: true, waits: []EpicWait{s.wait(id, MoverHarness, "", "has a run GitHub's checks have answered, which the harness continues: %s", run.CIDecided)}}, true
+	case run.WaitingForCI:
+		checks := run.WaitingOn
+		if checks == "" {
+			checks = "GitHub's checks"
+		}
+		return epicMember{underway: true, waits: []EpicWait{s.wait(id, MoverForge, "", "has its change waiting on %s", checks)}}, true
+	}
+	return epicMember{}, false
+}
+
+// mergeQueued is a member whose approved change waits in the merge queue, which
+// the harness lands.
+func (s *epicStandings) mergeQueued(id string) epicMember {
+	return epicMember{underway: true, waits: []EpicWait{s.wait(id, MoverHarness, "", "has its approved change waiting in the merge queue")}}
 }
 
 // epicHoldSays is what each other kind of hold leaves to do.
@@ -1493,11 +1532,15 @@ func scopeQuestion(outcome epicprogress.Outcome) string {
 }
 
 // waitsOnItems is a member held by other items: those outside the epic, on it or
-// on an item it was broken out of, and nothing where they are all inside.
+// on an item it was broken out of, and nothing where they are all inside, which
+// it marks as held by a member.
 func (s *epicStandings) waitsOnItems(epic epicscope.Epic, id string) epicMember {
 	inside := s.view.Items(epic)
 	var member epicMember
 	wait := func(on string) {
+		if on != epic.WorkItemID && slices.Contains(inside, on) && !s.done(on) {
+			member.onMember = true
+		}
 		if on != epic.WorkItemID && !slices.Contains(inside, on) && !s.done(on) {
 			member.waits = append(member.waits, EpicWait{Owner: MoverNobody, Says: fmt.Sprintf("%s waits for %s, which is not in this epic.", s.name(id, ""), s.name(on, ""))})
 		}
