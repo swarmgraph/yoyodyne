@@ -1131,12 +1131,9 @@
     {
       "key": "product-manager",
       "name": "Waiting on the Lead Product Manager",
-      "count": 2,
+      "count": 1,
       "counted": true,
       "entries": [
-        {
-          "identity": "blocked:report::"
-        },
         {
           "identity": "blocked:conversation-carried-item:yoyodyne-ifd.188:yoyodyne-ifd.188"
         }
@@ -1161,6 +1158,19 @@
       "entries": [
         {
           "identity": "blocked:held-work::"
+        }
+      ]
+    }
+  ],
+  "report_groups": [
+    {
+      "key": "product-manager",
+      "name": "For the Lead Product Manager",
+      "count": 1,
+      "counted": true,
+      "entries": [
+        {
+          "identity": "blocked:report::"
         }
       ]
     }

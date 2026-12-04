@@ -385,7 +385,7 @@ outsideEpics.blocked_groups = outsideEpics.blocked_groups.filter((group) => {
     group.entries = group.entries.filter((entry) => !entry.identity.startsWith("blocked:conversation-carried-item:"));
     group.count = group.entries.length;
   }
-  return true;
+  return group.entries.length > 0 || group.key === "yours";
 });
 outsideEpics.blocked_groups.push({ key: "outside", name: "Outside the open epics", says: "Nothing here starts until it is added to an open epic, or epic mode is turned off.", count: outsideEntries.length, counted: false, entries: outsideEntries });
 outsideEpics.needs_human.forEach((entry) => {
@@ -394,7 +394,33 @@ outsideEpics.needs_human.forEach((entry) => {
   }
 });
 
+// The roles page while epic mode is on, with the reports not yet handled
+// apart from the Blocked list: the pile no pass starts for in its list's group
+// outside the open epics, uncounted; a critical report under the development
+// manager, whose pass it starts; and an entry inside an open epic whose role
+// nothing will wake, in the group for faults in the harness with its sentence.
+const outsideReports = fixture("standing-roles");
+const critical = JSON.parse(JSON.stringify(outsideReports.problems.filter((problem) => problem.identity === "blocked:report::")[0]));
+critical.identity = "blocked:addressed-report:report-c1";
+Object.assign(critical.entry, { kind: "addressed-report", label: "report for a role", mover: "development-manager", what: "critical report report-c1: the merge queue has stopped landing", whose: "the development manager's" });
+delete critical.entry.reports;
+outsideReports.problems.push(critical);
+outsideReports.report_groups = [
+  { key: "development-manager", name: "For the development manager", count: 1, counted: true, entries: [{ identity: "blocked:addressed-report:report-c1", critical: true }] },
+  { key: "outside", name: "Outside the open epics", says: "These start no pass while epic mode is on: each names no work in an open epic and is not critical. They are read when epic mode is turned off, or when what they name joins an open epic.", count: 1, counted: false, entries: [{ identity: "blocked:report::" }] }
+];
+outsideReports.blocked_groups = outsideReports.blocked_groups.filter((group) => {
+  if (group.key === "architect") {
+    group.key = "harness-fault";
+    group.name = "Waiting on a fault in the harness";
+    group.entries = group.entries.slice(0, 1).map((entry) => Object.assign({}, entry, { not_woken: "This waits on the architect, but nothing will start the architect's pass for it; the harness has to be fixed" }));
+    group.count = group.entries.length;
+  }
+  return group.key === "yours" || group.entries.length > 0;
+});
+
 const pages = [
+  { name: "outside-epics-reports", token: "t", standing: ok(outsideReports), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
   { name: "outside-epics", token: "t", standing: ok(outsideEpics), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
   { name: "pass-failures", token: "t", standing: ok(failingPasses), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "pass-failures-unreadable", token: "t", standing: ok(fixture("standing-pass-failures-unreadable")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },

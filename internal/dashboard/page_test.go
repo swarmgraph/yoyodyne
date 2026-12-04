@@ -948,7 +948,15 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			`<code class="blocked-command">yoyo amendment approve amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d</code>`,
 			`<code class="blocked-command">yoyo amendment decline amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d --reason "&lt;why&gt;"</code>`,
 			`<details class="blocked-group blocked-group-architect" data-blocked-group="architect">`,
-			"Waiting on the Lead Product Manager: 2",
+			"Waiting on the Lead Product Manager: 1",
+			// A report not yet handled is never in the Blocked list: it is in
+			// its own list after it, with its own count, and is never said to
+			// be blocked.
+			`<details class="report-groups" data-report-groups>`,
+			"Reports not yet handled: 1",
+			`<details class="report-group report-group-product-manager" data-report-group="product-manager">`,
+			"For the Lead Product Manager: 1",
+			`<span class="held-state">report not yet handled</span>`,
 			// The decisions window's controls are on the operator's entries too.
 			`data-decide="amendment::amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d" data-decide-step="approve">Approve</button>`,
 			`data-decide="amendment::amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d" data-decide-step="decline">Decline</button>`,
@@ -1042,7 +1050,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			// degraded, each run and conversation with the registry's owner;
 			// and the one entry that is the operator's marked as his in words.
 			"Stalled (1): work on an open item, or a run still going, that should be moving and is not",
-			"Blocked (8): work waiting on a decision somebody has not made yet",
+			"Blocked (7): work waiting on a decision somebody has not made yet",
 			"Degraded (3): work still running, but slower or limited, including work held until the AI provider has capacity for it",
 			`<span class="held-state">blocked, yours</span>`,
 			"the harness's — nothing needs doing: the run asks the provider again by itself",
@@ -1265,6 +1273,18 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		// group's wherever the page says it, though the needs-a-human line marks
 		// fewer of its entries outside.
 		"outside-epics": {"not counting 3 outside the open epics", "Outside the open epics: 3", "3 outside the open epics, not counted as waiting on anybody"},
+		// While epic mode is on, a report no pass will start for is in its
+		// list's own group outside the open epics, uncounted, under its
+		// sentence; a critical one stays under its role, marked critical; and
+		// an entry inside an open epic whose role is woken for nothing says so.
+		"outside-epics-reports": {
+			"Reports not yet handled: 1, not counting 1 outside the open epics",
+			"For the development manager: 1",
+			`<span class="held-state">critical report not yet handled</span>`,
+			"Outside the open epics: 1. These start no pass while epic mode is on: each names no work in an open epic and is not critical.",
+			"1 report outside the open epics, not counted as waiting on anybody",
+			"This waits on the architect, but nothing will start the architect's pass for it; the harness has to be fixed",
+		},
 	} {
 		body := page(scenario)
 		for _, expected := range expectations {
