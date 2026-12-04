@@ -4,6 +4,33 @@ kind: design
 title: 'Stopped run recovery: every step from the stop to the run going on, and what each step may never do'
 supports:
     - v1-goals
+covers:
+    - internal/triage
+    - internal/runstate/stopcause.go
+    - internal/runstate/runstop.go
+    - internal/runstate/docket.go
+    - internal/runstate/triage.go
+    - internal/runstate/triagecarryout.go
+    - internal/runstate/triagedecision.go
+    - internal/runstate/triageoverride.go
+    - internal/runstate/rerun.go
+    - internal/runstate/escalation.go
+    - internal/runstate/escalationended.go
+    - internal/runstate/integrationresume.go
+    - internal/orchestrator/triage.go
+    - internal/orchestrator/triagecaps.go
+    - internal/orchestrator/carryout.go
+    - internal/orchestrator/carryoutcause.go
+    - internal/orchestrator/carryoutstart.go
+    - internal/orchestrator/rerun.go
+    - internal/orchestrator/repaircontinue.go
+    - internal/orchestrator/resumable.go
+    - internal/orchestrator/stopcauses.go
+    - internal/orchestrator/escalate.go
+    - internal/orchestrator/docketnothingkept.go
+    - internal/orchestrator/docketredispatch.go
+    - internal/orchestrator/docketsupersededruns.go
+checked_at: 16d93ff4e7eafd5300b11de1c2a8689d2547ade8
 status: active
 revisions:
     - action: created
@@ -70,6 +97,10 @@ revisions:
       by: architect
       at: 2026-11-26T00:38:19.582408Z
       reason: 'yoyodyne-32of.2: step 1 allows up to three attempts for a conflict at landing instead of one, as decision 3 of approved changes that no longer merge on main says, and a fourth conflict stops the run. It names the build (yoyodyne-ifd.429.298) that still allows one until it lands. Adds a November 25 ruling and changes the must never line; the subsection on where stops are kept is unchanged. Read whole at 0f35eeff1e4a.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T01:50:46.289634Z
+      reason: 'yoyodyne-ihd7.8: the design names none of the code it describes. This adds the list, checked against main at 16d93ff4. The section''s text is unchanged.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -151,6 +182,11 @@ approvals:
       by: harness
       at: 2026-11-26T00:38:19.582408Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4082, for document-4082.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 16
+      by: harness
+      at: 2026-12-04T01:50:46.289634Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5029, for document-5029.1 under the automatic approval policy
 ---
 # Stopped run recovery: every step from the stop to the run going on, and what each step may never do
 
