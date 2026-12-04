@@ -12,7 +12,7 @@
     <span class="mark" aria-hidden="true">yoyo</span>
     <h1>{{.Product}}</h1>
   </div>
-  <p class="observed">observed <time id="observed-at">—</time> <span id="freshness" class="freshness"></span></p>
+  <p class="observed">last read <time id="observed-at">—</time><span id="read-ago"></span> <span id="freshness" class="freshness"></span></p>
   <p class="header-links"><a id="yours-link" class="page-link yours-link" href="#yours" hidden></a> <a class="page-link" href="/backlog">The backlog over time</a> · <a class="page-link" href="/delivery">How the work ships</a> · <a class="page-link" href="/documents">Design Documents</a> <span id="documents-due"></span></p>
   <p class="switch-token"><button type="button" id="switch-token" class="switch-token-button" hidden>Use a different token</button></p>
 </header>
@@ -131,7 +131,7 @@
     <section id="factory" class="panel factory" data-state="loading" aria-labelledby="factory-heading">
       <div class="panel-head">
         <h2 id="factory-heading">Problems</h2>
-        <p class="panel-note">everything the harness is not doing that it should, where nothing in the ordinary flow fixes it by itself, broken first; each with how long it has stood, what it has cost, who has to act next, the work item that fixes it, and how many it covers. Work held on provider capacity is listed here as degraded. What waits on a decision is in its own sections above.</p>
+        <p class="panel-note">everything the harness is not doing that it should, where nothing in the ordinary flow fixes it by itself, what is not working first; each with how long it has stood, what it has cost, who has to act next, the work item that fixes it, and how many it covers. Work held on provider capacity is listed here as slowed. What waits on a decision is in its own sections above.</p>
       </div>
       <div class="section-loading"><p class="waiting"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
       <div class="section-error" role="alert"><p id="factory-problem" class="problem"></p><p id="factory-remedy" class="remedy"></p></div>
@@ -335,6 +335,7 @@
     </div>
   </div>
 </main>
+<script src="/assets/page-words.js"></script>
 <script src="/assets/dashboard.js"></script>
 </body>
 </html>

@@ -50,11 +50,12 @@
 // and a sixth when its listing is opened under the spend box: what the spend of
 // the current week and the three before it accomplished.
 //
-// The words are the terminal's. Where `yoyo status` has a way of saying a
-// thing — "no developer runs", "cost unknown", "12m", "approved, resuming
-// integration" — this says it the same way, because the page and the terminal
-// are two projections of one model and a reader moving between them should not
-// have to translate.
+// The words are the read model's, which the terminal prints too. Where the page
+// writes words of its own, for a moment, a duration, or a value the model
+// stores as a code, it takes them from page-words.js, which the shell loads
+// before this script: one way of saying when, one way of saying how long, and
+// one table of words for stored values, as the dashboard page design pass sets
+// them.
 
 // The standing keeps its small stale marker for routine lag; this is how old
 // it must be before the page also shows an age warning. The render tests read
@@ -73,6 +74,7 @@ var standingWarningAgeSeconds = 5 * 60;
 
   var page = document.getElementById("page");
   var observedAt = document.getElementById("observed-at");
+  var readAgo = document.getElementById("read-ago");
   var freshness = document.getElementById("freshness");
   var trackerReach = null;
   var problem = document.getElementById("problem");
@@ -269,43 +271,25 @@ var standingWarningAgeSeconds = 5 * 60;
     return number + " " + plural(number, noun);
   }
 
-  function pad(number) {
-    return (number < 10 ? "0" : "") + number;
+  // duration and moment are the page's one way of saying how long and its
+  // one way of saying when, both in page-words.js. duration takes a Go
+  // duration, nanoseconds on the wire, and durationOfSeconds the seconds a
+  // reading's snapshot sends. Every moment is said against when the standing
+  // was read, which is the page's now, so "today" is the reading's day.
+  function duration(nanoseconds) {
+    return pageWords.duration(nanoseconds / 1e9);
   }
 
-  // age is a Go duration — nanoseconds on the wire — as `yoyo status` says one.
-  function age(nanoseconds) {
-    var seconds = Math.floor(nanoseconds / 1e9);
-    if (seconds < 0) {
-      return "no time at all; its record is stamped ahead of this reading";
-    }
-    if (seconds < 60) {
-      return seconds + "s";
-    }
-    var minutes = Math.floor(seconds / 60);
-    if (minutes < 60) {
-      return minutes + "m";
-    }
-    var hours = Math.floor(minutes / 60);
-    if (hours < 24) {
-      return hours + "h" + pad(minutes % 60) + "m";
-    }
-    return Math.floor(hours / 24) + "d" + pad(hours % 24) + "h";
+  function durationOfSeconds(seconds) {
+    return pageWords.duration(seconds);
   }
 
   function money(amount) {
     return "$" + Number(amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
-  function clock(iso) {
-    if (!iso) {
-      return "—";
-    }
-    var when = new Date(iso);
-    if (isNaN(when.getTime())) {
-      return iso;
-    }
-    return pad(when.getHours()) + ":" + pad(when.getMinutes()) + ":" + pad(when.getSeconds());
+  function moment(iso) {
+    return pageWords.moment(iso, model.standing && model.standing.observed_at);
   }
 
   // named says whether a moment was actually named: the field is absent where
@@ -315,52 +299,14 @@ var standingWarningAgeSeconds = 5 * 60;
     return Boolean(iso) && iso.indexOf("0001-") !== 0;
   }
 
-  function dayAndClock(iso) {
-    if (!iso) {
-      return "—";
-    }
-    var when = new Date(iso);
-    if (isNaN(when.getTime())) {
-      return iso;
-    }
-    return when.getFullYear() + "-" + pad(when.getMonth() + 1) + "-" + pad(when.getDate()) + " " + clock(iso);
-  }
-
-  // zoneOf is the short name of the reader's zone at a moment — PDT, UTC — so a
-  // time said on the page says which clock it is on.
-  function zoneOf(when) {
-    var parts = when.toLocaleTimeString("en-US", { timeZoneName: "short" }).split(" ");
-    return parts[parts.length - 1];
-  }
-
-  // localMoment is a moment as `yoyo status` says one: the day and the minute
-  // in the reader's own zone, with the zone named.
-  function localMoment(iso) {
-    var when = new Date(iso);
-    if (isNaN(when.getTime())) {
-      return iso;
-    }
-    return when.getFullYear() + "-" + pad(when.getMonth() + 1) + "-" + pad(when.getDate()) + " " + pad(when.getHours()) + ":" + pad(when.getMinutes()) + " " + zoneOf(when);
-  }
-
-  // agoSaid is how long ago something happened, in the words `yoyo status`
-  // uses for it: a hold is read for whether it has sat for hours or for weeks.
+  // agoSaid is how long ago something happened, in the page's one way of
+  // saying a duration: a hold is read for whether it has sat for hours or for
+  // weeks.
   function agoSaid(milliseconds) {
-    var minutes = Math.floor(milliseconds / 60000);
     if (milliseconds < 0) {
       return "a moment stamped ahead of this reading";
     }
-    if (minutes < 1) {
-      return "less than a minute ago";
-    }
-    if (minutes < 60) {
-      return count(minutes, "minute") + " ago";
-    }
-    var hours = Math.floor(minutes / 60);
-    if (hours < 48) {
-      return count(hours, "hour") + " ago";
-    }
-    return count(Math.floor(hours / 24), "day") + " ago";
+    return durationOfSeconds(milliseconds / 1000) + " ago";
   }
 
   // heldSince opens a held item's line with when it was held and how long
@@ -370,7 +316,7 @@ var standingWarningAgeSeconds = 5 * 60;
     if (!named(item.held_since)) {
       return "";
     }
-    return "held since " + localMoment(item.held_since) + ", " + agoSaid(new Date(standing.observed_at) - new Date(item.held_since)) + "; ";
+    return "held since " + moment(item.held_since) + ", " + agoSaid(new Date(standing.observed_at) - new Date(item.held_since)) + "; ";
   }
 
   // A run with no process behind it is still in flight by its record, but the
@@ -380,7 +326,7 @@ var standingWarningAgeSeconds = 5 * 60;
   // (holds_no_slot), which the card says too.
   function phaseOf(run) {
     if (run.no_process) {
-      return "no process behind it, recorded as " + (run.phase || "no phase");
+      return "no process behind it, recorded as " + (run.phase ? pageWords.said("phase", run.phase) : "at no stage");
     }
     if (run.resuming_integration) {
       return "approved, resuming integration";
@@ -395,7 +341,7 @@ var standingWarningAgeSeconds = 5 * 60;
     if (run.install) {
       return run.install;
     }
-    return run.phase || "no phase recorded yet";
+    return run.phase ? pageWords.said("phase", run.phase) : "no stage recorded yet";
   }
 
   function spendOf(run) {
@@ -525,15 +471,16 @@ var standingWarningAgeSeconds = 5 * 60;
   // later while the page is backing off from slow or failed answers.
   function asksAgain(name) {
     if (delays[name] === every[name]) {
-      return name === "standing" ? "asks again every 10 s" : "asks again every minute";
+      return name === "standing" ? "asks again every 10 seconds" : "asks again every minute";
     }
-    return "asks again in " + age(delays[name] * 1e6) + ", less often while the dashboard answers slowly or not at all";
+    return "asks again in " + durationOfSeconds(delays[name] / 1000) + ", less often while the dashboard answers slowly or not at all";
   }
 
-  // takenAgo is how old a reading was when it was served, from the snapshot
-  // the dashboard sends beside it, and nothing where it sent none. A reading
-  // that takes the dashboard longer to read than its interval is never newer
-  // than one read of it, so how long that read took is said beside the age.
+  // takenAgo is how old a reading was when it was served, said after the
+  // moment it was read, from the snapshot the dashboard sends beside it, and
+  // nothing where it sent none. A reading that takes the dashboard longer to
+  // read than its interval is never newer than one read of it, so how long
+  // that read took is said beside the age.
   function takenAgo(reading) {
     var snapshot = reading && reading.snapshot;
     if (!snapshot || typeof snapshot.age_seconds !== "number") {
@@ -541,9 +488,9 @@ var standingWarningAgeSeconds = 5 * 60;
     }
     var took = snapshot.build_seconds || 0;
     if (took > (snapshot.interval_seconds || 0)) {
-      return "taken " + age(snapshot.age_seconds * 1e9) + " ago, by a reading that took " + age(took * 1e9) + "; ";
+      return ", " + durationOfSeconds(snapshot.age_seconds) + " ago, by a reading that took " + durationOfSeconds(took);
     }
-    return "taken " + age(snapshot.age_seconds * 1e9) + " ago; ";
+    return ", " + durationOfSeconds(snapshot.age_seconds) + " ago";
   }
 
   // snapshotNote is the sentence a reading's own age calls for: the
@@ -557,14 +504,14 @@ var standingWarningAgeSeconds = 5 * 60;
     if (!snapshot) {
       return "";
     }
-    var old = age((snapshot.age_seconds || 0) * 1e9);
+    var old = durationOfSeconds(snapshot.age_seconds || 0);
     if (snapshot.failure) {
       return "The dashboard's last reading of " + what + " failed — " + snapshot.failure + " — so what is shown is the reading taken " + old + " ago.";
     }
     if (snapshot.stale && (snapshot.age_seconds || 0) >= (minimumAgeSeconds || 0)) {
       var took = snapshot.build_seconds || 0;
-      var rounds = took > 0 ? " intervals and two of the " + age(took * 1e9) + " its last reading took" : " intervals";
-      return "The reading of " + what + " is " + old + " old, older than two of its " + age((snapshot.interval_seconds || 0) * 1e9) + rounds + ": the dashboard is falling behind reading it, so what is shown may not be what the harness is doing now.";
+      var rounds = took > 0 ? " intervals and two of the " + durationOfSeconds(took) + " its last reading took" : " intervals";
+      return "The reading of " + what + " is " + old + " old, older than two of its " + durationOfSeconds(snapshot.interval_seconds || 0) + rounds + ": the dashboard is falling behind reading it, so what is shown may not be what the harness is doing now.";
     }
     return "";
   }
@@ -578,7 +525,7 @@ var standingWarningAgeSeconds = 5 * 60;
     if (!listing || !listing.taken_at) {
       return "";
     }
-    return "open and ready work as the tracker listed it at " + clock(listing.taken_at) + "; ";
+    return "open and ready work as the tracker listed it at " + moment(listing.taken_at) + "; ";
   }
 
   // listingNote is the sentence a failed tracker listing calls for: the open
@@ -589,7 +536,7 @@ var standingWarningAgeSeconds = 5 * 60;
     if (!listing || !listing.failure) {
       return "";
     }
-    return "The tracker's latest listing of open and ready work failed at " + clock(listing.failed_at) + " — " + listing.failure + " — so the open and ready work shown is the tracker's last good listing, taken at " + clock(listing.taken_at) + ".";
+    return "The tracker's latest listing of open and ready work failed at " + moment(listing.failed_at) + " — " + listing.failure + " — so the open and ready work shown is the tracker's last good listing, taken at " + moment(listing.taken_at) + ".";
   }
 
   // renderTrackerReach says how the tracker's store is reached, through its
@@ -610,21 +557,22 @@ var standingWarningAgeSeconds = 5 * 60;
     var standing = model.standing;
     renderTrackerReach(standing);
     if (standing) {
-      observedAt.textContent = clock(standing.observed_at);
+      observedAt.textContent = moment(standing.observed_at);
       observedAt.setAttribute("datetime", standing.observed_at || "");
+      readAgo.textContent = takenAgo(standing);
     }
     // A poll that fails after one that succeeded marks the page stale rather
     // than blanking it, whichever of the two readings failed: the strip says
     // which, and which reading is still being shown.
     var failed = [];
     if (model.standingError && standing) {
-      failed.push("the standing — " + model.standingError + " — so this is the reading from " + clock(standing.observed_at) + ", and the page " + asksAgain("standing"));
+      failed.push("the standing — " + model.standingError + " — so this is the reading from " + moment(standing.observed_at) + ", and the page " + asksAgain("standing"));
     }
     if (model.throughputError && model.throughput) {
-      failed.push("the throughput — " + model.throughputError + " — so its figures are from " + clock(model.throughput.observed_at) + ", and the page " + asksAgain("throughput"));
+      failed.push("the throughput — " + model.throughputError + " — so its figures are from " + moment(model.throughput.observed_at) + ", and the page " + asksAgain("throughput"));
     }
     if (model.spendError && model.spend) {
-      failed.push("the spend — " + model.spendError + " — so its figures are from " + clock(model.spend.observed_at) + ", and the page " + asksAgain("spend"));
+      failed.push("the spend — " + model.spendError + " — so its figures are from " + moment(model.spend.observed_at) + ", and the page " + asksAgain("spend"));
     }
     // What the answers themselves say about their age: a build the dashboard
     // could not finish, or a reading old enough to warrant a warning. A stale
@@ -645,17 +593,23 @@ var standingWarningAgeSeconds = 5 * 60;
     if (listingSaid) {
       behind.push(listingSaid);
     }
+    // A reading that is behind says so in words, "this reading is out of
+    // date", and why: in the strip under the header where there is a sentence
+    // to say, and in the header itself where the only reason is a reading
+    // building more slowly than its clock, which is too young for the strip.
     if (failed.length > 0 || behind.length > 0 || snapshotStale) {
-      freshness.textContent = "stale";
-      freshness.className = "freshness freshness-stale";
       var sentences = [];
       if (failed.length > 0) {
         sentences.push("The last reading failed for " + failed.join("; and for ") + ".");
       }
       stale.textContent = sentences.concat(behind).join(" ");
       setHidden(stale, stale.textContent === "");
+      freshness.textContent = stale.textContent === ""
+        ? "this reading is out of date: the dashboard is reading it more slowly than its clock asks"
+        : "this reading is out of date; why is said under the header";
+      freshness.className = "freshness freshness-stale";
     } else {
-      freshness.textContent = standing ? takenAgo(standing) + listedAt(standing) + asksAgain("standing") : "";
+      freshness.textContent = standing ? listedAt(standing) + asksAgain("standing") : "";
       freshness.className = "freshness";
       stale.textContent = "";
       setHidden(stale, true);
@@ -853,7 +807,7 @@ var standingWarningAgeSeconds = 5 * 60;
   function spendWindowColumn(period) {
     var column = el("div", "window");
     column.appendChild(el("h3", "window-label", period.label));
-    column.appendChild(el("p", "window-span", period.rolling ? "rolling, from " + dayAndClock(period.since) : "from " + period.since_day + ", local days"));
+    column.appendChild(el("p", "window-span", period.rolling ? "rolling, from " + moment(period.since) : "from " + period.since_day + ", local days"));
     var figures = el("dl", "figures");
     figures.appendChild(figureRow("Cost", (period.floor ? "at least " : "") + (period.cost_text || money(period.cost_usd)) + " from " + count(period.invocations, "invocation"), "figure-cost"));
     figures.appendChild(figureRow("Of which", splitOf(period.kinds)));
@@ -902,7 +856,7 @@ var standingWarningAgeSeconds = 5 * 60;
     }
     var staleFigures = document.getElementById("spend-stale");
     staleFigures.textContent = model.spendError
-      ? "The last reading failed — " + model.spendError + " — so these are the figures from " + clock(spend.observed_at) + ". The page " + asksAgain("spend") + "."
+      ? "The last reading failed — " + model.spendError + " — so these are the figures from " + moment(spend.observed_at) + ". The page " + asksAgain("spend") + "."
       : snapshotNote("the spend", spend);
     setHidden(staleFigures, staleFigures.textContent === "");
     var windows = document.getElementById("spend-windows");
@@ -934,12 +888,12 @@ var standingWarningAgeSeconds = 5 * 60;
     var meta = el("p", "card-meta");
     meta.appendChild(itemOpener(run.work_item_id, run.work_item_id, "item-id"));
     meta.appendChild(el("span", "sep", " · "));
-    meta.appendChild(el("span", "elapsed", age(run.elapsed) + " elapsed"));
+    meta.appendChild(el("span", "elapsed", duration(run.elapsed) + " elapsed"));
     meta.appendChild(el("span", "sep", " · "));
     meta.appendChild(el("span", run.unknown_cost ? "spend spend-unknown" : "spend", spendOf(run)));
     card.appendChild(meta);
     if (run.waiting_for_ci) {
-      card.appendChild(el("p", "card-meta", "Waiting for CI, " + age(run.ci_waited) + " so far: " + run.waiting_on + "."));
+      card.appendChild(el("p", "card-meta", "Waiting for CI, " + duration(run.ci_waited) + " so far: " + run.waiting_on + "."));
     }
     // Environments the item needs whose checks did not pass are said beside
     // the phase, each with what it blocks, as the model words it.
@@ -947,7 +901,7 @@ var standingWarningAgeSeconds = 5 * 60;
       card.appendChild(el("p", "problem", sentence(run.environments)));
     }
     if (run.waiting_for_remote) {
-      card.appendChild(el("p", "problem", "Waiting for the shared remote, " + age(run.remote_waited) + " so far, " + run.remote_tries + " tries: " + run.waiting_for_remote + "."));
+      card.appendChild(el("p", "problem", "Waiting for the shared remote, " + duration(run.remote_waited) + " so far, " + run.remote_tries + " tries: " + run.waiting_for_remote + "."));
     }
     if (run.no_process) {
       card.appendChild(el("p", "problem", "No process can be found behind this run: " + run.no_process + (run.no_process_remedy ? "; " + run.no_process_remedy : "") + "."));
@@ -961,7 +915,7 @@ var standingWarningAgeSeconds = 5 * 60;
     if (where) {
       card.appendChild(el("p", "card-provenance", where));
     }
-    card.appendChild(el("p", "card-id", "started " + dayAndClock(run.started_at) + " · " + run.run_id));
+    card.appendChild(el("p", "card-id", "started " + moment(run.started_at) + " · " + run.run_id));
     return card;
   }
 
@@ -975,7 +929,7 @@ var standingWarningAgeSeconds = 5 * 60;
     var meta = el("p", "card-meta");
     meta.appendChild(el("span", "item-id", turn.role));
     meta.appendChild(el("span", "sep", " · "));
-    meta.appendChild(el("span", "elapsed", "for " + age(turn.elapsed) + " after " + count(turn.turns, "recorded turn")));
+    meta.appendChild(el("span", "elapsed", "for " + duration(turn.elapsed) + " after " + count(turn.turns, "recorded turn")));
     card.appendChild(meta);
     var where = provenance(turn);
     if (where) {
@@ -1193,14 +1147,15 @@ var standingWarningAgeSeconds = 5 * 60;
     if (heldSays) {
       held.appendChild(el("span", "stage-detail", heldSays));
     }
-    var groups = pileGroups(standing);
+    // The largest pile is listed first, which is what says it is the largest;
+    // piles of the same size keep the read model's order.
+    var groups = pileGroups(standing).map(function (group, at) { return { group: group, at: at }; });
+    groups.sort(function (a, b) { return b.group.count - a.group.count || a.at - b.at; });
+    groups = groups.map(function (each) { return each.group; });
     var breakdown = el("ul", "piles");
-    var largest = 0;
+    var largest = groups.length ? groups[0].count : 0;
     groups.forEach(function (group) {
-      largest = Math.max(largest, group.count);
-    });
-    groups.forEach(function (group) {
-      var entry = pile("pile:" + pileKey(group), String(group.count), group.waits_on + (group.count === largest ? " (most)" : ""), group.count === largest ? "pile-largest" : null);
+      var entry = pile("pile:" + pileKey(group), String(group.count), group.waits_on, group.count === largest ? "pile-largest" : null);
       entry.appendChild(el("span", "pile-whose", pileWhose(group)));
       breakdown.appendChild(entry);
     });
@@ -1277,7 +1232,7 @@ var standingWarningAgeSeconds = 5 * 60;
     listProblems("throughput-problems", [throughput.runs_problem]);
     var staleFigures = document.getElementById("throughput-stale");
     staleFigures.textContent = model.throughputError
-      ? "The last reading failed — " + model.throughputError + " — so these are the figures from " + clock(throughput.observed_at) + ". The page " + asksAgain("throughput") + "."
+      ? "The last reading failed — " + model.throughputError + " — so these are the figures from " + moment(throughput.observed_at) + ". The page " + asksAgain("throughput") + "."
       : snapshotNote("the throughput", throughput);
     setHidden(staleFigures, staleFigures.textContent === "");
     var windows = document.getElementById("windows");
@@ -1290,8 +1245,9 @@ var standingWarningAgeSeconds = 5 * 60;
 
   // ---- the program managers ------------------------------------------------
 
-  // managerStatuses is the read model's word for an instance's status, each
-  // with the class its badge is tinted by. The word is always in the badge, so
+  // managerStatuses is the read model's code for an instance's status, each
+  // with the class its badge is tinted by; the badge says the status in the
+  // words page-words.js gives it. The words are always in the badge, so
   // the tint is never the only thing that tells two instances apart; beside it
   // the rule is solid for a working instance, dashed for a blocked one, and
   // dotted for a stale one. A test holds this list to the model's.
@@ -1316,7 +1272,7 @@ var standingWarningAgeSeconds = 5 * 60;
   // and the record's account of the cause. The time is the reader's own
   // clock with its zone named, where the terminal prints UTC.
   function missedPassSays(miss) {
-    return miss.what + " at " + localMoment(miss.at) + " — " + moverLabel(miss.waiting_on) + " — " + miss.says;
+    return miss.what + " at " + moment(miss.at) + " — " + moverLabel(miss.waiting_on) + " — " + miss.says;
   }
 
   // managerWhy is what follows an instance's status word, as `yoyo status`
@@ -1362,12 +1318,12 @@ var standingWarningAgeSeconds = 5 * 60;
 
   function laneEntrySays(entry) {
     var about = entry.item ? namedOr(entry.item, entry.title ? "\u201c" + entry.title + "\u201d (" + entry.item + ")" : entry.item) : entry.record;
-    return about + " — " + entry.what + (entry.to ? ", to " + entry.to : "") + ", " + localMoment(entry.at);
+    return about + " — " + entry.what + (entry.to ? ", to " + entry.to : "") + ", " + moment(entry.at);
   }
 
   function humanBlockSays(block) {
     var about = block.item ? namedOr(block.item, block.title ? "\u201c" + block.title + "\u201d (" + block.item + ")" : block.item) + ": " : "";
-    return about + block.what + " — " + block.reason_says + "; since " + localMoment(block.since) + "; cleared when the act is recorded on " + block.cites +
+    return about + block.what + " — " + block.reason_says + "; since " + moment(block.since) + "; cleared when the act is recorded on " + block.cites +
       (block.unresolved ? " (" + block.unresolved + ")" : "");
   }
 
@@ -1395,7 +1351,7 @@ var standingWarningAgeSeconds = 5 * 60;
   }
 
   function managerBadge(status) {
-    return el("span", "manager-status", status);
+    return el("span", "manager-status", pageWords.said("manager", status));
   }
 
   function managerRow(instance) {
@@ -1414,8 +1370,8 @@ var standingWarningAgeSeconds = 5 * 60;
     if (why) {
       facts.appendChild(figureRow("Why", why));
     }
-    facts.appendChild(figureRow("Last pass", named(instance.last_completed_pass_at) ? "completed " + dayAndClock(instance.last_completed_pass_at) : "none has completed"));
-    facts.appendChild(figureRow("Report", named(instance.report_written_at) ? "written " + dayAndClock(instance.report_written_at) : "none written yet"));
+    facts.appendChild(figureRow("Last pass", named(instance.last_completed_pass_at) ? "completed " + moment(instance.last_completed_pass_at) : "none has completed"));
+    facts.appendChild(figureRow("Report", named(instance.report_written_at) ? "written " + moment(instance.report_written_at) : "none written yet"));
     var requests = instance.restart_requests || [];
     if (requests.length > 0) {
       facts.appendChild(figureRow("Restarts", count(requests.length, "restart request") + " open, answered by the supervisor's next maintenance pass"));
@@ -1463,7 +1419,7 @@ var standingWarningAgeSeconds = 5 * 60;
     }
     said += ": ";
     if (overdue.stopped_passes) {
-      said += "stopped the queue the same way on " + overdue.stopped_passes + " passes in a row since " + localMoment(overdue.since) +
+      said += "stopped the queue the same way on " + overdue.stopped_passes + " passes in a row since " + moment(overdue.since) +
         "; it stops because " + overdue.stopped_because + "; ";
     }
     return said + "waiting on " + overdue.waiting_on;
@@ -1508,11 +1464,11 @@ var standingWarningAgeSeconds = 5 * 60;
       }
       var entries = el("ul", "held-list");
       (queue.entries || []).forEach(function (entry) {
-        var said = entry.place + ". " + namedOr(entry.work_item_id, entry.work_item_id + " " + entry.title) + " \u2014 " + entry.label + ", in " + entry.mode_label + " \u2014 " + entry.why;
+        var said = entry.place + ". " + namedOr(entry.work_item_id, entry.title ? entry.title + " (" + entry.work_item_id + ")" : entry.work_item_id) + " \u2014 " + entry.label + ", in " + entry.mode_label + " \u2014 " + entry.why;
         // What the queue is doing with the entry now and since when, in the
         // reader's zone, and the problem the read model marked on it, if any.
         if (entry.step) {
-          said += ". Now: " + entry.step + ", since " + (entry.step_since ? localMoment(entry.step_since) : "a moment no record keeps");
+          said += ". Now: " + entry.step + ", since " + (entry.step_since ? moment(entry.step_since) : "a moment no record keeps");
         }
         var item = el("li", "held-reason", said);
         // The entry's place in the queue's order and what put it there, in
@@ -1599,21 +1555,28 @@ var standingWarningAgeSeconds = 5 * 60;
     section("mcp", "ready");
   }
 
-  // ---- the problems: broken, stalled, blocked, or degraded -------------------
+  // ---- the problems: not working, stalled, slowed, and cleanup -------------
 
   // problemKinds is the read model's kinds of problem, in the order the
-  // section lists them, each with the heading and the line it is introduced
-  // by. A test holds this list to the model's. The blocked kind is drawn in
-  // its groups, in Waiting on you and Waiting on a decision, and never in
-  // Problems. The leftovers of finished work
-  // come last, in a group that opens closed, and are never counted as stalled.
+  // section lists them, each headed by its words from the table of words for
+  // stored values (page-words.js) and introduced by the line the dashboard
+  // page design pass gives it. A test holds this list to the model's. The
+  // blocked kind is drawn in its groups, in Waiting on you and Waiting on a
+  // decision, and never in Problems. Cleanup after finished work comes last,
+  // in a group that opens closed, and is never counted as stalled.
   var problemKinds = [
-    { kind: "broken", heading: "Broken", says: "part of the factory itself is not working: a part that is down, a task that keeps failing, or a record that cannot be read" },
-    { kind: "stalled", heading: "Stalled", says: "work on an open item, or a run still going, that should be moving and is not" },
-    { kind: "blocked", heading: "Blocked", says: "work waiting on a decision somebody has not made yet" },
-    { kind: "degraded", heading: "Degraded", says: "work still running, but slower or limited, including work held until the AI provider has capacity for it" },
-    { kind: "leftover", heading: "Leftovers of finished work", says: "on closed items, or cleanups handed to the development manager; none of it is counted as stalled", closed: true }
+    { kind: "broken", heading: kindHeading("broken"), says: "a part of the harness is down, a task keeps failing, or a record cannot be read" },
+    { kind: "stalled", heading: kindHeading("stalled"), says: "work that should be moving and is not" },
+    { kind: "blocked", heading: kindHeading("blocked"), says: "work waiting on a decision somebody has not made yet" },
+    { kind: "degraded", heading: kindHeading("degraded"), says: "work running slower or limited, including work held until the AI provider has capacity" },
+    { kind: "leftover", heading: kindHeading("leftover"), says: "on closed items, or cleanups handed to the development manager; none of it counts as stalled", closed: true }
   ];
+
+  // kindHeading is a problem kind's words with a capital, as a heading.
+  function kindHeading(kind) {
+    var words = pageWords.said("problem", kind);
+    return words.charAt(0).toUpperCase() + words.slice(1);
+  }
 
   // problemCostSays is what one problem has cost, every figure the record does
   // not hold said as not recorded rather than left out or shown as nothing.
@@ -1625,7 +1588,7 @@ var standingWarningAgeSeconds = 5 * 60;
     if (cost.waiting) {
       parts.push(cost.waiting + " waiting behind it");
     }
-    parts.push(cost.stood_seconds !== undefined && cost.stood_seconds !== null ? "stood " + age(cost.stood_seconds * 1e9) : "how long it has stood is not recorded");
+    parts.push(cost.stood_seconds !== undefined && cost.stood_seconds !== null ? "stood " + durationOfSeconds(cost.stood_seconds) : "how long it has stood is not recorded");
     parts.push("money " + (cost.money || "not recorded"));
     return parts.join("; ");
   }
@@ -1634,7 +1597,7 @@ var standingWarningAgeSeconds = 5 * 60;
     if (!named(problem.since)) {
       return "not recorded";
     }
-    return localMoment(problem.since) + (named(problem.latest) ? "; latest " + localMoment(problem.latest) : "");
+    return moment(problem.since) + (named(problem.latest) ? "; latest " + moment(problem.latest) : "");
   }
 
   // problemRow is one problem as a row. stateSays, where given, is said in
@@ -1645,8 +1608,9 @@ var standingWarningAgeSeconds = 5 * 60;
     var yours = entry.mover === "operator" && !entry.no_step;
     var row = el("li", "held problem problem-" + (stateSays ? "report" : problem.kind) + (yours ? " problem-yours" : ""));
     var head = el("div", "held-head");
-    head.appendChild(el("span", "held-kind", entry.label || entry.kind));
-    head.appendChild(el("span", "held-state", stateSays || (yours ? problem.kind + ", yours" : problem.kind)));
+    head.appendChild(el("span", "held-kind", entry.label));
+    var kindSays = pageWords.said("problem", problem.kind);
+    head.appendChild(el("span", "held-state", stateSays || (yours ? kindSays + ", yours" : kindSays)));
     row.appendChild(head);
     row.appendChild(el("h3", "held-title", saidWhat(entry)));
     var facts = el("dl", "held-facts");
@@ -1672,7 +1636,7 @@ var standingWarningAgeSeconds = 5 * 60;
       row.appendChild(el("p", "held-reason", problem.no_step + "."));
     }
     if (named(problem.next_try)) {
-      row.appendChild(el("p", "held-reason", "Next tried after " + localMoment(problem.next_try) + ", unless its run or item changes first."));
+      row.appendChild(el("p", "held-reason", "Next tried after " + moment(problem.next_try) + ", unless its run or item changes first."));
     }
     return row;
   }
@@ -1971,7 +1935,7 @@ var standingWarningAgeSeconds = 5 * 60;
       return;
     }
     if (problems.length === 0) {
-      section("factory", "empty", "Nothing is broken, stalled, or degraded, and no work is held on provider capacity.");
+      section("factory", "empty", "Nothing is down, stalled, or slowed, and no work is held on provider capacity.");
       return;
     }
     listProblems("factory-problems", [standing.problems_problem]);
@@ -2178,7 +2142,7 @@ var standingWarningAgeSeconds = 5 * 60;
       var running = standing.running_problem ? [] : standing.running;
       return listing("Running", "the developer runs in flight, each with its phase",
         standing.running_problem, whatToDoAboutTheStanding(), "No developer run is in flight.",
-        running.map(function (run) { return { id: run.work_item_id, title: run.title, detail: phaseOf(run) + ", " + age(run.elapsed) + " elapsed" + (run.slot_says ? ", " + run.slot_says : "") }; })
+        running.map(function (run) { return { id: run.work_item_id, title: run.title, detail: phaseOf(run) + ", " + duration(run.elapsed) + " elapsed" + (run.slot_says ? ", " + run.slot_says : "") }; })
       );
     }
     var refused = standing.not_startable_problem ? [] : standing.not_startable;
@@ -2221,7 +2185,7 @@ var standingWarningAgeSeconds = 5 * 60;
     var period = windowNamed(throughput, label);
     return listing(title, period ? (which === "week" ? "runs whose work reached the target branch from " + period.since + ", local days, newest first" : "runs whose work reached the target branch since midnight, local time, newest first") : "",
       throughput.runs_problem, whatToDoAboutTheThroughput(), "No run landed its work " + label + ".",
-      (period && period.landed_items ? period.landed_items : []).map(function (run) { return { id: run.work_item_id, title: run.title, detail: "landed " + dayAndClock(run.landed_at) }; }));
+      (period && period.landed_items ? period.landed_items : []).map(function (run) { return { id: run.work_item_id, title: run.title, detail: "landed " + moment(run.landed_at) }; }));
   }
 
   // spendGrouping lists what each of the last thirty local days cost, newest
@@ -2563,12 +2527,12 @@ var standingWarningAgeSeconds = 5 * 60;
     var facts = [];
     if (run.in_flight) {
       var slot = slotSaysOf(run.run_id);
-      lines.push("in flight — " + phaseOf(run) + ", " + age(run.elapsed) + " elapsed, " + spendOf(run) + (slot ? ", " + slot : ""));
-      facts.push("run " + run.run_id + ", started " + dayAndClock(run.started_at));
+      lines.push("in flight — " + phaseOf(run) + ", " + duration(run.elapsed) + " elapsed, " + spendOf(run) + (slot ? ", " + slot : ""));
+      facts.push("run " + run.run_id + ", started " + moment(run.started_at));
     } else {
       var ending = run.outcome + (run.phase ? ", " + phaseOf(run) : "") + " — " + (run.remains || "no artifacts recorded");
       lines.push(run.preserved ? "preserved: " + ending : "nothing is in flight or preserved; the latest run " + ending);
-      facts.push("run " + run.run_id + ", started " + dayAndClock(run.started_at) + (run.completed_at ? ", ended " + dayAndClock(run.completed_at) : ""));
+      facts.push("run " + run.run_id + ", started " + moment(run.started_at) + (run.completed_at ? ", ended " + moment(run.completed_at) : ""));
       facts.push(run.unknown_cost ? "cost unknown (" + run.unknown_cost + ")" : "cost " + (run.cost_text || money(run.cost_usd || 0)));
     }
     if (run.reason) {
@@ -2592,12 +2556,12 @@ var standingWarningAgeSeconds = 5 * 60;
 
   function renderCard(item) {
     document.getElementById("card-heading").textContent = item.named || item.title || item.id;
-    document.getElementById("card-note").textContent = item.id + " · read " + clock(item.observed_at);
+    document.getElementById("card-note").textContent = item.id + " · read " + moment(item.observed_at);
     var fields = document.getElementById("card-fields");
     clear(fields);
     fields.appendChild(field("Id", item.id, "card-field-id"));
     fields.appendChild(field("Title", item.title));
-    fields.appendChild(field("Status", item.status));
+    fields.appendChild(field("Status", item.status ? pageWords.said("status", item.status) : ""));
     // Who holds the item now, in the read model's own words.
     fields.appendChild(field("Held by", item.held_by ? item.held_by.says : ""));
     fields.appendChild(field("Priority", item.priority === undefined || item.priority === null ? "" : "P" + item.priority + " (0 is the most urgent, 4 the least)"));
@@ -2724,7 +2688,7 @@ var standingWarningAgeSeconds = 5 * 60;
         }
         add("Proposed change", proposal.change, "card-field-prose");
         add("Why", proposal.why, "card-field-prose");
-        add("Raised", named(proposal.raised_at) ? dayAndClock(proposal.raised_at) : "");
+        add("Raised", named(proposal.raised_at) ? moment(proposal.raised_at) : "");
         add("Id", proposal.id, "card-field-id");
         break;
       case "owed-step":
@@ -2734,7 +2698,7 @@ var standingWarningAgeSeconds = 5 * 60;
         }
         if (entry.owed_step) {
           add("Ended", entry.owed_step.status);
-          add("Phase", entry.owed_step.phase || "none recorded");
+          add("Stage", entry.owed_step.phase ? pageWords.said("phase", entry.owed_step.phase) : "none recorded");
         }
         break;
       case "conversation-carried-item":
@@ -2756,7 +2720,7 @@ var standingWarningAgeSeconds = 5 * 60;
         var request = publication.pull_request;
         add("Pull request", request ? "#" + request.number + " " + request.url + (request.state ? " (" + request.state + ")" : "") + (request.merge_queued ? ", merge queued" : "") : "none recorded");
         if (publication.merge_drop) {
-          add("Merge dropped", dayAndClock(publication.merge_drop.at) + ": " + publication.merge_drop.reason, "card-field-prose");
+          add("Merge dropped", moment(publication.merge_drop.at) + ": " + publication.merge_drop.reason, "card-field-prose");
         }
         break;
       case "degraded-service":
@@ -2767,7 +2731,7 @@ var standingWarningAgeSeconds = 5 * 60;
         add("Service", service.service);
         add("State", service.state);
         add("Reason", service.reason, "card-field-prose");
-        add("Died", named(service.died_at) ? dayAndClock(service.died_at) : "");
+        add("Died", named(service.died_at) ? moment(service.died_at) : "");
         add("Failures", service.failures === undefined ? "" : String(service.failures));
         add("Log", service.log, "card-field-id");
         break;
@@ -2779,7 +2743,7 @@ var standingWarningAgeSeconds = 5 * 60;
         }
         add("Build", mismatch.build || "not recorded", "card-field-id");
         add("Process", String(mismatch.pid));
-        add("Started", named(mismatch.started_at) ? dayAndClock(mismatch.started_at) : "");
+        add("Started", named(mismatch.started_at) ? moment(mismatch.started_at) : "");
         add("Configuration", mismatch.config_path, "card-field-id");
         add("Keys it cannot read", (mismatch.keys || []).join(", "), "card-field-id");
         break;
@@ -2793,7 +2757,7 @@ var standingWarningAgeSeconds = 5 * 60;
         (copies.copies || []).forEach(function (running) {
           add("Process " + running.pid,
             (running.build ? "build " + running.build.slice(0, 12) + (running.behind ? ", an old build" : "") : "a build that recorded no revision") +
-            ", started " + (named(running.started_at) ? dayAndClock(running.started_at) : "at a time not recorded") +
+            ", started " + (named(running.started_at) ? moment(running.started_at) : "at a time not recorded") +
             (running.supervised ? "; the supervisor's"
               : running.earlier ? "; an earlier copy the supervisor started, which it stops at its next look at builds"
               : "; not started by the supervisor, so it is left running; `kill " + running.pid + "` stops it"), "card-field-prose");
@@ -2808,8 +2772,8 @@ var standingWarningAgeSeconds = 5 * 60;
         add("Role", failing.role);
         add("Cause", failing.cause);
         add("Failures in a row", String(failing.failures));
-        add("First failed", dayAndClock(failing.first_at));
-        add("Latest", dayAndClock(failing.latest_at));
+        add("First failed", moment(failing.first_at));
+        add("Latest", moment(failing.latest_at));
         add("What stopped it", failing.problem, "card-field-prose");
         if (failing.ownership) {
           add("Watching", failing.ownership.agent || failing.ownership.watcher);
@@ -2825,7 +2789,7 @@ var standingWarningAgeSeconds = 5 * 60;
           break;
         }
         add("Role", untraced.role);
-        add("Pass", dayAndClock(untraced.started_at));
+        add("Pass", moment(untraced.started_at));
         add("Findings", String(untraced.findings));
         add("First finding", untraced.first, "card-field-prose");
         break;
@@ -2834,11 +2798,11 @@ var standingWarningAgeSeconds = 5 * 60;
         if (!stall) {
           break;
         }
-        add("Since", dayAndClock(stall.since));
-        add("Last pull", named(stall.last_pull) ? dayAndClock(stall.last_pull) : "none recorded");
-        add("Last successful pass", named(stall.last_pass) ? stall.last_pass_task + " at " + dayAndClock(stall.last_pass) : "none recorded");
+        add("Since", moment(stall.since));
+        add("Last pull", named(stall.last_pull) ? moment(stall.last_pull) : "none recorded");
+        add("Last successful pass", named(stall.last_pass) ? stall.last_pass_task + " at " + moment(stall.last_pass) : "none recorded");
         (stall.failures || []).forEach(function (failure) {
-          add("Failing: " + failure.task, failure.attempts + " attempt(s), latest " + dayAndClock(failure.at) + ": " + failure.problem, "card-field-prose");
+          add("Failing: " + failure.task, failure.attempts + " attempt(s), latest " + moment(failure.at) + ": " + failure.problem, "card-field-prose");
         });
         break;
       case "tracker-unanswered":
@@ -2846,9 +2810,9 @@ var standingWarningAgeSeconds = 5 * 60;
         if (!listings) {
           break;
         }
-        add("Failing since", dayAndClock(listings.failing_since));
+        add("Failing since", moment(listings.failing_since));
         add("Listings failed", String(listings.failures || 0));
-        add("Latest", dayAndClock(listings.latest_at));
+        add("Latest", moment(listings.latest_at));
         add("What it said", listings.latest, "card-field-prose");
         break;
       case "forge-certificate":
@@ -2857,9 +2821,9 @@ var standingWarningAgeSeconds = 5 * 60;
           break;
         }
         add("Supervisor", "pid " + String(certificate.supervisor_pid || 0));
-        add("Failing since", dayAndClock(certificate.since));
+        add("Failing since", moment(certificate.since));
         add("Checks failed", String(certificate.checks || 0));
-        add("Latest", dayAndClock(certificate.latest_at));
+        add("Latest", moment(certificate.latest_at));
         add("What it said", certificate.latest, "card-field-prose");
         break;
       case "hold":
@@ -2869,14 +2833,14 @@ var standingWarningAgeSeconds = 5 * 60;
           break;
         }
         if (entry.capacity_hold) {
-          add("Since", dayAndClock(hold.since));
-          add("Resets", named(hold.resets_at) ? dayAndClock(hold.resets_at) : "no reset named");
+          add("Since", moment(hold.since));
+          add("Resets", named(hold.resets_at) ? moment(hold.resets_at) : "no reset named");
           add("Refusals", count(hold.refusals || 0, "turn") + (hold.parked_runs ? ", " + count(hold.parked_runs, "run") + " parked" : ""));
           add("Agents", (hold.agents || []).join(", "));
           add("Models", (hold.models || []).join(", "));
           add("Alternates", (hold.alternates || []).join(", "));
         } else {
-          add("Held since", dayAndClock(hold.held_at));
+          add("Held since", moment(hold.held_at));
           if (entry.intake_hold) {
             add("Held by", hold.held_by);
             add("Reason", hold.reason, "card-field-prose");
@@ -2890,7 +2854,7 @@ var standingWarningAgeSeconds = 5 * 60;
         }
         add("Directive", directive.id, "card-field-id");
         add("Directive kind", directive.kind);
-        add("Received", "by " + directive.received_by + " at " + dayAndClock(directive.received_at));
+        add("Received", "by " + directive.received_by + " at " + moment(directive.received_at));
         add("Text", directive.text, "card-field-prose");
         add("Unresolved", directive.unresolved, "card-field-prose");
         add("Artifact", directive.artifact, "card-field-id");
@@ -2903,8 +2867,8 @@ var standingWarningAgeSeconds = 5 * 60;
         }
         add("Cause", outage.cause);
         add("Provider", (outage.provider || "") + (outage.account_alias ? " (account " + outage.account_alias + ")" : ""));
-        add("Since", dayAndClock(outage.since));
-        add("Last seen", dayAndClock(outage.last_seen));
+        add("Since", moment(outage.since));
+        add("Last seen", moment(outage.last_seen));
         add("Refusals", count(outage.refusals || 0, "turn"));
         add("Detail", outage.detail, "card-field-prose");
         add("Waiting", outage.waiting, "card-field-prose");
@@ -2917,7 +2881,7 @@ var standingWarningAgeSeconds = 5 * 60;
         add("Reason", stall.reason);
         add("Says", stall.says, "card-field-prose");
         add("Clears", stall.clears, "card-field-prose");
-        add("Since", named(stall.since) ? dayAndClock(stall.since) : "");
+        add("Since", named(stall.since) ? moment(stall.since) : "");
         add("Problem", stall.problem, "card-field-prose");
         break;
       case "report":
@@ -2927,7 +2891,7 @@ var standingWarningAgeSeconds = 5 * 60;
         }
         add("Collected", String(pile.collected));
         add("Unhandled", String(pile.unhandled));
-        add("Oldest", named(pile.oldest) ? dayAndClock(pile.oldest) + ", " + age(pile.oldest_age || 0) + " ago" : "");
+        add("Oldest", named(pile.oldest) ? moment(pile.oldest) + ", " + duration(pile.oldest_age || 0) + " ago" : "");
         add("Worst", pile.worst);
         break;
       case "held-work":
@@ -2937,7 +2901,7 @@ var standingWarningAgeSeconds = 5 * 60;
           if (entry.held_work.priority !== undefined) {
             add("Priority", "p" + entry.held_work.priority);
           }
-          add("Since", entry.held_work.since ? dayAndClock(entry.held_work.since) : "not recorded yet");
+          add("Since", entry.held_work.since ? moment(entry.held_work.since) : "not recorded yet");
         } else if (entry.held_work) {
           add("Awaiting", entry.held_work.awaiting === "carry-out" ? "carry-out of a decision already recorded" : "the development manager's decision");
           add("Items", count(entry.held_work.count, "admitted item"));
@@ -2948,7 +2912,7 @@ var standingWarningAgeSeconds = 5 * 60;
           add("Needs", entry.operator_action.needs);
           add("Found by", entry.operator_action.found_by);
           add("Recorded in", entry.operator_action.recorded_in);
-          add("Since", named(entry.operator_action.since) ? dayAndClock(entry.operator_action.since) : "");
+          add("Since", named(entry.operator_action.since) ? moment(entry.operator_action.since) : "");
         }
         break;
       case "document-approval":
@@ -2969,7 +2933,7 @@ var standingWarningAgeSeconds = 5 * 60;
           add("Goes to file", waiting.placement.path, "card-field-id");
         }
         var waitingSince = waiting.placement ? waiting.placement.since : waiting.written_at;
-        add("Waiting since", named(waitingSince) ? dayAndClock(waitingSince) : "not recorded");
+        add("Waiting since", named(waitingSince) ? moment(waitingSince) : "not recorded");
         add("Id", waiting.write_id, "card-field-id");
         break;
       case "blocked-on-a-human":
@@ -2979,7 +2943,7 @@ var standingWarningAgeSeconds = 5 * 60;
           add("Why only a person", block.reason_says);
           add("Listed by", "the program manager " + entry.blocked_on_a_human.agent);
           add("Cleared by", "the act recorded on " + block.cites);
-          add("Since", named(block.since) ? dayAndClock(block.since) : "");
+          add("Since", named(block.since) ? moment(block.since) : "");
         }
         break;
       case "addressed-report":
@@ -2988,7 +2952,7 @@ var standingWarningAgeSeconds = 5 * 60;
           add("Filed by", entry.report.role);
           add("For", entry.report["for"] || "names no role");
           add("Says", entry.report.message, "card-field-prose");
-          add("Filed", named(entry.report.recorded_at) ? dayAndClock(entry.report.recorded_at) : "");
+          add("Filed", named(entry.report.recorded_at) ? moment(entry.report.recorded_at) : "");
         }
         break;
       default:
@@ -3023,14 +2987,14 @@ var standingWarningAgeSeconds = 5 * 60;
     var found = standing.needs_human.filter(function (entry) { return entryKey(entry) === openEntry; });
     if (found.length === 0) {
       heading.textContent = "What is waiting, and on whom";
-      note.textContent = "read " + clock(standing.observed_at);
+      note.textContent = "read " + moment(standing.observed_at);
       clear(document.getElementById("card-fields"));
-      section("card", "empty", "This entry is no longer waiting: it was settled since the page last read where the harness stands, at " + clock(standing.observed_at) + ".");
+      section("card", "empty", "This entry is no longer waiting: it was settled since the page last read where the harness stands, at " + moment(standing.observed_at) + ".");
       return;
     }
     var entry = found[0];
     heading.textContent = entry.label;
-    note.textContent = (entry.id || entry.work_item_id || entry.label) + " · read " + clock(standing.observed_at);
+    note.textContent = (entry.id || entry.work_item_id || entry.label) + " · read " + moment(standing.observed_at);
     entryFields(entry);
     gatherUnrecorded(document.getElementById("card-fields"));
     section("card", "ready");
@@ -3094,7 +3058,7 @@ var standingWarningAgeSeconds = 5 * 60;
     var instance = answer.instance;
     var text = answer.report;
     document.getElementById("report-heading").textContent = instance.agent;
-    document.getElementById("report-note").textContent = (instance.lane ? "lane " + instance.lane : "no lane configured") + " · read " + clock(answer.observed_at);
+    document.getElementById("report-note").textContent = (instance.lane ? "lane " + instance.lane : "no lane configured") + " · read " + moment(answer.observed_at);
     var fields = document.getElementById("report-fields");
     clear(fields);
     openingLists(instance).forEach(function (named) {
@@ -3117,7 +3081,7 @@ var standingWarningAgeSeconds = 5 * 60;
     var miss = instance.missed_pass;
     fields.appendChild(listField("Missed pass", miss ? [
       miss.what,
-      "at " + localMoment(miss.at) + ", recorded missed at " + localMoment(miss.recorded_at),
+      "at " + moment(miss.at) + ", recorded missed at " + moment(miss.recorded_at),
       "cause: " + miss.says,
       moverLabel(miss.waiting_on) + " move: its next completed pass ends this"
     ] : [], "none since its last completed pass"));
@@ -3141,14 +3105,14 @@ var standingWarningAgeSeconds = 5 * 60;
     }), text ? "none: the record bears out every blocker it names" : "none: there is no report to name one"));
     var written = "";
     if (text) {
-      written = dayAndClock(text.written_at) + ", version " + text.version + ", by " + (text.pass ? "pass " + text.pass : "an operator's turn") + " in " + text.conversation_id + " turn " + text.turn;
+      written = moment(text.written_at) + ", version " + text.version + ", by " + (text.pass ? "pass " + text.pass : "an operator's turn") + " in " + text.conversation_id + " turn " + text.turn;
     } else if (named(instance.report_written_at)) {
-      written = dayAndClock(instance.report_written_at);
+      written = moment(instance.report_written_at);
     }
     fields.appendChild(field("Written", written));
-    fields.appendChild(field("Last pass", named(instance.last_completed_pass_at) ? "completed " + dayAndClock(instance.last_completed_pass_at) : "none has completed"));
+    fields.appendChild(field("Last pass", named(instance.last_completed_pass_at) ? "completed " + moment(instance.last_completed_pass_at) : "none has completed"));
     fields.appendChild(listField("Restart requests", (instance.restart_requests || []).map(function (request) {
-      return request.part + ": " + request.reason + " — asked " + dayAndClock(request.requested_at) + ", unanswered; the supervisor's maintenance pass answers it at its next pass (" + request.id + ")";
+      return request.part + ": " + request.reason + " — asked " + moment(request.requested_at) + ", unanswered; the supervisor's maintenance pass answers it at its next pass (" + request.id + ")";
     }), "none open"));
     // The card ends with what it shows. report_path stays in the answer for a
     // program that reads the file; a path on a card a person reads suggests
@@ -3328,7 +3292,7 @@ var standingWarningAgeSeconds = 5 * 60;
       add("Working on", decision.work_item_id, "card-field-id");
     }
     if (decision.raised_at && named(decision.raised_at)) {
-      add("Raised", dayAndClock(decision.raised_at));
+      add("Raised", moment(decision.raised_at));
     }
     add("Id", decision.id, "card-field-id");
   }
@@ -3406,13 +3370,13 @@ var standingWarningAgeSeconds = 5 * 60;
     var waiting = waitingDecisions();
     if (waiting.length === 0) {
       heading.textContent = "Your decisions";
-      note.textContent = "read " + clock(standing.observed_at);
+      note.textContent = "read " + moment(standing.observed_at);
       decideDrawn = "";
       if (standing.operator_decisions_problem) {
         section("decide", "error", standing.operator_decisions_problem, whatToDoAboutTheStanding());
         return;
       }
-      section("decide", "empty", "Nothing the attention line names as yours waits on your decision, as of " + clock(standing.observed_at) + ".");
+      section("decide", "empty", "Nothing the attention line names as yours waits on your decision, as of " + moment(standing.observed_at) + ".");
       return;
     }
     var index = 0;
@@ -3423,7 +3387,7 @@ var standingWarningAgeSeconds = 5 * 60;
     });
     var decision = waiting[index];
     var key = decisionKey(decision);
-    note.textContent = (index + 1) + " of " + waiting.length + " · read " + clock(standing.observed_at);
+    note.textContent = (index + 1) + " of " + waiting.length + " · read " + moment(standing.observed_at);
     if (!force && key === decideDrawn) {
       return;
     }

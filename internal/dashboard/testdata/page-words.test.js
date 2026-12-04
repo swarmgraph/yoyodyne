@@ -1,0 +1,105 @@
+#!/usr/bin/env node
+// Holds the main page's words (assets/page-words.js) to the read model and to
+// the dashboard page design pass (docs/designs/dashboard-page-design-pass.md):
+// every value of each list the read model stores as a code has words in the
+// table, and the table has no words for a value the read model does not hold;
+// a moment is said to the minute with its zone named, "14:05 UTC" on the
+// reading's day and "Dec 2, 14:05 UTC" on another; and a duration is said in
+// words. TestThePagesWordsCoverTheReadModelsValues writes the read model's
+// lists to a file, names it as the one argument, and runs this with the
+// machine set to UTC so the zone is the same on every machine.
+//
+// Usage: TZ=UTC node page-words.test.js <values.json>
+
+"use strict";
+
+const assert = require("assert");
+const fs = require("fs");
+const path = require("path");
+
+const words = require(path.join(__dirname, "..", "assets", "page-words.js"));
+const lists = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+
+const checks = [];
+function check(name, run) {
+  checks.push({ name, run });
+}
+
+// Every list the read model sends is in the table, and the table holds the
+// list exactly: a value with no words fails, and so do words for a value the
+// model no longer holds, which would hide a renamed value.
+Object.keys(lists).forEach((list) => {
+  check(`every ${list} value the read model holds has words, and no other`, () => {
+    const table = words.stored[list];
+    assert.ok(table, `the table of words has no list named ${list}`);
+    const missing = lists[list].filter((value) => !Object.prototype.hasOwnProperty.call(table, value));
+    assert.deepStrictEqual(missing, [], `${list} values with no words: ${missing.join(", ")}`);
+    const extra = Object.keys(table).filter((value) => !lists[list].includes(value));
+    assert.deepStrictEqual(extra, [], `${list} words for values the read model does not hold: ${extra.join(", ")}`);
+    lists[list].forEach((value) => {
+      const said = words.said(list, value);
+      assert.ok(said && !/_/.test(said), `${list} ${value} is said as ${JSON.stringify(said)}`);
+    });
+  });
+});
+
+check("a value with no words is said so, never shown as its code", () => {
+  assert.strictEqual(words.said("phase", "rebasing"), "a value the page has no words for");
+  assert.strictEqual(words.said("nothing-like-it", "x"), "a value the page has no words for");
+});
+
+const reading = "2026-12-04T22:05:09Z";
+
+check("a moment on the reading's day is the minute and the zone", () => {
+  assert.strictEqual(words.moment("2026-12-04T14:05:59Z", reading), "14:05 UTC");
+});
+
+check("a moment on another day names the day", () => {
+  assert.strictEqual(words.moment("2026-12-02T14:05:00Z", reading), "Dec 2, 14:05 UTC");
+});
+
+check("a moment in another year names the year", () => {
+  assert.strictEqual(words.moment("2025-12-31T23:59:00Z", reading), "Dec 31, 2025, 23:59 UTC");
+});
+
+check("a moment never shows seconds", () => {
+  ["2026-12-04T14:05:09Z", "2026-11-04T14:05:09.123Z"].forEach((iso) => {
+    assert.ok(!/\d:\d\d:\d\d/.test(words.moment(iso, reading)), words.moment(iso, reading));
+  });
+});
+
+check("a moment nobody recorded is said so, and text that is not a moment is kept", () => {
+  assert.strictEqual(words.moment("", reading), "not recorded");
+  assert.strictEqual(words.moment("0001-01-01T00:00:00Z", reading), "not recorded");
+  assert.strictEqual(words.moment("soon", reading), "soon");
+});
+
+check("a duration is said in words, in its two largest units", () => {
+  const cases = [
+    [0, "0 seconds"],
+    [1, "1 second"],
+    [45, "45 seconds"],
+    [60, "1 minute"],
+    [12 * 60 + 59, "12 minutes"],
+    [3600, "1 hour"],
+    [2 * 3600 + 5 * 60 + 30, "2 hours 5 minutes"],
+    [86400, "1 day"],
+    [3 * 86400 + 4 * 3600 + 59 * 60, "3 days 4 hours"],
+    [-5, "no time at all; its record is stamped ahead of this reading"]
+  ];
+  cases.forEach(([seconds, said]) => assert.strictEqual(words.duration(seconds), said, `${seconds} seconds`));
+});
+
+let failed = 0;
+checks.forEach(({ name, run }) => {
+  try {
+    run();
+  } catch (error) {
+    failed += 1;
+    console.error(`FAIL ${name}: ${error.message}`);
+  }
+});
+if (failed > 0) {
+  process.exit(1);
+}
+console.log(`ok ${checks.length} checks`);

@@ -122,6 +122,13 @@ const (
 	PhaseComplete    Phase = "complete"
 )
 
+// Phases is every phase a run records, in the order a run reaches them. The
+// dashboard's table of words for stored values is held to it, so a phase added
+// here without words there fails that test.
+func Phases() []Phase {
+	return []Phase{PhaseDeveloping, PhaseChecking, PhaseReviewing, PhaseIntegrating, PhaseCompleting, PhaseCleaningUp, PhaseComplete}
+}
+
 // StallResumeStep reads a docket entry's resumes_at back as the phase it names,
 // and refuses anything but the two steps a stall is continued at once its
 // developer attempt is complete: the checks and the review. The docket carries

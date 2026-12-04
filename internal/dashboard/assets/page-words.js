@@ -1,0 +1,147 @@
+// The main page's words for what it shows: the one way it writes a moment,
+// the one way it writes a duration, and the words it shows for a value the
+// read model stores as a code. The dashboard page design pass sets all three
+// (docs/designs/dashboard-page-design-pass.md, under labels in ordinary words
+// and one time format). It touches no document, so dashboard.js draws with it
+// and testdata/page-words.test.js runs it under Node, holding the table of
+// words to the read model's own lists of values.
+
+var pageWords = (function () {
+  "use strict";
+
+  // stored is the words for every value the read model stores as a code and
+  // the page shows, by what the value is. Every value of a list the read
+  // model holds has words here, and a test fails on a value without them, so
+  // a code can never reach the page as a word. Entry kinds and the merge
+  // queue's modes and states are not here: the read model sends its own words
+  // for each beside the code (an entry's label, a queue entry's label and
+  // mode_label), and the page shows those.
+  var stored = {
+    // A run's stage (runstate.Phases), said after "in flight" or after how
+    // the run ended.
+    phase: {
+      developing: "developing",
+      checking: "running the checks",
+      reviewing: "in review",
+      integrating: "landing",
+      completing: "recording that it landed",
+      cleaning_up: "cleaning up after itself",
+      complete: "finished"
+    },
+    // A kind of problem (readmodel.ProblemKinds), as the Problems section
+    // names its groups and each problem's row says what it is.
+    problem: {
+      broken: "not working",
+      stalled: "stalled",
+      blocked: "waiting on a decision",
+      degraded: "slowed",
+      leftover: "cleanup after finished work"
+    },
+    // A program manager instance's status (readmodel.ProgramManagerStatus),
+    // in the badge on its row and its report card.
+    manager: {
+      blocked: "blocked",
+      stale: "behind on its passes",
+      working: "working"
+    },
+    // A work item's status as the tracker stores it, on the item's card. The
+    // tracker keeps no closed list of its statuses, so these are the ones the
+    // harness writes and reads.
+    status: {
+      open: "open",
+      in_progress: "being worked on",
+      blocked: "blocked",
+      deferred: "deferred",
+      closed: "closed"
+    }
+  };
+
+  // said is the words for one stored value of the given list, and, for a
+  // value the page has no words for, a sentence saying so rather than the
+  // code itself.
+  function said(list, value) {
+    var words = stored[list];
+    if (words && Object.prototype.hasOwnProperty.call(words, value)) {
+      return words[value];
+    }
+    return "a value the page has no words for";
+  }
+
+  var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+  function pad(number) {
+    return (number < 10 ? "0" : "") + number;
+  }
+
+  function plural(number, noun) {
+    return number + " " + (number === 1 ? noun : noun + "s");
+  }
+
+  // zoneOf is the short name of the reader's zone at a moment — PST, UTC — so
+  // a time said on the page says which clock it is on.
+  function zoneOf(when) {
+    var parts = when.toLocaleTimeString("en-US", { timeZoneName: "short" }).split(" ");
+    return parts[parts.length - 1];
+  }
+
+  // moment is the one way the page says a moment: in the reader's own zone
+  // with the zone named, to the minute and never to the second, "14:05 PST"
+  // for a moment on the same local day as today and "Dec 2, 14:05 PST" for one
+  // on another, with the year after the day where the year differs. today is
+  // the moment the page counts as now, which is when the reading was taken, so
+  // a page drawn from one reading says it the same way on any day. A moment
+  // nobody recorded is said as not recorded; text that is not a moment at all
+  // is shown as it came.
+  function moment(iso, today) {
+    if (!iso || String(iso).indexOf("0001-") === 0) {
+      return "not recorded";
+    }
+    var when = new Date(iso);
+    if (isNaN(when.getTime())) {
+      return String(iso);
+    }
+    var now = today ? new Date(today) : new Date();
+    if (isNaN(now.getTime())) {
+      now = new Date();
+    }
+    var clock = pad(when.getHours()) + ":" + pad(when.getMinutes()) + " " + zoneOf(when);
+    if (when.getFullYear() === now.getFullYear() && when.getMonth() === now.getMonth() && when.getDate() === now.getDate()) {
+      return clock;
+    }
+    var day = months[when.getMonth()] + " " + when.getDate();
+    if (when.getFullYear() !== now.getFullYear()) {
+      day += ", " + when.getFullYear();
+    }
+    return day + ", " + clock;
+  }
+
+  // duration is the one way the page says how long something took or has
+  // stood, in words and in the two largest units that apply: "45 seconds",
+  // "12 minutes", "2 hours 5 minutes", "3 days 4 hours". A duration below
+  // zero is a record stamped ahead of the reading, and says so.
+  function duration(seconds) {
+    var whole = Math.floor(Number(seconds) || 0);
+    if (whole < 0) {
+      return "no time at all; its record is stamped ahead of this reading";
+    }
+    if (whole < 60) {
+      return plural(whole, "second");
+    }
+    var minutes = Math.floor(whole / 60);
+    if (minutes < 60) {
+      return plural(minutes, "minute");
+    }
+    var hours = Math.floor(minutes / 60);
+    if (hours < 24) {
+      return plural(hours, "hour") + (minutes % 60 ? " " + plural(minutes % 60, "minute") : "");
+    }
+    var days = Math.floor(hours / 24);
+    return plural(days, "day") + (hours % 24 ? " " + plural(hours % 24, "hour") : "");
+  }
+
+  return { stored: stored, said: said, moment: moment, duration: duration };
+})();
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = pageWords;
+}

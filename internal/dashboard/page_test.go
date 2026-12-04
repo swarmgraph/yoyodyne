@@ -924,9 +924,9 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		// A run whose clean-up was handed to the development manager is listed
 		// among the leftovers of finished work, in a group that opens folded, and
 		// not counted as stalled.
-		"run-steps": {"Stalled (3): work on an open item", `data-fold="problems:leftover" aria-expanded="false"`, "Leftovers of finished work (1): on closed items, or cleanups handed to the development manager; none of it is counted as stalled", `<span class="held-state">leftover</span>`, "handed to the development manager in report report-0123456789abcdef0123456789abcdef", "Next tried after ",
+		"run-steps": {"Stalled (3): work that should be moving and is not", `data-fold="problems:leftover" aria-expanded="false"`, "Cleanup after finished work (1): on closed items, or cleanups handed to the development manager; none of it counts as stalled", `<span class="held-state">cleanup after finished work</span>`, "handed to the development manager in report report-0123456789abcdef0123456789abcdef", "Next tried after ",
 			"the development manager's — a clean-up of this run failed the same way on three maintenance passes in a row and was handed to her; her `retry-cleanup` has the next pass try it again"},
-		"pass-failures":            {`<h2 id="factory-heading">Problems</h2>`, "Broken (1): part of the factory itself is not working: a part that is down, a task that keeps failing, or a record that cannot be read", `<span class="held-state">broken</span>`, "maintenance has failed 5 times", "2026-10-04 12:00 UTC; latest 2026-10-04 12:20 UTC", "5 runs spent on it", "none admitted yet", "factory-flow program manager factory-flow-pm", "development manager resolves the cause"},
+		"pass-failures":            {`<h2 id="factory-heading">Problems</h2>`, "Not working (1): a part of the harness is down, a task keeps failing, or a record cannot be read", `<span class="held-state">not working</span>`, "maintenance has failed 5 times", "Oct 4, 12:00 UTC; latest Oct 4, 12:20 UTC", "5 runs spent on it", "none admitted yet", "factory-flow program manager factory-flow-pm", "development manager resolves the cause"},
 		"pass-failures-unreadable": {"product pass failures could not be read whole: permission denied"},
 		// Each queued change by identifier and title, in the read model's words
 		// for where it stands: a change verified but not landed, and one whose
@@ -935,13 +935,13 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			"Merge queues",
 			"Merge queue for main: 3 waiting to land; 2 left the queue",
 			"Last pass: waiting — landing waits while another process lands a change on main",
-			"3. yoyodyne-ifd.230 Say on the run which check the stage is on — verified, not landed yet, in the harness's own queue",
-			"4. yoyodyne-ifd.231 Name the target branch in the landing line — uncertain whether it landed, in the harness's own queue — landing attempt 1 asked for moving main onto the candidate",
-			"5. yoyodyne-ifd.232 Keep the reviewer's summary on the card — waiting, in the harness's own queue",
+			"3. Say on the run which check the stage is on (yoyodyne-ifd.230) — verified, not landed yet, in the harness's own queue",
+			"4. Name the target branch in the landing line (yoyodyne-ifd.231) — uncertain whether it landed, in the harness's own queue — landing attempt 1 asked for moving main onto the candidate",
+			"5. Keep the reviewer's summary on the card (yoyodyne-ifd.232) — waiting, in the harness's own queue",
 			// A change handed back has left the queue: it is counted with the
 			// ones that landed and listed after the ones waiting, never among them.
-			"6. yoyodyne-ifd.226 Say the merge queue's figures for the day — handed back, in the harness's own queue — sent back to its run for repair",
-			"2. yoyodyne-ifd.222 Name the stale program managers on the channel — landed, in the harness's own queue — landed on main as 4b825dc642cb, confirmed on the target",
+			"6. Say the merge queue's figures for the day (yoyodyne-ifd.226) — handed back, in the harness's own queue — sent back to its run for repair",
+			"2. Name the stale program managers on the channel (yoyodyne-ifd.222) — landed, in the harness's own queue — landed on main as 4b825dc642cb, confirmed on the target",
 		},
 		// A queued change the read model marked as a problem, under the owner it
 		// names: a stop that repeats is the development manager's, with the
@@ -949,8 +949,8 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		// operator's, with that reason said; and a step past its bound is the
 		// development manager's with no stop to count.
 		"queues-stopped": {
-			"Problem, the development manager's to move: stopped the queue the same way on 3 passes in a row since 2026-09-19 13:57 UTC; it stops because a locked checkout record names a folder that is gone; waiting on somebody finding and clearing",
-			"Problem, the operator's to move, because it takes a credential or account only a person holds: stopped the queue the same way on 4 passes in a row since 2026-09-19 13:56 UTC; it stops because the forge refused the harness's token access; waiting on the step only a person can take",
+			"Problem, the development manager's to move: stopped the queue the same way on 3 passes in a row since 13:57 UTC; it stops because a locked checkout record names a folder that is gone; waiting on somebody finding and clearing",
+			"Problem, the operator's to move, because it takes a credential or account only a person holds: stopped the queue the same way on 4 passes in a row since 13:56 UTC; it stops because the forge refused the harness's token access; waiting on the step only a person can take",
 			"Problem, the development manager's to move: waiting on the queue's worker beginning to land it",
 		},
 		// What waits on the operator is the first section, open on load, its
@@ -1034,11 +1034,11 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			// and whose it is, and what else holds it beside the piles; the ready
 			// work waiting for a slot counted apart from it; and whether any of it
 			// is the operator's.
-			"waits on the development manager's decision about a stopped run (most)",
+			"waits on the development manager's decision about a stopped run",
 			"next: she decides what becomes of each stopped run: a repair, a re-run, a wait, a re-scope, or an escalation; whose: the development manager's",
-			"waits on the harness carrying out a decision already recorded (most)",
-			"is done in the Lead Product Manager's conversation, not by a run (most)",
-			"is parked by the Lead Product Manager (most)",
+			"waits on the harness carrying out a decision already recorded",
+			"is done in the Lead Product Manager's conversation, not by a run",
+			"is parked by the Lead Product Manager",
 			`<span class="stage-detail">awaiting a decision: 1, awaiting carry-out: 1</span>`,
 			`<span class="stage-unit">3 ready, waiting for a developer slot; 3 slots, all taken</span>`,
 			`<p id="pipeline-note" class="footnote">Nothing here is the operator's: only a change to the fundamental goals or an act only a person can perform is, and nothing here waits on one.</p>`,
@@ -1058,17 +1058,17 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			"at least $1,232.58 from 452 invocations",
 			"1 exchange record could not be read, so the cost is at least this much",
 			// What is broken, stalled, or degraded, one heading per kind with how
-			// many are under it; provider capacity listed as degraded, each run
+			// many are under it; provider capacity listed as slowed, each run
 			// and conversation with the registry's owner; what is blocked in the
 			// Blocked list's groups in its own section; and the one entry that is
 			// the operator's marked as his in words.
-			"Stalled (1): work on an open item, or a run still going, that should be moving and is not",
+			"Stalled (1): work that should be moving and is not",
 			`<h2 id="waiting-heading">Waiting on a decision</h2>`,
-			"Degraded (3): work still running, but slower or limited, including work held until the AI provider has capacity for it",
-			`<span class="held-state">blocked, yours</span>`,
+			"Slowed (3): work running slower or limited, including work held until the AI provider has capacity",
+			`<span class="held-state">waiting on a decision, yours</span>`,
 			"the harness's — nothing needs doing: the run asks the provider again by itself",
 			"the development manager's — the run stopped and its item is back with the development manager",
-			"2 waiting behind it; stood 8d05h; money not recorded",
+			"2 waiting behind it; stood 8 days 5 hours; money not recorded",
 			"none admitted yet",
 		},
 		// Each run names its developer slot and what that slot prefers, a slot
@@ -1103,8 +1103,8 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			"Lead Product Manager: 4 unhandled; no pass reads them",
 			"no role named: 3 unhandled; no pass reads them",
 		},
-		"grouping-slots": {"developing, 15m elapsed, in developer slot 1, which prefers the reliability label"},
-		"quiet":          {`<p id="yours-empty" class="empty">Nothing waits on you.</p>`, "Nothing waits on a decision by a role, on other work, or on the harness.", "Nothing is running, and no conversation has a turn in flight.", "The backlog is empty", "Nothing ran in the last 7 days", "Nothing is recorded as spent: no run, conversation, branch review, side thread, or exchange here has a priced record.", "Nothing is broken, stalled, or degraded, and no work is held on provider capacity.", `<p id="managers-empty" class="empty">No instance of the program manager role is configured, and none has a restart request open.</p>`},
+		"grouping-slots": {"developing, 15 minutes elapsed, in developer slot 1, which prefers the reliability label"},
+		"quiet":          {`<p id="yours-empty" class="empty">Nothing waits on you.</p>`, "Nothing waits on a decision by a role, on other work, or on the harness.", "Nothing is running, and no conversation has a turn in flight.", "The backlog is empty", "Nothing ran in the last 7 days", "Nothing is recorded as spent: no run, conversation, branch review, side thread, or exchange here has a priced record.", "Nothing is down, stalled, or slowed, and no work is held on provider capacity.", `<p id="managers-empty" class="empty">No instance of the program manager role is configured, and none has a restart request open.</p>`},
 		// What waits on the operator could not be read, so it is said as that
 		// and never as nothing waiting, and the queue could not be read.
 		"degraded":   {`<p id="yours-problem" class="problem">Could not be read: the recorded directives could not be read`, `<a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: could not be read</a>`, `<p id="pipeline-problem" class="problem">Could not be read: the admitted work could not be read`},
@@ -1118,7 +1118,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			`<button class="grouping-open stage-list" type="button" data-grouping="attention">List the 6 items</button>`,
 		},
 		"held": {
-			`<p id="banner" class="banner" role="status">Every role is paused`, "Degraded (4): work still running, but slower or limited, including work held until the AI provider has capacity for it", "every role is held by the provider's usage limit, since 2026-09-19 05:02 PDT, until 2026-09-19 11:50 PDT", "are ready and nothing is choosing work: Paused on the provider's usage limit until 2026-09-19 11:50 PDT (most)", "next: the harness asks again when the provider's usage limit resets; whose: nobody's", "Nothing here is the operator's: only a change to the fundamental goals or an act only a person can perform is", "the harness is choosing nothing: Paused on the provider's usage limit until 2026-09-19 11:50 PDT",
+			`<p id="banner" class="banner" role="status">Every role is paused`, "Slowed (4): work running slower or limited, including work held until the AI provider has capacity", "every role is held by the provider's usage limit, since 2026-09-19 05:02 PDT, until 2026-09-19 11:50 PDT", "are ready and nothing is choosing work: Paused on the provider's usage limit until 2026-09-19 11:50 PDT", "next: the harness asks again when the provider's usage limit resets; whose: nobody's", "Nothing here is the operator's: only a change to the fundamental goals or an act only a person can perform is", "the harness is choosing nothing: Paused on the provider's usage limit until 2026-09-19 11:50 PDT",
 			// One thing waiting, the provider holding every role, and it is the
 			// harness's rather than the operator's: the registry gives it to the
 			// harness, which resumes the roles when the limit resets.
@@ -1131,34 +1131,34 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		},
 		// A failed poll backs the page off: it says when it asks again, later
 		// than its ordinary clock.
-		"stale": {`class="freshness freshness-stale">stale<`, "so this is the reading from 14:05:09, and the page asks again in 20s, less often while the dashboard answers slowly or not at all"},
+		"stale": {`class="freshness freshness-stale">this reading is out of date; why is said under the header<`, "so this is the reading from 14:05 UTC, and the page asks again in 20 seconds, less often while the dashboard answers slowly or not at all"},
 		// The age of the snapshot each answer was served from: said beside the
 		// moment it was observed while it is fresh, said with how long the read
 		// took where that is longer than the interval, marked stale without a
 		// warning during routine lag, and said with the failure beside it where
 		// the dashboard's latest build failed. The render driver also checks
 		// just below, at, and just above the page's own age-warning threshold.
-		"snapshot":      {`class="freshness">taken 4s ago; asks again every 10 s<`},
-		"snapshot-old":  {`class="freshness freshness-stale">stale<`, `<p id="stale" class="stale" role="status" hidden></p>`},
-		"snapshot-slow": {`class="freshness">taken 1m ago, by a reading that took 58s; asks again every 10 s<`, `<p id="stale" class="stale" role="status" hidden></p>`},
+		"snapshot":      {`id="read-ago">, 4 seconds ago<`, `class="freshness">asks again every 10 seconds<`},
+		"snapshot-old":  {`class="freshness freshness-stale">this reading is out of date: the dashboard is reading it more slowly than its clock asks<`, `<p id="stale" class="stale" role="status" hidden></p>`},
+		"snapshot-slow": {`id="read-ago">, 1 minute ago, by a reading that took 58 seconds<`, `class="freshness">asks again every 10 seconds<`, `<p id="stale" class="stale" role="status" hidden></p>`},
 		"snapshot-failed": {
-			`class="freshness freshness-stale">stale<`, "The dashboard's last reading of the standing failed — bd list timed out after 30s — so what is shown is the reading taken 34s ago.",
-			`<p id="throughput-stale" class="stale" role="status">The dashboard's last reading of the throughput failed — the state root could not be resolved — so what is shown is the reading taken 1m ago.</p>`,
+			`class="freshness freshness-stale">this reading is out of date; why is said under the header<`, "The dashboard's last reading of the standing failed — bd list timed out after 30s — so what is shown is the reading taken 34 seconds ago.",
+			`<p id="throughput-stale" class="stale" role="status">The dashboard's last reading of the throughput failed — the state root could not be resolved — so what is shown is the reading taken 1 minute ago.</p>`,
 		},
 		// The tracker listing the open and ready work came from: said with the
 		// time it was taken, and where the latest listing failed, said as the
 		// last good one with its time beside the failure.
-		"listing": {`class="freshness">taken 4s ago; open and ready work as the tracker listed it at 14:04:20; asks again every 10 s<`},
+		"listing": {`class="freshness">open and ready work as the tracker listed it at Sep 18, 14:04 UTC; asks again every 10 seconds<`},
 		"listing-failed": {
-			`class="freshness freshness-stale">stale<`,
-			"The tracker's latest listing of open and ready work failed at 14:04:50 — the listing of every item: bd list timed out after 30s — so the open and ready work shown is the tracker's last good listing, taken at 14:02:00.",
+			`class="freshness freshness-stale">this reading is out of date; why is said under the header<`,
+			"The tracker's latest listing of open and ready work failed at Sep 18, 14:04 UTC — the listing of every item: bd list timed out after 30s — so the open and ready work shown is the tracker's last good listing, taken at Sep 18, 14:02 UTC.",
 		},
-		"throughput-stale": {`class="freshness freshness-stale">stale<`, "The last reading failed for the throughput", `<p id="throughput-stale" class="stale" role="status">The last reading failed`},
+		"throughput-stale": {`class="freshness freshness-stale">this reading is out of date; why is said under the header<`, "The last reading failed for the throughput", `<p id="throughput-stale" class="stale" role="status">The last reading failed`},
 		// The spend box while the month is still being priced, and after a poll
 		// that failed on a page that had already been drawn: the figures it had
 		// stay, marked stale, rather than the box going blank.
 		"spend-pending": {`<section id="spend" class="panel spend" data-state="loading"`, "Pricing the last thirty days…"},
-		"spend-stale":   {`class="freshness freshness-stale">stale<`, "The last reading failed for the spend", `<p id="spend-stale" class="stale" role="status">The last reading failed`, "at least $191.53 from 84 invocations"},
+		"spend-stale":   {`class="freshness freshness-stale">this reading is out of date; why is said under the header<`, "The last reading failed for the spend", `<p id="spend-stale" class="stale" role="status">The last reading failed`, "at least $191.53 from 84 invocations"},
 		// The month behind the box: one line per local day, newest first, with
 		// the by-kind split beside each; the days the log does not reach saying
 		// so rather than reading as zero; and the two lines that are not days —
@@ -1185,8 +1185,8 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			// read model names it.
 			`<h2 id="card-heading" class="popup-title">(P1, dashboard) Dashboard 3 of 3: the page, five sections, with its empty, loading, and error states (yoyodyne-ifd.141.3)</h2>`,
 			"<dt>Id</dt>", "<dt>Title</dt>", "<dt>Status</dt>", "<dt>Held by</dt>", "<dt>Priority</dt>", "<dt>Labels</dt>", "<dt>Parent</dt>", "<dt>Description</dt>", "<dt>Design</dt>", "<dt>Acceptance criteria</dt>", "<dt>Notes</dt>", "<dt>Run</dt>",
-			"<dd>in_progress</dd>", "<dd>a running run, run-c07d6849e1f55fd7b982600b8f97a303</dd>", "<dd>P1 (0 is the most urgent, 4 the least)</dd>", "<dd>dashboard</dd>", "<dd>yoyodyne-ifd.141</dd>",
-			`<p class="card-run-flight">in flight — developing, 12m elapsed, $3.41 so far, in developer slot 1, which prefers the reliability label</p>`,
+			"<dd>being worked on</dd>", "<dd>a running run, run-c07d6849e1f55fd7b982600b8f97a303</dd>", "<dd>P1 (0 is the most urgent, 4 the least)</dd>", "<dd>dashboard</dd>", "<dd>yoyodyne-ifd.141</dd>",
+			`<p class="card-run-flight">in flight — developing, 12 minutes elapsed, $3.41 so far, in developer slot 1, which prefers the reliability label</p>`,
 			"branch: yoyodyne/yoyodyne-ifd-141-3/c07d6849",
 			"developer session: 0f2c41ab-7e05-4c3d-9a1b-6e8f0d2a4c71",
 		},
@@ -1201,7 +1201,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			`<span class="grouping-detail">waiting on yoyodyne-ifd.199</span>`,
 			`data-item="yoyodyne-ifd.219"`,
 		},
-		"grouping-landed": {`Landed last 7 days (4 items)`, "from 2026-09-13, local days, newest first", `data-item="yoyodyne-ifd.439"`, "landed 2026-09-19 13:41:00", `data-item="yoyodyne-ifd.435"`},
+		"grouping-landed": {`Landed last 7 days (4 items)`, "from 2026-09-13, local days, newest first", `data-item="yoyodyne-ifd.439"`, "landed 13:41 UTC", `data-item="yoyodyne-ifd.435"`},
 		"grouping-empty":  {`<h2 id="grouping-heading" class="popup-title">Startable</h2>`, "the harness is choosing nothing: Paused on the provider's usage limit until 2026-09-19 11:50 PDT", `<p id="grouping-empty" class="empty">No admitted item is startable.</p>`},
 		"grouping-error":  {`<h2 id="grouping-heading" class="popup-title">Admitted</h2>`, "Could not be read: the admitted work could not be read: bd list", "yoyo doctor says whether bd answers in this checkout"},
 		// The card over the grouping it was opened from: a stopped run with its
@@ -1211,9 +1211,9 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			"next: she decides what becomes of each stopped run", `data-item="yoyodyne-ifd.153"`,
 			// Each held item says since when, in the reader's zone — the renders are
 			// drawn in UTC — and how long before the reading that was.
-			"held since 2026-09-10 08:00 UTC, 9 days ago; run run-5035c832 stopped on it",
+			"held since Sep 10, 08:00 UTC, 9 days 6 hours ago; run run-5035c832 stopped on it",
 			`<h2 id="card-heading" class="popup-title">Triage names the phase a run stopped in</h2>`,
-			`<p class="card-run-preserved">preserved: stopped, reviewing — work preserved</p>`,
+			`<p class="card-run-preserved">preserved: stopped, in review — work preserved</p>`,
 			"reason: review: the reviewer asked for repair 3 times",
 			// The fields the item's record does not hold are named together in
 			// the card's one last line rather than a row each.
@@ -1246,7 +1246,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			`<button class="item-open item-id" type="button" data-item="yoyodyne-ifd.210">yoyodyne-ifd.210</button>`,
 			"<dt>Proposed change</dt>", "<dd>The design should say that configuration selects sequence and never grants authority.</dd>",
 			"<dt>Why</dt>", "<dd>The invariant exists and the design does not cite it.</dd>",
-			"<dt>Raised</dt>", "<dd>2026-09-19 11:20:00</dd>", "<dd>amendment-3f9a1c2e8b7d4f6a9c1e2b3d4f5a6b7c</dd>",
+			"<dt>Raised</dt>", "<dd>11:20 UTC</dd>", "<dd>amendment-3f9a1c2e8b7d4f6a9c1e2b3d4f5a6b7c</dd>",
 			// The ownership registry's answer, from the read model: what ends the
 			// entry and what that needs, and no operator's reason on an entry that
 			// is not his.
@@ -1267,7 +1267,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			`<h2 id="card-heading" class="popup-title">run not finished</h2>`,
 			"<dd>the harness's — `yoyo reconcile` finishes the run's cleanup and records it</dd>",
 			"<dt>Run</dt>", "<dd>run-2b6f0d3e8a1c4f7b9e5d2a8c6f1b3e70</dd>",
-			`data-item="yoyodyne-ifd.222"`, "<dt>Ended</dt>", "<dd>succeeded</dd>", "<dt>Phase</dt>", "<dd>cleaning_up</dd>",
+			`data-item="yoyodyne-ifd.222"`, "<dt>Ended</dt>", "<dd>succeeded</dd>", "<dt>Stage</dt>", "<dd>cleaning up after itself</dd>",
 		},
 		// A carried item's card: the item and the role.
 		"attention-carried-item": {
@@ -1283,7 +1283,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		// list empty; and one that finds the line unreadable says so on both.
 		// Decline on a Blocked entry opens that decision with its reason asked for.
 		"decide-from-blocked":  {`<textarea id="decide-reason"></textarea>`, "amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d"},
-		"attention-settled":    {`<p id="grouping-empty" class="empty">Nothing waits on the operator or anybody else.</p>`, "This entry is no longer waiting: it was settled since the page last read where the harness stands, at 14:15:09."},
+		"attention-settled":    {`<p id="grouping-empty" class="empty">Nothing waits on the operator or anybody else.</p>`, "This entry is no longer waiting: it was settled since the page last read where the harness stands, at 14:15 UTC."},
 		"attention-unreadable": {`<p id="grouping-problem" class="problem">Could not be read: the recorded directives could not be read`, `<p id="card-problem" class="problem">Could not be read: the recorded directives could not be read`},
 		// The count of work outside the open epics is the Blocked list's
 		// group's, said once in its heading, though the needs-a-human line marks
@@ -1345,7 +1345,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 	// The held items are listed oldest hold first, in the order the model gave
 	// them. The two held waits are two piles now, so the order is read where
 	// both are listed: the whole of what is held back.
-	if held := page("grouping"); !strings.Contains(held, "held since 2026-09-19") || strings.Index(held, "held since 2026-09-10") > strings.Index(held, "held since 2026-09-19") {
+	if held := page("grouping"); !strings.Contains(held, "held since 11:05 UTC") || strings.Index(held, "held since Sep 10") > strings.Index(held, "held since 11:05 UTC") {
 		t.Errorf("what is held back does not list the oldest hold first")
 	}
 	for _, scenario := range []string{"degraded", "unreadable"} {
@@ -1411,7 +1411,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 	// A finished document to be put in place says where it goes, and waits since
 	// it waited for that rather than since it was written.
 	placementCard := strings.Join(strings.Fields(page("attention-placement")), " ")
-	for _, said := range []string{"<dt>Goes to repository</dt> <dd>/work/intent</dd>", "<dt>Goes to file</dt> <dd>docs/designs/ownership-and-the-operator.md</dd>", "<dt>Waiting since</dt> <dd>2026-09-18 07:30:00</dd>"} {
+	for _, said := range []string{"<dt>Goes to repository</dt> <dd>/work/intent</dd>", "<dt>Goes to file</dt> <dd>docs/designs/ownership-and-the-operator.md</dd>", "<dt>Waiting since</dt> <dd>Sep 18, 07:30 UTC</dd>"} {
 		if !strings.Contains(placementCard, said) {
 			t.Errorf("the placement card does not say %q", said)
 		}
@@ -1450,7 +1450,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 	}
 	row := html.UnescapeString(page("busy"))
 	for _, words := range []string{
-		"its scheduled pass was cancelled before it completed at 2026-09-19 13:45 UTC — the harness's — " + missed.Says,
+		"its scheduled pass was cancelled before it completed at 13:45 UTC — the harness's — " + missed.Says,
 	} {
 		if !strings.Contains(row, words) {
 			t.Errorf("the busy render does not say docs-pgm's missed pass on its row: want %q", words)
@@ -1469,7 +1469,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 	for _, words := range []string{
 		"<dt>Missed pass</dt>",
 		"<li>its scheduled pass was cancelled before it completed</li>",
-		"<li>at 2026-09-19 13:45 UTC, recorded missed at 2026-09-19 13:50 UTC</li>",
+		"<li>at 13:45 UTC, recorded missed at 13:50 UTC</li>",
 		"<li>cause: " + missed.Says + "</li>",
 		"<li>the harness's move: its next completed pass ends this</li>",
 	} {
@@ -1487,10 +1487,10 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		t.Errorf("the factory-pgm report card does not open with Completed, Handed off, and Blocked on a human ahead of its status and summary")
 	}
 	for _, words := range []string{
-		"<li>\u201cRetire the operator's maintenance job\u201d (yoyodyne-ifd.434.9) — closed, 2026-09-19 11:20 UTC</li>",
-		"<li>\u201cMove the checkout timeout out of the hot path\u201d (yoyodyne-ifd.434.12) — admitted, to a developer, 2026-09-19 07:58 UTC</li>",
-		"<li>exchange-0123456789abcdef — asked: is developer slot 2 stuck?, to the development manager, 2026-09-19 07:50 UTC</li>",
-		"<li>\u201cRead the forge job logs behind pull request 866\u201d (yoyodyne-ifd.434.15): grant the harness's token read access to the repository's Actions — a repository setting the harness's token cannot change; since 2026-09-18 16:40 UTC; cleared when the act is recorded on report-00000000000000000000000000000077</li>",
+		"<li>\u201cRetire the operator's maintenance job\u201d (yoyodyne-ifd.434.9) — closed, 11:20 UTC</li>",
+		"<li>\u201cMove the checkout timeout out of the hot path\u201d (yoyodyne-ifd.434.12) — admitted, to a developer, 07:58 UTC</li>",
+		"<li>exchange-0123456789abcdef — asked: is developer slot 2 stuck?, to the development manager, 07:50 UTC</li>",
+		"<li>\u201cRead the forge job logs behind pull request 866\u201d (yoyodyne-ifd.434.15): grant the harness's token read access to the repository's Actions — a repository setting the harness's token cannot change; since Sep 18, 16:40 UTC; cleared when the act is recorded on report-00000000000000000000000000000077</li>",
 	} {
 		if !strings.Contains(opening, words) {
 			t.Errorf("the factory-pgm report card does not list %q", words)

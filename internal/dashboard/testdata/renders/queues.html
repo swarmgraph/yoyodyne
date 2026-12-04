@@ -13,9 +13,10 @@
         <h1>yoyodyne</h1>
       </div>
       <p class="observed">
-        observed
-        <time id="observed-at" datetime="2026-09-19T14:05:09Z">14:05:09</time>
-        <span id="freshness" class="freshness">asks again every 10 s</span>
+        last read
+        <time id="observed-at" datetime="2026-09-19T14:05:09Z">14:05 UTC</time>
+        <span id="read-ago"></span>
+        <span id="freshness" class="freshness">asks again every 10 seconds</span>
       </p>
       <p class="header-links">
         <a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: 0</a>
@@ -264,10 +265,10 @@
         <section id="factory" class="panel factory" data-state="empty" aria-labelledby="factory-heading">
           <div class="panel-head">
             <h2 id="factory-heading">Problems</h2>
-            <p class="panel-note">everything the harness is not doing that it should, where nothing in the ordinary flow fixes it by itself, broken first; each with how long it has stood, what it has cost, who has to act next, the work item that fixes it, and how many it covers. Work held on provider capacity is listed here as degraded. What waits on a decision is in its own sections above.</p>
+            <p class="panel-note">everything the harness is not doing that it should, where nothing in the ordinary flow fixes it by itself, what is not working first; each with how long it has stood, what it has cost, who has to act next, the work item that fixes it, and how many it covers. Work held on provider capacity is listed here as slowed. What waits on a decision is in its own sections above.</p>
           </div>
           <div class="section-empty">
-            <p id="factory-empty" class="empty">Nothing is broken, stalled, or degraded, and no work is held on provider capacity.</p>
+            <p id="factory-empty" class="empty">Nothing is down, stalled, or slowed, and no work is held on provider capacity.</p>
           </div>
         </section>
         <section id="queues" class="panel queues" data-state="ready" aria-labelledby="queues-heading">
@@ -288,11 +289,11 @@
                 </h3>
                 <p class="held-reason">Last pass: waiting — landing waits while another process lands a change on main</p>
                 <ul class="held-list">
-                  <li class="held-reason">3. yoyodyne-ifd.230 Say on the run which check the stage is on — verified, not landed yet, in the harness's own queue — candidate 1 passed its checks and its independent review and has not begun to land</li>
-                  <li class="held-reason">4. yoyodyne-ifd.231 Name the target branch in the landing line — uncertain whether it landed, in the harness's own queue — landing attempt 1 asked for moving main onto the candidate, and nothing has established what became of it yet</li>
-                  <li class="held-reason">5. yoyodyne-ifd.232 Keep the reviewer's summary on the card — waiting, in the harness's own queue — waiting for its turn; no candidate has been built for it yet</li>
-                  <li class="held-reason">6. yoyodyne-ifd.226 Say the merge queue's figures for the day — handed back, in the harness's own queue — sent back to its run for repair; the next move is the developer's: make test failed on the candidate</li>
-                  <li class="held-reason">2. yoyodyne-ifd.222 Name the stale program managers on the channel — landed, in the harness's own queue — landed on main as 4b825dc642cb, confirmed on the target</li>
+                  <li class="held-reason">3. Say on the run which check the stage is on (yoyodyne-ifd.230) — verified, not landed yet, in the harness's own queue — candidate 1 passed its checks and its independent review and has not begun to land</li>
+                  <li class="held-reason">4. Name the target branch in the landing line (yoyodyne-ifd.231) — uncertain whether it landed, in the harness's own queue — landing attempt 1 asked for moving main onto the candidate, and nothing has established what became of it yet</li>
+                  <li class="held-reason">5. Keep the reviewer's summary on the card (yoyodyne-ifd.232) — waiting, in the harness's own queue — waiting for its turn; no candidate has been built for it yet</li>
+                  <li class="held-reason">6. Say the merge queue's figures for the day (yoyodyne-ifd.226) — handed back, in the harness's own queue — sent back to its run for repair; the next move is the developer's: make test failed on the candidate</li>
+                  <li class="held-reason">2. Name the stale program managers on the channel (yoyodyne-ifd.222) — landed, in the harness's own queue — landed on main as 4b825dc642cb, confirmed on the target</li>
                 </ul>
                 <p class="show-all-line" hidden>
                   <button class="show-all" type="button" data-show-all="queue:main">Show all 5</button>
@@ -343,6 +344,7 @@
         </section>
       </div>
     </main>
+    <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
     <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
   </body>
 </html>

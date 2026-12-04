@@ -13,9 +13,10 @@
         <h1>yoyodyne</h1>
       </div>
       <p class="observed">
-        observed
-        <time id="observed-at" datetime="2026-09-19T14:05:09Z">14:05:09</time>
-        <span id="freshness" class="freshness">asks again every 10 s</span>
+        last read
+        <time id="observed-at" datetime="2026-09-19T14:05:09Z">14:05 UTC</time>
+        <span id="read-ago"></span>
+        <span id="freshness" class="freshness">asks again every 10 seconds</span>
       </p>
       <p class="header-links">
         <a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: 0</a>
@@ -249,7 +250,7 @@
                 <li class="card card-run">
                   <div class="card-head">
                     <span class="card-kind">developer run</span>
-                    <span class="phase">checking</span>
+                    <span class="phase">running the checks</span>
                   </div>
                   <h3 class="card-title">
                     <button class="item-open" type="button" data-item="yoyodyne-ifd.372">Checks still running</button>
@@ -257,12 +258,12 @@
                   <p class="card-meta">
                     <button class="item-open item-id" type="button" data-item="yoyodyne-ifd.372">yoyodyne-ifd.372</button>
                     <span class="sep"> · </span>
-                    <span class="elapsed">12m elapsed</span>
+                    <span class="elapsed">12 minutes elapsed</span>
                     <span class="sep"> · </span>
                     <span class="spend">$3.41 so far</span>
                   </p>
                   <p class="card-provenance">claude-code · claude-opus-5 · account default</p>
-                  <p class="card-id">started 2026-09-19 13:53:00 · run-live</p>
+                  <p class="card-id">started 13:53 UTC · run-live</p>
                 </li>
               </ul>
               <p id="cards-more" class="show-all-line" hidden>
@@ -316,14 +317,14 @@
         <section id="factory" class="panel factory" data-state="ready" aria-labelledby="factory-heading">
           <div class="panel-head">
             <h2 id="factory-heading">Problems</h2>
-            <p class="panel-note">everything the harness is not doing that it should, where nothing in the ordinary flow fixes it by itself, broken first; each with how long it has stood, what it has cost, who has to act next, the work item that fixes it, and how many it covers. Work held on provider capacity is listed here as degraded. What waits on a decision is in its own sections above.</p>
+            <p class="panel-note">everything the harness is not doing that it should, where nothing in the ordinary flow fixes it by itself, what is not working first; each with how long it has stood, what it has cost, who has to act next, the work item that fixes it, and how many it covers. Work held on provider capacity is listed here as slowed. What waits on a decision is in its own sections above.</p>
           </div>
           <div class="section-ready">
             <ul id="factory-problems" class="degraded" hidden></ul>
             <div id="factory-kinds" class="problem-kinds">
               <div class="problem-kind problem-kind-stalled">
                 <h3 class="problem-kind-heading">
-                  <button class="fold" type="button" data-fold="problems:stalled" aria-expanded="true">Stalled (3): work on an open item, or a run still going, that should be moving and is not</button>
+                  <button class="fold" type="button" data-fold="problems:stalled" aria-expanded="true">Stalled (3): work that should be moving and is not</button>
                 </h3>
                 <ul class="held-list">
                   <li class="held problem problem-stalled">
@@ -420,13 +421,13 @@
               </div>
               <div class="problem-kind problem-kind-leftover">
                 <h3 class="problem-kind-heading">
-                  <button class="fold" type="button" data-fold="problems:leftover" aria-expanded="false">Leftovers of finished work (1): on closed items, or cleanups handed to the development manager; none of it is counted as stalled</button>
+                  <button class="fold" type="button" data-fold="problems:leftover" aria-expanded="false">Cleanup after finished work (1): on closed items, or cleanups handed to the development manager; none of it counts as stalled</button>
                 </h3>
                 <ul class="held-list" hidden>
                   <li class="held problem problem-leftover">
                     <div class="held-head">
                       <span class="held-kind">run not finished</span>
-                      <span class="held-state">leftover</span>
+                      <span class="held-state">cleanup after finished work</span>
                     </div>
                     <h3 class="held-title">cleanup of the branch and worktree for yoyodyne-ifd.222 is not finished: remove worktree: directory busy</h3>
                     <dl class="held-facts">
@@ -452,7 +453,7 @@
                       </div>
                     </dl>
                     <p class="held-reason">Left over: the maintenance pass's clean-up to settle what the run left once it ended of run run-cleanup has failed the same way on 3 passes in a row: clean up reconciled run run-cleanup: worktree path is not a registered worktree; it was handed to the development manager in report report-0123456789abcdef0123456789abcdef, and the harness now tries it once a day, or at once when its run or item changes or the harness moves to a new build, until it succeeds or she decides to try it again now or to stop trying it.</p>
-                    <p class="held-reason">Next tried after 2026-09-22 13:00 UTC, unless its run or item changes first.</p>
+                    <p class="held-reason">Next tried after Sep 22, 13:00 UTC, unless its run or item changes first.</p>
                   </li>
                 </ul>
                 <p class="show-all-line" hidden>
@@ -504,6 +505,7 @@
         </section>
       </div>
     </main>
+    <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
     <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
   </body>
 </html>
