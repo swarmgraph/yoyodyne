@@ -897,6 +897,9 @@ func openPull(configPath string, stderr io.Writer) (orchestrator.Pull, error) {
 		// recorded by the dispatch that met it, holds the choosing until a check
 		// finds them in force again or this session runs another build.
 		LaunchSettings: parts.launchSettings,
+		// A run whose review waits on the reading guard hold, recorded by the
+		// review that met it, is continued once the hold lifts.
+		ReadingGuard: parts.readingGuard,
 		// The merge queues are worked beside every pull, whatever
 		// execution.merge_queue says now: an entry admitted while it was on
 		// drains in the mode it was admitted in after it is turned off.

@@ -14,6 +14,12 @@ package orchestrator
 // attempt, no relaunch, no review round, and no stop. The asking again is the
 // check, so the first reading session on that provider that starts lifts the
 // hold, and a refusal on another harness build opens a fresh hold in its place.
+//
+// A developer run does not wait holding its developer slot: it records the
+// wait on itself (runstate.ReadingGuardWait), gives the slot back and stops,
+// and a watching session's pull continues it once the hold has lifted
+// (readingGuardLifted). A run that holds no developer slot, a document's
+// landing, waits in its own process.
 
 import (
 	"context"
@@ -101,17 +107,115 @@ func (p Pipeline) noticeReadingGuardServed(provider domain.Backend) error {
 
 // waitOnReadingGuard records the hold this review met and waits the probe
 // interval before the review is asked again. It touches no counter: it is
-// reached instead of everything that charges a failed review. The wait is the
-// probe interval a provider outage waits, and it records no pause on the run:
-// a process that dies in it leaves the run where it stood before this review
-// was asked for.
+// reached instead of everything that charges a failed review. It is the wait
+// of a run that holds no developer slot (a document's or an outside file's
+// landing, runstate.State.HarnessAuthored), which gives nothing back by
+// stopping, and it records no pause on the run: a process that dies in it
+// leaves the run where it stood before this review was asked for. A developer
+// run stops to wait instead (holdOnReadingGuard).
 func (a *activeRun) waitOnReadingGuard(ctx context.Context, provider domain.Backend, found backend.LaunchSettingsCheck) error {
-	p := a.pipeline
+	a.noticeReadingGuardFor(provider, found)
+	return a.pipeline.sleep(ctx, a.outageProbe())
+}
+
+// noticeReadingGuardFor records the hold this run's review met.
+func (a *activeRun) noticeReadingGuardFor(provider domain.Backend, found backend.LaunchSettingsCheck) {
 	waiting := fmt.Sprintf("the review of run %s of %s", a.state.RunID, a.state.WorkItemID)
-	if err := p.noticeReadingGuardOff(provider, found, waiting); err != nil {
+	if err := a.pipeline.noticeReadingGuardOff(provider, found, waiting); err != nil {
 		// Losing the record loses the one report, not the wait; it is said on
 		// the outcome as an outage that could not be recorded is.
 		a.outcome.ProviderOutageProblem = err.Error()
 	}
-	return p.sleep(ctx, a.outageProbe())
+}
+
+// readingGuardPause is a developer run that stopped before its review to wait
+// on the reading guard hold. Like the epic wait it is an error only so that it
+// travels the path a stopped step travels.
+type readingGuardPause struct{ wait runstate.ReadingGuardWait }
+
+func (e readingGuardPause) Error() string {
+	return "the review was not started and the run waits on " + e.wait.Summary()
+}
+
+// holdOnReadingGuard records the hold this review met, and stops the run to
+// wait on it with its developer slot given back (runstate.ReadingGuardWait),
+// as a run paused on its item's dependencies does. Whatever holds the run
+// otherwise — a watching session's pull — continues it once the hold has
+// lifted (readingGuardLifted). Nothing is charged: no repair attempt, no
+// relaunch, no review round, and no stop.
+func (a *activeRun) holdOnReadingGuard(ctx context.Context, provider domain.Backend, found backend.LaunchSettingsCheck) error {
+	a.noticeReadingGuardFor(provider, found)
+	p := a.pipeline
+	waiting, err := p.Store.Update(ctx, a.state.RunID, runstate.ReadingGuardWaitStarted{
+		Provider: provider, SessionID: a.state.ProviderSessionID, HarnessCommit: a.state.HarnessCommit,
+		LastSequence: a.state.LastSequence, At: p.clock().Now(),
+	})
+	if err != nil {
+		return fmt.Errorf("record that run %s waits on the reading guard hold: %w", a.state.RunID, err)
+	}
+	a.state = waiting
+	if !waiting.ReadingGuardWait.Waiting() {
+		// The store wrote nothing: the run has no checkout to wait with, which
+		// no run reaching its review lacks. It is said rather than waited on
+		// while holding the slot.
+		return fmt.Errorf("run %s could not be recorded waiting on the reading guard hold, because it has no checkout to wait with", a.state.RunID)
+	}
+	return readingGuardPause{wait: *waiting.ReadingGuardWait}
+}
+
+// pausedForReadingGuard reports a run whose review waits on the reading guard
+// hold and can be taken up again.
+func pausedForReadingGuard(state runstate.State) bool {
+	if state.Status != runstate.StatusRunning || !state.ReadingGuardWait.Waiting() {
+		return false
+	}
+	return state.WorktreePath != "" && state.Branch != "" && state.BaseCommit != ""
+}
+
+// pauseForReadingGuard reports the run as waiting, on the terms every pause
+// keeps. Nothing is written on the work item: the hold is reported once for
+// the product (runstate.ReadingGuardHoldReport), and a note on each waiting
+// item every time its review is asked again would say the same thing each
+// time. The run's record says what it waits on, which status reads.
+func (a *activeRun) pauseForReadingGuard(paused readingGuardPause) (Outcome, error) {
+	a.outcome.Status = runstate.StatusRunning
+	a.outcome.Phase = a.state.Phase
+	a.outcome.Paused = true
+	wait := paused.wait
+	a.outcome.PausedOnReadingGuard = &wait
+	a.outcome.Branch = a.state.Branch
+	a.outcome.WorktreePath = a.state.WorktreePath
+	a.outcome.BaseCommit = a.state.BaseCommit
+	a.outcome.ProviderSessionID = a.state.ProviderSessionID
+	return a.outcome, nil
+}
+
+// ScheduleReadingGuard is the product's reading guard hold as a watching
+// session's pull reads it, to decide when a run waiting on it is continued.
+type ScheduleReadingGuard interface {
+	Standing() (runstate.LaunchSettingsHold, bool, error)
+}
+
+// readingGuardLifted says whether a run waiting on the reading guard hold may
+// be continued now, and why, or why not: once no hold stands on its provider,
+// as a run paused on a dependency is continued once that work closes. The pull
+// only reads the record. It re-checks nothing about the hold's cause and keeps
+// no timer of its own: the check runner is the one schedule that does that
+// (docs/designs/follow-ups.md), and the hold is lifted by the first reading
+// session on that provider that starts (noticeReadingGuardServed and the
+// architect's own, internal/chat/readingguard.go).
+func readingGuardLifted(holds ScheduleReadingGuard, state runstate.State) (bool, string) {
+	wait := state.ReadingGuardWait
+	since := wait.Since.Local().Format("2006-01-02 15:04 MST")
+	if holds == nil {
+		return false, fmt.Sprintf("run %s's review waits on %s since %s, and this session was given no record of the hold to read whether it has lifted", state.RunID, wait.Summary(), since)
+	}
+	hold, standing, err := holds.Standing()
+	if err != nil {
+		return false, fmt.Sprintf("run %s's review waits on %s since %s, and whether the hold has lifted could not be read: %v", state.RunID, wait.Summary(), since, err)
+	}
+	if standing && hold.Provider == wait.Provider {
+		return false, fmt.Sprintf("run %s's review waits on %s since %s; it is continued once the hold lifts, which the first reviewer or reading architect started on %s does", state.RunID, wait.Summary(), since, wait.Provider)
+	}
+	return true, fmt.Sprintf("run %s's review waited on %s since %s, and the hold has lifted, so the harness is continuing it in its own worktree and developer session", state.RunID, wait.Summary(), since)
 }
