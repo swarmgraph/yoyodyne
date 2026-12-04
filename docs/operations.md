@@ -3885,7 +3885,7 @@ waiting on and, for a lapsed login, the exact command that logs the refused
 account in again — the one `yoyo doctor` prints for that account.
 
 ```text
-The provider is not authenticated; the operator must log in: every role is waiting on it, and the harness asks again on its own until it answers; 3 turns refused since 2026-09-17T15:17:00Z (claude-code, account default)
+The provider is not authenticated; the operator must log in: every role is waiting on it, and the harness asks again on its own until it answers; 3 turns refused since 2026-09-17 08:17 PDT (claude-code, account default)
 Running: nothing
 ...
 Needs a human (1):
@@ -7731,12 +7731,12 @@ work never records because it is not the thing being refused: **the provider
 holding every role at once**.
 
 ```text
-Every role is paused on the provider's usage limit until 2026-09-13T03:00:00Z: all 5 agents run on opus and none names an alternate, so nothing fails over; 134 turns refused since 2026-09-08T07:38:40Z
+Every role is paused on the provider's usage limit until 2026-09-12 20:00 PDT: all 5 agents run on opus and none names an alternate, so nothing fails over; 134 turns refused since 2026-09-08 00:38 PDT
 Running: nothing
 ...
 Needs a human: nothing
 Waiting on the harness (1):
-  every role is held by the provider's usage limit, since 2026-09-08T07:38:40Z, until 2026-09-13T03:00:00Z — the harness's — the window lifts on the provider's clock, and enabling failover on the agents is what would move the work onto another model before it does
+  every role is held by the provider's usage limit, since 2026-09-08 00:38 PDT, until 2026-09-12 20:00 PDT — the harness's — the window lifts on the provider's clock, and enabling failover on the agents is what would move the work onto another model before it does
 ```
 
 It is read from the [refusals the harness records outside a run](#a-provider-refusal-outside-a-run)
@@ -8246,7 +8246,7 @@ group's entries are printed under it:
 ```text
 Blocked (12, not counting 74 outside the open epics):
   >> Waiting on you: 1 <<
-    - all harness activity is held, since 2026-12-02T18:00:00Z — the operator's — nothing runs until `yoyo resume` lifts it
+    - all harness activity is held, since 2026-12-02 10:00 PST — the operator's — nothing runs until `yoyo resume` lifts it
       Type `yoyo resume`: lifts your hold, so the harness starts work again
   Waiting on the architect: 10
   Waiting on the development manager: 1

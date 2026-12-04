@@ -19,7 +19,9 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 // clockTime is a time of day, "14:05" or "14:05:09", with what follows it: an
@@ -181,6 +183,19 @@ func TestMomentFaultsTellAZonedMomentFromOneWithout(t *testing.T) {
 	} {
 		if faults := momentFaults(text); len(faults) != 1 {
 			t.Errorf("momentFaults(%q) = %q, want one", text, faults)
+		}
+	}
+}
+
+// The provider outage sentence the saved summaries carry is the one the run
+// records write (runstate.ProviderOutage.Says), so a sample cannot keep a
+// moment the code no longer writes, or say one the code does not.
+func TestTheSummariesSayTheProviderOutageAsTheRunRecordsWriteIt(t *testing.T) {
+	outage := runstate.ProviderOutage{Cause: domain.ProviderUnauthenticated, Since: time.Date(2026, 10, 26, 1, 0, 0, 0, time.UTC)}
+	said := outage.Says()
+	for _, name := range []string{"summary-busy", "summary-decisions", "summary-stopped", "summary-week"} {
+		if !strings.Contains(string(fixture(t, name)), said) {
+			t.Errorf("sample %s does not carry the provider outage as the run records write it: %q", name, said)
 		}
 	}
 }

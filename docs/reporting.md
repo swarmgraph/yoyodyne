@@ -2034,8 +2034,8 @@ being served through, that is **the provider holding every role**, and it is
 said as a state:
 
 > Every role is paused on the provider's usage limit until
-> 2026-09-13T03:00:00Z: all 5 agents run on opus and none names an alternate,
-> so nothing fails over; 134 turns refused since 2026-09-08T07:38:40Z. Nothing
+> 2026-09-12 20:00 PDT: all 5 agents run on opus and none names an alternate,
+> so nothing fails over; 134 turns refused since 2026-09-08 00:38 PDT. Nothing
 > has moved on this product for 26 hours: every turn every role would take asks
 > a model the provider is refusing, and nothing any of them may fail over to is
 > being served either. The window lifts on the provider's clock; failover on
@@ -2126,7 +2126,7 @@ the command `yoyo doctor` prints for it, read from the same attention entry
 
 > @operator The provider is not authenticated; the operator must log in: every
 > role is waiting on it, and the harness asks again on its own until it
-> answers; 3 turns refused since 2026-09-17T15:17:00Z (claude-code, account
+> answers; 3 turns refused since 2026-09-17 08:17 PDT (claude-code, account
 > default). Every run in flight is waiting on it with its claim, its branch,
 > and its worktree kept, no relaunch or repair attempt is being spent, and the
 > intake brake is not tripping on it. The harness asks again on its own;

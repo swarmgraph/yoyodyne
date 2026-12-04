@@ -125,7 +125,7 @@ func TestAProviderOutageSaysWhatTheOperatorDoesAboutIt(t *testing.T) {
 	since := time.Date(2026, 9, 17, 18, 17, 0, 0, time.UTC)
 	unauthenticated := ProviderOutage{Cause: domain.ProviderUnauthenticated, Since: since, Refusals: 3, Provider: domain.BackendClaudeCode, AccountAlias: "default"}
 	if said := unauthenticated.Says(); !strings.HasPrefix(said, "The provider is not authenticated; the operator must log in") ||
-		!strings.Contains(said, "3 turns refused since 2026-09-17T18:17:00Z") || !strings.Contains(said, "claude-code, account default") {
+		!strings.Contains(said, "3 turns refused since "+LocalStamp(since)) || !strings.Contains(said, "claude-code, account default") {
 		t.Fatalf("Says() = %q, want the login named first, the count, and the endpoint", said)
 	}
 	unreachable := ProviderOutage{Cause: domain.ProviderUnreachable, Since: since, Refusals: 1}
