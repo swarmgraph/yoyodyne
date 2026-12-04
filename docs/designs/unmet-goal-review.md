@@ -5,6 +5,14 @@ title: 'Reviewing unmet goals: when developers have nothing to start, and once a
 supports:
     - v1-goals
     - milestone-goals
+covers:
+    - internal/goalreview
+    - internal/orchestrator/goalreview.go
+    - internal/runstate/goalreview.go
+    - internal/cli/goalreview.go
+    - internal/domain/operatorraising.go
+    - internal/chat/raised.go
+checked_at: 06b04e05c617be8b9d15928b469ce9787daa068d
 status: active
 revisions:
     - action: created
@@ -15,6 +23,10 @@ revisions:
       by: architect
       at: 2026-11-23T11:05:46.229156Z
       reason: 'Approved amendment-18f2578630bcdda940cb74e3e875e453 from the developer on the first build piece. The design said the review replaces today''s idle notice without reading its code. That notice is the alarm that work has stopped: it needs ready work, sends nothing for an empty queue, uses no AI call, and is the only alarm for a dead, hung or missing scheduler. It now stays exactly as it is, and the review is added beside it. Seven places change to say so; nothing else changes. Read at main dc3d4036.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T01:41:24.608129Z
+      reason: 'yoyodyne-ihd7.8: names the code this design describes, checked at main 06b04e05, where each listed file names the design in its opening comment. The section''s text is unchanged.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -26,6 +38,11 @@ approvals:
       by: harness
       at: 2026-11-23T11:05:46.229156Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3657, for document-3657.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 2
+      by: harness
+      at: 2026-12-04T01:41:24.608129Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5021, for document-5021.1 under the automatic approval policy
 ---
 # Reviewing unmet goals
 
