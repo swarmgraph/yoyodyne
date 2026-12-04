@@ -65,6 +65,7 @@ func commandHelp() string {
 		printStateRootUsage,
 		printProjectUsage,
 		printHomeUsage,
+		printReadsUsage,
 	}
 	var rendered strings.Builder
 	for index, print := range printers {
