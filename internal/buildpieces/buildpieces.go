@@ -18,6 +18,8 @@ import (
 	"regexp"
 	"strings"
 	"unicode"
+
+	"github.com/mason-bryant/yoyodyne/internal/oneline"
 )
 
 // maxNameBytes bounds how long a piece's name is kept.
@@ -117,13 +119,5 @@ func pieceName(text string) string {
 		}
 	}
 	text = trailingAside.ReplaceAllString(text, "")
-	text = strings.Join(strings.Fields(strings.TrimRight(strings.TrimSpace(text), ".:;,")), " ")
-	if len(text) > maxNameBytes {
-		cut := strings.LastIndex(text[:maxNameBytes], " ")
-		if cut <= 0 {
-			cut = maxNameBytes
-		}
-		text = strings.ToValidUTF8(text[:cut], "") + " …"
-	}
-	return text
+	return oneline.Fold(strings.TrimRight(strings.TrimSpace(text), ".:;,"), maxNameBytes)
 }
