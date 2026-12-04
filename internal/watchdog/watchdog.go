@@ -105,6 +105,10 @@ type Checker struct {
 	RunActivityWindow time.Duration
 	// Now stamps the reading, and is injected so a test can say when it was taken.
 	Now func() time.Time
+
+	// pulled is when a watching session's previous pull began, set only by
+	// CheckBeforePull for that one reading.
+	pulled time.Time
 }
 
 // Reading is what one check came to: the silence it read, and what that did to
@@ -130,6 +134,17 @@ type Reading struct {
 // whether this check opened it or an earlier one did.
 func (r Reading) Stalled() bool { return r.Standing != nil }
 
+// CheckBeforePull is Check as a watching session takes it of itself, at the
+// top of a poll and before that poll's pull. pulled is when its previous pull
+// began: a pull that left no slot empty beside ready work left none waiting,
+// so work the tracker reports ready now became ready after it, while the
+// session slept, and has not been left waiting by the scheduler yet. Zero
+// reads as Check does.
+func (c Checker) CheckBeforePull(ctx context.Context, pulled time.Time) (Reading, error) {
+	c.pulled = pulled
+	return c.Check(ctx)
+}
+
 // Check reads the records once and reconciles what they say against the durable
 // stall record.
 //
@@ -139,16 +154,6 @@ func (r Reading) Stalled() bool { return r.Standing != nil }
 // either direction. Nothing is recorded on a failed check, so a caller reports it
 // and asks again at its next pass.
 func (c Checker) Check(ctx context.Context) (Reading, error) {
-	return c.CheckBeforePull(ctx, time.Time{})
-}
-
-// CheckBeforePull is Check as a watching session takes it of itself, at the
-// top of a poll and before that poll's pull. pulled is when its previous pull
-// began: a pull that left no slot empty beside ready work left none waiting,
-// so work the tracker reports ready now became ready after it, while the
-// session slept, and has not been left waiting by the scheduler yet. Zero
-// reads as Check does.
-func (c Checker) CheckBeforePull(ctx context.Context, pulled time.Time) (Reading, error) {
 	if err := c.validate(); err != nil {
 		return Reading{}, err
 	}
@@ -208,7 +213,7 @@ func (c Checker) CheckBeforePull(ctx context.Context, pulled time.Time) (Reading
 		// has none. Work that became ready a minute ago after an idle night, or
 		// a scheduler that has just restarted, has not left work waiting since
 		// the last run.
-		WaitingSince: readmodel.ReadyWaitingSince(sessions, pulled),
+		WaitingSince: readmodel.ReadyWaitingSince(sessions, c.pulled),
 		// In flight *and still moving*: a run whose process was killed leaves a
 		// record saying it is in flight until `yoyo reconcile` settles it, and
 		// taking that at face value would silence this for the crash it exists to
