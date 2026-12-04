@@ -422,6 +422,65 @@ make visible either way:
 Go and Git are the rest of it, and `bd` for the tracker; `make check` and
 `yoyo doctor` between them name anything missing.
 
+## Running the dashboard's browser tests
+
+The render tests above run the page's script against an imitation of a
+browser, so they never load the stylesheet or lay the page out. The browser
+tests under `internal/dashboard/browser` open the real page in Chromium, with
+no window, at two sizes: a desktop window 1440 by 900 pixels and a phone window
+390 by 844 pixels with a touch screen.
+[The design](designs/dashboard-browser-tests.md) says what they check and why.
+
+They use Playwright Test, pinned at exactly 1.56.1 in that folder's own
+`package.json`, with no lock file, and their packages live in that folder's
+own `node_modules`, which Git ignores. Install them once in your checkout, and
+again whenever `package.json` changes:
+
+```sh
+cd internal/dashboard/browser
+npm install --no-package-lock --ignore-scripts
+npx playwright install chromium
+```
+
+The second command installs the one Chromium build that Playwright release
+was made for, outside the checkout. Then, from the top of the checkout:
+
+```sh
+make dashboard-browser         # every test, in both windows
+make dashboard-browser-ready   # the readiness test alone, in the desktop window
+```
+
+Playwright's setup (`setup.js`) builds the sample data server,
+`internal/dashboard/fixtureserver`, with the `go` the Makefile uses, starts it
+with `-json` and `-scenario` for the samples the tests open, and stops it when
+the tests end; the server also stops when the setup's process closes its
+standard input, so a killed run does not leave it serving. Each test puts the
+sample's token in the page's local storage before the page loads, as a person
+who entered it once would have it. Nothing they write lands in the checkout:
+the built server, Playwright's results and any screenshot of a failure go to
+`$YOYODYNE_TEST_SCRATCH/dashboard-browser` where the harness sets that folder,
+and to a new temporary folder anywhere else.
+
+Where Node, the packages, or Chromium is missing, each target prints a line
+starting `yoyo check could not run:` naming what is missing and the command
+that installs it, and exits non-zero. The harness reads that as a check that
+could not run rather than one that failed, so it spends no repair attempt.
+`internal/composition` holds both targets to that, over a stand-in `node`, and
+holds `scripts/dashboard-browser.paths` to choosing the tests for a change to
+`internal/dashboard` or to the list itself and for nothing else.
+
+**A developer run cannot run them.** Chromium will not start inside the
+developer's sandbox, because it cannot create the socket file it makes as it
+starts. The harness runs them where it runs its own checks, outside that
+sandbox, once `.yoyodyne/config.yaml` names them: as the path check
+`make dashboard-browser` over `scripts/dashboard-browser.paths`, and as the
+test of the environment that provides a browser, with
+`make dashboard-browser-ready` as its readiness check. That configuration, and
+the installs on this machine, are the operator's, and
+[the design](designs/dashboard-browser-tests.md#what-the-operator-does-once)
+lists them. Until they are in place, a developer changing the dashboard sees
+the browser tests' result only from a person running them by hand.
+
 ## The files an AI session reads on its own
 
 [`CLAUDE.md`](../CLAUDE.md) and [`AGENTS.md`](../AGENTS.md) are loaded by every

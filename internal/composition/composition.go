@@ -123,7 +123,7 @@ var Classes = []Class{
 		ID:         "web-asset",
 		Extensions: []string{".html", ".css", ".js"},
 		Checks:     []string{"make test"},
-		Exercised:  "the dashboard's page, compiled into the binary by internal/dashboard. The HTML is html/template source, parsed when the package initializes, so a template that does not parse fails every test in it; and the package's tests serve each asset and hold the page to its own content-security policy — no inline script, no inline style, nothing from another origin — and hold every value that reaches it to being escaped. The script and the stylesheet are served whole and checked by nothing that reads their syntax: this module vendors no JavaScript or CSS parser, and what a browser makes of them is seen in a browser.",
+		Exercised:  "the dashboard's page, compiled into the binary by internal/dashboard. The HTML is html/template source, parsed when the package initializes, so a template that does not parse fails every test in it; and the package's tests serve each asset and hold the page to its own content-security policy — no inline script, no inline style, nothing from another origin — and hold every value that reaches it to being escaped. The script and the stylesheet are served whole and checked by nothing that reads their syntax: this module vendors no JavaScript or CSS parser, and what a browser makes of them is seen in a browser. The browser tests under internal/dashboard/browser are that browser, and they are scripts of this class too: a target of the Makefile runs them, but only as a path check outside the developer's sandbox, so no declared check here reads them.",
 	},
 	{
 		ID:         "path-list",
