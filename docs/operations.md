@@ -8395,12 +8395,12 @@ wait from the session's start; that window is at most one poll.
 **A move onto a new build accounts for the quiet, up to the move's limit.**
 While the scheduler [winds down to restart onto a newly installed
 build](#a-session-draining-to-restart-into-a-deployed-build) it starts nothing
-new on purpose, and every line it writes meanwhile carries its wind-down and
-the bound on it. So a reading taken while those lines stand, or after the
+new on purpose, and every line it writes meanwhile says it is winding down and
+the bound on that. So a reading taken while those lines stand, or after the
 scheduler's last line said it was stopping to restart and before the session
 on the new build has written its first, records no stall and clears one that
 stood; from that first line the wait is dated from the new session's start, as
-above, which covers its first pulls. The move's limit is the wind-down's bound,
+above, which covers its first pulls. The move's limit is the bound on winding down,
 or the latest check it says it waits out past the bound, and then five minutes
 for the session on the new build to come up; for a scheduler already stopped
 to restart, it is five minutes after the stop. Past that limit the move
@@ -8409,7 +8409,7 @@ last word: when it began winding down or stopped, when it was to be on the new
 build, and that it is still winding down or that nothing on the new build has
 written since. A watching session looks for a newly installed build before it
 takes its own reading, so the reading made at the moment a move falls due
-already sees the wind-down.
+already sees it winding down.
 
 What the message that wakes somebody says beside that is the last poll's own
 account of the queue — "33 of the 47 admitted items are awaiting carry-out of
