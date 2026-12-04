@@ -20,7 +20,7 @@ covers:
     - internal/cli/epicmerged.go
     - internal/cli/epicwake.go
     - internal/cli/epicdocuments.go
-checked_at: a567dc69834b5345e06ae08f7e31bbdd45353ca1
+checked_at: 7398b1fe7a0919e990ea37c828e91fe563601648
 status: active
 revisions:
     - action: created
@@ -107,6 +107,10 @@ revisions:
       by: architect
       at: 2026-12-04T17:14:58.907013Z
       reason: 'yoyodyne-n5hn: adds a fifth way a new piece may join an open epic without the operator. The Lead Product Manager admits a build piece that a member''s landed design names, and a reviewer judges it against the member''s text and the epic''s description, never against the design alone. It also names the one build piece that builds it. Point 6 of the rule for a finding is unchanged here; its approved amendment is still owed. Read at main a567dc6983.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T19:00:22.609834Z
+      reason: 'Design corrections item (yoyodyne-jaxl), point 3 (reviewer report a5321550): the piece 11 paragraph said the operator is asked only where the epic cannot be delivered without the piece or a person asked for it in review, which reads as excluding the two cases where the harness puts a question to him directly: a finding admitted while epic mode is on, and a build piece a member''s design names, each judged outside. That sentence now applies only to review comments, and the two direct cases are named with where each is ruled. The rest of the section is copied unchanged from main 7398b1fe.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -213,6 +217,11 @@ approvals:
       by: harness
       at: 2026-12-04T17:14:58.907013Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5094, for document-5094.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 21
+      by: harness
+      at: 2026-12-04T19:00:22.609834Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5132, for document-5132.1 under the automatic approval policy
 ---
 # Epic mode, second part
 
@@ -547,7 +556,9 @@ Piece 11 waits for piece 10 as well as piece 9, because adding to a delivered ep
 - Feedback after the epic was delivered becomes a visible item that starts nothing. It is put to the Lead Product Manager, who asks the operator whether to add it. Adding it with `yoyo epic add` opens the epic again. While any epic is open, such feedback starts a pass of that role. With none open it waits: status shows it beside the delivered epic, and it is put in front of that role's next turn of any kind, including one the operator's own message starts.
 - A request for something new is a question about scope, however it was worded. The harness decides nothing by reading words.
 
-The Lead Product Manager answers a question about scope first. The answer may be that the epic can be delivered without the piece, or that the piece should be rewritten to fit. The development manager then rewrites it and it is judged again. Adding what the description does not cover is the operator's. Naming an epic is a hold the operator placed on everything else, and adding an item lifts it for that item, so the reason is lifting a hold the operator placed, and the closed list does not change. The operator is asked only where the epic cannot be delivered without the piece, or where a person asked for it in review. One question is asked for one piece, with the command that adds it, and the operator may ask about it before answering. The other members carry on meanwhile. Anything else is a suggestion.
+The Lead Product Manager answers a question about scope first. The answer may be that the epic can be delivered without the piece, or that the piece should be rewritten to fit. The development manager then rewrites it and it is judged again. Adding what the description does not cover is the operator's. Naming an epic is a hold the operator placed on everything else, and adding an item lifts it for that item, so the reason is lifting a hold the operator placed, and the closed list does not change. For a question about scope that comes from review, as in the bullets above, the operator is asked only where the epic cannot be delivered without the piece, or where a person asked for it in review. One question is asked for one piece, with the command that adds it, and the operator may ask about it before answering. The other members carry on meanwhile. Anything else is a suggestion.
+
+Two other cases put a question to the operator directly, without asking the Lead Product Manager first, because she wrote the item being judged: a finding admitted while epic mode is on, and a build piece a member's design names. Where either is judged outside, or the reviewer cannot tell, or twelve pieces have already joined, or it reaches an open item outside the epic, the harness writes one question to him as point 6 of [the subsection on a finding admitted while epic mode is on](#a-finding-admitted-while-epic-mode-is-on) and point 6 of [the subsection on a build piece a member's design names](#a-build-piece-a-members-design-names) say. Nothing here changes either rule.
 
 ### Which pull requests are read, and for how long
 
@@ -567,7 +578,7 @@ Rejected: treating such a change request as feedback after delivery, because the
 
 The readers of pull request feedback in internal/orchestrator were not read for this ruling; it rests on the developer's account of them. A builder who finds that the harness keeps no merge commit for a member's merged pull request stops and asks the architect.
 
-A reviewer can check: a comment made after a member's pull request merged, while the epic is open and not delivered, becomes one piece naming the comment and the member; the same comment after delivery becomes one item that starts nothing; a comment made before the merge is not read again; a pull request closed unmerged is not read; after the operator ends the naming, and with no epic named, no merged pull request is read; a change request on an open pull request of a handed over epic is judged, repaired once on the same pull request, and the check of the whole epic is made again before the epic is delivered again; a restart acts on no comment twice.
+A reviewer can check: a comment made after a member's pull request merged, while the epic is open and not delivered, becomes one piece naming the comment and the member; the same comment after delivery becomes one item that starts nothing; a comment made before the merge is not read again; a pull request closed unmerged is not read; after the operator ends the naming, and with no epic named, no merged pull request is read; a change request on an open pull request of a handed over epic is judged, repaired once on the same pull request, and the check of the whole epic is made again before the epic is shown as delivered again; a restart acts on no comment twice.
 
 ## What an epic costs: piece 12 (yoyodyne-9k1y.14)
 
