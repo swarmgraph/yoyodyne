@@ -585,6 +585,10 @@ var expresses = map[string]expression{
 		question: "none: confirming the developer's sandbox, guard and isolation settings took effect withholds a developer start and grants nothing",
 		gap:      "it refuses on what the installed CLI answers, the same for every dispatch, and the sandbox it confirms is the posture question the Codex sandbox row already names",
 	},
+	"backend.claude-code-reading-guard": {
+		question: "none: confirming the reading sessions' guard is in force withholds a reviewer or reading-architect start and grants nothing",
+		gap:      "it refuses on what the installed CLI answers, the same for every reading session, and the reads it protects are the tool refusal row's question",
+	},
 	"promotion.lease": {
 		question: "no role holds it; the registry records it as the harness's own, with the reason",
 		asks:     []capability.Capability{capability.PromotionLease},

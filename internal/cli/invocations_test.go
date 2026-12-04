@@ -13,6 +13,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/backend/claudecode"
+	"github.com/mason-bryant/yoyodyne/internal/backend/claudecode/claudecodetest"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
@@ -30,6 +31,11 @@ type providerStandIn struct {
 func (p *providerStandIn) Run(_ context.Context, command execution.Command, observer execution.OutputObserver) (execution.ProcessResult, error) {
 	if len(command.Args) == 1 && command.Args[0] == "--version" {
 		return execution.ProcessResult{Status: execution.ProcessSucceeded, Stdout: "2.1.286 (Claude Code)\n"}, nil
+	}
+	// The check made before a reviewer starts is answered as a CLI that runs
+	// its guard; what is shown is what the session itself was given.
+	if claudecodetest.IsReadingGuardCheck(command) {
+		return claudecodetest.AnswerReadingGuardCheck(command, false), nil
 	}
 	system := ""
 	for index, argument := range command.Args {

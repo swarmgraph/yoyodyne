@@ -17,6 +17,7 @@ import (
 	"time"
 
 	backendapi "github.com/mason-bryant/yoyodyne/internal/backend"
+	"github.com/mason-bryant/yoyodyne/internal/backend/claudecode/claudecodetest"
 	"github.com/mason-bryant/yoyodyne/internal/chat"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
@@ -1832,9 +1833,22 @@ type fakeRunner struct {
 	// per-line bound. It is how a test drives that path without a fixture a
 	// megabyte long, and it is empty for every stream that was read whole.
 	cutLine string
+	// readingCheck is what the check made before a reading session starts is
+	// answered with. Nil answers it as a CLI that runs the guard, and the
+	// check is neither recorded among commands nor given a result, so a test
+	// about the session itself sees only the session.
+	readingCheck  func(execution.Command) (execution.ProcessResult, error)
+	readingChecks []execution.Command
 }
 
 func (f *fakeRunner) Run(_ context.Context, command execution.Command, observer execution.OutputObserver) (execution.ProcessResult, error) {
+	if claudecodetest.IsReadingGuardCheck(command) {
+		f.readingChecks = append(f.readingChecks, command)
+		if f.readingCheck != nil {
+			return f.readingCheck(command)
+		}
+		return claudecodetest.AnswerReadingGuardCheck(command, false), nil
+	}
 	index := len(f.commands)
 	f.commands = append(f.commands, command)
 	if command.Stdin != nil {
