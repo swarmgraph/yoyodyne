@@ -8,7 +8,7 @@ covers:
     - internal/readmodel/blockedgroups.go
     - internal/maystart/inside.go
     - internal/readmodel/epicwake.go
-checked_at: 16ec9254595b001e0fe9928404984ac7ca3f0d9d
+checked_at: e00bc34dd6a2936399b424a9b52a41e6959a410a
 status: active
 revisions:
     - action: created
@@ -27,6 +27,10 @@ revisions:
       by: architect
       at: 2026-12-04T05:37:02.770671Z
       reason: 'yoyodyne-tg17: approves the developer''s proposal amendment-73a9e523. While epic mode is on, a program manager''s entry the Lead Product Manager will not be woken for is a harness fault only where it names a member of an open epic, and is outside the open epics otherwise. An entry naming no work item counts as outside. The list of reports has one group for the program managers, because a report records the role it is addressed to and not the instance (internal/report/report.go at 16ec925459). No other rule changes.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T16:04:07.222657Z
+      reason: 'Reviewer report cfb39129 on yoyodyne-tg17: once that build lands, this design must say the December 3 rules are built and name the program managers'' report group ''For a program manager'', as the built code and docs/operations.md do (commit 83b9480e60 on the build''s branch). Held until the build closes so it never claims a build main does not have. No rule changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -48,6 +52,11 @@ approvals:
       by: harness
       at: 2026-12-04T05:37:02.770671Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5073, for document-5073.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 4
+      by: harness
+      at: 2026-12-04T16:04:07.222657Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5085, for document-5085.1 under the automatic approval policy
 ---
 # The Blocked list in groups
 
@@ -57,7 +66,7 @@ On December 2, 2026, about 18:23 PST, the operator looked at the dashboard's Blo
 
 On December 3, 2026, at about 18:31 PST, he looked at `Waiting on the development manager: 22` and asked why entries that could not start anyway were listed under a role at all. 20 of those 22 were reports naming no work item, which while epic mode is on start no pass of that role. At about 18:36 PST, told that they were reports not yet handled, he answered: "They say 'blocked'". This design carries both directions.
 
-This design serves the plain-language goal in [the v1 goals](../product/goals/v1-goals.md): the important findings stand out, and every distinction survives a terminal. It also serves the measure of useful work per hour of the owner's attention, because a list where his own steps sit among entries he cannot act on, or that nobody will act on, costs him time to read. The first version was built by the item for grouping the Blocked list (yoyodyne-vocj) and was the ruling the ruling item (yoyodyne-sg5o) asked for. The December 3 rules are the ruling the item for listing an entry under a role only when that role will be woken for it (yoyodyne-vq6b) asks for, and the build piece for them (yoyodyne-tg17) builds them.
+This design serves the plain-language goal in [the v1 goals](../product/goals/v1-goals.md): the important findings stand out, and every distinction survives a terminal. It also serves the measure of useful work per hour of the owner's attention, because a list where his own steps sit among entries he cannot act on, or that nobody will act on, costs him time to read. The first version was built by the item for grouping the Blocked list (yoyodyne-vocj) and was the ruling the ruling item (yoyodyne-sg5o) asked for. The December 3 rules are the ruling the item for listing an entry under a role only when that role will be woken for it (yoyodyne-vq6b) asks for, and the build piece for them (yoyodyne-tg17) built them.
 
 It adds to [the observability and dashboard design](observability-and-dashboard.md) and changes none of its rules. That design's read model builds every list a surface shows, and every surface only presents it. The grouping below is worked out there, once, and the dashboard and `yoyo status` show the same groups in the same order from the same answer.
 
@@ -65,7 +74,7 @@ It adds to [the observability and dashboard design](observability-and-dashboard.
 
 The Blocked list is the list the dashboard and `yoyo status` show under Blocked, with its count. It holds work waiting on a decision somebody owes or on other work, and nothing else. A report not yet handled is not blocked work, in epic mode or out of it, and is not in this list: it is in the list of reports not yet handled, described below, with its own count. The one exception is an entry the ownership resolver gives to the operator with a step he can take, which stays in group 1 whatever kind of record it is, because it is a decision he owes.
 
-The grouping of work items is built. The item for grouping the Blocked list (yoyodyne-vocj) landed on main on December 2, 2026, at 21:39 PST, in the read model's code for blocked groups. The rules added on December 3, for whether a role will be woken and for the list of reports, are not built yet; the build piece at the end of this design builds them. Where a later reading of the built code finds it differs from a rule below, this design is revised to say so.
+Everything this design describes is built. The item for grouping the Blocked list (yoyodyne-vocj) landed on main on December 2, 2026, at 21:39 PST, in the read model's code for blocked groups. The rules added on December 3, for whether a role will be woken and for the list of reports, were built by the item for listing an entry under a role only when that role will be woken for it (yoyodyne-tg17), in the same code, the page script and `yoyo status`. Where a later reading of the built code finds it differs from a rule below, this design is revised to say so.
 
 ## Whether a role will be woken for an entry
 
@@ -130,10 +139,10 @@ Its groups, in this order, each closed on load and showing its name and count wh
 1. **For the Lead Product Manager**, which also holds every report addressed to no role.
 2. **For the architect.**
 3. **For the development manager.**
-4. **For the program managers**, one group for every instance together.
+4. **For a program manager**, one group for every instance together.
 5. **Outside the open epics.** Only while epic mode is on.
 
-A report records the role it is addressed to and not which program manager instance, so the program managers' reports are one group. Where a report's message names an instance, the entry shows that message as it shows any other.
+A report records the role it is addressed to and not which program manager instance, so the program managers' reports are one group, named `For a program manager` as the built page and `yoyo status` name it. Where a report's message names an instance, the entry shows that message as it shows any other.
 
 With epic mode off, a report goes to the group of the role it is addressed to. While epic mode is on, a report goes to that group only when that role, or the Lead Product Manager for a program manager's report, will be woken for it, as the section on being woken says: in practice, a report naming an item of an open epic, or a critical report. Every other report goes to group 5, under the sentence `These start no pass while epic mode is on: each names no work in an open epic and is not critical. They are read when epic mode is turned off, or when what they name joins an open epic.` Group 5's entries are not counted in N; its count is shown beside its name and nowhere else.
 
@@ -165,6 +174,7 @@ A terminal cannot fold a list, so `yoyo status` prints one line for each group o
 - **Putting an entry inside an open epic whose role will not be woken under that role anyway.** It would say a role owes work that nothing will start, which is the misleading list again; it is a harness fault and is shown as one.
 - **Every program manager entry the Lead Product Manager will not be woken for counted as a harness fault.** The second revision of this design said so. An entry naming nothing in an open epic starts no pass by design, as any other work outside the epics does, so counting it as a fault overstated the faults and the Blocked count; the developer building the December 3 rules proposed the change, and it is approved.
 - **One group of reports for each program manager instance.** A report records only the role it is addressed to, so the grouping could not be built from the record. Adding the instance to reports is a change to the report record that nothing here needs; it can be admitted on its own if one group proves too coarse.
+- **Renaming the built group to `For the program managers`.** An earlier revision of this design used that name. The build chose `For a program manager`, which says the same thing in plain words, and changing the page, `yoyo status` and the operations guide back would be churn for no reader; the design follows the build.
 
 ## What a reviewer can check
 
@@ -174,7 +184,7 @@ A terminal cannot fold a list, so `yoyo status` prints one line for each group o
 - No report not yet handled is in the Blocked list or its count, except one the ownership resolver gives to the operator with a step; the page and `yoyo status` never call a report blocked.
 - With epic mode on, an entry is under a role in either list only when the read model's list of epic events holds an event for that role about it; a critical report is under the role whose pass it starts; work outside every open epic, and every entry naming no work item, is in group 8 of the Blocked list unless groups 1, 6 or 7 take it by its owner; a report that starts no pass is in group 5 of the list of reports; neither of those two groups is in any count.
 - With epic mode on, an entry for work inside an open epic whose named role will not be woken for it is in group 7 with its sentence; a program manager's entry the Lead Product Manager will not be woken for is in group 7 only where it names a member of an open epic, and in group 8 otherwise.
-- The list of reports has one group for the program managers.
+- The list of reports has one group for the program managers, named `For a program manager`.
 - With epic mode off, group 8 and the reports' group 5 are absent, and every entry is under the role its owner names and counted.
 - An open epic is never an entry.
 - The grouping calls the code listing epic events and the code deciding whether work may start, and holds no copy of either rule.
@@ -184,4 +194,6 @@ A terminal cannot fold a list, so `yoyo status` prints one line for each group o
 ## Build pieces
 
 - Built: the grouping of the Blocked list, by the item for grouping the Blocked list (yoyodyne-vocj).
-- To build: one piece, the build piece that lists an entry under a role only when that role will be woken for it and lists reports apart (yoyodyne-tg17). It changes the read model's blocked groups to call the list of epic events, moves reports into their own list with its groups and count, adds the fault sentence to group 7, sends a program manager's entry outside the open epics to group 8, and changes the page, `yoyo status`, `yoyo status --blocked` and `yoyo status --json` to match, with tests for each check above. It is expected at about 400 to 600 changed lines, within the size range the operating rules set.
+- Built: the December 3 rules, by the item for listing an entry under a role only when that role will be woken for it and listing reports apart (yoyodyne-tg17). It changed the read model's blocked groups to call the list of epic events, moved reports into their own list with its groups and count, added the fault sentence to group 7, sent a program manager's entry outside the open epics to group 8, and changed the page, `yoyo status`, `yoyo status --blocked`, `yoyo status --json` and the operations guide to match.
+
+No build piece is outstanding.
