@@ -1110,8 +1110,11 @@ func notWoken(err error) error {
 	case errors.Is(err, chat.ErrTurnUnassembled):
 		return &orchestrator.NotStartedError{Cause: runstate.PreTurnContextUnassembled, Err: err}
 	}
+	// A turn whose reads the provider would not guard waits on the product's
+	// reading guard hold, which lifts by itself (chat.ErrReadingGuardOff), so it
+	// is the role never having been asked rather than a failed firing.
 	var held *chat.OperatorHoldError
-	if errors.Is(err, chat.ErrProviderCapacity) || errors.Is(err, chat.ErrProviderAway) || errors.As(err, &held) || errors.Is(err, chat.ErrTurnAbandoned) {
+	if errors.Is(err, chat.ErrProviderCapacity) || errors.Is(err, chat.ErrProviderAway) || errors.Is(err, chat.ErrReadingGuardOff) || errors.As(err, &held) || errors.Is(err, chat.ErrTurnAbandoned) {
 		return fmt.Errorf("%w: %w", orchestrator.ErrRoleUnreachable, err)
 	}
 	return err

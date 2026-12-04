@@ -131,7 +131,7 @@ var starts = map[string]launch{
 	"internal/cli/slack.go buildSlackSink productManagerConversation{}":                                 because(operatorTalks),
 	"internal/cli/slack.go productManagerConversation.Say openChat":                                     because(operatorTalks),
 	"internal/cli/slack.go sayToConversation Send":                                                      because(operatorTalks),
-	"internal/dashboard/fixtureserver/main.go main Serve":                                               because("serves the dashboard's pages"),
+	"internal/dashboard/fixtureserver/main.go run Serve":                                                because("serves the dashboard's pages"),
 	"internal/dashboard/server.go Server.Serve Serve":                                                   because("serves the dashboard's pages"),
 	"internal/modelfailover/modelfailover.go Policy.runAlternate provider.Run (2)":                      because(insideASession),
 	"internal/modelfailover/modelfailover.go Policy.runAlternate provider.Run":                          because(insideASession),

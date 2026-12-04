@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/oneline"
@@ -94,6 +95,16 @@ func (e ReadingGuardNotInForceError) Error() string {
 
 func (e ReadingGuardNotInForceError) Unwrap() error {
 	return e.Err
+}
+
+// ReadingGuardFinding is what the check found, for a caller that holds reading
+// sessions on this provider rather than failing each one
+// (backend.ReadingGuardRefusal). A check that could not be made names nothing.
+func (e ReadingGuardNotInForceError) ReadingGuardFinding() backend.LaunchSettingsCheck {
+	if e.Err != nil {
+		return backend.LaunchSettingsCheck{Version: e.Version}
+	}
+	return backend.LaunchSettingsCheck{Version: e.Version, NotInForce: e.NotInForce}
 }
 
 // requireReadingGuard refuses a reading session whose guard the installed CLI

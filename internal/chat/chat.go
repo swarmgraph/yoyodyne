@@ -315,6 +315,13 @@ type Options struct {
 	// conversation without one fails a refused turn naming the wait and leaves
 	// no trace of it for anybody else.
 	ProviderOutages ProviderOutages
+	// ReadingGuard is where an architect's turn refused because its provider
+	// would not run the guard in front of its reads is recorded, once for the
+	// product, and lifted when a turn reading its checkout is served
+	// (readingguard.go). It is optional like the rest; without it a refused turn
+	// still fails as the role never having been asked, and each refusal files
+	// its own report.
+	ReadingGuard ReadingGuardHolds
 	// CapacityServed is where a served turn records the account and model it was
 	// served on, which reads every earlier refusal of that account and model as
 	// lifted. It is optional like the rest, and a conversation without one leaves
@@ -3265,6 +3272,13 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 	if away == nil && err == nil {
 		s.noteProviderServed()
 	}
+	// A turn the adapter did not start because its guard was not in force holds
+	// the role's reading turns on that provider once for the product; a turn
+	// that read its checkout and was served lifts the hold (readingguard.go).
+	guardOff := s.noteReadingGuardOff(err, s.servingEndpoint(served).Provider)
+	if guardOff == nil && err == nil && strings.TrimSpace(request.ReadCheckout) != "" {
+		s.noteReadingGuardServed(s.servingEndpoint(served).Provider)
+	}
 	// A turn served on a model is the provider saying that model's window is open
 	// on the account it was served under, whatever reset an earlier refusal of it
 	// quoted — which is what reads that refusal, and every surface built on it,
@@ -3292,7 +3306,7 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 	// wherever the error is eventually reported.
 	if err != nil {
 		s.stream.cutOff()
-		return "", errors.Join(fmt.Errorf("%s backend failed: %w", RoleTitle(s.state.Role), err), declined, abandoned, refusal, away, s.record())
+		return "", errors.Join(fmt.Errorf("%s backend failed: %w", RoleTitle(s.state.Role), err), declined, abandoned, refusal, away, guardOff, s.record())
 	}
 	if result.IsError {
 		s.stream.cutOff()

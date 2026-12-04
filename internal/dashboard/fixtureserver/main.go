@@ -5,10 +5,14 @@
 // from, and it is deliberately not part of `yoyo`: it reads fixtures rather than
 // a state root, and nothing about it is a surface.
 //
-//	go run ./internal/dashboard/fixtureserver
+//	go run ./internal/dashboard/fixtureserver [-json] [-scenario name]... [fixture directory]
 //
 // It prints one line per scenario — the scenario, the URL, and the token that
-// page asks for — and serves until interrupted. Each scenario is a dashboard of
+// page asks for — and serves until interrupted. -scenario, given once or more,
+// serves only the scenarios it names. -json prints each line as
+// {"scenario":"...","url":"...","token":"..."} instead, for a program to read,
+// and then the server also stops when its standard input closes: the browser
+// tests under internal/dashboard/browser start it that way. Each scenario is a dashboard of
 // its own on a port of its own, bound to loopback with the same server and the
 // same policy `yoyo dashboard` uses, so what the browser shows is what the
 // product shows and the policy is exercised on the way.
@@ -18,11 +22,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"sort"
+	"strings"
 	"syscall"
 
 	"github.com/mason-bryant/yoyodyne/internal/dashboard"
@@ -235,44 +242,159 @@ func reader(dir string, s scenario) (dashboard.Reader, error) {
 	return r, nil
 }
 
-func main() {
-	dir := filepath.Join("internal", "dashboard", "testdata", "fixtures")
-	if len(os.Args) > 1 {
-		dir = os.Args[1]
-	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
+// options are what the command line asked for: where the fixtures are, which
+// scenarios to serve, and whether to say where each is in lines a program reads.
+type options struct {
+	dir       string
+	json      bool
+	scenarios []string
+}
 
+// scenarioNames collects -scenario, which may be given more than once.
+type scenarioNames []string
+
+func (n *scenarioNames) String() string { return strings.Join(*n, ",") }
+
+func (n *scenarioNames) Set(name string) error {
+	if _, ok := scenarios[name]; !ok {
+		return fmt.Errorf("no scenario is called %q; the scenarios are %s", name, strings.Join(allScenarios(), ", "))
+	}
+	*n = append(*n, name)
+	return nil
+}
+
+func allScenarios() []string {
 	names := make([]string, 0, len(scenarios))
 	for name := range scenarios {
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	stopped := make(chan error, len(names))
-	for _, name := range names {
-		model, err := reader(dir, scenarios[name])
+	return names
+}
+
+// parseOptions reads the command line, saying on stderr what is wrong with it
+// where something is.
+func parseOptions(args []string, stderr io.Writer) (options, error) {
+	flags := flag.NewFlagSet("fixtureserver", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	asJSON := flags.Bool("json", false, "print one JSON line per scenario, {\"scenario\",\"url\",\"token\"}, for a program to read, and stop when standard input closes")
+	var named scenarioNames
+	flags.Var(&named, "scenario", "serve only this scenario; may be given more than once")
+	flags.Usage = func() {
+		fmt.Fprintln(stderr, "usage: fixtureserver [-json] [-scenario name]... [fixture directory]")
+		flags.PrintDefaults()
+	}
+	if err := flags.Parse(args); err != nil {
+		return options{}, err
+	}
+	opts := options{
+		dir:       filepath.Join("internal", "dashboard", "testdata", "fixtures"),
+		json:      *asJSON,
+		scenarios: allScenarios(),
+	}
+	if flags.NArg() > 1 {
+		err := fmt.Errorf("one fixture directory at most, not %d", flags.NArg())
+		fmt.Fprintln(stderr, err)
+		flags.Usage()
+		return options{}, err
+	}
+	if flags.NArg() == 1 {
+		opts.dir = flags.Arg(0)
+	}
+	if len(named) > 0 {
+		seen := map[string]bool{}
+		opts.scenarios = opts.scenarios[:0]
+		for _, name := range named {
+			if !seen[name] {
+				seen[name] = true
+				opts.scenarios = append(opts.scenarios, name)
+			}
+		}
+	}
+	return opts, nil
+}
+
+// served is the line -json prints for one scenario.
+type served struct {
+	Scenario string `json:"scenario"`
+	URL      string `json:"url"`
+	Token    string `json:"token"`
+}
+
+// run serves every scenario opts names until ctx ends, saying where each is on
+// out as it starts listening. A scenario that cannot start stops the ones
+// already started and is the error returned.
+func run(ctx context.Context, opts options, out io.Writer) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	stopped := make(chan error, len(opts.scenarios))
+	serving := 0
+	wait := func() []error {
+		var problems []error
+		for ; serving > 0; serving-- {
+			if err := <-stopped; err != nil {
+				problems = append(problems, err)
+			}
+		}
+		return problems
+	}
+	fail := func(err error) error {
+		cancel()
+		return errors.Join(append([]error{err}, wait()...)...)
+	}
+	encoder := json.NewEncoder(out)
+	for _, name := range opts.scenarios {
+		model, err := reader(opts.dir, scenarios[name])
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "%s: %v\n", name, err)
-			os.Exit(1)
+			return fail(fmt.Errorf("%s: %w", name, err))
 		}
 		server, err := dashboard.New("yoyodyne", model)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
+			return fail(err)
 		}
 		url, err := server.Listen(0)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
+			return fail(err)
 		}
-		fmt.Printf("%-11s %s  token %s\n", name, url, server.Token())
 		go func() { stopped <- server.Serve(ctx) }()
-	}
-	fmt.Println("serving every scenario until interrupted; paste each token into its page")
-	<-ctx.Done()
-	for range names {
-		if err := <-stopped; err != nil {
-			fmt.Fprintln(os.Stderr, err)
+		serving++
+		if opts.json {
+			err = encoder.Encode(served{Scenario: name, URL: url, Token: server.Token()})
+		} else {
+			_, err = fmt.Fprintf(out, "%-11s %s  token %s\n", name, url, server.Token())
 		}
+		if err != nil {
+			return fail(err)
+		}
+	}
+	if !opts.json {
+		fmt.Fprintln(out, "serving every scenario until interrupted; paste each token into its page")
+	}
+	<-ctx.Done()
+	return errors.Join(wait()...)
+}
+
+func main() {
+	opts, err := parseOptions(os.Args[1:], os.Stderr)
+	if errors.Is(err, flag.ErrHelp) {
+		return
+	}
+	if err != nil {
+		os.Exit(2)
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if opts.json {
+		// A program that started the server holds its standard input open, so
+		// the server ends with that program however it ends, rather than
+		// outliving a test run that was killed before it could stop it.
+		go func() {
+			_, _ = io.Copy(io.Discard, os.Stdin)
+			stop()
+		}()
+	}
+	if err := run(ctx, opts, os.Stdout); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
 }

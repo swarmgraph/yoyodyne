@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"slices"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/chat"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
@@ -476,5 +478,17 @@ func TestUnpublishedDocumentsIncludeRevisionsHandedBack(t *testing.T) {
 	writes, err := unpublishedDocuments{store: store}.Unpublished()
 	if err != nil || len(writes) != 1 || writes[0].ID != "document-3.1" || !slices.Contains(writes[0].Names, "example-5") {
 		t.Fatalf("Unpublished() = %+v, %v, want the handed-back revision with what it names", writes, err)
+	}
+}
+
+// A recurring architect turn the adapter did not start because its guard was
+// not in force waits on the product's hold, which lifts by itself, so the
+// firing reads it as the role never having been asked rather than as a failure.
+func TestATurnRefusedForItsGuardIsNotAFailedFiring(t *testing.T) {
+	t.Parallel()
+
+	refused := fmt.Errorf("architect backend failed: %w", chat.ErrReadingGuardOff)
+	if err := notWoken(refused); !errors.Is(err, orchestrator.ErrRoleUnreachable) {
+		t.Fatalf("notWoken() = %v, want the turn read as the role never asked", err)
 	}
 }

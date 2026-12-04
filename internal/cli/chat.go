@@ -1037,6 +1037,10 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 		// and cleared when one is served, for the same reason: the wait is every
 		// process's for as long as it lasts.
 		ProviderOutages: parts.outages,
+		// And where an architect's turn refused because its provider would not run
+		// the guard in front of its reads holds reading sessions once for the
+		// product, beside the reviews that wait on the same hold.
+		ReadingGuard: parts.readingGuard,
 		// And where a served turn says which account and model it was served on,
 		// which is what reads a refusal of them as lifted before its quoted reset.
 		CapacityServed: parts.capacityServed,

@@ -1,0 +1,177 @@
+package composition
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/mason-bryant/yoyodyne/internal/checks"
+	"github.com/mason-bryant/yoyodyne/internal/execution"
+)
+
+// The dashboard browser tests' list chooses them for a change touching the
+// dashboard, its sample data server, its sample data or the tests, and for a
+// change to the list itself, and for nothing else.
+func TestTheDashboardBrowserCheckRunsOnlyForTheDashboard(t *testing.T) {
+	t.Parallel()
+
+	patterns, err := checks.ReadPathPatterns(repositoryRoot, "scripts/dashboard-browser.paths")
+	if err != nil {
+		t.Fatalf("ReadPathPatterns() error = %v", err)
+	}
+	for _, test := range []struct {
+		changed string
+		runs    bool
+	}{
+		{changed: "internal/dashboard/assets/dashboard.js", runs: true},
+		{changed: "internal/dashboard/assets/dashboard.css", runs: true},
+		{changed: "internal/dashboard/server.go", runs: true},
+		{changed: "internal/dashboard/fixtureserver/main.go", runs: true},
+		{changed: "internal/dashboard/testdata/fixtures/standing-busy.json", runs: true},
+		{changed: "internal/dashboard/browser/tests/ready.spec.js", runs: true},
+		{changed: "scripts/dashboard-browser.paths", runs: true},
+		{changed: "internal/readmodel/standing.go", runs: false},
+		{changed: "internal/cli/status.go", runs: false},
+		{changed: "docs/developing-yoyo.md", runs: false},
+	} {
+		if _, runs := checks.Touching(patterns, []string{test.changed}); runs != test.runs {
+			t.Errorf("a change to %s runs make dashboard-browser = %v, want %v", test.changed, runs, test.runs)
+		}
+	}
+}
+
+// Run the repository's dashboard browser targets through the harness's own
+// check runner over a stand-in node and go, in a folder of the test's own, so
+// the recipes and the runner's reading of them are what these cases hold to
+// account. Node, the packages, or Chromium missing is a check that could not
+// run, naming what to install; with all three there, the tests are run, and
+// their result is the check's.
+func TestTheDashboardBrowserTargetsSayWhenTheyCouldNotRun(t *testing.T) {
+	t.Parallel()
+
+	requireTool(t, "make")
+	makefile, err := filepath.Abs(filepath.Join(repositoryRoot, "Makefile"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const install = "npm install --no-package-lock --ignore-scripts && npx playwright install chromium"
+	for _, scenario := range []struct {
+		name        string
+		noNode      bool
+		packages    bool
+		chromium    bool
+		testsExit   string
+		passed      bool
+		couldNotRun string
+	}{
+		{
+			name:        "no node",
+			noNode:      true,
+			couldNotRun: "node is not on the PATH, so the dashboard's browser tests cannot start; install Node, then in browser run: " + install,
+		},
+		{
+			name:        "no packages",
+			couldNotRun: "the Playwright packages are not installed in browser; there, run: " + install,
+		},
+		{
+			name:        "no Chromium",
+			packages:    true,
+			couldNotRun: "the Chromium that Playwright drives is not installed (it looked for /nowhere/chromium); in browser, run: npx playwright install chromium",
+		},
+		{
+			name:      "the tests pass",
+			packages:  true,
+			chromium:  true,
+			testsExit: "0",
+			passed:    true,
+		},
+		{
+			name:      "a test fails",
+			packages:  true,
+			chromium:  true,
+			testsExit: "1",
+		},
+	} {
+		for _, target := range []struct {
+			name string
+			args string
+		}{
+			{name: "dashboard-browser", args: "test"},
+			{name: "dashboard-browser-ready", args: "test --project desktop --grep @ready"},
+		} {
+			t.Run(scenario.name+"/"+target.name, func(t *testing.T) {
+				t.Parallel()
+
+				root := t.TempDir()
+				browser := filepath.Join(root, "browser")
+				if err := os.MkdirAll(browser, 0o700); err != nil {
+					t.Fatal(err)
+				}
+				if scenario.packages {
+					pkg := filepath.Join(browser, "node_modules", "@playwright", "test")
+					if err := os.MkdirAll(pkg, 0o700); err != nil {
+						t.Fatal(err)
+					}
+					if err := os.WriteFile(filepath.Join(pkg, "package.json"), []byte(`{"name":"@playwright/test","version":"1.56.1"}`), 0o600); err != nil {
+						t.Fatal(err)
+					}
+				}
+				ran := filepath.Join(root, "ran.txt")
+				chromium := "echo /nowhere/chromium; exit 1"
+				if scenario.chromium {
+					chromium = "exit 0"
+				}
+				node := filepath.Join(root, "node")
+				stand := "#!/bin/sh\n" +
+					"if [ \"$1\" = -e ]; then " + chromium + "; fi\n" +
+					"printf '%s\\n' \"$*\" > '" + ran + "'\n" +
+					"if [ '" + scenario.testsExit + "' != 0 ]; then echo '  1 failed'; echo '    [desktop] › tests/ready.spec.js:9:1 › the page loads with its token'; fi\n" +
+					"exit " + scenario.testsExit + "\n"
+				if err := os.WriteFile(node, []byte(stand), 0o700); err != nil {
+					t.Fatal(err)
+				}
+				if scenario.noNode {
+					node = filepath.Join(root, "no-node-here")
+				}
+				cache := filepath.Join(root, "cache")
+				goCommand := filepath.Join(root, "go")
+				if err := os.WriteFile(goCommand, []byte("#!/bin/sh\nif [ \"$1\" = env ]; then echo '"+cache+"'; exit 0; fi\nexit 1\n"), 0o700); err != nil {
+					t.Fatal(err)
+				}
+				results, _, err := (checks.Runner{Process: execution.OSProcessRunner{}}).Run(
+					context.Background(),
+					checks.Request{
+						RunID:     "run-0123456789abcdef0123456789abcdef",
+						Directory: root,
+						Commands:  []string{"make --no-print-directory -f '" + makefile + "' " + target.name + " DASHBOARD_BROWSER=browser NODE='" + node + "' GO='" + goCommand + "' VERSION=dashboard-browser-test"},
+						Env:       []string{"MAKEFLAGS=", "MFLAGS=", "MAKELEVEL=0"},
+					},
+					func(execution.Event) error { return nil },
+				)
+				if err != nil {
+					t.Fatalf("Run() error = %v", err)
+				}
+				if len(results) != 1 {
+					t.Fatalf("results = %#v, want one", results)
+				}
+				result := results[0]
+				if result.Passed != scenario.passed || result.CouldNotRun != scenario.couldNotRun {
+					t.Fatalf("result passed = %v, could not run = %q; want %v, %q\noutput:\n%s", result.Passed, result.CouldNotRun, scenario.passed, scenario.couldNotRun, checks.FailureOutput(result))
+				}
+				said, err := os.ReadFile(ran)
+				switch {
+				case scenario.couldNotRun != "":
+					if err == nil {
+						t.Fatalf("the tests were started (%q) although the check could not run", said)
+					}
+				case err != nil:
+					t.Fatalf("the tests were never started: %v", err)
+				case strings.TrimSpace(string(said)) != "node_modules/@playwright/test/cli.js "+target.args:
+					t.Fatalf("the tests were started as %q, want Playwright's own command with %q", said, target.args)
+				}
+			})
+		}
+	}
+}
