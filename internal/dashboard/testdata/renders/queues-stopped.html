@@ -13,9 +13,10 @@
         <h1>yoyodyne</h1>
       </div>
       <p class="observed">
-        observed
-        <time id="observed-at" datetime="2026-09-19T14:05:09Z">14:05:09</time>
-        <span id="freshness" class="freshness">asks again every 10 s</span>
+        last read
+        <time id="observed-at" datetime="2026-09-19T14:05:09Z">14:05 UTC</time>
+        <span id="read-ago"></span>
+        <span id="freshness" class="freshness">asks again every 10 seconds</span>
       </p>
       <p class="header-links">
         <a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: 0</a>
@@ -264,10 +265,10 @@
         <section id="factory" class="panel factory" data-state="empty" aria-labelledby="factory-heading">
           <div class="panel-head">
             <h2 id="factory-heading">Problems</h2>
-            <p class="panel-note">everything the harness is not doing that it should, where nothing in the ordinary flow fixes it by itself, broken first; each with how long it has stood, what it has cost, who has to act next, the work item that fixes it, and how many it covers. Work held on provider capacity is listed here as degraded. What waits on a decision is in its own sections above.</p>
+            <p class="panel-note">everything the harness is not doing that it should, where nothing in the ordinary flow fixes it by itself, what is not working first; each with how long it has stood, what it has cost, who has to act next, the work item that fixes it, and how many it covers. Work held on provider capacity is listed here as slowed. What waits on a decision is in its own sections above.</p>
           </div>
           <div class="section-empty">
-            <p id="factory-empty" class="empty">Nothing is broken, stalled, or degraded, and no work is held on provider capacity.</p>
+            <p id="factory-empty" class="empty">Nothing is down, stalled, or slowed, and no work is held on provider capacity.</p>
           </div>
         </section>
         <section id="queues" class="panel queues" data-state="ready" aria-labelledby="queues-heading">
@@ -289,8 +290,8 @@
                 <p class="held-reason">Last pass: stopped on something somebody has to look at — a locked checkout record names a folder that is gone</p>
                 <ul class="held-list">
                   <li class="held-reason">
-                    3. yoyodyne-ifd.230 Say on the run which check the stage is on — verified, not landed yet, in the harness's own queue — candidate 1 passed its checks and its independent review and has not begun to land. Now: waiting for its landing to begin, since 2026-09-19 11:30 UTC
-                    <p class="held-reason">Problem, the development manager's to move: stopped the queue the same way on 3 passes in a row since 2026-09-19 13:57 UTC; it stops because a locked checkout record names a folder that is gone; waiting on somebody finding and clearing what stops the queue's worker on it, or handing it back</p>
+                    3. Say on the run which check the stage is on (yoyodyne-ifd.230) — verified, not landed yet, in the harness's own queue — candidate 1 passed its checks and its independent review and has not begun to land. Now: waiting for its landing to begin, since 11:30 UTC
+                    <p class="held-reason">Problem, the development manager's to move: stopped the queue the same way on 3 passes in a row since 13:57 UTC; it stops because a locked checkout record names a folder that is gone; waiting on somebody finding and clearing what stops the queue's worker on it, or handing it back</p>
                   </li>
                 </ul>
                 <p class="show-all-line" hidden>
@@ -304,8 +305,8 @@
                 <p class="held-reason">Last pass: stopped on something somebody has to look at — the forge refused the harness's token access</p>
                 <ul class="held-list">
                   <li class="held-reason">
-                    4. yoyodyne-ifd.231 Name the target branch in the landing line — uncertain whether it landed, in the harness's own queue — landing attempt 1 asked for moving main onto the candidate, and nothing has established what became of it yet. Now: waiting for its landing to begin, since 2026-09-19 11:30 UTC
-                    <p class="held-reason">Problem, the operator's to move, because it takes a credential or account only a person holds: stopped the queue the same way on 4 passes in a row since 2026-09-19 13:56 UTC; it stops because the forge refused the harness's token access; waiting on the step only a person can take that the stop names; the next pass then goes on by itself</p>
+                    4. Name the target branch in the landing line (yoyodyne-ifd.231) — uncertain whether it landed, in the harness's own queue — landing attempt 1 asked for moving main onto the candidate, and nothing has established what became of it yet. Now: waiting for its landing to begin, since 11:30 UTC
+                    <p class="held-reason">Problem, the operator's to move, because it takes a credential or account only a person holds: stopped the queue the same way on 4 passes in a row since 13:56 UTC; it stops because the forge refused the harness's token access; waiting on the step only a person can take that the stop names; the next pass then goes on by itself</p>
                   </li>
                 </ul>
                 <p class="show-all-line" hidden>
@@ -319,7 +320,7 @@
                 <p class="held-reason">Last pass: waiting — landing waits while another process lands a change on main</p>
                 <ul class="held-list">
                   <li class="held-reason">
-                    3. yoyodyne-ifd.233 Say when a landing began — verified, not landed yet, in the harness's own queue — candidate 1 passed its checks and its independent review and has not begun to land. Now: waiting for its landing to begin, since 2026-09-19 11:30 UTC
+                    3. Say when a landing began (yoyodyne-ifd.233) — verified, not landed yet, in the harness's own queue — candidate 1 passed its checks and its independent review and has not begun to land. Now: waiting for its landing to begin, since 11:30 UTC
                     <p class="held-reason">Problem, the development manager's to move: waiting on the queue's worker beginning to land it</p>
                   </li>
                 </ul>
@@ -372,6 +373,7 @@
         </section>
       </div>
     </main>
+    <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
     <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
   </body>
 </html>

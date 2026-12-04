@@ -13,9 +13,10 @@
         <h1>yoyodyne</h1>
       </div>
       <p class="observed">
-        observed
-        <time id="observed-at" datetime="2026-09-19T14:05:09Z">14:05:09</time>
-        <span id="freshness" class="freshness">asks again every 10 s</span>
+        last read
+        <time id="observed-at" datetime="2026-09-19T14:05:09Z">14:05 UTC</time>
+        <span id="read-ago"></span>
+        <span id="freshness" class="freshness">asks again every 10 seconds</span>
       </p>
       <p class="header-links">
         <a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: could not be read</a>
@@ -260,17 +261,17 @@
                   <p class="card-meta">
                     <button class="item-open item-id" type="button" data-item="yoyodyne-ifd.141.3">yoyodyne-ifd.141.3</button>
                     <span class="sep"> · </span>
-                    <span class="elapsed">12m elapsed</span>
+                    <span class="elapsed">12 minutes elapsed</span>
                     <span class="sep"> · </span>
                     <span class="spend">$3.41 so far</span>
                   </p>
                   <p class="card-provenance">claude-code · claude-opus-5 · account default</p>
-                  <p class="card-id">started 2026-09-19 13:53:00 · run-c07d6849e1f55fd7b982600b8f97a303</p>
+                  <p class="card-id">started 13:53 UTC · run-c07d6849e1f55fd7b982600b8f97a303</p>
                 </li>
                 <li class="card card-run">
                   <div class="card-head">
                     <span class="card-kind">developer run</span>
-                    <span class="phase">reviewing</span>
+                    <span class="phase">in review</span>
                   </div>
                   <h3 class="card-title">
                     <button class="item-open" type="button" data-item="yoyodyne-ifd.201">The heartbeat names the forge when a merge is queued</button>
@@ -278,17 +279,17 @@
                   <p class="card-meta">
                     <button class="item-open item-id" type="button" data-item="yoyodyne-ifd.201">yoyodyne-ifd.201</button>
                     <span class="sep"> · </span>
-                    <span class="elapsed">3m elapsed</span>
+                    <span class="elapsed">3 minutes elapsed</span>
                     <span class="sep"> · </span>
                     <span class="spend spend-unknown">cost unknown (its event log is gone)</span>
                   </p>
                   <p class="card-provenance">claude-code · claude-opus-5 · account default</p>
-                  <p class="card-id">started 2026-09-19 14:02:00 · run-49839de311bd6b4d06fbfb41f22abdf1</p>
+                  <p class="card-id">started 14:02 UTC · run-49839de311bd6b4d06fbfb41f22abdf1</p>
                 </li>
                 <li class="card card-run card-run-no-process">
                   <div class="card-head">
                     <span class="card-kind">developer run</span>
-                    <span class="phase">no process behind it, recorded as checking</span>
+                    <span class="phase">no process behind it, recorded as running the checks</span>
                   </div>
                   <h3 class="card-title">
                     <button class="item-open" type="button" data-item="yoyodyne-ifd.230">A deploy restart does not idle developer slots</button>
@@ -296,13 +297,13 @@
                   <p class="card-meta">
                     <button class="item-open item-id" type="button" data-item="yoyodyne-ifd.230">yoyodyne-ifd.230</button>
                     <span class="sep"> · </span>
-                    <span class="elapsed">13h50m elapsed</span>
+                    <span class="elapsed">13 hours 50 minutes elapsed</span>
                     <span class="sep"> · </span>
                     <span class="spend">$12.50 so far</span>
                   </p>
                   <p class="problem">No process can be found behind this run: no process holds it, and nothing has been written to it since 2026-09-18 18:05 PDT; `yoyo reconcile` settles it — a parked run once its record has not moved for 30m0s — and `yoyo run yoyodyne-ifd.230` continues it before then.</p>
                   <p class="card-provenance">claude-code · claude-opus-5 · account default</p>
-                  <p class="card-id">started 2026-09-19 00:21:56 · run-3b94404c192f030c7462c0c18cb042f7</p>
+                  <p class="card-id">started 00:21 UTC · run-3b94404c192f030c7462c0c18cb042f7</p>
                 </li>
               </ul>
               <p id="cards-more" class="show-all-line" hidden>
@@ -350,7 +351,7 @@
         <section id="factory" class="panel factory" data-state="ready" aria-labelledby="factory-heading">
           <div class="panel-head">
             <h2 id="factory-heading">Problems</h2>
-            <p class="panel-note">everything the harness is not doing that it should, where nothing in the ordinary flow fixes it by itself, broken first; each with how long it has stood, what it has cost, who has to act next, the work item that fixes it, and how many it covers. Work held on provider capacity is listed here as degraded. What waits on a decision is in its own sections above.</p>
+            <p class="panel-note">everything the harness is not doing that it should, where nothing in the ordinary flow fixes it by itself, what is not working first; each with how long it has stood, what it has cost, who has to act next, the work item that fixes it, and how many it covers. Work held on provider capacity is listed here as slowed. What waits on a decision is in its own sections above.</p>
           </div>
           <div class="section-ready">
             <ul id="factory-problems" class="degraded">
@@ -359,19 +360,19 @@
             <div id="factory-kinds" class="problem-kinds">
               <div class="problem-kind problem-kind-degraded">
                 <h3 class="problem-kind-heading">
-                  <button class="fold" type="button" data-fold="problems:degraded" aria-expanded="true">Degraded (1): work still running, but slower or limited, including work held until the AI provider has capacity for it</button>
+                  <button class="fold" type="button" data-fold="problems:degraded" aria-expanded="true">Slowed (1): work running slower or limited, including work held until the AI provider has capacity</button>
                 </h3>
                 <ul class="held-list">
                   <li class="held problem problem-degraded">
                     <div class="held-head">
                       <span class="held-kind">held on provider capacity</span>
-                      <span class="held-state">degraded</span>
+                      <span class="held-state">slowed</span>
                     </div>
                     <h3 class="held-title">the Lead Product Manager's conversation, chat-91253e0e, is waiting on the provider: 3 turn(s) refused on an exhausted usage limit (seven_day) since 2026-09-19 05:02 PDT; it resets at 2026-09-19 11:50 PDT</h3>
                     <dl class="held-facts">
                       <div class="figure-row">
                         <dt>Since</dt>
-                        <dd>2026-09-19 12:02 UTC</dd>
+                        <dd>12:02 UTC</dd>
                       </div>
                       <div class="figure-row">
                         <dt>Covers</dt>
@@ -379,7 +380,7 @@
                       </div>
                       <div class="figure-row">
                         <dt>Cost so far</dt>
-                        <dd>stood 2h03m; money not recorded</dd>
+                        <dd>stood 2 hours 3 minutes; money not recorded</dd>
                       </div>
                       <div class="figure-row">
                         <dt>Who acts next</dt>
@@ -414,7 +415,7 @@
             <div id="spend-windows" class="windows">
               <div class="window">
                 <h3 class="window-label">last 24 hours</h3>
-                <p class="window-span">rolling, from 2026-09-18 14:05:09</p>
+                <p class="window-span">rolling, from Sep 18, 14:05 UTC</p>
                 <dl class="figures">
                   <div class="figure-row figure-cost">
                     <dt>Cost</dt>
@@ -545,7 +546,7 @@
                 <li class="held manager manager-stale">
                   <div class="held-head">
                     <span class="held-kind">program manager</span>
-                    <span class="manager-status">stale</span>
+                    <span class="manager-status">behind on its passes</span>
                   </div>
                   <h3 class="held-title">factory-pgm</h3>
                   <dl class="held-facts">
@@ -571,11 +572,11 @@
                     </div>
                     <div class="figure-row">
                       <dt>Last pass</dt>
-                      <dd>completed 2026-09-19 08:00:00</dd>
+                      <dd>completed 08:00 UTC</dd>
                     </div>
                     <div class="figure-row">
                       <dt>Report</dt>
-                      <dd>written 2026-09-19 07:58:00</dd>
+                      <dd>written 07:58 UTC</dd>
                     </div>
                   </dl>
                   <p class="manager-open">
@@ -591,6 +592,7 @@
         </section>
       </div>
     </main>
+    <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
     <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
   </body>
 </html>

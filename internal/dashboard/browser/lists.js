@@ -101,7 +101,7 @@ const lists = [
   blockedGroup("Waiting on the Lead Product Manager", "product-manager", 50),
   blockedGroup("Waiting on the architect", "architect", 50),
   blockedGroup("Waiting on the development manager", "development-manager", 50),
-  problemKind("Degraded", "degraded", 12),
+  problemKind("Slowed", "degraded", 12),
   panelList("Program managers", "managers-list", 50),
   heldEntry("Merge queue for main", "queues-list", 63),
   heldEntry("MCP calls by tool", "mcp-list", 51),

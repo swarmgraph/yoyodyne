@@ -13,9 +13,10 @@
         <h1>yoyodyne</h1>
       </div>
       <p class="observed">
-        observed
-        <time id="observed-at" datetime="2026-09-19T14:05:09Z">14:05:09</time>
-        <span id="freshness" class="freshness">asks again every 10 s</span>
+        last read
+        <time id="observed-at" datetime="2026-09-19T14:05:09Z">14:05 UTC</time>
+        <span id="read-ago"></span>
+        <span id="freshness" class="freshness">asks again every 10 seconds</span>
       </p>
       <p class="header-links">
         <a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: 0</a>
@@ -264,26 +265,26 @@
         <section id="factory" class="panel factory" data-state="ready" aria-labelledby="factory-heading">
           <div class="panel-head">
             <h2 id="factory-heading">Problems</h2>
-            <p class="panel-note">everything the harness is not doing that it should, where nothing in the ordinary flow fixes it by itself, broken first; each with how long it has stood, what it has cost, who has to act next, the work item that fixes it, and how many it covers. Work held on provider capacity is listed here as degraded. What waits on a decision is in its own sections above.</p>
+            <p class="panel-note">everything the harness is not doing that it should, where nothing in the ordinary flow fixes it by itself, what is not working first; each with how long it has stood, what it has cost, who has to act next, the work item that fixes it, and how many it covers. Work held on provider capacity is listed here as slowed. What waits on a decision is in its own sections above.</p>
           </div>
           <div class="section-ready">
             <ul id="factory-problems" class="degraded" hidden></ul>
             <div id="factory-kinds" class="problem-kinds">
               <div class="problem-kind problem-kind-broken">
                 <h3 class="problem-kind-heading">
-                  <button class="fold" type="button" data-fold="problems:broken" aria-expanded="true">Broken (1): part of the factory itself is not working: a part that is down, a task that keeps failing, or a record that cannot be read</button>
+                  <button class="fold" type="button" data-fold="problems:broken" aria-expanded="true">Not working (1): a part of the harness is down, a task keeps failing, or a record cannot be read</button>
                 </h3>
                 <ul class="held-list">
                   <li class="held problem problem-broken">
                     <div class="held-head">
                       <span class="held-kind">scheduled task failing</span>
-                      <span class="held-state">broken</span>
+                      <span class="held-state">not working</span>
                     </div>
                     <h3 class="held-title">the product pass maintenance has failed 5 times in a row since 2026-10-04 12:00 UTC; latest: reconcile: last error</h3>
                     <dl class="held-facts">
                       <div class="figure-row">
                         <dt>Since</dt>
-                        <dd>2026-10-04 12:00 UTC; latest 2026-10-04 12:20 UTC</dd>
+                        <dd>Oct 4, 12:00 UTC; latest Oct 4, 12:20 UTC</dd>
                       </div>
                       <div class="figure-row">
                         <dt>Covers</dt>
@@ -353,6 +354,7 @@
         </section>
       </div>
     </main>
+    <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
     <script src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"></script>
   </body>
 </html>

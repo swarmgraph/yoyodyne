@@ -238,7 +238,7 @@ func TestServesTheReadModelAsJSONToTheTokenAndTheShellAsItsStates(t *testing.T) 
 	if response.StatusCode != http.StatusOK {
 		t.Fatalf("shell: %d %s", response.StatusCode, body)
 	}
-	for _, state := range []string{`<main id="page" data-state="signin">`, "state-loading", "state-error", "state-ready", `/assets/dashboard.js`} {
+	for _, state := range []string{`<main id="page" data-state="signin">`, "state-loading", "state-error", "state-ready", `/assets/page-words.js`, `/assets/dashboard.js`} {
 		if !strings.Contains(body, state) {
 			t.Fatalf("shell lacks %q: %s", state, body)
 		}
@@ -248,7 +248,7 @@ func TestServesTheReadModelAsJSONToTheTokenAndTheShellAsItsStates(t *testing.T) 
 	if strings.Contains(body, "ordinary title") || strings.Contains(body, "2026-09-18") {
 		t.Fatalf("the shell carries read-model text: %s", body)
 	}
-	for _, asset := range []string{"/assets/dashboard.js", "/assets/dashboard.css"} {
+	for _, asset := range []string{"/assets/page-words.js", "/assets/dashboard.js", "/assets/dashboard.css"} {
 		response, body := w.get(asset, nil)
 		if response.StatusCode != http.StatusOK || strings.Contains(body, "ordinary title") {
 			t.Fatalf("%s: %d %s", asset, response.StatusCode, body)
