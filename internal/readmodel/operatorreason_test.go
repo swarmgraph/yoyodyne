@@ -64,3 +64,34 @@ func TestAReportOpeningWithAClosedListReasonReachesTheOperatorAndOneWithoutStays
 		}
 	}
 }
+
+// A handling that needs the operator, recorded on the entry the harness's
+// filings of one finding read as, is copied to every filing in it; the copies
+// name the handling they came with, and he is asked once.
+func TestAHandlingCopiedToTheOtherFilingsOfAFindingAsksTheOperatorOnce(t *testing.T) {
+	t.Parallel()
+
+	first := filedReport("report-00000000000000000000000000000f01", report.SeverityWarning, moment.Add(-3*time.Hour))
+	latest := filedReport("report-00000000000000000000000000000f02", report.SeverityWarning, moment.Add(-2*time.Hour))
+	asked := report.Handling{ReportID: latest.ID, Role: domain.RoleDevelopmentManager, RunID: "chat-1", Reason: "add the PreToolUse hook to .claude/settings.json by hand", RecordedAt: moment.Add(-time.Hour), NeedsOperator: true, OperatorReason: ownership.OperatorProtectedFile}
+	copied := asked
+	copied.ReportID, copied.Covers = first.ID, latest.ID
+	sources := quietSources()
+	sources.Reports = fakeReports{reports: []report.Report{first, latest}, handlings: []report.Handling{asked, copied}}
+
+	operator := 0
+	for _, waiting := range ReadStanding(context.Background(), sources).NeedsHuman {
+		if waiting.Mover == ownership.MoverOperator {
+			operator++
+			if !strings.Contains(waiting.What(), latest.ID) {
+				t.Errorf("the operator is asked about %q, want the handled entry %s", waiting.What(), latest.ID)
+			}
+		}
+	}
+	if operator != 1 {
+		t.Fatalf("the operator is asked %d times, want once", operator)
+	}
+	if asks := askInterventions([]report.Handling{asked, copied}); len(asks) != 1 {
+		t.Fatalf("askInterventions() = %d asks, want one", len(asks))
+	}
+}

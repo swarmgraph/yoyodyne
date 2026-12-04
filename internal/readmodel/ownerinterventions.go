@@ -223,7 +223,8 @@ func (t *OwnerInterventionTally) add(entry OwnerIntervention) {
 func askInterventions(handlings []report.Handling) []OwnerIntervention {
 	var entries []OwnerIntervention
 	for _, handling := range handlings {
-		if !handling.NeedsOperator && handling.OperatorReason == "" && handling.Hand == "" {
+		// A handling recorded with another filing's (Covers) asked nothing more.
+		if handling.Covers != "" || (!handling.NeedsOperator && handling.OperatorReason == "" && handling.Hand == "") {
 			continue
 		}
 		personOnly := handling.OperatorReason != "" && handling.Hand == ""

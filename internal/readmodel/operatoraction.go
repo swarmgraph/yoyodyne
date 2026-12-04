@@ -241,7 +241,9 @@ func reportFindings(reports []report.Report, handlings []report.Handling, rechec
 			continue
 		}
 		handling, done := handled[reported.ID]
-		if done && (handling.NeedsOperator || handling.Hand.Known()) {
+		// A handling recorded with another filing's (Covers) is that filing's
+		// entry, and is said once, there.
+		if done && handling.Covers == "" && (handling.NeedsOperator || handling.Hand.Known()) {
 			action := OperatorAction{
 				Key:        operatorActionKey(reported.ID),
 				Subject:    reported.ID,

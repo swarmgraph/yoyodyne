@@ -175,6 +175,11 @@ func addressedReportSays(reported report.Report) string {
 	if item := strings.TrimSpace(reported.WorkItemID); item != "" {
 		what += " about " + item
 	}
+	if reported.Filings != nil {
+		// One entry for the harness's filings of one finding (report, findings.go):
+		// handling it handles every filing in it.
+		what += ", " + reported.Filings.Says(reported.RecordedAt, time.Local)
+	}
 	return what + ": " + singleLine(reported.ExpandedMessage(), maxRefusalBytes)
 }
 

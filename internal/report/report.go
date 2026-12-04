@@ -271,6 +271,15 @@ type Report struct {
 	// (docs/designs/working-alongside-other-contributors.md, section 7). It is
 	// empty for a report filed on this machine.
 	Factory string `json:"factory,omitempty"`
+	// Finding names the finding a report the harness files again whenever it
+	// finds the same thing is a filing of, such as maintenance's warning that the
+	// tracker is past its limits. Undecided filings of one finding for one role
+	// are read as one entry (findings.go). Only the harness sets it.
+	Finding string `json:"finding,omitempty"`
+	// Filings is set only on a report as a reading of the pile returns it, never
+	// on a filed one: where the report stands for several of the harness's
+	// filings of one finding, how many and since when (Fold).
+	Filings *Filings `json:"filings,omitempty"`
 }
 
 // Addressees is the roles a report may be addressed to: the ones that hold a
@@ -418,6 +427,10 @@ func (r Report) Validate() error {
 	}
 	if err := validateFactory(r.Factory); err != nil {
 		problems = append(problems, err)
+	}
+	problems = append(problems, validateFinding(r)...)
+	if r.Filings != nil {
+		problems = append(problems, errors.New("filings is how a reading of the pile folds the harness's filings of one finding, and is never filed"))
 	}
 	problems = append(problems, Entry{Severity: r.Severity, Message: r.Message, For: r.For, Digest: r.Digest}.Validate())
 	if r.Digest != nil {
@@ -705,6 +718,11 @@ type Handling struct {
 	// the shared records, named as a report's is. It is empty for a handling
 	// recorded on this machine.
 	Factory string `json:"factory,omitempty"`
+	// Covers names the report whose handling this was recorded with, where this
+	// report was another filing of the same finding in that report's entry
+	// (findings.go): handling the entry handles every filing in it. It is empty
+	// on the handling that was asked for.
+	Covers string `json:"covers,omitempty"`
 }
 
 // MaxFactoryBytes bounds the name of the factory that filed a record.
@@ -889,6 +907,9 @@ func (h Handling) Validate() error {
 	if !ValidID(h.ReportID) {
 		problems = append(problems, errors.New("report id is invalid"))
 	}
+	if h.Covers != "" && (!ValidID(h.Covers) || h.Covers == h.ReportID) {
+		problems = append(problems, errors.New("covers must name another report"))
+	}
 	if err := domain.ValidateIdentifier("role", string(h.Role)); err != nil {
 		problems = append(problems, err)
 	}
@@ -953,8 +974,13 @@ func Handled(handlings []Handling) map[string]Handling {
 // Unhandled is the reports nobody has said what became of, in the order the pile
 // holds them. It is the working set: what a role that triages the pile is
 // actually being asked to look at, as opposed to everything that has ever been
-// reported.
+// reported. The harness's filings of one finding are one entry in it (Fold).
 func Unhandled(reports []Report, handlings []Handling) []Report {
+	return Fold(unhandled(reports, handlings))
+}
+
+// unhandled is every undecided filing, each its own.
+func unhandled(reports []Report, handlings []Handling) []Report {
 	handled := Handled(handlings)
 	var open []Report
 	for _, reported := range reports {
