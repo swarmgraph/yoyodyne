@@ -1,13 +1,14 @@
 ---
 id: blocked-list-groups
 kind: design
-title: 'The Blocked list in groups: what waits on the operator first, work outside the open epics apart and uncounted'
+title: 'The Blocked list in groups: what waits on the operator first, work outside the open epics apart and uncounted, reports listed apart'
 supports:
     - v1-goals
 covers:
     - internal/readmodel/blockedgroups.go
     - internal/maystart/inside.go
-checked_at: 5d6a5397936996b589c0b497f09f2d346fd005f5
+    - internal/readmodel/epicwake.go
+checked_at: 81cc0faf585667797467f0260756a40800c76ec1
 status: active
 revisions:
     - action: created
@@ -18,6 +19,10 @@ revisions:
       by: architect
       at: 2026-12-03T17:37:13.698975Z
       reason: The section said the design was written before the code that builds the list was read and that the build would read it first. The build has since landed (Dec 2, 21:39 PST), so the section now says the grouping is built and where. Adds a coverage header naming the read model's blocked groups code and the code that decides whether work is inside an open epic. No rule of the design changes.
+    - action: amended
+      by: architect
+      at: 2026-12-04T03:55:03.912307Z
+      reason: 'yoyodyne-vq6b: the operator''s directions of Dec 3 2026 at about 18:31 and 18:36 PST. While epic mode is on, an entry is listed under a role only when the read model''s list of epic events starts a pass of that role for it, critical reports included; everything else goes under Outside the open epics, uncounted. A report not yet handled is never counted or worded as blocked, in either mode: it is listed apart under Reports not yet handled with its own count. Replaces the rule that a report naming no item is never outside the open epics. Names the build piece (yoyodyne-tg17). Checked against main 7adf819bda71.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -29,22 +34,35 @@ approvals:
       by: harness
       at: 2026-12-03T17:37:13.698975Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4696, for document-4696.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 2
+      by: harness
+      at: 2026-12-04T03:55:03.912307Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5063, for document-5063.1 under the automatic approval policy
 ---
 # The Blocked list in groups
 
 ## What this is for
 
-On December 2, 2026, about 18:23 PST, the operator looked at the dashboard's Blocked list, then 89 entries long, and asked that it be grouped by who or what each entry waits on, with work outside every open epic kept as its own group while epic mode is on, because that work will not start until it is put into an epic. At about 18:29 PST he added that the groups should open and close and be closed by default, that the entries waiting on him about which he can do something should be at the top, and that it should be clear what he can do about each. At that moment 74 of the 89 entries were outside every open epic.
+On December 2, 2026, about 18:23 PST, the operator looked at the dashboard's Blocked list, then 89 entries long, and asked that it be grouped by who or what each entry waits on. He asked that work outside every open epic be kept as its own group while epic mode is on, because that work will not start until it is put into an epic. At about 18:29 PST he added that the groups should open and close and be closed by default, that the entries waiting on him about which he can do something should be at the top, and that it should be clear what he can do about each. At that moment 74 of the 89 entries were outside every open epic.
 
-This design serves the plain-language goal in [the v1 goals](../product/goals/v1-goals.md): the important findings stand out, and every distinction survives a terminal. It also serves the measure of useful work per hour of the owner's attention, because a list where his own steps sit among 88 entries he cannot act on costs him time to read. It is built by the item for grouping the Blocked list (yoyodyne-vocj), and it is the ruling the ruling item (yoyodyne-sg5o) asks for.
+On December 3, 2026, at about 18:31 PST, he looked at `Waiting on the development manager: 22` and asked why entries that could not start anyway were listed under a role at all. 20 of those 22 were reports naming no work item, which while epic mode is on start no pass of that role. At about 18:36 PST, told that they were reports not yet handled, he answered: "They say 'blocked'". This revision carries both directions.
+
+This design serves the plain-language goal in [the v1 goals](../product/goals/v1-goals.md): the important findings stand out, and every distinction survives a terminal. It also serves the measure of useful work per hour of the owner's attention, because a list where his own steps sit among entries he cannot act on, or that nobody will act on, costs him time to read. The first version was built by the item for grouping the Blocked list (yoyodyne-vocj) and was the ruling the ruling item (yoyodyne-sg5o) asked for. This revision is the ruling the item for listing an entry under a role only when that role will be woken for it (yoyodyne-vq6b) asks for.
 
 It adds to [the observability and dashboard design](observability-and-dashboard.md) and changes none of its rules. That design's read model builds every list a surface shows, and every surface only presents it. The grouping below is worked out there, once, and the dashboard and `yoyo status` show the same groups in the same order from the same answer.
 
 ## What the Blocked list holds
 
-The Blocked list is the list the dashboard and `yoyo status` show under Blocked, with its count: the entries waiting on a decision somebody owes or on other work. This design changes how those entries are arranged and counted, not which entries exist. An entry is removed or moved only where a rule below says so.
+The Blocked list is the list the dashboard and `yoyo status` show under Blocked, with its count. It holds work waiting on a decision somebody owes or on other work, and nothing else. A report not yet handled is not blocked work, in epic mode or out of it, and is not in this list: it is in the list of reports not yet handled, described below, with its own count. The one exception is an entry the ownership resolver gives to the operator with a step he can take, which stays in group 1 whatever kind of record it is, because it is a decision he owes.
 
-The grouping is built. The item for grouping the Blocked list (yoyodyne-vocj) landed on main on December 2, 2026, at 21:39 PST. The groups are worked out in the read model, in its code for blocked groups. Whether an item is inside an open epic is answered there by the same code that decides whether work may start while epic mode is on, as the section on work outside the open epics requires. Where a later reading of the built code finds it differs from a rule below, this design is revised to say so.
+The grouping of work items is built. The item for grouping the Blocked list (yoyodyne-vocj) landed on main on December 2, 2026, at 21:39 PST, in the read model's code for blocked groups. The rules this revision adds, for whether a role will be woken and for the list of reports, are not built yet; the build piece at the end of this design builds them. Where a later reading of the built code finds it differs from a rule below, this design is revised to say so.
+
+## Whether a role will be woken for an entry
+
+While epic mode is on, a role's pass starts only for an event of an open epic. The read model already works out those events, in its code for the events of the named epics: each step an open epic owes the Lead Product Manager, the development manager or the architect; each report not yet handled that names an item of an open epic; each critical report, which starts a pass of the role it is addressed to, or of the Lead Product Manager where it is hers or a program manager's; and a few others that are not Blocked entries. That code is the only answer to whether a role will be woken for an entry. The grouping calls it and keeps no second copy of the rule.
+
+An entry is woken for a role when that list holds an event for that role about the entry's work item, or about the entry's report. With epic mode off, every role's pass runs on its schedule, and every entry counts as woken for the role its owner names.
 
 ## The groups, in order
 
@@ -56,10 +74,14 @@ The read model puts every entry in exactly one group, tested in this order, and 
 4. **Waiting on the development manager.**
 5. **Waiting on** each program manager instance, one group per instance, named in full.
 6. **Waiting on other work.** Entries held by another item that is not finished, each naming that item.
-7. **Waiting on a fault in the harness.** Entries whose owner is the harness, and every entry that names the operator but offers him no step.
+7. **Waiting on a fault in the harness.** Entries whose owner is the harness; every entry that names the operator but offers him no step; and, while epic mode is on, every entry inside an open epic that its owner names a role for but that the role will not be woken for.
 8. **Outside the open epics.** Only while epic mode is on: every entry for work outside every open epic, except those in group 1.
 
-Groups 2 to 7 take an entry by the owner the ownership resolver returns for it, and choose none of their own. A group with no entries is not shown, except group 1, which always shows, reading `Nothing waits on you` when it is empty. Within a group, the entry that has waited longest comes first.
+Groups 2 to 5 take an entry only when the owner the ownership resolver returns is that role and the role will be woken for it, as the section above says. While epic mode is on, an entry for work inside an open epic whose role will not be woken for it is a disagreement between the owner the resolver names and the events that start passes: nobody will move it, so it is a fault and goes to group 7 with the sentence `This waits on the <role>, but nothing will start the <role>'s pass for it; the harness has to be fixed`, and is a factory problem of kind broken. A program manager is woken for nothing while epic mode is on, because its events go to the Lead Product Manager; an entry whose owner is a program manager goes to group 2 where the Lead Product Manager is woken for it, and to group 7 otherwise.
+
+Groups 6 and 7 take an entry by the owner the ownership resolver returns for it. A group with no entries is not shown, except group 1, which always shows, reading `Nothing waits on you` when it is empty. Within a group, the entry that has waited longest comes first.
+
+The Blocked count, the summary's What is blocked, and the Blocked line of `yoyo status` count the entries of groups 1 to 7 and nothing else.
 
 ## Open and closed
 
@@ -88,34 +110,62 @@ The group is shown last, closed, under the heading `Outside the open epics: N` a
 
 With epic mode off, group 8 does not exist. Its entries go to the groups 2 to 7 their owners name, and are counted as any other entry is.
 
-## Reports and epics
+## Reports not yet handled
 
-- **A report that names a work item** goes with that item: outside when the item is outside, otherwise in the group of the role it is addressed to, or the Lead Product Manager's where it is addressed to none.
-- **A report that names no work item**, or is about the harness itself, is never put outside the open epics. Factory health is shown whatever epic mode says.
+A report not yet handled is listed under its own heading, `Reports not yet handled: N`, shown directly after the Blocked list, never inside it, and closed when the page loads. It is never worded as blocked. N is its own count and is added to no other count.
+
+Its groups, in this order, each closed on load and showing its name and count while closed:
+
+1. **For the Lead Product Manager**, which also holds every report addressed to no role.
+2. **For the architect.**
+3. **For the development manager.**
+4. **For** each program manager instance, named in full.
+5. **Outside the open epics.** Only while epic mode is on.
+
+With epic mode off, a report goes to the group of the role it is addressed to. While epic mode is on, a report goes to that group only when that role, or the Lead Product Manager for a program manager's report, will be woken for it, as the section on being woken says: in practice, a report naming an item of an open epic, or a critical report. Every other report goes to group 5, under the sentence `These start no pass while epic mode is on: each names no work in an open epic and is not critical. They are read when epic mode is turned off, or when what they name joins an open epic.` Group 5's entries are not counted in N; its count is shown beside its name and nowhere else.
+
+Within a group, critical reports come first, each marked `critical` in words, then the rest, oldest first. Each entry shows its severity, when it was filed, and its message's first line, and opens to the whole message.
+
+The operator's assistant suggested keeping critical reports under the role because they still start a pass. That is ruled as asked: a critical report is under the role whose pass it starts, and is counted in N, whether or not it names work in an open epic.
+
+## Epics and the harness's own faults
+
 - **An open epic is never an entry of its own.** It carries no work of its own; its members are its work and appear as entries. An epic listed today as a role's work in conversation leaves the list.
+- **A report about the harness itself** follows the rules for reports above, like any other. While epic mode is on and it is not critical, it is under Outside the open epics in the list of reports. Factory health is still shown whatever epic mode says: the problems the harness finds are on the dashboard's list of factory problems, which this design does not change, and a critical report starts a pass and is counted.
+
+The first version of this design said a report naming no work item, or about the harness, is never put outside the open epics. That rule is replaced: it left 20 reports under the development manager that no pass of hers would read, which is the misleading list the operator found.
 
 ## What `yoyo status` prints
 
-A terminal cannot fold a list, so `yoyo status` prints one line for each group, in the same order, with its name and count, and the line for group 8 carries its sentence. Under group 1 it prints every entry with its step, as the page does. It prints the entries of other groups only when asked with `yoyo status --blocked`, which prints every entry of every group. `yoyo status --json` carries every group with its name, its count, whether that count is in the Blocked count, and its entries.
+A terminal cannot fold a list, so `yoyo status` prints one line for each group of the Blocked list, in the same order, with its name and count, and the line for group 8 carries its sentence. Under group 1 it prints every entry with its step, as the page does. After the Blocked lines it prints `Reports not yet handled: N`, then one line for each of its groups with its name and count, the line for its group 5 carrying its sentence. It prints the entries of other groups of either list only when asked with `yoyo status --blocked`, which prints every entry of every group of both lists. `yoyo status --json` carries the Blocked groups and the report groups as two separate lists, each group with its name, its count, whether that count is in its list's count, and its entries.
 
 ## Alternatives rejected
 
 - **Group 1 open when the page loads.** The operator asked for every group closed. The status band and the summary already put its count first.
 - **Leaving work outside the epics in the count.** It is not held by anybody; it is waiting by design, and counting it buried the 15 entries that were blocked.
 - **Each surface grouping for itself.** The page and `yoyo status` could then disagree about the same records.
-- **A second copy of the rule for inside or outside an epic.** It would drift from the rule that decides what starts.
+- **A second copy of the rule for inside or outside an epic, or for whether a role will be woken.** Either would drift from the rule that decides what starts. The grouping calls the code that decides whether work may start and the code that lists the epic events.
 - **Putting an entry that names the operator but offers no step in his group.** It asks him for something he cannot give, which is the fault the operator found.
+- **Keeping reports in the Blocked list, under Outside the open epics where they wake nobody.** The operator's second direction rules it out: a report is not blocked work in either mode, and counting it as blocked is what he objected to.
+- **Counting critical reports as blocked.** They start a pass and are urgent, but they are still reports; they are first within their group of the list of reports, marked critical, and counted there.
+- **Hiding reports that wake nobody.** They are still owed a reading when epic mode ends, and a hidden record is one the operator cannot check; they are listed, uncounted, with the sentence saying why.
+- **Putting an entry inside an open epic whose role will not be woken under that role anyway.** It would say a role owes work that nothing will start, which is the misleading list again; it is a harness fault and is shown as one.
 
 ## What a reviewer can check
 
-- Every group is closed on page load and shows its name and count while closed; group 1 always shows, first.
+- Every group of both lists is closed on page load and shows its name and count while closed; group 1 of the Blocked list always shows, first.
 - Every entry in group 1 shows a command or every accepted answer with what each causes, and none offers fewer answers than its question takes.
 - An entry leaves group 1 once his answer is recorded.
-- With epic mode on, entries outside every open epic sit in group 8, last, with its sentence, and no Blocked count includes them; with it off, group 8 is absent and those entries are counted.
-- A report naming no item is never in group 8; an open epic is never an entry.
+- No report not yet handled is in the Blocked list or its count, except one the ownership resolver gives to the operator with a step; the page and `yoyo status` never call a report blocked.
+- With epic mode on, an entry is under a role in either list only when the read model's list of epic events holds an event for that role about it; a critical report is under the role whose pass it starts; work outside every open epic is in group 8 of the Blocked list; a report that starts no pass is in group 5 of the list of reports; neither of those two groups is in any count.
+- With epic mode on, an entry inside an open epic whose named role will not be woken for it is in group 7 with its sentence.
+- With epic mode off, group 8 and the reports' group 5 are absent, and every entry is under the role its owner names and counted.
+- An open epic is never an entry.
+- The grouping calls the code listing epic events and the code deciding whether work may start, and holds no copy of either rule.
 - The page, `yoyo status` and `yoyo status --json` show the same groups, order and counts for the same answer.
 - The wording passes the project's word check.
 
 ## Build pieces
 
-One piece, the item for grouping the Blocked list (yoyodyne-vocj): the grouping in the read model, the page, `yoyo status` and its new option, and the tests its done list names. It is expected within the size range the operating rules set.
+- Built: the grouping of the Blocked list, by the item for grouping the Blocked list (yoyodyne-vocj).
+- To build: one piece, the build piece that lists an entry under a role only when that role will be woken for it and lists reports apart (yoyodyne-tg17). It changes the read model's blocked groups to call the list of epic events, moves reports into their own list with its groups and count, adds the fault sentence to group 7, and changes the page, `yoyo status`, `yoyo status --blocked` and `yoyo status --json` to match, with tests for each check above. It is expected at about 400 to 600 changed lines, within the size range the operating rules set.
