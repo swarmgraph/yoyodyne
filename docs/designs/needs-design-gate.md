@@ -12,12 +12,14 @@ covers:
     - internal/orchestrator/needsdesignorder.go
     - internal/orchestrator/needsdesignwait.go
     - internal/orchestrator/needsdesignwake.go
+    - internal/orchestrator/landing.go
     - internal/landing/landing.go
     - internal/runstate/needsdesignlabelled.go
     - internal/runstate/needsdesignwake.go
     - internal/readmodel/designwait.go
+    - internal/readmodel/passedover.go
     - internal/chat/designhold.go
-checked_at: 11140936a4ce784d38de7d55a7fe30a08c7628ec
+checked_at: e2cd76fd692e750ca012eef874abe2354e30e0d2
 status: active
 revisions:
     - action: created
@@ -48,6 +50,10 @@ revisions:
       by: architect
       at: 2026-12-03T23:07:34.815673Z
       reason: 'yoyodyne-ihd7.8: adds the list of code this design describes, read at main 11140936a4: the backlog''s hold on labelled items, the label''s name, the pipeline''s refusal to start one, taking the label off when a design lands, the wake''s order, the wait and its P0 report, the architect''s wake, the developer''s raise in landing, the run state records, the factory problems display, and the instructions each role is given about the label. The section is copied word for word, so nothing else changes.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T18:31:51.589332Z
+      reason: 'yoyodyne-jaxl point 4: the harness already takes the needs-design label off when an architect''s document answering the item lands (internal/orchestrator/needsdesignlift.go, from yoyodyne-2kr.10), read at main 115519bdb5. The lifting section and build 3 now say so, including that a landed revision whose reason opens with the item''s identifier also counts; the development manager removes the label only where the harness''s write failed. Build 7 now says which harness texts are corrected and which still name the old route. The Builds heading becomes Build pieces. Covers adds the orchestrator''s landing messages and the read model''s text for work left behind at a pull.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -84,6 +90,11 @@ approvals:
       by: harness
       at: 2026-12-03T23:07:34.815673Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4989, for document-4989.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 7
+      by: harness
+      at: 2026-12-04T18:31:51.589332Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5105, for document-5105.1 under the automatic approval policy
 ---
 # Holding an item until its design is readable
 
@@ -108,11 +119,11 @@ Each setting records who set it, when, and the question the design must answer.
 
 ## How the label is lifted
 
-No role removes the label by hand. The harness removes it when a design document whose write names the item among the items it answers lands on the target branch: a new design in `docs/designs`, or a revision of an existing one. The label comes off when that document lands, not when it is written, and the harness records on the item which document and which commit lifted it.
+The harness removes the label when an architect's document that answers the item lands on the target branch: a new design, or a revision of an existing document. A document answers an item when its write names the item among the items it answers, or when the reason of the revision that landed opens with the item's identifier. The label comes off when that document lands, not when it is written, and the harness notes on the item which document, which revision of it, and which commit it landed at, and that the item can be started at the next pull unless something else holds it. Only an architect's document lifts the label, because the label holds an item for the architect's design. An item that is closed, or no longer carries the label, is left without a note.
 
-A ruling that exists only in an item's notes does not lift the label, and neither does a document that was written but has not landed. The architect writes the design as a document naming the item and lets it land.
+A ruling that exists only in an item's notes does not lift the label, and neither does a document that was written but has not landed, or one handed back without landing. The architect writes the design as a document naming the item and lets it land.
 
-Until the harness removes the label on landing, the development manager removes it once the architect's document naming the item has landed, and records which document and commit it was.
+Taking the label off is one bounded tracker write made while the landing is recorded, and it never stops that landing. Where the tracker refuses the write, the item keeps its label, and the development manager's pass and the architect's daily pass still list it. Only then does the development manager take the label off, with a reason naming the landed document and its commit. No other role removes it.
 
 The revision of October 12 gave the architect two actions on items the architect does not own: writing an item's design field, and removing this label. Neither was built, and the architect's tools cannot change a work item at all, as the second reading of the design review against the code found (yoyodyne-ifd.437.84). Lifting the label when the document lands was chosen instead for three reasons: it ties the lift to the same reviewed landing that makes the design readable, it needs no new authority for any role, and a document that never landed cannot lift it. Two alternatives were rejected:
 
@@ -156,17 +167,17 @@ The hold protects only work that is marked. It does not find a prerequisite nobo
 - **Diagnose before admitting a fix whose cause is unknown.** This stays practice, in the program manager's lane for reviewing what went wrong; the label does not carry it, because a diagnosis is not a design.
 - **Split diagnosis from fix.** This stays practice, the admitting role's, for the same reason.
 
-## Builds
+## Build pieces
 
-For the development manager to break into bounded work items. Each build says whether it is built, as checked against the code on main at 136bd9734 on November 22, 2026, as part of the design review against the code; the display half of build 5 was checked later the same day, against main at f50f9e66.
+For the development manager to break into bounded work items. Each piece says whether it is built, as checked against the code on main at 136bd9734 on November 22, 2026, as part of the design review against the code; the display half of build 5 was checked later the same day, against main at f50f9e66, and builds 3 and 7 were checked again against main at 115519bdb5 on December 4, 2026.
 
-1. The selection rule: an item carrying the label is not started, with the recorded reason; a running run and an operator-named run are unaffected. **Built.** The backlog's order marks a labelled item not ready, beside parked work, and lists it with the label, and every place that refuses a start uses one sentence for the refusal. That sentence says a run already going carries on and a run the operator names is not held; the pipeline's own start was not read in this check, so the exemption for a run the operator names rests on that sentence and is not yet checked in code.
-2. Setting the label from the Lead Product Manager, the development manager and a program manager, and from a developer's run outcome that keeps the change and returns the item labelled with the question. **Not yet checked.** The wake reads the label as the tracker holds it, so any route that sets it wakes the architect alike; whether a developer's run outcome can return the item labelled with its question was not read.
-3. The harness removes the label when a document whose write names the item among the items it answers lands on the target branch, and records the document and the commit on the item. No role's tools remove it directly. **Not built, and no work item covers it yet.** Until it is built, the development manager removes the label as the section on how the label is lifted says.
-4. The wake on the background path, queued while the conversation is busy. **Built.** Every scheduler pull reads which open items carry the label and wakes the architect for any not yet woken for. A wake that falls while another of the architect's passes is running waits for the next pull, and a pass that did not complete leaves its items unwoken so they are taken again. Wakes are spaced at least the shortest recurring interval apart. A daily pass lists every item still carrying the label, and takes no pass when none does.
-5. The wait shown in the factory problems section with its age, and the P0 report after a day. **The report and the display are built; the digest is not yet checked.** The harness records when it first saw each item carrying the label. A P0 item still labelled after 24 hours is reported to the Lead Product Manager once for that wait, and taking the label off and putting it back starts a new wait. The factory problems section lists each item waiting on design as a problem the architect owns, saying since when it has waited, in local time with the zone, and its age; where the harness has no time recorded for the item, the entry says so instead. P0 items are listed first, then the longest waiting. Whether the daily digest carries the item after the report was not read.
-6. The admission and decomposition check, as a clause in the Lead Product Manager's and development manager's prompt rules: a known prerequisite is a label or a dependency before the item is selectable. **Not built;** its work item is open (the instruction clause on holding a known design prerequisite, yoyodyne-2kr.5).
-7. Three texts the harness writes still describe the route the November 22 revision dropped: the one sentence every refusal of a labelled item uses, the message that wakes the architect, and the report to the Lead Product Manager on a P0 item waiting more than a day. Each says the design may be written into the item's design field, and that the architect removes the label. They must say instead that the label comes off when a document in `docs/designs` naming the item among the items it answers lands on the target branch, and, until build 3 is built, that the development manager removes it once that document has landed. The wake message must not ask the architect to change the item, which the architect's tools cannot do, and the P0 report must name the development manager, not the architect, as the role that removes the label today. **Not built.** A reviewer checks it by reading the three texts.
+- **Build 1, the selection rule.** An item carrying the label is not started, with the recorded reason; a running run and an operator-named run are unaffected. **Built.** The backlog's order marks a labelled item not ready, beside parked work, and lists it with the label, and every place that refuses a start uses one sentence for the refusal. That sentence says a run already going carries on and a run the operator names is not held; the pipeline's own start was not read in this check, so the exemption for a run the operator names rests on that sentence and is not yet checked in code.
+- **Build 2, setting the label.** From the Lead Product Manager, the development manager and a program manager, and from a developer's run outcome that keeps the change and returns the item labelled with the question. **Not yet checked.** The wake reads the label as the tracker holds it, so any route that sets it wakes the architect alike; whether a developer's run outcome can return the item labelled with its question was not read.
+- **Build 3, removing the label on landing.** The harness removes the label when an architect's document answering the item lands on the target branch, and notes the document, its revision and the commit on the item. No role's tools remove it directly. **Built** under removing the label when a design lands (yoyodyne-2kr.10), in `internal/orchestrator/needsdesignlift.go`: when the landing of an architect's document is recorded, every open item it answers that still carries the label loses it in one write with the note. The development manager removes it only where that write failed, as the section on how the label is lifted says.
+- **Build 4, the wake.** On the background path, queued while the conversation is busy. **Built.** Every scheduler pull reads which open items carry the label and wakes the architect for any not yet woken for. A wake that falls while another of the architect's passes is running waits for the next pull, and a pass that did not complete leaves its items unwoken so they are taken again. Wakes are spaced at least the shortest recurring interval apart. A daily pass lists every item still carrying the label, and takes no pass when none does.
+- **Build 5, showing the wait.** The wait shown in the factory problems section with its age, and the P0 report after a day. **The report and the display are built; the digest is not yet checked.** The harness records when it first saw each item carrying the label. A P0 item still labelled after 24 hours is reported to the Lead Product Manager once for that wait, and taking the label off and putting it back starts a new wait. The factory problems section lists each item waiting on design as a problem the architect owns, saying since when it has waited, in local time with the zone, and its age; where the harness has no time recorded for the item, the entry says so instead. P0 items are listed first, then the longest waiting. Whether the daily digest carries the item after the report was not read.
+- **Build 6, the admission and decomposition check.** A clause in the Lead Product Manager's and development manager's instructions: a known prerequisite is a label or a dependency before the item is selectable. **Not built;** its work item is open (the instruction clause on holding a known design prerequisite, yoyodyne-2kr.5).
+- **Build 7, the harness's own texts about the label.** Every text the harness writes about the label must say that it comes off when an architect's document answering the item lands on the target branch, that the development manager removes it only where the harness's write failed, and never that the architect changes the item or that an answer goes in the item's design field. **Partly built.** As read at main 115519bdb5: the message that wakes the architect no longer asks her to change the item; the P0 report says the harness takes the label off when the document lands; and the clause each labelling role is given in `internal/chat/designhold.go` says the harness takes it off, with the development manager only where that missed. Still out of date: the refusal and the developer's-raise message in `internal/orchestrator/landing.go`, and the read model's line in `internal/readmodel/passedover.go` for a labelled item left behind at a pull, each say the development manager "for now" removes the label; and the prerequisite rule in `internal/chat/designhold.go`, with the development manager's and Lead Product Manager's persona templates under `internal/config/builtin/v1/personas`, still say to use the label when the answer "fits in that item's design field", where they should say when the question belongs to this one item. A reviewer checks it by reading those texts.
 
 Build 2 and the digest half of build 5 are left for a later check against the code.
 
@@ -174,7 +185,7 @@ Build 2 and the digest half of build 5 are left for a later check against the co
 
 - An item carrying the label is never started by selection, and the record says why.
 - Labelling an item with a run in flight leaves that run alone.
-- The label comes off only when a document naming the item among the items it answers lands, and the item records which document and commit lifted it.
+- The label comes off only when an architect's document answering the item lands, by naming it among the items it answers or by a landed revision whose reason opens with its identifier, and the item records which document, revision and commit lifted it.
 - A document that was written but has not landed, or a ruling only in the item's notes, leaves the label on.
 - Setting the label while the architect's conversation is busy still reaches the architect at its next turn.
 - A P0 item waiting more than a day produces one report to the Lead Product Manager.
