@@ -4,6 +4,14 @@ kind: design
 title: 'Portable agent configuration: materialization, the baseline, and bundle boundaries'
 supports:
     - v1-goals
+covers:
+    - internal/config/lock.go
+    - internal/config/drift.go
+    - internal/config/roleapply.go
+    - internal/config/scaffold.go
+    - internal/cli/cli.go
+    - internal/cli/doctor.go
+checked_at: d7b37999fed3cbd2d06b384cce12d32f1599ba69
 status: active
 revisions:
     - action: created
@@ -50,6 +58,10 @@ revisions:
       by: architect
       at: 2026-11-22T05:33:32.374272Z
       reason: The closing list still left projects that predate the baseline file open, though yoyo config baseline is built and section 4 describes it and its cost. The bullet leaves the list, a paragraph says what is decided, and rebuilding a baseline by matching current values is rejected. Written from a read at main 62d9a16a5.
+    - action: amended
+      by: architect
+      at: 2026-12-03T23:52:28.371949Z
+      reason: 'yoyodyne-ihd7.8: adds the list of code this design describes, read at main 11140936a4: the baseline file, the comparison with the bundle, the list of values a role may apply, the scaffold that writes the configuration and its baseline, the command that prints the comparison, and the doctor notice. The planned conversion commands are not built, so they are not listed. The section''s words are unchanged.'
 approvals:
     - policy: approvals.designs
       revision: 3
@@ -91,6 +103,11 @@ approvals:
       by: harness
       at: 2026-11-22T05:33:32.374272Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3404, for document-3404.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 11
+      by: harness
+      at: 2026-12-03T23:52:28.371949Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4994, for document-4994.1 under the automatic approval policy
 ---
 # Portable agent configuration
 
