@@ -734,6 +734,10 @@ type RunningRun struct {
 	// checks and the commit.
 	WaitingForCI bool          `json:"waiting_for_ci,omitempty"`
 	CIWaited     time.Duration `json:"ci_waited,omitempty"`
+	// WaitingOnReadingGuard is set on a paused run whose review the reviewer's
+	// provider would not start for want of the guard in front of its reads
+	// (runstate.ReadingGuardWait). WaitingOn then names the hold.
+	WaitingOnReadingGuard bool `json:"waiting_on_reading_guard,omitempty"`
 	// CIDecided is the forge's decision on that commit as the scheduler recorded
 	// it while the run waited (runstate.CIWait.DecidedSays), and empty while the
 	// forge has not decided: a run carrying it is due to be continued.
@@ -2055,6 +2059,10 @@ func readRunning(sources Sources, now time.Time) ([]RunningRun, []RunningRun, []
 			if state.EpicWait != nil {
 				run.WaitingOn = state.EpicWait.Summary()
 				run.PausedSince = state.EpicWait.Since
+			} else if state.ReadingGuardWait.Waiting() {
+				run.WaitingOn = state.ReadingGuardWait.Summary()
+				run.WaitingOnReadingGuard = true
+				run.PausedSince = state.ReadingGuardWait.Since
 			} else if state.DependencyPause != nil {
 				run.WaitingOn = state.DependencyPause.Summary()
 			} else if state.CIWait.Waiting() {

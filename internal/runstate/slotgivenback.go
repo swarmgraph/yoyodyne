@@ -9,7 +9,7 @@ import (
 // SlotGivenBack puts back on a run the wait a take-up lifted when it took the
 // run's developer slot back (ReclaimSlot), once the take-up was refused before
 // the run got under way: paused on its item's dependencies, waiting for its
-// epic, or waiting on GitHub's checks. With the wait back the run holds no
+// epic or on the reading guard hold, or waiting on GitHub's checks. With the wait back the run holds no
 // developer slot, and the next pull offers it again exactly as before
 // (orchestrator's takeup.go).
 //
@@ -20,13 +20,14 @@ import (
 type SlotGivenBack struct {
 	DependencyPause  *DependencyPause
 	EpicWait         *EpicWait
+	ReadingGuardWait *ReadingGuardWait
 	ContinuationWait *ContinuationWait
 	CIWait           *CIWait
 	At               time.Time
 }
 
 func (u SlotGivenBack) apply(state *State) (bool, error) {
-	if u.DependencyPause == nil && u.EpicWait == nil && u.CIWait == nil {
+	if u.DependencyPause == nil && u.EpicWait == nil && u.ReadingGuardWait == nil && u.CIWait == nil {
 		return false, errors.New("a slot is given back by putting back the wait the run was taken up from, and none was named")
 	}
 	if !state.Status.InFlight() || !state.HoldsDeveloperSlot() {
@@ -39,6 +40,11 @@ func (u SlotGivenBack) apply(state *State) (bool, error) {
 	if u.EpicWait != nil {
 		wait := *u.EpicWait
 		state.EpicWait = &wait
+	}
+	if u.ReadingGuardWait != nil {
+		wait := *u.ReadingGuardWait
+		wait.TakenUp = nil
+		state.ReadingGuardWait = &wait
 	}
 	if u.ContinuationWait != nil {
 		wait := *u.ContinuationWait

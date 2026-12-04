@@ -169,6 +169,9 @@ func retirementWait(state runstate.State) string {
 	if state.EpicWait != nil {
 		waits = append(waits, "waiting for "+state.EpicWait.Summary())
 	}
+	if state.ReadingGuardWait.Waiting() {
+		waits = append(waits, "its review waiting on "+state.ReadingGuardWait.Summary())
+	}
 	if state.DependencyPause != nil {
 		waits = append(waits, "waiting on "+state.DependencyPause.Summary())
 	}

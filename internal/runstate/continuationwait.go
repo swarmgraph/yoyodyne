@@ -54,8 +54,9 @@ type ContinuedUnderHold struct {
 }
 
 // AwaitsContinuation reports a run paused until the scheduler continues it:
-// waiting on work its item depends on, waiting for its epic, or waiting for the
-// forge's checks without having taken its developer slot back yet.
+// waiting on work its item depends on, waiting for its epic, waiting on the
+// reading guard hold, or waiting for the forge's checks without having taken
+// its developer slot back yet.
 func (s State) AwaitsContinuation() bool {
-	return s.DependencyPause != nil || s.EpicWait != nil || s.CIWait.Waiting()
+	return s.DependencyPause != nil || s.EpicWait != nil || s.ReadingGuardWait.Waiting() || s.CIWait.Waiting()
 }

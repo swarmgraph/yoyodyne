@@ -449,6 +449,7 @@ var structuredStrings = map[string]string{
 	"routing.slot.origin":                                       "an enumeration",
 	"routing.developer.role":                                    "an enumeration",
 	"routing.developer.primary.provider":                        "a validated provider identifier",
+	"reading_guard_wait.provider":                               "a validated provider identifier",
 	"routing.developer.primary.adapter_version":                 "the compiled adapter's version",
 	"routing.developer.primary.account_alias":                   "matched against the account alias pattern",
 	"routing.developer.primary.model":                           "a model selector from the configuration",

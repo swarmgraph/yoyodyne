@@ -777,6 +777,14 @@ func (r Reconciler) settle(ctx context.Context, state runstate.State) (Reconcili
 		result.Detail = "the run is waiting for " + state.EpicWait.Summary() + ", and is picked up then"
 		return result, nil
 	}
+	// So does a run whose review waits on the reading guard hold: a watching
+	// session's pull continues it once the hold lifts or its next check is due
+	// (readingguard.go).
+	if pausedForReadingGuard(state) {
+		result := reconciliationOf(state, ActionResumable)
+		result.Detail = "the run's review waits on " + state.ReadingGuardWait.Summary() + ", and a watching `yoyo work` session continues it once the hold lifts or its next check is due"
+		return result, nil
+	}
 	if park, parked := r.parkNothingServes(state); parked && r.vanished(park) {
 		return r.settleVanished(ctx, state, park)
 	}
@@ -2310,6 +2318,7 @@ func clearRecordedParks(state *runstate.State) {
 	state.DirectivePause = nil
 	state.DependencyPause = nil
 	state.EpicWait = nil
+	state.ReadingGuardWait = nil
 	state.CIWait = nil
 	state.TrackerPause = nil
 	state.OperatorHeldSince = nil

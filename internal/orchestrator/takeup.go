@@ -119,6 +119,7 @@ func (p Pipeline) giveSlotBack(ctx context.Context, waiting runstate.State) erro
 	_, err := p.Store.Update(context.WithoutCancel(ctx), waiting.RunID, runstate.SlotGivenBack{
 		DependencyPause:  waiting.DependencyPause,
 		EpicWait:         waiting.EpicWait,
+		ReadingGuardWait: waiting.ReadingGuardWait,
 		ContinuationWait: waiting.ContinuationWait,
 		CIWait:           waiting.CIWait,
 		At:               p.clock().Now(),
