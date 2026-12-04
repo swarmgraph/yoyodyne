@@ -369,7 +369,7 @@ func (b LaneHumanBlock) Says() string {
 		about = "a question citing " + b.Entry.Cites
 	}
 	return fmt.Sprintf("%s is blocked on a human, says the program manager %s: %s (%s; since %s)",
-		about, b.Agent, singleLine(b.Entry.What, maxRefusalBytes), b.Entry.Reason.Says(), b.Entry.Since.UTC().Format(time.RFC3339))
+		about, b.Agent, singleLine(b.Entry.What, maxRefusalBytes), b.Entry.Reason.Says(), localMoment(b.Entry.Since))
 }
 
 // laneHumanBlockAttention is every instance's Blocked on a human entries on the

@@ -43,7 +43,7 @@ func TestATrackerNotAnsweringListingsIsSaidWithSinceWhen(t *testing.T) {
 		t.Fatalf("entry = %+v, want the harness's move since %s", found, since)
 	}
 	rendered := standing.Render()
-	if !strings.Contains(rendered, "Waiting on the harness") || !strings.Contains(rendered, "the tracker has not answered a listing since 2026-09-30T18:13:00Z") {
+	if !strings.Contains(rendered, "Waiting on the harness") || !strings.Contains(rendered, "the tracker has not answered a listing since "+localMoment(since)) {
 		t.Fatalf("Render() = %q, want the tracker named under the harness with since when", rendered)
 	}
 

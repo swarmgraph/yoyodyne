@@ -376,7 +376,7 @@ func LastWord(sessions []runstate.WatchTransition) string {
 	if live := Live(sessions); len(live) > 0 {
 		latest := live[0]
 		return fmt.Sprintf("the session choosing work last recorded %s at %s, and has said nothing since",
-			SessionSays(latest), latest.At.UTC().Format(time.RFC3339))
+			SessionSays(latest), localMoment(latest.At))
 	}
 	var stopped runstate.WatchTransition
 	for _, transition := range sessions {
@@ -388,7 +388,7 @@ func LastWord(sessions []runstate.WatchTransition) string {
 		return "no watch session is running"
 	}
 	return "no watch session is running; the last one stopped at " +
-		stopped.At.UTC().Format(time.RFC3339)
+		localMoment(stopped.At)
 }
 
 // LastHeld is the last moment anything demonstrably held a developer slot: the

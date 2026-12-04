@@ -41,7 +41,7 @@ type DispatchWait struct {
 // from a hung process.
 func (w DispatchWait) Says() string {
 	said := fmt.Sprintf("the dispatch for %s is waiting out a tracker failure before it claims anything: retry %d asks again at %s",
-		w.WorkItemID, w.Attempt, w.Until().UTC().Format("15:04:05")+"Z")
+		w.WorkItemID, w.Attempt, w.Until().Local().Format("15:04:05 MST"))
 	if failure := strings.TrimSpace(w.Failure); failure != "" {
 		said += ", after " + singleLine(failure, maxRefusalBytes)
 	}

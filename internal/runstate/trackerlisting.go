@@ -73,7 +73,7 @@ func (t TrackerListings) Says() string {
 		return ""
 	}
 	return fmt.Sprintf("the tracker has not answered a listing since %s: %d listing(s) failed after their retries, the latest at %s: %s",
-		t.FailingSince.UTC().Format(time.RFC3339), t.Failures, t.LatestAt.UTC().Format(time.RFC3339), t.Latest)
+		t.FailingSince.Local().Format("2006-01-02 15:04 MST"), t.Failures, t.LatestAt.Local().Format("2006-01-02 15:04 MST"), t.Latest)
 }
 
 // TrackerListingStore is where the product's listing record is kept, one file

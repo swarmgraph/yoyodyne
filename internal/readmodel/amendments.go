@@ -302,7 +302,7 @@ func AmendmentBatchActions(recommended []RecommendedAmendment) []OperatorAction 
 			Needs: fmt.Sprintf("decide %s. The reasons: %s.",
 				strings.Join(decisions, "; "), strings.Join(reasons, "; ")),
 			RecordedIn: fmt.Sprintf("the pass of %s at %s, which `yoyo sweeps --task %s` shows whole",
-				batch.task, batch.at.UTC().Format(time.RFC3339), batch.task),
+				batch.task, localMoment(batch.at), batch.task),
 			FoundBy: fmt.Sprintf("the %s, arguing the undecided changes proposed to its documents on a recurring pass", owner),
 			Ends:    amendmentBatchEnds,
 			// Only proposals reserved for the operator reach a batch
