@@ -59,9 +59,21 @@
         <p class="panel-note">each account's provider usage as last reported, the four lines <code>yoyo status</code> prints, and what landed</p>
         <p class="band-links"><a class="page-link" href="/backlog">The backlog over time</a> · <a class="page-link" href="/delivery">How the work ships</a> · <a class="page-link" href="/documents">Design Documents</a> <span id="documents-due"></span></p>
       </div>
-      <ul id="usage-limits" class="usage-limits" hidden></ul>
-      <ul id="owner-interventions" class="usage-limits" aria-label="The operator's interventions" hidden></ul>
-      <ul id="unhandled-reports" class="usage-limits" aria-label="Unhandled reports" hidden></ul>
+      <div id="usage-limits-block" class="folded-list" hidden>
+        <h3 id="usage-limits-head" class="list-head"></h3>
+        <ul id="usage-limits" class="usage-limits"></ul>
+        <p id="usage-limits-more" class="show-all-line" hidden></p>
+      </div>
+      <div id="owner-interventions-block" class="folded-list" hidden>
+        <h3 id="owner-interventions-head" class="list-head"></h3>
+        <ul id="owner-interventions" class="usage-limits"></ul>
+        <p id="owner-interventions-more" class="show-all-line" hidden></p>
+      </div>
+      <div id="unhandled-reports-block" class="folded-list" hidden>
+        <h3 id="unhandled-reports-head" class="list-head"></h3>
+        <ul id="unhandled-reports" class="usage-limits"></ul>
+        <p id="unhandled-reports-more" class="show-all-line" hidden></p>
+      </div>
       <div class="section-loading"><p class="waiting"><span class="pulse" aria-hidden="true"></span>Reading…</p></div>
       <div class="section-error" role="alert"><p id="band-problem" class="problem"></p><p id="band-remedy" class="remedy"></p></div>
       <div class="section-empty"><p id="band-empty" class="empty"></p></div>
@@ -96,9 +108,21 @@
       <div class="section-empty"><p id="live-empty" class="empty"></p></div>
       <div class="section-ready">
         <ul id="live-problems" class="degraded"></ul>
-        <ul id="cards" class="cards"></ul>
-        <ul id="slots-idle" class="slots-idle" aria-label="Developer slots standing idle" hidden></ul>
-        <ul id="slots-for-epics" class="slots-idle" aria-label="Why the free developer slots take nothing in epic mode" hidden></ul>
+        <div id="cards-block" class="folded-list" hidden>
+          <h3 id="cards-head" class="list-head"></h3>
+          <ul id="cards" class="cards"></ul>
+          <p id="cards-more" class="show-all-line" hidden></p>
+        </div>
+        <div id="slots-idle-block" class="folded-list" hidden>
+          <h3 id="slots-idle-head" class="list-head"></h3>
+          <ul id="slots-idle" class="slots-idle"></ul>
+          <p id="slots-idle-more" class="show-all-line" hidden></p>
+        </div>
+        <div id="slots-for-epics-block" class="folded-list" hidden>
+          <h3 id="slots-for-epics-head" class="list-head"></h3>
+          <ul id="slots-for-epics" class="slots-idle"></ul>
+          <p id="slots-for-epics-more" class="show-all-line" hidden></p>
+        </div>
         <p id="live-note" class="footnote" hidden></p>
       </div>
     </section>
@@ -157,7 +181,11 @@
       <div class="section-empty"><p id="managers-empty" class="empty"></p></div>
       <div class="section-ready">
         <ul id="managers-problems" class="degraded"></ul>
-        <ul id="managers-list" class="held-list"></ul>
+        <div id="managers-list-block" class="folded-list" hidden>
+          <h3 id="managers-list-head" class="list-head"></h3>
+          <ul id="managers-list" class="held-list"></ul>
+          <p id="managers-list-more" class="show-all-line" hidden></p>
+        </div>
       </div>
     </section>
 

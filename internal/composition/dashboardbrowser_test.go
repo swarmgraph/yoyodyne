@@ -42,12 +42,13 @@ func TestTheDashboardBrowserCheckRunsOnlyForTheDashboard(t *testing.T) {
 	}
 }
 
-// Run the repository's dashboard browser targets through the harness's own
+// Run the repository's three dashboard browser targets through the harness's own
 // check runner over a stand-in node and go, in a folder of the test's own, so
 // the recipes and the runner's reading of them are what these cases hold to
 // account. Node, the packages, or Chromium missing is a check that could not
 // run, naming what to install; with all three there, the tests are run, and
-// their result is the check's.
+// their result is the check's. The one-process target alone starts them with
+// DASHBOARD_BROWSER_ONE_PROCESS set to 1.
 func TestTheDashboardBrowserTargetsSayWhenTheyCouldNotRun(t *testing.T) {
 	t.Parallel()
 
@@ -95,11 +96,13 @@ func TestTheDashboardBrowserTargetsSayWhenTheyCouldNotRun(t *testing.T) {
 		},
 	} {
 		for _, target := range []struct {
-			name string
-			args string
+			name       string
+			args       string
+			oneProcess string
 		}{
 			{name: "dashboard-browser", args: "test"},
 			{name: "dashboard-browser-ready", args: "test --project desktop --grep @ready"},
+			{name: "dashboard-browser-one-process", args: "test", oneProcess: "1"},
 		} {
 			t.Run(scenario.name+"/"+target.name, func(t *testing.T) {
 				t.Parallel()
@@ -119,6 +122,7 @@ func TestTheDashboardBrowserTargetsSayWhenTheyCouldNotRun(t *testing.T) {
 					}
 				}
 				ran := filepath.Join(root, "ran.txt")
+				oneProcess := filepath.Join(root, "one-process.txt")
 				chromium := "echo /nowhere/chromium; exit 1"
 				if scenario.chromium {
 					chromium = "exit 0"
@@ -127,6 +131,7 @@ func TestTheDashboardBrowserTargetsSayWhenTheyCouldNotRun(t *testing.T) {
 				stand := "#!/bin/sh\n" +
 					"if [ \"$1\" = -e ]; then " + chromium + "; fi\n" +
 					"printf '%s\\n' \"$*\" > '" + ran + "'\n" +
+					"printf '%s' \"$DASHBOARD_BROWSER_ONE_PROCESS\" > '" + oneProcess + "'\n" +
 					"if [ '" + scenario.testsExit + "' != 0 ]; then echo '  1 failed'; echo '    [desktop] › tests/ready.spec.js:9:1 › the page loads with its token'; fi\n" +
 					"exit " + scenario.testsExit + "\n"
 				if err := os.WriteFile(node, []byte(stand), 0o700); err != nil {
@@ -146,7 +151,7 @@ func TestTheDashboardBrowserTargetsSayWhenTheyCouldNotRun(t *testing.T) {
 						RunID:     "run-0123456789abcdef0123456789abcdef",
 						Directory: root,
 						Commands:  []string{"make --no-print-directory -f '" + makefile + "' " + target.name + " DASHBOARD_BROWSER=browser NODE='" + node + "' GO='" + goCommand + "' VERSION=dashboard-browser-test"},
-						Env:       []string{"MAKEFLAGS=", "MFLAGS=", "MAKELEVEL=0"},
+						Env:       []string{"MAKEFLAGS=", "MFLAGS=", "MAKELEVEL=0", "DASHBOARD_BROWSER_ONE_PROCESS="},
 					},
 					func(execution.Event) error { return nil },
 				)
@@ -170,6 +175,15 @@ func TestTheDashboardBrowserTargetsSayWhenTheyCouldNotRun(t *testing.T) {
 					t.Fatalf("the tests were never started: %v", err)
 				case strings.TrimSpace(string(said)) != "node_modules/@playwright/test/cli.js "+target.args:
 					t.Fatalf("the tests were started as %q, want Playwright's own command with %q", said, target.args)
+				}
+				if scenario.couldNotRun == "" {
+					set, err := os.ReadFile(oneProcess)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if string(set) != target.oneProcess {
+						t.Fatalf("the tests were started with DASHBOARD_BROWSER_ONE_PROCESS=%q, want %q", set, target.oneProcess)
+					}
 				}
 			})
 		}

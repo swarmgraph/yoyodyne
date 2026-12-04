@@ -519,13 +519,14 @@ const scenarios = pages.concat([
   over("card-missing", "busy", { items: { "/api/items/yoyodyne-ifd.212": refused(404, "no work item is recorded under that id") }, open: [{ item: "yoyodyne-ifd.212" }] }),
   over("card-refused", "busy", { items: { "/api/items/yoyodyne-ifd.230": refused(503, "the work item could not be read: bd show failed with status failed and exit code 1: failed to open database: embeddeddolt: openat LOCK: operation not permitted") }, open: [{ item: "yoyodyne-ifd.230" }] }),
   // The grouping pop-up: a stage listed by title with each item's refusal;
-  // the week's landed runs; a stage with nothing in it; a stage whose source
+  // the week's landed runs; a stage emptied by a poll since it was opened,
+  // since a stage with nothing in it offers no list; a stage whose source
   // could not be read; the landed stage still being priced; the card opened
   // from a pile's entry, over it — a stopped run with its change preserved —
   // and then both closed with Escape, twice.
   over("grouping", "busy", { open: [{ grouping: "held" }] }),
   over("grouping-landed", "degraded", { open: [{ grouping: "landed:week" }] }),
-  over("grouping-empty", "held", { open: [{ grouping: "startable" }] }),
+  over("grouping-empty", "busy", { open: [{ grouping: "startable" }, { poll: { "/api/standing": ok(fixture("standing-held")) } }] }),
   over("grouping-error", "degraded", { open: [{ grouping: "admitted" }] }),
   over("grouping-loading", "throughput-pending", { open: [{ grouping: "landed:today" }] }),
   // The month behind the spend box: one line per local day, the days no

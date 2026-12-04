@@ -453,8 +453,9 @@ The second command installs the one Chromium build that Playwright release
 was made for, outside the checkout. Then, from the top of the checkout:
 
 ```sh
-make dashboard-browser         # every test, in both windows
-make dashboard-browser-ready   # the readiness test alone, in the desktop window
+make dashboard-browser              # every test, in both windows
+make dashboard-browser-ready        # the readiness test alone, in the desktop window
+make dashboard-browser-one-process  # every test, in both windows, Chromium as one process
 ```
 
 Playwright's setup (`setup.js`) builds the sample data server,
@@ -509,21 +510,43 @@ Where Node, the packages, or Chromium is missing, each target prints a line
 starting `yoyo check could not run:` naming what is missing and the command
 that installs it, and exits non-zero. The harness reads that as a check that
 could not run rather than one that failed, so it spends no repair attempt.
-`internal/composition` holds both targets to that, over a stand-in `node`, and
-holds `scripts/dashboard-browser.paths` to choosing the tests for a change to
+`internal/composition` holds all three targets to that, over a stand-in
+`node`, holds the one-process target alone to starting the tests with
+`DASHBOARD_BROWSER_ONE_PROCESS` set to 1, and holds
+`scripts/dashboard-browser.paths` to choosing the tests for a change to
 `internal/dashboard` or to the list itself and for nothing else.
 
-**A developer run cannot run them.** Chromium will not start inside the
-developer's sandbox, because it cannot create the socket file it makes as it
-starts. The harness runs them where it runs its own checks, outside that
-sandbox, once `.yoyodyne/config.yaml` names them: as the path check
+**A developer may run them as one process, as its own evidence; the harness's
+run decides.** Chromium will not start normally inside the developer's
+sandbox, because it cannot create the socket file it makes as it starts, but
+started with its `--single-process` option it does.
+`make dashboard-browser-one-process` runs every test in both windows with
+`DASHBOARD_BROWSER_ONE_PROCESS` set to 1, which is the only thing that makes
+`playwright.config.js` add that option. A developer whose change touches
+`internal/dashboard` runs it before submitting and records the result as its
+own evidence. Chromium as one process closes when a second page is opened in
+the same browser, so roughly every other test ends with `Target page, context
+or browser has been closed`; that says nothing about the change and spends no
+repair attempt
+([the ruling](designs/dashboard-browser-tests.md#where-the-tests-run-outside-the-developers-sandbox-in-two-ways)).
+Running Playwright directly with `--retries` gives each crashed test a fresh
+browser, so the tests that still fail are the ones the change is answerable
+for:
+
+```sh
+cd internal/dashboard/browser
+DASHBOARD_BROWSER_ONE_PROCESS=1 YOYODYNE_GO=go node node_modules/@playwright/test/cli.js test --retries 3
+```
+
+The run that decides a
+change is the harness's, where it runs its own checks outside that sandbox,
+once `.yoyodyne/config.yaml` names them: as the path check
 `make dashboard-browser` over `scripts/dashboard-browser.paths`, and as the
 test of the environment that provides a browser, with
 `make dashboard-browser-ready` as its readiness check. That configuration, and
 the installs on this machine, are the operator's, and
 [the design](designs/dashboard-browser-tests.md#what-the-operator-does-once)
-lists them. Until they are in place, a developer changing the dashboard sees
-the browser tests' result only from a person running them by hand.
+lists them.
 
 ## The files an AI session reads on its own
 

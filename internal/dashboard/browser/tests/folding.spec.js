@@ -8,33 +8,12 @@
 const { test, expect } = require("@playwright/test");
 const { openLoaded } = require("../samples");
 const { lists, shownRows } = require("../lists");
-const { failsToday, marksNameTests, designPass } = require("../marks");
+const { failsToday, marksNameTests } = require("../marks");
 
 // The lists today's page fails this check on, each with why. The design pass
-// gives every list one button in its heading carrying aria-expanded.
-const fix = "; " + designPass + " gives every list one button in its heading that folds it";
-const cannotFold = { reason: "today's page cannot fold this list at all" + fix };
-const summaryLines = { reason: "today's page cannot fold the summary's lines: its Detail buttons sit in each line and open only that line's detail" + fix };
-const detailsGroup = { reason: "today's page folds this group of the Blocked list with a details element, whose heading is no button carrying aria-expanded" + fix };
-const marks = {
-  "Summary: Landed": summaryLines,
-  "Summary: In progress": summaryLines,
-  "Summary: Blocked": summaryLines,
-  "Summary: Ended without landing": summaryLines,
-  "Summary: Needs your decision": summaryLines,
-  "Usage readings": cannotFold,
-  "Unhandled reports": cannotFold,
-  "Running now": cannotFold,
-  "Problems: Stalled": cannotFold,
-  "Blocked: Waiting on you": detailsGroup,
-  "Blocked: Waiting on the Lead Product Manager": detailsGroup,
-  "Blocked: Waiting on the architect": detailsGroup,
-  "Blocked: Waiting on the development manager": detailsGroup,
-  "Problems: Degraded": cannotFold,
-  "Program managers": cannotFold,
-  "Merge queue for main": cannotFold,
-  "MCP calls by tool": cannotFold,
-};
+// gave every list one button in its heading carrying aria-expanded, so none
+// fails it now.
+const marks = {};
 marksNameTests(marks, lists.map((list) => list.name));
 
 for (const list of lists) {
