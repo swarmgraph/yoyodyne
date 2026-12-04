@@ -105,7 +105,8 @@ func TestAFindingThatDoesNotJoinAsksTheOperatorOnceAndIsJudgedNoMore(t *testing.
 				t.Fatalf("filed %+v to the operator and %+v to the Lead Product Manager", questions, b.questions())
 			}
 			asked := questions[0]
-			for _, want := range []string{"`yoyo epic add " + epic + " " + finding + "`", from, "because of the text", "own-hold", "carries on"} {
+			for _, want := range []string{"`yoyo epic add " + epic + " " + finding + "` puts it in", "`yoyo epic remove " + epic + " " + finding + " --words \"<why>\"` keeps it out",
+				from, "because of the text", "own-hold", "carries on"} {
 				if !strings.Contains(asked.Message, want) {
 					t.Errorf("the question does not say %q: %s", want, asked.Message)
 				}
@@ -123,6 +124,29 @@ func TestAFindingThatDoesNotJoinAsksTheOperatorOnceAndIsJudgedNoMore(t *testing.
 				t.Errorf("made %d calls and filed %d questions; owed: %t", len(b.requests), len(b.findingQuestions()), b.owed())
 			}
 		})
+	}
+}
+
+// The operator's no to a finding's question keeps it out with his words: it stays
+// outside, starts nothing, and no second question is filed.
+func TestAFindingKeptOutByTheOperatorsNoStaysOutAndIsAskedNoMore(t *testing.T) {
+	t.Parallel()
+	b := newBench(t)
+	b.admit(finding)
+	b.says(string(epicprogress.AnswerOutside))
+	b.round()
+	if len(b.findingQuestions()) != 1 {
+		t.Fatalf("filed %d questions", len(b.findingQuestions()))
+	}
+	_, err := b.operator().Remove(epic, finding, "leave it out", b.now)
+	b.must(err)
+	named := b.recordEpic()
+	if !named.TakenOut(finding) || !named.Removed[len(named.Removed)-1].KeptOut || named.Removed[len(named.Removed)-1].Words != "leave it out" {
+		t.Fatalf("his answer is kept as %+v", named.Removed)
+	}
+	b.round()
+	if b.starts(finding) || len(b.findingQuestions()) != 1 || len(b.requests) != 1 {
+		t.Errorf("after his no it starts (%t), with %d questions and %d calls", b.starts(finding), len(b.findingQuestions()), len(b.requests))
 	}
 }
 

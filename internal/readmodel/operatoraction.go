@@ -76,6 +76,10 @@ type OperatorAction struct {
 	// handling's reason, the critical report's own message, or the development
 	// manager's reason for escalating.
 	Needs string `json:"needs"`
+	// Step is what the operator can do, where the harness wrote the question
+	// itself and so knows every answer it takes and what each causes. Where it
+	// is nil the step is read from Needs (writtenStep).
+	Step *OperatorStep `json:"step,omitempty"`
 	// Reason is the reason from the operator's closed list the finding was
 	// raised for: the handling's, the escalation's, or the one its shape
 	// stands for. A finding recorded with none, as every one recorded before

@@ -62,7 +62,8 @@ func (j Joiner) operatorQuestion(naming epicprogress.Naming, piece epicprogress.
 			"`%s` lets the epic be delivered without it.", item, epic, offers[0], offers[1])
 	} else {
 		asks = fmt.Sprintf("%s was made inside epic %s and judged not to be asked for by it, so it stays outside and starts nothing. "+
-			"`%s` puts it in.", item, epic, offers[0])
+			"Answer with one of two commands: `%s` puts it in, so it starts as the epic's work; "+
+			"`%s` keeps it out, records your answer and your words, and takes this question off every list.", item, epic, offers[0], offers[1])
 	}
 	says := strings.Join(strings.Fields(piece.Answered.Says), " ")
 	message := fmt.Sprintf("A question for the operator about the scope of epic %s, for the reason %s: %s "+

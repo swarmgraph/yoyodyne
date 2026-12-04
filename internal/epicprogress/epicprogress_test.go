@@ -569,3 +569,21 @@ func TestAStoreHandedAClockStampsFromIt(t *testing.T) {
 		t.Error("the store the clock was handed to reads it too")
 	}
 }
+
+// Taking an item out after a check that found something missing makes that
+// check out of date, because the check read the item as part of the epic. The
+// operator's no to an item that never joined took nothing out of what the check
+// read, so it leaves the check standing.
+func TestKeepingOutAnItemThatNeverJoinedLeavesAnEarlierCheckStanding(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 12, 3, 9, 0, 0, 0, time.UTC)
+	check := Check{ID: "check-1", Commit: "abc", Found: FoundNotMet, At: at}
+	taken := epicscope.Epic{WorkItemID: "yoyodyne-ep", Removed: []epicscope.Removal{{WorkItemID: "yoyodyne-ep.4", RemovedAt: at.Add(time.Hour), Words: "not needed"}}}
+	if !(Entry{}).Superseded(taken, check) {
+		t.Fatal("a check made before an item was taken out still stands")
+	}
+	kept := epicscope.Epic{WorkItemID: "yoyodyne-ep", Removed: []epicscope.Removal{{WorkItemID: "yoyodyne-found", RemovedAt: at.Add(time.Hour), Words: "leave it out", KeptOut: true}}}
+	if (Entry{}).Superseded(kept, check) {
+		t.Error("keeping out an item that never joined made an earlier check out of date")
+	}
+}

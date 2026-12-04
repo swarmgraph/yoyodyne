@@ -428,7 +428,12 @@ func (c epicCommand) remove(ctx context.Context, operator *epicscope.Operator, e
 	if c.jsonOutput {
 		return writeJSON(c.stdout, c.stderr, output)
 	}
-	fmt.Fprintf(c.stdout, "took %s out of epic %s; a run under way for it waits with its work kept\n", titles.Name(item), titles.Name(epic))
+	if removals := named.Removed; len(removals) > 0 && removals[len(removals)-1].WorkItemID == item && removals[len(removals)-1].KeptOut {
+		fmt.Fprintf(c.stdout, "kept %s out of epic %s, with your words as your answer to the question whether it belongs there; the question leaves every list, and `yoyo epic add %s %s` still puts it in\n",
+			titles.Name(item), titles.Name(epic), epic, item)
+	} else {
+		fmt.Fprintf(c.stdout, "took %s out of epic %s; a run under way for it waits with its work kept\n", titles.Name(item), titles.Name(epic))
+	}
 	if len(output.CameFrom) > 0 {
 		fmt.Fprintln(c.stdout, "pieces that came from it and stay, and the command that takes each out:")
 		for _, piece := range output.CameFrom {
@@ -630,7 +635,11 @@ func (c epicCommand) list(ctx context.Context, stateRoot string) int {
 			fmt.Fprintf(c.stdout, "  budget: %s in provider reported cost, set at %s\n", epiccost.Dollars(epic.Budget.LimitUSD), localTime(epic.Budget.SetAt))
 		}
 		for _, removal := range epic.Removed {
-			printIndented(c.stdout, fmt.Sprintf("%s, taken out at %s:", titles.Name(removal.WorkItemID), localTime(removal.RemovedAt)), titles.Cite(removal.Words))
+			how := "taken out"
+			if removal.KeptOut {
+				how = "kept out, never having joined,"
+			}
+			printIndented(c.stdout, fmt.Sprintf("%s, %s at %s:", titles.Name(removal.WorkItemID), how, localTime(removal.RemovedAt)), titles.Cite(removal.Words))
 		}
 		if strings.TrimSpace(epic.Description) != "" {
 			printIndented(c.stdout, "its description when it was named:", titles.Cite(epic.Description))
@@ -753,7 +762,8 @@ start, and the refusal names each one that does not yet.
                      add items to an open epic's members, as one act
   remove <epic> <item>
                      take an item out of an open epic, a member or a piece that
-                     joined it; --words is required. "add" puts it back
+                     joined it, or keep out one the harness asked you whether it
+                     belongs there; --words is required. "add" puts it back
   budget <epic> <dollars>
                      set the limit on what an open epic may spend, in provider
                      reported cost. Once it is reached nothing new starts in the
