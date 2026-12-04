@@ -306,6 +306,7 @@ install: []         # what installs the project's dependencies; see configuratio
 environments: []    # what a run needs to judge an item's criteria; see configuration/runs.md
 document_checks: [] # what a confirmed document's landing runs; see "The document checks"
 main_checks: []     # what runs whole on the branch's head every four hours; see "The checks run on main"
+main_forge_checks: [] # the forge's checks whose result for the branch's head is read instead; same section
 merge_queue_checks: [] # which of the checks above the merge queue runs; see "The checks the merge queue runs"
 merge_queue_race_check: "" # the check the queue adds, narrowed, for a change with no passing result of it
 intent:
@@ -3948,6 +3949,72 @@ start a run early: the next run is due an interval after the latest one
 started. While a run is under way the supervisor waits for it to finish before
 it moves onto a new build. A project that lists no `main_checks` runs nothing
 on its branch. Both keys may be changed by the development manager.
+
+#### Reading the forge's result instead
+
+Where the forge already runs checks on every push to the branch, as GitHub
+Actions does, you can have the supervisor read the forge's result for the
+branch's head instead of running anything here for those checks. Name them in
+`main_forge_checks` as the forge shows them on the branch's commits; on GitHub
+that is the job name. No workflow file or build system is known to the
+harness, and nothing is read from the forge while the list is empty, which is
+the default.
+
+```yaml
+main_forge_checks: [race, test, vet]
+main_checks:
+  - make test-macos          # a check the forge cannot run stays here
+execution:
+  main_forge_wait_limit: 2h  # the default; at least 30m
+```
+
+Nothing pairs a forge check with a command in `main_checks`. Where the forge's
+check stands for one of yours, take that command off `main_checks` yourself;
+whatever stays there still runs here on `execution.main_check_interval`, such
+as tests only macOS can run. The list is refused when the configuration loads
+where it names a check twice or with no name, or where the project's forge
+adapter cannot read check results for a named commit.
+
+Every ten minutes the supervisor reads the head of the branch, as above, and,
+unless that commit already has a result from the forge, asks the forge once for
+the named checks on that exact commit:
+
+- When every named check has passed or failed, the commit is recorded, marked
+  as from the forge, with each check's link and how long it ran. A failure has
+  its output read from the forge, the failing tests it names recorded, and the
+  end of it kept in `main-check-output` as above; it files the same critical
+  report a failure here files, naming the commit, each failing check with its
+  link, the failing tests, the last commit on which the forge's checks all
+  passed and the commits between. It is not run a second time, because the
+  forge runs each check on a machine of its own.
+- While a check is queued or running, nothing is recorded, and the next look
+  tries again, until `execution.main_forge_wait_limit` has passed since the
+  head's commit time.
+- A check the forge cancelled, skipped or reported in any other state that
+  judges nothing is asked once to run again. One the forge has not started at
+  all is asked only once thirty minutes have passed since the commit, because
+  the forge often has not created its checks right after a push.
+- Once the wait limit has passed without every check passing or failing, the
+  commit is recorded as could not run, naming each check and why, and files a
+  warning. It is never taken as a pass.
+- Where the forge cannot be read, the look is recorded as could not run with
+  the forge's answer and files a warning, once for a stretch on one commit, and
+  the next look tries again.
+
+A head that moves on before its checks finish is passed over: the newer head
+carries everything it did. The waiting is never written down, since the wait
+limit is counted from the commit's own time; after a restart, a check may be
+asked to run again once more. Reading the forge runs nothing here, so it never
+holds back the supervisor's move onto a new build.
+
+The forge's results and the runs here go into the same record, each marked
+with where it came from, and the branch's standing is worked out for each
+separately: a failure from one stays the latest result until a later commit
+passes that same source's checks, whatever the other says, and a later run that
+could not run does not hide it. `yoyo status` shows a line for each source in
+use, such as `Checks on main, from the forge: last passed on main at
+1a2b3c4d5e6f` and `Checks on main, on this machine: ...`. Both keys may be
+changed by the development manager.
 
 ### The checks the merge queue runs
 

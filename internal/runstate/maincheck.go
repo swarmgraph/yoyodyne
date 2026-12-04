@@ -35,9 +35,11 @@ const MainCheckRunSchemaVersion = 1
 // MaxMainCheckTextBytes bounds what one record says in each of its texts.
 const MaxMainCheckTextBytes = 4 << 10
 
-// maxMainCheckRuns bounds how many runs the file keeps, oldest dropped first:
-// at one run every four hours this is about ten days, and what a later run
-// reads is the latest run and the latest one that passed.
+// maxMainCheckRuns bounds how many runs of each source the file keeps, oldest
+// dropped first: at one run every four hours this is about ten days, and what a
+// later run reads is the latest run and the latest one that passed. It is held
+// for each source, so forge readings of every landing never push this
+// machine's last passing run out of the file.
 const maxMainCheckRuns = 64
 
 // maxMainCheckFailingNames bounds how many failing tests one check records.
@@ -81,10 +83,39 @@ func (o MainCheckOutcome) Words() string {
 
 var mainCheckCommitPattern = regexp.MustCompile(`^[0-9a-f]{40}([0-9a-f]{24})?$`)
 
+// MainCheckSource is where a run's results came from
+// (docs/designs/main-checks-from-the-forge.md). A run holds results from one
+// source only, and the standing of the branch is read for each separately.
+type MainCheckSource string
+
+const (
+	// MainCheckFromHere is a run of main_checks on this machine. It is empty,
+	// which is what every record written before the forge source meant.
+	MainCheckFromHere MainCheckSource = ""
+	// MainCheckFromForge is a reading of main_forge_checks from the forge.
+	MainCheckFromForge MainCheckSource = "forge"
+)
+
+func (s MainCheckSource) Valid() bool {
+	return s == MainCheckFromHere || s == MainCheckFromForge
+}
+
+// Words is the source as a person reads it.
+func (s MainCheckSource) Words() string {
+	if s == MainCheckFromForge {
+		return "from the forge"
+	}
+	return "on this machine"
+}
+
 // MainCheckResult is how one check of a run ended.
 type MainCheckResult struct {
+	// Command is the command run here, or for a forge result the check's name
+	// as the forge shows it.
 	Command string           `json:"command"`
 	Outcome MainCheckOutcome `json:"outcome"`
+	// URL is the forge's page for a forge result, and empty for one run here.
+	URL string `json:"url,omitempty"`
 	// Took is how long the check ran.
 	Took time.Duration `json:"took"`
 	// FailingTests are the tests or packages a failed check's output named
@@ -115,6 +146,11 @@ type MainCheckFirstRun struct {
 type MainCheckRun struct {
 	SchemaVersion int              `json:"schema_version"`
 	ProductID     domain.ProductID `json:"product_id"`
+	// From is where the run's results came from: empty for this machine, and
+	// MainCheckFromForge for a reading of the forge. For a forge reading the
+	// run's start is its earliest check's start and its end its latest check's
+	// end, and Detail says when the harness read it.
+	From MainCheckSource `json:"from,omitempty"`
 	// Branch is the target branch the run read, and Commit the head it ran on.
 	// Commit is empty only on a run that could not read the head.
 	Branch    string            `json:"branch"`
@@ -146,6 +182,9 @@ func (r MainCheckRun) Validate() error {
 	if err := domain.ValidateIdentifier("product id", string(r.ProductID)); err != nil {
 		problems = append(problems, err)
 	}
+	if !r.From.Valid() {
+		problems = append(problems, fmt.Errorf("main check source %q is not one this harness names", r.From))
+	}
 	if r.Branch == "" {
 		problems = append(problems, errors.New("a main check run names the branch it read"))
 	}
@@ -171,7 +210,7 @@ func (r MainCheckRun) Validate() error {
 		if !check.Outcome.Valid() {
 			problems = append(problems, fmt.Errorf("main check %q outcome %q is not one this harness names", check.Command, check.Outcome))
 		}
-		if len(check.Detail) > MaxMainCheckTextBytes || len(check.Command) > MaxMainCheckTextBytes {
+		if len(check.Detail) > MaxMainCheckTextBytes || len(check.Command) > MaxMainCheckTextBytes || len(check.URL) > MaxMainCheckTextBytes {
 			problems = append(problems, fmt.Errorf("main check %q says more than %d bytes", check.Command, MaxMainCheckTextBytes))
 		}
 		if len(check.FailingTests) > maxMainCheckFailingNames {
@@ -279,9 +318,7 @@ func (s *MainCheckStore) Append(run MainCheckRun) error {
 	}
 	runs = append(runs, run)
 	sort.SliceStable(runs, func(i, j int) bool { return runs[i].StartedAt.Before(runs[j].StartedAt) })
-	if len(runs) > maxMainCheckRuns {
-		runs = runs[len(runs)-maxMainCheckRuns:]
-	}
+	runs = keepLatestOfEachSource(runs, maxMainCheckRuns)
 	encoded, err := encodeRecord("main check runs", mainCheckFile{SchemaVersion: MainCheckRunSchemaVersion, ProductID: s.productID, Runs: runs})
 	if err != nil {
 		return err
@@ -301,6 +338,26 @@ func (s *MainCheckStore) Append(run MainCheckRun) error {
 		return fmt.Errorf("record main check run: %w", err)
 	}
 	return root.Unchanged()
+}
+
+// keepLatestOfEachSource drops the oldest runs of a source past keep, leaving
+// the order as it was.
+func keepLatestOfEachSource(runs []MainCheckRun, keep int) []MainCheckRun {
+	counted := map[MainCheckSource]int{}
+	kept := make([]bool, len(runs))
+	for index := len(runs) - 1; index >= 0; index-- {
+		if counted[runs[index].From] < keep {
+			counted[runs[index].From]++
+			kept[index] = true
+		}
+	}
+	out := runs[:0:0]
+	for index, run := range runs {
+		if kept[index] {
+			out = append(out, run)
+		}
+	}
+	return out
 }
 
 // PassedFirstTime reports whether the run passed with every check passing on
@@ -332,11 +389,45 @@ type MainCheckStanding struct {
 	LatestResult *MainCheckRun
 }
 
-// ReadMainCheckStanding picks the three runs out of a list oldest first.
-func ReadMainCheckStanding(runs []MainCheckRun) MainCheckStanding {
+// LatestMainCheckRun is the latest run of one source as stored, whatever it
+// came to, and nil where there is none. It is for telling a repeat of the same
+// trouble on one commit from a new one; the standing (ReadMainCheckStanding)
+// is what says where the branch stands.
+func LatestMainCheckRun(runs []MainCheckRun, from MainCheckSource) *MainCheckRun {
+	for index := len(runs) - 1; index >= 0; index-- {
+		if runs[index].From == from {
+			run := runs[index]
+			return &run
+		}
+	}
+	return nil
+}
+
+// ReadMainCheckStanding picks the three runs of one source out of a list
+// oldest first. Each source stands on its own: a failure stays the standing
+// until a later commit passes that source's checks, whatever the other says.
+func ReadMainCheckStanding(runs []MainCheckRun, from MainCheckSource) MainCheckStanding {
+	// A commit that has a result is settled by it, whatever order the runs
+	// were stored in: the record is sorted by when each run started, and a
+	// forge result starts when its earliest check did, which can be before a
+	// look that could not read the forge for the same commit. So a run that
+	// could not run never stands as the latest over a result for its own
+	// commit.
+	settled := map[[2]string]bool{}
+	for _, run := range runs {
+		if run.From == from && run.Outcome != MainCheckCouldNotRun && run.Commit != "" {
+			settled[[2]string{run.Branch, run.Commit}] = true
+		}
+	}
 	var standing MainCheckStanding
 	for index := len(runs) - 1; index >= 0; index-- {
 		run := runs[index]
+		if run.From != from {
+			continue
+		}
+		if run.Outcome == MainCheckCouldNotRun && settled[[2]string{run.Branch, run.Commit}] {
+			continue
+		}
 		if standing.Latest == nil {
 			standing.Latest = &run
 		}

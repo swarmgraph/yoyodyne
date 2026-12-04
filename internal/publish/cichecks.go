@@ -77,6 +77,9 @@ type RequiredCheck struct {
 	// forge's queue for a machine to run it. GitHub gives a queued check run a
 	// start time too, which is not when it ran, so that one is left out.
 	StartedAt time.Time
+	// CompletedAt is when the forge says a finished check ended, and zero for
+	// one still queued or running, or whose end time cannot be read.
+	CompletedAt time.Time
 }
 
 // RequiredCheckReading is the required checks' standing on one commit, in the
@@ -259,13 +262,14 @@ func (g GitHub) RequiredChecks(ctx context.Context, commit string, required []st
 	var reported struct {
 		TotalCount *int `json:"total_count"`
 		CheckRuns  []struct {
-			ID         int64  `json:"id"`
-			Name       string `json:"name"`
-			HeadSHA    string `json:"head_sha"`
-			Status     string `json:"status"`
-			Conclusion string `json:"conclusion"`
-			HTMLURL    string `json:"html_url"`
-			StartedAt  string `json:"started_at"`
+			ID          int64  `json:"id"`
+			Name        string `json:"name"`
+			HeadSHA     string `json:"head_sha"`
+			Status      string `json:"status"`
+			Conclusion  string `json:"conclusion"`
+			HTMLURL     string `json:"html_url"`
+			StartedAt   string `json:"started_at"`
+			CompletedAt string `json:"completed_at"`
 		} `json:"check_runs"`
 	}
 	if err := json.Unmarshal([]byte(strings.TrimSpace(runs.Stdout)), &reported); err != nil {
@@ -300,13 +304,14 @@ func (g GitHub) RequiredChecks(ctx context.Context, commit string, required []st
 		run := reported.CheckRuns[index]
 		conclusion := strings.ToLower(strings.TrimSpace(run.Conclusion))
 		reading.Checks = append(reading.Checks, RequiredCheck{
-			Name:       name,
-			Result:     checkResult(run.Status, conclusion),
-			Commit:     commit,
-			Conclusion: conclusion,
-			ID:         run.ID,
-			URL:        strings.TrimSpace(run.HTMLURL),
-			StartedAt:  checkStartedAt(run.Status, run.StartedAt),
+			Name:        name,
+			Result:      checkResult(run.Status, conclusion),
+			Commit:      commit,
+			Conclusion:  conclusion,
+			ID:          run.ID,
+			URL:         strings.TrimSpace(run.HTMLURL),
+			StartedAt:   checkStartedAt(run.Status, run.StartedAt),
+			CompletedAt: checkCompletedAt(run.Status, run.CompletedAt),
 		})
 	}
 	return reading, nil
@@ -329,6 +334,20 @@ func checkStartedAt(status, startedAt string) time.Time {
 		return time.Time{}
 	}
 	return started.UTC()
+}
+
+// checkCompletedAt is when a finished check run ended, and zero for one not
+// finished or whose end time cannot be read, which says nothing about its
+// result either.
+func checkCompletedAt(status, completedAt string) time.Time {
+	if !strings.EqualFold(strings.TrimSpace(status), "completed") {
+		return time.Time{}
+	}
+	completed, err := time.Parse(time.RFC3339, strings.TrimSpace(completedAt))
+	if err != nil {
+		return time.Time{}
+	}
+	return completed.UTC()
 }
 
 // WorkflowDigest is a digest of the forge's workflow files as they stand at one

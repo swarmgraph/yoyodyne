@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -32,6 +33,8 @@ type git struct {
 	worktree []string
 	// addTimeout is the bound the last `worktree add` was given.
 	addTimeout time.Duration
+	// committed is when every commit was committed, for the forge's wait.
+	committed time.Time
 }
 
 func (g *git) Run(_ context.Context, command execution.Command, _ execution.OutputObserver) (execution.ProcessResult, error) {
@@ -49,6 +52,8 @@ func (g *git) Run(_ context.Context, command execution.Command, _ execution.Outp
 		return ok(g.head + "\trefs/heads/main\n")
 	case "rev-list":
 		return ok("2\n")
+	case "show":
+		return ok(strconv.FormatInt(g.committed.Unix(), 10) + "\n")
 	case "log":
 		if command.Args[1] == "-1" {
 			return ok("Make the scheduler faster\n")
@@ -543,7 +548,7 @@ func TestATestThatFailsAndThenPassesWhenRunOnceMoreIsReportedAsFailingUnderLoad(
 	if err != nil {
 		t.Fatal(err)
 	}
-	if clean := runstate.ReadMainCheckStanding(runs).LatestPassed; clean == nil || clean.Commit != cleanCommit {
+	if clean := runstate.ReadMainCheckStanding(runs, runstate.MainCheckFromHere).LatestPassed; clean == nil || clean.Commit != cleanCommit {
 		t.Fatalf("last clean run = %+v; want the run on %s, not the second-try pass on %s", clean, cleanCommit, brokenCommit)
 	}
 
