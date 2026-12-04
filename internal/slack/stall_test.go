@@ -335,7 +335,7 @@ func TestAProviderWindowIsSaidOnceAsANoteAndNeverAsAStall(t *testing.T) {
 	}
 	// The operator's own acceptance, stated as he stated it: the cause is the
 	// first words of the message, with the time the provider named.
-	if !strings.HasPrefix(said.Body, "Paused on the provider's usage limit until 13:43Z") {
+	if !strings.HasPrefix(said.Body, "Paused on the provider's usage limit until "+localSaid("2026-09-05T13:43:00Z")) {
 		t.Fatalf("body %q does not open with the cause and the reset time", said.Body)
 	}
 	if !strings.Contains(said.Body, "Next: nobody's") {

@@ -61,19 +61,6 @@ func excerpt(text string, start, end int) string {
 	return strconv.Quote(text[from:to])
 }
 
-// inPacificTime sets the process's local zone to one that is not UTC for the
-// test, so a moment written in UTC cannot pass for the reader's own.
-func inPacificTime(t *testing.T) {
-	t.Helper()
-	zone, err := time.LoadLocation("America/Los_Angeles")
-	if err != nil {
-		zone = time.FixedZone("PST", -8*60*60)
-	}
-	saved := time.Local
-	time.Local = zone
-	t.Cleanup(func() { time.Local = saved })
-}
-
 // sampleNames is every saved sample of one kind, by its file name without
 // the extension.
 func sampleNames(t *testing.T, prefix string) []string {
@@ -97,7 +84,8 @@ func sampleNames(t *testing.T, prefix string) []string {
 }
 
 // The words every saved sample carries say each moment in the reader's zone
-// with the zone named. A field that holds a time as data, which the page
+// with the zone named. The tests run in the samples' zone, Pacific time
+// (zone_test.go), so a moment written in UTC cannot pass for the reader's own. A field that holds a time as data, which the page
 // formats itself, is not words and is left to the page.
 func TestNoSampleSaysAMomentInUTCOrWithoutItsZone(t *testing.T) {
 	for _, name := range sampleNames(t, "") {
@@ -123,7 +111,6 @@ func TestNoSampleSaysAMomentInUTCOrWithoutItsZone(t *testing.T) {
 // `yoyo status` prints each saved standing and summary with every moment in
 // the reader's zone with the zone named, as the page does.
 func TestYoyoStatusSaysNoMomentInUTCOrWithoutItsZone(t *testing.T) {
-	inPacificTime(t)
 	for _, name := range sampleNames(t, "standing-") {
 		var standing readmodel.Standing
 		if err := json.Unmarshal(fixture(t, name), &standing); err != nil {
