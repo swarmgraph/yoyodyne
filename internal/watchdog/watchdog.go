@@ -234,8 +234,12 @@ func (c Checker) Check(ctx context.Context) (Reading, error) {
 		// and for up to the recovery window looks from here like a session that hung.
 		TrackerWaits: readmodel.WaitingOnTracker(sessions, now),
 		Watched:      len(sessions) > 0,
-		Threshold:    c.threshold(),
-		Now:          now,
+		// The scheduler moving onto a newly installed build, which starts
+		// nothing on purpose while it winds down and restarts, up to the move's
+		// own limit.
+		BuildMove: buildMove(sessions),
+		Threshold: c.threshold(),
+		Now:       now,
 	}
 	if activity.Unexplained() {
 		// The one reading here that costs a process. Everything above is derived
@@ -249,12 +253,19 @@ func (c Checker) Check(ctx context.Context) (Reading, error) {
 		activity.Ready = count
 	}
 	silence := readmodel.ReadSilence(activity)
+	chooser := readmodel.LastWord(sessions)
+	if silence.MoveOverran != "" {
+		// A move past its limit is said beside the scheduler's last word, so the
+		// stall names the move that went wrong rather than only a session that
+		// has said nothing since.
+		chooser += "; " + silence.MoveOverran
+	}
 
 	reconciled, err := c.Stalls.Reconcile(runstate.StallObservation{
 		Stalled:  silence.Stalled,
 		Since:    silence.Since,
 		Ready:    silence.Ready,
-		Chooser:  readmodel.LastWord(sessions),
+		Chooser:  chooser,
 		Explains: silence.Explains,
 		At:       now,
 	})
@@ -269,6 +280,15 @@ func (c Checker) Check(ctx context.Context) (Reading, error) {
 		Standing: reconciled.Standing,
 		Window:   window,
 	}, nil
+}
+
+// buildMove is the move onto a new build the watch log has under way, or nil.
+func buildMove(sessions []runstate.WatchTransition) *readmodel.BuildMove {
+	move, moving := readmodel.ReadBuildMove(sessions)
+	if !moving {
+		return nil
+	}
+	return &move
 }
 
 func (c Checker) validate() error {

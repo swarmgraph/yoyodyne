@@ -10,7 +10,8 @@ package readmodel
 // only while it still describes the machine — the session that wrote it still
 // watching and the newest one watching, a slot still free by this reading, and
 // ready work still waiting — and only once ready work has waited beside an
-// empty slot past the bound the stall alarm uses, and asks the ownership
+// empty slot past the bound the stall alarm uses, and not while the scheduler
+// is moving onto a new build within that move's limit, and asks the ownership
 // registry who moves it.
 
 import (
@@ -96,6 +97,12 @@ func readEmptySlots(sources Sources, reading emptySlotsReading, waiting []Runnin
 	sessions, err := sources.Sessions.List()
 	if err != nil {
 		return nil, fmt.Sprintf("why a developer slot stands empty could not be read: %v", err)
+	}
+	// A scheduler moving onto a new build leaves its slots empty on purpose,
+	// and says so with its drain; within the move's limit that is not a
+	// problem, as it is not a stall (ReadBuildMove).
+	if move, moving := ReadBuildMove(sessions); moving && move.Standing(now) {
+		return nil, ""
 	}
 	account, session, standing := LatestEmptySlots(sessions)
 	if !standing {
