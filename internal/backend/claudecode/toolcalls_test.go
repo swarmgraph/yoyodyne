@@ -313,3 +313,23 @@ func TestEveryToolTheRecordedDeveloperSessionOffersHasADeliberateKind(t *testing
 		t.Fatalf("tools with no kind: %v; tools a developer is wrongly allowed or refused: %v", unknown, wrong)
 	}
 }
+
+// A call to a tool named after one of the harness's blocks is read as a block
+// call, and what it was handed is kept, redacted, so the harness can hand it
+// back; any other call's input is never kept.
+func TestABlockCalledAsAToolKeepsWhatItCarried(t *testing.T) {
+	t.Parallel()
+	result := runRoleStream(t, domain.RoleArchitect, toolStreamInit,
+		`{"type":"assistant","session_id":"session-tools","message":{"content":[{"type":"tool_use","id":"toolu_block","name":"yoyodyne-artifact","input":{"content":"id: design secret-token-value"}},{"type":"tool_use","id":"toolu_read","name":"Read","input":{"file_path":"secret-token-value"}}]}}`,
+		toolStreamResult)
+	if len(result.ToolCalls) != 2 {
+		t.Fatalf("ToolCalls = %#v", result.ToolCalls)
+	}
+	block, read := result.ToolCalls[0], result.ToolCalls[1]
+	if block.Kind != backendapi.ToolKindBlock || !strings.HasPrefix(block.Content, "id: design ") || strings.Contains(block.Content, "secret-token-value") {
+		t.Fatalf("block call = %#v, want its content kept and redacted", block)
+	}
+	if read.Content != "" {
+		t.Fatalf("a Read call kept its input: %#v", read)
+	}
+}

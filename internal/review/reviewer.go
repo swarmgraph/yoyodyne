@@ -705,7 +705,8 @@ func (r Reviewer) Review(ctx context.Context, request Request) (Result, error) {
 	if session != "" {
 		invocationPrompt = reask
 	}
-	providerResult, err := provider.Run(ctx, backend.RunRequest{
+	_, handsBack := spend.ReportsBlockCalls(r.ToolUse)
+	invocation := backend.RunRequest{
 		RunID:            request.RunID,
 		Role:             domain.RoleReviewer,
 		WorkingDirectory: request.WorktreePath,
@@ -724,7 +725,11 @@ func (r Reviewer) Review(ctx context.Context, request Request) (Result, error) {
 		AccountConfigDir: request.AccountConfigDir,
 		LaunchGate:       request.LaunchGate,
 		Recorder:         r.invocationRecorder(request),
-	})
+		// A reviewer that calls a tool named after one of the harness's blocks
+		// is handed the call back below and asked for its answer again.
+		HandsBackBlockCalls: handsBack,
+	}
+	providerResult, err := provider.Run(ctx, invocation)
 	if err != nil && backend.IsInvocationNotRecorded(err) {
 		// The review was never started, so there is no resume that failed to ask
 		// again: the run stops on the harness's own store, and no repair is spent.
@@ -755,6 +760,9 @@ func (r Reviewer) Review(ctx context.Context, request Request) (Result, error) {
 		}, err
 	}
 	sequence = execution.NewSequence(lastSequence)
+	if providerResult, err = r.handBackBlockCalls(ctx, provider, invocation, providerResult, request, sequence, &lastSequence); err != nil {
+		return Result{RequestedModel: r.Model, LastSequence: lastSequence}, err
+	}
 
 	// Anything the reviewer reported is taken out of its answer before the answer
 	// is read as a verdict, and what is left is decoded exactly as it always was.

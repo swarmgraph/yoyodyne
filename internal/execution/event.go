@@ -298,6 +298,14 @@ const (
 	// tool's own limit was reached. It carries the reason in the words the
 	// operator is shown, and what the message had spent.
 	EventMessageStopped EventType = "message.stopped"
+	// A role's session called a tool named after one of the harness's own
+	// blocks, which it writes as text rather than calls. handed_back says the
+	// harness gave the call's content back to the role in the same turn to
+	// resend as a block, with each call's tool, block and size, and applied
+	// none of it; settled says, for each call, whether the role's next reply
+	// carried the block, or why the call could not be handed back.
+	EventBlockCallHandedBack EventType = "block_call.handed_back"
+	EventBlockCallSettled    EventType = "block_call.settled"
 	// The clean checkout of the target branch a message of the architect's
 	// conversation reads: where it is, the commit it stood at for the whole
 	// message, the commit it was moved from, why it was rebuilt, and whether

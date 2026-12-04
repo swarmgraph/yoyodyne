@@ -197,6 +197,12 @@ type RunRequest struct {
 	// invocation that fails is one whose fragments were the start of an answer
 	// nobody finished.
 	ReplySink func(fragment string)
+	// HandsBackBlockCalls says the caller hands a call to a tool named after one
+	// of the harness's own blocks back to the role to resend as a block, and
+	// reports the call itself once it knows whether the role did
+	// (internal/tooluse, Watch.ObserveBlockCalls). Adapters ignore it; it tells
+	// the tool-use watch not to report such a call before that is known.
+	HandsBackBlockCalls bool
 }
 
 // UsageLimit is a provider's report that a usage limit is exhausted. It is
