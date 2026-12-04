@@ -600,7 +600,7 @@ func openCheckRunner(configPath string) (*checkrun.Runner, error) {
 // about one machine. What differs is only which failure each catches: a session
 // that is alive and has stopped choosing writes nothing about that and is caught
 // here, and a session that died is caught by the sweep.
-func openStallWatch(configPath string, threshold time.Duration, stderr io.Writer) (func(context.Context), error) {
+func openStallWatch(configPath string, threshold time.Duration, stderr io.Writer) (func(context.Context, time.Time), error) {
 	parts, err := buildComponents(configPath)
 	if err != nil {
 		return nil, err
@@ -655,13 +655,15 @@ type stallWatch struct {
 // there is something to say: a stall this reading opened, or a reading that could
 // not be made. A machine that is behaving says nothing at all, on every poll for
 // the life of the session.
-func (w *stallWatch) check(ctx context.Context) {
+func (w *stallWatch) check(ctx context.Context, pulled time.Time) {
 	at := w.stamp()
 	if !w.last.IsZero() && at.Sub(w.last) < w.threshold {
 		return
 	}
 	w.last = at
-	reading, err := w.checker.Check(ctx)
+	// Taken before this poll's pull, so it is told when the previous pull
+	// began: work that became ready since then has not been pulled yet.
+	reading, err := w.checker.CheckBeforePull(ctx, pulled)
 	if err != nil {
 		// Nothing was recorded and nothing is guessed. It is said where the session
 		// says everything else about itself, and asked again at the next interval
