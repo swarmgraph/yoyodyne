@@ -7,7 +7,7 @@ supports:
 covers:
     - internal/followup
     - internal/runstate
-checked_at: fdaf084e3a95de765f96693e78db274d6c68af41
+checked_at: e00d7336bbb093bb58fcb09a471f99d2728c58e0
 status: active
 revisions:
     - action: created
@@ -30,6 +30,10 @@ revisions:
       by: architect
       at: 2026-12-04T02:12:31.700816Z
       reason: 'yoyodyne-jque: the reviewer asked (report 46839d8e) whether a pull that finds every developer slot taken should still count as leaving no work waiting. It should; this adds one paragraph saying why, and that a slot held by a run whose process has died is a fault in counting taken slots rather than in when the wait began. The rest of the section is unchanged.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T16:33:38.117048Z
+      reason: Checked against the code at main e00d7336. A third wait that gives the developer slot back (the wait on the reading guard hold) and a second hold, kept in its own file by the launch settings hold's store, now exist with no follow-up, and a check of that hold's cause runs outside the follow-up check runner. The inventory said the only slot-releasing waits were two and listed no such hold. This revision records them, rules that both fold into follow-ups like the other holds and are not new exceptions, and names the check runner's list entry as one to remove. Everything else is unchanged. Resent with plain wording for the phrase the term check refused.
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -56,6 +60,11 @@ approvals:
       by: harness
       at: 2026-12-04T02:12:31.700816Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5038, for document-5038.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 5
+      by: harness
+      at: 2026-12-04T16:33:38.117048Z
+      reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 5, for document-5.1 under the automatic approval policy
 ---
 # Fewer lifecycle states: one record for every wait and hold, one meaning for each recovery decision, one writer for each store
 
@@ -77,7 +86,7 @@ The operator asked on October 24 for a review that designs fewer of them (yoyody
 - the test any future fix must meet;
 - the build pieces.
 
-It was first written on October 24 without reading the code. It was checked against the code on November 22, and the sections below say what that check found. The finding that matters most is that the inventory was incomplete then and is further from complete now: many ways of waiting and holding were added after October 24, and none of them came to the architect for a ruling, although the test in this design asked for one.
+It was first written on October 24 without reading the code. It was checked against the code on November 22 and again on December 4, and the sections below say what those checks found. The finding that matters most is that the inventory was incomplete then and is further from complete now: many ways of waiting and holding were added after October 24, and none of them came to the architect for a ruling, although the test in this design asked for one. The December 4 check found one more: the wait and hold on the reading guard, ruled on below.
 
 ## What it rests on, and what was not read
 
@@ -96,6 +105,8 @@ Read at commit 939bc805 on November 22:
 - in `internal/orchestrator`: `neverendingwait.go`;
 - the listing of `internal/runstate`, whole;
 - the listing of `internal/orchestrator`, cut at its first 400 of 503 names, so files later in the alphabet than `runindexrebuild_test.go` were not seen.
+
+Read on December 4 at main e00d7336, as the change since the last check: the new `readingguardwait.go` and `readingguardhold.go` in `internal/runstate`, the changes to `launchsettingshold.go`, `slotgivenback.go`, `continuationwait.go`, `slotrelease.go`, `state.go` and `store.go`, and the check runner's list of checks that are not re-checks. Only that change was read, not the files around it.
 
 Not read: every other file named in the inventory below, the scheduler's code, the readiness check and the read model. What those files hold is known only from their names. Each build piece starts by reading the code it changes, and where it finds a wait, a hold or a store this design does not name, it stops and the architect is asked.
 
@@ -123,16 +134,18 @@ Beside them, the tracker stores a status (open, in progress, closed), an assigne
   - a provider that cannot be reached;
   - a permit for a heavy check;
   - the recovery series at each boundary.
-- **Waits that outlive the worker and release the developer slot:**
+- **Waits that outlive the worker and give the developer slot back.** The code's rule for which runs hold a slot (`HoldsDeveloperSlot` in `internal/runstate/state.go`) names four, and the first design named only the first and last:
   - a dependency wait;
-  - a run waiting only to land, under forward progress.
+  - a wait for the run's epic;
+  - a wait on the reading guard hold (`ReadingGuardWait`, `internal/runstate/readingguardwait.go`), added after November 22: a run whose review the reviewer's provider would not start, because the installed CLI would not run the guard in front of the reviewer's tools. It keeps its claim, branch, checkout and developer session, and a watching session's pull continues it once no hold stands on that provider;
+  - a run waiting only to land, or for GitHub's checks, under forward progress.
 - **A stop**, with its cause (about the work, outside the work, or uncertain) and what failed.
 - **A decision on a stop:** recorded, being carried out, carried out and checked, refused, or unknown.
 - **An unresolved hold:** recorded as a decision, or put on the run by an unknown result.
 - **Integration recorded**, owing the steps after it.
 - **Ended**, possibly still owing cleanup or holding preserved work.
 
-### What holds new work, as built on November 22
+### What holds new work, as built on December 4
 
 1. **The brake on new work** (`internal/runstate/intakebrake.go`). It trips on counted stops and keeps its own record on the hold on new work. It was not folded into a follow-up. Since October 24 it has grown two pieces of its own: a count of trial runs that were blocked, with a bound after which the harness hands the hold to the Lead Product Manager; and a decision for the development manager with three answers, release it, try a trial run now, or hand it up.
 2. **A hold for a cause outside the work,** such as a license not accepted, checked again by a command (yoyodyne-ifd.432.25.19). Its code was not read.
@@ -141,6 +154,7 @@ Beside them, the tracker stores a status (open, in progress, closed), an assigne
 5. **The readiness check holding one item,** such as for a missing cited name.
 6. **Parking one item.**
 7. **The landing hold** (`internal/runstate/landinghold.go`), which this design first missed. A tool outside the harness stops landing on one branch through `yoyo landing hold`, for at most four hours. It ends on its own at its expiry, or when that tool releases it.
+8. **The reading guard hold** (`internal/runstate/readingguardhold.go`), added after November 22. When the installed CLI will not run the guard that keeps a reviewer's or reading architect's shell to Git and its reads inside its checkout, that refusal is recorded once for the product. It is the same record as the launch settings hold (`launchsettingshold.go`), kept by the same store in a file of its own (`reading-guard-hold.json`, built by `NewReadingGuardHoldStore`) so that neither hold lifts or reopens the other. The first refusal opens it and files one critical report; later refusals on the same provider, version and build only count. A review waiting on it spends no repair attempt and asks again on the probe interval. A reading session on that provider that starts is the check finding the guard active again, and lifts it, through `noticeReadingGuardServed`. That check runs outside the follow-up check runner, and the runner's list of checks that are not re-checks (`notReChecks` in `internal/followup/checkrun`) was extended to name it, as it names the launch settings and provider outage checks. This is a check of a hold's cause outside the follow-up check runner, which this design rules out; it is ruled on under the target below, and it is not a precedent.
 
 ### The wait the development manager decides
 
@@ -158,7 +172,7 @@ In `internal/runstate`:
 - `documentwait.go`, an item waiting on a document;
 - `forgewait.go`, a wait on GitHub;
 - `mergequeuehold.go`, a hold on the harness's merge queue;
-- `launchsettingshold.go`, a hold on launch settings;
+- `launchsettingshold.go`, a hold on launch settings, whose store the reading guard hold shares;
 - `identitystop.go`, a stop for GitHub refusing the harness's identity;
 - `divergedtarget.go`, a target branch that has diverged from GitHub;
 - `stall.go` and `factorystall.go`, a stalled factory;
@@ -201,6 +215,8 @@ In `internal/orchestrator`:
 | The operator's pause | one file at the state root | `yoyo pause` |
 | The landing hold | its own record | the outside tool, through `yoyo landing hold` |
 | The pause for each endpoint | the scheduler's own records | the scheduler |
+| The launch settings hold and the reading guard hold | one file each under the product, kept by one store | the harness, each as a launch or a reading session is refused, and lifted by a session that starts |
+| A run's wait on the reading guard hold | the run record | the harness, when the run gives its slot back; cleared when the run is picked up again |
 | The records named only by file above | the run state and orchestrator packages | not read |
 
 #### When ready work began waiting
@@ -230,7 +246,7 @@ The stall fix (yoyodyne-jque) may land with only the session's own reading close
 
 ### 1. Every wait and every hold is one follow-up
 
-The target stands. A follow-up from [follow-ups](follow-ups.md) is the only record of anything waiting, whatever waits on it. That covers every hold above except the landing hold, both waits that release a slot, every wait on a stop, and every hold in the list known by file name unless piece 8 finds a reason to keep it. The following stop existing as separate mechanisms:
+The target stands. A follow-up from [follow-ups](follow-ups.md) is the only record of anything waiting, whatever waits on it. That covers every hold above except the landing hold, every wait that gives a slot back, every wait on a stop, and every hold in the list known by file name unless piece 8 finds a reason to keep it. The following stop existing as separate mechanisms:
 
 - any check of a hold's cause outside the follow-up check runner;
 - any schedule for checking a cause again other than the check runner's intervals;
@@ -244,6 +260,7 @@ What each hold keeps of its own is only what starts it and what it blocks:
   - the harness handing the hold to the Lead Product Manager at the bound of blocked trial runs is the follow-up's second deadline;
   - her release closes the follow-up with her reason; her choice to try a trial run now asks for the brake's own trial run; her choice to hand it up is the second deadline taken early.
 - **A hold for a cause outside the work** has the environment check the harness supplies, as follow-ups already says. Nothing else checks it.
+- **The reading guard hold and the wait on it** (ruled December 4, 2026, from the check that found them). They fold like the launch settings hold they are built from, and they are not new exceptions. The hold's follow-up is owned by the role that files its report, holds the reviews and reading architect turns on that provider, and has as its check that a reading session on that provider has started with the guard active. That check runs in the check runner, which makes the entry for `noticeReadingGuardServed` in the runner's list of checks that are not re-checks go away with the fold; until then that entry is a known leftover and not a precedent for the next hold. The hold keeps its own count of refusals, which decides nothing but what the report says. The run's wait on it writes a follow-up when it gives the slot back, as point 5 says. The separate file for each hold stays only until each is a follow-up, and what keeps one hold from lifting the other is then that each has its own follow-up.
 - **The pause for an exhausted endpoint** is a hold whose check is that a provider can be used again. The paced probe of yoyodyne-ifd.435.21 is how that check runs for an endpoint with no reset. Its pacing is the check's own interval, set in the check runner, not a schedule in the scheduler.
 - **The operator's pause** keeps its one file at the state root, because every provider call on the machine reads it before spending, across every product. It also has a follow-up that he alone ends, so it shows beside every other hold.
 - **The readiness check holding an item** parks the item, with its reason in the parking note. The parking follow-up's check is that the item is no longer parked, owned by the role that filed the item. A second way of holding one item from dispatch disappears.
@@ -314,12 +331,14 @@ A record that holds only a copy of another is removed, and its readers read the 
 
 The waits taken while a run's worker is live are the boundary's own retries. They stay on the run record and are not follow-ups, because the run is running and its worker owns them. A wait like that whose worker is gone becomes a stop outside the work, by step 1 of stopped run recovery, and is decided like any stop.
 
-The two waits that release a developer slot each write a follow-up when they release it:
+Each wait that gives a developer slot back writes a follow-up when it gives it back:
 
 - the dependency wait, whose check is that the item's dependencies have closed;
+- the wait for the run's epic, whose check is that the item is in an open epic the operator named, or that epic mode is off;
+- the wait on the reading guard hold, whose check is that no hold stands on the reviewer's provider;
 - the wait to land, whose check is that the item has a run that landed on the target branch.
 
-The item is then counted as waiting with a follow-up, and a wait that never ends comes back on its deadlines.
+The item is then counted as waiting with a follow-up, and a wait that never ends comes back on its deadlines. The wait on the reading guard hold and the hold it waits on are the same cause, so they share one follow-up: the run's wait is the hold's follow-up as seen from that run, and nothing checks the cause twice.
 
 ## The order of folding
 
@@ -327,7 +346,7 @@ Each step folds one special case into the general mechanism and removes the spec
 
 1. **The inventory** of every hold and wait known only by file name: what each holds, who writes it, who reads it, and whether it folds or stays with a reason.
 2. **The brake on new work:** tripping writes its follow-up; the pass list, the bound of blocked trial runs and her release map onto the follow-up as point 1 says. Needs pieces 1 to 4 of follow-ups.
-3. **The hold for a cause outside the work:** any check of its own is removed in favour of the environment check in the check runner. Needs piece 2 of follow-ups.
+3. **The hold for a cause outside the work:** any check of its own is removed in favour of the environment check in the check runner. Needs piece 2 of follow-ups. The launch settings hold and the reading guard hold go with it, since they check their cause the same way.
 4. **The pause for an exhausted endpoint:** the pause writes its follow-up; the probe becomes how its check runs; the scheduler keeps no probe schedule of its own.
 5. **The development manager's wait** becomes a follow-up; the sweep that reopens old waits is removed once none is left.
 6. **The unresolved hold and the unknown result** become a wait that keeps the stop listed. The decision list loses its entry for an unresolved hold.
@@ -353,11 +372,13 @@ A fix that adds any of these needs an architect ruling before it is built, namin
 - a list on a surface;
 - a schedule that checks something again;
 - an overdue setting;
-- a new decision.
+- a new decision;
+- a wait that gives a developer slot back;
+- a check of a hold's cause outside the follow-up check runner, such as an addition to that runner's list of checks that are not re-checks.
 
 A reviewer refuses a change that adds one without that ruling.
 
-This test did not hold between October 24 and November 22. Most of the holds known only by file name were added in that time, and none came with a ruling. A rule in one design is delivered only to work that names that design; a change to the scheduler, a surface, the merge queue or a provider adapter can add its own wait while being correct in everything it set out to do. That is why the rule belongs in an invariant:
+This test did not hold between October 24 and December 4. Most of the holds known only by file name were added in that time, and so was the wait on the reading guard hold, and none came with a ruling. A rule in one design is delivered only to work that names that design; a change to the scheduler, a surface, the merge queue or a provider adapter can add its own wait while being correct in everything it set out to do. That is why the rule belongs in an invariant:
 
 > Nothing waits outside the follow-up store. Every record that holds work, an item, a run or intake back until something becomes true, and that outlives the process that wrote it, is a follow-up with an owner, a check from the closed list, and deadlines. The only exceptions are the retries a live run's worker takes at a boundary, the run record's own saved step, the operator's pause file, and the landing hold.
 
@@ -371,18 +392,19 @@ The invariant is recorded once build piece 8 has listed every existing hold and 
   - the hold on an unknown result is that wait;
   - `run.verify`'s expected state of an unresolved hold recorded becomes a wait recorded, naming whether it keeps the stop listed.
 - **[Follow-ups](follow-ups.md):**
-  - the brake's trip, the development manager's wait and the readiness check's parking join the acts that write a follow-up;
+  - the brake's trip, the development manager's wait, the readiness check's parking and the reading guard hold join the acts that write a follow-up;
   - the follow-up record gains whether it keeps a stop listed;
-  - the paced probe for an exhausted endpoint is named as how the check that a provider can be used again runs where there is no reset.
+  - the paced probe for an exhausted endpoint is named as how the check that a provider can be used again runs where there is no reset;
+  - the closed list of checks gains, for the reading guard hold, that a reading session on the provider has started with the guard active.
 - **[Recoverable and terminal failures](recoverable-and-terminal-failures.md):** unchanged; the brake's count and trial spacing stay there.
 - **[Forward progress](forward-progress.md):** unchanged; this design applies its states and its pull reasons.
 
 ## What is enforced in code
 
-- A test lists every hold and wait in the inventory and fails where one can be in effect without an open follow-up, except the operator's pause file and the landing hold. It is the follow-ups test over every act that leaves something waiting, extended to the brake's trip, the endpoint pause, the development manager's wait, the dependency wait, the wait to land and the readiness check's parking.
+- A test lists every hold and wait in the inventory and fails where one can be in effect without an open follow-up, except the operator's pause file and the landing hold. It is the follow-ups test over every act that leaves something waiting, extended to the brake's trip, the endpoint pause, the development manager's wait, the dependency wait, the epic wait, the reading guard hold and the wait on it, the wait to land and the readiness check's parking.
 - A test fails where any of the readers named in point 3 decides from an item's in progress status or assignee.
 - A test fails where the closed list of decisions, the `run.recover` actions or the `run.verify` expected states disagree with one another.
-- A test fails where a schedule outside the follow-up check runner checks a hold's cause again.
+- A test fails where a schedule outside the follow-up check runner checks a hold's cause again, and where the runner's list of checks that are not re-checks holds an entry for a hold's cause that this design has folded.
 
 ## Alternatives rejected
 
@@ -392,6 +414,7 @@ The invariant is recorded once build piece 8 has listed every existing hold and 
 - **Folding the waits a live run takes into follow-ups.** A live worker owns them and ends them within seconds or minutes. A follow-up for each would write constantly, and the run's own lease already makes them recoverable.
 - **Keeping the unresolved hold as its own decision.** It names an owner, a next step and a time to look again, which is a follow-up. Two records for one meaning is the duplication this design removes.
 - **Folding the landing hold into a follow-up.** No role in the harness could own it, and it already carries the deadline a follow-up would give it. A follow-up would be a second record of the same expiry.
+- **Admitting the reading guard hold and its wait as exceptions.** A role owns the report it files, the hold has a cause that can be checked and deadlines, and the launch settings hold it copies is already due to fold. An exception would let the next hold copy it. They stay as built until the fold, and are listed as leftovers, not as exceptions.
 - **Recording the invariant now.** It would have reviewers judge changes to holds nobody has listed, and its list of exceptions would be wrong the day it landed.
 - **Making the test for future fixes a rule of this design only.** That was tried from October 24, and many new holds were added without a ruling. Only an invariant is delivered to work that does not name it.
 
@@ -400,11 +423,11 @@ The invariant is recorded once build piece 8 has listed every existing hold and 
 These are the pieces; turning them into work items is the development manager's. Each removes a special path as well as moving it.
 
 1. **The brake's follow-up:** tripping writes it with the trial run's landing as its check; her pass list, the bound of blocked trial runs and her release map onto it as point 1 says, and the special code for each is removed. Depends on pieces 1 to 4 of follow-ups.
-2. **The check for a cause outside the work** checked against the check runner, and any loop of its own removed. Depends on piece 2 of follow-ups.
+2. **The check for a cause outside the work** checked against the check runner, and any loop of its own removed. The launch settings hold's and the reading guard hold's checks move into the runner the same way, and the runner's list of checks that are not re-checks loses the entries for them. Depends on piece 2 of follow-ups.
 3. **The endpoint pause's follow-up:** the probe runs as its check, and the scheduler keeps no probe schedule. Depends on piece 2 of follow-ups, and on the fix holding dispatch for an exhausted endpoint (yoyodyne-ifd.435.10).
 4. **The unresolved hold as a wait that keeps the stop listed,** across the decision list, `run.recover`, `run.verify` and the unknown result. Depends on piece 1 of follow-ups and slice 3 of stopped run recovery.
 5. **The readiness check's hold as parking.** Depends on piece 3 of follow-ups.
-6. **The dependency wait and the wait to land each write a follow-up.** Depends on piece 3 of follow-ups and piece 4 of forward progress.
+6. **The dependency wait, the epic wait, the wait on the reading guard hold and the wait to land each write a follow-up.** Depends on piece 3 of follow-ups and piece 4 of forward progress.
 7. **Readers off the tracker's progress fields,** the difference shown and repaired. Depends on yoyodyne-819.
 8. **The inventory:** read each file named under holds and waits known only by file name, the hold for a cause outside the work, the two usage limit files, and the small records of the run state package; record for each what it holds, who writes and reads it, and whether it folds or stays with a stated reason. The result goes to the architect, who revises this design with it and then records the invariant. Depends on nothing, and goes first.
 9. **The development manager's wait as a follow-up,** and the sweep that reopens old waits removed once none is left. Depends on piece 3 of follow-ups.
@@ -416,8 +439,8 @@ Pieces 7 and 8 can start at once. Pieces 2 and 3 follow piece 2 of follow-ups, p
 ## What a reviewer can check
 
 - No hold or wait that outlives its process exists without an open follow-up, except the operator's pause file and the landing hold.
-- No schedule outside the follow-up check runner checks a hold's cause again.
+- No schedule outside the follow-up check runner checks a hold's cause again, and nothing is added to that runner's list of checks that are not re-checks without an architect ruling.
 - No reader decides anything from an item's in progress status or assignee.
 - The decisions, `run.recover` actions and `run.verify` expected states are one list, and it has no entry for an unresolved hold.
 - Each record in the stores table has one writer, or names each writer and why.
-- A change that adds a store, queue, surface list, schedule that checks something again, overdue setting or decision carries an architect ruling naming why none of the four lists fits.
+- A change that adds a store, queue, surface list, schedule that checks something again, overdue setting, decision or wait that gives a slot back carries an architect ruling naming why none of the four lists fits.
