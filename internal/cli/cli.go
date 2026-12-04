@@ -152,6 +152,9 @@ func RunContext(ctx context.Context, args []string, stdout, stderr io.Writer, ve
 		return runProject(args[1:], stdout, stderr)
 	case "home":
 		return runHome(args[1:], stdout, stderr)
+	case "reads":
+		// The tool call being decided arrives on stdin, as for goals guard.
+		return runReads(args[1:], os.Stdin, stderr)
 	default:
 		fmt.Fprintf(stderr, "unknown command %q\n\n", args[0])
 		printUsage(stderr)
@@ -984,6 +987,7 @@ Commands:
   state-root        rebind a state-root marker that names a root no longer on disk
   project           bind a repository to its project, rename a project, and list them
   home              move the state earlier builds kept into the machine home
+  reads guard       decide one tool call of a reading session (run by its hook)
   version           print version information
   help              show this help`)
 }
