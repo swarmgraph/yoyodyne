@@ -210,6 +210,15 @@ func (s *ReportStore) Repeats() ([]report.Repeat, error) {
 // the later one is what is read, which is what an append-only log is for: a
 // second decision about something is history worth having, not a write to
 // reject.
+//
+// Handling one of the harness's filings of a finding handles every other
+// undecided filing of it for the same role, since a reading of the pile shows
+// them as one entry (report, findings.go): each is given the same handling,
+// naming the report asked about in Covers, under the lock, so no filing comes
+// between the reading and the writing. A handling copied from a teammate's
+// factory, or already one of those copies, is written alone; the factory that
+// recorded it wrote its copies too. Where the pile cannot be read the handling
+// asked for is still written, alone.
 func (s *ReportStore) Handle(handling report.Handling) error {
 	if err := s.validateHandling(handling); err != nil {
 		return err
@@ -218,7 +227,34 @@ func (s *ReportStore) Handle(handling report.Handling) error {
 	if err != nil {
 		return err
 	}
-	return s.locked(func() error { return s.appendLine(s.HandlingPath(), "report handling", encoded) })
+	return s.locked(func() error {
+		var also []string
+		if handling.Factory == "" && handling.Covers == "" {
+			reports, _, readErr := s.Scan()
+			handlings, handlingErr := s.Handlings()
+			if readErr == nil && handlingErr == nil {
+				also = report.FiledWith(handling.ReportID, reports, handlings)
+			}
+		}
+		if err := s.appendLine(s.HandlingPath(), "report handling", encoded); err != nil {
+			return err
+		}
+		for _, id := range also {
+			covered := handling
+			covered.ReportID, covered.Covers = id, handling.ReportID
+			if err := s.validateHandling(covered); err != nil {
+				return err
+			}
+			encoded, err := encodeReportHandling(covered)
+			if err != nil {
+				return err
+			}
+			if err := s.appendLine(s.HandlingPath(), "report handling", encoded); err != nil {
+				return fmt.Errorf("handle %s, filed with %s: %w", id, handling.ReportID, err)
+			}
+		}
+		return nil
+	})
 }
 
 // appendLine writes one encoded record to one of the logs, durably. Both logs

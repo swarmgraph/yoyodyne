@@ -8,6 +8,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/report"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -114,8 +115,25 @@ func TestATrackerPastItsLimitsWarnsTheDevelopmentManagerOnce(t *testing.T) {
 	if !strings.Contains(changed.Detail, "the development manager was warned") || strings.Contains(changed.Detail, "listing_seconds") {
 		t.Errorf("third limits step = %q, want a new warning for the store alone", changed.Detail)
 	}
-	if filed, _ := reports.List(); len(filed) != 2 {
-		t.Errorf("filed %d warnings, want a second for what changed", len(filed))
+	filed, _ = reports.List()
+	if len(filed) != 2 {
+		t.Fatalf("filed %d warnings, want a second for what changed", len(filed))
+	}
+	// Each names its finding, so its undecided filings read as one entry and a
+	// warning about other limits stays apart (report, findings.go).
+	if filed[0].Finding != "tracker-limits:store,listings" || filed[1].Finding != "tracker-limits:store" {
+		t.Errorf("findings = %q, %q", filed[0].Finding, filed[1].Finding)
+	}
+	if len(report.Unhandled(filed, nil)) != 2 {
+		t.Errorf("two warnings about different limits were read as one entry")
+	}
+	// A warning filed before warnings named their finding is named from these
+	// words, so it folds with the ones filed since.
+	older := filed[0]
+	older.Finding, older.ID = "", "report-0123456789abcdef0123456789abcdef"
+	older.RecordedAt = older.RecordedAt.Add(-time.Hour)
+	if open := report.Unhandled([]report.Report{older, filed[0]}, nil); len(open) != 1 || open[0].Filings == nil {
+		t.Errorf("a warning filed before findings were named was read apart from the same warning filed since: %+v", open)
 	}
 }
 
