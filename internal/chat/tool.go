@@ -131,7 +131,7 @@ func (s *Session) refuseToolBlocks(answer string, parsed parsedReply, alreadyPer
 	}
 	add(capability.ProposalRaise, len(parsed.Proposals))
 	add(capability.ConcernRaise, len(parsed.Concerns))
-	add(capability.AgentContextMutate, len(parsed.Memories))
+	add(capability.AgentContextMutate, len(parsed.Memories)+len(parsed.MemoryLoads))
 	if parsed.Ask != nil {
 		add(capability.ExchangeAsk, 1)
 	}

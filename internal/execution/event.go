@@ -255,6 +255,11 @@ const (
 	// listed only because their bound was spent. Names and sizes only, never the
 	// text, for the reason above.
 	EventMemoryBriefed EventType = "memory.briefed"
+	// One memory a management conversation's reply asked to load, and what came
+	// of it: the memory's name, the round of loading within the message, and the
+	// revision and size handed back, or why nothing was. Names and sizes only,
+	// never the text, for the reason above.
+	EventMemoryLoaded EventType = "memory.loaded"
 	// A program manager's lane report, rewritten whole or refused whole. They
 	// carry the turn, the pass that woke it where one did, the version the store
 	// numbered it, and why one was refused, and never the report's text: the lane

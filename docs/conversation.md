@@ -1927,7 +1927,8 @@ a whole name, ignoring case: `yoyodyne-ifd.4` is named by "see
 yoyodyne-ifd.4." but not by `yoyodyne-ifd.43` or `yoyodyne-ifd.4.1`. A memory
 that would be given in full but whose bound is spent is listed only, and the
 turn names it as such. Every other memory is listed only, so no turn starts
-with more than 24 KiB of memory. What an agent's side threads concluded still
+with more than 24 KiB of memory; the role loads one it needs by name, as
+described below. What an agent's side threads concluded still
 arrives in its own block, as before, and is not repeated here.
 
 **Every turn also says how full the memory is**: how many of the 131,072 bytes
@@ -1972,6 +1973,23 @@ again. You are told what was written as it happens, in the transcript and in
 the Lead Product Manager recorded memory "checks-are-slow" (revision 1)
 ```
 
+**A role loads a memory that is listed only** by naming it in the same
+`yoyodyne-memory` block, as `{"action":"load","memory":"<name>"}`, with no other
+field. Its full text is handed back before the message ends, under "Memories you
+loaded", and the role answers from there. One block names at most ten memories,
+besides its four writes; one message loads at most twice, and at most 32 KiB in
+one load, loading in the order named and stopping at the first memory past that.
+A name the role holds no memory by, and a memory past the 32 KiB, is told to it
+as not loaded. Where a block both writes and loads, the writes are made first, so
+a memory written and loaded together is given as just written. Loading changes
+nothing that is kept, and what was loaded is given for that message only: a later
+turn does not carry it, so a role loads it again or marks it for every turn. You
+are told what was loaded, in the transcript and in `--json` (`memory_loads`):
+
+```text
+the architect loaded memory "deploy-notes" (revision 3, 1204 bytes)
+```
+
 **The conversation's record says a write happened and never what it said.** Each
 write is one `memory.requested` event and then one `memory.recorded` or
 `memory.failed`, carrying the memory's name and revision number; the text lives
@@ -1981,7 +1999,10 @@ conversation record would be a second store. In the same way, each turn records
 one `memory.briefed` event before it is sent, saying how many memories it
 listed and naming each memory given in full with its revision, its size, and
 why — "marked for every turn" or "named by the message" — and any that
-qualified but were listed only because their bound was spent.
+qualified but were listed only because their bound was spent. Each memory a
+reply asked to load is one `memory.loaded` event, with its name, the round of
+loading within the message, and the revision and size handed back, or why it
+was not loaded.
 
 **Before compacting a provider session, the harness gives every role that keeps
 memory one turn to save what it has learned.** The message says compaction is
