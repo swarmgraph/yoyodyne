@@ -1140,12 +1140,9 @@
     {
       "key": "product-manager",
       "name": "Waiting on the Lead Product Manager",
-      "count": 3,
+      "count": 2,
       "counted": true,
       "entries": [
-        {
-          "identity": "blocked:report::"
-        },
         {
           "identity": "blocked:directive:directive-4f2c:"
         },
@@ -1179,6 +1176,19 @@
       "entries": [
         {
           "identity": "blocked:held-work::"
+        }
+      ]
+    }
+  ],
+  "report_groups": [
+    {
+      "key": "product-manager",
+      "name": "For the Lead Product Manager",
+      "count": 1,
+      "counted": true,
+      "entries": [
+        {
+          "identity": "blocked:report::"
         }
       ]
     }
