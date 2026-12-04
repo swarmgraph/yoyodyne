@@ -17,6 +17,15 @@
         <time id="observed-at" datetime="2026-09-19T14:05:09Z">14:05:09</time>
         <span id="freshness" class="freshness">asks again every 10 s</span>
       </p>
+      <p class="header-links">
+        <a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: 1</a>
+        <a class="page-link" href="/backlog">The backlog over time</a>
+        ·
+        <a class="page-link" href="/delivery">How the work ships</a>
+        ·
+        <a class="page-link" href="/documents">Design Documents</a>
+        <span id="documents-due"></span>
+      </p>
       <p class="switch-token">
         <button type="button" id="switch-token" class="switch-token-button">Use a different token</button>
       </p>
@@ -25,6 +34,67 @@
       <div class="state state-ready">
         <p id="stale" class="stale" role="status" hidden></p>
         <p id="banner" class="banner" role="status" hidden></p>
+        <section id="yours" class="panel yours" data-state="ready" aria-labelledby="yours-heading">
+          <div class="panel-head">
+            <h2 id="yours-heading">
+              <span class="heading-name">Waiting on you</span>
+              <span id="yours-heading-count" class="heading-count">: 1</span>
+            </h2>
+            <p class="panel-note">every entry waiting on you with a step you can take now, each with that step; a decision this page can take carries its Approve, Decline and Ask about it first buttons</p>
+          </div>
+          <div class="section-ready">
+            <ul id="yours-problems" class="degraded" hidden></ul>
+            <p id="yours-decide" class="yours-decide" hidden></p>
+            <div id="yours-list">
+              <div class="blocked-group blocked-group-yours blocked-yours" data-blocked-group="yours">
+                <h3 class="problem-kind-heading">
+                  <button class="fold" type="button" data-fold="blocked:yours" aria-expanded="true">Each with the step you can take</button>
+                </h3>
+                <ul class="held-list">
+                  <li class="held problem problem-blocked problem-yours">
+                    <div class="held-head">
+                      <span class="held-kind">person's step waiting</span>
+                      <span class="held-state">blocked, yours</span>
+                    </div>
+                    <h3 class="held-title">yoyodyne-ifd.436.1 waits on the step "signing-key", which only a person can take: load the release signing key into the keychain</h3>
+                    <dl class="held-facts">
+                      <div class="figure-row">
+                        <dt>Since</dt>
+                        <dd>not recorded</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Covers</dt>
+                        <dd>1</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Cost so far</dt>
+                        <dd>how long it has stood is not recorded; money not recorded</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Who acts next</dt>
+                        <dd>the operator's — nothing machinery does passes it, closing an item included; `yoyo gate record signing-key --for yoyodyne-ifd.436.1 --by &lt;you&gt; --did "&lt;what you did&gt;"` is the act</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Fixed by</dt>
+                        <dd>none admitted yet</dd>
+                      </div>
+                    </dl>
+                    <ul class="blocked-step">
+                      <li class="held-reason">
+                        <span>Type </span>
+                        <code class="blocked-command">yoyo gate record signing-key --for yoyodyne-ifd.436.1 --by &lt;you&gt; --did "&lt;what you did&gt;"</code>
+                        <span>: records that you took the step the item keeps for a person: load the release signing key into the keychain</span>
+                      </li>
+                    </ul>
+                  </li>
+                </ul>
+                <p class="show-all-line" hidden>
+                  <button class="show-all" type="button" data-show-all="blocked:yours">Show all 1</button>
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
         <section id="summary" class="panel summary" data-state="error" aria-labelledby="summary-heading">
           <div class="panel-head">
             <h2 id="summary-heading">Summary</h2>
@@ -37,153 +107,6 @@
           <div class="section-error" role="alert">
             <p id="summary-problem" class="problem">Could not be read: the dashboard's first reading since it started has been under way for 6s and is not finished yet; the page asks again</p>
             <p id="summary-remedy" class="remedy">The dashboard asks again every ten seconds. yoyo status opens with the same summary at the terminal, and yoyo status --detail prints what is behind each line.</p>
-          </div>
-        </section>
-        <section id="band" class="panel band" data-state="ready" aria-labelledby="band-heading">
-          <div class="panel-head">
-            <h2 id="band-heading">Where the harness stands</h2>
-            <p class="panel-note">
-              each account's provider usage as last reported, the four lines
-              <code>yoyo status</code>
-              prints, and what landed
-            </p>
-            <p class="band-links">
-              <a class="page-link" href="/backlog">The backlog over time</a>
-              ·
-              <a class="page-link" href="/delivery">How the work ships</a>
-              ·
-              <a class="page-link" href="/documents">Design Documents</a>
-              <span id="documents-due"></span>
-            </p>
-          </div>
-          <div id="usage-limits-block" class="folded-list">
-            <h3 id="usage-limits-head" class="list-head">
-              <button class="fold" type="button" data-fold="usage-limits" aria-expanded="true">Usage readings (2)</button>
-            </h3>
-            <ul id="usage-limits" class="usage-limits">
-              <li>default: 41% of the week used (fable 62%), resets 2026-09-24 20:00 PDT; five hours 7%, resets 2026-09-19 10:00 PDT; read 4 minutes ago</li>
-              <li>pool-b: no reading yet</li>
-            </ul>
-            <p id="usage-limits-more" class="show-all-line" hidden>
-              <button class="show-all" type="button" data-show-all="usage-limits">Show all 2</button>
-            </p>
-          </div>
-          <div id="owner-interventions-block" class="folded-list" hidden>
-            <h3 id="owner-interventions-head" class="list-head"></h3>
-            <ul id="owner-interventions" class="usage-limits"></ul>
-            <p id="owner-interventions-more" class="show-all-line" hidden></p>
-          </div>
-          <div id="unhandled-reports-block" class="folded-list" hidden>
-            <h3 id="unhandled-reports-head" class="list-head"></h3>
-            <ul id="unhandled-reports" class="usage-limits"></ul>
-            <p id="unhandled-reports-more" class="show-all-line" hidden></p>
-          </div>
-          <div class="section-ready">
-            <dl id="tiles" class="tiles">
-              <div class="tile">
-                <dt>Running</dt>
-                <dd>
-                  <span class="figure">4</span>
-                  <span class="unit">developer runs</span>
-                </dd>
-              </div>
-              <div class="tile">
-                <dt>Working</dt>
-                <dd>
-                  <span class="figure">1</span>
-                  <span class="unit">conversation with a turn in flight</span>
-                </dd>
-              </div>
-              <div class="tile">
-                <dt>Not startable</dt>
-                <dd>
-                  <span class="figure">6</span>
-                  <span class="unit">admitted items not startable now</span>
-                  <span class="detail">of 9 admitted items; awaiting a decision: 1, awaiting carry-out: 1; and 3 ready, waiting for a developer slot; 3 slots, all taken</span>
-                </dd>
-              </div>
-              <div class="tile tile-attention">
-                <dt>Needs a human</dt>
-                <dd>
-                  <span class="figure">1</span>
-                  <span class="unit">thing waiting on the operator</span>
-                  <span class="detail">of 10 things waiting in all; 1 decision a role made that needs your hand, counted as the harness's missing capability; the Lead Product Manager's: 3, the architect's: 2, the development manager's: 1, the harness's: 2</span>
-                  <span> </span>
-                  <button class="grouping-open tile-list" type="button" data-grouping="attention">List the 10 items</button>
-                </dd>
-              </div>
-              <div class="tile">
-                <dt>Landed</dt>
-                <dd>
-                  <span class="figure">3</span>
-                  <span class="unit">today</span>
-                  <span class="detail">22 runs in the last 7 days</span>
-                </dd>
-              </div>
-              <div class="tile">
-                <dt>Cost</dt>
-                <dd>
-                  <span class="figure">≥ $191.53</span>
-                  <span class="unit">in the last 24 hours</span>
-                  <span class="detail">at least $1,232.58 in the last 7 days</span>
-                  <span> </span>
-                  <button class="grouping-open tile-list" type="button" data-grouping="spend:days">Every day for the past 30 days</button>
-                </dd>
-              </div>
-            </dl>
-            <ul id="band-problems" class="degraded" hidden></ul>
-          </div>
-        </section>
-        <section id="spend" class="panel spend" data-state="ready" aria-labelledby="spend-heading">
-          <div class="panel-head">
-            <h2 id="spend-heading">What the harness is spending</h2>
-            <p class="panel-note">the last 24 hours, rolling from this reading, and the last 7 local days, each split by kind</p>
-          </div>
-          <div class="section-ready">
-            <p id="spend-stale" class="stale" role="status" hidden></p>
-            <div id="spend-windows" class="windows">
-              <div class="window">
-                <h3 class="window-label">last 24 hours</h3>
-                <p class="window-span">rolling, from 2026-09-18 14:05:09</p>
-                <dl class="figures">
-                  <div class="figure-row figure-cost">
-                    <dt>Cost</dt>
-                    <dd>at least $191.53 from 84 invocations</dd>
-                  </div>
-                  <div class="figure-row">
-                    <dt>Of which</dt>
-                    <dd>$118.75 on 52 runs, $57.46 on 25 conversations, $9.58 on 4 branch reviews, $5.74 on 3 exchanges</dd>
-                  </div>
-                  <div class="figure-row figure-unreadable">
-                    <dt>Not priced</dt>
-                    <dd>1 exchange record could not be read, so the cost is at least this much</dd>
-                  </div>
-                </dl>
-              </div>
-              <div class="window">
-                <h3 class="window-label">last 7 days</h3>
-                <p class="window-span">from 2026-09-13, local days</p>
-                <dl class="figures">
-                  <div class="figure-row figure-cost">
-                    <dt>Cost</dt>
-                    <dd>at least $1,232.58 from 452 invocations</dd>
-                  </div>
-                  <div class="figure-row">
-                    <dt>Of which</dt>
-                    <dd>$764.20 on 280 runs, $369.77 on 136 conversations, $61.63 on 23 branch reviews, $36.98 on 13 exchanges</dd>
-                  </div>
-                  <div class="figure-row figure-unreadable">
-                    <dt>Not priced</dt>
-                    <dd>1 exchange record could not be read, so the cost is at least this much</dd>
-                  </div>
-                </dl>
-              </div>
-            </div>
-            <p id="spend-open" class="spend-open">
-              <button class="grouping-open spend-label" type="button" data-grouping="spend:days">Every day for the past 30 days</button>
-              <span> </span>
-              <button class="grouping-open spend-label" type="button" data-grouping="accomplished">What the spend accomplished, by role and by week</button>
-            </p>
           </div>
         </section>
         <section id="live" class="panel live" data-state="ready" aria-labelledby="live-heading">
@@ -301,13 +224,18 @@
               <ul id="slots-for-epics" class="slots-idle"></ul>
               <p id="slots-for-epics-more" class="show-all-line" hidden></p>
             </div>
+            <p id="live-list" class="footnote">
+              <span>The developer runs by work item:</span>
+              <span> </span>
+              <button class="grouping-open stage-list" type="button" data-grouping="running">List the 4 items</button>
+            </p>
             <p id="live-note" class="footnote" hidden></p>
           </div>
         </section>
         <section id="pipeline" class="panel pipeline" data-state="ready" aria-labelledby="pipeline-heading">
           <div class="panel-head">
             <h2 id="pipeline-heading">Where the work stands</h2>
-            <p class="panel-note">admitted work, what holds it, what is running, and what landed</p>
+            <p class="panel-note">admitted work, what holds it back by what each waits on, and what can start; what is running is in Running now, and what landed in What finished</p>
           </div>
           <div class="section-ready">
             <ol id="stages" class="stages">
@@ -324,6 +252,7 @@
                 <span class="stage-unit">items not startable now</span>
                 <span> </span>
                 <button class="grouping-open stage-list" type="button" data-grouping="held">List the 6 items</button>
+                <span class="stage-detail">awaiting a decision: 1, awaiting carry-out: 1</span>
                 <ul class="piles">
                   <li class="pile pile-largest">
                     <span class="pile-figure">1</span>
@@ -376,114 +305,237 @@
                 <span> </span>
                 <button class="grouping-open stage-list" type="button" data-grouping="startable">List the 3 items</button>
               </li>
-              <li class="stage stage-flowing">
-                <span class="stage-label">Running</span>
-                <span class="stage-figure">4</span>
-                <span class="stage-unit">developer runs</span>
-                <span> </span>
-                <button class="grouping-open stage-list" type="button" data-grouping="running">List the 4 items</button>
-                <ul class="piles">
-                  <li class="pile">
-                    <span class="pile-figure">2</span>
-                    <span class="pile-label">developing</span>
-                    <span> </span>
-                    <button class="grouping-open pile-list" type="button" data-grouping="stage:developing">List the 2 items</button>
-                  </li>
-                  <li class="pile">
-                    <span class="pile-figure">1</span>
-                    <span class="pile-label">reviewing</span>
-                    <span> </span>
-                    <button class="grouping-open pile-list" type="button" data-grouping="stage:reviewing">List the 1 item</button>
-                  </li>
-                  <li class="pile">
-                    <span class="pile-figure">1</span>
-                    <span class="pile-label">integrating</span>
-                    <span> </span>
-                    <button class="grouping-open pile-list" type="button" data-grouping="stage:integrating">List the 1 item</button>
-                  </li>
-                </ul>
-              </li>
-              <li class="stage stage-landed">
-                <span class="stage-label">Landed</span>
-                <span class="stage-figure">3</span>
-                <span class="stage-unit">today</span>
-                <span> </span>
-                <button class="grouping-open stage-list" type="button" data-grouping="landed:today">List the 3 items</button>
-                <span class="stage-detail">
-                  22 runs in the last 7 days
-                  <span> </span>
-                  <button class="grouping-open stage-list" type="button" data-grouping="landed:week">List the 22 items</button>
-                </span>
-              </li>
             </ol>
             <ul id="pipeline-problems" class="degraded" hidden></ul>
-            <p id="pipeline-note" class="footnote">Nothing here is the operator's: only a change to the fundamental goals or an act only a person can perform is, and nothing here waits on one. Needs a human: 1 thing waiting on the operator; 1 decision a role made that needs your hand, counted as the harness's missing capability; waiting on others: the Lead Product Manager's: 3, the architect's: 2, the development manager's: 1, the harness's: 2.</p>
+            <p id="pipeline-note" class="footnote">Nothing here is the operator's: only a change to the fundamental goals or an act only a person can perform is, and nothing here waits on one.</p>
           </div>
         </section>
-        <section id="throughput" class="panel throughput" data-state="ready" aria-labelledby="throughput-heading">
+        <section id="waiting" class="panel waiting" data-state="ready" aria-labelledby="waiting-heading">
           <div class="panel-head">
-            <h2 id="throughput-heading">Throughput</h2>
-            <p class="panel-note">
-              local calendar days, today counting as the first; the endings
-              <code>yoyo status</code>
-              prints, and what each cost is in the spend box above
-            </p>
+            <h2 id="waiting-heading">Waiting on a decision</h2>
+            <p class="panel-note">work waiting on a decision a role, other work, or the harness has not made yet, in the Blocked list's groups; what waits on you is in the first section</p>
           </div>
           <div class="section-ready">
-            <p id="throughput-stale" class="stale" role="status" hidden></p>
-            <ul id="throughput-problems" class="degraded" hidden></ul>
-            <div id="windows" class="windows">
-              <div class="window">
-                <h3 class="window-label">today</h3>
-                <p class="window-span">since midnight, local time</p>
-                <dl class="figures">
-                  <div class="figure-row figure-landed">
-                    <dt>Landed</dt>
-                    <dd>3 runs reached the target branch</dd>
-                  </div>
-                  <div class="figure-row">
-                    <dt>Other endings</dt>
-                    <dd>1 stopped on a blocker</dd>
-                  </div>
-                  <div class="figure-row">
-                    <dt>Stops by cause</dt>
-                    <dd>repair-budget: 1</dd>
-                  </div>
-                  <div class="figure-row">
-                    <dt>Started</dt>
-                    <dd>6 runs</dd>
-                  </div>
-                </dl>
+            <ul id="waiting-problems" class="degraded" hidden></ul>
+            <div id="waiting-groups">
+              <div class="blocked-group blocked-group-product-manager" data-blocked-group="product-manager">
+                <h3 class="problem-kind-heading">
+                  <button class="fold" type="button" data-fold="blocked:product-manager" aria-expanded="false">Waiting on the Lead Product Manager: 2</button>
+                </h3>
+                <ul class="held-list" hidden>
+                  <li class="held problem problem-blocked">
+                    <div class="held-head">
+                      <span class="held-kind">direction unresolved</span>
+                      <span class="held-state">blocked</span>
+                    </div>
+                    <h3 class="held-title">directive directive-4f2c is unresolved: which branch does this land on?</h3>
+                    <dl class="held-facts">
+                      <div class="figure-row">
+                        <dt>Since</dt>
+                        <dd>2026-09-19 13:40 UTC</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Covers</dt>
+                        <dd>1</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Cost so far</dt>
+                        <dd>stood 25m; money not recorded</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Who acts next</dt>
+                        <dd>the Lead Product Manager's — the work it affects waits until `yoyo directive resolve` settles it</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Fixed by</dt>
+                        <dd>none admitted yet</dd>
+                      </div>
+                    </dl>
+                  </li>
+                  <li class="held problem problem-blocked">
+                    <div class="held-head">
+                      <span class="held-kind">work in conversation</span>
+                      <span class="held-state">blocked</span>
+                    </div>
+                    <h3 class="held-title">yoyodyne-ifd.188 is admitted for "conversation:product-manager" rather than a developer run</h3>
+                    <dl class="held-facts">
+                      <div class="figure-row">
+                        <dt>Since</dt>
+                        <dd>not recorded</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Covers</dt>
+                        <dd>1</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Cost so far</dt>
+                        <dd>how long it has stood is not recorded; money not recorded</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Who acts next</dt>
+                        <dd>the Lead Product Manager's — in conversation; no run will ever be started for it</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Fixed by</dt>
+                        <dd>none admitted yet</dd>
+                      </div>
+                    </dl>
+                  </li>
+                </ul>
+                <p class="show-all-line" hidden>
+                  <button class="show-all" type="button" data-show-all="blocked:product-manager">Show all 2</button>
+                </p>
               </div>
-              <div class="window">
-                <h3 class="window-label">last 7 days</h3>
-                <p class="window-span">from 2026-09-13, local days</p>
-                <dl class="figures">
-                  <div class="figure-row figure-landed">
-                    <dt>Landed</dt>
-                    <dd>22 runs reached the target branch</dd>
-                  </div>
-                  <div class="figure-row">
-                    <dt>Other endings</dt>
-                    <dd>2 succeeded without promoting, 9 stopped on a blocker, 3 cancelled, 1 timed out, 2 failed</dd>
-                  </div>
-                  <div class="figure-row">
-                    <dt>Stops by cause</dt>
-                    <dd>operator-stop: 3, provider-idle: 1, repair-budget: 9, unknown: 4</dd>
-                  </div>
-                  <div class="figure-row">
-                    <dt>Started</dt>
-                    <dd>41 runs</dd>
-                  </div>
-                </dl>
+              <div class="blocked-group blocked-group-architect" data-blocked-group="architect">
+                <h3 class="problem-kind-heading">
+                  <button class="fold" type="button" data-fold="blocked:architect" aria-expanded="false">Waiting on the architect: 3</button>
+                </h3>
+                <ul class="held-list" hidden>
+                  <li class="held problem problem-blocked">
+                    <div class="held-head">
+                      <span class="held-kind">proposed document change</span>
+                      <span class="held-state">blocked</span>
+                    </div>
+                    <h3 class="held-title">a change to v1-harness-design is proposed and undecided (amendment-3f9a1c2e8b7d4f6a9c1e2b3d4f5a6b7c)</h3>
+                    <dl class="held-facts">
+                      <div class="figure-row">
+                        <dt>Since</dt>
+                        <dd>2026-09-19 11:20 UTC</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Covers</dt>
+                        <dd>1</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Cost so far</dt>
+                        <dd>stood 2h45m; money not recorded</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Who acts next</dt>
+                        <dd>the architect's — decided from its conversation with the amendment action, and the operator is told afterwards; nothing reaches the document until it is decided</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Fixed by</dt>
+                        <dd>none admitted yet</dd>
+                      </div>
+                    </dl>
+                  </li>
+                  <li class="held problem problem-blocked">
+                    <div class="held-head">
+                      <span class="held-kind">proposed document change</span>
+                      <span class="held-state">blocked</span>
+                    </div>
+                    <h3 class="held-title">a change to observability-and-dashboard is proposed and undecided (amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d)</h3>
+                    <dl class="held-facts">
+                      <div class="figure-row">
+                        <dt>Since</dt>
+                        <dd>2026-09-19 12:45 UTC</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Covers</dt>
+                        <dd>1</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Cost so far</dt>
+                        <dd>stood 1h20m; money not recorded</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Who acts next</dt>
+                        <dd>the architect's — decided from its conversation with the amendment action, and the operator is told afterwards; nothing reaches the document until it is decided</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Fixed by</dt>
+                        <dd>none admitted yet</dd>
+                      </div>
+                    </dl>
+                  </li>
+                  <li class="held problem problem-blocked">
+                    <div class="held-head">
+                      <span class="held-kind">document waiting for approval</span>
+                      <span class="held-state">blocked</span>
+                    </div>
+                    <h3 class="held-title">document document-412.1, a revision of ownership-and-the-operator written by the architect in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, waits for the operator's approval, since a time its record does not hold</h3>
+                    <dl class="held-facts">
+                      <div class="figure-row">
+                        <dt>Since</dt>
+                        <dd>not recorded</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Covers</dt>
+                        <dd>1</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Cost so far</dt>
+                        <dd>how long it has stood is not recorded; money not recorded</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Who acts next</dt>
+                        <dd>the architect's — the project's approval setting for this kind of document asks for a person's approval, which no role may give, so it waits for the operator: `yoyo agent chat architect --message "approve document-412.1"` approves it and `yoyo agent chat architect --message "decline document-412.1 &lt;reason&gt;"` declines it, and it leaves this line once he has</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Fixed by</dt>
+                        <dd>
+                          <button class="item-open" type="button" data-item="yoyodyne-ifd.433.21">yoyodyne-ifd.433.21</button>
+                        </dd>
+                      </div>
+                    </dl>
+                  </li>
+                </ul>
+                <p class="show-all-line" hidden>
+                  <button class="show-all" type="button" data-show-all="blocked:architect">Show all 3</button>
+                </p>
               </div>
+              <div class="blocked-group blocked-group-development-manager" data-blocked-group="development-manager">
+                <h3 class="problem-kind-heading">
+                  <button class="fold" type="button" data-fold="blocked:development-manager" aria-expanded="false">Waiting on the development manager: 1</button>
+                </h3>
+                <ul class="held-list" hidden>
+                  <li class="held problem problem-blocked">
+                    <div class="held-head">
+                      <span class="held-kind">work waiting</span>
+                      <span class="held-state">blocked</span>
+                    </div>
+                    <h3 class="held-title">1 admitted item awaits the development manager's decision</h3>
+                    <dl class="held-facts">
+                      <div class="figure-row">
+                        <dt>Since</dt>
+                        <dd>not recorded</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Covers</dt>
+                        <dd>2</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Cost so far</dt>
+                        <dd>2 waiting behind it; how long it has stood is not recorded; money not recorded</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Who acts next</dt>
+                        <dd>the development manager's — nothing pulls a stopped item until she decides what happens to it</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Fixed by</dt>
+                        <dd>none admitted yet</dd>
+                      </div>
+                    </dl>
+                  </li>
+                </ul>
+                <p class="show-all-line" hidden>
+                  <button class="show-all" type="button" data-show-all="blocked:development-manager">Show all 1</button>
+                </p>
+              </div>
+              <p class="waiting-all">
+                Everything waiting on anybody, by whom it waits on:
+                <span> </span>
+                <button class="grouping-open stage-list" type="button" data-grouping="attention">List the 10 items</button>
+              </p>
             </div>
           </div>
         </section>
         <section id="factory" class="panel factory" data-state="ready" aria-labelledby="factory-heading">
           <div class="panel-head">
-            <h2 id="factory-heading">Problems: broken, stalled, blocked, or degraded</h2>
-            <p class="panel-note">everything the harness is not doing that it should, where nothing in the ordinary flow fixes it by itself, broken first; each with how long it has stood, what it has cost, who has to act next, the work item that fixes it, and how many it covers. Work held on provider capacity is listed here as degraded. The entries marked yours are the ones Needs a human counts.</p>
+            <h2 id="factory-heading">Problems</h2>
+            <p class="panel-note">everything the harness is not doing that it should, where nothing in the ordinary flow fixes it by itself, broken first; each with how long it has stood, what it has cost, who has to act next, the work item that fixes it, and how many it covers. Work held on provider capacity is listed here as degraded. What waits on a decision is in its own sections above.</p>
           </div>
           <div class="section-ready">
             <ul id="factory-problems" class="degraded" hidden></ul>
@@ -526,312 +578,6 @@
                 <p class="show-all-line" hidden>
                   <button class="show-all" type="button" data-show-all="problems:stalled">Show all 1</button>
                 </p>
-              </div>
-              <div class="problem-kind problem-kind-blocked">
-                <h3 class="problem-kind-heading">Blocked (7): work waiting on a decision somebody has not made yet</h3>
-                <div class="blocked-group blocked-group-yours blocked-yours" data-blocked-group="yours">
-                  <h4 class="problem-kind-heading">
-                    <button class="fold" type="button" data-fold="blocked:yours" aria-expanded="false">&gt;&gt; Waiting on you: 1 &lt;&lt;</button>
-                  </h4>
-                  <ul class="held-list" hidden>
-                    <li class="held problem problem-blocked problem-yours">
-                      <div class="held-head">
-                        <span class="held-kind">person's step waiting</span>
-                        <span class="held-state">blocked, yours</span>
-                      </div>
-                      <h3 class="held-title">yoyodyne-ifd.436.1 waits on the step "signing-key", which only a person can take: load the release signing key into the keychain</h3>
-                      <dl class="held-facts">
-                        <div class="figure-row">
-                          <dt>Since</dt>
-                          <dd>not recorded</dd>
-                        </div>
-                        <div class="figure-row">
-                          <dt>Covers</dt>
-                          <dd>1</dd>
-                        </div>
-                        <div class="figure-row">
-                          <dt>Cost so far</dt>
-                          <dd>how long it has stood is not recorded; money not recorded</dd>
-                        </div>
-                        <div class="figure-row">
-                          <dt>Who acts next</dt>
-                          <dd>the operator's — nothing machinery does passes it, closing an item included; `yoyo gate record signing-key --for yoyodyne-ifd.436.1 --by &lt;you&gt; --did "&lt;what you did&gt;"` is the act</dd>
-                        </div>
-                        <div class="figure-row">
-                          <dt>Fixed by</dt>
-                          <dd>none admitted yet</dd>
-                        </div>
-                      </dl>
-                      <ul class="blocked-step">
-                        <li class="held-reason">
-                          <span>Type </span>
-                          <code class="blocked-command">yoyo gate record signing-key --for yoyodyne-ifd.436.1 --by &lt;you&gt; --did "&lt;what you did&gt;"</code>
-                          <span>: records that you took the step the item keeps for a person: load the release signing key into the keychain</span>
-                        </li>
-                      </ul>
-                    </li>
-                  </ul>
-                  <p class="show-all-line" hidden>
-                    <button class="show-all" type="button" data-show-all="blocked:yours">Show all 1</button>
-                  </p>
-                </div>
-                <div class="blocked-group blocked-group-product-manager" data-blocked-group="product-manager">
-                  <h4 class="problem-kind-heading">
-                    <button class="fold" type="button" data-fold="blocked:product-manager" aria-expanded="false">Waiting on the Lead Product Manager: 2</button>
-                  </h4>
-                  <ul class="held-list" hidden>
-                    <li class="held problem problem-blocked">
-                      <div class="held-head">
-                        <span class="held-kind">direction unresolved</span>
-                        <span class="held-state">blocked</span>
-                      </div>
-                      <h3 class="held-title">directive directive-4f2c is unresolved: which branch does this land on?</h3>
-                      <dl class="held-facts">
-                        <div class="figure-row">
-                          <dt>Since</dt>
-                          <dd>2026-09-19 13:40 UTC</dd>
-                        </div>
-                        <div class="figure-row">
-                          <dt>Covers</dt>
-                          <dd>1</dd>
-                        </div>
-                        <div class="figure-row">
-                          <dt>Cost so far</dt>
-                          <dd>stood 25m; money not recorded</dd>
-                        </div>
-                        <div class="figure-row">
-                          <dt>Who acts next</dt>
-                          <dd>the Lead Product Manager's — the work it affects waits until `yoyo directive resolve` settles it</dd>
-                        </div>
-                        <div class="figure-row">
-                          <dt>Fixed by</dt>
-                          <dd>none admitted yet</dd>
-                        </div>
-                      </dl>
-                    </li>
-                    <li class="held problem problem-blocked">
-                      <div class="held-head">
-                        <span class="held-kind">work in conversation</span>
-                        <span class="held-state">blocked</span>
-                      </div>
-                      <h3 class="held-title">yoyodyne-ifd.188 is admitted for "conversation:product-manager" rather than a developer run</h3>
-                      <dl class="held-facts">
-                        <div class="figure-row">
-                          <dt>Since</dt>
-                          <dd>not recorded</dd>
-                        </div>
-                        <div class="figure-row">
-                          <dt>Covers</dt>
-                          <dd>1</dd>
-                        </div>
-                        <div class="figure-row">
-                          <dt>Cost so far</dt>
-                          <dd>how long it has stood is not recorded; money not recorded</dd>
-                        </div>
-                        <div class="figure-row">
-                          <dt>Who acts next</dt>
-                          <dd>the Lead Product Manager's — in conversation; no run will ever be started for it</dd>
-                        </div>
-                        <div class="figure-row">
-                          <dt>Fixed by</dt>
-                          <dd>none admitted yet</dd>
-                        </div>
-                      </dl>
-                    </li>
-                  </ul>
-                  <p class="show-all-line" hidden>
-                    <button class="show-all" type="button" data-show-all="blocked:product-manager">Show all 2</button>
-                  </p>
-                </div>
-                <div class="blocked-group blocked-group-architect" data-blocked-group="architect">
-                  <h4 class="problem-kind-heading">
-                    <button class="fold" type="button" data-fold="blocked:architect" aria-expanded="false">Waiting on the architect: 3</button>
-                  </h4>
-                  <ul class="held-list" hidden>
-                    <li class="held problem problem-blocked">
-                      <div class="held-head">
-                        <span class="held-kind">proposed document change</span>
-                        <span class="held-state">blocked</span>
-                      </div>
-                      <h3 class="held-title">a change to v1-harness-design is proposed and undecided (amendment-3f9a1c2e8b7d4f6a9c1e2b3d4f5a6b7c)</h3>
-                      <dl class="held-facts">
-                        <div class="figure-row">
-                          <dt>Since</dt>
-                          <dd>2026-09-19 11:20 UTC</dd>
-                        </div>
-                        <div class="figure-row">
-                          <dt>Covers</dt>
-                          <dd>1</dd>
-                        </div>
-                        <div class="figure-row">
-                          <dt>Cost so far</dt>
-                          <dd>stood 2h45m; money not recorded</dd>
-                        </div>
-                        <div class="figure-row">
-                          <dt>Who acts next</dt>
-                          <dd>the architect's — decided from its conversation with the amendment action, and the operator is told afterwards; nothing reaches the document until it is decided</dd>
-                        </div>
-                        <div class="figure-row">
-                          <dt>Fixed by</dt>
-                          <dd>none admitted yet</dd>
-                        </div>
-                      </dl>
-                    </li>
-                    <li class="held problem problem-blocked">
-                      <div class="held-head">
-                        <span class="held-kind">proposed document change</span>
-                        <span class="held-state">blocked</span>
-                      </div>
-                      <h3 class="held-title">a change to observability-and-dashboard is proposed and undecided (amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d)</h3>
-                      <dl class="held-facts">
-                        <div class="figure-row">
-                          <dt>Since</dt>
-                          <dd>2026-09-19 12:45 UTC</dd>
-                        </div>
-                        <div class="figure-row">
-                          <dt>Covers</dt>
-                          <dd>1</dd>
-                        </div>
-                        <div class="figure-row">
-                          <dt>Cost so far</dt>
-                          <dd>stood 1h20m; money not recorded</dd>
-                        </div>
-                        <div class="figure-row">
-                          <dt>Who acts next</dt>
-                          <dd>the architect's — decided from its conversation with the amendment action, and the operator is told afterwards; nothing reaches the document until it is decided</dd>
-                        </div>
-                        <div class="figure-row">
-                          <dt>Fixed by</dt>
-                          <dd>none admitted yet</dd>
-                        </div>
-                      </dl>
-                    </li>
-                    <li class="held problem problem-blocked">
-                      <div class="held-head">
-                        <span class="held-kind">document waiting for approval</span>
-                        <span class="held-state">blocked</span>
-                      </div>
-                      <h3 class="held-title">document document-412.1, a revision of ownership-and-the-operator written by the architect in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, waits for the operator's approval, since a time its record does not hold</h3>
-                      <dl class="held-facts">
-                        <div class="figure-row">
-                          <dt>Since</dt>
-                          <dd>not recorded</dd>
-                        </div>
-                        <div class="figure-row">
-                          <dt>Covers</dt>
-                          <dd>1</dd>
-                        </div>
-                        <div class="figure-row">
-                          <dt>Cost so far</dt>
-                          <dd>how long it has stood is not recorded; money not recorded</dd>
-                        </div>
-                        <div class="figure-row">
-                          <dt>Who acts next</dt>
-                          <dd>the architect's — the project's approval setting for this kind of document asks for a person's approval, which no role may give, so it waits for the operator: `yoyo agent chat architect --message "approve document-412.1"` approves it and `yoyo agent chat architect --message "decline document-412.1 &lt;reason&gt;"` declines it, and it leaves this line once he has</dd>
-                        </div>
-                        <div class="figure-row">
-                          <dt>Fixed by</dt>
-                          <dd>
-                            <button class="item-open" type="button" data-item="yoyodyne-ifd.433.21">yoyodyne-ifd.433.21</button>
-                          </dd>
-                        </div>
-                      </dl>
-                    </li>
-                  </ul>
-                  <p class="show-all-line" hidden>
-                    <button class="show-all" type="button" data-show-all="blocked:architect">Show all 3</button>
-                  </p>
-                </div>
-                <div class="blocked-group blocked-group-development-manager" data-blocked-group="development-manager">
-                  <h4 class="problem-kind-heading">
-                    <button class="fold" type="button" data-fold="blocked:development-manager" aria-expanded="false">Waiting on the development manager: 1</button>
-                  </h4>
-                  <ul class="held-list" hidden>
-                    <li class="held problem problem-blocked">
-                      <div class="held-head">
-                        <span class="held-kind">work waiting</span>
-                        <span class="held-state">blocked</span>
-                      </div>
-                      <h3 class="held-title">1 admitted item awaits the development manager's decision</h3>
-                      <dl class="held-facts">
-                        <div class="figure-row">
-                          <dt>Since</dt>
-                          <dd>not recorded</dd>
-                        </div>
-                        <div class="figure-row">
-                          <dt>Covers</dt>
-                          <dd>2</dd>
-                        </div>
-                        <div class="figure-row">
-                          <dt>Cost so far</dt>
-                          <dd>2 waiting behind it; how long it has stood is not recorded; money not recorded</dd>
-                        </div>
-                        <div class="figure-row">
-                          <dt>Who acts next</dt>
-                          <dd>the development manager's — nothing pulls a stopped item until she decides what happens to it</dd>
-                        </div>
-                        <div class="figure-row">
-                          <dt>Fixed by</dt>
-                          <dd>none admitted yet</dd>
-                        </div>
-                      </dl>
-                    </li>
-                  </ul>
-                  <p class="show-all-line" hidden>
-                    <button class="show-all" type="button" data-show-all="blocked:development-manager">Show all 1</button>
-                  </p>
-                </div>
-              </div>
-              <div class="problem-kind problem-kind-reports">
-                <div class="report-groups" data-report-groups>
-                  <h3 class="problem-kind-heading">
-                    <button class="fold" type="button" data-fold="reports" aria-expanded="false">Reports not yet handled: 1</button>
-                  </h3>
-                  <ul class="report-group-list" hidden>
-                    <li class="report-group report-group-product-manager" data-report-group="product-manager">
-                      <h4 class="problem-kind-heading">
-                        <button class="fold" type="button" data-fold="report:product-manager" aria-expanded="false">For the Lead Product Manager: 1</button>
-                      </h4>
-                      <ul class="held-list" hidden>
-                        <li class="held problem problem-report">
-                          <div class="held-head">
-                            <span class="held-kind">reports waiting</span>
-                            <span class="held-state">report not yet handled</span>
-                          </div>
-                          <h3 class="held-title">2 of 14 collected report(s) are unhandled, the oldest filed 8d ago, worst warning</h3>
-                          <dl class="held-facts">
-                            <div class="figure-row">
-                              <dt>Since</dt>
-                              <dd>2026-09-11 09:00 UTC</dd>
-                            </div>
-                            <div class="figure-row">
-                              <dt>Covers</dt>
-                              <dd>2</dd>
-                            </div>
-                            <div class="figure-row">
-                              <dt>Cost so far</dt>
-                              <dd>2 waiting behind it; stood 8d05h; money not recorded</dd>
-                            </div>
-                            <div class="figure-row">
-                              <dt>Who acts next</dt>
-                              <dd>the Lead Product Manager's — reports are decided in conversation, and a pile this old says the schedule that works it is not keeping up</dd>
-                            </div>
-                            <div class="figure-row">
-                              <dt>Fixed by</dt>
-                              <dd>none admitted yet</dd>
-                            </div>
-                          </dl>
-                        </li>
-                      </ul>
-                      <p class="show-all-line" hidden>
-                        <button class="show-all" type="button" data-show-all="report:product-manager">Show all 1</button>
-                      </p>
-                    </li>
-                  </ul>
-                  <p class="show-all-line" hidden>
-                    <button class="show-all" type="button" data-show-all="reports">Show all 1</button>
-                  </p>
-                </div>
               </div>
               <div class="problem-kind problem-kind-degraded">
                 <h3 class="problem-kind-heading">
@@ -929,6 +675,209 @@
                 <p class="show-all-line" hidden>
                   <button class="show-all" type="button" data-show-all="problems:degraded">Show all 3</button>
                 </p>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section id="reports" class="panel reports" data-state="ready" aria-labelledby="reports-heading">
+          <div class="panel-head">
+            <h2 id="reports-heading">Reports not yet handled</h2>
+            <p class="panel-note">
+              the reports line
+              <code>yoyo status</code>
+              prints, each addressee's line, and the reports themselves in their groups
+            </p>
+          </div>
+          <div class="section-ready">
+            <ul id="reports-problems" class="degraded" hidden></ul>
+            <div id="unhandled-reports-block" class="folded-list" hidden>
+              <h3 id="unhandled-reports-head" class="list-head"></h3>
+              <ul id="unhandled-reports" class="usage-limits"></ul>
+              <p id="unhandled-reports-more" class="show-all-line" hidden></p>
+            </div>
+            <div id="report-groups">
+              <div class="problem-kind problem-kind-reports">
+                <div class="report-groups" data-report-groups>
+                  <h3 class="problem-kind-heading">
+                    <button class="fold" type="button" data-fold="reports" aria-expanded="false">Reports not yet handled: 1</button>
+                  </h3>
+                  <ul class="report-group-list" hidden>
+                    <li class="report-group report-group-product-manager" data-report-group="product-manager">
+                      <h4 class="problem-kind-heading">
+                        <button class="fold" type="button" data-fold="report:product-manager" aria-expanded="false">For the Lead Product Manager: 1</button>
+                      </h4>
+                      <ul class="held-list" hidden>
+                        <li class="held problem problem-report">
+                          <div class="held-head">
+                            <span class="held-kind">reports waiting</span>
+                            <span class="held-state">report not yet handled</span>
+                          </div>
+                          <h3 class="held-title">2 of 14 collected report(s) are unhandled, the oldest filed 8d ago, worst warning</h3>
+                          <dl class="held-facts">
+                            <div class="figure-row">
+                              <dt>Since</dt>
+                              <dd>2026-09-11 09:00 UTC</dd>
+                            </div>
+                            <div class="figure-row">
+                              <dt>Covers</dt>
+                              <dd>2</dd>
+                            </div>
+                            <div class="figure-row">
+                              <dt>Cost so far</dt>
+                              <dd>2 waiting behind it; stood 8d05h; money not recorded</dd>
+                            </div>
+                            <div class="figure-row">
+                              <dt>Who acts next</dt>
+                              <dd>the Lead Product Manager's — reports are decided in conversation, and a pile this old says the schedule that works it is not keeping up</dd>
+                            </div>
+                            <div class="figure-row">
+                              <dt>Fixed by</dt>
+                              <dd>none admitted yet</dd>
+                            </div>
+                          </dl>
+                        </li>
+                      </ul>
+                      <p class="show-all-line" hidden>
+                        <button class="show-all" type="button" data-show-all="report:product-manager">Show all 1</button>
+                      </p>
+                    </li>
+                  </ul>
+                  <p class="show-all-line" hidden>
+                    <button class="show-all" type="button" data-show-all="reports">Show all 1</button>
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section id="spend" class="panel spend" data-state="ready" aria-labelledby="spend-heading">
+          <div class="panel-head">
+            <h2 id="spend-heading">Spend</h2>
+            <p class="panel-note">each account's provider usage as last reported, then the last 24 hours, rolling from this reading, and the last 7 local days, each split by kind</p>
+          </div>
+          <div id="usage-limits-block" class="folded-list">
+            <h3 id="usage-limits-head" class="list-head">
+              <button class="fold" type="button" data-fold="usage-limits" aria-expanded="true">Usage readings (2)</button>
+            </h3>
+            <ul id="usage-limits" class="usage-limits">
+              <li>default: 41% of the week used (fable 62%), resets 2026-09-24 20:00 PDT; five hours 7%, resets 2026-09-19 10:00 PDT; read 4 minutes ago</li>
+              <li>pool-b: no reading yet</li>
+            </ul>
+            <p id="usage-limits-more" class="show-all-line" hidden>
+              <button class="show-all" type="button" data-show-all="usage-limits">Show all 2</button>
+            </p>
+          </div>
+          <div class="section-ready">
+            <p id="spend-stale" class="stale" role="status" hidden></p>
+            <div id="spend-windows" class="windows">
+              <div class="window">
+                <h3 class="window-label">last 24 hours</h3>
+                <p class="window-span">rolling, from 2026-09-18 14:05:09</p>
+                <dl class="figures">
+                  <div class="figure-row figure-cost">
+                    <dt>Cost</dt>
+                    <dd>at least $191.53 from 84 invocations</dd>
+                  </div>
+                  <div class="figure-row">
+                    <dt>Of which</dt>
+                    <dd>$118.75 on 52 runs, $57.46 on 25 conversations, $9.58 on 4 branch reviews, $5.74 on 3 exchanges</dd>
+                  </div>
+                  <div class="figure-row figure-unreadable">
+                    <dt>Not priced</dt>
+                    <dd>1 exchange record could not be read, so the cost is at least this much</dd>
+                  </div>
+                </dl>
+              </div>
+              <div class="window">
+                <h3 class="window-label">last 7 days</h3>
+                <p class="window-span">from 2026-09-13, local days</p>
+                <dl class="figures">
+                  <div class="figure-row figure-cost">
+                    <dt>Cost</dt>
+                    <dd>at least $1,232.58 from 452 invocations</dd>
+                  </div>
+                  <div class="figure-row">
+                    <dt>Of which</dt>
+                    <dd>$764.20 on 280 runs, $369.77 on 136 conversations, $61.63 on 23 branch reviews, $36.98 on 13 exchanges</dd>
+                  </div>
+                  <div class="figure-row figure-unreadable">
+                    <dt>Not priced</dt>
+                    <dd>1 exchange record could not be read, so the cost is at least this much</dd>
+                  </div>
+                </dl>
+              </div>
+            </div>
+            <p id="spend-open" class="spend-open">
+              <button class="grouping-open spend-label" type="button" data-grouping="spend:days">Every day for the past 30 days</button>
+              <span> </span>
+              <button class="grouping-open spend-label" type="button" data-grouping="accomplished">What the spend accomplished, by role and by week</button>
+            </p>
+          </div>
+        </section>
+        <section id="throughput" class="panel throughput" data-state="ready" aria-labelledby="throughput-heading">
+          <div class="panel-head">
+            <h2 id="throughput-heading">What finished</h2>
+            <p class="panel-note">
+              local calendar days, today counting as the first; the endings
+              <code>yoyo status</code>
+              prints, and what each cost is in Spend above
+            </p>
+          </div>
+          <div class="section-ready">
+            <p id="throughput-stale" class="stale" role="status" hidden></p>
+            <ul id="throughput-problems" class="degraded" hidden></ul>
+            <div id="windows" class="windows">
+              <div class="window">
+                <h3 class="window-label">today</h3>
+                <p class="window-span">since midnight, local time</p>
+                <dl class="figures">
+                  <div class="figure-row figure-landed">
+                    <dt>Landed</dt>
+                    <dd>
+                      3 runs reached the target branch
+                      <span> </span>
+                      <button class="grouping-open stage-list" type="button" data-grouping="landed:today">List the 3 items</button>
+                    </dd>
+                  </div>
+                  <div class="figure-row">
+                    <dt>Other endings</dt>
+                    <dd>1 stopped on a blocker</dd>
+                  </div>
+                  <div class="figure-row">
+                    <dt>Stops by cause</dt>
+                    <dd>repair-budget: 1</dd>
+                  </div>
+                  <div class="figure-row">
+                    <dt>Started</dt>
+                    <dd>6 runs</dd>
+                  </div>
+                </dl>
+              </div>
+              <div class="window">
+                <h3 class="window-label">last 7 days</h3>
+                <p class="window-span">from 2026-09-13, local days</p>
+                <dl class="figures">
+                  <div class="figure-row figure-landed">
+                    <dt>Landed</dt>
+                    <dd>
+                      22 runs reached the target branch
+                      <span> </span>
+                      <button class="grouping-open stage-list" type="button" data-grouping="landed:week">List the 22 items</button>
+                    </dd>
+                  </div>
+                  <div class="figure-row">
+                    <dt>Other endings</dt>
+                    <dd>2 succeeded without promoting, 9 stopped on a blocker, 3 cancelled, 1 timed out, 2 failed</dd>
+                  </div>
+                  <div class="figure-row">
+                    <dt>Stops by cause</dt>
+                    <dd>operator-stop: 3, provider-idle: 1, repair-budget: 9, unknown: 4</dd>
+                  </div>
+                  <div class="figure-row">
+                    <dt>Started</dt>
+                    <dd>41 runs</dd>
+                  </div>
+                </dl>
               </div>
             </div>
           </div>

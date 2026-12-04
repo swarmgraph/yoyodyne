@@ -485,10 +485,8 @@ input:focus-visible {
   font-size: 0.92rem;
 }
 
-/* ---- section 1: the band ---------------------------------------------------- */
-
-/* Each account's provider usage, as the provider last reported it: plain
-   information above the tiles, never styled as a warning. */
+/* Each account's provider usage, as the provider last reported it, at the top
+   of the Spend section: plain information, never styled as a warning. */
 .usage-limits {
   list-style: none;
   margin: 0 0 0.9rem;
@@ -508,84 +506,40 @@ input:focus-visible {
   font-size: 0.95rem;
 }
 
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
-  gap: 0.75rem;
-  margin: 0;
-}
-
-.tile {
-  background: var(--panel-inset);
-  border: 1px solid var(--rule);
-  border-radius: 8px;
-  padding: 0.75rem 0.9rem 0.8rem;
-  min-width: 0;
-}
-
-.tile dt {
-  font-size: 0.78rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-}
-
-.tile dd {
-  margin: 0.15rem 0 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.figure {
-  font-size: 2rem;
-  line-height: 1.15;
-  font-weight: 600;
-  color: var(--accent-ink);
-  letter-spacing: -0.02em;
-}
-
-.unit {
-  color: var(--ink-soft);
-  font-size: 0.9rem;
-}
-
 .detail {
   color: var(--muted);
   font-size: 0.82rem;
   margin-top: 0.2rem;
 }
 
-.tile-attention {
-  border-color: var(--attention);
-  border-left-width: 4px;
-}
+/* ---- the first section: what waits on the operator ------------------------- */
 
-.tile-attention .figure {
+/* Its place and its heading are what set it apart: the count beside the name,
+   in the attention color, and with nothing waiting it is the heading and one
+   line, its note left out. */
+.heading-count {
   color: var(--attention);
 }
 
-.tile-quiet .figure {
-  font-size: 1.35rem;
-  color: var(--landed);
-  padding-top: 0.35rem;
+.yours[data-state="empty"] .panel-note {
+  display: none;
 }
 
-.tile-unreadable {
-  border-style: dashed;
-  border-color: var(--attention);
+.yours[data-state="empty"] .heading-count {
+  color: inherit;
 }
 
-.tile-unreadable .figure,
-.tile-unreadable .unit {
-  color: var(--attention);
+.yours-decide {
+  margin: 0 0 0.6rem;
 }
 
-.tile-waiting .figure {
-  color: var(--muted);
+.waiting-all {
+  margin: 0.6rem 0 0;
+  font-size: 0.92rem;
+  color: var(--ink-soft);
 }
 
-/* ---- section 2: the spend box --------------------------------------------- */
+/* ---- Spend --------------------------------------------------------------- */
 
 /* The box's label, which opens the month behind the two windows. */
 .spend-open {
@@ -596,7 +550,7 @@ input:focus-visible {
   font-weight: 600;
 }
 
-/* ---- section 3: the cards ------------------------------------------------- */
+/* ---- Running now: the cards ----------------------------------------------- */
 
 /* Lists read down: one column, as wide as its section up to a comfortable
    line of text. */
@@ -696,7 +650,7 @@ input:focus-visible {
   font-weight: 600;
 }
 
-/* ---- section 4: the pipeline ------------------------------------------------ */
+/* ---- Where the work stands ------------------------------------------------ */
 
 .stages {
   list-style: none;
@@ -841,7 +795,7 @@ input:focus-visible {
   font-size: 0.9rem;
 }
 
-/* ---- section 5: throughput, and the windows the spend box shares with it ------ */
+/* ---- What finished, and the windows Spend shares with it ------------------- */
 
 .windows {
   display: grid;
@@ -1029,9 +983,9 @@ input:focus-visible {
   border-left-width: 6px;
 }
 
-/* The Blocked list's groups all open folded, each heading carrying its name
-   and count. What waits on the operator is first, and its heading is set apart
-   by the marks in its words as well as by its color and doubled rule. */
+/* The Blocked list's groups in Waiting on a decision open folded, each
+   heading carrying its name and count. What waits on the operator is the first
+   section, open on load, its list set apart by its color and doubled rule. */
 .blocked-group {
   margin: 0.4rem 0 0 0.5rem;
 }
@@ -1053,7 +1007,7 @@ input:focus-visible {
   user-select: all;
 }
 
-/* ---- section 7: the program managers ------------------------------------------- */
+/* ---- Program managers ------------------------------------------------------ */
 
 /* An instance's status is a word in a badge first. The tint and the rule are
    beside it: solid for working, dashed for blocked, dotted for stale, so the
@@ -1366,7 +1320,7 @@ input:focus-visible {
 /* ---- the backlog and delivery pages ---------------------------------------------- */
 
 /* The backlog and delivery pages share this stylesheet and these pieces with
-   each other. The links that reach them sit in the top status band, and the
+   each other. The links that reach them sit in the main page's header, and the
    links back in their headers. A chart's box sets its height, since the
    library fills its box rather than choosing one; the delivery page draws a
    chart per measure, so each is shorter. */
@@ -1382,9 +1336,14 @@ input:focus-visible {
   outline-offset: 2px;
 }
 
-.band-links {
-  margin: 0.25rem 0 0;
+.header-links {
+  margin: 0;
   font-size: 0.9rem;
+  flex-basis: 100%;
+}
+
+.yours-link {
+  color: var(--attention);
 }
 
 .backlog-controls {
@@ -1492,10 +1451,6 @@ input[type="checkbox"]:focus-visible {
 
   .panel {
     padding: 0.85rem 0.9rem 1rem;
-  }
-
-  .figure {
-    font-size: 1.6rem;
   }
 
   .stage + .stage::before {

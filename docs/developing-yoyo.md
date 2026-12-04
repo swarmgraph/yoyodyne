@@ -487,8 +487,9 @@ Besides the readiness test, four checks run in both windows, each as one test
 for each list or section so a failure names what it found:
 
 - `tests/order.spec.js`: on the busy sample, the main page's sections appear
-  in the order `sections.json` lists. The file records the page's order today;
-  the change that reorders the page changes it.
+  in the order `sections.json` lists, by each heading's name without the
+  count some headings carry. The file records the order the dashboard page
+  design pass sets; a change that reorders the page changes it.
 - `tests/folding.spec.js`: on the long sample, every list `lists.js` names has
   one button in its heading carrying `aria-expanded`, which folds and unfolds
   its rows and opens no pop-up.

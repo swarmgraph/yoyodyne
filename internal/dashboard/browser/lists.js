@@ -60,13 +60,15 @@ function problemKind(name, kind, holds) {
   };
 }
 
-// blockedGroup is one group of the Blocked list, by whom it waits on.
+// blockedGroup is one group of the Blocked list, by whom it waits on: the
+// operator's in the section Waiting on you, every other in Waiting on a
+// decision.
 function blockedGroup(name, group, holds) {
   return {
-    name: "Blocked: " + name,
+    name,
     holds,
     find(page) {
-      const region = page.locator(`#factory-kinds [data-blocked-group="${group}"]`);
+      const region = page.locator(`#yours-list [data-blocked-group="${group}"], #waiting-groups [data-blocked-group="${group}"]`);
       return { region, heading: region.locator(":scope > .problem-kind-heading"), rows: region.locator(":scope > .held-list > li") };
     },
   };
@@ -91,7 +93,6 @@ const lists = [
   summaryAnswer("In progress", 160),
   summaryAnswer("Blocked", 10),
   summaryAnswer("Ended without landing", 1),
-  summaryAnswer("Needs your decision", 10),
   panelList("Usage readings", "usage-limits", 2),
   panelList("Unhandled reports", "unhandled-reports", 4),
   panelList("Running now", "cards", 150),

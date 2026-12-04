@@ -1,9 +1,9 @@
 package dashboard
 
-// These tests are the evidence for the page: its eight sections, each with an
-// empty, a loading, and an error state beside its ready one, and the merge
-// queues shown only where there are any, rendered from the read model and from
-// nothing else.
+// These tests are the evidence for the page: its nine sections, each with an
+// empty, a loading, and an error state beside its ready one, and the four
+// shown only where there is something to list, rendered from the read model
+// and from nothing else.
 //
 // The page is drawn by its own script, which a Go test cannot run. So the
 // script is run under Node, against the fixtures under testdata/fixtures, by
@@ -43,18 +43,23 @@ import (
 
 var updateRenders = flag.Bool("update-renders", false, "rewrite the rendered pages under testdata/renders from the fixtures")
 
-// sections are the eight the page carries, by the id each carries in the
-// shell: the owner summary that opens it, the five the design names, the spend
-// box above Running now, and the program managers under the problems section,
-// into which provider capacity is folded.
-var sections = []string{"summary", "band", "spend", "live", "pipeline", "throughput", "factory", "managers"}
+// sections are the nine the page always carries, by the id each carries in the
+// shell, in the order the dashboard page design pass sets
+// (docs/designs/dashboard-page-design-pass.md): what waits on the operator,
+// the owner summary, Running now, where the work stands, what waits on a
+// decision, the problems, the spend, what finished, and the program managers.
+var sections = []string{"yours", "summary", "live", "pipeline", "waiting", "factory", "spend", "throughput", "managers"}
 
 // shownWhenPresent are the sections the page shows only where the product has
 // what they list, and hides otherwise, so a page without them is the page it
-// was before they existed: the merge queues, and the MCP calls. Each opens hidden in its loading
+// was before they existed: the reports not yet handled, the merge queues, the
+// operator's interventions, and the MCP calls. Each opens hidden in its loading
 // state, carries the same four states as the rest, and is left out of a
 // scenario's render and matrix while it is hidden.
-var shownWhenPresent = []string{"queues", "mcp"}
+var shownWhenPresent = []string{"reports", "queues", "interventions", "mcp"}
+
+// pageOrder is every section in the order the page carries them.
+var pageOrder = []string{"yours", "summary", "live", "pipeline", "waiting", "factory", "reports", "queues", "spend", "throughput", "managers", "interventions", "mcp"}
 
 // popups are the four dialogs the page opens over the sections: a grouping —
 // of the pipeline listed by title, or of the attention line listed by what
@@ -89,7 +94,7 @@ func strict(t *testing.T, name string, body []byte, into any) {
 	}
 }
 
-// The shell carries the eight sections and the hidden merge queues and MCP calls sections,
+// The shell carries the nine sections and the four hidden ones,
 // and each of them carries its four states with the lines the script fills, so
 // a section the script has not reached yet says it is reading rather than
 // being blank.
@@ -168,7 +173,7 @@ func TestTheSummaryIsLeftOutOfThePageWhereTheConfigurationHidesIt(t *testing.T) 
 		}
 		return strings.Join(found, " ")
 	}
-	all := strings.Join(append(append([]string{}, sections...), shownWhenPresent...), " ")
+	all := strings.Join(pageOrder, " ")
 
 	shown := serve(t, stubReader{standing: standingWith("title")})
 	_, body := shown.get("/", nil)
@@ -182,7 +187,7 @@ func TestTheSummaryIsLeftOutOfThePageWhereTheConfigurationHidesIt(t *testing.T) 
 	hidden := serve(t, stubReader{standing: standingWith("title")})
 	hidden.server.HideSummary(true)
 	_, body = hidden.get("/", nil)
-	if got, want := order(body), strings.TrimPrefix(all, "summary "); got != want {
+	if got, want := order(body), strings.Replace(all, " summary", "", 1); got != want {
 		t.Fatalf("with the summary hidden, the sections are %v, want %v", got, want)
 	}
 	for _, gone := range []string{`id="summary`, ">Summary<", "summary-today", "summary-week"} {
@@ -531,11 +536,11 @@ var (
 )
 
 // The movers the page names are the model's vocabulary, every one of them, in
-// the model's order, and in the model's words, so the tile that counts what
-// waits on a person counts by the value each entry carries rather than by a
-// reading of the sentence beside it, says the operator's count first because
-// the model puts it first, and names each mover as the terminal does.
-func TestTheNeedsAHumanTileCountsByTheModelsMovers(t *testing.T) {
+// the model's order, and in the model's words, so the list of everything
+// waiting orders its entries by the value each carries rather than by a
+// reading of the sentence beside it, lists the operator's first because the
+// model puts it first, and names each mover as the terminal does.
+func TestTheListOfWhatWaitsOrdersByTheModelsMovers(t *testing.T) {
 	t.Parallel()
 	w := serve(t, stubReader{standing: standingWith("title")})
 	_, script := w.get("/assets/dashboard.js", nil)
@@ -564,18 +569,18 @@ func TestTheNeedsAHumanTileCountsByTheModelsMovers(t *testing.T) {
 			t.Fatalf("the script names %q as %q, and the model says %q", mover, labels[mover], mover.Possessive())
 		}
 	}
-	// The counting reads each entry's mover and nothing else of the entry: the
+	// The ordering reads each entry's mover and nothing else of the entry: the
 	// two sentences beside it are shown on the entry's card, never parsed.
-	_, counting, found := strings.Cut(script, "function byMover(")
+	if !strings.Contains(script, "moverRank(entry.mover)") {
+		t.Fatalf("the list of what waits does not order by each entry's mover from the model:\n%s", script)
+	}
+	_, ranking, found := strings.Cut(script, "function moverRank(")
 	if !found {
-		t.Fatalf("the script has no byMover:\n%s", script)
+		t.Fatalf("the script has no moverRank:\n%s", script)
 	}
-	counting, _, _ = strings.Cut(counting, "\n  }")
-	if !strings.Contains(counting, "entry.mover") {
-		t.Fatalf("the counting does not read each entry's mover from the model:\n%s", counting)
-	}
-	if strings.Contains(counting, "whose") || strings.Contains(counting, "what") {
-		t.Fatalf("the counting reads the mover off the sentence beside it rather than the value the model carries:\n%s", counting)
+	ranking, _, _ = strings.Cut(ranking, "\n  }")
+	if strings.Contains(ranking, "whose") || strings.Contains(ranking, "what") {
+		t.Fatalf("the ordering reads the mover off the sentence beside it rather than the value the model carries:\n%s", ranking)
 	}
 }
 
@@ -638,9 +643,9 @@ func TestTheProgramManagersSectionSaysTheModelsStatuses(t *testing.T) {
 	}
 }
 
-// The pipeline reads the model's own figures: the startable count and each
-// run's stage arrive on the standing, and the script keeps no list of phases
-// and makes no subtraction of one line from another to get either.
+// Where the work stands reads the model's own figures: the startable count
+// arrives on the standing, and the script keeps no list of phases and makes
+// no subtraction of one line from another to get it.
 func TestThePipelineReadsTheModelsCountAndFold(t *testing.T) {
 	t.Parallel()
 	w := serve(t, stubReader{standing: standingWith("title")})
@@ -648,7 +653,7 @@ func TestThePipelineReadsTheModelsCountAndFold(t *testing.T) {
 	// The groupings list what the model names — the admitted items, the
 	// startable ones, and the landed runs — rather than assembling a list from
 	// the other lines.
-	for _, expected := range []string{"standing.startable", "run.stage === name", `item.kind === "stalled"`, "standing.admitted_items", "standing.startable_items", "period.landed_items", `"/api/items/" + encodeURIComponent(id)`} {
+	for _, expected := range []string{"standing.startable", `item.kind === "stalled"`, "standing.admitted_items", "standing.startable_items", "period.landed_items", `"/api/items/" + encodeURIComponent(id)`} {
 		if !strings.Contains(script, expected) {
 			t.Fatalf("the script does not read %q from the model:\n%s", expected, script)
 		}
@@ -794,8 +799,9 @@ func TestARenderWithoutNodeFailsUnlessDeclaredUnavailable(t *testing.T) {
 
 // The page's script draws every section in every state from the fixtures, and
 // what it draws is what the renders under testdata/renders hold. Each of the
-// eight sections reaches each of its four states in at least one scenario, the
-// merge queues are hidden, ready, and unreadable in at least one each, each
+// nine sections reaches each of its four states in at least one scenario, each
+// section shown only where there is something to list is hidden, ready, and
+// unreadable in at least one each, each
 // of the three pop-ups reaches each of its four and is closed in another, the
 // page reaches its own four, and no scenario sets a style or sends the token
 // anywhere but as a bearer to this origin — render.js refuses both.
@@ -920,7 +926,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		// not counted as stalled.
 		"run-steps": {"Stalled (3): work on an open item", `data-fold="problems:leftover" aria-expanded="false"`, "Leftovers of finished work (1): on closed items, or cleanups handed to the development manager; none of it is counted as stalled", `<span class="held-state">leftover</span>`, "handed to the development manager in report report-0123456789abcdef0123456789abcdef", "Next tried after ",
 			"the development manager's — a clean-up of this run failed the same way on three maintenance passes in a row and was handed to her; her `retry-cleanup` has the next pass try it again"},
-		"pass-failures":            {"Problems: broken, stalled, blocked, or degraded", "Broken (1): part of the factory itself is not working: a part that is down, a task that keeps failing, or a record that cannot be read", `<span class="held-state">broken</span>`, "maintenance has failed 5 times", "2026-10-04 12:00 UTC; latest 2026-10-04 12:20 UTC", "5 runs spent on it", "none admitted yet", "factory-flow program manager factory-flow-pm", "development manager resolves the cause"},
+		"pass-failures":            {`<h2 id="factory-heading">Problems</h2>`, "Broken (1): part of the factory itself is not working: a part that is down, a task that keeps failing, or a record that cannot be read", `<span class="held-state">broken</span>`, "maintenance has failed 5 times", "2026-10-04 12:00 UTC; latest 2026-10-04 12:20 UTC", "5 runs spent on it", "none admitted yet", "factory-flow program manager factory-flow-pm", "development manager resolves the cause"},
 		"pass-failures-unreadable": {"product pass failures could not be read whole: permission denied"},
 		// Each queued change by identifier and title, in the read model's words
 		// for where it stands: a change verified but not landed, and one whose
@@ -947,17 +953,19 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			"Problem, the operator's to move, because it takes a credential or account only a person holds: stopped the queue the same way on 4 passes in a row since 2026-09-19 13:56 UTC; it stops because the forge refused the harness's token access; waiting on the step only a person can take",
 			"Problem, the development manager's to move: waiting on the queue's worker beginning to land it",
 		},
-		// Each decision of the owner's on the summary's "Needs your decision" —
-		// a proposed change, a concern, and a document — carries what changes,
-		// why, what approving and declining lead to, and why it is his, and a
-		// button that opens it whole.
+		// What waits on the operator is the first section, open on load, its
+		// count in its heading and in the header's one link to it; the
+		// summary's decisions answer is not drawn, because this is that answer.
 		"decisions": {
+			`<a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: 3</a>`,
+			`<span id="yours-heading-count" class="heading-count">: 3</span>`,
+			`<button class="grouping-open" type="button" data-decide="list">Read each decision whole and decide, one at a time</button>`,
 			// The Blocked list in the read model's groups: what waits on the
-			// operator first, set apart in its words, each entry with every
-			// answer it takes; every group folded, its name and count shown.
+			// operator in the first section, open, each entry with every answer
+			// it takes; every other group in Waiting on a decision, folded, its
+			// name and count shown.
 			`<div class="blocked-group blocked-group-yours blocked-yours" data-blocked-group="yours">`,
-			`data-fold="blocked:yours" aria-expanded="false"`,
-			"&gt;&gt; Waiting on you: 3 &lt;&lt;",
+			`data-fold="blocked:yours" aria-expanded="true">Each with the step you can take</button>`,
 			"It asks: Approve or decline the proposed change amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d?",
 			`<code class="blocked-command">yoyo amendment approve amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d</code>`,
 			`<code class="blocked-command">yoyo amendment decline amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d --reason "&lt;why&gt;"</code>`,
@@ -976,19 +984,10 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			`data-decide="amendment::amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d" data-decide-step="approve">Approve</button>`,
 			`data-decide="amendment::amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d" data-decide-step="decline">Decline</button>`,
 			`data-decide="document:product-manager:document-2328.1" data-decide-step="ask">Ask about it first</button>`,
-			"What changes: a change to v1-goals: The legibility goal should say",
-			"If you approve: it is recorded, and the Lead Product Manager writes the new text of v1-goals itself",
-			"What changes: whether the Lead Product Manager goes on to propose: A billing page for hosted customers",
-			"If you decline: answer that it should not; the work is not proposed",
-			"Before: The local dashboard is read-only and can direct nothing.",
-			"After: A reduced, local dashboard is in v1 scope",
-			"Why it is yours: it states the product's intent",
-			`data-decide="document:product-manager:document-2328.1">Read it whole and decide</button>`,
-			`data-decide="concern:product-manager:c4807.1">Read it whole and decide</button>`,
 		},
-		// A concern opened from its summary line is shown whole, with the command
-		// that answers it, and offers no approve or decline.
-		"decide-concern": {
+		// A concern, the second decision in the window's list, is shown whole,
+		// with the command that answers it, and offers no approve or decline.
+		"decide-next": {
 			"How to answer",
 			"answer c4807.1 &lt;your answer&gt;",
 			"The whole concern",
@@ -1019,8 +1018,8 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			`<p class="card-slot">In developer slot 1, which prefers the reliability label.</p>`,
 			`<p class="card-slot">In developer slot 2, which prefers the usability, product or performance labels.</p>`,
 			`<p class="card-slot">In developer slot 3, which prefers no label.</p>`,
-			// Each account's provider usage at the top of the band, in the
-			// model's own sentence, and an account with none said in words.
+			// Each account's provider usage at the top of Spend, in the model's
+			// own sentence, and an account with none said in words.
 			"default: 41% of the week used (fable 62%), resets 2026-09-24 20:00 PDT",
 			"pool-b: no reading yet",
 			"Dashboard 3 of 3: the page, five sections, with its empty, loading, and error states",
@@ -1032,28 +1031,24 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			// The effort level beside the model it was asked of.
 			"claude-code · claude-opus-5 · medium effort · account pool-b",
 			// The held-back work by what it waits on, each pile with its next step
-			// and whose it is; the ready work waiting for a slot counted apart from
-			// it; and whether any of it is the operator's.
+			// and whose it is, and what else holds it beside the piles; the ready
+			// work waiting for a slot counted apart from it; and whether any of it
+			// is the operator's.
 			"waits on the development manager's decision about a stopped run (most)",
 			"next: she decides what becomes of each stopped run: a repair, a re-run, a wait, a re-scope, or an escalation; whose: the development manager's",
 			"waits on the harness carrying out a decision already recorded (most)",
 			"is done in the Lead Product Manager's conversation, not by a run (most)",
 			"is parked by the Lead Product Manager (most)",
-			"admitted items not startable now",
-			"of 9 admitted items; awaiting a decision: 1, awaiting carry-out: 1; and 3 ready, waiting for a developer slot; 3 slots, all taken",
+			`<span class="stage-detail">awaiting a decision: 1, awaiting carry-out: 1</span>`,
 			`<span class="stage-unit">3 ready, waiting for a developer slot; 3 slots, all taken</span>`,
-			"Nothing here is the operator's: only a change to the fundamental goals or an act only a person can perform is, and nothing here waits on one. Needs a human:",
-			// What waits on a person, counted per mover in the model's order: the
-			// operator's is the figure, and each role's and the harness's are
-			// beside it, out of the whole the terminal prints. "List the N items"
-			// under the figure opens the list of every entry waiting; the label
-			// opens nothing.
-			`<dt>Needs a human</dt>`,
-			`<button class="grouping-open tile-list" type="button" data-grouping="attention">List the 10 items</button>`,
-			`<span class="figure">1</span>`,
-			`<span class="unit">thing waiting on the operator</span>`,
-			`<span class="detail">of 10 things waiting in all; 1 decision a role made that needs your hand, counted as the harness's missing capability; the Lead Product Manager's: 3, the architect's: 2, the development manager's: 1, the harness's: 2</span>`,
-			"Needs a human: 1 thing waiting on the operator; 1 decision a role made that needs your hand, counted as the harness's missing capability; waiting on others: the Lead Product Manager's: 3, the architect's: 2, the development manager's: 1, the harness's: 2.",
+			`<p id="pipeline-note" class="footnote">Nothing here is the operator's: only a change to the fundamental goals or an act only a person can perform is, and nothing here waits on one.</p>`,
+			// What waits on the operator is counted once, in the first section's
+			// heading, and the header's link says the same count. Everything
+			// waiting on anybody is listed from Waiting on a decision by "List
+			// the N items", the one place that whole is counted.
+			`<a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: 1</a>`,
+			`<span id="yours-heading-count" class="heading-count">: 1</span>`,
+			`<button class="grouping-open stage-list" type="button" data-grouping="attention">List the 10 items</button>`,
 			"22 runs reached the target branch",
 			// A stopped run is said as what it ended as, never as a wait it is
 			// still in.
@@ -1062,12 +1057,13 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			"operator-stop: 3, provider-idle: 1, repair-budget: 9, unknown: 4",
 			"at least $1,232.58 from 452 invocations",
 			"1 exchange record could not be read, so the cost is at least this much",
-			// What is broken, stalled, blocked, or degraded, one heading per
-			// kind with how many are under it; provider capacity listed as
-			// degraded, each run and conversation with the registry's owner;
-			// and the one entry that is the operator's marked as his in words.
+			// What is broken, stalled, or degraded, one heading per kind with how
+			// many are under it; provider capacity listed as degraded, each run
+			// and conversation with the registry's owner; what is blocked in the
+			// Blocked list's groups in its own section; and the one entry that is
+			// the operator's marked as his in words.
 			"Stalled (1): work on an open item, or a run still going, that should be moving and is not",
-			"Blocked (7): work waiting on a decision somebody has not made yet",
+			`<h2 id="waiting-heading">Waiting on a decision</h2>`,
 			"Degraded (3): work still running, but slower or limited, including work held until the AI provider has capacity for it",
 			`<span class="held-state">blocked, yours</span>`,
 			"the harness's — nothing needs doing: the run asks the provider again by itself",
@@ -1100,7 +1096,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		// The reports line yoyo status prints, and under it each addressee's
 		// figures in the model's words.
 		"unhandled-reports": {
-			`data-fold="unhandled-reports" aria-expanded="true">Unhandled reports</button>`,
+			`data-fold="unhandled-reports" aria-expanded="true">Reports, and who each waits on</button>`,
 			`<ul id="unhandled-reports" class="usage-limits">`,
 			"Reports: 34 unhandled, 1 of them critical (development manager 27, Lead Product Manager 4, no role named 3); no pass reads those for the Lead Product Manager or those naming no role; read them with yoyo reports",
 			"development manager: 27 unhandled, 1 of them critical; a recurring pass reads them",
@@ -1108,24 +1104,25 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			"no role named: 3 unhandled; no pass reads them",
 		},
 		"grouping-slots": {"developing, 15m elapsed, in developer slot 1, which prefers the reliability label"},
-		"quiet":          {"The harness is idle", "Nothing is running, and no conversation has a turn in flight.", "The backlog is empty", "Nothing ran in the last 7 days", "Nothing is recorded as spent: no run, conversation, branch review, side thread, or exchange here has a priced record.", "Nothing is broken, stalled, blocked, or degraded: nothing waits on anybody, and no work is held on provider capacity.", `<p id="managers-empty" class="empty">No instance of the program manager role is configured, and none has a restart request open.</p>`},
-		"degraded":       {`<span class="figure">—</span>`, `<li class="stage stage-unreadable">`, "Could not be read: the admitted work could not be read", `<span class="pile-label">developing</span>`, `<button class="grouping-open pile-list" type="button" data-grouping="stage:developing">List the 2 items</button>`},
-		"unreadable":     {"Could not be read: the recorded runs could not be read: open runs: input/output error", "Could not be read: the spend could not be read: open streams: input/output error", "yoyo doctor says whether bd answers in this checkout"},
+		"quiet":          {`<p id="yours-empty" class="empty">Nothing waits on you.</p>`, "Nothing waits on a decision by a role, on other work, or on the harness.", "Nothing is running, and no conversation has a turn in flight.", "The backlog is empty", "Nothing ran in the last 7 days", "Nothing is recorded as spent: no run, conversation, branch review, side thread, or exchange here has a priced record.", "Nothing is broken, stalled, or degraded, and no work is held on provider capacity.", `<p id="managers-empty" class="empty">No instance of the program manager role is configured, and none has a restart request open.</p>`},
+		// What waits on the operator could not be read, so it is said as that
+		// and never as nothing waiting, and the queue could not be read.
+		"degraded":   {`<p id="yours-problem" class="problem">Could not be read: the recorded directives could not be read`, `<a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: could not be read</a>`, `<p id="pipeline-problem" class="problem">Could not be read: the admitted work could not be read`},
+		"unreadable": {"Could not be read: the recorded runs could not be read: open runs: input/output error", "Could not be read: the spend could not be read: open streams: input/output error", "yoyo doctor says whether bd answers in this checkout"},
 		// Nothing waits on the operator and everything waits on a role or the
-		// harness: the commonest real case. The operator's figure is zero, and
-		// no role's count is said as his.
+		// harness: the commonest real case. Waiting on you is one line, and
+		// every role's wait is in Waiting on a decision.
 		"roles": {
-			`<span class="figure">0</span>`,
-			`<span class="unit">things waiting on the operator</span>`,
-			`<span class="detail">of 6 things waiting in all; the Lead Product Manager's: 2, the architect's: 2, the development manager's: 1, the harness's: 1</span>`,
-			"Needs a human: nothing waiting on the operator; waiting on others: the Lead Product Manager's: 2, the architect's: 2, the development manager's: 1, the harness's: 1.",
+			`<a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: 0</a>`,
+			`<p id="yours-empty" class="empty">Nothing waits on you.</p>`,
+			`<button class="grouping-open stage-list" type="button" data-grouping="attention">List the 6 items</button>`,
 		},
 		"held": {
 			`<p id="banner" class="banner" role="status">Every role is paused`, "Degraded (4): work still running, but slower or limited, including work held until the AI provider has capacity for it", "every role is held by the provider's usage limit, since 2026-09-19 05:02 PDT, until 2026-09-19 11:50 PDT", "are ready and nothing is choosing work: Paused on the provider's usage limit until 2026-09-19 11:50 PDT (most)", "next: the harness asks again when the provider's usage limit resets; whose: nobody's", "Nothing here is the operator's: only a change to the fundamental goals or an act only a person can perform is", "the harness is choosing nothing: Paused on the provider's usage limit until 2026-09-19 11:50 PDT",
 			// One thing waiting, the provider holding every role, and it is the
 			// harness's rather than the operator's: the registry gives it to the
 			// harness, which resumes the roles when the limit resets.
-			`<span class="figure">0</span>`, `<span class="unit">things waiting on the operator</span>`, "Needs a human: nothing waiting on the operator; waiting on others: the harness's: 1.",
+			`<p id="yours-empty" class="empty">Nothing waits on you.</p>`, `<button class="grouping-open stage-list" type="button" data-grouping="attention">List the 1 item</button>`,
 			// Each item the page lists is named as the read model names it: its
 			// priority and labels, its title, and its id; one the tracker does not
 			// hold says so.
@@ -1177,11 +1174,10 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			"$4.25 from 2 invocations whose moment could not be read, counted in every window above and on no day here",
 			"1 exchange record could not be read, so every figure here and above is at least what it says",
 		},
-		"spend-days-empty":   {`<h2 id="grouping-heading" class="popup-title">Spend by day</h2>`, `<p id="grouping-empty" class="empty">Nothing is recorded as spent: no run, conversation, branch review, side thread, or exchange here has a priced record.</p>`},
-		"spend-days-error":   {`<h2 id="grouping-heading" class="popup-title">Spend by day</h2>`, "the spend could not be read: open streams: input/output error", "yoyo status --spend 30 prices the same records"},
-		"spend-days-loading": {`<h2 id="grouping-heading" class="popup-title">Spend by day</h2>`, `aria-labelledby="grouping-heading" data-state="loading"`, `<span id="grouping-waiting">Pricing the last thirty days…</span>`},
-		"refused":            {"permission denied", "yoyo doctor says what cannot be read"},
-		"wrong-token":        {"that is not the token this dashboard printed when it started"},
+		"spend-days-empty": {`<h2 id="grouping-heading" class="popup-title">Spend by day</h2>`, `<p id="grouping-empty" class="empty">Nothing is recorded as spent: no run, conversation, branch review, side thread, or exchange here has a priced record.</p>`},
+		"spend-days-error": {`<h2 id="grouping-heading" class="popup-title">Spend by day</h2>`, "the spend could not be read: open streams: input/output error", "yoyo status --spend 30 prices the same records"},
+		"refused":          {"permission denied", "yoyo doctor says what cannot be read"},
+		"wrong-token":      {"that is not the token this dashboard printed when it started"},
 		// The card: every field under a plain label, the run in the terminal's
 		// words, and a field the item has nothing in saying so.
 		"card": {
@@ -1205,10 +1201,9 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			`<span class="grouping-detail">waiting on yoyodyne-ifd.199</span>`,
 			`data-item="yoyodyne-ifd.219"`,
 		},
-		"grouping-landed":  {`Landed last 7 days (4 items)`, "from 2026-09-13, local days, newest first", `data-item="yoyodyne-ifd.439"`, "landed 2026-09-19 13:41:00", `data-item="yoyodyne-ifd.435"`},
-		"grouping-empty":   {`<h2 id="grouping-heading" class="popup-title">Startable</h2>`, "the harness is choosing nothing: Paused on the provider's usage limit until 2026-09-19 11:50 PDT", `<p id="grouping-empty" class="empty">No admitted item is startable.</p>`},
-		"grouping-error":   {`<h2 id="grouping-heading" class="popup-title">Admitted</h2>`, "Could not be read: the admitted work could not be read: bd list", "yoyo doctor says whether bd answers in this checkout"},
-		"grouping-loading": {`<h2 id="grouping-heading" class="popup-title">Landed today</h2>`, `<span id="grouping-waiting">Reading what the runs came to…</span>`},
+		"grouping-landed": {`Landed last 7 days (4 items)`, "from 2026-09-13, local days, newest first", `data-item="yoyodyne-ifd.439"`, "landed 2026-09-19 13:41:00", `data-item="yoyodyne-ifd.435"`},
+		"grouping-empty":  {`<h2 id="grouping-heading" class="popup-title">Startable</h2>`, "the harness is choosing nothing: Paused on the provider's usage limit until 2026-09-19 11:50 PDT", `<p id="grouping-empty" class="empty">No admitted item is startable.</p>`},
+		"grouping-error":  {`<h2 id="grouping-heading" class="popup-title">Admitted</h2>`, "Could not be read: the admitted work could not be read: bd list", "yoyo doctor says whether bd answers in this checkout"},
 		// The card over the grouping it was opened from: a stopped run with its
 		// change preserved, said as `yoyo status` says it.
 		"grouping-card": {
@@ -1291,19 +1286,27 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		"attention-settled":    {`<p id="grouping-empty" class="empty">Nothing waits on the operator or anybody else.</p>`, "This entry is no longer waiting: it was settled since the page last read where the harness stands, at 14:15:09."},
 		"attention-unreadable": {`<p id="grouping-problem" class="problem">Could not be read: the recorded directives could not be read`, `<p id="card-problem" class="problem">Could not be read: the recorded directives could not be read`},
 		// The count of work outside the open epics is the Blocked list's
-		// group's wherever the page says it, though the needs-a-human line marks
+		// group's, said once in its heading, though the needs-a-human line marks
 		// fewer of its entries outside.
-		"outside-epics": {"not counting 3 outside the open epics", "Outside the open epics: 3", "3 outside the open epics, not counted as waiting on anybody"},
+		"outside-epics": {"Outside the open epics: 3"},
 		// While epic mode is on, a report no pass will start for is in its
 		// list's own group outside the open epics, uncounted, under its
 		// sentence; a critical one stays under its role, marked critical; and
 		// an entry inside an open epic whose role is woken for nothing says so.
+		// The operator's interventions, in their own section where any is
+		// recorded: the day and each week as the model words them; and a log
+		// that could not be read, said as that.
+		"interventions": {
+			`<h2 id="interventions-heading">The operator's interventions</h2>`,
+			"last 24 hours: 1 ask, 1 message, no hand steps",
+			"two weeks before: 1 ask, no messages, no hand steps",
+		},
+		"interventions-unreadable": {`<p id="interventions-problem" class="problem">Could not be read: the intervention log could not be read: open interventions.jsonl: permission denied</p>`},
 		"outside-epics-reports": {
 			"Reports not yet handled: 1, not counting 1 outside the open epics",
 			"For the development manager: 1",
 			`<span class="held-state">critical report not yet handled</span>`,
 			"Outside the open epics: 1. These start no pass while epic mode is on: each names no work in an open epic and is not critical.",
-			"1 report outside the open epics, not counted as waiting on anybody",
 			"This waits on the architect, but nothing will start the architect's pass for it; the harness has to be fixed",
 		},
 	} {
@@ -1314,23 +1317,30 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			}
 		}
 	}
-	// Every group of the Blocked list is folded when the page loads, and what
-	// waits on the operator is the first group, shown even when it is empty.
-	for _, scenario := range []string{"decisions", "busy", "roles", "degraded"} {
+	// What waits on the operator is the first section and opens on load;
+	// every other group of the Blocked list is in Waiting on a decision and
+	// folded when the page loads. With nothing waiting on him, the first
+	// section is one line and draws no group.
+	for scenario, yours := range map[string]bool{"decisions": true, "busy": true, "roles": false} {
 		body := page(scenario)
 		groups := strings.Count(body, `<div class="blocked-group`)
 		if groups == 0 || strings.Count(body, `data-blocked-group="`) != groups {
 			t.Errorf("the %s render draws no Blocked groups, or draws one as something else", scenario)
 		}
-		if openGroup.MatchString(body) {
-			t.Errorf("the %s render opens a Blocked group on load", scenario)
+		open := openGroup.FindAllString(body, -1)
+		if yours && (len(open) != 1 || !strings.Contains(open[0], `"blocked:yours"`)) {
+			t.Errorf("the %s render opens %v on load, not what waits on the operator alone", scenario, open)
 		}
-		if first := strings.Index(body, `data-blocked-group="`); first < 0 || !strings.HasPrefix(body[first:], `data-blocked-group="yours"`) {
-			t.Errorf("the %s render does not put what waits on the operator first", scenario)
+		if !yours && len(open) != 0 {
+			t.Errorf("the %s render opens %v on load", scenario, open)
 		}
-	}
-	if !strings.Contains(page("degraded"), ">Nothing waits on you</button>") {
-		t.Errorf("the degraded render does not say that nothing waits on the operator")
+		first := strings.Index(body, `data-blocked-group="`)
+		if yours != (first >= 0 && strings.HasPrefix(body[first:], `data-blocked-group="yours"`)) {
+			t.Errorf("the %s render does not put what waits on the operator first, or draws it with nothing in it", scenario)
+		}
+		if at, waiting := strings.Index(body, `<section id="yours"`), strings.Index(body, `<section id="waiting"`); at < 0 || waiting < at || (yours && (first < at || first > waiting)) {
+			t.Errorf("the %s render does not open on what waits on the operator", scenario)
+		}
 	}
 	// The held items are listed oldest hold first, in the order the model gave
 	// them. The two held waits are two piles now, so the order is read where
@@ -1338,8 +1348,10 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 	if held := page("grouping"); !strings.Contains(held, "held since 2026-09-19") || strings.Index(held, "held since 2026-09-10") > strings.Index(held, "held since 2026-09-19") {
 		t.Errorf("what is held back does not list the oldest hold first")
 	}
-	if strings.Contains(page("degraded"), `<span class="figure">0</span>`) {
-		t.Errorf("the degraded render counts an unreadable line as zero")
+	for _, scenario := range []string{"degraded", "unreadable"} {
+		if body := page(scenario); strings.Contains(body, `<span class="figure">0</span>`) || strings.Contains(body, "Waiting on you: 0") {
+			t.Errorf("the %s render counts an unreadable line as zero", scenario)
+		}
 	}
 	// A closed pop-up is not in the render at all: a page scenario carries no
 	// pop-up, a pop-up scenario carries the pop-ups it left open over the page
@@ -1350,7 +1362,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			t.Errorf("the %s render carries a pop-up nobody opened", scenario)
 		}
 	}
-	for scenario, beneath := range map[string]string{"card": "busy", "grouping-error": "degraded", "closed": "busy", "attention-amendment": "busy", "attention-error": "degraded", "spend-days": "busy", "report": "busy"} {
+	for scenario, beneath := range map[string]string{"card": "busy", "grouping-error": "busy", "closed": "busy", "attention-amendment": "busy", "attention-error": "busy", "spend-days": "busy", "report": "busy"} {
 		if body := page(scenario); strings.Contains(body, `class="panel `) || !strings.Contains(body, "the "+beneath+" render") {
 			t.Errorf("the %s render does not stand alone over the %s render", scenario, beneath)
 		}
@@ -1363,17 +1375,17 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			t.Errorf("the busy render does not open %s from both its title and its id", id)
 		}
 	}
-	for _, key := range []string{"admitted", "held", "startable", "running", "landed:today", "landed:week", "pile:held-decision", "pile:held-carry-out", "pile:directive", "stage:developing", "stage:integrating", "attention", "spend:days"} {
+	for _, key := range []string{"admitted", "held", "startable", "running", "landed:today", "landed:week", "pile:held-decision", "pile:held-carry-out", "pile:directive", "attention", "spend:days"} {
 		if !strings.Contains(page("busy"), `data-grouping="`+key+`"`) {
 			t.Errorf("the busy render has nothing that opens the %s grouping", key)
 		}
 	}
-	// A stage that could not be read still opens, so the reason is readable in
-	// full rather than only as a dash; so does the attention tile, and so does
-	// the tile when nothing waits.
-	for _, key := range []string{"admitted", "held", "startable", "attention", "spend:days"} {
-		if !strings.Contains(page("degraded"), `data-grouping="`+key+`"`) {
-			t.Errorf("the degraded render has nothing that opens the unreadable %s stage", key)
+	// A section whose one source could not be read says why in its error
+	// state and offers no list of what it could not read; the spend, which
+	// was read, still opens its month.
+	for key, offered := range map[string]bool{"admitted": false, "held": false, "startable": false, "attention": false, "spend:days": true} {
+		if strings.Contains(page("degraded"), `data-grouping="`+key+`"`) != offered {
+			t.Errorf("the degraded render offers the %s list: %t, want %t", key, !offered, offered)
 		}
 	}
 	// Every entry of the busy list opens a card, and every card's entry key is
@@ -1557,7 +1569,14 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 	// A run the harness stopped is never told it asks again, and there is no
 	// section of provider capacity apart from the problems.
 	for _, scenario := range []string{"busy", "held"} {
-		for _, entry := range strings.Split(page(scenario), `<li class="held problem problem-degraded`)[1:] {
+		problems := page(scenario)
+		if at := strings.Index(problems, `<section id="factory"`); at >= 0 {
+			problems = problems[at:]
+			if end := strings.Index(problems[1:], "<section "); end >= 0 {
+				problems = problems[:end+1]
+			}
+		}
+		for _, entry := range strings.Split(problems, `<li class="held problem problem-degraded`)[1:] {
 			if strings.Contains(entry, " stopped on ") && strings.Contains(entry, "asks the provider again by itself") {
 				t.Errorf("the %s render tells a stopped run it asks again", scenario)
 			}

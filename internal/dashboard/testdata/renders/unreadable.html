@@ -17,6 +17,15 @@
         <time id="observed-at" datetime="2026-09-19T14:05:09Z">14:05:09</time>
         <span id="freshness" class="freshness">asks again every 10 s</span>
       </p>
+      <p class="header-links">
+        <a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: could not be read</a>
+        <a class="page-link" href="/backlog">The backlog over time</a>
+        ·
+        <a class="page-link" href="/delivery">How the work ships</a>
+        ·
+        <a class="page-link" href="/documents">Design Documents</a>
+        <span id="documents-due"></span>
+      </p>
       <p class="switch-token">
         <button type="button" id="switch-token" class="switch-token-button">Use a different token</button>
       </p>
@@ -25,6 +34,19 @@
       <div class="state state-ready">
         <p id="stale" class="stale" role="status" hidden></p>
         <p id="banner" class="banner" role="status" hidden></p>
+        <section id="yours" class="panel yours" data-state="error" aria-labelledby="yours-heading">
+          <div class="panel-head">
+            <h2 id="yours-heading">
+              <span class="heading-name">Waiting on you</span>
+              <span id="yours-heading-count" class="heading-count"></span>
+            </h2>
+            <p class="panel-note">every entry waiting on you with a step you can take now, each with that step; a decision this page can take carries its Approve, Decline and Ask about it first buttons</p>
+          </div>
+          <div class="section-error" role="alert">
+            <p id="yours-problem" class="problem">Could not be read: the operator's pause could not be read: open pause.json: input/output error</p>
+            <p id="yours-remedy" class="remedy">The dashboard asks again every ten seconds. If this stays, yoyo status in the checkout says the same thing with more room, and yoyo doctor says what cannot be read.</p>
+          </div>
+        </section>
         <section id="summary" class="panel summary" data-state="ready" aria-labelledby="summary-heading">
           <div class="panel-head">
             <h2 id="summary-heading">Summary</h2>
@@ -98,23 +120,11 @@
                 </dd>
               </div>
               <div class="answer answer-unread">
-                <dt>Needs your decision</dt>
-                <dd>
-                  <p class="answer-says">could not be read just now</p>
-                  <div class="summary-detail">
-                    <button class="detail-toggle" type="button" data-detail="answer-5" aria-expanded="false">Detail</button>
-                    <ul class="detail-lines" hidden>
-                      <li>the dashboard's first reading since it started has been under way for 12s and is not finished yet; the page asks again</li>
-                    </ul>
-                  </div>
-                </dd>
-              </div>
-              <div class="answer answer-unread">
                 <dt>Cost</dt>
                 <dd>
                   <p class="answer-says">could not be read just now</p>
                   <div class="summary-detail">
-                    <button class="detail-toggle" type="button" data-detail="answer-6" aria-expanded="false">Detail</button>
+                    <button class="detail-toggle" type="button" data-detail="answer-5" aria-expanded="false">Detail</button>
                     <ul class="detail-lines" hidden>
                       <li>the spend could not be read: open /Users/somebody/state/streams: permission denied</li>
                     </ul>
@@ -122,53 +132,6 @@
                 </dd>
               </div>
             </dl>
-          </div>
-        </section>
-        <section id="band" class="panel band" data-state="error" aria-labelledby="band-heading">
-          <div class="panel-head">
-            <h2 id="band-heading">Where the harness stands</h2>
-            <p class="panel-note">
-              each account's provider usage as last reported, the four lines
-              <code>yoyo status</code>
-              prints, and what landed
-            </p>
-            <p class="band-links">
-              <a class="page-link" href="/backlog">The backlog over time</a>
-              ·
-              <a class="page-link" href="/delivery">How the work ships</a>
-              ·
-              <a class="page-link" href="/documents">Design Documents</a>
-              <span id="documents-due"></span>
-            </p>
-          </div>
-          <div id="usage-limits-block" class="folded-list" hidden>
-            <h3 id="usage-limits-head" class="list-head"></h3>
-            <ul id="usage-limits" class="usage-limits"></ul>
-            <p id="usage-limits-more" class="show-all-line" hidden></p>
-          </div>
-          <div id="owner-interventions-block" class="folded-list" hidden>
-            <h3 id="owner-interventions-head" class="list-head"></h3>
-            <ul id="owner-interventions" class="usage-limits"></ul>
-            <p id="owner-interventions-more" class="show-all-line" hidden></p>
-          </div>
-          <div id="unhandled-reports-block" class="folded-list" hidden>
-            <h3 id="unhandled-reports-head" class="list-head"></h3>
-            <ul id="unhandled-reports" class="usage-limits"></ul>
-            <p id="unhandled-reports-more" class="show-all-line" hidden></p>
-          </div>
-          <div class="section-error" role="alert">
-            <p id="band-problem" class="problem">Could not be read: the runs in flight could not be read: open runs: input/output error; the conversations could not be read: open conversations: input/output error; the admitted work could not be read: bd list: signal: killed; the operator's pause could not be read: open pause.json: input/output error</p>
-            <p id="band-remedy" class="remedy">The dashboard asks again every ten seconds. If this stays, yoyo status in the checkout says the same thing with more room, and yoyo doctor says what cannot be read.</p>
-          </div>
-        </section>
-        <section id="spend" class="panel spend" data-state="error" aria-labelledby="spend-heading">
-          <div class="panel-head">
-            <h2 id="spend-heading">What the harness is spending</h2>
-            <p class="panel-note">the last 24 hours, rolling from this reading, and the last 7 local days, each split by kind</p>
-          </div>
-          <div class="section-error" role="alert">
-            <p id="spend-problem" class="problem">Could not be read: the spend could not be read: open streams: input/output error</p>
-            <p id="spend-remedy" class="remedy">The dashboard asks again every minute. yoyo status --spend 30 prices the same records at the terminal and names what could not be read.</p>
           </div>
         </section>
         <section id="live" class="panel live" data-state="error" aria-labelledby="live-heading">
@@ -184,35 +147,74 @@
         <section id="pipeline" class="panel pipeline" data-state="error" aria-labelledby="pipeline-heading">
           <div class="panel-head">
             <h2 id="pipeline-heading">Where the work stands</h2>
-            <p class="panel-note">admitted work, what holds it, what is running, and what landed</p>
+            <p class="panel-note">admitted work, what holds it back by what each waits on, and what can start; what is running is in Running now, and what landed in What finished</p>
           </div>
           <div class="section-error" role="alert">
-            <p id="pipeline-problem" class="problem">Could not be read: the admitted work could not be read: bd list: signal: killed; the runs in flight could not be read: open runs: input/output error</p>
+            <p id="pipeline-problem" class="problem">Could not be read: the admitted work could not be read: bd list: signal: killed</p>
             <p id="pipeline-remedy" class="remedy">The admitted work is read from the tracker and the runs from the state root; yoyo doctor says whether bd answers in this checkout and what cannot be read, and yoyo status prints the same refusals.</p>
+          </div>
+        </section>
+        <section id="waiting" class="panel waiting" data-state="error" aria-labelledby="waiting-heading">
+          <div class="panel-head">
+            <h2 id="waiting-heading">Waiting on a decision</h2>
+            <p class="panel-note">work waiting on a decision a role, other work, or the harness has not made yet, in the Blocked list's groups; what waits on you is in the first section</p>
+          </div>
+          <div class="section-error" role="alert">
+            <p id="waiting-problem" class="problem">Could not be read: the operator's pause could not be read: open pause.json: input/output error</p>
+            <p id="waiting-remedy" class="remedy">The dashboard asks again every ten seconds. If this stays, yoyo status in the checkout says the same thing with more room, and yoyo doctor says what cannot be read.</p>
+          </div>
+        </section>
+        <section id="factory" class="panel factory" data-state="error" aria-labelledby="factory-heading">
+          <div class="panel-head">
+            <h2 id="factory-heading">Problems</h2>
+            <p class="panel-note">everything the harness is not doing that it should, where nothing in the ordinary flow fixes it by itself, broken first; each with how long it has stood, what it has cost, who has to act next, the work item that fixes it, and how many it covers. Work held on provider capacity is listed here as degraded. What waits on a decision is in its own sections above.</p>
+          </div>
+          <div class="section-error" role="alert">
+            <p id="factory-problem" class="problem">Could not be read: the operator's pause could not be read: open pause.json: input/output error; the run records could not be read: open runs: input/output error; the refusal log could not be read: open usage-limits.jsonl: input/output error</p>
+            <p id="factory-remedy" class="remedy">The dashboard asks again every ten seconds. If this stays, yoyo status in the checkout says the same thing with more room, and yoyo doctor says what cannot be read.</p>
+          </div>
+        </section>
+        <section id="reports" class="panel reports" data-state="error" aria-labelledby="reports-heading">
+          <div class="panel-head">
+            <h2 id="reports-heading">Reports not yet handled</h2>
+            <p class="panel-note">
+              the reports line
+              <code>yoyo status</code>
+              prints, each addressee's line, and the reports themselves in their groups
+            </p>
+          </div>
+          <div class="section-error" role="alert">
+            <p id="reports-problem" class="problem">Could not be read: the report pile could not be read: open reports: input/output error</p>
+            <p id="reports-remedy" class="remedy">The dashboard asks again every ten seconds. If this stays, yoyo status in the checkout says the same thing with more room, and yoyo doctor says what cannot be read.</p>
+          </div>
+        </section>
+        <section id="spend" class="panel spend" data-state="error" aria-labelledby="spend-heading">
+          <div class="panel-head">
+            <h2 id="spend-heading">Spend</h2>
+            <p class="panel-note">each account's provider usage as last reported, then the last 24 hours, rolling from this reading, and the last 7 local days, each split by kind</p>
+          </div>
+          <div id="usage-limits-block" class="folded-list" hidden>
+            <h3 id="usage-limits-head" class="list-head"></h3>
+            <ul id="usage-limits" class="usage-limits"></ul>
+            <p id="usage-limits-more" class="show-all-line" hidden></p>
+          </div>
+          <div class="section-error" role="alert">
+            <p id="spend-problem" class="problem">Could not be read: the spend could not be read: open streams: input/output error</p>
+            <p id="spend-remedy" class="remedy">The dashboard asks again every minute. yoyo status --spend 30 prices the same records at the terminal and names what could not be read.</p>
           </div>
         </section>
         <section id="throughput" class="panel throughput" data-state="error" aria-labelledby="throughput-heading">
           <div class="panel-head">
-            <h2 id="throughput-heading">Throughput</h2>
+            <h2 id="throughput-heading">What finished</h2>
             <p class="panel-note">
               local calendar days, today counting as the first; the endings
               <code>yoyo status</code>
-              prints, and what each cost is in the spend box above
+              prints, and what each cost is in Spend above
             </p>
           </div>
           <div class="section-error" role="alert">
             <p id="throughput-problem" class="problem">Could not be read: the recorded runs could not be read: open runs: input/output error</p>
             <p id="throughput-remedy" class="remedy">The dashboard asks again every minute. yoyo status reads the same run records at the terminal and names what could not be read.</p>
-          </div>
-        </section>
-        <section id="factory" class="panel factory" data-state="error" aria-labelledby="factory-heading">
-          <div class="panel-head">
-            <h2 id="factory-heading">Problems: broken, stalled, blocked, or degraded</h2>
-            <p class="panel-note">everything the harness is not doing that it should, where nothing in the ordinary flow fixes it by itself, broken first; each with how long it has stood, what it has cost, who has to act next, the work item that fixes it, and how many it covers. Work held on provider capacity is listed here as degraded. The entries marked yours are the ones Needs a human counts.</p>
-          </div>
-          <div class="section-error" role="alert">
-            <p id="factory-problem" class="problem">Could not be read: the operator's pause could not be read: open pause.json: input/output error; the run records could not be read: open runs: input/output error; the refusal log could not be read: open usage-limits.jsonl: input/output error</p>
-            <p id="factory-remedy" class="remedy">The dashboard asks again every ten seconds. If this stays, yoyo status in the checkout says the same thing with more room, and yoyo doctor says what cannot be read.</p>
           </div>
         </section>
         <section id="managers" class="panel managers" data-state="error" aria-labelledby="managers-heading">

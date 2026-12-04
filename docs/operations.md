@@ -8200,7 +8200,8 @@ each entry is in exactly one:
    this group at the first reading after your answer is recorded. This group is
    always printed, and reads `Nothing waits on you` when it is empty. Its count
    is the count of what waits on you on the "Needs a human" line, the
-   dashboard's top band, and the summary's "Needs your decision", for the
+   dashboard's first section and the link to it in its header, and the
+   summary's "Needs your decision", for the
    entries the Blocked list holds: none of them counts an entry that offers you
    no step.
 2. **Waiting on the Lead Product Manager**, **the architect**, and **the
@@ -8236,7 +8237,7 @@ each entry is in exactly one:
    summary, and their count is said once, beside this group's name. The "Needs
    a human" line leaves them out of every head by owner and prints one line,
    `Outside the open epics (N), not counted as waiting on anybody`, with the
-   group's sentence; the dashboard's top band and the list it opens leave them
+   group's sentence; the dashboard's list of everything waiting leaves them
    out the same way, and each such entry in `needs_human` carries
    `outside_epics: true`. Every place that says how many are outside says this
    group's count, on the dashboard and in `yoyo status` alike, although the
@@ -9150,11 +9151,12 @@ the cause is the machine's, not the work's, so no repair attempt is spent.
 `yoyo dashboard` serves what `yoyo status` reads — [the
 summary](#where-things-stand-in-five-answers-the-summary), the four lines, the
 capacity state carried under them, what the harness is spending, and what
-landed — to a browser on this machine, as one page of eight sections opening
-with the summary, with a ninth, Merge queues, shown only where the product has
-a merge queue record, and keeps serving it until you stop it. With
+landed — to a browser on this machine, as one page of nine sections opening
+with what waits on you and then the summary, with the reports not yet handled,
+the merge queues, your interventions, and the MCP calls shown in their places
+only where there are any, and keeps serving it until you stop it. With
 [`services.dashboard.hide_summary`](configuration.md#services) set, the page
-leaves the summary out and opens with the four lines:
+leaves the summary out:
 
 ```sh
 ./bin/yoyo dashboard              # a port the operating system chooses
@@ -9380,7 +9382,7 @@ empty backlog, and readiness that could not be read is said under
 
 ### The backlog page
 
-The link "The backlog over time" in the top status band opens the backlog
+The link "The backlog over time" in the main page's header opens the backlog
 page, at `/backlog`, which charts `/api/backlog` so you can see whether work
 arrives faster than it lands. It uses the main page's token, so a tab already
 signed in opens it signed in. It reads the backlog when it opens and every five
@@ -9439,7 +9441,7 @@ page's light or dark colours.
 
 ### The delivery page
 
-The link "How the work ships" in the top status band, beside the link to the
+The link "How the work ships" in the main page's header, beside the link to the
 backlog page, opens the delivery page, at `/delivery`, which charts
 `/api/delivery` so you can see how often changes merge and how safely. The
 backlog page links to it, and it links back to both. It uses the main page's
@@ -9486,7 +9488,7 @@ take the page's light or dark colours.
 
 ### The Design Documents page
 
-The link "Design Documents" in the top status band, with the number of
+The link "Design Documents" in the main page's header, with the number of
 documents due beside it, opens the Design Documents page, at `/documents`,
 which lists `/api/documents`: every design, specification, decision, and
 scoped invariant whose header names the code it covers, and every design the
@@ -9718,9 +9720,11 @@ first kind does not last.
 
 ### What the page presents
 
-Seven sections, top to bottom, and an eighth below them only where the product
-has a merge queue record, each drawn from the read model and from nothing
-else. Above them, one banner and only one, while it stands: the same sentence
+Nine sections, top to bottom, and four more in their places only where the
+product has something for them to list, in the order
+[the dashboard page design pass](designs/dashboard-page-design-pass.md) sets,
+each drawn from the read model and from nothing else, and each figure shown in
+one section only. Above them, one banner and only one, while it stands: the same sentence
 the terminal prints above the four lines when the harness is paused on the
 provider's usage window, when every role is held by one, or when the provider
 is answering nobody, and, where none of those stands, when no new work is
@@ -9758,46 +9762,23 @@ its ordinary clock. While it is backed off the page says so where it says when
 it asks again: `asks again in 20s, less often while the dashboard answers
 slowly or not at all`.
 
-1. **Where the harness stands** — opening with each account's provider usage
-   as plain information, never as a warning: the share of the week used with
-   Fable's own week beside it, each window's reset in local time with the zone
-   named, and how old the reading is, in the same sentence
-   [`yoyo status` prints](#where-the-harness-stands-the-four-lines) for it, and
-   shown whatever else the band says. Under it, where any is recorded, the
-   operator's interventions over the last day and each of the last four weeks,
-   in the lines `yoyo status` prints under the four lines
-   ([counting your hand steps](#counting-your-hand-steps)). Then a tile for each of the four lines: running
-   developer runs, conversations with a turn in flight, admitted items not
-   startable now (out of how many are admitted, how many await a decision or
-   the carrying out of one, and the ready work waiting for a developer slot),
-   and what waits on the operator, which says `nothing` in words when nothing
-   waits on the operator or anybody else. That last tile counts per mover, in the read
-   model's own vocabulary for who each entry is waiting on: its figure is what
-   waits on the operator, and beside it, out of the line's whole count — the
-   figure the terminal prints — what waits on the Lead Product Manager, the
-   architect, the development manager, and the harness, in the model's order
-   and each named only where it is not zero. The tile asks for attention when
-   something waits on the operator, not when sixty things wait on a role. Its
-   label is a button that opens [the list of what is waiting](#opening-what-is-waiting-and-on-whom),
-   each entry of which opens a card. Two
-   more tiles carry what landed today and in the last seven days, and what was
-   spent in the last twenty-four hours and the last seven days, the latter
-   prefixed `≥` or `at least` where a record that should be in it could not be
-   read and its label opening the same listing the spend box's does.
-2. **What the harness is spending** — the box above Running now, and the answer
-   to what the machine is costing right now: two columns, the last twenty-four
-   hours and the last seven local days, each with what every priced invocation
-   in it cost, how many there were, and the split by kind — runs, conversations,
-   branch reviews, side threads, and exchanges — with the count of records that could not be
-   priced named beside the figure whenever there is one, because a cost with a
-   hole in it is a floor rather than a total. The first window is **rolling**:
-   it is reckoned from the moment the reading was taken rather than from
-   midnight, so a figure read at ten past midnight is a figure about the day
-   behind you and not about ten minutes; the column says which moment. The
-   second is whole local days, today counting as the first, so it is exactly the
-   sum of the seven newest lines of the listing behind it. Under the two, a
-   label — *Every day for the past 30 days* — opens
-   [that listing](#opening-the-month-of-spend).
+1. **Waiting on you** — every entry waiting on the operator with a step he can
+   take now: the first group of [the Blocked list](#the-blocked-list-in-groups),
+   whole and open when the page loads, its count in the section's heading.
+   Each entry shows the command or the answers it takes, and an entry that is
+   a decision the page can take carries **Approve**, **Decline**, and **Ask
+   about it first**, each opening [the decisions window](#deciding-from-the-page)
+   at that decision. Where any decision waits, or the record of them could not
+   be read, one button — *Read each decision whole and decide, one at a time* —
+   opens the window on the first. With nothing waiting on the operator the
+   section is its heading and one line, `Nothing waits on you.`; with what
+   waits on him unreadable it says so rather than nothing. The page's header
+   carries the one link to it, `Waiting on you: N`, with the same count, or
+   `Waiting on you: could not be read` where the section says so, beside
+   the links to the backlog, delivery, and Design Documents pages.
+2. **Summary** — the owner summary for today or the last seven days, in the
+   read model's words, without its decisions answer, because the first section
+   is that answer; `yoyo status` still prints all of its answers.
 3. **Running now** — a card for each developer run and each conversation with a
    turn in flight: the work item's title and id, the phase (or `approved,
    resuming integration` where that is what the run is doing), how long it has
@@ -9815,13 +9796,13 @@ slowly or not at all`.
    developer slot with no run in it is listed with what it prefers,
    `Developer slot 2 is free and prefers the usability label.`, so a slot
    standing idle stays in view; with every slot idle the section lists them
-   rather than saying it is empty. The Running list the pipeline opens and an
-   item's card name the slot beside a run in flight the same way. A
+   rather than saying it is empty. The list of runs by work item, opened under
+   the cards, and an item's card name the slot beside a run in flight the same way. A
    conversation card says the agent, its role, how long the turn has been in
    flight, and how many turns are recorded before it.
-4. **Where the work stands** — the pipeline, read left to right: admitted items;
-   how many are held back — not startable now — split into the read model's
-   groups by what each waits on, exactly as the terminal's `-` lines under
+4. **Where the work stands** — admitted items; how many are held back — not
+   startable now — split into the read model's groups by what each waits on,
+   exactly as the terminal's `-` lines under
    [the not-startable line](#where-the-harness-stands-the-four-lines) count
    them: the development manager's decision, the harness carrying a decision
    out, a directive, a
@@ -9829,63 +9810,43 @@ slowly or not at all`.
    the operator's through `yoyo gate record`, ready work a switch or a missing session stops, other
    items, a role's conversation, parked by the Lead Product Manager, covered by
    other work, and not offered for a reason nothing here can read — each with
-   its next step and whose move that is, and the largest marked `(most)`; how
-   many are startable and next to be pulled — while every developer slot is
-   taken, said as `45 ready, waiting for a developer slot; 3 slots, all taken`
-   and never counted as held back, or, while a stall holds every pullable item,
-   that the harness is choosing nothing and why; how many are running, by
-   stage; and how many landed today and this week. Under it, in words, whether
-   anything held back is the operator's — the model's one sentence — then how
-   many things wait on the operator, and then how many wait on each other mover
-   — `Needs a human: 1 thing waiting on the operator; waiting on others: the
-   development manager's: 30, the harness's: 4.` — with a role's decision that
-   needs your hand counted between the two, apart from both, as the harness's
-   missing capability. Nothing a role or the harness
-   moves is said to need a person. The Not startable tile counts the held-back work and names
-   the slot wait beside the figure rather than in it. Every stage's label
-   and every pile's label is a button that opens [the list of the items in it](#opening-a-work-item).
-5. **Throughput** — two columns, today and the last seven days, each labeled
-   with the local days it covers: how many runs landed their work on the target
-   branch; the other endings, in the run history's own words (stopped on a
-   blocker, cancelled, timed out, failed, and succeeded without promoting
-   anything) — what each run ended as, never a wait it is still in, since a run
-   that stopped days ago may have been decided, re-run, or landed since; and how many runs started. What those days cost is in the spend
-   box above rather than here: a page carrying "today" in one section and "the
-   last 24 hours" in another is a page with two cost figures a reader has to
-   reconcile, and with the money moved out this section needs no pricing at all,
-   which is what keeps the page at one read of the event logs rather than two.
-6. **Problems: broken, stalled, blocked, or degraded** — everything the
-   harness is not doing that it should, where nothing in the ordinary flow
-   fixes it by itself, from `standing.problems`. It is one list drawn from
-   three: every entry on the needs-a-human line, every factory problem, and
-   every run and conversation held on provider capacity, each entry said once
-   however many of those lists carry it. The page groups it under one heading
-   per kind, broken first, each heading saying how many are under it:
-   **broken**, part of the factory itself is not working: a part that is
-   down, a task that keeps failing, or a record that cannot be read (a product
-   pass failing over and over, a part the supervisor left down, a run record
-   that will not read, the tracker or GitHub not answering); **stalled**, work
-   on an open item, or a run still going, that should be moving and is not (a
-   queue nothing pulls, a run that ended owing a step on an item still open, a
-   merge whose checks cannot be read); **blocked**, work waiting on a decision
-   somebody has not made yet (stopped runs waiting on the development manager,
-   proposed changes waiting on their owner, a step only a person can take);
-   and **degraded**, work still running, but slower
-   or limited, including work held until the AI provider has capacity for it.
-   The blocked entries are shown in the groups of
-   [the Blocked list](#the-blocked-list-in-groups), each a group that opens
-   and closes and is closed when the page loads, showing its name and count
-   while closed. What waits on you is the first group, its heading marked
-   `>> Waiting on you: N <<` and set apart in color, and each of its entries
-   shows the command or the answers it takes. A group you open stays open
-   until the page is reloaded. While epic mode is on, the work outside every
-   open epic is the last group, with its sentence, and the Blocked heading's
-   count leaves it out. Directly after the Blocked list comes
-   [the list of reports not yet handled](#reports-not-yet-handled), headed
-   `Reports not yet handled: N` with its own count, closed when the page loads,
-   its groups closed too; each of its entries reads as a report not yet
-   handled, a critical one as a critical report not yet handled, and none is
-   called blocked.
+   its next step and whose move that is, and the largest marked `(most)`, with
+   how many await a decision or the carrying out of one and the documents
+   waiting for a slot beside them; and how many are startable and next to be
+   pulled — while every developer slot is taken, said as `45 ready, waiting
+   for a developer slot; 3 slots, all taken` and never counted as held back,
+   or, while a stall holds every pullable item, that the harness is choosing
+   nothing and why. Under it, in words, whether anything held back is the
+   operator's — the model's one sentence. What is running is in Running now
+   and what landed in What finished, so neither is counted here. Every stage
+   and every pile offers *List the N items*, which opens
+   [the list of the items in it](#opening-a-work-item). With the tracker
+   unreadable the section says so in its error state.
+5. **Waiting on a decision** — every other group of
+   [the Blocked list](#the-blocked-list-in-groups): each role's, other work,
+   faults in the harness, and, while epic mode is on, the work outside every
+   open epic last, with its sentence. Each group opens and closes and is
+   closed when the page loads, showing its name and count while closed; a
+   group you open stays open until the page is reloaded. Under the groups,
+   *List the N items* opens
+   [the list of everything waiting, and on whom](#opening-what-is-waiting-and-on-whom),
+   the one place that whole is counted.
+6. **Problems** — everything the harness is not doing that it should, where
+   nothing in the ordinary flow fixes it by itself, from `standing.problems`
+   less the blocked entries, which are the two sections above. It is drawn
+   from three lists: every entry on the needs-a-human line, every factory
+   problem, and every run and conversation held on provider capacity, each
+   entry said once however many of those lists carry it. The page groups it
+   under one heading per kind, broken first, each heading saying how many are
+   under it: **broken**, part of the factory itself is not working: a part
+   that is down, a task that keeps failing, or a record that cannot be read (a
+   product pass failing over and over, a part the supervisor left down, a run
+   record that will not read, the tracker or GitHub not answering);
+   **stalled**, work on an open item, or a run still going, that should be
+   moving and is not (a queue nothing pulls, a run that ended owing a step on
+   an item still open, a merge whose checks cannot be read); and
+   **degraded**, work still running, but slower or limited, including work
+   held until the AI provider has capacity for it.
    Last comes **Leftovers of
    finished work**, which opens closed with its count in the heading and is
    never counted as stalled: a finished run's entry on a closed item, and a run
@@ -9902,10 +9863,7 @@ slowly or not at all`.
    item, or `none admitted yet`. The fixing item is the open item whose own
    text cites the problem's record — a run's, a report's, or a proposed
    change's identifier — the most urgent first, or the item the registry names
-   as closing a gap in the harness. An entry whose move is yours says
-   `yours` beside its kind, and those entries are exactly what **Needs a
-   human** counts as waiting on the operator: an entry beside the line that
-   the registry gives to the operator is put on the line too. A merge GitHub
+   as closing a gap in the harness. A merge GitHub
    has queued with its checks passing is not listed.
 
    Provider capacity has no section of its own. The provider holding every
@@ -9928,23 +9886,16 @@ slowly or not at all`.
    role's pass that found something and left no trace of it are listed here
    as they are on the attention line. A list it could not read whole says so
    above the entries.
-7. **Program managers** — each [program manager](designs/program-manager.md)
-   instance `standing.program_managers` carries, which is the list `yoyo
-   status` prints [under the four lines](#where-the-harness-stands-the-four-lines),
-   by name, opening with the three lists its lane report opens with —
-   **Completed** and **Handed off** in the last 24 hours, and **Blocked on a
-   human** — one line per entry, or `none`; then its lane; its status as a word in a badge — **blocked**, **stale**,
-   or **working**, derived by the read model and never by the page — and,
-   where the word is not `working`, why, in the terminal's words, both halves
-   where an instance is stale and blocked at once; under any word, the pass it
-   missed since its last completed one, in the words its `yoyo status` line
-   uses, with the time in the reader's zone; when its last pass
-   completed; when its report was written, or that it has written none; how
-   many restart requests it has open; and a button that
-   [opens its current report](#opening-a-program-managers-report).
+7. **Reports not yet handled** — shown only where a report stands unhandled
+   or the reports could not be read: the reports line `yoyo status` prints,
+   each addressee's line under it, and then
+   [the list of reports not yet handled](#reports-not-yet-handled), headed
+   `Reports not yet handled: N` with its own count, closed when the page
+   loads, its groups closed too; each of its entries reads as a report not yet
+   handled, a critical one as a critical report not yet handled, and none is
+   called blocked.
 8. **Merge queues** — shown only where the product has a merge queue record;
-   a product with none shows no panel at all, so the page is the seven
-   sections above. For each target branch: how many changes wait to land and
+   a product with none shows no panel at all. For each target branch: how many changes wait to land and
    how many left the queue, a change handed back among those that left, what
    the queue's worker last found, why the queue last refused a change where it
    did, and one line per change, the ones waiting first and then at most the
@@ -9961,11 +9912,62 @@ slowly or not at all`.
    [Merge queues on `yoyo status` and the dashboard](work.md#merge-queues-on-yoyo-status-and-the-dashboard)
    says the same for the terminal. While shown it is ready, or says what could
    not be read; it is never shown loading or empty.
+9. **Spend** — opening with each account's provider usage as plain
+   information, never as a warning: the share of the week used with Fable's
+   own week beside it, each window's reset in local time with the zone named,
+   and how old the reading is, in the same sentence
+   [`yoyo status` prints](#where-the-harness-stands-the-four-lines) for it,
+   shown whatever else the section says. Then the answer to what the machine
+   is costing right now: two columns, the last twenty-four
+   hours and the last seven local days, each with what every priced invocation
+   in it cost, how many there were, and the split by kind — runs, conversations,
+   branch reviews, side threads, and exchanges — with the count of records that could not be
+   priced named beside the figure whenever there is one, because a cost with a
+   hole in it is a floor rather than a total. The first window is **rolling**:
+   it is reckoned from the moment the reading was taken rather than from
+   midnight, so a figure read at ten past midnight is a figure about the day
+   behind you and not about ten minutes; the column says which moment. The
+   second is whole local days, today counting as the first, so it is exactly the
+   sum of the seven newest lines of the listing behind it. Under the two, a
+   label — *Every day for the past 30 days* — opens
+   [that listing](#opening-the-month-of-spend), and another what the spend
+   accomplished.
+10. **What finished** — two columns, today and the last seven days, each labeled
+   with the local days it covers: how many runs landed their work on the target
+   branch, with *List the N items* opening those runs; the other endings, in the run history's own words (stopped on a
+   blocker, cancelled, timed out, failed, and succeeded without promoting
+   anything) — what each run ended as, never a wait it is still in, since a run
+   that stopped days ago may have been decided, re-run, or landed since; and how many runs started. What those days cost is in Spend
+   above rather than here: a page carrying "today" in one section and "the
+   last 24 hours" in another is a page with two cost figures a reader has to
+   reconcile, and with the money moved out this section needs no pricing at all,
+   which is what keeps the page at one read of the event logs rather than two.
+11. **Program managers** — each [program manager](designs/program-manager.md)
+   instance `standing.program_managers` carries, which is the list `yoyo
+   status` prints [under the four lines](#where-the-harness-stands-the-four-lines),
+   by name, opening with the three lists its lane report opens with —
+   **Completed** and **Handed off** in the last 24 hours, and **Blocked on a
+   human** — one line per entry, or `none`; then its lane; its status as a word in a badge — **blocked**, **stale**,
+   or **working**, derived by the read model and never by the page — and,
+   where the word is not `working`, why, in the terminal's words, both halves
+   where an instance is stale and blocked at once; under any word, the pass it
+   missed since its last completed one, in the words its `yoyo status` line
+   uses, with the time in the reader's zone; when its last pass
+   completed; when its report was written, or that it has written none; how
+   many restart requests it has open; and a button that
+   [opens its current report](#opening-a-program-managers-report).
+12. **The operator's interventions** — shown only where any is recorded or
+    the record could not be read: the last day and each of the last four
+    weeks, in the lines `yoyo status` prints under the four lines
+    ([counting your hand steps](#counting-your-hand-steps)).
+13. **MCP calls** — shown only where the product has made some: the calls the
+    harness made to MCP servers in the last 24 hours, by tool and how each
+    ended.
 
 Every section has four states and shows exactly one. **Loading** says it is
 reading, and for the spend box that it is pricing the last thirty days, with one
 slow pulse that stops for a reader who asked for reduced motion. **Empty** says
-in a sentence that there is nothing — the harness is idle, nothing is running,
+in a sentence that there is nothing — nothing waits on you, nothing is running,
 the backlog is empty, nothing ran in the last seven days, nothing was spent in
 the last thirty days (and, where anything has ever been priced, how far back the
 oldest priced record goes),
@@ -9975,12 +9977,8 @@ it and a panel nobody filled look the same. **Error** says what could not be
 read, in the read model's own words, and what to do: which command says the
 same thing with more room, and that the page keeps asking. **Ready** is the
 content above. A section whose sources could only partly be read stays ready
-and lists each unreadable source under its content, and a tile or a stage
-whose source could not be read shows a dash and the words `could not be read`
-in the figure's place — the pipeline with the tracker unreadable still draws
-what is running and what landed, and its first three stages say they could not
-be read; nothing on the page ever shows a zero for a line the model did not
-answer.
+and lists each unreadable source under its content; nothing on the page ever
+shows a zero for a line the model did not answer.
 
 Every distinction survives without colour. A state is a word in a badge as
 well as a tint, a problem is `Could not be read` as well as a red rule, a
@@ -9999,8 +9997,7 @@ between them should not have to translate.
 
 ### Opening the month of spend
 
-The spend box's label — *Every day for the past 30 days* — and the band's
-**Cost** tile each open one listing, in the same pop-up the groupings below
+The spend box's label — *Every day for the past 30 days* — opens one listing, in the same pop-up the groupings below
 open in and with the same four states: one line per local day, newest first,
 with what that day cost, how many invocations it was, and the split by kind.
 Its empty state is a month in which nothing was spent, said in the box's own
@@ -10078,34 +10075,34 @@ and is written as text, under the same policy as the rest of the page.
 
 ### Opening what is waiting, and on whom
 
-The **Needs a human** tile counts; its label opens the list of everything the
-fourth line carries, the operator's and every other mover's, headed *What is
+*List the N items* under the groups of Waiting on a decision opens the list
+of everything the fourth line carries, the operator's and every other mover's, headed *What is
 waiting, and on whom* — not *Needs a human*, because most of what it lists is
 a role's or the harness's to move, and each entry of the list opens a card, in the same two pop-ups as
 above. Both are drawn from [the structured entries the standing
 carries](#where-the-harness-stands-the-four-lines) under
 `standing.needs_human` and from nothing else — the page never reads the
 tracker or the amendment store for them — and both are drawn again on every
-poll while they are open, so they stay as live as the tile.
+poll while they are open, so they stay as live as the page.
 
 **The list.** Each entry is the thing waiting, in the sentence the terminal
 prints for it, with its `kind` under it and the terminal's second sentence
 beside — who it is waiting on and what settles it, `the architect's — nothing
 reaches the document until they or the operator decide it` — in the movers'
-order, the operator's first, so the list opens on what the tile's figure
-counted; within one mover the entries are in the terminal's order. The list
+order, the operator's first, so the list opens on what Waiting on you
+counts; within one mover the entries are in the terminal's order. The list
 carries the terminal's heads: **Yours to decide** over the operator's
 entries, **A role's decision that needs your hand** over each role's decision
 the harness cannot yet carry out — each with the role that decided, what to
 type, and the item that ends the need beside it, and on its card the same
 under *Needs your hand*, *What the harness cannot yet do*, *What to type*, and
 *Ends once this lands* — and **Waiting on others** over the rest. An entry
-carrying a hand is never under the first head, and the tile's figure never
-counts it; the tile's detail counts it apart. It has the
+carrying a hand is never under the first head, and Waiting on you never
+counts it. It has the
 four states the grouping list has: **empty**
 saying `Nothing waits on the operator or anybody else.`, **error** with the reason the line could
-not be read — the tile showing a dash still opens it, so the reason is
-readable in full — **loading** while the standing has not arrived, and
+not be read, when a reading since the list was opened could not read it,
+**loading** while the standing has not arrived, and
 **ready**. Each sentence is a button that opens the entry's card.
 
 **An entry's card.** Headed by what sort of thing it is, in plain words — *A
@@ -10194,11 +10191,11 @@ mover is you, opened into the records they carry. Today there are three kinds:
 Work an agent proposed in a conversation is not on the line naming you, so it
 is not on the page's list either. The standing carries the list under
 `standing.operator_decisions`, read from the same derivation the line is built
-from, and while anything is on it the band shows a **Your decisions** tile
-counting it. Anything on the line that no verb approves, declines, or answers
+from, and while anything is on it Waiting on you offers a button that opens
+the window on it. Anything on the line that no verb approves, declines, or answers
 — a hold, a directive, a step only a person can take — stays where it was.
 
-**Your decisions** opens a pop-up headed by what sort of decision it is, with
+That button opens a pop-up headed by what sort of decision it is, with
 `1 of 3` and when the standing was read under the heading, and the decision
 whole under it: what it is, then [what changes, its before and after, what
 approving and declining lead to, and why it is
@@ -10368,11 +10365,12 @@ and dropping the hidden ones — one file per scenario — `quiet`, `busy`,
 `refused`, `unreachable`,
 `wrong-token`, `stale`, `snapshot`, `snapshot-old`, `snapshot-failed`, and
 `signin` for the page, `spend-days`,
-`spend-days-empty`, `spend-days-error`, and `spend-days-loading` for the month
-behind the spend box, `decisions` and `decisions-unreadable` for the band's
-**Your decisions** tile, and `card`, `card-loading`,
+`spend-days-empty` and `spend-days-error` for the month
+behind the spend box, `decisions` and `decisions-unreadable` for the decisions
+in Waiting on you, `interventions` and `interventions-unreadable` for the
+operator's interventions, and `card`, `card-loading`,
 `card-missing`, `card-refused`, `grouping`, `grouping-landed`,
-`grouping-empty`, `grouping-error`, `grouping-loading`, `grouping-card`,
+`grouping-empty`, `grouping-error`, `grouping-card`,
 `closed`, and `closed-after-poll` for the pop-ups on work items, and
 `attention`, `attention-empty`, `attention-error`, `attention-amendment`,
 `attention-owed-step`, `attention-carried-item`,

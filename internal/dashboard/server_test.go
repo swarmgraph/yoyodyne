@@ -558,11 +558,11 @@ func TestEscapesEveryValueReachingHTML(t *testing.T) {
 	}
 }
 
-// The page counts each of the four lines from the list the model carries and
-// replaces the count with "could not be read" where the model says that line
-// could not be — never a zero assembled from nothing, which is the rule every
-// surface of the read model holds. The script is static, so this holds it to
-// naming each line's problem field beside its list.
+// The page draws each of the four lines in the section that is its home and
+// says "could not be read" where the model says that line could not be —
+// never a zero assembled from nothing, which is the rule every surface of the
+// read model holds. The script is static, so this holds it to reading each
+// line's problem field beside its list.
 func TestThePageSaysAnUnreadableLineInPlaceOfItsCount(t *testing.T) {
 	t.Parallel()
 	w := serve(t, stubReader{standing: standingWith("title")})
@@ -573,8 +573,8 @@ func TestThePageSaysAnUnreadableLineInPlaceOfItsCount(t *testing.T) {
 		{"not_startable", "not_startable_problem"},
 		{"needs_human", "needs_human_problem"},
 	} {
-		if !strings.Contains(script, `list: "`+line.list+`", problem: "`+line.problem+`"`) {
-			t.Fatalf("the script does not pair %q with %q:\n%s", line.list, line.problem, script)
+		if !strings.Contains(script, "standing."+line.list) || !strings.Contains(script, "standing."+line.problem) {
+			t.Fatalf("the script does not read %q beside %q:\n%s", line.list, line.problem, script)
 		}
 	}
 	if !strings.Contains(script, "could not be read") {
