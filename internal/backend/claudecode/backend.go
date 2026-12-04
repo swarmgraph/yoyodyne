@@ -340,12 +340,14 @@ var readOnlyTools = []string{}
 //   - Read, Glob, and Grep need no approval inside the working directory, which
 //     is the worktree, and outside it they ask, which a non-interactive session
 //     refuses. So the files a reviewer can open are the worktree's.
-//   - Bash runs only the read-only Git commands reviewerSettings allows, and
+//   - Bash runs only the read-only Git commands in reviewerGitCommands, and
 //     none of them with a path outside the worktree, an option that reads or
-//     runs something outside the repository, or shell expansion
-//     (reviewerRefusedPatterns). It runs inside the OS sandbox with the
-//     worktree refused for writing and no network; a command not on that list
-//     asks, and is refused the same way.
+//     runs something outside the repository, or shell expansion. The guard the
+//     settings' hook runs before every call holds that in code
+//     (GuardReadingTool), and also refuses Read, Glob and Grep any path outside
+//     the worktree; the permission rules (reviewerRefusedPatterns) say the same
+//     again behind it. Bash runs inside the OS sandbox with the worktree
+//     refused for writing and no network.
 //   - Git is told to take no optional lock, so `git status` does not rewrite the
 //     index it reads (reviewerEnvironment).
 //
@@ -411,8 +413,11 @@ var reviewerRefusedPatterns = []string{
 // The sandbox refuses writes to the worktree, which it would otherwise allow
 // as the working directory, and allows no network. It is required to be running
 // (failIfUnavailable), never falls back to running a command unsandboxed, and
-// does not approve a command just because it is sandboxed, so the allow list
-// below is the whole of what runs. The worktree is named in both spellings an
+// does not approve a command just because it is sandboxed. The allow list is not
+// the whole of what runs, because the CLI runs commands it counts as read-only
+// with no rule; the guard the settings' hook runs before every tool call is
+// (readguard.go), and it refuses every program but Git and every path outside
+// the worktree. The worktree is named in both spellings an
 // absolute path takes -- the leading `//` the CLI's own path rules use and the
 // plain one its sandbox runtime reads -- so the refusal does not rest on which
 // of them this version applies; the other names a path that does not exist.
@@ -430,6 +435,10 @@ func reviewerSettings(directory, services string) (string, error) {
 		deny = append(deny, "Bash("+pattern+")")
 	}
 	deny = append(deny, readDenyRules(services)...)
+	hooks, err := readGuardHook(worktree)
+	if err != nil {
+		return "", err
+	}
 	encoded, err := json.Marshal(map[string]any{
 		"sandbox": map[string]any{
 			"enabled":                  true,
@@ -440,6 +449,7 @@ func reviewerSettings(directory, services string) (string, error) {
 			"filesystem":               map[string]any{"denyWrite": []string{"/" + worktree, worktree}, "denyRead": []string{services}},
 		},
 		"permissions": map[string]any{"allow": allow, "deny": deny},
+		"hooks":       hooks,
 	})
 	if err != nil {
 		return "", fmt.Errorf("encode the settings a reviewer is given: %w", err)
@@ -458,7 +468,7 @@ var reviewerToolsNote = func() string {
 		commands = append(commands, "git "+command)
 	}
 	return "Your tools in this session: Read, Glob, and Grep for files inside the worktree under review, and Bash for these Git commands only: " +
-		strings.Join(commands, ", ") + ". Bash refuses any other command, a path outside the worktree, a redirection with < or >, $ or backquotes, " +
+		strings.Join(commands, ", ") + ". Bash runs one Git command at a time: it refuses any other program, a pipe or a second command, a path outside the worktree, a redirection with < or >, $ or backquotes, " +
 		"and the options --no-index, -O, --orderfile, --output, --ext-diff, --textconv, and --filters. Search file contents with Grep rather than git grep, " +
 		"and read a file at a commit with git show <commit>:<path>."
 }()
@@ -1107,7 +1117,18 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (backend.R
 		// Repository instruction files are evidence, not harness policy. Safe
 		// mode prevents a checked-in CLAUDE.md from entering the provider's
 		// system context alongside an immutable harness contract.
-		args = append(args, "--safe-mode")
+		//
+		// A session that inspects a directory is the exception, because safe
+		// mode also turns off hooks, and the guard in front of its tools is a
+		// hook (readguard.go). It goes without, and the empty settings sources
+		// (contextArgs) are what keep the checkout's instruction files out of
+		// it, CLAUDE.md, CLAUDE.local.md, .claude/rules and a folder's own
+		// CLAUDE.md among them, and the folder above's too:
+		// TestTheInstalledCLIRunsOnlyGitAndReadsNothingOutsideTheCheckout asks
+		// the installed CLI.
+		if !inspects {
+			args = append(args, "--safe-mode")
+		}
 		args = append(args, stableSystemPromptFlag)
 	}
 	if subagent != "" {

@@ -22,6 +22,11 @@ func TestMain(m *testing.M) {
 	if handled := actAsSandboxProbeCLI(); handled {
 		return
 	}
+	// The reading sessions' hook runs this process's own executable as the
+	// guard, which under test is this test binary.
+	if len(os.Args) == 4 && os.Args[1] == readGuardCommand[0] && os.Args[2] == readGuardCommand[1] {
+		os.Exit(GuardReadingTool(os.Args[3], os.Stdin, os.Stderr))
+	}
 	state, err := os.MkdirTemp("", "yoyodyne-claudecode-test-")
 	if err == nil {
 		testState = state
