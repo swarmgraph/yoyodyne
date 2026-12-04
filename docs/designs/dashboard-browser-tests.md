@@ -7,19 +7,28 @@ supports:
 covers:
     - internal/dashboard/fixtureserver
     - internal/dashboard/testdata
-checked_at: 18570f5b90775200b0af16f18e1622794088128e
+checked_at: f4ef0b50a5f8e3c5d360a672e751fe91791a49d6
 status: active
 revisions:
     - action: created
       by: architect
       at: 2026-12-04T03:08:18.569118Z
       reason: 'yoyodyne-9515.1: the browser test design the operator asked for on December 3, 2026: Playwright 1.56.1 and its Chromium, packages through an install step, tests run outside the developer sandbox as a path check and an environment, a long sample built by the existing sample data server, the first five checks, the exact configuration the operator''s assistant adds, and four build pieces in order. Resent with four hyphenated words reworded after the word check refused the first copy.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T06:53:59.859183Z
+      reason: 'yoyodyne-9515: rules on the developer''s report from the first browser checks piece (yoyodyne-le39) that Chromium starts inside the developer sandbox as one process. A developer may run the tests that way before submitting, as its own evidence; the harness''s normal run outside the sandbox stays the only check that decides a change. Resent after the word check refused one hyphenated compound.'
 approvals:
     - policy: approvals.designs
       revision: 0
       by: harness
       at: 2026-12-04T03:08:18.569118Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5053, for document-5053.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 1
+      by: harness
+      at: 2026-12-04T06:53:59.859183Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5083, for document-5083.1 under the automatic approval policy
 ---
 # Browser tests for the dashboard
 
@@ -55,7 +64,7 @@ There is no lock file. A lock file has to be written by a program that reads the
 
 ### Where the tests run: outside the developer's sandbox, in two ways
 
-Chromium will not start inside the developer's sandbox: it cannot create the socket file it makes on start. So the tests run where the harness runs its own checks, outside that sandbox. A developer cannot run them itself; it sees their results after it submits.
+The check that decides whether a change passes runs where the harness runs its own checks, outside the developer's sandbox, with Chromium working normally. Chromium as it normally starts will not start inside the developer's sandbox: it cannot create the socket file it makes on start.
 
 They run in two ways, and both are needed:
 
@@ -67,6 +76,27 @@ An item that names the environment and touches the dashboard runs the suite twic
 When Chromium or the packages are missing, `make dashboard-browser` prints a line starting `yoyo check could not run:` that names what is missing and the install command, and exits non-zero. Following the harness's rule for checks that could not run, that spends no repair attempt and does not stop the change. Only a check that ran and failed fails the change.
 
 Not covered, and said here so nobody assumes otherwise: the merge queue runs its own list of checks (`merge_queue_checks`), which does not include path checks, so the browser tests do not run on the combined merge candidate. GitHub's checks do not run them either. A dashboard break that appears only when two changes are combined is found by the next dashboard change's check.
+
+#### A developer's own run, with Chromium as one process
+
+Added December 4, 2026, from the developer's report on the first checks piece (yoyodyne-le39): Chromium does start inside the developer's sandbox when it is launched with its `--single-process` option, which runs the whole browser as one process. The rest of this section is the ruling on that.
+
+**Decided.** A developer may run the same tests inside its own run, with Chromium as one process, to see their result before it submits:
+
+- `playwright.config.js` adds `--single-process` to Chromium's launch arguments when the environment variable `DASHBOARD_BROWSER_ONE_PROCESS` is `1`, and only then. Nothing else in the configuration changes with it.
+- A Makefile target `dashboard-browser-one-process` runs every test in both windows with that variable set, after the same check of the packages and Chromium that `dashboard-browser` makes, printing the same `yoyo check could not run:` line when either is missing.
+- A developer whose change touches `internal/dashboard` runs `make dashboard-browser-one-process` before it submits and records the result as its own evidence, as it records any other check it ran.
+
+**What that result is not.** It is the developer's evidence, never the check. Chromium describes running as one process as unsupported and meant for debugging: memory is shared between what are normally separate processes, and parts of the browser's own security work differently. A change passes or fails the browser tests only on `make dashboard-browser` run by the harness outside the sandbox, as above. Neither the path check nor the environment ever sets `DASHBOARD_BROWSER_ONE_PROCESS`. A reviewer reads the developer's result as a sign the change was tried, and judges the browser tests by the harness's run.
+
+**When it breaks.** If Chromium crashes or will not start as one process, that says nothing against the change. The developer records what happened and submits; the harness's run decides. Neither the developer nor the reviewer treats such a crash as a failed check, and no repair attempt is spent on it.
+
+**Rejected.**
+
+- **Leaving it unsupported.** Every fix piece of the dashboard epic would learn its browser result only after it submits, and each miss would cost a repair round. The one-process run costs nothing to the harness and catches most layout mistakes earlier.
+- **Running the harness's check as one process too.** That would make the check that decides a change run in a mode Chromium itself does not support, to save nothing: the harness's own checks already run outside the sandbox, where Chromium starts normally.
+
+**Build.** About 100 changed lines: the variable in `playwright.config.js`, the Makefile target, a paragraph in `docs/developing-yoyo.md` replacing its statement that a developer run cannot run the tests, the Makefile comment above the browser targets corrected the same way, and a test in `internal/composition` holding the new target, like the other two, to printing the line saying the check could not run when the packages or Chromium are missing. Under the work-item size rule it is too small to stand alone, so it is combined with the next piece that changes `internal/dashboard/browser`, not with the first checks piece already being worked.
 
 ### How a test reaches the page: the sample data server
 
