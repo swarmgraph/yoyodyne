@@ -77,10 +77,10 @@ func TestServesTheBacklogPageWithoutTheTokenAndNothingOfTheReadModel(t *testing.
 		t.Fatalf("backlog page to a foreign host: %d", response.StatusCode)
 	}
 
-	// The main page reaches it from the top status band.
+	// The main page reaches it from its header.
 	_, main := w.get("/", nil)
-	if !regexp.MustCompile(`(?s)id="band".*<a class="page-link" href="/backlog">.*id="spend"`).MatchString(main) {
-		t.Fatalf("the top status band carries no link to the backlog page:\n%s", main)
+	if !regexp.MustCompile(`(?s)<header>.*<a class="page-link" href="/backlog">.*</header>`).MatchString(main) {
+		t.Fatalf("the main page's header carries no link to the backlog page:\n%s", main)
 	}
 }
 

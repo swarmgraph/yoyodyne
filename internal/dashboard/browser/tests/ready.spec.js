@@ -15,7 +15,7 @@ for (const sample of ["quiet", "long"]) {
     await expect(page).toHaveTitle("yoyodyne — yoyo dashboard");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("yoyodyne");
     await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
-    await expect(page.locator("#band")).not.toHaveAttribute("data-state", "loading");
+    await expect(page.locator("#yours")).not.toHaveAttribute("data-state", "loading");
     await expect(page.getByText("The read model could not be read")).toBeHidden();
     await expect(page.locator('.panel[data-state="error"]')).toHaveCount(0);
   });

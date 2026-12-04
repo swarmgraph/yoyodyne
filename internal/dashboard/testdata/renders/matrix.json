@@ -2,14 +2,16 @@
   "outside-epics-reports": {
     "page": "ready",
     "sections": {
+      "yours": "empty",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -21,14 +23,16 @@
   "outside-epics": {
     "page": "ready",
     "sections": {
+      "yours": "empty",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -40,13 +44,14 @@
   "pass-failures": {
     "page": "ready",
     "sections": {
+      "yours": "empty",
       "summary": "ready",
-      "band": "empty",
-      "spend": "empty",
       "live": "empty",
       "pipeline": "empty",
-      "throughput": "empty",
+      "waiting": "empty",
       "factory": "ready",
+      "spend": "empty",
+      "throughput": "empty",
       "managers": "empty"
     },
     "popups": {
@@ -59,13 +64,14 @@
   "pass-failures-unreadable": {
     "page": "ready",
     "sections": {
+      "yours": "empty",
       "summary": "ready",
-      "band": "empty",
-      "spend": "empty",
       "live": "empty",
       "pipeline": "empty",
-      "throughput": "empty",
+      "waiting": "empty",
       "factory": "error",
+      "spend": "empty",
+      "throughput": "empty",
       "managers": "empty"
     },
     "popups": {
@@ -78,13 +84,14 @@
   "queues": {
     "page": "ready",
     "sections": {
+      "yours": "empty",
       "summary": "ready",
-      "band": "empty",
-      "spend": "empty",
       "live": "empty",
       "pipeline": "empty",
-      "throughput": "empty",
+      "waiting": "empty",
       "factory": "empty",
+      "spend": "empty",
+      "throughput": "empty",
       "managers": "empty",
       "queues": "ready"
     },
@@ -98,13 +105,14 @@
   "queues-stopped": {
     "page": "ready",
     "sections": {
+      "yours": "empty",
       "summary": "ready",
-      "band": "empty",
-      "spend": "empty",
       "live": "empty",
       "pipeline": "empty",
-      "throughput": "empty",
+      "waiting": "empty",
       "factory": "empty",
+      "spend": "empty",
+      "throughput": "empty",
       "managers": "empty",
       "queues": "ready"
     },
@@ -118,13 +126,14 @@
   "queues-unreadable": {
     "page": "ready",
     "sections": {
+      "yours": "empty",
       "summary": "ready",
-      "band": "empty",
-      "spend": "empty",
       "live": "empty",
       "pipeline": "empty",
-      "throughput": "empty",
+      "waiting": "empty",
       "factory": "empty",
+      "spend": "empty",
+      "throughput": "empty",
       "managers": "empty",
       "queues": "error"
     },
@@ -138,13 +147,14 @@
   "mcp-calls": {
     "page": "ready",
     "sections": {
+      "yours": "empty",
       "summary": "ready",
-      "band": "empty",
-      "spend": "empty",
       "live": "empty",
       "pipeline": "empty",
-      "throughput": "empty",
+      "waiting": "empty",
       "factory": "empty",
+      "spend": "empty",
+      "throughput": "empty",
       "managers": "empty",
       "mcp": "ready"
     },
@@ -158,13 +168,14 @@
   "mcp-calls-unreadable": {
     "page": "ready",
     "sections": {
+      "yours": "empty",
       "summary": "ready",
-      "band": "empty",
-      "spend": "empty",
       "live": "empty",
       "pipeline": "empty",
-      "throughput": "empty",
+      "waiting": "empty",
       "factory": "empty",
+      "spend": "empty",
+      "throughput": "empty",
       "managers": "empty",
       "mcp": "error"
     },
@@ -178,13 +189,14 @@
   "run-steps": {
     "page": "ready",
     "sections": {
+      "yours": "empty",
       "summary": "ready",
-      "band": "ready",
-      "spend": "empty",
       "live": "ready",
-      "pipeline": "ready",
-      "throughput": "empty",
+      "pipeline": "empty",
+      "waiting": "ready",
       "factory": "ready",
+      "spend": "empty",
+      "throughput": "empty",
       "managers": "empty"
     },
     "popups": {
@@ -197,13 +209,14 @@
   "signin": {
     "page": "signin",
     "sections": {
+      "yours": "loading",
       "summary": "loading",
-      "band": "loading",
-      "spend": "loading",
       "live": "loading",
       "pipeline": "loading",
-      "throughput": "loading",
+      "waiting": "loading",
       "factory": "loading",
+      "spend": "loading",
+      "throughput": "loading",
       "managers": "loading"
     },
     "popups": {
@@ -216,13 +229,14 @@
   "loading": {
     "page": "loading",
     "sections": {
+      "yours": "loading",
       "summary": "loading",
-      "band": "loading",
-      "spend": "loading",
       "live": "loading",
       "pipeline": "loading",
-      "throughput": "loading",
+      "waiting": "loading",
       "factory": "loading",
+      "spend": "loading",
+      "throughput": "loading",
       "managers": "loading"
     },
     "popups": {
@@ -235,13 +249,14 @@
   "quiet": {
     "page": "ready",
     "sections": {
+      "yours": "empty",
       "summary": "empty",
-      "band": "empty",
-      "spend": "empty",
       "live": "empty",
       "pipeline": "empty",
-      "throughput": "empty",
+      "waiting": "empty",
       "factory": "empty",
+      "spend": "empty",
+      "throughput": "empty",
       "managers": "empty"
     },
     "popups": {
@@ -254,14 +269,16 @@
   "busy": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -273,13 +290,14 @@
   "slots": {
     "page": "ready",
     "sections": {
+      "yours": "empty",
       "summary": "ready",
-      "band": "ready",
-      "spend": "empty",
       "live": "ready",
-      "pipeline": "ready",
-      "throughput": "empty",
+      "pipeline": "empty",
+      "waiting": "empty",
       "factory": "empty",
+      "spend": "empty",
+      "throughput": "empty",
       "managers": "empty"
     },
     "popups": {
@@ -292,13 +310,14 @@
   "slots-idle": {
     "page": "ready",
     "sections": {
+      "yours": "empty",
       "summary": "ready",
-      "band": "empty",
-      "spend": "empty",
       "live": "ready",
       "pipeline": "empty",
-      "throughput": "empty",
+      "waiting": "empty",
       "factory": "empty",
+      "spend": "empty",
+      "throughput": "empty",
       "managers": "empty"
     },
     "popups": {
@@ -311,13 +330,14 @@
   "slots-epics": {
     "page": "ready",
     "sections": {
+      "yours": "empty",
       "summary": "ready",
-      "band": "empty",
-      "spend": "empty",
       "live": "ready",
       "pipeline": "empty",
-      "throughput": "empty",
+      "waiting": "empty",
       "factory": "empty",
+      "spend": "empty",
+      "throughput": "empty",
       "managers": "empty"
     },
     "popups": {
@@ -330,14 +350,17 @@
   "unhandled-reports": {
     "page": "ready",
     "sections": {
+      "yours": "empty",
       "summary": "ready",
-      "band": "empty",
-      "spend": "empty",
       "live": "empty",
       "pipeline": "empty",
-      "throughput": "empty",
+      "waiting": "empty",
       "factory": "empty",
-      "managers": "empty"
+      "spend": "empty",
+      "throughput": "empty",
+      "managers": "empty",
+      "reports": "ready",
+      "interventions": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -349,13 +372,14 @@
   "held": {
     "page": "ready",
     "sections": {
+      "yours": "empty",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
+      "spend": "ready",
+      "throughput": "ready",
       "managers": "empty"
     },
     "popups": {
@@ -368,14 +392,16 @@
   "roles": {
     "page": "ready",
     "sections": {
+      "yours": "empty",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -387,13 +413,14 @@
   "degraded": {
     "page": "ready",
     "sections": {
+      "yours": "error",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
-      "pipeline": "ready",
-      "throughput": "ready",
+      "pipeline": "error",
+      "waiting": "error",
       "factory": "ready",
+      "spend": "ready",
+      "throughput": "ready",
       "managers": "ready"
     },
     "popups": {
@@ -406,14 +433,16 @@
   "unreadable": {
     "page": "ready",
     "sections": {
+      "yours": "error",
       "summary": "ready",
-      "band": "error",
-      "spend": "error",
       "live": "error",
       "pipeline": "error",
-      "throughput": "error",
+      "waiting": "error",
       "factory": "error",
-      "managers": "error"
+      "spend": "error",
+      "throughput": "error",
+      "managers": "error",
+      "reports": "error"
     },
     "popups": {
       "grouping": "closed",
@@ -425,14 +454,16 @@
   "summary-week": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -444,14 +475,16 @@
   "summary-detail": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -463,14 +496,16 @@
   "summary-stopped": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -482,14 +517,16 @@
   "summary-refused": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "error",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -501,14 +538,16 @@
   "throughput-pending": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "loading",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "loading",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -520,14 +559,16 @@
   "throughput-refused": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "error",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "error",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -539,14 +580,16 @@
   "spend-pending": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "loading",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "loading",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -558,13 +601,14 @@
   "refused": {
     "page": "error",
     "sections": {
+      "yours": "loading",
       "summary": "loading",
-      "band": "loading",
-      "spend": "loading",
       "live": "loading",
       "pipeline": "loading",
-      "throughput": "loading",
+      "waiting": "loading",
       "factory": "loading",
+      "spend": "loading",
+      "throughput": "loading",
       "managers": "loading"
     },
     "popups": {
@@ -577,13 +621,14 @@
   "unreachable": {
     "page": "error",
     "sections": {
+      "yours": "loading",
       "summary": "loading",
-      "band": "loading",
-      "spend": "loading",
       "live": "loading",
       "pipeline": "loading",
-      "throughput": "loading",
+      "waiting": "loading",
       "factory": "loading",
+      "spend": "loading",
+      "throughput": "loading",
       "managers": "loading"
     },
     "popups": {
@@ -596,13 +641,14 @@
   "wrong-token": {
     "page": "signin",
     "sections": {
+      "yours": "loading",
       "summary": "loading",
-      "band": "loading",
-      "spend": "loading",
       "live": "loading",
       "pipeline": "loading",
-      "throughput": "loading",
+      "waiting": "loading",
       "factory": "loading",
+      "spend": "loading",
+      "throughput": "loading",
       "managers": "loading"
     },
     "popups": {
@@ -615,14 +661,16 @@
   "stale": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -634,14 +682,16 @@
   "throughput-stale": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -653,14 +703,16 @@
   "snapshot": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -672,14 +724,16 @@
   "snapshot-old": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -691,14 +745,16 @@
   "snapshot-slow": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -710,14 +766,16 @@
   "listing": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -729,14 +787,16 @@
   "listing-failed": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -748,14 +808,16 @@
   "tracker-reach": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -767,14 +829,16 @@
   "snapshot-failed": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -786,14 +850,16 @@
   "decisions": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -805,14 +871,16 @@
   "decisions-unreadable": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -824,14 +892,16 @@
   "spend-stale": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -844,13 +914,59 @@
     "page": "ready",
     "sections": {
       "summary": "absent",
-      "band": "ready",
-      "spend": "ready",
+      "yours": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
+    },
+    "popups": {
+      "grouping": "closed",
+      "card": "closed",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
+  "interventions": {
+    "page": "ready",
+    "sections": {
+      "yours": "ready",
+      "summary": "ready",
+      "live": "ready",
+      "pipeline": "ready",
+      "waiting": "ready",
+      "factory": "ready",
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready",
+      "interventions": "ready"
+    },
+    "popups": {
+      "grouping": "closed",
+      "card": "closed",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
+  "interventions-unreadable": {
+    "page": "ready",
+    "sections": {
+      "yours": "ready",
+      "summary": "ready",
+      "live": "ready",
+      "pipeline": "ready",
+      "waiting": "ready",
+      "factory": "ready",
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready",
+      "interventions": "error"
     },
     "popups": {
       "grouping": "closed",
@@ -862,14 +978,16 @@
   "switch-token": {
     "page": "signin",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -881,14 +999,16 @@
   "switch-token-signin": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -900,13 +1020,14 @@
   "attention-run-steps": {
     "page": "ready",
     "sections": {
+      "yours": "empty",
       "summary": "ready",
-      "band": "ready",
-      "spend": "empty",
       "live": "ready",
-      "pipeline": "ready",
-      "throughput": "empty",
+      "pipeline": "empty",
+      "waiting": "ready",
       "factory": "ready",
+      "spend": "empty",
+      "throughput": "empty",
       "managers": "empty"
     },
     "popups": {
@@ -919,13 +1040,14 @@
   "attention-run-queued": {
     "page": "ready",
     "sections": {
+      "yours": "empty",
       "summary": "ready",
-      "band": "ready",
-      "spend": "empty",
       "live": "ready",
-      "pipeline": "ready",
-      "throughput": "empty",
+      "pipeline": "empty",
+      "waiting": "ready",
       "factory": "ready",
+      "spend": "empty",
+      "throughput": "empty",
       "managers": "empty"
     },
     "popups": {
@@ -938,13 +1060,14 @@
   "attention-run-cleanup": {
     "page": "ready",
     "sections": {
+      "yours": "empty",
       "summary": "ready",
-      "band": "ready",
-      "spend": "empty",
       "live": "ready",
-      "pipeline": "ready",
-      "throughput": "empty",
+      "pipeline": "empty",
+      "waiting": "ready",
       "factory": "ready",
+      "spend": "empty",
+      "throughput": "empty",
       "managers": "empty"
     },
     "popups": {
@@ -957,13 +1080,14 @@
   "attention-run-dropped-cleanup": {
     "page": "ready",
     "sections": {
+      "yours": "empty",
       "summary": "ready",
-      "band": "ready",
-      "spend": "empty",
       "live": "ready",
-      "pipeline": "ready",
-      "throughput": "empty",
+      "pipeline": "empty",
+      "waiting": "ready",
       "factory": "ready",
+      "spend": "empty",
+      "throughput": "empty",
       "managers": "empty"
     },
     "popups": {
@@ -976,13 +1100,14 @@
   "attention-run-dropped": {
     "page": "ready",
     "sections": {
+      "yours": "empty",
       "summary": "ready",
-      "band": "ready",
-      "spend": "empty",
       "live": "ready",
-      "pipeline": "ready",
-      "throughput": "empty",
+      "pipeline": "empty",
+      "waiting": "ready",
       "factory": "ready",
+      "spend": "empty",
+      "throughput": "empty",
       "managers": "empty"
     },
     "popups": {
@@ -995,14 +1120,16 @@
   "card": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -1014,13 +1141,14 @@
   "grouping-slots": {
     "page": "ready",
     "sections": {
+      "yours": "empty",
       "summary": "ready",
-      "band": "ready",
-      "spend": "empty",
       "live": "ready",
-      "pipeline": "ready",
-      "throughput": "empty",
+      "pipeline": "empty",
+      "waiting": "empty",
       "factory": "empty",
+      "spend": "empty",
+      "throughput": "empty",
       "managers": "empty"
     },
     "popups": {
@@ -1033,14 +1161,16 @@
   "card-loading": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -1052,14 +1182,16 @@
   "card-missing": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -1071,14 +1203,16 @@
   "card-refused": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -1090,14 +1224,16 @@
   "grouping": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "ready",
@@ -1109,13 +1245,14 @@
   "grouping-landed": {
     "page": "ready",
     "sections": {
+      "yours": "error",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
-      "pipeline": "ready",
-      "throughput": "ready",
+      "pipeline": "error",
+      "waiting": "error",
       "factory": "ready",
+      "spend": "ready",
+      "throughput": "ready",
       "managers": "ready"
     },
     "popups": {
@@ -1128,13 +1265,14 @@
   "grouping-empty": {
     "page": "ready",
     "sections": {
+      "yours": "empty",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
+      "spend": "ready",
+      "throughput": "ready",
       "managers": "empty"
     },
     "popups": {
@@ -1147,13 +1285,14 @@
   "grouping-error": {
     "page": "ready",
     "sections": {
+      "yours": "error",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
-      "pipeline": "ready",
-      "throughput": "ready",
+      "pipeline": "error",
+      "waiting": "error",
       "factory": "ready",
+      "spend": "ready",
+      "throughput": "ready",
       "managers": "ready"
     },
     "popups": {
@@ -1163,36 +1302,19 @@
       "decide": "closed"
     }
   },
-  "grouping-loading": {
-    "page": "ready",
-    "sections": {
-      "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
-      "live": "ready",
-      "pipeline": "ready",
-      "throughput": "loading",
-      "factory": "ready",
-      "managers": "ready"
-    },
-    "popups": {
-      "grouping": "loading",
-      "card": "closed",
-      "report": "closed",
-      "decide": "closed"
-    }
-  },
   "spend-days": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "ready",
@@ -1204,14 +1326,16 @@
   "spend-days-empty": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "empty",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "empty",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "empty",
@@ -1223,14 +1347,16 @@
   "spend-days-error": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "error",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "error",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "error",
@@ -1239,36 +1365,19 @@
       "decide": "closed"
     }
   },
-  "spend-days-loading": {
-    "page": "ready",
-    "sections": {
-      "summary": "ready",
-      "band": "ready",
-      "spend": "loading",
-      "live": "ready",
-      "pipeline": "ready",
-      "throughput": "ready",
-      "factory": "ready",
-      "managers": "ready"
-    },
-    "popups": {
-      "grouping": "loading",
-      "card": "closed",
-      "report": "closed",
-      "decide": "closed"
-    }
-  },
   "accomplished": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "ready",
@@ -1280,14 +1389,16 @@
   "accomplished-loading": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "loading",
@@ -1299,14 +1410,16 @@
   "accomplished-error": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "error",
@@ -1318,14 +1431,16 @@
   "grouping-card": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "ready",
@@ -1337,14 +1452,16 @@
   "closed": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -1356,14 +1473,16 @@
   "closed-after-poll": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -1375,14 +1494,16 @@
   "attention": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "ready",
@@ -1394,13 +1515,14 @@
   "attention-empty": {
     "page": "ready",
     "sections": {
+      "yours": "empty",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "empty",
       "factory": "empty",
+      "spend": "ready",
+      "throughput": "ready",
       "managers": "empty"
     },
     "popups": {
@@ -1413,13 +1535,14 @@
   "attention-error": {
     "page": "ready",
     "sections": {
+      "yours": "error",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
-      "pipeline": "ready",
-      "throughput": "ready",
+      "pipeline": "error",
+      "waiting": "error",
       "factory": "ready",
+      "spend": "ready",
+      "throughput": "ready",
       "managers": "ready"
     },
     "popups": {
@@ -1432,14 +1555,16 @@
   "attention-amendment": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "ready",
@@ -1451,14 +1576,16 @@
   "attention-owed-step": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "ready",
@@ -1470,14 +1597,16 @@
   "attention-carried-item": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "ready",
@@ -1489,14 +1618,16 @@
   "attention-human-gate": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "ready",
@@ -1508,14 +1639,16 @@
   "attention-hand": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "ready",
@@ -1527,14 +1660,16 @@
   "attention-placement": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "ready",
@@ -1546,14 +1681,16 @@
   "attention-carried-item-card": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "ready",
@@ -1565,13 +1702,14 @@
   "attention-settled": {
     "page": "ready",
     "sections": {
+      "yours": "empty",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "empty",
       "factory": "empty",
+      "spend": "ready",
+      "throughput": "ready",
       "managers": "empty"
     },
     "popups": {
@@ -1584,13 +1722,14 @@
   "attention-unreadable": {
     "page": "ready",
     "sections": {
+      "yours": "error",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
-      "pipeline": "ready",
-      "throughput": "ready",
+      "pipeline": "error",
+      "waiting": "error",
       "factory": "ready",
+      "spend": "ready",
+      "throughput": "ready",
       "managers": "ready"
     },
     "popups": {
@@ -1603,14 +1742,16 @@
   "attention-closed": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -1622,14 +1763,16 @@
   "report": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -1641,14 +1784,16 @@
   "report-blocked": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -1660,14 +1805,16 @@
   "report-unwritten": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -1679,14 +1826,16 @@
   "report-loading": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -1698,14 +1847,16 @@
   "report-missing": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -1717,14 +1868,16 @@
   "report-refused": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -1736,14 +1889,16 @@
   "report-closed": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -1755,14 +1910,16 @@
   "decide": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -1774,14 +1931,16 @@
   "decide-from-blocked": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -1793,14 +1952,16 @@
   "decide-next": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -1812,14 +1973,16 @@
   "decide-approve": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -1831,14 +1994,16 @@
   "decide-decline": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -1850,14 +2015,16 @@
   "decide-ask": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -1869,14 +2036,16 @@
   "decide-unbound": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -1888,14 +2057,16 @@
   "decide-switch": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -1907,14 +2078,16 @@
   "decide-loading": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -1926,14 +2099,16 @@
   "decide-empty": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -1945,14 +2120,16 @@
   "decide-error": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -1964,14 +2141,16 @@
   "decide-closed": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -1983,14 +2162,16 @@
   "attention-document": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "ready",
@@ -1999,36 +2180,19 @@
       "decide": "closed"
     }
   },
-  "decide-concern": {
-    "page": "ready",
-    "sections": {
-      "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
-      "live": "ready",
-      "pipeline": "ready",
-      "throughput": "ready",
-      "factory": "ready",
-      "managers": "ready"
-    },
-    "popups": {
-      "grouping": "closed",
-      "card": "closed",
-      "report": "closed",
-      "decide": "ready"
-    }
-  },
   "decide-document": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -2040,14 +2204,16 @@
   "decide-document-approve": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -2059,14 +2225,16 @@
   "decide-document-decline": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",
@@ -2078,14 +2246,16 @@
   "decide-document-ask": {
     "page": "ready",
     "sections": {
+      "yours": "ready",
       "summary": "ready",
-      "band": "ready",
-      "spend": "ready",
       "live": "ready",
       "pipeline": "ready",
-      "throughput": "ready",
+      "waiting": "ready",
       "factory": "ready",
-      "managers": "ready"
+      "spend": "ready",
+      "throughput": "ready",
+      "managers": "ready",
+      "reports": "ready"
     },
     "popups": {
       "grouping": "closed",

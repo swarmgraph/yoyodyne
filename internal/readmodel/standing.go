@@ -971,7 +971,7 @@ type Standing struct {
 	// UsageWindows is each account's usage windows as the provider last
 	// reported them: the share of the week used, each model's own week beside
 	// it, and when each resets. It is information rather than attention, and
-	// the dashboard prints it at the top of its status band; a window past the
+	// the dashboard prints it at the top of its Spend section; a window past the
 	// configured threshold is said among the factory problems instead.
 	UsageWindows UsageWindows `json:"usage_windows"`
 

@@ -6,7 +6,7 @@ package readmodel
 // The operator asked for this in two parts: the week's percentage and the time
 // it resets, on the dashboard, and shown at the top of it as plain information
 // rather than as a warning — the account's seven-day percentage with Fable's
-// own beside it. The dashboard's status band and `yoyo status` both print the
+// own beside it. The dashboard's Spend section and `yoyo status` both print the
 // sentence derived here, so the two cannot word one reading differently. A
 // window past the configured threshold is said separately, as degraded
 // capacity among the factory problems, and never by the reading itself.

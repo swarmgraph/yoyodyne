@@ -1,7 +1,11 @@
 // The page's own script: hold the token, fetch the read model with it, and
-// draw the eight sections, the summary first, and the merge queues where there are any, from what
-// comes back. A page served without the summary (services.dashboard.hide_summary)
-// draws the other seven and never asks for it. It is served from this origin
+// draw the sections from what comes back, in the order the dashboard page
+// design pass sets (docs/designs/dashboard-page-design-pass.md): what waits
+// on the operator first, then the summary, and every figure in one section
+// only. The reports, the merge queues, the operator's interventions, and the
+// MCP calls are shown only where there are any. A page served without the
+// summary (services.dashboard.hide_summary) draws the rest and never asks for
+// it. It is served from this origin
 // because the policy allows script from nowhere else.
 //
 // The token lives in localStorage and nowhere else. Local storage is scoped to
@@ -459,24 +463,13 @@ var standingWarningAgeSeconds = 5 * 60;
 
   // ---- the header and the banners ----------------------------------------
 
-  // lines is the four lines as the band counts them: the list each one counts,
-  // the problem field that replaces the count when the list could not be read,
-  // and the words the count is said in.
-  var lines = [
-    { list: "running", problem: "running_problem", noun: "developer run", suffix: "", label: "Running" },
-    { list: "working", problem: "working_problem", noun: "conversation", suffix: " with a turn in flight", label: "Working" },
-    { list: "not_startable", problem: "not_startable_problem", noun: "admitted item", suffix: " not startable now", label: "Not startable" },
-    { list: "needs_human", problem: "needs_human_problem", noun: "thing", suffix: " waiting on somebody", label: "Needs a human" }
-  ];
-
   // movers is the read model's own vocabulary for who each thing waiting on a
   // person is waiting on, in the model's order and the model's words: the
   // operator first, because the page is read by the operator and what is his
   // is what the figure has to say, then the roles, then the movers that are
   // not people. Each entry arrives carrying its mover; nothing here reads it
   // off the sentence beside it. A test holds this list to the model's, token
-  // and wording alike. On 2026-09-20 the tile said sixty-four things needed a
-  // human, and three of them were the human's.
+  // and wording alike.
   var movers = [
     { mover: "operator", label: "the operator's" },
     { mover: "product-manager", label: "the Lead Product Manager's" },
@@ -492,29 +485,6 @@ var standingWarningAgeSeconds = 5 * 60;
     { mover: "unnamed-role", label: "the role it names" }
   ];
 
-  // byMover counts the entries waiting on each mover, in the vocabulary's
-  // order, with the operator's count always present — a zero there is the
-  // fact the operator most wants — and every other mover's only where it is
-  // not zero. The model refuses an entry carrying a mover outside its
-  // vocabulary, so every entry lands under one of the names above.
-  function byMover(entries) {
-    var counted = {};
-    entries.forEach(function (entry) {
-      if (needsHand(entry) || entry.no_step || entry.outside_epics) {
-        return;
-      }
-      counted[entry.mover] = (counted[entry.mover] || 0) + 1;
-    });
-    var counts = [];
-    movers.forEach(function (named) {
-      var number = counted[named.mover] || 0;
-      if (number > 0 || named.mover === "operator") {
-        counts.push({ mover: named.mover, label: named.label, number: number });
-      }
-    });
-    return counts;
-  }
-
   // needsHand is an entry the read model carries as a role's decision that
   // needs the operator's hand: the registry's answer names a role as its owner
   // and carries the hand. It is counted apart, as the harness's missing
@@ -523,70 +493,9 @@ var standingWarningAgeSeconds = 5 * 60;
     return !!(entry.ownership && entry.ownership.hand) && entry.mover !== "operator";
   }
 
-  // handCount is how many of the entries need the operator's hand.
-  function handCount(entries) {
-    return entries.filter(needsHand).length;
-  }
-
-  // noStepCounted is how many entries name the operator but offer him no step
-  // he can take, which the read model marks no_step: a fault in the harness,
-  // said apart and never in his figure. It is empty where there are none.
-  function noStepCounted(entries) {
-    var number = entries.filter(function (entry) { return entry.no_step; }).length;
-    if (number === 0) {
-      return "";
-    }
-    return (number === 1 ? "1 thing names you but offers no step you can take" : number + " things name you but offer no step you can take") + ", counted as a fault in the harness";
-  }
-
-  // outsideCounted is how many entries the Blocked list put in its group for
-  // work outside every open epic, said once with that group's sentence and
-  // never under an owner. It is the group's own count (blocked_groups), as the
-  // terminal's line and the Blocked list say it, rather than a count of the
-  // entries marked outside_epics, because the list holds entries the
-  // needs-a-human line does not carry. It is empty where there are none.
-  // The reports not yet handled that no pass will start for are counted the
-  // same way, from their own list's group (report_groups), and said apart.
-  function outsideCounted(standing) {
-    var outsideOf = function (groups) {
-      var number = 0;
-      (groups || []).forEach(function (group) {
-        if (group.key === "outside") {
-          number += group.count;
-        }
-      });
-      return number;
-    };
-    var number = outsideOf(standing.blocked_groups);
-    var reports = outsideOf(standing.report_groups);
-    var parts = [];
-    if (number > 0) {
-      parts.push(number + " outside the open epics");
-    }
-    if (reports > 0) {
-      parts.push(count(reports, "report") + " outside the open epics");
-    }
-    if (parts.length === 0) {
-      return "";
-    }
-    return parts.join(" and ") + ", not counted as waiting on anybody";
-  }
-
-  // handCounted is how many decisions roles made need the operator's hand, in
-  // the terminal's words.
-  function handCounted(number) {
-    return number === 1 ? "1 decision a role made that needs your hand" : number + " decisions roles made that need your hand";
-  }
-
   // The two heads under the needs-a-human line, in the terminal's words.
   var yoursToDecide = "Yours to decide";
   var needsYourHand = "A role's decision that needs your hand";
-
-  // moverCounts says the counts as a clause: "the operator's: 3, the
-  // architect's: 44, the harness's: 1".
-  function moverCounts(counts) {
-    return counts.map(function (each) { return each.label + ": " + each.number; }).join(", ");
-  }
 
   // moverLabel is the mover's possessive, from the vocabulary above.
   function moverLabel(mover) {
@@ -765,6 +674,22 @@ var standingWarningAgeSeconds = 5 * 60;
     }
     renderTeamMerge(standing);
     renderTeamBranchUpdate(standing);
+    renderYoursLink(standing);
+  }
+
+  // renderYoursLink is the header's one link to what waits on the operator,
+  // carrying the count the first section's heading carries. Where what waits
+  // on him could not be read and nothing was read in its place, the first
+  // section says so, and the link says so too rather than a zero.
+  function renderYoursLink(standing) {
+    var link = document.getElementById("yours-link");
+    var yours = yoursGroup(standing);
+    if (standing && standing.needs_human_problem && (!yours || yours.count === 0)) {
+      link.textContent = "Waiting on you: could not be read";
+    } else {
+      link.textContent = yours ? "Waiting on you: " + yours.count : "Waiting on you";
+    }
+    setHidden(link, !standing);
   }
 
   // renderTeamBranchUpdate says when the target branch was last brought up to
@@ -837,34 +762,14 @@ var standingWarningAgeSeconds = 5 * 60;
     setHidden(list, list.childNodes.length === 0);
   }
 
-  // ---- section 1: the status band ----------------------------------------
-
-  // tile is one tile of the band. A tile given a grouping offers, under its
-  // figure, the button that lists what is behind it, as a stage does in the
-  // pipeline; its label is only a label. listed, where given, is how many
-  // that list holds, where it is not the figure.
-  function tile(label, figure, unit, detail, className, grouping, listed) {
-    var item = el("div", "tile" + (className ? " " + className : ""));
-    item.appendChild(el("dt", null, label));
-    var value = el("dd");
-    value.appendChild(el("span", "figure", figure));
-    value.appendChild(el("span", "unit", unit));
-    if (detail) {
-      value.appendChild(el("span", "detail", detail));
-    }
-    if (grouping) {
-      appendListOpener(value, grouping, listed === undefined ? figure : listed, "tile-list");
-    }
-    item.appendChild(value);
-    return item;
-  }
+  // ---- usage, the operator's interventions, and reports ----------------------
 
   // renderUsageWindows is each account's provider usage at the top of the
-  // band, in the sentence the model derives for it, which is the one `yoyo
-  // status` prints. It is information rather than attention, so nothing here
-  // is styled as a warning; a window past the threshold is said among the
-  // factory problems instead. It is drawn whatever state the band is in, so an
-  // idle harness still shows how much of the week is spent.
+  // Spend section, in the sentence the model derives for it, which is the one
+  // `yoyo status` prints. It is information rather than attention, so nothing
+  // here is styled as a warning; a window past the threshold is said among the
+  // problems instead. It is drawn whatever state the spend is in, so an idle
+  // harness still shows how much of the week is spent.
   function renderUsageWindows() {
     var list = document.getElementById("usage-limits");
     clear(list);
@@ -878,197 +783,67 @@ var standingWarningAgeSeconds = 5 * 60;
     foldShownList("usage-limits", "Usage readings (" + list.childNodes.length + ")");
   }
 
-  // renderOwnerInterventions is how often the operator was asked or stepped
-  // in, over the last day and each of the last four weeks, in the words the
-  // model derives and `yoyo status` prints under the four lines. Like the usage
-  // above it, it is information, and it is drawn only where any is recorded or
-  // something behind it could not be read.
-  function renderOwnerInterventions() {
+  // renderInterventions is how often the operator was asked or stepped in,
+  // over the last day and each of the last four weeks, in the words the model
+  // derives and `yoyo status` prints under the four lines. It is information,
+  // and the section is shown only where any is recorded or something behind it
+  // could not be read.
+  function renderInterventions() {
+    var standing = model.standing;
     var list = document.getElementById("owner-interventions");
     clear(list);
-    var reading = model.standing && model.standing.owner_interventions;
+    var reading = standing && standing.owner_interventions;
     var weeks = (reading && reading.weeks) || [];
     if (reading && reading.recorded) {
       [reading.day].concat(weeks).forEach(function (stretch) {
         list.appendChild(el("li", null, stretch.label + ": " + stretch.says));
       });
     }
-    if (reading && reading.problem) {
-      list.appendChild(el("li", null, "not fully read: " + reading.problem));
+    setHidden(document.getElementById("interventions"), !reading || (!reading.recorded && !reading.problem));
+    if (reading && reading.problem && !reading.recorded) {
+      section("interventions", "error", reading.problem, whatToDoAboutTheStanding());
+      return;
     }
-    foldShownList("owner-interventions", "The operator's interventions: asks put to him, his messages to the roles, and hand steps; a floor");
+    listProblems("interventions-problems", [reading ? reading.problem : ""]);
+    foldShownList("owner-interventions", "Asks, messages, and hand steps, by stretch of time");
+    section("interventions", "ready");
   }
 
-  // renderUnhandledReports is the reports line yoyo status prints, and under
-  // it the same figures for each addressee, in the words the model gives them:
-  // how many wait on it, how many of those are critical, and whether a
-  // recurring pass reads them. It is drawn only where a report stands
-  // unhandled, as the terminal prints the line only then.
-  function renderUnhandledReports() {
+  // renderReports is the reports line yoyo status prints, and under it the
+  // same figures for each addressee, in the words the model gives them: how
+  // many wait on it, how many of those are critical, and whether a recurring
+  // pass reads them; then the reports themselves, in the read model's groups.
+  // The section is shown only where a report stands unhandled, as the
+  // terminal prints the line only then, or where the reports could not be
+  // read.
+  function renderReports() {
+    var standing = model.standing;
     var list = document.getElementById("unhandled-reports");
     clear(list);
-    var standing = model.standing;
     if (standing && standing.reports_says) {
       list.appendChild(el("li", null, "Reports: " + standing.reports_says));
       ((standing.reports && standing.reports.addressees) || []).forEach(function (addressee) {
         list.appendChild(el("li", null, addressee.says));
       });
     }
-    foldShownList("unhandled-reports", "Unhandled reports");
-  }
-
-  function renderBand() {
-    var standing = model.standing;
-    renderUsageWindows();
-    renderOwnerInterventions();
-    renderUnhandledReports();
-    if (!standing) {
-      section("band", model.standingError ? "error" : "loading", model.standingError, whatToDoAboutTheStanding());
+    foldShownList("unhandled-reports", "Reports, and who each waits on");
+    var groups = document.getElementById("report-groups");
+    clear(groups);
+    var reportGroups = (standing && standing.report_groups) || [];
+    if (reportGroups.length > 0) {
+      groups.appendChild(renderReportGroups(reportGroups, standing.problems || []));
+    }
+    var problem = standing ? standing.reports_problem : "";
+    setHidden(document.getElementById("reports"), list.firstChild === null && reportGroups.length === 0 && !problem);
+    if (problem && list.firstChild === null && reportGroups.length === 0) {
+      section("reports", "error", problem, whatToDoAboutTheStanding());
       return;
     }
-    var unreadable = lines.filter(function (line) { return Boolean(standing[line.problem]); });
-    if (unreadable.length === lines.length) {
-      section("band", "error", lines.map(function (line) { return standing[line.problem]; }).join("; "), whatToDoAboutTheStanding());
-      return;
-    }
-    var idle = unreadable.length === 0 &&
-      standing.running.length === 0 && standing.working.length === 0 &&
-      standing.admitted === 0 && standing.needs_human.length === 0;
-    if (idle) {
-      section("band", "empty", "The harness is idle: nothing is running, no conversation has a turn in flight, nothing is admitted, and nothing waits on anybody.");
-      return;
-    }
-
-    var tiles = document.getElementById("tiles");
-    clear(tiles);
-    lines.forEach(function (line) {
-      // A line whose source could not be read is not counted, because a zero
-      // assembled from nothing reads as an empty line. It says so in the count's
-      // place, exactly as the terminal does, and the reason is listed under the
-      // tiles.
-      if (standing[line.problem]) {
-        // The attention line still lists its entries, so the reason it could
-        // not be read is readable in full rather than only as a dash.
-        tiles.appendChild(tile(line.label, "—", "could not be read", null, "tile-unreadable", line.list === "needs_human" ? "attention" : null));
-        return;
-      }
-      var items = standing[line.list].length;
-      var detail = null;
-      if (line.list === "not_startable") {
-        detail = "of " + count(standing.admitted, "admitted item");
-        if (standing.awaiting_decision || standing.awaiting_carry_out) {
-          detail += "; awaiting a decision: " + standing.awaiting_decision + ", awaiting carry-out: " + standing.awaiting_carry_out;
-        }
-        // Stoppages the development manager decided to wait on named work for are
-        // counted apart: nobody has anything to do about them until that work lands.
-        if (standing.awaiting_work) {
-          detail += "; waiting on admitted work: " + standing.awaiting_work;
-        }
-        // Ready work waiting only for a developer slot is counted apart and
-        // never in the figure: it is the work the harness starts next.
-        if (standing.waiting_for_slot) {
-          detail += "; and " + standing.waiting_for_slot.says;
-        }
-        // So is a confirmed document waiting for a slot, named with the role
-        // that owns it in the model's own words: the harness starts it in the
-        // next slot that frees.
-        (standing.documents_waiting_for_slot || []).forEach(function (wait) {
-          detail += "; " + wait.says;
-        });
-        // And a revision held for the development manager after returned runs.
-        (standing.documents_held || []).forEach(function (held) {
-          detail += "; " + held.says;
-        });
-      }
-      if (line.list === "needs_human") {
-        tiles.appendChild(needsHumanTile(line.label, standing));
-        return;
-      }
-      tiles.appendChild(tile(line.label, String(items), plural(items, line.noun) + line.suffix, detail));
-    });
-    tiles.appendChild(landedTile());
-    tiles.appendChild(costTile());
-    var deciding = decideTile();
-    if (deciding) {
-      tiles.appendChild(deciding);
-    }
-    listProblems("band-problems", unreadable.map(function (line) { return standing[line.problem]; }));
-    section("band", "ready");
+    listProblems("reports-problems", [problem]);
+    section("reports", "ready");
   }
 
-  // needsHumanTile is the attention line counted per mover. The figure is what
-  // waits on the operator, because the tile is read by the operator and a
-  // figure that counted the roles' waits in with his said the wrong thing on
-  // the page's most important line; the detail is the line's whole count, which
-  // is the figure the terminal prints, and then each role's and the harness's
-  // beside it. It asks for attention when something waits on the operator.
-  // Under it, "List the N items" opens the list of every entry waiting, each
-  // of which opens a card.
-  function needsHumanTile(label, standing) {
-    var entries = standing.needs_human;
-    if (entries.length === 0) {
-      return tile(label, "nothing", "waiting on the operator or anybody else", null, "tile-quiet");
-    }
-    var counts = byMover(entries);
-    var operator = counts[0];
-    var others = counts.slice(1);
-    var hands = handCount(entries);
-    var parts = [];
-    if (hands > 0) {
-      parts.push(handCounted(hands) + ", counted as the harness's missing capability");
-    }
-    if (noStepCounted(entries)) {
-      parts.push(noStepCounted(entries));
-    }
-    if (outsideCounted(standing)) {
-      parts.push(outsideCounted(standing));
-    }
-    if (others.length) {
-      parts.push(moverCounts(others));
-    }
-    var waiting = entries.filter(function (entry) { return !entry.outside_epics; }).length;
-    var detail = parts.length ? "of " + count(waiting, "thing") + " waiting in all; " + parts.join("; ") : null;
-    return tile(label, String(operator.number), plural(operator.number, "thing") + " waiting on the operator", detail, operator.number > 0 ? "tile-attention" : null, "attention", waiting);
-  }
-
-  function landedTile() {
-    var throughput = model.throughput;
-    if (!throughput) {
-      return tile("Landed", model.throughputError ? "—" : "…", model.throughputError ? "could not be read" : "reading the week", null, model.throughputError ? "tile-unreadable" : "tile-waiting");
-    }
-    if (throughput.runs_problem) {
-      return tile("Landed", "—", "could not be read", null, "tile-unreadable");
-    }
-    var today = windowNamed(throughput, "today");
-    var week = windowNamed(throughput, "last 7 days");
-    return tile("Landed", String(today.landed), "today", count(week.landed, "run") + " in the last 7 days");
-  }
-
-  // costTile is the spend box's figure said once more at the top of the page,
-  // from the same reading: the last twenty-four hours, with the last seven days
-  // beside it. Its label opens the month, as the box's own does.
-  // costTile is the spend in the band. Under its figure, the spend's own
-  // link lists every day of the past 30, as the spend section's does; it is
-  // worded by what it lists and is not a heading.
-  function costTile() {
-    var spend = model.spend;
-    var made;
-    if (!spend) {
-      made = tile("Cost", model.spendError ? "—" : "…", model.spendError ? "could not be read" : "pricing the month", null, model.spendError ? "tile-unreadable" : "tile-waiting");
-    } else if (spend.problem) {
-      made = tile("Cost", "—", "could not be read", null, "tile-unreadable");
-    } else {
-      var day = windowNamed(spend, "last 24 hours");
-      var week = windowNamed(spend, "last 7 days");
-      made = tile("Cost", (day.floor ? "≥ " : "") + (day.cost_text || money(day.cost_usd)), "in the last 24 hours", (week.floor ? "at least " : "") + (week.cost_text || money(week.cost_usd)) + " in the last 7 days", null);
-    }
-    made.childNodes[1].appendChild(el("span", null, " "));
-    made.childNodes[1].appendChild(groupingOpener("spend:days", "tile-list", "Every day for the past 30 days"));
-    return made;
-  }
-
-
-  // ---- section 2: what the harness is spending ----------------------------
+  // ---- the spend -----------------------------------------------------------
 
   // The box at the top of the page: the last twenty-four hours, reckoned from
   // this reading rather than from midnight, and the last seven local days,
@@ -1112,6 +887,7 @@ var standingWarningAgeSeconds = 5 * 60;
 
   function renderSpend() {
     var spend = model.spend;
+    renderUsageWindows();
     if (!spend) {
       section("spend", model.spendError ? "error" : "loading", model.spendError, whatToDoAboutTheSpend());
       return;
@@ -1142,7 +918,7 @@ var standingWarningAgeSeconds = 5 * 60;
     section("spend", "ready");
   }
 
-  // ---- section 3: the runs and conversations in flight ---------------------
+  // ---- the runs and conversations in flight --------------------------------
 
   function runCard(run) {
     var card = el("li", run.no_process ? "card card-run card-run-no-process" : "card card-run");
@@ -1250,6 +1026,7 @@ var standingWarningAgeSeconds = 5 * 60;
     // a slot standing idle is still in view with what it would pull first. A
     // slot with a run in it is said on that run's card.
     var idle = (standing.developer_slots || []).filter(function (slot) { return !slot.run_id && !slot.work_item_id; });
+    clear(document.getElementById("live-list"));
     if (running.length === 0 && working.length === 0 && idle.length === 0 && !standing.running_problem && !standing.working_problem) {
       section("live", "empty", "Nothing is running, and no conversation has a turn in flight.");
       return;
@@ -1260,6 +1037,12 @@ var standingWarningAgeSeconds = 5 * 60;
     running.forEach(function (run) { cards.appendChild(runCard(run)); });
     working.forEach(function (turn) { cards.appendChild(turnCard(turn)); });
     foldShownList("cards", "Runs and turns in flight (" + (running.length + working.length) + ")");
+    var byItem = document.getElementById("live-list");
+    if (!standing.running_problem && standing.running.length > 0) {
+      byItem.appendChild(el("span", null, "The developer runs by work item:"));
+      appendListOpener(byItem, "running", String(standing.running.length), "stage-list");
+    }
+    setHidden(byItem, byItem.firstChild === null);
     var slots = document.getElementById("slots-idle");
     clear(slots);
     idle.forEach(function (slot) { slots.appendChild(el("li", "slot-idle", sentence(slot.says))); });
@@ -1293,7 +1076,7 @@ var standingWarningAgeSeconds = 5 * 60;
     section("live", "ready");
   }
 
-  // ---- section 4: the pipeline --------------------------------------------
+  // ---- where the work stands -----------------------------------------------
 
   // The piles under Held back are the read model's groups of the not-startable
   // work, by what each waits on, in the model's order and the model's words:
@@ -1321,12 +1104,6 @@ var standingWarningAgeSeconds = 5 * 60;
   function pileWhose(group) {
     return "next: " + group.next + "; whose: " + moverLabel(group.mover);
   }
-
-  // stageOrder is the order the read model's three stages are shown in: the
-  // developer's part, the reviewer's, the harness's, and last the runs whose
-  // phase this build does not know. Which phase is which stage is the model's to
-  // say, and each run arrives carrying its stage.
-  var stageOrder = ["developing", "reviewing", "integrating", "unknown"];
 
   // stage is one stage of the pipeline. Its label is a button that opens the
   // list of the items the figure counts — or, for a stage whose source could
@@ -1357,97 +1134,53 @@ var standingWarningAgeSeconds = 5 * 60;
       section("pipeline", model.standingError ? "error" : "loading", model.standingError, whatToDoAboutTheStanding());
       return;
     }
-    // The queue and the runs are the two sources the pipeline stands on. With
-    // both unreadable there is nothing to draw and the section says so; with
-    // one unreadable the stages that source fills say they could not be read,
-    // the rest are drawn, and the reason is listed under them.
-    if (standing.not_startable_problem && standing.running_problem) {
-      section("pipeline", "error", standing.not_startable_problem + "; " + standing.running_problem, whatToDoAboutTheQueue());
-      return;
-    }
-    var running = standing.running_problem ? [] : standing.running;
-    if (standing.admitted === 0 && running.length === 0 && !standing.running_problem && !standing.not_startable_problem) {
-      section("pipeline", "empty", "The backlog is empty: nothing is admitted, and nothing is running.");
-      return;
-    }
-
+    // The queue is the one source the section stands on: what is running is
+    // in Running now, and what landed in What finished, so neither is counted
+    // here, and a queue that could not be read leaves nothing to draw.
     var stages = document.getElementById("stages");
     clear(stages);
-    var refused = standing.not_startable_problem ? [] : standing.not_startable;
     if (standing.not_startable_problem) {
-      stages.appendChild(stage("Admitted", "—", "could not be read", "stage-unreadable", "admitted"));
-      stages.appendChild(stage("Held back", "—", "could not be read", "stage-unreadable", "held"));
-      stages.appendChild(stage("Startable", "—", "could not be read", "stage-unreadable", "startable"));
-    } else {
-      appendQueueStages(stages, standing, refused);
+      section("pipeline", "error", standing.not_startable_problem, whatToDoAboutTheQueue());
+      return;
     }
-
-    var runningStage = stage("Running", standing.running_problem ? "—" : String(running.length), standing.running_problem ? "could not be read" : (running.length === 1 ? "developer run" : "developer runs"), standing.running_problem ? "stage-unreadable" : (running.length > 0 ? "stage-flowing" : "stage-clear"), "running");
-    if (!standing.running_problem && running.length > 0) {
-      var byStage = el("ul", "piles");
-      stageOrder.forEach(function (name) {
-        var number = running.filter(function (run) { return run.stage === name; }).length;
-        if (number === 0) {
-          return;
-        }
-        byStage.appendChild(pile("stage:" + name, String(number), name));
-      });
-      runningStage.appendChild(byStage);
+    if (standing.admitted === 0) {
+      section("pipeline", "empty", "The backlog is empty: nothing is admitted.");
+      return;
     }
-    stages.appendChild(runningStage);
+    var refused = standing.not_startable;
+    appendQueueStages(stages, standing, refused);
 
-    var throughput = model.throughput;
-    if (throughput && !throughput.runs_problem) {
-      var today = windowNamed(throughput, "today");
-      var week = windowNamed(throughput, "last 7 days");
-      var landed = stage("Landed", String(today.landed), "today", "stage-landed", "landed:today");
-      // The week is a grouping of its own, listed from its own line.
-      var weekLine = el("span", "stage-detail", count(week.landed, "run") + " in the last 7 days");
-      appendListOpener(weekLine, "landed:week", String(week.landed), "stage-list");
-      landed.appendChild(weekLine);
-      stages.appendChild(landed);
-    } else if (throughput || model.throughputError) {
-      stages.appendChild(stage("Landed", "—", "could not be read", "stage-unreadable", "landed:today"));
-    } else {
-      stages.appendChild(stage("Landed", "…", "reading the week", "stage-waiting", "landed:today"));
-    }
-
-    listProblems("pipeline-problems", [standing.not_startable_problem, standing.running_problem, throughput ? throughput.runs_problem : ""]);
+    listProblems("pipeline-problems", []);
     var note = document.getElementById("pipeline-note");
     // Whether anything held back is the operator's, in the model's one
-    // sentence, ahead of the Needs-a-human head.
-    var operators = standing.not_startable_for_operator && (refused.length > 0 || standing.waiting_for_slot)
-      ? standing.not_startable_for_operator.charAt(0).toUpperCase() + standing.not_startable_for_operator.slice(1) + ". "
+    // sentence; what waits on him is the first section.
+    note.textContent = standing.not_startable_for_operator && (refused.length > 0 || standing.waiting_for_slot)
+      ? standing.not_startable_for_operator.charAt(0).toUpperCase() + standing.not_startable_for_operator.slice(1) + "."
       : "";
-    // The line under the pipeline is the terminal's Needs-a-human head, with
-    // the count said per mover after it, the operator's first.
-    var attention;
-    if (standing.needs_human_problem) {
-      attention = "what waits on the operator could not be read: " + standing.needs_human_problem;
-    } else if (standing.needs_human.length === 0) {
-      attention = "nothing waiting on the operator or anybody else";
-    } else {
-      // The operator's count is the line's own; what waits on a role, the
-      // harness, or the forge is said after it under its mover, because none
-      // of that needs a human.
-      var counts = byMover(standing.needs_human);
-      attention = (counts[0].number === 0 ? "nothing" : count(counts[0].number, "thing")) + " waiting on the operator";
-      var hands = handCount(standing.needs_human);
-      if (hands > 0) {
-        attention += "; " + handCounted(hands) + ", counted as the harness's missing capability";
-      }
-      if (noStepCounted(standing.needs_human)) {
-        attention += "; " + noStepCounted(standing.needs_human);
-      }
-      if (outsideCounted(standing)) {
-        attention += "; " + outsideCounted(standing);
-      }
-      if (counts.length > 1) {
-        attention += "; waiting on others: " + moverCounts(counts.slice(1));
-      }
-    }
-    note.textContent = operators + "Needs a human: " + attention + ".";
+    setHidden(note, note.textContent === "");
     section("pipeline", "ready");
+  }
+
+  // heldDetail is what the held work also waits on, beside its piles, in the
+  // read model's figures and words: decisions and carry-outs owed, stoppages
+  // waiting on admitted work, ready work waiting only for a developer slot,
+  // and documents waiting for a slot or held for the development manager.
+  // Nothing where none of them stands.
+  function heldDetail(standing) {
+    var parts = [];
+    if (standing.awaiting_decision || standing.awaiting_carry_out) {
+      parts.push("awaiting a decision: " + standing.awaiting_decision + ", awaiting carry-out: " + standing.awaiting_carry_out);
+    }
+    if (standing.awaiting_work) {
+      parts.push("waiting on admitted work: " + standing.awaiting_work);
+    }
+    (standing.documents_waiting_for_slot || []).forEach(function (wait) {
+      parts.push(wait.says);
+    });
+    (standing.documents_held || []).forEach(function (held) {
+      parts.push(held.says);
+    });
+    return parts.join("; ");
   }
 
   // appendQueueStages draws the three stages the queue fills: what is admitted,
@@ -1456,6 +1189,10 @@ var standingWarningAgeSeconds = 5 * 60;
     stages.appendChild(stage("Admitted", String(standing.admitted), plural(standing.admitted, "item"), "stage-admitted", "admitted"));
 
     var held = stage("Held back", String(refused.length), refused.length === 1 ? "item not startable now" : "items not startable now", refused.length > 0 ? "stage-held" : "stage-clear", "held");
+    var heldSays = heldDetail(standing);
+    if (heldSays) {
+      held.appendChild(el("span", "stage-detail", heldSays));
+    }
     var groups = pileGroups(standing);
     var breakdown = el("ul", "piles");
     var largest = 0;
@@ -1492,14 +1229,16 @@ var standingWarningAgeSeconds = 5 * 60;
   }
 
 
-  // ---- section 5: throughput ---------------------------------------------
+  // ---- what finished ------------------------------------------------------
 
   function windowColumn(period) {
     var column = el("div", "window");
     column.appendChild(el("h3", "window-label", period.label));
     column.appendChild(el("p", "window-span", period.days === 1 ? "since midnight, local time" : "from " + period.since + ", local days"));
     var figures = el("dl", "figures");
-    figures.appendChild(figureRow("Landed", count(period.landed, "run") + " reached the target branch", period.landed > 0 ? "figure-landed" : null));
+    var landed = figureRow("Landed", count(period.landed, "run") + " reached the target branch", period.landed > 0 ? "figure-landed" : null);
+    appendListOpener(landed.childNodes[1], period.days === 1 ? "landed:today" : "landed:week", String(period.landed), "stage-list");
+    figures.appendChild(landed);
     var endings = [];
     if (period.succeeded) { endings.push(period.succeeded + " succeeded without promoting"); }
     // What the run ended as, and not a wait: a run that stopped five days ago
@@ -1549,7 +1288,7 @@ var standingWarningAgeSeconds = 5 * 60;
     section("throughput", "ready");
   }
 
-  // ---- section 7: the program managers ------------------------------------
+  // ---- the program managers ------------------------------------------------
 
   // managerStatuses is the read model's word for an instance's status, each
   // with the class its badge is tinted by. The word is always in the badge, so
@@ -1864,7 +1603,9 @@ var standingWarningAgeSeconds = 5 * 60;
 
   // problemKinds is the read model's kinds of problem, in the order the
   // section lists them, each with the heading and the line it is introduced
-  // by. A test holds this list to the model's. The leftovers of finished work
+  // by. A test holds this list to the model's. The blocked kind is drawn in
+  // its groups, in Waiting on you and Waiting on a decision, and never in
+  // Problems. The leftovers of finished work
   // come last, in a group that opens closed, and are never counted as stalled.
   var problemKinds = [
     { kind: "broken", heading: "Broken", says: "part of the factory itself is not working: a part that is down, a task that keeps failing, or a record that cannot be read" },
@@ -1940,10 +1681,12 @@ var standingWarningAgeSeconds = 5 * 60;
 
   // The read model puts every blocked entry in one group (blocked_groups), and
   // the page draws the groups as it is given them, grouping nothing itself
-  // (docs/designs/blocked-list-groups.md). Every group folds by the one button
-  // in its heading and is folded when the page loads; a folded group still
-  // shows its name and count. A group the operator opens stays open across the
-  // page's rereading until the page is reloaded, as every list does.
+  // (docs/designs/blocked-list-groups.md). The operator's group is the first
+  // section, Waiting on you, open when the page loads; every other group is in
+  // Waiting on a decision, folds by the one button in its heading, and is
+  // folded when the page loads, still showing its name and count. A group the
+  // operator opens or folds stays so across the page's rereading until the
+  // page is reloaded, as every list does.
 
   function stepLines(step) {
     var lines = [];
@@ -1982,7 +1725,7 @@ var standingWarningAgeSeconds = 5 * 60;
 
   // decisionControls are the decisions window's own controls for one entry
   // of the operator's: each opens the window on that decision at its step,
-  // where the act is taken and recorded as it is from the band's tile. A
+  // where the act is taken and recorded as it is from the window's list. A
   // question, which is answered in its conversation, offers only asking first.
   // Where the decision has left the window's list, nothing is offered.
   function decisionControls(key) {
@@ -2008,70 +1751,161 @@ var standingWarningAgeSeconds = 5 * 60;
     return controls;
   }
 
-  function blockedGroupHeading(group) {
-    if (group.key === "yours") {
-      return group.count === 0 ? "Nothing waits on you" : ">> Waiting on you: " + group.count + " <<";
-    }
-    return group.name + ": " + group.count + (group.says ? ". " + group.says : "");
-  }
-
-  function renderBlockedGroups(groups, problems) {
-    var byIdentity = {};
-    problems.forEach(function (problem) { byIdentity[problem.identity] = problem; });
-    var counted = 0;
-    var outside = 0;
-    groups.forEach(function (group) {
-      if (group.counted) {
-        counted += group.count;
-      } else {
-        outside += group.count;
+  // yoursGroup is the Blocked list's group of what the operator can move now,
+  // or null where the reading carries none.
+  function yoursGroup(standing) {
+    var found = null;
+    ((standing && standing.blocked_groups) || []).forEach(function (group) {
+      if (group.key === "yours") {
+        found = group;
       }
     });
-    var section = el("div", "problem-kind problem-kind-blocked");
-    section.appendChild(el("h3", "problem-kind-heading", "Blocked (" + counted + (outside ? ", not counting " + outside + " outside the open epics" : "") + "): work waiting on a decision somebody has not made yet"));
-    groups.forEach(function (group) {
-      var details = el("div", "blocked-group blocked-group-" + group.key.replace(/[^a-z0-9-]/g, "-") + (group.key === "yours" ? " blocked-yours" : ""));
-      details.setAttribute("data-blocked-group", group.key);
-      var heading = el("h4", "problem-kind-heading");
-      details.appendChild(heading);
-      var list = el("ul", "held-list");
-      (group.entries || []).forEach(function (entry) {
-        var problem = byIdentity[entry.identity];
-        if (!problem) {
-          return;
-        }
-        var row = problemRow(problem);
-        if (entry.waits_on) {
-          var waits = el("p", "held-reason", "Waits on ");
-          waits.appendChild(itemOpener(entry.waits_on, itemName(entry.waits_on, "")));
-          waits.appendChild(el("span", null, ", which is not finished."));
-          row.appendChild(waits);
-        }
-        if (entry.step) {
-          row.appendChild(stepList(entry.step));
-        }
-        if (entry.decision) {
-          row.appendChild(decisionControls(entry.decision));
-        }
-        if (entry.no_step) {
-          row.appendChild(el("p", "held-reason", entry.no_step));
-        }
-        if (entry.not_woken) {
-          row.appendChild(el("p", "held-reason", entry.not_woken));
-        }
-        list.appendChild(row);
-      });
-      details.appendChild(list);
-      var more = el("p", "show-all-line");
-      details.appendChild(more);
-      foldList("blocked:" + group.key, heading, blockedGroupHeading(group), list, more, true);
-      section.appendChild(details);
-    });
-    return section;
+    return found;
   }
 
-  // renderReportGroups is the reports not yet handled, shown directly after
-  // the Blocked list and never inside it, in the read model's groups
+  // blockedRows fills list with one row for each entry of a group, each with
+  // what it waits on, the operator's step, and his decision's buttons where
+  // the entry carries them.
+  function blockedRows(list, group, byIdentity) {
+    (group.entries || []).forEach(function (entry) {
+      var problem = byIdentity[entry.identity];
+      if (!problem) {
+        return;
+      }
+      var row = problemRow(problem);
+      if (entry.waits_on) {
+        var waits = el("p", "held-reason", "Waits on ");
+        waits.appendChild(itemOpener(entry.waits_on, itemName(entry.waits_on, "")));
+        waits.appendChild(el("span", null, ", which is not finished."));
+        row.appendChild(waits);
+      }
+      if (entry.step) {
+        row.appendChild(stepList(entry.step));
+      }
+      if (entry.decision) {
+        row.appendChild(decisionControls(entry.decision));
+      }
+      if (entry.no_step) {
+        row.appendChild(el("p", "held-reason", entry.no_step));
+      }
+      if (entry.not_woken) {
+        row.appendChild(el("p", "held-reason", entry.not_woken));
+      }
+      list.appendChild(row);
+    });
+  }
+
+  // blockedGroup is one group as a folded list in a block of its own, worded
+  // label, and folded on load where closed says so.
+  function blockedGroup(group, byIdentity, label, closed) {
+    var block = el("div", "blocked-group blocked-group-" + group.key.replace(/[^a-z0-9-]/g, "-") + (group.key === "yours" ? " blocked-yours" : ""));
+    block.setAttribute("data-blocked-group", group.key);
+    var heading = el("h3", "problem-kind-heading");
+    block.appendChild(heading);
+    var list = el("ul", "held-list");
+    blockedRows(list, group, byIdentity);
+    block.appendChild(list);
+    var more = el("p", "show-all-line");
+    block.appendChild(more);
+    foldList("blocked:" + group.key, heading, label, list, more, closed);
+    return block;
+  }
+
+  function problemsByIdentity(standing) {
+    var byIdentity = {};
+    (standing.problems || []).forEach(function (problem) { byIdentity[problem.identity] = problem; });
+    return byIdentity;
+  }
+
+  // renderYours is the first section: the Blocked list's group of what the
+  // operator can move now, whole, each entry with its step and, for a
+  // decision this page can take, its buttons. Its heading carries the count,
+  // which is the one the header's link says. Where his decisions wait, one
+  // button opens the decisions window on them in turn. With nothing waiting
+  // on him it is one line.
+  function renderYours() {
+    var standing = model.standing;
+    var counted = document.getElementById("yours-heading-count");
+    if (!standing) {
+      counted.textContent = "";
+      section("yours", model.standingError ? "error" : "loading", model.standingError, whatToDoAboutTheStanding());
+      return;
+    }
+    var yours = yoursGroup(standing);
+    var decide = document.getElementById("yours-decide");
+    clear(decide);
+    var list = document.getElementById("yours-list");
+    clear(list);
+    // What waits on the operator that could not be read, with nothing read
+    // in its place, is said as that and never as nothing waiting.
+    if (standing.needs_human_problem && (!yours || yours.count === 0)) {
+      counted.textContent = "";
+      section("yours", "error", standing.needs_human_problem, whatToDoAboutTheStanding());
+      return;
+    }
+    counted.textContent = yours ? ": " + yours.count : "";
+    // The window says why where the decisions could not be read, so the
+    // button is offered then too.
+    if (waitingDecisions().length > 0 || standing.operator_decisions_problem) {
+      var button = opener("data-decide", "list", el("button", "grouping-open", "Read each decision whole and decide, one at a time"));
+      button.addEventListener("click", function () { showDecide({ element: button, kind: "data-decide", key: "list" }); });
+      decide.appendChild(button);
+    }
+    if (standing.operator_decisions_problem) {
+      decide.appendChild(el("span", "detail", (decide.firstChild ? " " : "") + "Your decisions were not fully read: " + standing.operator_decisions_problem));
+    }
+    setHidden(decide, decide.firstChild === null);
+    listProblems("yours-problems", [standing.needs_human_problem]);
+    if ((!yours || yours.count === 0) && decide.firstChild === null && !standing.needs_human_problem) {
+      section("yours", "empty", "Nothing waits on you.");
+      return;
+    }
+    if (yours && yours.count > 0) {
+      list.appendChild(blockedGroup(yours, problemsByIdentity(standing), "Each with the step you can take", false));
+    }
+    section("yours", "ready");
+  }
+
+  // renderWaiting is the Blocked list's other groups, in the read model's
+  // order: each role, other work, faults in the harness, and work outside the
+  // open epics. Under them one button lists everything waiting on anybody,
+  // each by what it is and whom it waits on.
+  function renderWaiting() {
+    var standing = model.standing;
+    if (!standing) {
+      section("waiting", model.standingError ? "error" : "loading", model.standingError, whatToDoAboutTheStanding());
+      return;
+    }
+    var shown = document.getElementById("waiting-groups");
+    clear(shown);
+    var groups = (standing.blocked_groups || []).filter(function (group) { return group.key !== "yours"; });
+    if (standing.needs_human_problem && groups.length === 0) {
+      section("waiting", "error", standing.needs_human_problem, whatToDoAboutTheStanding());
+      return;
+    }
+    var everything = standing.needs_human_problem ? "—" : String((standing.needs_human || []).filter(function (entry) { return !entry.outside_epics; }).length);
+    if (groups.length === 0 && everything === "0") {
+      section("waiting", "empty", "Nothing waits on a decision by a role, on other work, or on the harness.");
+      return;
+    }
+    listProblems("waiting-problems", [standing.needs_human_problem]);
+    var byIdentity = problemsByIdentity(standing);
+    groups.forEach(function (group) {
+      shown.appendChild(blockedGroup(group, byIdentity, group.name + ": " + group.count + (group.says ? ". " + group.says : ""), true));
+    });
+    if (groups.length === 0) {
+      shown.appendChild(el("p", "empty", "Nothing waits on a decision by a role, on other work, or on the harness."));
+    }
+    var all = el("p", "waiting-all", "Everything waiting on anybody, by whom it waits on:");
+    appendListOpener(all, "attention", everything, "stage-list");
+    if (all.childNodes.length > 1) {
+      shown.appendChild(all);
+    }
+    section("waiting", "ready");
+  }
+
+  // renderReportGroups is the reports not yet handled, in their own section
+  // and never inside the Blocked list, in the read model's groups
   // (report_groups). A report is never said to be blocked: each row reads as a
   // report not yet handled, a critical one marked so in words, and the list
   // has its own count. The list and every group in it are folded when the
@@ -2121,19 +1955,23 @@ var standingWarningAgeSeconds = 5 * 60;
     return section;
   }
 
+  // renderFactory is the problems that are not waiting on a decision: what is
+  // broken, stalled, or degraded, and the leftovers of finished work. The
+  // blocked ones are the first section and Waiting on a decision, and the
+  // reports not yet handled their own section.
   function renderFactory() {
     var standing = model.standing;
     if (!standing) {
       section("factory", model.standingError ? "error" : "loading", model.standingError, whatToDoAboutTheStanding());
       return;
     }
-    var problems = standing.problems || [];
+    var problems = (standing.problems || []).filter(function (problem) { return problem.kind !== "blocked"; });
     if (problems.length === 0 && standing.problems_problem) {
       section("factory", "error", standing.problems_problem, whatToDoAboutTheStanding());
       return;
     }
     if (problems.length === 0) {
-      section("factory", "empty", "Nothing is broken, stalled, blocked, or degraded: nothing waits on anybody, and no work is held on provider capacity.");
+      section("factory", "empty", "Nothing is broken, stalled, or degraded, and no work is held on provider capacity.");
       return;
     }
     listProblems("factory-problems", [standing.problems_problem]);
@@ -2141,13 +1979,6 @@ var standingWarningAgeSeconds = 5 * 60;
     clear(kinds);
     problemKinds.forEach(function (named) {
       var ofKind = problems.filter(function (problem) { return problem.kind === named.kind; });
-      if (named.kind === "blocked" && standing.blocked_groups) {
-        kinds.appendChild(renderBlockedGroups(standing.blocked_groups, ofKind));
-        if (standing.report_groups) {
-          kinds.appendChild(renderReportGroups(standing.report_groups, ofKind));
-        }
-        return;
-      }
       if (ofKind.length === 0) {
         return;
       }
@@ -2172,7 +2003,7 @@ var standingWarningAgeSeconds = 5 * 60;
   // Two pop-ups, each a dialog over the page with the four states a section
   // has. The grouping lists what is behind one figure — the work items behind
   // a stage of the pipeline or a pile under one, by title, or the entries
-  // behind the Needs-a-human tile, each by what it is and who it is waiting on —
+  // waiting on anybody, each by what it is and who it is waiting on —
   // drawn from the readings the page already holds and drawn again on every
   // poll while it is open, so it stays as live as the figure it was opened
   // from. The card is one thing whole: a work item, read from /api/items/<id>
@@ -2317,10 +2148,11 @@ var standingWarningAgeSeconds = 5 * 60;
 
   // groupingOf is what one grouping key lists, from the readings in hand: its
   // title and a note saying what the list is, and either the items — each with
-  // the word the pipeline had for it — or why there are none to list. The keys
-  // are the pipeline's own: a stage, `pile:<kind>` for a pile under Held back,
-  // `stage:<name>` for a pile under Running, and `landed:today` or
-  // `landed:week` — and `attention` for the band's Needs-a-human tile, which
+  // the word the page had for it — or why there are none to list. The keys
+  // are a stage of Where the work stands, `pile:<kind>` for a pile under Held
+  // back, `running` for the developer runs in Running now, and `landed:today`
+  // or `landed:week` for what landed in What finished — and `attention` for
+  // everything waiting on anybody, opened from Waiting on a decision, which
   // lists the entries of the attention line rather than work items.
   function groupingOf(key) {
     var standing = model.standing;
@@ -2342,15 +2174,11 @@ var standingWarningAgeSeconds = 5 * 60;
     if (kind === "attention") {
       return attentionGrouping(standing);
     }
-    if (kind === "running" || kind === "stage") {
+    if (kind === "running") {
       var running = standing.running_problem ? [] : standing.running;
-      var named = kind === "stage" ? running.filter(function (run) { return run.stage === which; }) : running;
-      return listing(
-        kind === "stage" ? "Running: " + which : "Running",
-        kind === "stage" ? "the developer runs in flight whose phase is in the " + which + " stage" : "the developer runs in flight, each with its phase",
-        standing.running_problem, whatToDoAboutTheStanding(),
-        kind === "stage" ? "No developer run is " + which + "." : "No developer run is in flight.",
-        named.map(function (run) { return { id: run.work_item_id, title: run.title, detail: phaseOf(run) + ", " + age(run.elapsed) + " elapsed" + (run.slot_says ? ", " + run.slot_says : "") }; })
+      return listing("Running", "the developer runs in flight, each with its phase",
+        standing.running_problem, whatToDoAboutTheStanding(), "No developer run is in flight.",
+        running.map(function (run) { return { id: run.work_item_id, title: run.title, detail: phaseOf(run) + ", " + age(run.elapsed) + " elapsed" + (run.slot_says ? ", " + run.slot_says : "") }; })
       );
     }
     var refused = standing.not_startable_problem ? [] : standing.not_startable;
@@ -2552,7 +2380,7 @@ var standingWarningAgeSeconds = 5 * 60;
 
   // attentionGrouping lists what is waiting and on whom: each entry of the
   // attention line, in the order the movers' vocabulary puts them — the
-  // operator's first, so the list opens on what the tile's figure counted —
+  // operator's first, so the list opens on what Waiting on you counts —
   // and within one mover in the order the terminal prints them, each by the
   // thing waiting, with its kind and who it is waiting on beside, and each opening
   // its card.
@@ -3366,7 +3194,8 @@ var standingWarningAgeSeconds = 5 * 60;
 
   // ---- deciding
 
-  // The pop-up the band's "Your decisions" tile opens: what the attention line
+  // The pop-up Waiting on you opens, from its one button or from an entry's
+  // own buttons: what the attention line
   // names as the operator's and a verb approves, declines, or answers, from the
   // standing's operator_decisions, one at a time. Approve and Decline post the act to
   // /api/acts/decide and Ask first posts the question to /api/acts/ask; the
@@ -3413,31 +3242,6 @@ var standingWarningAgeSeconds = 5 * 60;
       }
     });
     return listed.filter(function (decision) { return !decidedHere[decisionKey(decision)]; });
-  }
-
-  // decideTile is the band's tile for the decisions, drawn only where any wait
-  // or their records could not be read, so a page with nothing to decide reads
-  // as it always has.
-  function decideTile() {
-    var standing = model.standing;
-    var waiting = waitingDecisions();
-    if (waiting.length === 0 && !standing.operator_decisions_problem) {
-      return null;
-    }
-    var item = el("div", "tile" + (waiting.length > 0 ? " tile-attention" : " tile-unreadable"));
-    var head = el("dt");
-    var button = opener("data-decide", "list", el("button", "grouping-open tile-label", "Your decisions"));
-    button.addEventListener("click", function () { showDecide({ element: button, kind: "data-decide", key: "list" }); });
-    head.appendChild(button);
-    item.appendChild(head);
-    var value = el("dd");
-    value.appendChild(el("span", "figure", String(waiting.length)));
-    value.appendChild(el("span", "unit", plural(waiting.length, "thing") + " waiting on your decision"));
-    if (standing.operator_decisions_problem) {
-      value.appendChild(el("span", "detail", "not fully read: " + standing.operator_decisions_problem));
-    }
-    item.appendChild(value);
-    return item;
   }
 
   function actButton(act, text, quiet) {
@@ -3902,7 +3706,9 @@ var standingWarningAgeSeconds = 5 * 60;
     setHidden(stopped, !summary.starts_stopped);
     var answers = document.getElementById("summary-answers");
     clear(answers);
-    [summary.landed, summary.published, summary.moving, summary.blocked, summary.failures, summary.decisions, summary.cost].forEach(function (answer, at) {
+    // The decisions answer is not drawn: Waiting on you, the first section,
+    // is that answer, and `yoyo status` keeps printing it.
+    [summary.landed, summary.published, summary.moving, summary.blocked, summary.failures, summary.cost].forEach(function (answer, at) {
       if (answer) {
         answers.appendChild(summaryAnswer(answer, at));
       }
@@ -3953,15 +3759,18 @@ var standingWarningAgeSeconds = 5 * 60;
     }
     show("ready");
     renderHeader();
+    renderYours();
     renderSummary();
-    renderBand();
-    renderSpend();
     renderLive();
     renderPipeline();
-    renderThroughput();
+    renderWaiting();
     renderFactory();
-    renderManagers();
+    renderReports();
     renderQueues();
+    renderSpend();
+    renderThroughput();
+    renderManagers();
+    renderInterventions();
     renderMCP();
     // An open grouping, and an open entry card, are drawn again from the
     // reading just taken, so each stays as live as what it was opened from.

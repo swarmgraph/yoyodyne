@@ -4367,7 +4367,7 @@ number nor clears it.
 
 Claude Code reports how much of each account's usage limits is used on nearly
 every invocation, and the harness records the latest reading of each limit;
-the dashboard's status band and `yoyo status` show it as information. A limit
+the Spend section of the dashboard and `yoyo status` show it as information. A limit
 past this share used is also shown as degraded capacity among the dashboard's
 factory problems, until a reading below it arrives or the limit resets. It
 changes what is shown and nothing the harness does — the provider's own refusal

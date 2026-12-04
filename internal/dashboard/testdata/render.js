@@ -419,6 +419,10 @@ outsideReports.blocked_groups = outsideReports.blocked_groups.filter((group) => 
   return group.key === "yours" || group.entries.length > 0;
 });
 
+// What the operator's interventions read in a week with some recorded, from
+// the one fixture that records any, which the long sample borrows too.
+const interventions = fixture("standing-unhandled-reports").owner_interventions;
+
 const pages = [
   { name: "outside-epics-reports", token: "t", standing: ok(outsideReports), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
   { name: "outside-epics", token: "t", standing: ok(outsideEpics), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
@@ -487,14 +491,19 @@ const pages = [
   { name: "tracker-reach", token: "t", standing: ok(Object.assign(aged(fixture("standing-busy"), {}), { tracker_reach: { through_server: true, said: "the tracker is reached through its server, process 4242 on port 41877, since 2026-09-18 07:00 PDT" } })), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
   { name: "snapshot-failed", token: "t", standing: ok(aged(fixture("standing-busy"), { age_seconds: 34, failure: "bd list timed out after 30s" })), throughput: ok(aged(fixture("throughput-busy"), { age_seconds: 95, interval_seconds: 60, failure: "the state root could not be resolved" })), spend: ok(fixture("spend-busy")) },
   // A standing with things waiting on the operator's own approve or decline,
-  // which puts the band's "Your decisions" tile on the page; and one whose
-  // record of them could not be read, which puts it there saying so.
+  // which puts the button that opens them in turn in Waiting on you; and one
+  // whose record of them could not be read, which says so there.
   { name: "decisions", token: "t", standing: ok(fixture("standing-decisions")), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")), summary: ok(fixture("summary-decisions")) },
   { name: "decisions-unreadable", token: "t", standing: ok(fixture("standing-decisions-unreadable")), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
   { name: "spend-stale", token: "t", standing: ok(fixture("standing-busy")), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")), then: { "/api/spend": refused(503, "the state root could not be resolved") } },
   // The busy page served with services.dashboard.hide_summary set: the summary
   // is not on it at all, and the page never asks for it.
-  { name: "summary-hidden", token: "t", hideSummary: true, standing: ok(fixture("standing-busy")), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) }
+  { name: "summary-hidden", token: "t", hideSummary: true, standing: ok(fixture("standing-busy")), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
+  // The operator's interventions, shown only where any is recorded or the
+  // log could not be read: the day and four weeks as the model words them,
+  // and a log that could not be read.
+  { name: "interventions", token: "t", standing: ok(Object.assign(fixture("standing-busy"), { owner_interventions: interventions })), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
+  { name: "interventions-unreadable", token: "t", standing: ok(Object.assign(fixture("standing-busy"), { owner_interventions: { day: {}, weeks: [], entries: [], recorded: false, floor: "", problem: "the intervention log could not be read: open interventions.jsonl: permission denied" } })), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
 ];
 
 const scenarios = pages.concat([
@@ -520,26 +529,25 @@ const scenarios = pages.concat([
   over("card-refused", "busy", { items: { "/api/items/yoyodyne-ifd.230": refused(503, "the work item could not be read: bd show failed with status failed and exit code 1: failed to open database: embeddeddolt: openat LOCK: operation not permitted") }, open: [{ item: "yoyodyne-ifd.230" }] }),
   // The grouping pop-up: a stage listed by title with each item's refusal;
   // the week's landed runs; a stage emptied by a poll since it was opened,
-  // since a stage with nothing in it offers no list; a stage whose source
-  // could not be read; the landed stage still being priced; the card opened
-  // from a pile's entry, over it — a stopped run with its change preserved —
+  // since a stage with nothing in it offers no list; a stage whose source a
+  // poll since it was opened could not read; the card opened from a pile's
+  // entry, over it — a stopped run with its change preserved —
   // and then both closed with Escape, twice.
   over("grouping", "busy", { open: [{ grouping: "held" }] }),
   over("grouping-landed", "degraded", { open: [{ grouping: "landed:week" }] }),
   over("grouping-empty", "busy", { open: [{ grouping: "startable" }, { poll: { "/api/standing": ok(fixture("standing-held")) } }] }),
-  over("grouping-error", "degraded", { open: [{ grouping: "admitted" }] }),
-  over("grouping-loading", "throughput-pending", { open: [{ grouping: "landed:today" }] }),
+  over("grouping-error", "busy", { open: [{ grouping: "admitted" }, { poll: { "/api/standing": ok(fixture("standing-degraded")) } }] }),
   // The month behind the spend box: one line per local day, the days no
   // priced record reaches saying so, and the two lines that follow them — the spend
   // whose moment could not be read, and the records that could not be priced.
   over("spend-days", "busy", { open: [{ grouping: "spend:days" }] }),
-  // And the same listing in its other three states: a month nothing was spent
-  // in and a spend that could not be read — each brought to an open listing
-  // by a poll, since a box in either state offers no label to open — and one
-  // still being priced, opened from the band's Cost tile.
+  // And the same listing in two other states: a month nothing was spent in
+  // and a spend that could not be read — each brought to an open listing by a
+  // poll, since a box in either state offers no label to open. A spend still
+  // being priced offers no label either, and the listing still being read is
+  // what the spend accomplished, below.
   over("spend-days-empty", "busy", { open: [{ grouping: "spend:days" }, { poll: { "/api/spend": ok(fixture("spend-quiet")) } }] }),
   over("spend-days-error", "busy", { open: [{ grouping: "spend:days" }, { poll: { "/api/spend": ok(fixture("spend-unreadable")) } }] }),
-  over("spend-days-loading", "spend-pending", { open: [{ grouping: "spend:days" }] }),
   // What the spend accomplished, asked for when its listing is opened: read,
   // still being read, and refused.
   over("accomplished", "busy", { asks: { "/api/accomplishment": ok(fixture("accomplishment-busy")) }, open: [{ grouping: "accomplished" }] }),
@@ -551,13 +559,13 @@ const scenarios = pages.concat([
   // it is gone by the time Escape closes it, and focus goes to the button now
   // carrying its key.
   over("closed-after-poll", "busy", { open: [{ grouping: "held" }, { poll: true }], escape: 1 }),
-  // The Needs-a-human list, opened from the band's tile: every entry of the
+  // Everything waiting on anybody, opened from Waiting on a decision: every entry of the
   // attention line by what it is, its kind, and whose move it is; the same
   // list once a poll finds everything settled; and the list over a standing
-  // whose attention line could not be read.
+  // that a poll since it was opened could not read.
   over("attention", "busy", { open: [{ grouping: "attention" }] }),
   over("attention-empty", "busy", { open: [{ grouping: "attention" }, { poll: { "/api/standing": ok(fixture("standing-settled")) } }] }),
-  over("attention-error", "degraded", { open: [{ grouping: "attention" }] }),
+  over("attention-error", "busy", { open: [{ grouping: "attention" }, { poll: { "/api/standing": ok(fixture("standing-degraded")) } }] }),
   // An entry's card over the list: a proposed change with the change and its
   // reason in full; a run that owes a step; an item a conversation carries,
   // and the item's own card opened from it; a card whose entry was settled by
@@ -575,7 +583,7 @@ const scenarios = pages.concat([
   over("attention-settled", "busy", { open: [{ grouping: "attention" }, { entry: "owed-step:run-2b6f0d3e8a1c4f7b9e5d2a8c6f1b3e70" }, { poll: { "/api/standing": ok(fixture("standing-settled")) } }] }),
   over("attention-unreadable", "busy", { open: [{ grouping: "attention" }, { entry: "owed-step:run-2b6f0d3e8a1c4f7b9e5d2a8c6f1b3e70" }, { poll: { "/api/standing": ok(fixture("standing-degraded")) } }] }),
   // Escape twice from the item card opened off an entry card: the card
-  // closes, then the list, and focus is back on the tile's label that opened
+  // closes, then the list, and focus is back on the button that opened
   // the list.
   over("attention-closed", "busy", { items: items("yoyodyne-ifd.188"), open: [{ grouping: "attention" }, { entry: "conversation-carried-item:yoyodyne-ifd.188" }, { item: "yoyodyne-ifd.188" }], escape: 2 }),
   // A program manager's current lane report, opened from its row: a stale
@@ -591,7 +599,7 @@ const scenarios = pages.concat([
   over("report-missing", "busy", { reports: { "/api/program-managers/docs-pgm": refused(404, "no program manager instance is recorded under that name") }, open: [{ report: "docs-pgm" }] }),
   over("report-refused", "busy", { reports: { "/api/program-managers/writing-pgm": refused(503, "the state root could not be resolved: open /Users/somebody/Library/Application Support/Yoyodyne/state: permission denied") }, open: [{ report: "writing-pgm" }] }),
   over("report-closed", "busy", { reports: reports("factory-pgm"), open: [{ report: "factory-pgm" }], escape: 1 }),
-  // Deciding, opened from the band's "Your decisions" tile: the first thing
+  // Deciding, opened from the button in Waiting on you: the first thing
   // waiting, to a session bound to a person; the next one; each act and what
   // came back from it — an approval, a decline with its reason, and a question
   // asked first — and an act from a session bound to nobody, refused with the
@@ -618,10 +626,6 @@ const scenarios = pages.concat([
   // and the document put to him on the page — shown, approved, declined with
   // no reason, and asked about first.
   over("attention-document", "decisions", { open: [{ grouping: "attention" }, { entry: "document-approval:chat-91253e0e070c17b0663651cc48602122/document-2328.1" }] }),
-  // A concern is shown whole and answered in its conversation: the pop-up
-  // offers no approve or decline for it, and the summary's line for it opens
-  // the pop-up at it.
-  over("decide-concern", "decisions", { acts: { "/api/session": ok(boundSession) }, open: [{ decide: "concern:product-manager:c4807.1" }] }),
   over("decide-document", "decisions", { acts: { "/api/session": ok(boundSession) }, open: [{ decide: "list" }, { act: "previous" }] }),
   over("decide-document-approve", "decisions", { acts: { "/api/session": ok(boundSession), "/api/acts/decide": ok({ done: "You approved document-2328.1: it is not written to your checkout and nothing is yours to commit: run doc-2328-1 takes it through its own checks and an independent review to the target branch. Its reviewed run has been started; `yoyo status` shows it until it merges, and the Lead Product Manager's conversation says how it went.", decided: true, person: "mason-bryant", decision: "document:product-manager:document-2328.1" }) }, open: [{ decide: "list" }, { act: "previous" }, { act: "approve" }] }),
   over("decide-document-decline", "decisions", { acts: { "/api/session": ok(boundSession), "/api/acts/decide": ok({ done: "You declined document-2328.1, and nothing was written", decided: true, person: "mason-bryant", decision: "document:product-manager:document-2328.1" }) }, open: [{ decide: "list" }, { act: "previous" }, { act: "decline" }, { act: "decline-confirm" }] }),
@@ -822,7 +826,7 @@ async function run(scenario, shared) {
   // A section the server left out of the page — the summary, where
   // services.dashboard.hide_summary is set — is absent from the matrix's
   // account of it and from the render.
-  const sections = ["summary", "band", "spend", "live", "pipeline", "throughput", "factory", "managers"].filter((id) => {
+  const sections = ["yours", "summary", "live", "pipeline", "waiting", "factory", "spend", "throughput", "managers"].filter((id) => {
     if (document.getElementById(id) === null) {
       matrix.sections[id] = "absent";
       return false;
@@ -832,7 +836,7 @@ async function run(scenario, shared) {
   // A section shown only where the product has what it lists is dropped from
   // the render and the matrix while it is hidden, so a page without it renders
   // exactly as it did before the section existed.
-  const shownWhenPresent = ["queues", "mcp"];
+  const shownWhenPresent = ["reports", "queues", "interventions", "mcp"];
   const popups = ["grouping", "card", "report", "decide"];
   sections.forEach((id) => {
     matrix.sections[id] = document.getElementById(id).getAttribute("data-state");
@@ -1007,12 +1011,15 @@ async function main() {
       await checkStandingWarning(scenario, rendered.standingWarningAgeSeconds);
     }
     // A page served without the summary carries no panel, heading, or control
-    // of it, never asks for it, and keeps the other seven sections in their
-    // order; the same page served with it opens on it.
+    // of it, never asks for it, and keeps the other sections in their order;
+    // the same page served with it carries it second, under Waiting on you.
     if (scenario.name === "summary-hidden" || scenario.name === "busy") {
       const hidden = scenario.name === "summary-hidden";
       const order = Array.from(rendered.html.matchAll(/<section id="([a-z]+)" class="panel /g), (found) => found[1]);
-      const expected = ["summary", "band", "spend", "live", "pipeline", "throughput", "factory", "managers"].filter((id) => !(hidden && id === "summary"));
+      const optional = ["reports", "queues", "interventions", "mcp"];
+      const expected = ["yours", "summary", "live", "pipeline", "waiting", "factory", "reports", "queues", "spend", "throughput", "managers", "interventions", "mcp"]
+        .filter((id) => !(hidden && id === "summary"))
+        .filter((id) => !optional.includes(id) || order.includes(id));
       assert.deepStrictEqual(order, expected, `${scenario.name} draws its sections in the order ${order.join(", ")}`);
       for (const words of ['id="summary', ">Summary<", "summary-today", "summary-week"]) {
         assert.strictEqual(rendered.html.includes(words), !hidden, `${scenario.name} ${hidden ? "carries" : "lacks"} ${words}`);
