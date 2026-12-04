@@ -13,7 +13,7 @@ covers:
     - internal/checks
     - internal/maincheck
     - internal/developerslot
-checked_at: b0a00f9fd2ce89318abed5d5d40a7eff3eded9d8
+checked_at: 233d04964f9829860a4283d1cdf6022e230c6d37
 status: active
 revisions:
     - action: created
@@ -84,6 +84,10 @@ revisions:
       by: architect
       at: 2026-12-04T19:20:32.53443Z
       reason: 'Point 13 of the design corrections item (yoyodyne-jaxl), reviewer report ea703ac0. Read at main cdd64b82: since yoyodyne-ifd.429.221 (November 27) the harness itself adds the packages that import a changed one, by reading Go import lines in internal/checks/narrow.go, so point 1''s ''not built'' was stale and the section''s claim that it adds nothing about Go to the harness is not true of today''s code. The macOS race target and its drift test are built (yoyodyne-ifd.429.256); the configuration change is not. Rulings unchanged; only what is built is corrected.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T20:11:55.275922Z
+      reason: 'yoyodyne-jaxl: item 21''s status line said the narrowing of point 4 is not built; at main 233d0496 the make race-macos target is built (yoyodyne-ifd.429.256) and only main_checks still names make race, as the race check section above already says. Only that line changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -170,6 +174,11 @@ approvals:
       by: harness
       at: 2026-12-04T19:20:32.53443Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5146, for document-5146.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 17
+      by: harness
+      at: 2026-12-04T20:11:55.275922Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5154, for document-5154.1 under the automatic approval policy
 ---
 # Guarantees the whole system relies on: one owning component and one way in for each
 
@@ -512,7 +521,7 @@ What is built of each item was read from the code at main 697f81f62 on November 
 20. Time limits in one place: from launch, scaled for load, the stage limit as a numeric limit, and the stage limit back to 60 minutes once item 17's narrowed race check has landed (yoyodyne-g9g). The measured limits for heavy checks then apply on every path (yoyodyne-ifd.429.48).
    Status not checked in the review.
 21. The recurring run on main, with its single rerun of the failing tests on the same commit and its warning or critical report, as this repository's race check point 4 says, run as a plan of the same runner.
-   Built, in `internal/maincheck`, and run by the supervisor itself rather than as a plan of the runner, which does not exist yet. The narrowing of point 4 is not built, so the whole `make race` runs.
+   Built, in `internal/maincheck`, and run by the supervisor itself rather than as a plan of the runner, which does not exist yet. The narrowing of point 4 is half built: the `make race-macos` target exists (yoyodyne-ifd.429.256), but at commit 233d0496 `main_checks` in `.yoyodyne/config.yaml` still names `make race`, so the whole `make race` runs.
 
 **One invocation policy**
 
