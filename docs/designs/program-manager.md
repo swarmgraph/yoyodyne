@@ -4,6 +4,21 @@ kind: design
 title: 'The program manager: one role type, one lane per instance, requests batched to the Lead Product Manager'
 supports:
     - v1-goals
+covers:
+    - internal/config/lane.go
+    - internal/chat/lane.go
+    - internal/chat/lanereport.go
+    - internal/runstate/lanereport.go
+    - internal/readmodel/laneopening.go
+    - internal/readmodel/programmanagers.go
+    - internal/orchestrator/programmanagerpass.go
+    - internal/chat/passrequest.go
+    - internal/runstate/passrequest.go
+    - internal/chat/stopcause.go
+    - internal/runstate/stopcause.go
+    - internal/orchestrator/stopcauses.go
+    - internal/factoryflow
+checked_at: d7b37999fed3cbd2d06b384cce12d32f1599ba69
 status: active
 revisions:
     - action: created
@@ -82,6 +97,10 @@ revisions:
       by: architect
       at: 2026-11-23T23:44:34.077859Z
       reason: 'yoyodyne-ifd.437.42: the capability list said every instance holds the health and run reads alike and left out that the harness answers only the factory-flow instance, as outsideFactoryFlow in internal/chat/runinspect.go does and the Lead Product Manager''s widening of the item asked. The grant still belongs to the role; the lane decides use. An instance with no lane is to be refused too, and the gap is named. Section read whole at main 1998757b3508; nothing else in it changes.'
+    - action: amended
+      by: architect
+      at: 2026-12-03T23:54:08.824381Z
+      reason: 'yoyodyne-ihd7.8: the program manager design names the code it describes: the lane settings, the conversation''s lane check, the lane report as written, stored and opened, the instances and their status, the passes, the requests batched to the Lead Product Manager, repeated stop causes, and what the factory-flow instance reads. All exist on main at 496a57a02c. The section''s words are unchanged.'
 approvals:
     - policy: approvals.designs
       revision: 6
@@ -148,6 +167,11 @@ approvals:
       by: harness
       at: 2026-11-23T23:44:34.077859Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3767, for document-3767.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 19
+      by: harness
+      at: 2026-12-03T23:54:08.824381Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4995, for document-4995.1 under the automatic approval policy
 ---
 # The program manager: one role type, one lane per instance, requests batched to the Lead Product Manager
 
