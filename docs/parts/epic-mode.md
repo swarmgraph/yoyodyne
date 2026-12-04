@@ -34,7 +34,7 @@ The operator can name epics and turn epic mode on. While it is on, the factory s
 
 It is seven folders:
 
-- The record of named epics, `internal/epicscope`: one file in the product's state directory saying whether epic mode is on, each naming of an epic with its description copied whole, its members with their texts copied, the items taken out with the operator's words, its budget, and when it ended.
+- The record of named epics, `internal/epicscope`: one file in the product's state directory saying whether epic mode is on, each naming of an epic with its description copied whole, its members with their texts copied, the items taken out with the operator's words (an item the harness asked him about that never joined is marked kept out, his answer no), its budget, and when it ended.
 - The one decision on whether something may start, `internal/maystart`: it answers may, may not, or could not tell, with the reason and what would let the same start go ahead.
 - What is remembered of each naming, `internal/epicprogress`: the pieces that joined it, the pieces judged and how, the review comments acted on, the checks of the whole epic, its delivery, every start and paid call reserved for it, member texts copied late, and items outside it found able to block a member.
 - The joining judgment, `internal/epicjoin`: a fresh reviewer session judges whether a piece made inside an epic asks only for what the epic's description, or the text of what the piece came from, already asks. An answer of outside or cannot tell goes to the Lead Product Manager as a report, and her handling of that report is the answer.

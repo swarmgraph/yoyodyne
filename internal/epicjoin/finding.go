@@ -19,7 +19,8 @@ import (
 // epic's description, each member's text as copied, the items taken out, the
 // finding's text and the report it was admitted from. Where it does not join,
 // the harness asks the operator itself, once, offering the add built from the
-// identifiers; nothing waits on his answer, and the finding is judged no more.
+// identifiers, which is yes, and the remove, which is no and keeps it out; nothing
+// waits on his answer, and the finding is judged no more.
 // docs/designs/epic-mode-second-part.md, "A finding admitted while epic mode is
 // on", states the rule.
 
@@ -119,8 +120,10 @@ func (j Joiner) askFindingOperator(naming epicprogress.Naming, piece epicprogres
 	}
 	epic := naming.WorkItemID
 	message := fmt.Sprintf("A question for the operator about the scope of epic %s, for the reason %s: the Lead Product Manager admitted %s from %s as a finding that may belong to epic %s, and it did not join, because %s. "+
-		"It starts nothing, and the epic carries on without waiting for your answer. `%s` puts it in.",
-		epic, ownership.OperatorOwnHold, piece.WorkItemID, piece.Finding, epic, piece.Outcome.FindingWhy(), piece.AddCommand(epic))
+		"It starts nothing, and the epic carries on without waiting for your answer. "+
+		"Answer with one of two commands: `%s` puts it in, so it starts as the epic's work; "+
+		"`%s` keeps it out, records your answer and your words, and takes this question off every list.",
+		epic, ownership.OperatorOwnHold, piece.WorkItemID, piece.Finding, epic, piece.Outcome.FindingWhy(), piece.AddCommand(epic), epicprogress.KeepOutCommand(epic, piece.WorkItemID))
 	return j.Evidence.Reports.Append(report.Report{
 		SchemaVersion: report.SchemaVersion, ID: id, Role: report.HarnessReporter, RunID: report.FindingOperatorQuestionRun + epic,
 		WorkItemID: piece.WorkItemID, DuringEpic: epic, Build: j.Evidence.Build, ProductID: j.Product, RepositoryID: j.Evidence.RepositoryID,

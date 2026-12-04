@@ -34,10 +34,13 @@ type Operator struct {
 type JoinedReader func(Record) (Joins, error)
 
 // Joins is which open epics an item is in, the one it joined included, and why
-// an epic's progress cannot be read, where it cannot.
+// an epic's progress cannot be read, where it cannot. Asked is whether the
+// harness asked the operator if an item outside the epic belongs in it; nil
+// answers no for every item.
 type Joins struct {
 	Holders    func(item string) []Epic
 	Unreadable func(Epic) string
+	Asked      func(epic Epic, item string) bool
 }
 
 // Knowing is the same acts with the pieces that joined an epic known, so that
@@ -177,8 +180,11 @@ func (o *Operator) AddAll(epic string, items []string, texts map[string]Text, at
 }
 
 // Remove takes one item out of an open epic, a member or a piece that joined it,
-// with the operator's words. What joined is known only where the epic's progress
-// can be read; a member of the record is taken out either way.
+// with the operator's words. It also keeps out an item the harness asked him
+// about, whether it belongs in the epic, that never joined: that is his answer
+// no, recorded with his words, and `yoyo epic add` still puts it in later. What
+// joined, and what he was asked, is known only where the epic's progress can be
+// read; a member of the record is taken out either way.
 func (o *Operator) Remove(epic, item, words string, at time.Time) (Record, error) {
 	return o.change(func(record *Record) error {
 		index, err := record.open(epic)
@@ -196,30 +202,37 @@ func (o *Operator) Remove(epic, item, words string, at time.Time) (Record, error
 			if entry.Members == nil {
 				entry.Members = []Member{}
 			}
-		} else if err := o.joinedIt(*record, *entry, item); err != nil {
+		} else if asked, err := o.joinedIt(*record, *entry, item); err != nil {
 			return err
+		} else {
+			removal.KeptOut = asked
 		}
 		entry.Removed = append(entry.Removed, removal)
 		return nil
 	})
 }
 
-// joinedIt refuses an item that did not join the epic, or of which that cannot
-// be known.
-func (o *Operator) joinedIt(record Record, epic Epic, item string) error {
+// joinedIt refuses an item that neither joined the epic nor was asked about by
+// the harness, or of which that cannot be known. asked is that the item never
+// joined and the operator was asked whether it belongs, so taking it out keeps
+// it out.
+func (o *Operator) joinedIt(record Record, epic Epic, item string) (asked bool, err error) {
 	if o.joined != nil {
 		joins, err := o.joined(record)
 		if err != nil {
-			return fmt.Errorf("whether work item %s joined epic %s cannot be known: %w", item, epic.WorkItemID, err)
+			return false, fmt.Errorf("whether work item %s joined epic %s cannot be known: %w", item, epic.WorkItemID, err)
 		}
 		if why := joins.Unreadable(epic); why != "" {
-			return fmt.Errorf("whether work item %s joined epic %s cannot be known, because the epic's progress cannot be read: %s", item, epic.WorkItemID, why)
+			return false, fmt.Errorf("whether work item %s joined epic %s cannot be known, because the epic's progress cannot be read: %s", item, epic.WorkItemID, why)
 		}
 		if slices.ContainsFunc(joins.Holders(item), func(holder Epic) bool { return holder.WorkItemID == epic.WorkItemID }) {
-			return nil
+			return false, nil
+		}
+		if joins.Asked != nil && joins.Asked(epic, item) {
+			return true, nil
 		}
 	}
-	return fmt.Errorf("work item %s is not in epic %s", item, epic.WorkItemID)
+	return false, fmt.Errorf("work item %s is not in epic %s", item, epic.WorkItemID)
 }
 
 // SetBudget sets the limit on what an open epic may spend before it starts

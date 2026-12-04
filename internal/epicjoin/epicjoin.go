@@ -676,9 +676,10 @@ func (j Joiner) askScope(naming epicprogress.Naming, item string) error {
 			return err
 		}
 	}
-	offers := "`yoyo epic add " + naming.WorkItemID + " " + item + "`, which puts it in"
+	keepOut := epicprogress.KeepOutCommand(naming.WorkItemID, item)
+	offers := "`yoyo epic add " + naming.WorkItemID + " " + item + "`, which puts it in, or `" + keepOut + "`, which keeps it out"
 	if entry.Has(item) {
-		offers = "`yoyo epic add " + naming.WorkItemID + " " + item + "`, which keeps it as it now reads, or `yoyo epic remove " + naming.WorkItemID + " " + item + " --words ...`, which lets the epic be delivered without it"
+		offers = "`yoyo epic add " + naming.WorkItemID + " " + item + "`, which keeps it as it now reads, or `" + keepOut + "`, which lets the epic be delivered without it"
 	}
 	message := fmt.Sprintf("A question about scope: %s, made from %s, was judged %q for epic %s (judgment %s of the text with digest %s): %s. It starts no developer. Record your handling of this report as the answer: say that the development manager should rewrite it to fit, and its next edit after your handling is judged again; or say that it is left out, and it stays as it is; or, where the epic cannot be delivered without it or a person asked for it in review, handle it as needing the operator for the reason %s, and the harness asks him, offering %s, with your reason beside it.",
 		item, piece.From, piece.Outcome.Answer, naming.WorkItemID, piece.Judgment, piece.Digest, piece.Outcome.Why, ownership.OperatorOwnHold, offers)

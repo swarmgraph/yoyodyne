@@ -149,6 +149,11 @@ type Removal struct {
 	// that joined was in no list of this record and has neither.
 	AddedAt *time.Time `json:"added_at,omitempty"`
 	Act     Act        `json:"act,omitempty"`
+	// KeptOut is that the item was never in the epic: the harness had asked the
+	// operator whether it belongs there, and this is his answer no, with his
+	// words. It has neither AddedAt nor Act, and it makes no earlier check of the
+	// whole epic out of date, because it took nothing out of what was checked.
+	KeptOut bool `json:"kept_out,omitempty"`
 }
 
 // Budget is a limit on an epic's spending, in the cost the provider reports, in
@@ -316,6 +321,9 @@ func (e Epic) validate() error {
 		wasMember := removal.AddedAt != nil && !removal.AddedAt.IsZero() && (removal.Act == ActStart || removal.Act == ActAdd)
 		if !wasMember && (removal.AddedAt != nil || removal.Act != "") {
 			problems = append(problems, fmt.Errorf("removed item %q needs both when and by which act it had been put in, or neither", removal.WorkItemID))
+		}
+		if removal.KeptOut && (removal.AddedAt != nil || removal.Act != "") {
+			problems = append(problems, fmt.Errorf("item %q was kept out of the epic, so it was never put in and has no time or act for that", removal.WorkItemID))
 		}
 	}
 	if e.Budget != nil {

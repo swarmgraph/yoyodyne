@@ -435,6 +435,9 @@ func (a Attention) OperatorStep() (OperatorStep, bool) {
 			}, true
 		}
 	case AttentionOperatorAction:
+		if a.OperatorAction != nil && a.OperatorAction.Step != nil {
+			return *a.OperatorAction.Step, true
+		}
 		if a.OperatorAction != nil {
 			return writtenStep(a.OperatorAction.Needs)
 		}

@@ -32,6 +32,9 @@ type EpicFindingQuestion struct {
 	Question   string `json:"question"`
 	Why        string `json:"why"`
 	Add        string `json:"add"`
+	// KeepOut is the command that answers no: it keeps the finding out of the
+	// epic with the operator's words, and the question leaves every list.
+	KeepOut string `json:"keep_out"`
 }
 
 // joinedOf is each item that joined the naming without the operator, and the
@@ -49,7 +52,8 @@ func (s *epicStandings) joinedOf(epic epicscope.Epic, entry epicprogress.Entry) 
 			continue
 		}
 		findings = append(findings, EpicFindingQuestion{WorkItemID: id, Report: piece.Finding, Question: piece.Question,
-			Why: singleLine(piece.Outcome.FindingWhy(), maxEpicReasonBytes), Add: piece.AddCommand(epic.WorkItemID)})
+			Why: singleLine(piece.Outcome.FindingWhy(), maxEpicReasonBytes), Add: piece.AddCommand(epic.WorkItemID),
+			KeepOut: epicprogress.KeepOutCommand(epic.WorkItemID, id)})
 	}
 	return joined, findings
 }
@@ -82,16 +86,21 @@ func (s EpicStanding) renderJoined(rendered *strings.Builder) {
 
 // Line is what status says of a finding that did not join.
 func (f EpicFindingQuestion) Line() string {
-	return fmt.Sprintf("Asked you in %s: %s, a finding admitted from %s, did not join, because %s. It starts nothing and the epic carries on; `%s` puts it in.",
-		f.Question, f.WorkItemID, f.Report, f.Why, f.Add)
+	return fmt.Sprintf("Asked you in %s: %s, a finding admitted from %s, did not join, because %s. It starts nothing and the epic carries on; `%s` puts it in, and `%s` keeps it out.",
+		f.Question, f.WorkItemID, f.Report, f.Why, f.Add, f.KeepOut)
 }
+
+// The two answers a finding's question takes, and what each causes.
+const (
+	findingAddCauses     = "puts it in the epic, so it starts as the epic's work"
+	findingKeepOutCauses = "keeps it out of the epic, records your answer and your words, and takes this question off every list; `yoyo epic add` can still put it in later"
+)
 
 // findingAttention is each such question as the operator's own decision, for
 // the reason of lifting a hold he placed. It is said as the question it is,
-// because it takes two answers and offers a command for one: yes is the add,
-// and nothing records no. A question offering fewer answers than it takes is
-// a fault in the harness rather than a step he can take, so the Blocked list
-// puts it in the group for those (blockedgroups.go, writtenStep).
+// with both answers it takes: yes is the add, and no is the remove, which keeps
+// it out with his words. Once he has given either, the finding is inside the
+// epic or taken out of it, and joinedOf lists it no more.
 func (e *Epics) findingAttention() []Attention {
 	if e == nil {
 		return nil
@@ -99,11 +108,20 @@ func (e *Epics) findingAttention() []Attention {
 	var needs []Attention
 	for _, open := range e.Open {
 		for _, finding := range open.Findings {
+			keepOut := epicprogress.KeepOutCommand(open.WorkItemID, finding.WorkItemID)
 			needs = append(needs, operatorActionAttention(OperatorAction{
 				Key: operatorActionKey(finding.Question), Subject: finding.WorkItemID, ReportID: finding.Question, WorkItemID: finding.WorkItemID,
-				Needs:  fmt.Sprintf("does %s belong in epic %s? It did not join, because %s; `%s` puts it in, and no command answers no", finding.WorkItemID, open.WorkItemID, finding.Why, finding.Add),
+				Needs: fmt.Sprintf("does %s belong in epic %s? It did not join, because %s; `%s` %s, and `%s` %s",
+					finding.WorkItemID, open.WorkItemID, finding.Why, finding.Add, findingAddCauses, keepOut, findingKeepOutCauses),
+				Step: &OperatorStep{
+					Question: fmt.Sprintf("Does %s belong in epic %s? It did not join, because %s.", finding.WorkItemID, open.WorkItemID, finding.Why),
+					Answers: []StepAnswer{
+						{Answer: "yes", Command: finding.Add, Causes: findingAddCauses},
+						{Answer: "no", Command: keepOut, Causes: findingKeepOutCauses},
+					},
+				},
 				Reason: ownership.OperatorOwnHold, RecordedIn: "report " + finding.Question, FoundBy: "the harness, judging a finding the Lead Product Manager admitted",
-				Ends: "adding it to the epic, or its being closed, ends it",
+				Ends: "adding it to the epic, keeping it out, or its being closed, ends it",
 			}))
 		}
 	}
