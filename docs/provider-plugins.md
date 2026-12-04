@@ -959,8 +959,8 @@ In a conversation turn and in a review, the call's content is handed back to the
 role in a further turn of the same message, or a resumed turn of the reviewer's
 own session, telling it to send the block as text. A reply that already carries
 the block beside the call is not handed back, and neither is a reviewer's call
-in a review started behind a launch gate, which may start the reviewer only
-once. A turn the call was handed back in that fails never reached the role, so
+in a review whose reviewer may be started only once, such as a reviewer
+fallback or a merge queue comparison review. A turn the call was handed back in that fails never reached the role, so
 the call is recorded as not handed back, with the failure as the reason. The
 event log records the hand-back
 as `block_call.handed_back` and what came of it as `block_call.settled`, and the

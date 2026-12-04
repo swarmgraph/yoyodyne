@@ -21,7 +21,8 @@ const handBackPromptWhat = `Nothing about the change has moved, so give your who
 // it carried reaches the harness only as a block in the reply.
 //
 // Where the call cannot be handed back — the reviewer's session failed or
-// named no session to resume, or the review was started behind a launch gate,
+// named no session to resume, or the review is one whose reviewer may be
+// started only once (Request.LaunchGate set),
 // which allows one start — or the resumed turn fails or answers from another
 // session, the first answer is the one judged, and the call is recorded and
 // reported as not handed back, with why. Either way the tool-use report on each call is filed
@@ -81,9 +82,9 @@ func (r Reviewer) handBackBlockCalls(ctx context.Context, provider spend.Metered
 	case result.SessionID == "":
 		return result, settle(notHandedBack("the provider named no session to resume"))
 	case first.LaunchGate != nil:
-		// A review started behind a launch gate may start the provider once:
-		// the gate is spent on the first launch, so a resumed turn could not
-		// start, and the call is settled now rather than said to be handed back.
+		// A review whose launch is registered ahead of time (Request.LaunchGate)
+		// may start the provider only once, so a resumed turn could not start,
+		// and the call is settled now rather than said to be handed back.
 		return result, settle(notHandedBack("the review was started in a way that allows the reviewer to be started only once, so it could not be asked again"))
 	}
 

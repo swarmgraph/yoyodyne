@@ -61,9 +61,10 @@ func reviewWithBlockCall(t *testing.T, second string) (Result, *scriptedReviewer
 	return reviewWithBlockCallAs(t, second, nil, nil)
 }
 
-// reviewWithBlockCallAs is reviewWithBlockCall with the review started behind
-// gate, and with the second invocation failing with secondErr.
-func reviewWithBlockCallAs(t *testing.T, second string, gate *execution.LaunchGate, secondErr error) (Result, *scriptedReviewer, *toolUsePile, []execution.Event) {
+// reviewWithBlockCallAs is reviewWithBlockCall with the review's launch
+// registered ahead of time as launch, and with the second invocation failing
+// with secondErr.
+func reviewWithBlockCallAs(t *testing.T, second string, launch *execution.LaunchGate, secondErr error) (Result, *scriptedReviewer, *toolUsePile, []execution.Event) {
 	t.Helper()
 	provider := &scriptedReviewer{errs: []error{nil, secondErr}, results: []backendapi.RunResult{
 		{
@@ -80,7 +81,7 @@ func reviewWithBlockCallAs(t *testing.T, second string, gate *execution.LaunchGa
 		return nil
 	})
 	request.Spend.ProductID = "yoyodyne"
-	request.LaunchGate = gate
+	request.LaunchGate = launch
 	reviewer := Reviewer{Backend: provider, Clock: reviewClock{}, Model: testReviewModel,
 		ToolUse: tooluse.Watch{Reports: pile, RepositoryID: "yoyodyne", Clock: reviewClock{}, Problem: func(err error) { t.Errorf("tool-use report: %v", err) }}}
 	result, err := reviewer.Review(context.Background(), request)
@@ -147,15 +148,15 @@ func TestAReviewerBlockCallNotResentIsNeverApplied(t *testing.T) {
 	}
 }
 
-// A review started behind a launch gate may start the reviewer only once, so
-// the call is not handed back, and the record and the report say so and why
+// A review whose reviewer may be started only once cannot hand the call
+// back, and the record and the report say so and why
 // rather than claiming a hand-back that could not happen.
-func TestAGatedReviewSaysItsBlockCallWasNotHandedBack(t *testing.T) {
+func TestAReviewStartedOnlyOnceSaysItsBlockCallWasNotHandedBack(t *testing.T) {
 	t.Parallel()
 
 	result, provider, pile, events := reviewWithBlockCallAs(t, "", &execution.LaunchGate{}, nil)
 	if len(provider.requests) != 1 {
-		t.Fatalf("invocations = %d, want the gated reviewer started once", len(provider.requests))
+		t.Fatalf("invocations = %d, want the reviewer started once", len(provider.requests))
 	}
 	if result.Decision != DecisionApprove || len(result.Reports) != 0 {
 		t.Fatalf("result = decision %q, %d report(s), want the first answer judged and nothing applied from the call", result.Decision, len(result.Reports))
