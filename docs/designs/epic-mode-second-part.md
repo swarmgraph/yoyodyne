@@ -20,7 +20,7 @@ covers:
     - internal/cli/epicmerged.go
     - internal/cli/epicwake.go
     - internal/cli/epicdocuments.go
-checked_at: ff67eb230966c0e653fd5545736764b25a1378d1
+checked_at: 7adf819bda71b9348d872a9eccce69e40a3c19c4
 status: active
 revisions:
     - action: created
@@ -99,6 +99,10 @@ revisions:
       by: architect
       at: 2026-12-03T14:38:57.130625Z
       reason: 'Writes the approved amendment-1a882a4bc85cacc96257df8e71c80220: a pass that ends at its turn limit having recorded a document for its events is followed in about ten minutes and does not count toward moving them up. Held until yoyodyne-c0wj closes, because main does not do this yet; answers the reviewer''s report on that item. The rest of the section is unchanged.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T03:49:32.029972Z
+      reason: 'yoyodyne-ye2x, reviewer report 5735b9d5: a piece that never joined is now offered both answers, the add and the remove that keeps it out with the operator''s words; a new point 8 says what is recorded for it. Read from the change''s branch at 2bf08f0786; points 1 to 5 and 7 copied unchanged from main 18570f5b90.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -195,6 +199,11 @@ approvals:
       by: harness
       at: 2026-12-03T14:38:57.130625Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4564, for document-4564.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 19
+      by: harness
+      at: 2026-12-04T03:49:32.029972Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5057, for document-5057.1 under the automatic approval policy
 ---
 # Epic mode, second part
 
@@ -478,16 +487,17 @@ Ruled on November 26, 2026, for piece 10d (yoyodyne-9k1y.12.4), and used by piec
 3. A text that differs from every text judged inside makes a new judgment only once that handling is recorded, and only for an edit seen after the handling's time. An edit seen before it makes no call, and the piece waits. Where the answer is that the epic can be delivered without the piece, the piece waits, and status says that only the operator can take it out, as piece 8 says.
 4. Each new judgment of outside, or cannot tell, files a new question, so each answer is to one judged text.
 5. **Whether the operator is asked.** Ruled on November 27, 2026, for piece 11d (yoyodyne-9k1y.13.4), from the question its developer raised in run run-23984d35df689a3c64e637df2455836c. Her handling decides only whether the operator is asked: it names him, for the reason of lifting a hold he placed, or it does not. The harness reads nothing from her words to choose a command. Where she does not name him, the development manager acts on what her handling says: a piece rewritten is judged again under point 3, and a piece she leaves out stays outside and starts nothing.
-6. **What the harness asks him.** Where she names him, the harness writes the one question itself, building each command from the identifiers, and gives her words beside it as her reason. What it offers depends only on where the piece stands:
-   - a piece that never joined is offered `yoyo epic add <epic> <piece>`, which puts it in; while he has not acted, it stays outside and starts nothing;
-   - a piece that joined, whose edited text was judged outside, is offered two answers to one decision: `yoyo epic add <epic> <piece>`, which keeps it as it now reads, because an item the operator added is never compared again, as the rule for an edited piece says; or `yoyo epic remove <epic> <piece> --words <text>`, which lets the epic be delivered without it. While he has not acted, the piece waits.
+6. **What the harness asks him.** Where she names him, the harness writes the one question itself, building each command from the identifiers, and gives her words beside it as her reason. Every question offers two answers to one decision, yes and no. What each answer does depends only on where the piece stands:
+   - a piece that never joined is offered `yoyo epic add <epic> <piece>`, which puts it in, or `yoyo epic remove <epic> <piece> --words <text>`, which keeps it out, records his words as his answer, and takes the question off every list; `yoyo epic add` can still put it in later. While he has not acted, it stays outside and starts nothing;
+   - a piece that joined, whose edited text was judged outside, is offered `yoyo epic add <epic> <piece>`, which keeps it as it now reads, because an item the operator added is never compared again, as the rule for an edited piece says; or `yoyo epic remove <epic> <piece> --words <text>`, which lets the epic be delivered without it. While he has not acted, the piece waits.
 
    One piece gets one question. Its identifier is written in the piece's judgment entry before it is sent, so a restart sends nothing twice. The other members carry on meanwhile. Where piece 11 says the question carries the command that adds the piece, this point says what it carries.
 7. **What was built for piece 10d.** A joined piece whose answer is that the epic can be delivered without it is the second case of point 6. Its question now offers the add as well as the remove, so the operator may keep the piece; nothing else of what was built changes.
+8. **A piece kept out.** Built for yoyodyne-ye2x. `yoyo epic remove` accepts an item that never joined only where the harness asked the operator whether it belongs in the epic, under point 6 or under point 6 of the subsection on a finding admitted while epic mode is on; any other item not in the epic is still refused. The removal is recorded in the epic's list of removed items, marked as kept out, with his words and the time, and with no time or act of being put in, because it never was. It makes no earlier check of the whole epic out of date, because it took nothing out of what was checked. Once he has answered either way, the question leaves `yoyo status` and every list.
 
-Rejected: a separate command or record for the answer, because the handling of a report already records the decision and its time; reading the answer from a note, because any role can write a note; choosing which command to offer from her words, because the harness decides nothing by reading words; giving her wording to the operator as the question, because the command would then be whatever she wrote; offering only the remove for a joined piece, because the operator may want the edited piece kept, and only his add keeps it.
+Rejected: a separate command or record for the answer, because the handling of a report already records the decision and its time; reading the answer from a note, because any role can write a note; choosing which command to offer from her words, because the harness decides nothing by reading words; giving her wording to the operator as the question, because the command would then be whatever she wrote; offering only the remove for a joined piece, because the operator may want the edited piece kept, and only his add keeps it; offering only the add for a piece that never joined, because nothing then recorded his no, and the question stayed on every list for good.
 
-A reviewer can check: a handling that does not name the operator sends him nothing; one that names him for a piece that never joined sends one question offering the add, built from the identifiers; one for a joined piece judged outside after an edit offers the add and the remove as two answers to one question; the add of such a piece stops it being compared; a restart after the question's identifier is written sends no second question; with no epic named, nothing here runs.
+A reviewer can check: a handling that does not name the operator sends him nothing; one that names him for a piece that never joined sends one question offering the add and the remove as two answers, built from the identifiers; one for a joined piece judged outside after an edit offers the add and the remove as two answers to one question; the add of such a piece stops it being compared; the remove of a piece that never joined records it as kept out, leaves an earlier check of the whole epic standing, and takes the question off every list; the remove of an item not in the epic that the operator was never asked about is refused; a restart after the question's identifier is written sends no second question; with no epic named, nothing here runs.
 
 ### What a reviewer checks in piece 10
 
