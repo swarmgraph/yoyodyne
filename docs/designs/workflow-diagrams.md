@@ -5,18 +5,30 @@ title: Drawing a project's workflows on request, on the command line and the das
 supports:
     - v1-goals
     - configurable-workflows
+covers:
+    - internal/workflow
+checked_at: 74c02cae947c0ae459d34e65e7944668a9a05cff
 status: active
 revisions:
     - action: created
       by: architect
       at: 2026-11-20T19:44:42.539653Z
       reason: 'yoyodyne-y06u: new design for the workflow visualizer the operator asked for on November 19. It sets the drawing component and its text, SVG and Mermaid formats, the yoyo workflow draw command and the dashboard page with their labels, and three fixed descriptions beside the code, each with a drift test. It states the three limits as rules and lists ten build pieces in order. Written from main b25a89f9014b.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T01:16:54.028072Z
+      reason: 'yoyodyne-ihd7.8: gives the design a list of the code it describes, internal/workflow, checked against main d7b37999. The section is copied unchanged; the code list is the only change.'
 approvals:
     - policy: approvals.designs
       revision: 0
       by: harness
       at: 2026-11-20T19:44:42.539653Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3214, for document-3214.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 1
+      by: harness
+      at: 2026-12-04T01:16:54.028072Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5008, for document-5008.1 under the automatic approval policy
 ---
 # Drawing a project's workflows on request
 
