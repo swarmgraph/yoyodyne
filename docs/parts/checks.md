@@ -7,19 +7,28 @@ supports:
 covers:
     - internal/checks
     - internal/maincheck
-checked_at: 09c7fad22879a57e4e82ed93798db88547b4a315
+checked_at: f0a811d9f7b8119497d8d22f5349ecd63d2e5c25
 status: active
 revisions:
     - action: created
       by: architect
       at: 2026-12-03T18:20:46.071834Z
       reason: 'Third part description for the part descriptions work: checks, the next in section 3 of the design document upkeep design. Written from the runner, the narrowing of Go packages and the main branch run read at main eff68b3b92e5. Covers the checks and main branch check folders; the forge check belongs to the integration part. Lists the unread rest of the checks folder as not yet covered.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T19:44:53.521326Z
+      reason: Rules 10 to 16 read as covering every run of main's checks. The reviewer of the forge reading of main's head (yoyodyne-ifd.429.306) found that the forge reading keeps its schedule in code, never reruns failing tests, and does not hold back a new build, so it would read as breaking these rules. The rules now say they cover the run on this machine and point to the forge design, written from main f0a811d9. Rules 1 to 9 are unchanged.
 approvals:
     - policy: approvals.designs
       revision: 0
       by: harness
       at: 2026-12-03T18:20:46.071834Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4727, for document-4727.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 1
+      by: harness
+      at: 2026-12-04T19:44:53.521326Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5151, for document-5151.1 under the automatic approval policy
 ---
 # Checks: how the project's declared checks are run, and the run on the main branch
 
@@ -45,13 +54,15 @@ It does four things:
 7. Checks the project marks as heavy wait for a place among the machine's heavy checks before they launch. Time spent waiting for a place is never counted against the list's limit. The place is given back once every process the check started is gone, whatever the check came to.
 8. Known secret values are masked in every command and every line of output before anything is recorded. Every line a check prints goes to the run's event log. The copy kept for the failure report is cut to size, and the cut is said in the stream, naming the log that has the rest.
 9. Reading failing test names describes a failure and judges nothing. A check that failed has failed, whether or not its tests could be named.
-10. The main branch run never works in the operator's checkout and never moves a branch. It checks the head of the branch out, detached, in a worktree of its own under the product's state folder, and removes that worktree afterwards however the run ended.
-11. The main branch run reads the head of the branch from the remote and fetches it. Where the remote cannot be read, it checks the local branch and says so in the record. A branch that has not moved since the last result runs nothing and records nothing.
-12. A main branch check that fails, and whose output names failing tests, has those tests run once more on the same commit. A test that passes on that second run is reported as a warning: it fails when the machine is busy. A test that fails again, or a failure that names no test, is reported as critical. A critical report names the commit, the failing tests from both runs, the last commit the checks passed on, and the commits between, up to twenty, and says it is reliability work at priority 0.
-13. Each failing test's output from both runs is kept, masked, in one file per run, and that file is written before any report, so the record and the report can name it.
-14. A main branch run that could not run files one warning report for each stretch of such runs on one commit. The next try comes ten minutes after it ended, or after the full interval if that is shorter.
-15. The schedule for the main branch run is kept in its record, not in memory. The next run is due one interval after the latest one started. A supervisor that restarts onto a new build neither starts a run early nor forgets one is due.
-16. A main branch run under way holds back the supervisor's move onto a new build until it ends. A whole race suite takes longer than the gap between two landings.
+10. The run of main's checks on this machine never works in the operator's checkout and never moves a branch. It checks the head of the branch out, detached, in a worktree of its own under the product's state folder, and removes that worktree afterwards however the run ended.
+11. The run on this machine reads the head of the branch from the remote and fetches it. Where the remote cannot be read, it checks the local branch and says so in the record. A branch that has not moved since the last result runs nothing and records nothing.
+12. A check that fails in the run on this machine, and whose output names failing tests, has those tests run once more on the same commit. A test that passes on that second run is reported as a warning: it fails when the machine is busy. A test that fails again, or a failure that names no test, is reported as critical. A critical report names the commit, the failing tests from both runs, the last commit the checks passed on, and the commits between, up to twenty, and says it is reliability work at priority 0.
+13. In the run on this machine, each failing test's output from both runs is kept, masked, in one file per run, and that file is written before any report, so the record and the report can name it.
+14. A run on this machine that could not run files one warning report for each stretch of such runs on one commit. The next try comes ten minutes after it ended, or after the full interval if that is shorter.
+15. The schedule for the run on this machine is kept in its record, not in memory. The next run is due one interval after the latest one started. A supervisor that restarts onto a new build neither starts a run early nor forgets one is due.
+16. A run on this machine that is under way holds back the supervisor's move onto a new build until it ends. A whole race suite takes longer than the gap between two landings.
+
+Rules 10 to 16 cover only the checks a project lists under `main_checks`, which run on this machine. Reading the forge's result for the checks a project names under `main_forge_checks` follows [main's checks from the forge](../designs/main-checks-from-the-forge.md) instead, and differs from these rules on purpose: its 10-minute schedule is held in code rather than kept in the record, a failure the forge reports is never run a second time, and it never holds back the supervisor's move onto a new build, because nothing runs here. Both write to the same record of checks on main, which keeps each source's results apart.
 
 ## What it connects to
 
