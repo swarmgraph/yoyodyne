@@ -5,6 +5,58 @@ title: Integration through a merge queue
 supports:
     - v1-goals
     - milestone-goals
+covers:
+    - internal/orchestrator/mergequeueadmission.go
+    - internal/orchestrator/mergequeuecheckrerun.go
+    - internal/orchestrator/mergequeuecheckstart.go
+    - internal/orchestrator/mergequeueconfirm.go
+    - internal/orchestrator/mergequeueconflicts.go
+    - internal/orchestrator/mergequeuedocumentbatch.go
+    - internal/orchestrator/mergequeuedriver.go
+    - internal/orchestrator/mergequeueevidence.go
+    - internal/orchestrator/mergequeuefindings.go
+    - internal/orchestrator/mergequeueforgechecks.go
+    - internal/orchestrator/mergequeueforgefailure.go
+    - internal/orchestrator/mergequeueforgewait.go
+    - internal/orchestrator/mergequeuegithubwait.go
+    - internal/orchestrator/mergequeuehandoff.go
+    - internal/orchestrator/mergequeueheld.go
+    - internal/orchestrator/mergequeuehold.go
+    - internal/orchestrator/mergequeueidentical.go
+    - internal/orchestrator/mergequeueinstall.go
+    - internal/orchestrator/mergequeuelandedwith.go
+    - internal/orchestrator/mergequeuelongwait.go
+    - internal/orchestrator/mergequeuenote.go
+    - internal/orchestrator/mergequeueorder.go
+    - internal/orchestrator/mergequeueoutside.go
+    - internal/orchestrator/mergequeuepromotion.go
+    - internal/orchestrator/mergequeuequick.go
+    - internal/orchestrator/mergequeuereadmit.go
+    - internal/orchestrator/mergequeuerecovery.go
+    - internal/orchestrator/mergequeueretire.go
+    - internal/orchestrator/mergequeuereviewrouting.go
+    - internal/orchestrator/mergequeuestopped.go
+    - internal/orchestrator/mergequeuesummaries.go
+    - internal/orchestrator/mergequeuetransfer.go
+    - internal/orchestrator/mergequeuewait.go
+    - internal/orchestrator/mergequeuewhole.go
+    - internal/orchestrator/mergequeueworker.go
+    - internal/runstate/mergequeue.go
+    - internal/runstate/mergequeuecandidateentries.go
+    - internal/runstate/mergequeuefailedcheck.go
+    - internal/runstate/mergequeuegeneration.go
+    - internal/runstate/mergequeuehold.go
+    - internal/runstate/mergequeuelanding.go
+    - internal/runstate/mergequeuerecords.go
+    - internal/readmodel/mergequeues.go
+    - internal/readmodel/mergequeuecandidates.go
+    - internal/readmodel/mergequeueforgechecks.go
+    - internal/readmodel/mergequeuesteps.go
+    - internal/queuemode
+    - internal/ownership/queuemode.go
+    - internal/publish/queuecapability.go
+    - internal/config/mergequeuechecks.go
+checked_at: fdaf084e3a95de765f96693e78db274d6c68af41
 status: active
 revisions:
     - action: created
@@ -79,6 +131,10 @@ revisions:
       by: architect
       at: 2026-11-29T12:24:02.219588Z
       reason: 'Approved amendment-424216f579dfdbc793dc29c78019d810 from the developer on landing waiting documents together (yoyodyne-ifd.429.267.3): a document entry past the review size limit is passed over and later entries that fit are still added, as code batching does; a candidate always takes its first entry. Section read whole at main c1c80702e619, with the design for landing code changes together.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T02:20:32.02238Z
+      reason: 'yoyodyne-ihd7.8: names the code this design covers, worked out at main fdaf084e; the section''s text is unchanged. The list keeps to the 50-path limit by leaving out nine small runstate storage helpers whose orchestrator counterparts are listed. Code owned by the pace, landing-together and no-longer-merges designs is left out, and so is the shadow review trial (yoyodyne-ifd.429.328), which the cost design describes.'
 approvals:
     - revision: 0
       by: operator
@@ -169,6 +225,11 @@ approvals:
       by: harness
       at: 2026-11-29T12:24:02.219588Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4422, for document-4422.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 18
+      by: harness
+      at: 2026-12-04T02:20:32.02238Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5045, for document-5045.1 under the automatic approval policy
 ---
 # Purpose
 
