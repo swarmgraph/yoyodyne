@@ -4,6 +4,11 @@ kind: design
 title: 'Slack reporting: events out, directives in, one thread per topic'
 supports:
     - v1-goals
+covers:
+    - internal/slack
+    - internal/cli/slack.go
+    - internal/doctor/slack.go
+checked_at: 06b04e05c617be8b9d15928b469ce9787daa068d
 status: active
 revisions:
     - action: created
@@ -54,6 +59,10 @@ revisions:
       by: architect
       at: 2026-11-20T11:57:41.639888Z
       reason: 'Replacing coined vocabulary in the governed documents (part of yoyodyne-ifd.437.21), with approved amendment-9edf8903 from October 18. The retired word ''gate'' is replaced in its three places in the body: decision 3''s title, the direct-message rule, and the inbound section''s pausing of work. The sentence saying an exchange closing unresolved at its round limit escalates to the operator now says it ends with a warning report the Lead Product Manager handles, and that the operator is asked to act only for a reason on the operator''s closed list. Written from a read of the whole design at main efd26b880edb; nothing else changes.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T01:38:06.965036Z
+      reason: 'yoyodyne-ihd7.8: names the code this design covers, the Slack package, its command and its setup check, as read at main 06b04e05; the Status section is copied unchanged and nothing else in the design changes.'
 approvals:
     - policy: approvals.designs
       revision: 9
@@ -70,6 +79,11 @@ approvals:
       by: harness
       at: 2026-11-20T11:57:41.639888Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3174, for document-3174.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 12
+      by: harness
+      at: 2026-12-04T01:38:06.965036Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5018, for document-5018.1 under the automatic approval policy
 ---
 # Slack reporting: events out, directives in, one thread per topic
 
