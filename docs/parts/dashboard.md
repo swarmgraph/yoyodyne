@@ -9,7 +9,7 @@ covers:
     - internal/dashboard/token.go
     - internal/dashboard/readiness.go
     - internal/dashboard/listen_shared.go
-checked_at: ab25ef7bd22d32bdfa8cd084bf74768ffb37041b
+checked_at: 16ec9254595b001e0fe9928404984ac7ca3f0d9d
 status: active
 revisions:
     - action: created
@@ -20,6 +20,10 @@ revisions:
       by: architect
       at: 2026-12-04T04:27:34.412897Z
       reason: 'yoyodyne-vq6b: the Blocked list design revision for this item landed at 60b0586f. The dashboard part now says where the Blocked list''s groups and counts are worked out (the read model''s code for blocked groups, checked at main ab25ef7bd2), that the page only shows them, and that the December 3 rules (an entry listed under a role only when that role''s pass will start for it, and reports not yet handled listed apart) are not built yet and come with the build piece yoyodyne-tg17. Only this section changes.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T05:38:45.960298Z
+      reason: 'yoyodyne-9515.2: the dashboard page design pass landed on main at 81cc0faf and now sets the main page''s section order, its one way to fold a list, how many rows a list shows on load, its labels and its one time format. This section now says so and names the four fixes it lists as not built yet. The Blocked list bullet also follows the Blocked list design''s third revision, which gives program managers one group in the list of reports. Written from main at 16ec925459. Only this section changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -31,6 +35,11 @@ approvals:
       by: harness
       at: 2026-12-04T04:27:34.412897Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5069, for document-5069.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 2
+      by: harness
+      at: 2026-12-04T05:38:45.960298Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5074, for document-5074.1 under the automatic approval policy
 ---
 # Dashboard
 
@@ -61,7 +70,8 @@ The readings it serves are: the standing (what is running and waiting), the owne
 ## What it connects to
 
 - **The read model.** The server is handed the read model through a small interface with one method per reading, which is what lets tests drive the security rules without a state directory. The dashboard never reads the tracker itself; work items and the backlog come from the read model.
-- **The Blocked list.** The Blocked list's groups, their order and their counts are worked out once, in the read model's code for blocked groups, as [the Blocked list design](../designs/blocked-list-groups.md) sets them, and the page's script only shows them; neither the server nor the script groups or counts an entry. The rules that design added on December 3, 2026 are not built yet: listing an entry under a role only when that role's pass will start for it, and listing reports not yet handled apart from the Blocked list. Its build piece (yoyodyne-tg17) builds them in the read model, so the dashboard shows them without a change of its own beyond showing the new list of reports.
+- **The page design.** The main page's sections and their order, the one control that folds a list, how many rows a list shows when the page loads, its labels and its one way of writing a time are set by [the dashboard page design pass](../designs/dashboard-page-design-pass.md). The four fixes that design names are not built yet, so the page as served still shows the top band of tiles and the older order. Those fixes change the page's script and style, and the read model where that design says so; the server files this description covers change only where a fix adds or moves an answer the page asks for.
+- **The Blocked list.** The Blocked list's groups, their order and their counts are worked out once, in the read model's code for blocked groups, as [the Blocked list design](../designs/blocked-list-groups.md) sets them, and the page's script only shows them; neither the server nor the script groups or counts an entry. The rules that design added on December 3, 2026 are not built yet: listing an entry under a role only when that role's pass will start for it, and listing reports not yet handled apart from the Blocked list, with one group for the program managers' reports. Its build piece (yoyodyne-tg17) builds them in the read model, so the dashboard shows them without a change of its own beyond showing the new list of reports.
 - **The configuration.** It reads the bind address, the allowed hosts, whether to hide the owner summary, where the shared token is stored, and each person's own token and grants under the operators settings.
 - **The command line.** The process that starts the dashboard re-reads who it accepts every ten seconds (the people with their own tokens, the stored shared token, and the allowed hosts) and replaces each set whole, so a change takes effect from the next request. The address and port are fixed for the dashboard's life. That process also supplies what carries out the acts; a dashboard started with nothing to carry them out reads only, and says so.
 - **Token stores.** A supplied token is read from the macOS keychain, under the same account the Slack tokens use and an item name carrying the product id, or from a file in the product's state directory. Under the default, the token is generated at each start and printed once. A refusal to read a stored token names the command that stores one, and the doctor check prints the same remedy.
