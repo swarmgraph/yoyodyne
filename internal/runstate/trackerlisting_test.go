@@ -41,7 +41,7 @@ func TestTrackerListingsSayWhenListingsStoppedAnsweringAndWhenTheyCameBack(t *te
 	if !read.FailingSince.Equal(start) || read.Failures != 2 || !read.LatestAt.Equal(start.Add(5*time.Minute)) || !strings.HasSuffix(read.Latest, "second") {
 		t.Fatalf("Read() = %+v, want failing since the first failure, two failures, the second the latest", read)
 	}
-	if says := read.Says(); !strings.Contains(says, "since 2026-09-30T18:13:00Z") || !strings.Contains(says, "2 listing(s)") {
+	if says := read.Says(); !strings.Contains(says, "since "+start.Local().Format("2006-01-02 15:04 MST")) || !strings.Contains(says, "2 listing(s)") {
 		t.Fatalf("Says() = %q", says)
 	}
 

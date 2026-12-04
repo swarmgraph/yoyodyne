@@ -370,7 +370,7 @@ func lastWord(run runstate.State) time.Time {
 // claim goes back and the item is pullable again — so neither clause hands
 // anybody a chore.
 func whatBecameOfIt(latest runstate.State, since time.Time) string {
-	stamp := since.UTC().Format(time.RFC3339)
+	stamp := localMoment(since)
 	if latest.Status.Terminal() {
 		return fmt.Sprintf("its run %s ended %s at %s and the claim outlived it",
 			latest.RunID, latest.Outcome(), stamp)

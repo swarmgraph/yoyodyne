@@ -223,6 +223,9 @@ func TestTheOwnersRecommendationsAreTheBatchTheOperatorDecides(t *testing.T) {
 	if batch.Key != "amendments:product-manager-amendments@2026-08-30T06:00:00Z" || !batch.Since.Equal(moment.Add(-6*time.Hour)) {
 		t.Fatalf("batch = %+v, want it keyed and dated by the pass that argued it", batch)
 	}
+	if said := "the pass of product-manager-amendments at " + localMoment(moment.Add(-6*time.Hour)); !strings.HasPrefix(batch.RecordedIn, said) {
+		t.Fatalf("RecordedIn = %q, want the pass named at its local moment: %q", batch.RecordedIn, said)
+	}
 	for _, want := range []string{
 		"decide " + first.ID + " approve; " + second.ID + " merge into " + first.ID + ".",
 		first.ID + " (a change to v1-goals): on reflection, yes",

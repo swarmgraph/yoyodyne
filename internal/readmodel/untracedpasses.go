@@ -37,7 +37,7 @@ type UntracedPass struct {
 // Says is the entry as a sentence.
 func (u UntracedPass) Says() string {
 	what := fmt.Sprintf("the pass of %s at %s reported %d finding(s) and left no trace of them: no memory written, no lane report changed, no report filed, no work admitted",
-		u.Task, u.StartedAt.UTC().Format(time.RFC3339), u.Findings)
+		u.Task, localMoment(u.StartedAt), u.Findings)
 	if first := strings.TrimSpace(u.First); first != "" {
 		what += "; the first: " + singleLine(first, maxRefusalBytes)
 	}
