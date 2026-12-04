@@ -60,7 +60,7 @@ func TestAProviderHoldIsShownWhileItStandsAndNotAfterItLifts(t *testing.T) {
 			"lifts by itself once a reviewer or reading architect starts on that provider"},
 		{"developer launch settings", HoldLaunchSettings, func(s *Sources, h LaunchSettingsHolds) { s.LaunchSettingsHolds = h },
 			[]string{"No developer is started on claude-code", "2.1.400", "its policy turns every hook off"},
-			"lifts by itself once a check finds the settings in force again"},
+			"lifts by itself once a check finds the settings applied again"},
 	} {
 		t.Run(held.name, func(t *testing.T) {
 			t.Parallel()

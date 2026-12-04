@@ -80,9 +80,9 @@ func providerHoldWhat(id string, hold runstate.LaunchSettingsHold) string {
 // providerHoldWhose is whose move it is and what lifts the hold.
 func providerHoldWhose(id string, mover Mover) string {
 	if id == HoldReadingGuard {
-		return mover.Possessive() + " — it lifts by itself once a reviewer or reading architect starts on that provider, which is the check finding the guard in force again, or once a new harness build replaces it; " +
+		return mover.Possessive() + " — it lifts by itself once a reviewer or reading architect starts on that provider, which is the check finding the guard running again, or once a new harness build replaces it; " +
 			"what a person does is fix the installed CLI or the machine's policy, and nothing is released by hand. Developers carry on meanwhile"
 	}
-	return mover.Possessive() + " — it lifts by itself once a check finds the settings in force again, at the first dispatch after the probe interval, or on a new harness build; " +
+	return mover.Possessive() + " — it lifts by itself once a check finds the settings applied again, at the first dispatch after the probe interval, or on a new harness build; " +
 		"what a person does is fix the installed CLI or the machine's policy, and nothing is released by hand. Developers on other providers carry on meanwhile"
 }
