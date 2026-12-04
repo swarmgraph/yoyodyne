@@ -1,0 +1,120 @@
+// The lists the main page draws as rows, as the checks for folding (check 3)
+// and for how much a list shows on load (check 4) of
+// docs/designs/dashboard-browser-tests.md find them on the long sample. Each
+// is one test, so a failure names the list it found.
+//
+// A list is found by three parts of the page:
+//
+//   - its region: the part of the page the list and its controls sit in;
+//   - its heading: where the one control that folds it belongs;
+//   - its rows: one element for each entry.
+//
+// holds is how many entries the long sample gives the list
+// (internal/dashboard/fixtureserver/long.go), which is how many rows it must
+// show once every row is shown. A change that moves a list, gives it a heading
+// of its own, or changes how long the long sample makes it changes it here.
+"use strict";
+
+// The most rows a list shows when the page loads, one constant so the design
+// pass over the page (docs/designs/dashboard-page-design-pass.md) can change
+// it in one place.
+const rowsOnLoad = 10;
+
+// summaryAnswer is the lines under one of the summary's answers, found by the
+// answer's heading.
+function summaryAnswer(term, holds) {
+  return {
+    name: "Summary: " + term,
+    holds,
+    find(page) {
+      const region = page.locator("#summary-answers .answer").filter({
+        has: page.locator("dt").getByText(term, { exact: true }),
+      });
+      return { region, heading: region.locator("dt"), rows: region.locator(".answer-lines > li") };
+    },
+  };
+}
+
+// panelList is a list drawn straight in one of the page's sections, whose
+// heading is the section's own.
+function panelList(name, section, rows, holds) {
+  return {
+    name,
+    holds,
+    find(page) {
+      const region = page.locator("#" + section);
+      return { region, heading: region.locator(".panel-head"), rows: page.locator(rows) };
+    },
+  };
+}
+
+// problemKind is one kind of problem in the Problems section.
+function problemKind(name, kind, holds) {
+  return {
+    name: "Problems: " + name,
+    holds,
+    find(page) {
+      const region = page.locator("#factory-kinds .problem-kind-" + kind);
+      return { region, heading: region.locator(":scope > .problem-kind-heading"), rows: region.locator(":scope > .held-list > li") };
+    },
+  };
+}
+
+// blockedGroup is one group of the Blocked list, by whom it waits on.
+function blockedGroup(name, group, holds) {
+  return {
+    name: "Blocked: " + name,
+    holds,
+    find(page) {
+      const region = page.locator(`#factory-kinds [data-blocked-group="${group}"]`);
+      return { region, heading: region.locator(":scope > summary"), rows: region.locator(":scope > .held-list > li") };
+    },
+  };
+}
+
+// heldEntry is the rows under the first entry of a section's list whose
+// entry carries a list of its own: a merge queue's changes, the MCP calls'
+// tools.
+function heldEntry(name, list, holds) {
+  return {
+    name,
+    holds,
+    find(page) {
+      const region = page.locator("#" + list + " > li").first();
+      return { region, heading: region.locator(":scope > .held-title"), rows: region.locator(":scope > .held-list > li") };
+    },
+  };
+}
+
+const lists = [
+  summaryAnswer("Landed", 50),
+  summaryAnswer("In progress", 127),
+  summaryAnswer("Blocked", 11),
+  summaryAnswer("Ended without landing", 1),
+  summaryAnswer("Needs your decision", 10),
+  panelList("Usage readings", "band", "#usage-limits > li", 2),
+  panelList("Unhandled reports", "band", "#unhandled-reports > li", 4),
+  panelList("Running now", "live", "#cards > li", 150),
+  problemKind("Stalled", "stalled", 5),
+  blockedGroup("Waiting on you", "yours", 50),
+  blockedGroup("Waiting on the Lead Product Manager", "product-manager", 50),
+  blockedGroup("Waiting on the architect", "architect", 50),
+  blockedGroup("Waiting on the development manager", "development-manager", 50),
+  problemKind("Degraded", "degraded", 12),
+  panelList("Program managers", "managers", "#managers-list > li", 50),
+  heldEntry("Merge queue for main", "queues-list", 60),
+  heldEntry("MCP calls by tool", "mcp-list", 51),
+];
+
+// shownRows counts the rows a person can see: laid out, with a size, and not
+// hidden by the hidden attribute, a closed details element, or the stylesheet.
+async function shownRows(rows) {
+  return rows.evaluateAll((all) =>
+    all.filter((row) => {
+      const box = row.getBoundingClientRect();
+      return row.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && box.width > 0 && box.height > 0;
+    }).length,
+  );
+}
+
+module.exports = { lists, rowsOnLoad, shownRows };
