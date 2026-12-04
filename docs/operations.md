@@ -9769,7 +9769,8 @@ slowly or not at all`.
    opens the window on the first. With nothing waiting on the operator the
    section is its heading and one line, `Nothing waits on you.`; with what
    waits on him unreadable it says so rather than nothing. The page's header
-   carries the one link to it, `Waiting on you: N`, with the same count, beside
+   carries the one link to it, `Waiting on you: N`, with the same count, or
+   `Waiting on you: could not be read` where the section says so, beside
    the links to the backlog, delivery, and Design Documents pages.
 2. **Summary** — the owner summary for today or the last seven days, in the
    read model's words, without its decisions answer, because the first section

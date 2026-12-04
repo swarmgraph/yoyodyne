@@ -1098,7 +1098,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		"quiet":          {`<p id="yours-empty" class="empty">Nothing waits on you.</p>`, "Nothing waits on a decision by a role, on other work, or on the harness.", "Nothing is running, and no conversation has a turn in flight.", "The backlog is empty", "Nothing ran in the last 7 days", "Nothing is recorded as spent: no run, conversation, branch review, side thread, or exchange here has a priced record.", "Nothing is broken, stalled, or degraded, and no work is held on provider capacity.", `<p id="managers-empty" class="empty">No instance of the program manager role is configured, and none has a restart request open.</p>`},
 		// What waits on the operator could not be read, so it is said as that
 		// and never as nothing waiting, and the queue could not be read.
-		"degraded":   {`<p id="yours-problem" class="problem">Could not be read: the recorded directives could not be read`, `<a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: 0</a>`, `<p id="pipeline-problem" class="problem">Could not be read: the admitted work could not be read`},
+		"degraded":   {`<p id="yours-problem" class="problem">Could not be read: the recorded directives could not be read`, `<a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: could not be read</a>`, `<p id="pipeline-problem" class="problem">Could not be read: the admitted work could not be read`},
 		"unreadable": {"Could not be read: the recorded runs could not be read: open runs: input/output error", "Could not be read: the spend could not be read: open streams: input/output error", "yoyo doctor says whether bd answers in this checkout"},
 		// Nothing waits on the operator and everything waits on a role or the
 		// harness: the commonest real case. Waiting on you is one line, and
@@ -1339,8 +1339,10 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 	if held := page("grouping"); !strings.Contains(held, "held since 2026-09-19") || strings.Index(held, "held since 2026-09-10") > strings.Index(held, "held since 2026-09-19") {
 		t.Errorf("what is held back does not list the oldest hold first")
 	}
-	if strings.Contains(page("degraded"), `<span class="figure">0</span>`) {
-		t.Errorf("the degraded render counts an unreadable line as zero")
+	for _, scenario := range []string{"degraded", "unreadable"} {
+		if body := page(scenario); strings.Contains(body, `<span class="figure">0</span>`) || strings.Contains(body, "Waiting on you: 0") {
+			t.Errorf("the %s render counts an unreadable line as zero", scenario)
+		}
 	}
 	// A closed pop-up is not in the render at all: a page scenario carries no
 	// pop-up, a pop-up scenario carries the pop-ups it left open over the page

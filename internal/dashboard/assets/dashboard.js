@@ -678,11 +678,17 @@ var standingWarningAgeSeconds = 5 * 60;
   }
 
   // renderYoursLink is the header's one link to what waits on the operator,
-  // carrying the count the first section's heading carries.
+  // carrying the count the first section's heading carries. Where what waits
+  // on him could not be read and nothing was read in its place, the first
+  // section says so, and the link says so too rather than a zero.
   function renderYoursLink(standing) {
     var link = document.getElementById("yours-link");
     var yours = yoursGroup(standing);
-    link.textContent = yours ? "Waiting on you: " + yours.count : "Waiting on you";
+    if (standing && standing.needs_human_problem && (!yours || yours.count === 0)) {
+      link.textContent = "Waiting on you: could not be read";
+    } else {
+      link.textContent = yours ? "Waiting on you: " + yours.count : "Waiting on you";
+    }
     setHidden(link, !standing);
   }
 
