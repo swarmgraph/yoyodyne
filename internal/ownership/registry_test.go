@@ -94,7 +94,7 @@ func fixtureRecords() []Record {
 		func(r *Record) { r.WriterPassEnded = true },
 		func(r *Record) { r.KeptByOperator, r.WriterPassEnded = true, true },
 	}
-	holds := []HoldSwitch{"", OperatorHold, IntakeHold, CapacityHold, "something-else"}
+	holds := []HoldSwitch{"", OperatorHold, IntakeHold, CapacityHold, LaunchSettingsHold, ReadingGuardHold, "something-else"}
 	stalls := append([]StallReason{"", "something-nobody-named"}, StallReasons()...)
 	causes := append([]domain.ProviderOutageCause{""}, domain.ProviderOutageCauses()...)
 
@@ -290,6 +290,8 @@ func TestTheRulesFollowTheDesignsTable(t *testing.T) {
 		{"a conversation that will not open is the harness's", KindFailingTask, Record{ConversationUnopened: true}, MoverHarness, ""},
 		{"the operator's hold is his", KindHold, Record{Hold: OperatorHold}, MoverOperator, OperatorOwnHold},
 		{"the capacity hold is the harness's", KindHold, Record{Hold: CapacityHold}, MoverHarness, ""},
+		{"the developer launch settings hold is the harness's", KindHold, Record{Hold: LaunchSettingsHold}, MoverHarness, ""},
+		{"the reading guard hold is the harness's", KindHold, Record{Hold: ReadingGuardHold}, MoverHarness, ""},
 		{"an unreachable provider is nobody's", KindOutage, Record{OutageCause: domain.ProviderUnreachable}, MoverNobody, ""},
 		{"an expired login is the operator's", KindOutage, Record{OutageCause: domain.ProviderUnauthenticated}, MoverOperator, OperatorCredential},
 		{"an idle session is the harness's", KindStall, Record{Stall: StallSessionIdle}, MoverHarness, ""},
