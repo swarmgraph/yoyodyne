@@ -10,19 +10,28 @@ covers:
     - internal/dashboard/assets/dashboard.css
     - internal/dashboard/browser
     - internal/readmodel/mergequeues.go
-checked_at: 37f55be494cf932fa2dc9282575077a7ea19ec1a
+checked_at: f4ef0b50a5f8e3c5d360a672e751fe91791a49d6
 status: active
 revisions:
     - action: created
       by: architect
       at: 2026-12-04T03:39:42.309462Z
       reason: 'yoyodyne-9515.2: the one design pass over the whole dashboard page the operator''s dashboard epic asks for, from his assistant''s eight-point review of December 3, 2026, checked against the page and read model code at 37f55be494cf. It sets the section order, one home for each figure, one folding control, ten rows on load, handed back merge queue entries leaving the waiting list, plain labels, one time format, and four ordered fix pieces sized to the work item size rule. Resent with one compound word reworded after the word check refused the first copy.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T07:14:23.798769Z
+      reason: 'Reviewer report 733ad3f5 on yoyodyne-le39: piece 3 said it makes the section order check pass, but that check already passes on main because sections.json records today''s order. Piece 3 now says it changes the page and sections.json together and has no expected failure mark to remove. No other fix changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
       by: harness
       at: 2026-12-04T03:39:42.309462Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5061, for document-5061.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 1
+      by: harness
+      at: 2026-12-04T07:14:23.798769Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5084, for document-5084.1 under the automatic approval policy
 ---
 # One design pass over the dashboard's main page
 
@@ -101,7 +110,7 @@ Each is sized to the work item size rule, about 300 to 600 changed lines of code
 
 1. **Merge queue entries and the read model's times (about 400 lines, Go).** A handed back entry counted as finished for showing; the queue's heading words; `yoyo status` output for the queue; the Go test failing on a moment in UTC or without its zone across every saved sample, and the read model sentences it finds corrected.
 2. **One folding control, ten rows on load, one column (about 550 lines).** The heading button with `aria-expanded` on every list; the Blocked groups and the cleanup group moved off `details`; "Show all N"; folded and shown lists kept across rereading; the item pop-up opened only by "List the N items"; lists in one column; cards ending with one Not recorded line. It makes the browser checks for folding, rows on load, and nothing running off the page pass.
-3. **The page order and one home for each figure (about 550 lines).** Waiting on you as section 1 with its steps and decision buttons; the band and its tiles removed; the header's link; Running and Landed removed from Where the work stands; Waiting on a decision as its own section; reports, usage readings and the operator's interventions moved to their sections; the summary's decisions answer not drawn on the page; `sections.json` updated to the order above. It makes the section order check pass at both window sizes.
+3. **The page order and one home for each figure (about 550 lines).** Waiting on you as section 1 with its steps and decision buttons; the band and its tiles removed; the header's link; Running and Landed removed from Where the work stands; Waiting on a decision as its own section; reports, usage readings and the operator's interventions moved to their sections; the summary's decisions answer not drawn on the page; `sections.json` updated to the order above. The section order check already passes on main, because the first checks piece (yoyodyne-le39) wrote `sections.json` with today's order, so there is no expected failure mark for it to remove. This fix changes the page and `sections.json` together, in the same change, and the section order check passes before and after it at both window sizes.
 4. **Words and times on the page (about 350 lines).** The problem kind labels; the header's reading time and the out of date sentence; the table of words for stored values with its Node test; the one moment and one duration function; titles before identifiers in headings; `>>`, `<<` and `(most)` removed.
 
 ## How to tell the work is done
