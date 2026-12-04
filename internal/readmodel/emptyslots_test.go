@@ -235,7 +235,7 @@ func TestReadyWaitingSinceIsWorkedOutFromTheWatchLog(t *testing.T) {
 
 	notKnown := runstate.EmptySlots{Cause: ownership.EmptySlotNotKnown, Reason: "not known", Slots: []int{2}, Ready: 1}
 	start := runstate.WatchTransition{SessionID: "watch-1", State: runstate.WatchWatching, At: moment.Add(-3 * time.Hour)}
-	if since := ReadyWaitingSince([]runstate.WatchTransition{start}); !since.Equal(start.At) {
+	if since := ReadyWaitingSince([]runstate.WatchTransition{start}, time.Time{}); !since.Equal(start.At) {
 		t.Fatalf("ReadyWaitingSince() = %s, want the session's start %s where it has no account standing", since, start.At)
 	}
 	waiting := []runstate.WatchTransition{start,
@@ -243,11 +243,21 @@ func TestReadyWaitingSinceIsWorkedOutFromTheWatchLog(t *testing.T) {
 		emptySlotNote("watch-1", moment.Add(-20*time.Minute), notKnown),
 		emptySlotNote("watch-1", moment.Add(-5*time.Minute), runstate.EmptySlots{Cause: ownership.EmptySlotRule, Reason: "a rule", Slots: []int{2}, Ready: 1}),
 	}
-	if since := ReadyWaitingSince(waiting); !since.Equal(moment.Add(-20 * time.Minute)) {
+	if since := ReadyWaitingSince(waiting, time.Time{}); !since.Equal(moment.Add(-20 * time.Minute)) {
 		t.Fatalf("ReadyWaitingSince() = %s, want the stretch's start", since)
 	}
+	// The session's own reading, taken before a pull, dates the wait no earlier
+	// than its previous pull where no stretch stands, and the stretch where one
+	// does.
+	pulled := moment.Add(-30 * time.Second)
+	if since := ReadyWaitingSince([]runstate.WatchTransition{start}, pulled); !since.Equal(pulled) {
+		t.Fatalf("ReadyWaitingSince() = %s, want the previous pull %s", since, pulled)
+	}
+	if since := ReadyWaitingSince(waiting, pulled); !since.Equal(moment.Add(-20 * time.Minute)) {
+		t.Fatalf("ReadyWaitingSince() = %s, want the standing stretch's start over the previous pull", since)
+	}
 	stopped := append(append([]runstate.WatchTransition(nil), waiting...), runstate.WatchTransition{SessionID: "watch-1", State: runstate.WatchStopped, At: moment})
-	if since := ReadyWaitingSince(stopped); !since.IsZero() {
+	if since := ReadyWaitingSince(stopped, time.Time{}); !since.IsZero() {
 		t.Fatalf("ReadyWaitingSince() = %s, want nothing where no session runs", since)
 	}
 }

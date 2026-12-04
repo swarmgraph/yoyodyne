@@ -8368,11 +8368,17 @@ newest running session has an account of empty slots standing, the wait began
 when that stretch of leaving a slot empty beside ready work began. Where it has
 none standing, the wait began no earlier than that session started. Where no
 session runs, the wait is dated from the last held slot alone. The `from` is
-the later of that moment and the last held slot. Work that became ready a
-minute after an idle night has waited a minute, not the night, once the
-scheduler has left a slot empty beside it, and a scheduler that restarts onto
-a new build just after work became ready is not a stall at its first
-reading.
+the later of that moment and the last held slot. A watching session takes
+its own reading at the top of each poll, before that poll's pull, so it also
+dates the wait no earlier than its previous pull where no stretch stands: that
+pull left nothing waiting, and work that became ready while the session slept
+has not been pulled yet. Work that became ready a minute after an idle night
+has waited a minute, not the night, and a scheduler that restarts onto a new
+build just after work became ready is not a stall at its first reading. The
+sweep is told of no pull, so where its reading falls between work becoming
+ready and the session's next pull, after a session has stood idle with no
+stretch of empty slots for longer than the threshold, it can still date the
+wait from the session's start; that window is at most one poll.
 
 What the message that wakes somebody says beside that is the last poll's own
 account of the queue — "33 of the 47 admitted items are awaiting carry-out of

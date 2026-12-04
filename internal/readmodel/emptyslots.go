@@ -184,7 +184,13 @@ func newestSession(sessions []runstate.WatchTransition) string {
 // stall is counted from the last held slot alone. It is worked out from the
 // watch log rather than recorded anywhere of its own, so every reader of the
 // stall comes to the same moment and nothing new is written.
-func ReadyWaitingSince(sessions []runstate.WatchTransition) time.Time {
+//
+// pulled is when the session taking the reading of itself began its previous
+// pull, and zero for any other reader. That reading comes before the session's
+// next pull, so work that became ready while it slept has not been pulled. A
+// pull that left no account of empty slots standing left no ready work
+// waiting, so where none stands the wait is dated no earlier than that pull.
+func ReadyWaitingSince(sessions []runstate.WatchTransition, pulled time.Time) time.Time {
 	newest := newestSession(sessions)
 	if newest == "" {
 		return time.Time{}
@@ -205,6 +211,9 @@ func ReadyWaitingSince(sessions []runstate.WatchTransition) time.Time {
 	}
 	if latest != nil && !latest.Cleared {
 		return emptySince(sessions, newest, *latest)
+	}
+	if pulled.After(started) {
+		return pulled
 	}
 	return started
 }

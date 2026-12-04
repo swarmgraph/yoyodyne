@@ -139,6 +139,16 @@ func (r Reading) Stalled() bool { return r.Standing != nil }
 // either direction. Nothing is recorded on a failed check, so a caller reports it
 // and asks again at its next pass.
 func (c Checker) Check(ctx context.Context) (Reading, error) {
+	return c.CheckBeforePull(ctx, time.Time{})
+}
+
+// CheckBeforePull is Check as a watching session takes it of itself, at the
+// top of a poll and before that poll's pull. pulled is when its previous pull
+// began: a pull that left no slot empty beside ready work left none waiting,
+// so work the tracker reports ready now became ready after it, while the
+// session slept, and has not been left waiting by the scheduler yet. Zero
+// reads as Check does.
+func (c Checker) CheckBeforePull(ctx context.Context, pulled time.Time) (Reading, error) {
 	if err := c.validate(); err != nil {
 		return Reading{}, err
 	}
@@ -194,10 +204,11 @@ func (c Checker) Check(ctx context.Context) (Reading, error) {
 		Since: readmodel.LastHeld(runs, sessions),
 		// And counted from no earlier than the scheduler's own records date a
 		// wait for ready work: the stretch of empty slots it has standing, or
-		// the newest session's start where it has none. Work that became ready
-		// a minute ago after an idle night, or a scheduler that has just
-		// restarted, has not left work waiting since the last run.
-		WaitingSince: readmodel.ReadyWaitingSince(sessions),
+		// the newest session's start, or this session's previous pull, where it
+		// has none. Work that became ready a minute ago after an idle night, or
+		// a scheduler that has just restarted, has not left work waiting since
+		// the last run.
+		WaitingSince: readmodel.ReadyWaitingSince(sessions, pulled),
 		// In flight *and still moving*: a run whose process was killed leaves a
 		// record saying it is in flight until `yoyo reconcile` settles it, and
 		// taking that at face value would silence this for the crash it exists to
