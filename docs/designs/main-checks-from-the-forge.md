@@ -8,7 +8,7 @@ covers:
     - internal/maincheck
     - internal/runstate/maincheck.go
     - internal/readmodel/maincheck.go
-checked_at: 7398b1fe7a0919e990ea37c828e91fe563601648
+checked_at: b4985cfb69c2df5d6520276bcd2c0366c39e4d16
 status: active
 revisions:
     - action: created
@@ -19,6 +19,10 @@ revisions:
       by: architect
       at: 2026-12-04T18:55:38.460764Z
       reason: 'yoyodyne-ifd.429.306: applies the developer''s approved proposal (amendment-d3d66fed). A check the forge has not started is asked to run again only once 30 minutes have passed since the head''s commit time. Only a result where every named check passed or failed, or a commit recorded as could not run after the wait limit, ends the looking for a commit. A commit recorded as could not run because the forge could not be read is read again at the next look. Written from main 70ecf18c; nothing else in the section changes. Resent after the word check refused a hyphenated compound.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T19:24:59.146129Z
+      reason: 'yoyodyne-ifd.429.306: applies the developer''s approved proposal (amendment-7a350711). A commit''s final forge result counts as that source''s latest run for the commit, over a ''could not run'' recorded for the same commit because the forge could not be read, whatever order the two were stored in. The warning already filed for that stretch stays in the record and does not stand as the branch''s standing. Written from main b4985cfb; nothing else in the section changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -30,6 +34,11 @@ approvals:
       by: harness
       at: 2026-12-04T18:55:38.460764Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5127, for document-5127.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 2
+      by: harness
+      at: 2026-12-04T19:24:59.146129Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5149, for document-5149.1 under the automatic approval policy
 ---
 # Main's checks from the forge
 
@@ -98,6 +107,8 @@ Both sources write to the record of checks on main that exists today, through it
 - No schema version changes, because an absent field reads as this machine.
 
 The standing of the branch is worked out for each source separately: the latest run, the latest run with a result, and the latest run that passed. A local run therefore never skips a commit because the forge has a result for it, and the other way round. A failure keeps standing until a later commit's result from the same source passes, whatever the other source says. Because a forge reading records a commit only when every named check has ended, a later head whose checks are still running or ended without judging anything can never cover an earlier failure.
+
+The record is ordered by when each run started, and a forge result starts at its earliest check. So a commit's final forge result can be stored ahead of a look at the same commit that was recorded as could not run because the forge could not be read (step 6), although the final result was read later. A final forge result for a commit always counts as the forge's latest run for that commit, over any such could not run result for the same commit, whatever order the two were stored in. The warning report already filed for that stretch stays in the record as the account of it. It does not stand beside the final result as the branch's standing. No other could not run result can follow a final result on the same commit, because step 2 stops looking at a commit once its result is final.
 
 ## Status
 
