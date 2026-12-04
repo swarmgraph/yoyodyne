@@ -10317,7 +10317,10 @@ rewrites them after a deliberate change. Each render opens in a browser beside
 the real stylesheet. To look at the live page in each state, with the real
 server and the real policy in front of it, `go run ./internal/dashboard/fixtureserver`
 serves one dashboard per scenario on a loopback port of its own and prints each
-URL with its token.
+URL with its token; `-scenario name`, given once or more, serves only those,
+and `-json` prints each as a line of JSON for a program to read, which is how
+[the dashboard's browser tests](developing-yoyo.md#running-the-dashboards-browser-tests)
+start it.
 
 **It is a projection and nothing else.** It reads the same durable records the
 terminal reads and no request writes any of them. It writes two records as it

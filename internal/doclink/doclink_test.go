@@ -270,6 +270,35 @@ func TestFixturesWrittenToBeBrokenAreNotWalked(t *testing.T) {
 	}
 }
 
+// The packages npm installs beside the dashboard's browser tests carry their
+// publishers' documents, linking to files nobody shipped; they are not walked.
+func TestInstalledPackagesAreNotWalked(t *testing.T) {
+	t.Parallel()
+
+	root := newRepository(t)
+	write(t, root, "README.md", "# Readme\n")
+	write(t, root, "internal/dashboard/browser/node_modules/playwright/README.md", "# Playwright\n\n[nowhere](nothing.md)\n")
+	write(t, root, "internal/dashboard/browser/node_modules/playwright/lib/cite.sh", "# see docs/nothing.md#nowhere\n")
+
+	documents, err := Documents(root)
+	if err != nil {
+		t.Fatalf("Documents() error = %v", err)
+	}
+	if len(documents) != 1 || documents[0] != "README.md" {
+		t.Fatalf("Documents() = %v", documents)
+	}
+	sources, err := Sources(root)
+	if err != nil {
+		t.Fatalf("Sources() error = %v", err)
+	}
+	if len(sources) != 0 {
+		t.Fatalf("Sources() = %v", sources)
+	}
+	if problems := check(t, root); len(problems) != 0 {
+		t.Fatalf("problems = %v", problems)
+	}
+}
+
 // Every fixture below names documents this repository does not have, which is
 // the convention the fixtures above already keep and which the source sweep
 // makes load-bearing: this file is itself Go source under the repository root,

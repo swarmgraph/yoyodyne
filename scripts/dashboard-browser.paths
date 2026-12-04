@@ -1,0 +1,15 @@
+# What the dashboard's browser tests vouch for: a change touching any of these
+# runs `make dashboard-browser` in the harness's check stage, outside the
+# developer's sandbox, once .yoyodyne/config.yaml names it under `path_checks`.
+# A change that edits this file runs the tests whatever the file then says, so
+# no change can narrow the check that holds it.
+#
+# One pattern a line, in the part of .gitignore's syntax everybody reads; the
+# same rules as scripts/walk-adoption.paths. docs/developing-yoyo.md says how
+# the tests run and why a developer run cannot run them.
+
+# The dashboard: its page, its server, the sample data server the tests open,
+# its sample data, and the tests themselves.
+/internal/dashboard/
+# This list.
+/scripts/dashboard-browser.paths

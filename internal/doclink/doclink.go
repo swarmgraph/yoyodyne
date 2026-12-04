@@ -160,14 +160,16 @@ func CheckDocument(root, document, content string) ([]Problem, error) {
 
 // skippedDirectories are the trees a documentation check has no business
 // walking: the two databases a checkout carries, the fixtures tests write to be
-// malformed on purpose, and the release output. Everything else under the root
+// malformed on purpose, the release output, and the packages npm installs for
+// the dashboard's browser tests, whose own documents link to files their
+// publishers did not ship. Everything else under the root
 // is documentation somebody will read, including the agent instructions and the
 // personas, which link into the same documents the guides do.
 //
 // The stores are named because they are not in the checkout — they are written
 // beside it and ignored — and a check that reads whatever a tool happened to
 // leave in one is a check that fails on one machine and passes on the next.
-var skippedDirectories = map[string]bool{".git": true, ".dolt": true, "testdata": true, "dist": true}
+var skippedDirectories = map[string]bool{".git": true, ".dolt": true, "testdata": true, "dist": true, "node_modules": true}
 
 // Documents is every Markdown file under the root, repository-relative and in
 // sorted order. It is exported because what was checked is part of what a check

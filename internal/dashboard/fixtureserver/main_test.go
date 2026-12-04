@@ -1,9 +1,14 @@
 package main
 
 import (
+	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
+	"io"
+	"net/http"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -73,5 +78,82 @@ func TestEveryScenarioLoadsAndAnswersAsNamed(t *testing.T) {
 				t.Fatalf("%s: an id with no fixture = %v, want ErrNoSuchWorkItem", name, err)
 			}
 		}
+	}
+}
+
+// -json prints one line per scenario -scenario names, in the order named and
+// nothing else, each a URL the dashboard answers at with the token it prints;
+// the server stops when its context ends.
+func TestTheJSONOptionSaysWhereEachNamedScenarioIsServed(t *testing.T) {
+	opts, err := parseOptions([]string{"-json", "-scenario", "quiet", "-scenario", "busy", "-scenario", "quiet", filepath.Join("..", "testdata", "fixtures")}, io.Discard)
+	if err != nil {
+		t.Fatalf("parseOptions() error = %v", err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	reading, writing := io.Pipe()
+	done := make(chan error, 1)
+	go func() {
+		done <- run(ctx, opts, writing)
+		writing.Close()
+	}()
+
+	lines := bufio.NewScanner(reading)
+	var got []served
+	for len(got) < 2 && lines.Scan() {
+		var line map[string]string
+		if err := json.Unmarshal(lines.Bytes(), &line); err != nil || len(line) != 3 {
+			t.Fatalf("line %q is not one scenario's JSON, its scenario, URL and token: %v", lines.Text(), err)
+		}
+		got = append(got, served{Scenario: line["scenario"], URL: line["url"], Token: line["token"]})
+	}
+	if len(got) != 2 || got[0].Scenario != "quiet" || got[1].Scenario != "busy" {
+		t.Fatalf("lines = %+v, want quiet then busy, once each", got)
+	}
+	for _, line := range got {
+		if !strings.HasPrefix(line.URL, "http://127.0.0.1:") || line.Token == "" {
+			t.Fatalf("line %+v names no loopback URL or no token", line)
+		}
+		request, err := http.NewRequest(http.MethodGet, line.URL+"api/standing", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		request.Header.Set("Authorization", "Bearer "+line.Token)
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Fatalf("%s: %v", line.Scenario, err)
+		}
+		response.Body.Close()
+		if response.StatusCode != http.StatusOK {
+			t.Fatalf("%s: the standing with the printed token answered %s", line.Scenario, response.Status)
+		}
+	}
+
+	cancel()
+	// Whatever else run writes before it returns is read, so it is never
+	// stuck writing to a pipe nobody reads.
+	go func() { _, _ = io.Copy(io.Discard, reading) }()
+	if err := <-done; err != nil {
+		t.Fatalf("run() after its context ended = %v", err)
+	}
+}
+
+// Without -json the lines are the ones meant for a person, and without
+// -scenario every scenario is served.
+func TestWithoutOptionsEveryScenarioIsServedInLinesForAPerson(t *testing.T) {
+	opts, err := parseOptions(nil, io.Discard)
+	if err != nil {
+		t.Fatalf("parseOptions() error = %v", err)
+	}
+	if opts.json || len(opts.scenarios) != len(scenarios) || opts.dir != filepath.Join("internal", "dashboard", "testdata", "fixtures") {
+		t.Fatalf("options = %+v, want every scenario, lines for a person, the checkout's fixtures", opts)
+	}
+}
+
+// A scenario nobody wrote is refused by name before anything is served.
+func TestAScenarioNobodyWroteIsRefused(t *testing.T) {
+	_, err := parseOptions([]string{"-scenario", "nobody-wrote-this"}, io.Discard)
+	if err == nil || !strings.Contains(err.Error(), `"nobody-wrote-this"`) || !strings.Contains(err.Error(), "quiet") {
+		t.Fatalf("parseOptions() error = %v, want the name refused and the scenarios listed", err)
 	}
 }
