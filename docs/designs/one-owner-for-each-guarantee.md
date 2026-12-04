@@ -13,7 +13,7 @@ covers:
     - internal/checks
     - internal/maincheck
     - internal/developerslot
-checked_at: 233d04964f9829860a4283d1cdf6022e230c6d37
+checked_at: 6d16a72a449539af0e845dce29c5ea9dcea61bdf
 status: active
 revisions:
     - action: created
@@ -88,6 +88,10 @@ revisions:
       by: architect
       at: 2026-12-04T20:11:55.275922Z
       reason: 'yoyodyne-jaxl: item 21''s status line said the narrowing of point 4 is not built; at main 233d0496 the make race-macos target is built (yoyodyne-ifd.429.256) and only main_checks still names make race, as the race check section above already says. Only that line changes.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T21:27:55.395356Z
+      reason: 'yoyodyne-jaxl, report 385276ab: point 4 said the run on main happens every four hours and that whether its interval is a setting was not read. At main 6d16a72a it is the setting execution.main_check_interval, four hours by default, and this repository sets it to 24 hours at the operator''s direction of November 24, 2026. The passage also now says that reading GitHub''s result for main''s head (yoyodyne-ifd.429.306) is built, and that this repository names no such check yet. Nothing else in the section changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -179,6 +183,11 @@ approvals:
       by: harness
       at: 2026-12-04T20:11:55.275922Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5154, for document-5154.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 18
+      by: harness
+      at: 2026-12-04T21:27:55.395356Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5159, for document-5159.1 under the automatic approval policy
 ---
 # Guarantees the whole system relies on: one owning component and one way in for each
 
@@ -428,7 +437,7 @@ Measured October 20 to 25, the single `make race` permit was busy 72% of 130 hou
    This differs from the answer I gave in exchange 9bb52ecf, which only recorded a failed condition; from this point as first written in this design, which also accepted a forge rule that a branch be current and did not say what a setting that could not be read meant; from its October 25 revision, which let only the forge's merge queue stand in for the local run; and from its November 8 revision, which required the queue's own run to include the full race check.
 4. **A race run on main: accepted, and since November 20, 2026 ruled narrowed to the code built only on macOS.** With checks on CI switched on, GitHub's required race job runs the whole `make race` on Ubuntu on the exact commit every merge queue candidate lands as, and again on every push to main. So the race detector over everything Ubuntu builds has already passed on every commit that lands, and a whole run here repeats it: 19 to 32 minutes of the one race permit each time from November 19, on a machine whose median load during check stages was 16.6 on 16 cores. What GitHub's Ubuntu runners cannot cover is the code built only on macOS. So the run on main is to be the race detector over the packages the Makefile lists for the tests only macOS exercises, and over nothing else.
    What runs today: the whole `make race`. The Makefile target is built: `make race-macos`, from yoyodyne-ifd.429.256 on November 23, 2026, with the check in `internal/composition` that its packages stay the Makefile's list. The configuration change below is not: at commit cdd64b82 this repository's `main_checks` still names `make race`, and its reading of failing tests does not list the new target. The item that points the run on main at the target (yoyodyne-ifd.429.279) was parked when this point was last revised, and its state was not read again for this revision. Until it lands, the run on main stays the whole `make race`, and that is correct, not a defect.
-   The run happens every four hours, only when main has moved since the last clean run, and takes a permit like any other check. The supervisor runs it itself; it is not one of the recurring tasks of the scheduler, and whether its interval is a setting was not read for this revision. Where GitHub's race job stops being a required check, or stops running over the whole module, the run on main goes back to the whole `make race` until it is again. When it fails, the harness does this:
+   The run happens once every `execution.main_check_interval`, only when main has moved since the last clean run, and takes a permit like any other check. The setting is four hours by default; this repository sets it to 24 hours, so the run here happens at most once a day, at the operator's direction of November 24, 2026. The supervisor runs it itself; it is not one of the recurring tasks of the scheduler. The harness can now read GitHub's result for main's head in place of running a check here (yoyodyne-ifd.429.306): a check named in `main_forge_checks` is read from GitHub, and whatever stays in `main_checks` still runs here on the interval. At commit 6d16a72a this repository names no check in `main_forge_checks`, so the whole local run continues. Where GitHub's race job stops being a required check, or stops running over the whole module, the run on main goes back to the whole `make race` until it is again. When it fails, the harness does this:
    - The tests that failed, and only those, are run once more on the same commit, under the race detector, with the same settings and a permit of their own. Nothing else is run again, and no test is run a third time.
    - If any of them fails again, if the failing tests cannot be named from the check's output, or if the second run cannot run, the harness files a critical report naming the failing tests, the commit, the last clean commit and the commits between them. That is admitted at priority 0 with the reliability label, as the operating rules require for anything that blocks reliable execution, so work enters through admission like any other.
    - If every one of them passes the second time, the harness files a warning report instead of a critical one. It names each test that failed under load and then passed on the same commit, and keeps and shows both results.
