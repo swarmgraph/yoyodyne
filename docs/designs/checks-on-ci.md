@@ -9,7 +9,7 @@ covers:
     - internal/publish/cichecks.go
     - internal/orchestrator/cichecks.go
     - internal/orchestrator/ciconflict.go
-checked_at: fdaf084e3a95de765f96693e78db274d6c68af41
+checked_at: 1647b949be6e0738acba63ec42ceb7f71caed861
 status: active
 revisions:
     - action: created
@@ -40,6 +40,10 @@ revisions:
       by: architect
       at: 2026-12-04T02:14:22.983754Z
       reason: 'yoyodyne-ihd7.8: names the code this design describes, read at main fdaf084e: the setting (config/cichecks.go), reading the forge''s check results (publish/cichecks.go), the wait and fallback (orchestrator/cichecks.go), and the conflict check that ends the wait (orchestrator/ciconflict.go). The merge queue''s own CI files belong to the merge queue design. The section''s text is unchanged.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T20:55:06.424465Z
+      reason: 'Approved amendment-915e4b68: the line said reading main''s result from the forge waits on a ruling this design will carry. The ruling is in the main-checks-from-the-forge design, and once yoyodyne-ifd.429.306 closes the work is built. The line moves to the built list and points to that design. Nothing else changes. Read at main 7398b1fe.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -76,6 +80,11 @@ approvals:
       by: harness
       at: 2026-12-04T02:14:22.983754Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5040, for document-5040.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 7
+      by: harness
+      at: 2026-12-04T20:55:06.424465Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5129, for document-5129.1 under the automatic approval policy
 ---
 # Checks on CI: a short local check, the full suite on the forge before review, and a switch back to local checks
 
@@ -98,14 +107,14 @@ Built:
 - the fallback to local checks, including a forge that stays unreadable for five minutes; after a fallback the forge is read again for the same commit, and a failure there counts;
 - each passing result recorded on the run with the commit each required check ran on and the digest of the workflow files at that commit, and shown to the reviewer as counting or as giving no credit;
 - the flow at the merge queue stage;
-- this repository's configuration, with the macOS test list naming a package whole or by its tests that skip inside a sandbox or off macOS, and a check in make test that fails when one is missing (yoyodyne-ifd.429.322, landed November 28 at 21:34 PST).
+- this repository's configuration, with the macOS test list naming a package whole or by its tests that skip inside a sandbox or off macOS, and a check in make test that fails when one is missing (yoyodyne-ifd.429.322, landed November 28 at 21:34 PST);
+- reading the forge's result for main's head in place of the scheduled main checks, built under yoyodyne-ifd.429.306 and described in [Main's checks from the forge](main-checks-from-the-forge.md) rather than here; its code was not read for this revision.
 
 Not built, or not confirmed:
 
 - whether integration outside the merge queue relies on the recorded evidence was not read for this revision (build 7);
 - the flow at the replay stage (build 6, its first half);
-- the warning for a required check that never starts on three runs in a row (build 9);
-- reading the forge's result for main's head in place of the scheduled main checks (yoyodyne-ifd.429.306) is open and waits on a ruling this design will carry.
+- the warning for a required check that never starts on three runs in a row (build 9).
 
 ## The switch
 
