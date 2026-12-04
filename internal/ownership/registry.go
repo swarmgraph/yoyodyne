@@ -197,13 +197,19 @@ type Record struct {
 	KeptByOperator bool
 }
 
-// HoldSwitch is which of the three switches a hold entry is about.
+// HoldSwitch is which switch a hold entry is about.
 type HoldSwitch string
 
 const (
 	OperatorHold HoldSwitch = "operator"
 	IntakeHold   HoldSwitch = "intake"
 	CapacityHold HoldSwitch = "capacity"
+	// LaunchSettingsHold is developers held on a provider whose CLI did not
+	// apply what a developer is launched with, and ReadingGuardHold reviewers
+	// and reading architects held on one whose CLI would not run their guard
+	// (runstate.LaunchSettingsHold).
+	LaunchSettingsHold HoldSwitch = "launch-settings"
+	ReadingGuardHold   HoldSwitch = "reading-guard"
 )
 
 // Rule is the registry's rule for one kind: it reads the entry's record and
@@ -497,6 +503,11 @@ func holdRule(r Record) (Answer, bool) {
 		return operator(OperatorOwnHold, "lift the hold", "yoyo resume")
 	case CapacityHold:
 		return owned(MoverHarness, "resume the roles when the provider's usage limit resets", "")
+	case LaunchSettingsHold, ReadingGuardHold:
+		// The harness checks the installed CLI again by itself and lifts the hold
+		// once the check passes; what a person does is fix the installation, which
+		// is no decision, so the operator is not its owner.
+		return owned(MoverHarness, "check the provider's CLI again and lift the hold once it passes", "")
 	case IntakeHold:
 		if !r.Braked {
 			if r.HeldByOperator {

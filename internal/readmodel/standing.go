@@ -432,6 +432,14 @@ type Sources struct {
 	// will not catch up to the remote's. It is optional, and a reading without
 	// one says nothing about a divergence rather than reporting none.
 	DivergedTargets DivergedTargets
+	// LaunchSettingsHolds is the product's record of developers held on a
+	// provider whose CLI did not apply what a developer is launched with, and
+	// ReadingGuardHolds its record of reviewers and reading architects held on
+	// one whose CLI would not run their guard (providerhold.go). Each is
+	// optional, and a reading without one says nothing about that hold rather
+	// than reporting none.
+	LaunchSettingsHolds LaunchSettingsHolds
+	ReadingGuardHolds   LaunchSettingsHolds
 	// Supervision is the product's supervisor: whether one is running, and what
 	// it last recorded about the parts of the product. It is optional, and a
 	// reading without one says nothing about the parts rather than reporting
@@ -1690,6 +1698,15 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	} else if problem != "" {
 		standing.FactoryProblemsProblem = joinProblems(standing.FactoryProblemsProblem, problem)
 	}
+	// A provider whose CLI will not run what developers, or reviewers and
+	// reading architects, are launched with holds that whole class of work until
+	// a check finds it fixed. It lifts by itself, but while it stands it is said
+	// here and on the attention line, so a person sees it without having read
+	// the one report it filed when it opened.
+	providerHeld := readProviderHolds(sources)
+	standing.FactoryProblems = append(standing.FactoryProblems, providerHeld.entries...)
+	needs = append(needs, providerHeld.entries...)
+	standing.FactoryProblemsProblem = joinProblems(standing.FactoryProblemsProblem, providerHeld.problem)
 	// A usage window past the configured share is degraded capacity. It is a
 	// factory problem and nobody's move, so it is not on the attention line:
 	// the window lifts on the provider's clock, and a refusal when it comes is

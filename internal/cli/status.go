@@ -981,6 +981,15 @@ func standingSources(configPath string) readmodel.Sources {
 	if store, err := runstate.NewDivergedTargetStore(stateRoot, cfg.Product.ID); err == nil {
 		sources.DivergedTargets = store
 	}
+	// Developers, and reviewers and reading architects, held on a provider whose
+	// CLI will not run what they are launched with, each until a check finds it
+	// fixed.
+	if store, err := runstate.NewLaunchSettingsHoldStore(stateRoot, cfg.Product.ID); err == nil {
+		sources.LaunchSettingsHolds = store
+	}
+	if store, err := runstate.NewReadingGuardHoldStore(stateRoot, cfg.Product.ID); err == nil {
+		sources.ReadingGuardHolds = store
+	}
 	// The product's merge queues, each entry and where it stands. A product
 	// that has never admitted a change to one reads none, and prints nothing.
 	if store, err := runstate.NewMergeQueueStore(stateRoot, cfg.Product.ID); err == nil {

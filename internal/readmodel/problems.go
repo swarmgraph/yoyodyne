@@ -140,7 +140,7 @@ func problemKindOf(a Attention) ProblemKind {
 	case AttentionOutage, AttentionCapacityDegraded, AttentionCapacityBlocked:
 		return ProblemDegraded
 	case AttentionHold:
-		if a.CapacityHold != nil {
+		if a.CapacityHold != nil || a.ProviderHold != nil {
 			return ProblemDegraded
 		}
 	}
@@ -188,6 +188,8 @@ func problemFacts(a Attention) (since, latest time.Time, count, runs, waiting in
 		return a.IntakeHold.HeldAt, time.Time{}, 0, 0, 0
 	case a.CapacityHold != nil:
 		return a.CapacityHold.Since, time.Time{}, a.CapacityHold.Refusals, a.CapacityHold.ParkedRuns, 0
+	case a.ProviderHold != nil:
+		return a.ProviderHold.Since, a.ProviderHold.LastSeen, a.ProviderHold.Refusals, 0, 0
 	case a.OperatorAction != nil:
 		return a.OperatorAction.Since, time.Time{}, 0, 0, 0
 	case a.Directive != nil:
