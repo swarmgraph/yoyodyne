@@ -250,6 +250,31 @@ func TestRequiredChecksSaysWhenEachRunningCheckStartedAndNoneForAQueuedOne(t *te
 	}
 }
 
+// When a check ended is read only for one GitHub reports finished.
+func TestRequiredChecksSaysWhenEachFinishedCheckEnded(t *testing.T) {
+	t.Parallel()
+
+	completed := func(run, at string) string {
+		return strings.TrimSuffix(run, "}") + fmt.Sprintf(`,"completed_at":%q}`, at)
+	}
+	runner := ciRunner()
+	runner.reply("/check-runs?", execution.ProcessResult{Status: succeeded, Stdout: checkRunsAnswer(
+		completed(checkRun(1, "test", ciCommit, "completed", "success"), "2026-11-28T03:35:02Z"),
+		completed(checkRun(2, "race", ciCommit, "in_progress", ""), "2026-11-28T03:15:40Z"),
+		completed(checkRun(3, "vet", ciCommit, "completed", "failure"), "not a time"),
+	)})
+	reading, err := (GitHub{Runner: runner}).RequiredChecks(context.Background(), ciCommit, []string{"test", "race", "vet"})
+	if err != nil {
+		t.Fatalf("RequiredChecks() error = %v", err)
+	}
+	want := map[string]time.Time{"test": time.Date(2026, 11, 28, 3, 35, 2, 0, time.UTC)}
+	for _, check := range reading.Checks {
+		if !check.CompletedAt.Equal(want[check.Name]) {
+			t.Errorf("check %q ended at %v, want %v", check.Name, check.CompletedAt, want[check.Name])
+		}
+	}
+}
+
 func TestRequiredChecksMapsEveryOtherEndingAwayFromPassed(t *testing.T) {
 	t.Parallel()
 

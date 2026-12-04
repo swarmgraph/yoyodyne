@@ -33,6 +33,12 @@
 // under way holds the supervisor's move onto a new build back until it ends
 // (Underway), as a release cut does, because a whole race suite takes longer
 // than the gap between two landings.
+//
+// Where the project names main_forge_checks, the same resident also reads the
+// forge's result for those checks on the head (forge.go). That reading is a
+// second source in the same record, read for its standing on its own, and it
+// runs nothing here. A project may use either source or both; one that names
+// no forge checks behaves exactly as it did before the forge source existed.
 package maincheck
 
 import (
@@ -43,6 +49,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/checks"
@@ -135,9 +142,25 @@ type Check struct {
 	Build        string
 	Now          func() time.Time
 	Log          func(format string, args ...any)
+	// ForgeChecks are the checks named in main_forge_checks, read from Forge
+	// for the head of the branch every forgeLookEvery, and ForgeWaitLimit
+	// execution.main_forge_wait_limit (forge.go). Empty reads nothing from the
+	// forge.
+	ForgeChecks    []string
+	ForgeWaitLimit time.Duration
+	Forge          Forge
 
 	nextDue time.Time
 	running *underway
+	// forgeNextDue and forgeRunning are the forge reading's own schedule and
+	// look under way. askedFor is the commit asked holds, for each check the
+	// forge was asked to run again on it, what asking came to.
+	forgeNextDue time.Time
+	forgeRunning chan Outcome
+	askedFor     string
+	asked        map[string]string
+	// recording keeps the two sources' writes to the record one at a time.
+	recording sync.Mutex
 }
 
 type underway struct {
@@ -160,11 +183,18 @@ func (c *Check) Name() string { return Name }
 
 // Describe is the run's line: its interval, and what the latest run came to.
 func (c *Check) Describe() string {
-	said := fmt.Sprintf("every %s, whenever the branch has moved: %s", c.every(), strings.Join(c.Commands, "; "))
-	if c.running != nil {
-		said += fmt.Sprintf("; a run has been under way since %s", runstate.LocalStamp(c.running.started))
+	var said []string
+	if len(c.Commands) > 0 {
+		here := fmt.Sprintf("every %s, whenever the branch has moved: %s", c.every(), strings.Join(c.Commands, "; "))
+		if c.running != nil {
+			here += fmt.Sprintf("; a run has been under way since %s", runstate.LocalStamp(c.running.started))
+		}
+		said = append(said, here)
 	}
-	return said
+	if len(c.ForgeChecks) > 0 {
+		said = append(said, fmt.Sprintf("from the forge, looked at every %s, waiting up to %s from each head's commit: %s", forgeLookEvery, c.forgeWaitLimit(), strings.Join(c.ForgeChecks, ", ")))
+	}
+	return strings.Join(said, "; and ")
 }
 
 // Underway is what holds the supervisor's move onto a new build back while a
@@ -184,6 +214,11 @@ func (c *Check) Underway() string {
 // one at the ordinary interval.
 func (c *Check) Look(ctx context.Context, now time.Time) {
 	c.collect()
+	c.collectForge()
+	c.lookForge(ctx, now)
+	if len(c.Commands) == 0 && len(c.ForgeChecks) > 0 {
+		return
+	}
 	if c.running != nil {
 		return
 	}
@@ -257,7 +292,7 @@ func (c *Check) dueFromRecord() time.Time {
 		c.log("the record of checks on main could not be read, so a run is due now: %v", err)
 		return time.Time{}
 	}
-	latest := runstate.ReadMainCheckStanding(runs).Latest
+	latest := runstate.ReadMainCheckStanding(runs, runstate.MainCheckFromHere).Latest
 	if latest == nil {
 		return time.Time{}
 	}
@@ -285,7 +320,7 @@ func (c *Check) run(ctx context.Context, startedAt time.Time) Outcome {
 		return c.record(ctx, runstate.MainCheckRun{Branch: branch, Commit: commit, StartedAt: startedAt, Outcome: runstate.MainCheckCouldNotRun,
 			Detail: fmt.Sprintf("the record of earlier runs could not be read, so whether %s has moved is not known: %v", branch, err)})
 	}
-	standing := runstate.ReadMainCheckStanding(runs)
+	standing := runstate.ReadMainCheckStanding(runs, runstate.MainCheckFromHere)
 	if last := standing.LatestResult; last != nil && last.Commit == commit && last.Branch == branch {
 		return Outcome{Said: fmt.Sprintf("the checks on main did not run: %s is still at %s, which they %s on at %s", branch, short(commit), last.Outcome.Words(), runstate.LocalStamp(last.StartedAt))}
 	}
@@ -326,8 +361,14 @@ func (c *Check) run(ctx context.Context, startedAt time.Time) Outcome {
 
 // record writes the run down and says what it came to.
 func (c *Check) record(ctx context.Context, run runstate.MainCheckRun) Outcome {
+	c.recording.Lock()
+	defer c.recording.Unlock()
 	run.SchemaVersion, run.ProductID = runstate.MainCheckRunSchemaVersion, c.Product
-	run.StartedAt, run.EndedAt = run.StartedAt.UTC(), c.now().UTC()
+	// A forge result carries the end its checks gave; a run here ends now.
+	if run.EndedAt.IsZero() {
+		run.EndedAt = c.now()
+	}
+	run.StartedAt, run.EndedAt = run.StartedAt.UTC(), run.EndedAt.UTC()
 	run.Detail = runstate.BoundMainCheckText(run.Detail)
 	if run.Outcome == runstate.MainCheckCouldNotRun && run.ReportID == "" {
 		if id, err := c.reportCouldNotRun(run); err != nil {
@@ -362,7 +403,7 @@ func (c *Check) reportCouldNotRun(run runstate.MainCheckRun) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("the record of earlier runs could not be read: %w", err)
 	}
-	if latest := runstate.ReadMainCheckStanding(runs).Latest; latest != nil &&
+	if latest := runstate.ReadMainCheckStanding(runs, run.From).Latest; latest != nil &&
 		latest.Outcome == runstate.MainCheckCouldNotRun && latest.Commit == run.Commit && latest.Branch == run.Branch {
 		return "", nil
 	}
@@ -378,6 +419,10 @@ func (c *Check) reportCouldNotRun(run runstate.MainCheckRun) (string, error) {
 	}
 	message := fmt.Sprintf("The checks on main could not run on %s: %s. Main has no check coverage until a run finishes; the next try is within %s.",
 		subject, firstOf(reason, "no reason was given"), c.retryAfter())
+	if run.From == runstate.MainCheckFromForge {
+		message = fmt.Sprintf("The forge's result for the checks on main could not be read on %s: %s. It is not taken as passed; the forge is looked at again within %s, and a later commit is read when the branch moves.",
+			subject, firstOf(reason, "no reason was given"), forgeLookEvery)
+	}
 	id, err := report.NewID()
 	if err != nil {
 		return "", err

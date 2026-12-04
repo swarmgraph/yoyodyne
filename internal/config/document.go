@@ -63,6 +63,8 @@ type configDocument struct {
 	DocumentChecks *[]string `yaml:"document_checks"`
 	// MainChecks replaces an inherited list entirely, for the same reason.
 	MainChecks *[]string `yaml:"main_checks"`
+	// MainForgeChecks replaces an inherited list entirely, for the same reason.
+	MainForgeChecks *[]string `yaml:"main_forge_checks"`
 	// MergeQueueChecks replaces an inherited list entirely, for the same reason.
 	MergeQueueChecks *[]string `yaml:"merge_queue_checks"`
 	// MergeQueueRaceCheck is one command, so it replaces an inherited one.
@@ -153,6 +155,7 @@ type executionDocument struct {
 	WorkPoll                               *Duration `yaml:"work_poll"`
 	ForgeCheckInterval                     *Duration `yaml:"forge_check_interval"`
 	MainCheckInterval                      *Duration `yaml:"main_check_interval"`
+	MainForgeWaitLimit                     *Duration `yaml:"main_forge_wait_limit"`
 	RedeployDrainLimit                     *Duration `yaml:"redeploy_drain_limit"`
 	// BuildMoveInterval is the least time between two moves onto a new build
 	// that the harness once kept. It is still accepted so a file naming it

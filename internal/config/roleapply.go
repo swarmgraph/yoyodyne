@@ -18,6 +18,7 @@ var roleApplicableKeys = []string{
 	"checks",
 	"landing_checks",
 	"main_checks",
+	"main_forge_checks",
 	"execution.developer_models",
 	"execution.developer_slots",
 	// Which model is which kind, which items start on the cheaper one, and
@@ -50,6 +51,7 @@ var roleApplicableKeys = []string{
 	"execution.transient_relaunches_before_blocking",
 	"execution.forge_check_interval",
 	"execution.main_check_interval",
+	"execution.main_forge_wait_limit",
 	// How long an agent's turns and calls may take changes how work is done and
 	// never what the agent may do; every value is held to its range on load.
 	"agents.*.time_limits",

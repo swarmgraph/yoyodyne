@@ -485,6 +485,7 @@ func newResolution() *resolution {
 			"execution.work_poll":                                  OriginDefault,
 			"execution.forge_check_interval":                       OriginDefault,
 			"execution.main_check_interval":                        OriginDefault,
+			"execution.main_forge_wait_limit":                      OriginDefault,
 			"execution.redeploy_drain_limit":                       OriginDefault,
 			"execution.build_cache_limit_gib":                      OriginDefault,
 			"execution.factory_stall_after":                        OriginDefault,
@@ -552,6 +553,7 @@ func (r *resolution) apply(applied layer) error {
 		setValue(r.origins, "execution.work_poll", execution.WorkPoll, &r.config.Execution.WorkPoll, applied.origin)
 		setValue(r.origins, "execution.forge_check_interval", execution.ForgeCheckInterval, &r.config.Execution.ForgeCheckInterval, applied.origin)
 		setValue(r.origins, "execution.main_check_interval", execution.MainCheckInterval, &r.config.Execution.MainCheckInterval, applied.origin)
+		setValue(r.origins, "execution.main_forge_wait_limit", execution.MainForgeWaitLimit, &r.config.Execution.MainForgeWaitLimit, applied.origin)
 		setValue(r.origins, "execution.redeploy_drain_limit", execution.RedeployDrainLimit, &r.config.Execution.RedeployDrainLimit, applied.origin)
 		if execution.BuildMoveInterval != nil {
 			r.retired("execution.build_move_interval", applied.origin)
@@ -902,6 +904,10 @@ func (r *resolution) apply(applied layer) error {
 	if document.MainChecks != nil {
 		r.config.MainChecks = append([]string(nil), (*document.MainChecks)...)
 		r.origins["main_checks"] = applied.origin
+	}
+	if document.MainForgeChecks != nil {
+		r.config.MainForgeChecks = append([]string(nil), (*document.MainForgeChecks)...)
+		r.origins["main_forge_checks"] = applied.origin
 	}
 	if document.MergeQueueChecks != nil {
 		r.config.MergeQueueChecks = append([]string(nil), (*document.MergeQueueChecks)...)
