@@ -631,7 +631,7 @@ func (t Trigger) unfinished(ctx context.Context, agent string, request runstate.
 	}
 	problem := boundedProblem([]string{fmt.Sprintf(
 		"the %s of the program manager instance %s, taken at %s, was cancelled before it completed: nothing recorded how it ended, and no turn is in flight on its conversation, so the process carrying it stopped mid-pass — a watch session stopped or killed under it is the usual cause; nothing it would have looked at was looked at, and its events wait past its cursor for the next pass",
-		trigger.Describe(), agent, claimed.FiredAt.UTC().Format(time.RFC3339))})
+		trigger.Describe(), agent, runstate.LocalStamp(claimed.FiredAt))})
 	write, stopWriting := recordContext(ctx)
 	defer stopWriting()
 	var problems []error

@@ -388,16 +388,14 @@ func placeTheHead(open []QueueEntryStanding, left time.Time, standing MergeQueue
 	}
 }
 
-// overdueSteps marks every entry that is a problem: one the queue is working,
-// or the head waiting for its candidate, whose step has run past the bound,
-// and a merge GitHub will not make by itself. An entry handed back is its
-// run's, on the development manager's list of stopped runs already, and an
-// entry passed over waits on the one ahead of it, which is the one marked.
-func overdueSteps(queue *MergeQueueStanding, open []QueueEntryStanding, now time.Time, bound time.Duration) {
-	// A stop that repeats is a problem whatever the time, and is said ahead of
-	// anything else about the entry, because it is why the entry is not moving.
-	for index := range open {
-		entry := &open[index]
+// markRepeatedStops marks every entry the queue's worker has stopped on the
+// same way pass after pass. A stop that repeats is a problem whatever the
+// time, and is said ahead of anything else about the entry, because it is why
+// the entry is not moving; it is marked on an entry that has left the queue
+// too, such as one handed back that the worker cannot give to its run.
+func markRepeatedStops(queue *MergeQueueStanding, entries []QueueEntryStanding) {
+	for index := range entries {
+		entry := &entries[index]
 		if stop := entry.repeatedStop; stop != nil {
 			waitingOn := "somebody finding and clearing what stops the queue's worker on it, or handing it back"
 			if stop.personOnly != "" {
@@ -412,6 +410,15 @@ func overdueSteps(queue *MergeQueueStanding, open []QueueEntryStanding, now time
 			entry.Overdue.sayOwner()
 		}
 	}
+}
+
+// overdueSteps marks every entry that is a problem: one the queue is working,
+// or the head waiting for its candidate, whose step has run past the bound,
+// and a merge GitHub will not make by itself. An entry handed back is its
+// run's, on the development manager's list of stopped runs already, and an
+// entry passed over waits on the one ahead of it, which is the one marked.
+func overdueSteps(queue *MergeQueueStanding, open []QueueEntryStanding, now time.Time, bound time.Duration) {
+	markRepeatedStops(queue, open)
 	if now.IsZero() {
 		return
 	}

@@ -1,6 +1,6 @@
 {
   "observed_at": "2026-09-19T14:05:09Z",
-  "paused": "Every role is paused on the provider's usage limit until 2026-09-19T18:50:00Z: all 5 agents run on opus and none names an alternate, so nothing fails over; 7 turns refused since 2026-09-19T12:02:00Z",
+  "paused": "Every role is paused on the provider's usage limit until 2026-09-19 11:50 PDT: all 5 agents run on opus and none names an alternate, so nothing fails over; 7 turns refused since 2026-09-19 05:02 PDT",
   "capacity_hold": {
     "holding": true,
     "since": "2026-09-19T12:02:00Z",
@@ -93,13 +93,13 @@
     {
       "work_item_id": "yoyodyne-ifd.200",
       "title": "Slack threads carry the item's title",
-      "reason": "Paused on the provider's usage limit until 18:50Z",
+      "reason": "Paused on the provider's usage limit until 2026-09-19 11:50 PDT",
       "kind": "stalled"
     },
     {
       "work_item_id": "yoyodyne-ifd.219",
       "title": "Reconcile prints the branch it caught up",
-      "reason": "Paused on the provider's usage limit until 18:50Z",
+      "reason": "Paused on the provider's usage limit until 2026-09-19 11:50 PDT",
       "kind": "stalled"
     }
   ],
@@ -110,7 +110,7 @@
     {
       "kind": "stalled",
       "count": 2,
-      "waits_on": "are ready and nothing is choosing work: Paused on the provider's usage limit until 18:50Z",
+      "waits_on": "are ready and nothing is choosing work: Paused on the provider's usage limit until 2026-09-19 11:50 PDT",
       "next": "the harness asks again when the provider's usage limit resets",
       "mover": "nobody",
       "ownership": {
@@ -157,7 +157,7 @@
         ],
         "alternates": []
       },
-      "what": "every role is held by the provider's usage limit, since 2026-09-19T12:02:00Z, until 2026-09-19T18:50:00Z",
+      "what": "every role is held by the provider's usage limit, since 2026-09-19 05:02 PDT, until 2026-09-19 11:50 PDT",
       "whose": "the harness's — the window lifts on the provider's clock, and enabling failover on the agents is what would move the work onto another model before it does",
       "label": "work paused"
     }
@@ -225,7 +225,7 @@
           "owner": "development-manager",
           "remedy": "decide what becomes of the stopped run"
         },
-        "what": "the run run-a17c9b40e6f24c1d8b3a5f0e9d2c7b44 for yoyodyne-ifd.150 stopped on an exhausted usage limit (five_hour), since 2026-09-18T22:12:00Z; the provider named no reset",
+        "what": "the run run-a17c9b40e6f24c1d8b3a5f0e9d2c7b44 for yoyodyne-ifd.150 stopped on an exhausted usage limit (five_hour), since 2026-09-18 15:12 PDT; the provider named no reset",
         "whose": "the development manager's — the run stopped and its item is back with the development manager; what lets it run again is more provider capacity, a longer execution.usage_limit_max_pause, or a replan",
         "work_item_id": "yoyodyne-ifd.150"
       },
@@ -267,7 +267,7 @@
           "owner": "nobody",
           "remedy": "nothing: the turn is served by asking again once the limit lifts"
         },
-        "what": "the Lead Product Manager's conversation, chat-91253e0e, is waiting on the provider: 3 turn(s) refused on an exhausted usage limit (seven_day) since 2026-09-19T12:02:00Z; it resets at 2026-09-19T18:50:00Z",
+        "what": "the Lead Product Manager's conversation, chat-91253e0e, is waiting on the provider: 3 turn(s) refused on an exhausted usage limit (seven_day) since 2026-09-19 05:02 PDT; it resets at 2026-09-19 11:50 PDT",
         "whose": "nobody's — nothing waits on it: the turn failed where it was asked for, and asking again once the window lifts is what serves it; enabling failover on the agent is what would move the next turn onto another model before then"
       },
       "identity": "degraded:capacity-blocked:chat-91253e0e070c17b0663651cc48602122:",
@@ -311,7 +311,7 @@
           "owner": "harness",
           "remedy": "resume the roles when the provider's usage limit resets"
         },
-        "what": "every role is held by the provider's usage limit, since 2026-09-19T12:02:00Z, until 2026-09-19T18:50:00Z",
+        "what": "every role is held by the provider's usage limit, since 2026-09-19 05:02 PDT, until 2026-09-19 11:50 PDT",
         "whose": "the harness's — the window lifts on the provider's clock, and enabling failover on the agents is what would move the work onto another model before it does"
       },
       "identity": "degraded:hold:capacity:",
@@ -352,7 +352,7 @@
           "owner": "harness",
           "remedy": "ask the provider again at the run's next probe"
         },
-        "what": "the run run-7e2c19d4a0b34f6e9c1d5a8b2f7e3c90 for yoyodyne-ifd.230 is waiting on an exhausted usage limit (seven_day), since 2026-09-19T13:40:00Z; it resets at 2026-09-19T18:50:00Z",
+        "what": "the run run-7e2c19d4a0b34f6e9c1d5a8b2f7e3c90 for yoyodyne-ifd.230 is waiting on an exhausted usage limit (seven_day), since 2026-09-19 06:40 PDT; it resets at 2026-09-19 11:50 PDT",
         "whose": "the harness's — nothing needs doing: the run asks the provider again by itself at its next probe and carries on once it is served; `yoyo resume` with the work item named asks now instead of at the probe",
         "work_item_id": "yoyodyne-ifd.230"
       },

@@ -1835,7 +1835,7 @@ func TestAnIdleWatchSaysWhatItPassedOverAndWhichConversationCarriesIt(t *testing
 }
 
 // The 2026-09-05 window, replayed from the session's side: a run comes back
-// parked on an exhausted usage limit that the provider said lifts at 13:43Z, and
+// parked on an exhausted usage limit that the provider said lifts at 13:43 UTC, and
 // every poll after it starts nothing because the provider will not serve.
 //
 // What the session said then was that it had passed some items over, which is
@@ -1884,7 +1884,7 @@ func TestASessionWaitingOutAProvidersWindowSaysSoWithTheResetTime(t *testing.T) 
 	// The words a person reads, which lead with the window because it is the whole
 	// of why nothing started — and still say what the poll found behind it, because
 	// that is what gets pulled when the window lifts.
-	if !strings.HasPrefix(idle.reason, "Paused on the provider's usage limit until 13:43Z") {
+	if !strings.HasPrefix(idle.reason, "Paused on the provider's usage limit until "+lifts.Local().Format("2006-01-02 15:04 MST")) {
 		t.Fatalf("idle reason = %q, want it to lead with the window and the reset time", idle.reason)
 	}
 	if !strings.Contains(idle.reason, "passed over") {

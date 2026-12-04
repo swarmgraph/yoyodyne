@@ -17,7 +17,7 @@
   "description": "The page: five sections drawn from the read model and from nothing else, each with an empty, a loading, and an error state beside its ready one.\n\nEvery value reaches the page as JSON and is written as text; nothing loads from anywhere but this origin.",
   "design": "The page's own script draws the sections from /api/standing and /api/throughput. The words are the terminal's wherever the terminal has them.",
   "acceptance_criteria": "Every section renders in every state from fixtures under the render test; every value is escaped under the content security policy; the renders are golden files.",
-  "notes": "Goal served: the harness's surfaces read clearly.\n\nClaimed by run run-c07d6849 at 2026-09-19T13:53:00Z.",
+  "notes": "Goal served: the harness's surfaces read clearly.\n\nClaimed by run run-c07d6849 at 2026-09-19 06:53 PDT.",
   "run": {
     "run_id": "run-c07d6849e1f55fd7b982600b8f97a303",
     "outcome": "running",

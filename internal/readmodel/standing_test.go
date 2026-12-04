@@ -760,7 +760,7 @@ func TestTheOperatorsExampleRendersFromState(t *testing.T) {
 		"  (P0) waiting work (yoyodyne-ifd.201) — held since " + localMoment(moment.Add(-24*time.Hour)) + ", 24 hours ago; run run-b stopped on it and its change is preserved (branch and worktree checked and there), so a fresh run would start over on top of work that is still there; the development manager decides what happens to it, and nothing pulls it until she has\n",
 		// Only the operator's entry is under the line named for a human; the
 		// development manager's is under a line naming her.
-		"Needs a human (1):\n  Yours to decide (1):\n    intake is held, since 2026-08-30T10:00:00Z: the operator placed it — the overnight looked wrong — the operator's",
+		"Needs a human (1):\n  Yours to decide (1):\n    intake is held, since " + saidAt("2026-08-30T10:00:00Z") + ": the operator placed it — the overnight looked wrong — the operator's",
 		"Waiting on the development manager (1):\n  1 admitted item awaits the development manager's decision — the development manager's",
 	} {
 		if !strings.Contains(rendered, want) {
@@ -1189,7 +1189,7 @@ func TestAProviderWindowIsTheRefusalRatherThanAnIdleSession(t *testing.T) {
 	if len(standing.NotStartable) != 1 {
 		t.Fatalf("not startable = %+v, want the ready item refused for the window", standing.NotStartable)
 	}
-	said := "Paused on the provider's usage limit until " + lifts.Format("15:04") + "Z"
+	said := "Paused on the provider's usage limit until " + localMoment(lifts)
 	if standing.NotStartable[0].Reason != said {
 		t.Fatalf("refusal = %q, want the window said with the reset time", standing.NotStartable[0].Reason)
 	}
@@ -2067,8 +2067,8 @@ func TestABrakeHoldNamesWhoIsDecidingAndTheProbe(t *testing.T) {
 			// The line is bounded, so what has to fit is the clause that names the
 			// mover: who is deciding, and when the probe starts if nobody does.
 			want: []string{
-				"intake is held, since " + trippedAt.UTC().Format(time.RFC3339) + ": the harness's own brake placed it after 3 run(s) blocked in a row",
-				"— the development manager's — she decides what happens to it, and a probe run starts by itself at " + trippedAt.Add(30*time.Minute).UTC().Format(time.RFC3339) + " if she has not",
+				"intake is held, since " + localMoment(trippedAt) + ": the harness's own brake placed it after 3 run(s) blocked in a row",
+				"— the development manager's — she decides what happens to it, and a probe run starts by itself at " + localMoment(trippedAt.Add(30*time.Minute)) + " if she has not",
 			},
 		},
 		{
@@ -2117,7 +2117,7 @@ func TestABrakeHoldNamesWhoIsDecidingAndTheProbe(t *testing.T) {
 		}
 		escalated := strings.HasPrefix(scenario.name, "escalated")
 		if escalated {
-			if named := strings.Count(rendered, "intake is held, since "+trippedAt.UTC().Format(time.RFC3339)); named != 1 {
+			if named := strings.Count(rendered, "intake is held, since "+localMoment(trippedAt)); named != 1 {
 				t.Fatalf("%s: rendered:\n%s\nnames the escalated hold %d time(s), want once", scenario.name, rendered, named)
 			}
 		}

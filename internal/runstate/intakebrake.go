@@ -338,7 +338,7 @@ func (b IntakeBrake) Whose() string {
 	case b.Decision == BrakeDecisionProbe:
 		return b.loop("the harness's — the development manager decided on a probe run, and the watching session starts it at its next poll")
 	default:
-		return b.loop(fmt.Sprintf("the development manager's — she decides what happens to it, and a probe run starts by itself at %s if she has not", b.CooldownEndsAt.UTC().Format(time.RFC3339)))
+		return b.loop(fmt.Sprintf("the development manager's — she decides what happens to it, and a probe run starts by itself at %s if she has not", LocalStamp(b.CooldownEndsAt)))
 	}
 }
 
@@ -360,13 +360,13 @@ func (b IntakeBrake) Standing() string {
 		return b.loop("the development manager decided on a probe run, which the watching session starts at its next poll")
 	case b.SummonedAt != nil:
 		return b.loop(fmt.Sprintf("the development manager was summoned at %s to decide what happens to it, and a probe run starts by itself at %s if she has not",
-			b.SummonedAt.UTC().Format(time.RFC3339), b.CooldownEndsAt.UTC().Format(time.RFC3339)))
+			LocalStamp(*b.SummonedAt), LocalStamp(b.CooldownEndsAt)))
 	case strings.TrimSpace(b.SummonProblem) != "":
 		return b.loop(fmt.Sprintf("the development manager could not be summoned (%s), and a probe run starts by itself at %s",
-			singleLineBrakeText(b.SummonProblem), b.CooldownEndsAt.UTC().Format(time.RFC3339)))
+			singleLineBrakeText(b.SummonProblem), LocalStamp(b.CooldownEndsAt)))
 	default:
 		return b.loop(fmt.Sprintf("the development manager is being summoned to decide what happens to it, and a probe run starts by itself at %s if she has not",
-			b.CooldownEndsAt.UTC().Format(time.RFC3339)))
+			LocalStamp(b.CooldownEndsAt)))
 	}
 }
 

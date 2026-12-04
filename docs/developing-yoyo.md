@@ -404,6 +404,13 @@ that, so `make test` **fails** there rather than skipping:
 Install it — `brew install node` on macOS, your package manager elsewhere — and
 `yoyo doctor` says so too, under `node`, before a check has to.
 
+The fixtures say every moment in their sentences in Pacific time, as the
+read model says one in its reader's zone, and a standing read back is held to
+the sentences its records derive. So the dashboard's Go tests and the sample
+data server read them in `America/Los_Angeles` whatever the machine's zone
+(`internal/dashboard/zone_test.go`, `internal/dashboard/fixtureserver/zone.go`);
+a fixture edited by hand writes its moments in that zone too.
+
 **An environment that deliberately has no Node declares it**, in
 `YOYODYNE_NODE_UNAVAILABLE`, whose value says which environment that is; the
 render test then skips, quoting the declaration, and the fixture-shape and route

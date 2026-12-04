@@ -3886,7 +3886,7 @@ waiting on and, for a lapsed login, the exact command that logs the refused
 account in again — the one `yoyo doctor` prints for that account.
 
 ```text
-The provider is not authenticated; the operator must log in: every role is waiting on it, and the harness asks again on its own until it answers; 3 turns refused since 2026-09-17T15:17:00Z (claude-code, account default)
+The provider is not authenticated; the operator must log in: every role is waiting on it, and the harness asks again on its own until it answers; 3 turns refused since 2026-09-17 08:17 PDT (claude-code, account default)
 Running: nothing
 ...
 Needs a human (1):
@@ -7199,7 +7199,7 @@ has the rule.
 
   ```text
   Running (2 developer runs, 1 with no process behind it, 1 holding no developer slot):
-    yoyodyne-ifd.428.34 (…) — no process can be found behind it: no process holds it, and nothing has been written to it since 2026-09-27T01:05:29Z; recorded as checking; it holds no developer slot; `yoyo reconcile` settles it — a parked run once its record has not moved for 30m0s — and `yoyo run yoyodyne-ifd.428.34` continues it before then, 20h02m elapsed, $41.20 so far
+    yoyodyne-ifd.428.34 (…) — no process can be found behind it: no process holds it, and nothing has been written to it since 2026-09-26 18:05 PDT; recorded as checking; it holds no developer slot; `yoyo reconcile` settles it — a parked run once its record has not moved for 30m0s — and `yoyo run yoyodyne-ifd.428.34` continues it before then, 20h02m elapsed, $41.20 so far
   ```
 
   What ends it depends on what it was parked on, because the
@@ -7267,7 +7267,7 @@ has the rule.
   session are named apart on purpose — telling you to start a session you are
   already running, or one that is on its way back, sends you to the wrong place.
   A provider window is named apart from all of them for the same reason and says
-  `Paused on the provider's usage limit until 13:43Z`: nobody has a move, the
+  `Paused on the provider's usage limit until 2026-09-05 06:43 PDT`: nobody has a move, the
   window lifts on the provider's clock, and
   reporting it as a session finding nothing to start sends you to look at a queue
   that is fine.
@@ -7713,7 +7713,7 @@ state.
 out the provider's usage window, the reading opens with that and nothing else:
 
 ```text
-Paused on the provider's usage limit until 13:43Z
+Paused on the provider's usage limit until 2026-09-05 06:43 PDT
 Running: nothing
 Working: nothing
 Not startable (3 of 7 admitted items):
@@ -7732,12 +7732,12 @@ work never records because it is not the thing being refused: **the provider
 holding every role at once**.
 
 ```text
-Every role is paused on the provider's usage limit until 2026-09-13T03:00:00Z: all 5 agents run on opus and none names an alternate, so nothing fails over; 134 turns refused since 2026-09-08T07:38:40Z
+Every role is paused on the provider's usage limit until 2026-09-12 20:00 PDT: all 5 agents run on opus and none names an alternate, so nothing fails over; 134 turns refused since 2026-09-08 00:38 PDT
 Running: nothing
 ...
 Needs a human: nothing
 Waiting on the harness (1):
-  every role is held by the provider's usage limit, since 2026-09-08T07:38:40Z, until 2026-09-13T03:00:00Z — the harness's — the window lifts on the provider's clock, and enabling failover on the agents is what would move the work onto another model before it does
+  every role is held by the provider's usage limit, since 2026-09-08 00:38 PDT, until 2026-09-12 20:00 PDT — the harness's — the window lifts on the provider's clock, and enabling failover on the agents is what would move the work onto another model before it does
 ```
 
 It is read from the [refusals the harness records outside a run](#a-provider-refusal-outside-a-run)
@@ -7822,7 +7822,7 @@ instance**, where any is configured or any has a restart request open:
 
 ```text
 Program managers (2):
-  factory-pgm — lane reliability — stale: no pass has completed since 2026-09-25T07:00:00Z, and its schedule is every 1h0m0s; blocked on a human for 1 thing
+  factory-pgm — lane reliability — stale: no pass has completed since 2026-09-25 00:00 PDT, and its schedule is every 1h0m0s; blocked on a human for 1 thing
     Completed (last 24 hours):
       - "Retire the operator's maintenance job" (yoyodyne-ifd.434.9) — closed, 2026-09-25 06:40 PDT
     Handed off (last 24 hours):
@@ -8247,7 +8247,7 @@ group's entries are printed under it:
 ```text
 Blocked (12, not counting 74 outside the open epics):
   >> Waiting on you: 1 <<
-    - all harness activity is held, since 2026-12-02T18:00:00Z — the operator's — nothing runs until `yoyo resume` lifts it
+    - all harness activity is held, since 2026-12-02 10:00 PST — the operator's — nothing runs until `yoyo resume` lifts it
       Type `yoyo resume`: lifts your hold, so the harness starts work again
   Waiting on the architect: 10
   Waiting on the development manager: 1
@@ -9941,8 +9941,10 @@ slowly or not at all`.
 8. **Merge queues** — shown only where the product has a merge queue record;
    a product with none shows no panel at all, so the page is the seven
    sections above. For each target branch: how many changes wait to land and
-   how many have finished, what the queue's worker last found, why the queue
-   last refused a change where it did, and one line per change naming the work
+   how many left the queue, a change handed back among those that left, what
+   the queue's worker last found, why the queue last refused a change where it
+   did, and one line per change, the ones waiting first and then at most the
+   three that most recently left, naming the work
    item by identifier and title, the queue it is in, where it stands, and why,
    all in the read model's words, then what the queue is doing with it now and
    since when, in the reader's zone, and the problem marked on a change whose

@@ -92,7 +92,7 @@ func TestTheQueueIsShownWithoutReadingApprovalAsALanding(t *testing.T) {
 		}
 	}
 	rendered := Standing{MergeQueues: queues}.RenderMergeQueues()
-	for _, line := range []string{"yoyodyne-ifd.9 Waiting its turn", "Passed its gate — verified, not landed yet", "uncertain", "0 finished", "not in use: main lands changes only through the forge's merge queue."} {
+	for _, line := range []string{"yoyodyne-ifd.9 Waiting its turn", "Passed its gate — verified, not landed yet", "uncertain", "3 waiting to land; 0 left the queue", "not in use: main lands changes only through the forge's merge queue."} {
 		if !strings.Contains(rendered, line) {
 			t.Fatalf("rendered queues lack %q:\n%s", line, rendered)
 		}
@@ -183,7 +183,8 @@ func fixtureEntry(order uint64, item, title string, mode runstate.MergeQueueMode
 }
 
 // Each entry is projected with its mode, where it stands and why, in the
-// order the queue works it, with its finished entries after the open ones; a
+// order the queue works it, with the entries that left the queue after the
+// open ones, newest first, a change handed back among them; a
 // record that cannot be read is said, not skipped; and the shared read model
 // carries the queue beside everything else it reads.
 func TestTheReadModelProjectsEachQueueEntryFromItsRecords(t *testing.T) {
@@ -199,7 +200,7 @@ func TestTheReadModelProjectsEachQueueEntryFromItsRecords(t *testing.T) {
 	completed.Completion = &runstate.MergeQueueCompletion{Generation: 1, Landed: strings.Repeat("9", 40), QueueAt: at, RunAt: &at, WorkItemAt: &at}
 	handedBack := runstate.NewMergeQueueLanding(handed)
 	handedBack.Handback = &runstate.MergeQueueHandback{
-		At: at, Class: runstate.MergeQueueCandidateDefect, Continuation: runstate.MergeQueueContinueRepair,
+		At: at.Add(time.Hour), Class: runstate.MergeQueueCandidateDefect, Continuation: runstate.MergeQueueContinueRepair,
 		Mover: "developer", Reason: "make test failed on the candidate", Generation: 1,
 	}
 	queues := fixtureQueues{
@@ -231,16 +232,16 @@ func TestTheReadModelProjectsEachQueueEntryFromItsRecords(t *testing.T) {
 		got = append(got, shown{entry.WorkItemID, entry.Mode, entry.State})
 	}
 	want := []shown{
-		{"yoyodyne-ifd.2", runstate.MergeQueueHarness, QueueEntryHandedBack},
 		{"yoyodyne-ifd.3", runstate.MergeQueueForge, QueueEntryWaiting},
 		{"yoyodyne-ifd.4", runstate.MergeQueueHarness, QueueEntryUncertain},
+		{"yoyodyne-ifd.2", runstate.MergeQueueHarness, QueueEntryHandedBack},
 		{"yoyodyne-ifd.1", runstate.MergeQueueHarness, QueueEntryLanded},
 	}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("entries = %v, want %v", got, want)
 	}
-	if queue.Finished != 1 || queue.LastPass == nil || queue.LastPass.Outcome != runstate.MergeQueuePassWaiting {
-		t.Fatalf("queue = %#v, want one finished and the waiting pass", queue)
+	if queue.Open != 2 || queue.Finished != 2 || queue.CountsSays != "2 waiting to land; 2 left the queue" || queue.LastPass == nil || queue.LastPass.Outcome != runstate.MergeQueuePassWaiting {
+		t.Fatalf("queue = %#v, want two waiting, two that left, and the waiting pass", queue)
 	}
 	rendered := standing.RenderMergeQueues()
 	for _, raw := range []string{"(repair)", "harness queue", "forge queue", "developer to move"} {
@@ -249,9 +250,9 @@ func TestTheReadModelProjectsEachQueueEntryFromItsRecords(t *testing.T) {
 		}
 	}
 	for _, line := range []string{
-		"Merge queue for main: 3 waiting to land, 1 finished",
+		"Merge queue for main: 2 waiting to land; 2 left the queue",
 		"last pass: waiting — the review is not asked for while the operator's pause stands",
-		"yoyodyne-ifd.2 Handed back — handed back, in the harness's own queue — sent back to its run for repair; the next move is the developer's: make test failed on the candidate",
+		"  most recently left the queue:\n  2. yoyodyne-ifd.2 Handed back — handed back, in the harness's own queue — sent back to its run for repair; the next move is the developer's: make test failed on the candidate",
 		"yoyodyne-ifd.3 Waiting its turn — waiting, in the forge's merge queue",
 		"yoyodyne-ifd.1 Landed already — landed, in the harness's own queue — landed on main as 999999999999, confirmed on the target",
 		"decode generations",
@@ -612,5 +613,74 @@ func TestAPassedOverEntryIsShownAsTheDevelopmentManagerRecordedIt(t *testing.T) 
 		if !placedByLanding(&read, landing) || read.State != test.state || !strings.Contains(read.Why, test.says) {
 			t.Errorf("%s: placed as %q, %q; want %q saying %q", test.name, read.State, read.Why, test.state, test.says)
 		}
+	}
+}
+
+// A queue shows at most the three entries that most recently left it, newest
+// first, after the ones waiting; a change handed back is counted as having
+// left, never as waiting. An older one the worker keeps stopping on is still
+// shown, with its problem, so the stop is never hidden by the bound.
+func TestAQueueShowsTheThreeEntriesThatMostRecentlyLeftIt(t *testing.T) {
+	t.Parallel()
+
+	key := runstate.MergeQueueKey{Repository: "yoyodyne", TargetBranch: "main"}
+	at := time.Date(2026, 10, 9, 9, 0, 0, 0, time.UTC)
+	var entries []runstate.MergeQueueEntry
+	landings := map[string]runstate.MergeQueueLanding{}
+	for order := uint64(1); order <= 5; order++ {
+		entry := fixtureEntry(order, fmt.Sprintf("yoyodyne-ifd.%d", order), "Handed back", runstate.MergeQueueHarness)
+		landing := runstate.NewMergeQueueLanding(entry)
+		// Entry 1 left last of all, and entry 5 first.
+		landing.Handback = &runstate.MergeQueueHandback{
+			At: at.Add(time.Duration(6-order) * time.Hour), Class: runstate.MergeQueueCandidateDefect, Continuation: runstate.MergeQueueContinueRepair,
+			Mover: "developer", Reason: "make test failed on the candidate", Generation: 1,
+		}
+		entries = append(entries, entry)
+		landings[entry.EntryID] = landing
+	}
+	waiting := fixtureEntry(6, "yoyodyne-ifd.6", "Waiting its turn", runstate.MergeQueueHarness)
+	entries = append(entries, waiting)
+	// The worker has stopped on entry 5, the first to leave, the same way on
+	// its latest passes.
+	stopped := entries[4]
+	var history []runstate.MergeQueuePass
+	for pass := 0; pass < repeatedStopsBeforeProblem; pass++ {
+		history = append(history, runstate.MergeQueuePass{At: at.Add(time.Duration(pass) * time.Minute), Outcome: runstate.MergeQueuePassStopped,
+			EntryID: stopped.EntryID, WorkItemID: stopped.WorkItemID, Says: "its run's record could not be written"})
+	}
+	queues := fixtureQueues{
+		keys:     []runstate.MergeQueueKey{key},
+		entries:  map[string][]runstate.MergeQueueEntry{"main": entries},
+		landings: landings,
+		history:  history,
+	}
+
+	read, problem := ReadMergeQueues(queues)
+	if problem != "" || len(read) != 1 {
+		t.Fatalf("ReadMergeQueues() = %#v, %q", read, problem)
+	}
+	queue := read[0]
+	var got []string
+	for _, entry := range queue.Entries {
+		got = append(got, entry.WorkItemID)
+	}
+	want := []string{"yoyodyne-ifd.6", "yoyodyne-ifd.1", "yoyodyne-ifd.2", "yoyodyne-ifd.3", "yoyodyne-ifd.5"}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("entries = %v, want the one waiting, the three that left most recently, newest first, and the one the worker stops on", got)
+	}
+	if queue.Open != 1 || queue.Finished != 5 || queue.CountsSays != "1 waiting to land; 5 left the queue" {
+		t.Fatalf("queue counts = %d open, %d finished, %q; want 1 waiting and 5 that left", queue.Open, queue.Finished, queue.CountsSays)
+	}
+	if last := queue.Entries[len(queue.Entries)-1]; last.Overdue == nil || last.Overdue.StoppedPasses != repeatedStopsBeforeProblem {
+		t.Fatalf("entry 5 = %+v, want it marked with the worker's repeated stop", last)
+	}
+	if overdue := MergeQueueOverdue(read); len(overdue) != 1 || overdue[0].ID != stopped.EntryID {
+		t.Fatalf("MergeQueueOverdue() = %+v, want the stop on entry 5 on the attention line", overdue)
+	}
+	rendered := Standing{MergeQueues: read}.RenderMergeQueues()
+	if !strings.Contains(rendered, "Merge queue for main: 1 waiting to land; 5 left the queue\n") ||
+		strings.Index(rendered, "most recently left the queue:") > strings.Index(rendered, "yoyodyne-ifd.1 Handed back") ||
+		strings.Index(rendered, "yoyodyne-ifd.6 Waiting its turn") > strings.Index(rendered, "most recently left the queue:") {
+		t.Fatalf("rendered queue does not head the entries that left apart from the one waiting:\n%s", rendered)
 	}
 }

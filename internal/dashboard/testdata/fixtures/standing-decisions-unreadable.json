@@ -473,7 +473,7 @@
         "what": "its scheduled pass was cancelled before it completed",
         "at": "2026-09-19T13:45:00Z",
         "recorded_at": "2026-09-19T13:50:00Z",
-        "says": "the scheduled pass of the program manager instance docs-pgm, taken at 2026-09-19T13:45:00Z, was cancelled before it completed: nothing recorded how it ended, and no turn is in flight on its conversation, so the process carrying it stopped mid-pass — a watch session stopped or killed under it is the usual cause; nothing it would have looked at was looked at, and its events wait past its cursor for the next pass",
+        "says": "the scheduled pass of the program manager instance docs-pgm, taken at 2026-09-19 06:45 PDT, was cancelled before it completed: nothing recorded how it ended, and no turn is in flight on its conversation, so the process carrying it stopped mid-pass — a watch session stopped or killed under it is the usual cause; nothing it would have looked at was looked at, and its events wait past its cursor for the next pass",
         "waiting_on": "harness"
       },
       "blockers": [],
@@ -487,7 +487,7 @@
       "status": "stale",
       "stale": true,
       "blocked": true,
-      "stale_says": "no pass has completed since 2026-09-19T08:00:00Z, and its schedule is every 1h0m0s",
+      "stale_says": "no pass has completed since 2026-09-19 01:00 PDT, and its schedule is every 1h0m0s",
       "last_completed_pass_at": "2026-09-19T08:00:00Z",
       "blockers": [
         {
@@ -534,7 +534,7 @@
           "what": "the stale operations section on the dashboard",
           "waiting_on": "product-manager",
           "cites": "report-7d3e1f0a",
-          "reason": "it cites report report-7d3e1f0a, which the Lead Product Manager handled at 2026-09-19T12:10:00Z"
+          "reason": "it cites report report-7d3e1f0a, which the Lead Product Manager handled at 2026-09-19 05:10 PDT"
         }
       ],
       "report_path": "/Users/somebody/Library/Application Support/Yoyodyne/state/products/yoyodyne/program-managers/writing-pgm/report.json",
@@ -824,7 +824,7 @@
           "owner": "development-manager",
           "remedy": "decide what becomes of the stopped run"
         },
-        "what": "the run run-a17c9b40e6f24c1d8b3a5f0e9d2c7b44 for yoyodyne-ifd.150 stopped on an exhausted usage limit (five_hour), since 2026-09-18T22:12:00Z; the provider named no reset",
+        "what": "the run run-a17c9b40e6f24c1d8b3a5f0e9d2c7b44 for yoyodyne-ifd.150 stopped on an exhausted usage limit (five_hour), since 2026-09-18 15:12 PDT; the provider named no reset",
         "whose": "the development manager's — the run stopped and its item is back with the development manager; what lets it run again is more provider capacity, a longer execution.usage_limit_max_pause, or a replan",
         "work_item_id": "yoyodyne-ifd.150"
       },
@@ -866,7 +866,7 @@
           "owner": "nobody",
           "remedy": "nothing: the turn is served by asking again once the limit lifts"
         },
-        "what": "the Lead Product Manager's conversation, chat-91253e0e, is waiting on the provider: 3 turn(s) refused on an exhausted usage limit (seven_day) since 2026-09-19T12:02:00Z; it resets at 2026-09-19T18:50:00Z",
+        "what": "the Lead Product Manager's conversation, chat-91253e0e, is waiting on the provider: 3 turn(s) refused on an exhausted usage limit (seven_day) since 2026-09-19 05:02 PDT; it resets at 2026-09-19 11:50 PDT",
         "whose": "nobody's — nothing waits on it: the turn failed where it was asked for, and asking again once the window lifts is what serves it; enabling failover on the agent is what would move the next turn onto another model before then"
       },
       "identity": "degraded:capacity-blocked:chat-91253e0e070c17b0663651cc48602122:",
@@ -907,7 +907,7 @@
           "owner": "harness",
           "remedy": "ask the provider again at the run's next probe"
         },
-        "what": "the run run-7e2c19d4a0b34f6e9c1d5a8b2f7e3c90 for yoyodyne-ifd.230 is waiting on an exhausted usage limit (seven_day), since 2026-09-19T13:40:00Z; it resets at 2026-09-19T18:50:00Z",
+        "what": "the run run-7e2c19d4a0b34f6e9c1d5a8b2f7e3c90 for yoyodyne-ifd.230 is waiting on an exhausted usage limit (seven_day), since 2026-09-19 06:40 PDT; it resets at 2026-09-19 11:50 PDT",
         "whose": "the harness's — nothing needs doing: the run asks the provider again by itself at its next probe and carries on once it is served; `yoyo resume` with the work item named asks now instead of at the probe",
         "work_item_id": "yoyodyne-ifd.230"
       },
