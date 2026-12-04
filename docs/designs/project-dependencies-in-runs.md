@@ -7,7 +7,9 @@ supports:
 covers:
     - internal/orchestrator/install.go
     - internal/config/install.go
-checked_at: eba0f22103255b649cd5cdb5d35ea5b1260c064e
+    - internal/checks/install.go
+    - internal/runstate/install.go
+checked_at: e2cd76fd692e750ca012eef874abe2354e30e0d2
 status: active
 revisions:
     - action: created
@@ -22,6 +24,10 @@ revisions:
       by: architect
       at: 2026-12-03T15:48:23.063189Z
       reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers, the running of the install step and the install setting, both named by the design''s own list of what is built and listed this morning. Its install files in the checks and run state folders are not named because those folders were not listed. The section is resent word for word; nothing the design says changes.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T18:35:55.137298Z
+      reason: 'Design corrections item (yoyodyne-jaxl), point 7: the list of code this design covers left out the install files in the checks and run state folders, which its own list of what is built names; both exist at main e2cd76fd692e. The section is resent word for word; nothing the design says changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -38,6 +44,11 @@ approvals:
       by: harness
       at: 2026-12-03T15:48:23.063189Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4637, for document-4637.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 3
+      by: harness
+      at: 2026-12-04T18:35:55.137298Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5108, for document-5108.1 under the automatic approval policy
 ---
 # Installing a project's dependencies before a developer run
 
