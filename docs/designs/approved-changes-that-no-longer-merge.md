@@ -10,7 +10,7 @@ covers:
     - internal/runstate/mergequeue.go
     - internal/orchestrator/mergequeueorder.go
     - internal/orchestrator/mergequeueworker.go
-checked_at: e7a1195edec4b6c06bc5a3a50b006c61dd8e34a4
+checked_at: b6451cb57262f4dfe28c0fdd37ecb39f1d43511d
 status: active
 revisions:
     - action: created
@@ -25,6 +25,10 @@ revisions:
       by: architect
       at: 2026-12-03T17:10:04.339099Z
       reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers, the merge queue''s entry records, the code that chooses the next entry, and the queue worker, the three files the design itself says it read, each confirmed on main e7a1195edec4. The section is resent word for word; nothing the design says changes. Conflict files found on main by name are left out until read.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T18:42:20.297244Z
+      reason: 'Design corrections item (yoyodyne-jaxl), point 1 (report 2e06ef20): the merge queue design removed its age rule (rule 1, under landing in backlog order, yoyodyne-ifd.429.320), but this design still placed a returned change ahead of entries waiting four hours and named that rule in its findings, decision 2, an alternative and the reviewer list. Each mention now matches main b6451cb57262; no other rule changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -41,6 +45,11 @@ approvals:
       by: harness
       at: 2026-12-03T17:10:04.339099Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4661, for document-4661.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 3
+      by: harness
+      at: 2026-12-04T18:42:20.297244Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5115, for document-5115.1 under the automatic approval policy
 ---
 # Purpose
 
@@ -65,7 +74,7 @@ They show four causes of repeated spending:
 
 - **The change goes back to the end of the line.** In all four, the one attempt to bring the change up to date was made between 03:39 and 04:49 PST, the change rejoined the queue, and it conflicted again about five to six hours later. The development manager then decided a new run from the kept branch, which costs a decision and a new developer session.
 - **Other changes to the same files land while it is being brought up to date.** The first two of those items both conflict in `internal/readmodel/documentapprovals.go`.
-- **A change that rejoins is a new entry.** It gets a new place and a new admission time, so the rule that takes an entry waiting four hours first counts from zero.
+- **A change that rejoins is a new entry.** It gets a new place and a new admission time, so the rule the queue then had, which took an entry waiting four hours first, counted from zero. That rule has since been removed from the merge queue by landing in backlog order (yoyodyne-ifd.429.320).
 - **Two reviews follow each repair.** The run's change is reviewed before it rejoins the queue, and the queue then has the exact candidate reviewed.
 
 ## What cannot be told apart
@@ -78,7 +87,7 @@ Decisions 1 and 2 are about code entries. A document whose publication conflicts
 
 ## 1. A change brought up to date takes the queue's next turn
 
-A returned change takes the queue's next turn when it rejoins. It is chosen ahead of every other waiting entry: entries waiting four hours or more, priority 0 code, documents, and everything else. Where more than one waits in the queue, the one handed back earliest goes first, by its latest hand back for a conflict.
+A returned change takes the queue's next turn when it rejoins. It is chosen ahead of every other waiting entry: priority 0 code, documents, and everything else. Where more than one waits in the queue, the one handed back earliest goes first, by its latest hand back for a conflict.
 
 Three rules of the queue stand whatever this says: a candidate already being checked or reviewed is never stopped for it; an entry whose work item depends on another admitted entry's item waits for that one; and the candidate's checks and its one independent review are earned on the exact revision that lands.
 
@@ -105,7 +114,7 @@ The files a change holds are fixed when it is handed back. A file that only its 
 - priority 0 code, because the hold can last through a whole developer session and not just one landing;
 - an entry whose files cannot be read, and the record says so.
 
-An entry waiting four hours or more is held like any other, so one hold adds at most two hours to its wait.
+How long an entry has already waited does not exempt it from a hold, so one hold adds at most two hours to its wait.
 
 **When the hold ends.** It ends at the first of these:
 
@@ -204,7 +213,7 @@ The measure for the whole is the cost of conflicts for each landed code change, 
 
 # Alternatives rejected
 
-- **Keeping the change's age instead of giving it the next turn.** The earlier form of this design did. A change handed back within four hours of its admission would still go behind others, which is the repeated work the operator directed against.
+- **Keeping the change's place by age instead of giving it the next turn.** The earlier form of this design relied on the merge queue's age rule, which has since been removed. A change that rejoined would still have gone behind others, which is the repeated work the operator directed against.
 - **Placing it behind priority 0 code.** It saves that code one landing and risks another attempt and another review.
 - **Stopping all landings while a change is brought up to date.** A developer session and its checks can take an hour or more, and only entries that change the same files can undo the work.
 - **Holding only entries that touch the conflicting files.** The next conflict can be in any file the change modifies.
@@ -231,7 +240,7 @@ The harness owns a returned change from the hand back until it lands, or is put 
 
 # What a reviewer can check
 
-- A code change that rejoins after a conflict is chosen before an entry waiting four hours, before priority 0 code and before documents; two of them in the queue go in the order they were handed back.
+- A code change that rejoins after a conflict is chosen before priority 0 code and before documents; two of them in the queue go in the order they were handed back.
 - A candidate already being checked is not stopped for it, and an entry its item depends on still goes first.
 - A change whose candidate fails a check or its review rejoins under the ordinary order; one whose candidate conflicts again takes the next turn again.
 - Two returned changes that share a file never hold at once. The later one in the list holds only when no change ahead of it that has time left shares a file with it, and it waits for the earlier one even while that one waits itself.
@@ -267,4 +276,6 @@ Each is sized to [the size of a work item](../decisions/work-item-size.md), 300 
 
 For the first form of this design, at commit 7e34c434dba6: the merge queue design whole, the cost design whole, the decision on central code, the invariant on evidence, and the first part of `internal/orchestrator/mergequeueworker.go`, which shows a conflict reported with no candidate built and the candidate's checks and review bound to its generation. At commit 6e93792dea31: stopped run recovery from its first step to its end except the opening lines of that step, whose single attempt is quoted from the reviewer's finding and agrees with what was read of the step, and the merge queue design from its decision to its end. The cost design was not read again there; its section 4 is taken from the reviewer's finding and the earlier reading.
 
-For this revision, at commit 0f35eeff1e4a: this document and the merge queue design whole, stopped run recovery from part way through its step 1 to its end, and `internal/runstate/mergequeue.go` and `internal/orchestrator/mergequeueorder.go` whole. The second chooses the next entry, and already holds back an entry whose item waits on another admitted entry's item. The code that starts an attempt to bring a change up to date and the spend record were not read; each build piece reads the code it changes first.
+For the revision of November 26, at commit 0f35eeff1e4a: this document and the merge queue design whole, stopped run recovery from part way through its step 1 to its end, and `internal/runstate/mergequeue.go` and `internal/orchestrator/mergequeueorder.go` whole. The second chooses the next entry, and already holds back an entry whose item waits on another admitted entry's item. The code that starts an attempt to bring a change up to date and the spend record were not read; each build piece reads the code it changes first.
+
+For the revision that drops the age rule, at commit b6451cb57262: this document whole, and the merge queue design's order, where rule 1, the age rule, is marked removed, and its build pieces 1, 9 and 11, which say piece 11 (yoyodyne-ifd.429.320) removed it.
