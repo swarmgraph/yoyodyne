@@ -8382,7 +8382,7 @@ whose only ready work is outside the named epics opens no stall; one with a
 member of a named epic ready still does.
 
 ```text
-nothing started on this product for 7h30m0s from 2026-09-01T06:05:00Z, with 3 items ready; it cleared at 2026-09-01T13:35:00Z
+nothing started on this product for 7h30m0s from 2026-08-31 23:05 PDT, with 3 items ready; it cleared at 2026-09-01 06:35 PDT
   the session choosing work last recorded watching at 2026-08-31 23:05 PDT, and has said nothing since
   cleared by: 1 developer run(s) are in flight and still moving
 ```

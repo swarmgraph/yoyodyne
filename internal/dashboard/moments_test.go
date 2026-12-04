@@ -214,9 +214,12 @@ func TestTheSummariesSayTheProviderOutageAsTheRunRecordsWriteIt(t *testing.T) {
 // dispatch wait is said by its own Says, and the held item's reason is held to
 // the hold code by readmodel's TestTheMomentsSampleSaysARefusedCarryOutAsTheHoldsWriteIt.
 // A sentence that went back to UTC therefore fails here or there, not silently.
-// The swept claims.go and silence.go sentences are not in the standing at all:
-// they go to the record of a released claim and to the watchdog's stall record,
-// and readmodel's TestSentencesSayTheirMomentsInTheLocalZone holds them.
+// The swept silence.go sentence, the scheduler's last word, is not in the
+// standing: it is recorded on a stall, and `yoyo status` prints it under the
+// stall, so its sample is stalls-moments (TestYoyoStatusSaysEachStallInTheReadersZone).
+// The swept claims.go sentence goes only to the record of a released claim,
+// which neither status nor the page shows; readmodel's
+// TestSentencesSayTheirMomentsInTheLocalZone holds it.
 func TestTheMomentsSampleCarriesASentenceFromEverySweptFile(t *testing.T) {
 	var standing readmodel.Standing
 	strict(t, "standing-moments", fixture(t, "standing-moments"), &standing)
@@ -261,5 +264,47 @@ func TestTheMomentsSampleCarriesASentenceFromEverySweptFile(t *testing.T) {
 		if file != "failingtasks.go" && !strings.Contains(said, sentence) {
 			t.Errorf("yoyo status on standing-moments does not print the sentence from %s: %q", file, sentence)
 		}
+	}
+}
+
+// stallSample is one stall of the saved sample stalls-moments, beside the watch
+// sessions whose last word the stall records.
+type stallSample struct {
+	Stall    runstate.StallEvent        `json:"stall"`
+	Sessions []runstate.WatchTransition `json:"sessions"`
+}
+
+// `yoyo status` prints each recorded stall (readmodel.RenderStalls) with its
+// moments, and the scheduler's last word under it, in the reader's zone with the
+// zone named. Each last word the sample carries is held to what
+// readmodel.LastWord writes now from the sessions beside it, so a last word that
+// went back to UTC fails here rather than keeping its old wording in the sample.
+func TestYoyoStatusSaysEachStallInTheReadersZone(t *testing.T) {
+	var samples []stallSample
+	strict(t, "stalls-moments", fixture(t, "stalls-moments"), &samples)
+	var open, closed bool
+	events := make([]runstate.StallEvent, 0, len(samples))
+	for _, sample := range samples {
+		if want := readmodel.LastWord(sample.Sessions); sample.Stall.Chooser != want {
+			t.Errorf("stall %s carries the last word %q, and LastWord writes %q from its sessions", sample.Stall.EventID, sample.Stall.Chooser, want)
+		}
+		open = open || sample.Stall.Open()
+		closed = closed || !sample.Stall.Open()
+		events = append(events, sample.Stall)
+	}
+	if !open || !closed {
+		t.Fatal("stalls-moments carries no standing stall or no cleared one, so one of the two lines status prints goes unread")
+	}
+	said := readmodel.RenderStalls(events, len(events))
+	for _, sample := range samples {
+		if !strings.Contains(said, sample.Stall.Chooser) {
+			t.Errorf("status does not print the last word of stall %s:\n%s", sample.Stall.EventID, said)
+		}
+	}
+	if !strings.Contains(said, " PST") {
+		t.Errorf("status says no moment of the sample's stalls in Pacific time:\n%s", said)
+	}
+	for _, fault := range momentFaults(said) {
+		t.Errorf("yoyo status on sample stalls-moments says a moment %s", fault)
 	}
 }

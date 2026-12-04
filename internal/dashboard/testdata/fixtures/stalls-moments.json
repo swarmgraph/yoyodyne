@@ -1,0 +1,33 @@
+[
+  {
+    "stall": {
+      "schema_version": 1,
+      "product_id": "yoyodyne",
+      "event_id": "stall-standing",
+      "opened_at": "2026-12-03T21:40:00Z",
+      "since": "2026-12-03T21:10:00Z",
+      "ready": 4,
+      "chooser": "the session choosing work last recorded watching at 2026-12-03 13:05 PST, and has said nothing since"
+    },
+    "sessions": [
+      {"schema_version": 1, "product_id": "yoyodyne", "session_id": "watch-7f3a", "state": "watching", "at": "2026-12-03T21:05:00Z"}
+    ]
+  },
+  {
+    "stall": {
+      "schema_version": 1,
+      "product_id": "yoyodyne",
+      "event_id": "stall-cleared",
+      "opened_at": "2026-12-02T09:30:00Z",
+      "since": "2026-12-02T09:00:00Z",
+      "ready": 3,
+      "chooser": "no watch session is running; the last one stopped at 2026-12-02 00:55 PST",
+      "closed_at": "2026-12-02T12:30:00Z",
+      "cleared": "1 developer run(s) are in flight"
+    },
+    "sessions": [
+      {"schema_version": 1, "product_id": "yoyodyne", "session_id": "watch-6e21", "state": "watching", "at": "2026-12-02T08:00:00Z"},
+      {"schema_version": 1, "product_id": "yoyodyne", "session_id": "watch-6e21", "state": "stopped", "at": "2026-12-02T08:55:00Z"}
+    ]
+  }
+]

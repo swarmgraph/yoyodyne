@@ -1379,58 +1379,9 @@ func recordedStalls(configPath string) ([]runstate.StallEvent, string) {
 }
 
 // printStalls says what the product recorded about having gone quiet, newest
-// first, above the runs.
-//
-// A product that has never gone quiet says nothing at all rather than saying so:
-// the absence is the ordinary state, and a line asserting it on every reading is
-// a line every reader learns to skip. A stall that is still standing leads,
-// because it is the one thing on this whole listing that is happening now.
+// first, above the runs, as the read model words it (readmodel.RenderStalls).
 func printStalls(writer io.Writer, events []runstate.StallEvent) {
-	if len(events) == 0 {
-		return
-	}
-	shown := 0
-	for index := len(events) - 1; index >= 0 && shown < defaultStatusStalls; index-- {
-		event := events[index]
-		// The age is said as well as the moments, because the moments are what a
-		// reader would have to subtract and the age is the fact they are after.
-		if event.Open() {
-			fmt.Fprintf(writer, "nothing has started on this product since %s (%s ago), noticed %s, with %s ready\n",
-				event.Since.UTC().Format(time.RFC3339), event.For().Round(time.Minute),
-				event.OpenedAt.UTC().Format(time.RFC3339), stalledItems(event.Ready))
-		} else {
-			fmt.Fprintf(writer, "nothing started on this product for %s from %s, with %s ready; it cleared at %s\n",
-				event.For().Round(time.Minute), event.Since.UTC().Format(time.RFC3339),
-				stalledItems(event.Ready), event.ClosedAt.UTC().Format(time.RFC3339))
-		}
-		// What the thing that chooses work last said is the whole of what tells a
-		// dead scheduler from a wedged one, so it is under the stall rather than
-		// left to --json.
-		if chooser := strings.TrimSpace(event.Chooser); chooser != "" {
-			fmt.Fprintf(writer, "  %s\n", chooser)
-		}
-		if cleared := strings.TrimSpace(event.Cleared); cleared != "" {
-			fmt.Fprintf(writer, "  cleared by: %s\n", cleared)
-		}
-		shown++
-	}
-	if remaining := len(events) - shown; remaining > 0 {
-		fmt.Fprintf(writer, "%d further recorded stall(s) are not listed here; --json carries all of them\n", remaining)
-	}
-}
-
-// stalledItems says how much work waited through a stall, and states an
-// uncounted queue as uncounted: a stall recorded before the count was carried is
-// not a stall over an empty queue, and the two are opposite news.
-func stalledItems(ready int) string {
-	switch {
-	case ready <= 0:
-		return "a number of items the record does not carry"
-	case ready == 1:
-		return "1 item"
-	default:
-		return fmt.Sprintf("%d items", ready)
-	}
+	fmt.Fprint(writer, readmodel.RenderStalls(events, defaultStatusStalls))
 }
 
 // printItemTriage says what triage has spent on the named item and what the
