@@ -32,6 +32,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
@@ -238,6 +239,7 @@ func (t HarnessRunItems) Complete(ctx context.Context, id, reason string) (beads
 		recorder.complete(ctx, fmt.Sprintf("Document %s landed through run %s: %s", state.Document.WriteID, state.RunID, reason))
 		// reason is the queue's account of the landing, which names the commit.
 		recorder.liftDesignHolds(ctx, reason)
+		recordDesignLanding(ctx, t.Runs, *state.Document, reason, time.Now())
 	}
 	return item, err
 }

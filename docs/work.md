@@ -1272,6 +1272,20 @@ which document and which commit landed. The roles that may put it on are told to
 leave it on otherwise; the harness does not yet refuse a removal by the Lead
 Product Manager or by a program manager in its lane.
 
+On the same two landing paths, any of the architect's documents that names
+pieces to build wakes the Lead Product Manager to admit them, whether or not epic
+mode is on. A section of pieces is one whose heading opens "Build pieces",
+"Pieces" or "Fixes" (a section number and a leading "The" aside), and each
+numbered or bulleted line under it is a piece, called by its bold opening or its
+first sentence. A revision whose pieces the revision before it already named
+wakes nobody. The wake is her next pass, taken at the next pull in place of her
+recurring task's own firing, and it names each document, the items it answers,
+the pieces no work item matches by the document's own words, and the items that
+match the rest; a tracker that cannot be read is said, with every piece listed.
+A document all of whose pieces already have an item is settled without a pass.
+Each landing is put to her once, by a pass that completed; one that did not is
+put to her again.
+
 It is not the answer for a run that could not finish. That is a failure and is
 reported as one. Nor is it an alternative to repair: a change that has work left
 to do is a repair however much of it there is, and an escalation says that no

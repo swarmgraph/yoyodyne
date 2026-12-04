@@ -206,6 +206,10 @@ func recurringTrigger(parts components, configPath string, stderr io.Writer) orc
 		trigger.Unpublished = unpublishedDocuments{store: store}
 		trigger.OpenWork = withTrackerRecords(chatTracker(parts.runner, parts.repository), parts.trackerListings, parts.trackerSlowCalls)
 	}
+	// The architect's documents that landed naming build pieces, each of which
+	// wakes the Lead Product Manager to admit them, with their pieces matched
+	// against the tracker above (orchestrator/designlandingwake.go).
+	trigger.DesignLandings = parts.store.DesignLandings()
 	// Why no new work is starting, where pull requests waiting for a person to
 	// merge are at their limit, so her sweep says what the status line says.
 	trigger.WaitingPullRequests = func() string {

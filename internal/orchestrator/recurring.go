@@ -691,6 +691,12 @@ type Trigger struct {
 	// EpicWakes is what starts the three roles' passes while epic mode is on, in
 	// place of the clock (epicwakes.go). Nil starts none that way.
 	EpicWakes EpicWakes
+	// DesignLandings is the architect's documents that landed naming build
+	// pieces and have not yet been put to the Lead Product Manager, each of which
+	// wakes her pass whether or not epic mode is on; OpenWork is what their
+	// pieces are matched against. Optional: a trigger wired without it wakes her
+	// for no landing. See designlandingwake.go.
+	DesignLandings DesignLandingRecord
 }
 
 // RecurringBreakage is the report pile as a missed cadence files into it. It is
