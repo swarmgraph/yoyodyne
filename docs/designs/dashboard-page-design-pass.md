@@ -10,7 +10,7 @@ covers:
     - internal/dashboard/assets/dashboard.css
     - internal/dashboard/browser
     - internal/readmodel/mergequeues.go
-checked_at: f4ef0b50a5f8e3c5d360a672e751fe91791a49d6
+checked_at: 9ec6d02c8db9b667b15f3ea90c5d97a9fc85e9b1
 status: active
 revisions:
     - action: created
@@ -21,6 +21,10 @@ revisions:
       by: architect
       at: 2026-12-04T07:14:23.798769Z
       reason: 'Reviewer report 733ad3f5 on yoyodyne-le39: piece 3 said it makes the section order check pass, but that check already passes on main because sections.json records today''s order. Piece 3 now says it changes the page and sections.json together and has no expected failure mark to remove. No other fix changes.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T22:27:50.185815Z
+      reason: 'Reviewer report 5a8a0097 on the words-and-times fix (yoyodyne-jkn5): problem row headings open with an identifier because they show the read model''s sentence, and the report asked which design''s rule wins. This rules that the page design pass''s rule decides the heading: the heading is the item''s name from work_item_names, title first, and the read model''s sentence follows unchanged on the line under it, so the observability design''s rule that no page changes the read model''s words still holds. Only the paragraph on naming items by title changes; the rest of the Rules section is copied from main at 9ec6d02c.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -32,6 +36,11 @@ approvals:
       by: harness
       at: 2026-12-04T07:14:23.798769Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5084, for document-5084.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 2
+      by: harness
+      at: 2026-12-04T22:27:50.185815Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5165, for document-5165.1 under the automatic approval policy
 ---
 # One design pass over the dashboard's main page
 
@@ -91,6 +100,10 @@ The top status band and its tiles go. The page header holds the product name, wh
 **One time format.** Every moment on the page is said one way, in the reader's local zone with the zone named: "14:05 PST" for a moment today, "Dec 2, 14:05 PST" for one before. Seconds are never shown. Durations are said in words: "45 seconds", "12 minutes", "2 hours 5 minutes", "3 days 4 hours". The page has one function for each, replacing `clock`, `dayAndClock`, `localMoment` and `age`. The read model's own sentences are held to the same rule: a Go test renders the standing for every saved sample and fails on any moment written in UTC or without its zone.
 
 **Items named by title.** A heading or a list line names a work item by its title first, with the identifier after it in smaller type; no heading opens with an identifier.
+
+A problem row or a Blocked list entry whose sentence the read model wrote and which carries a work item, such as "yoyodyne-ifd.436.1 waits on the step \"signing-key\", which only a person can take: …", takes as its heading that item as the reading names it in `work_item_names`, title first with the identifier after it in smaller type. The read model's sentence is then shown whole, as the first line under the heading. The page changes no word of that sentence: the observability design's rule on work item references holds every page to the read model's words, and that rule is about where an identifier sits inside text, not about what a heading is built from, so putting the item's name above the sentence keeps both designs. An entry that carries no work item keeps its sentence as its heading. The read model names in `work_item_names` every work item a problem or a Blocked list entry carries, adding any it does not name today, so the page never puts a name together itself and falls back to the bare identifier only where the tracker could not be read.
+
+Rewording the read model's own sentences so that none opens with an identifier was considered and is not part of this design: those sentences are what `yoyo status` and the Slack messages print as well, so changing them is wider than this page, and the heading above already stops any heading on the page from opening with an identifier.
 
 **Lists read down.** A list is one column, read top to bottom, as wide as its section up to a comfortable line length of about 75 characters of text. Side by side columns are kept only where each holds a short figure, such as the spend windows and the windows of what finished.
 
