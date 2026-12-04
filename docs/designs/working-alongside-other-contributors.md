@@ -4,6 +4,45 @@ kind: design
 title: 'Working alongside other contributors: people and other factories, through the forge and Git'
 supports:
     - v1-goals
+covers:
+    - internal/teamclaim
+    - internal/teamrecords
+    - internal/teamspends
+    - internal/forgecheck
+    - internal/gitworktree/claimrefs.go
+    - internal/gitworktree/recordsref.go
+    - internal/gitworktree/teampause.go
+    - internal/gitworktree/fetchtarget.go
+    - internal/gitworktree/sharedexport.go
+    - internal/orchestrator/teamclaims.go
+    - internal/orchestrator/trackershare.go
+    - internal/orchestrator/forgecheck.go
+    - internal/orchestrator/forgefeedback.go
+    - internal/orchestrator/startingtarget.go
+    - internal/orchestrator/personmerge.go
+    - internal/orchestrator/personmergeupdate.go
+    - internal/orchestrator/waitingpullrequests.go
+    - internal/orchestrator/pullrequestupdate.go
+    - internal/runstate/teamclaim.go
+    - internal/runstate/sharedrecords.go
+    - internal/runstate/sharedspends.go
+    - internal/runstate/trackermerge.go
+    - internal/runstate/forgefeedback.go
+    - internal/runstate/startingtarget.go
+    - internal/runstate/personmerge.go
+    - internal/readmodel/sharedrecords.go
+    - internal/readmodel/waitingpullrequests.go
+    - internal/beads/exportmerge.go
+    - internal/config/team.go
+    - internal/doctor/team.go
+    - internal/factory/mark.go
+    - internal/home/machineidentity.go
+    - internal/cli/teamclaims.go
+    - internal/cli/teampause.go
+    - internal/cli/teamrecords.go
+    - internal/cli/teamspends.go
+    - internal/cli/forgecheck.go
+checked_at: 06b04e05c617be8b9d15928b469ce9787daa068d
 status: active
 revisions:
     - action: created
@@ -46,6 +85,10 @@ revisions:
       by: architect
       at: 2026-11-20T19:49:03.838185Z
       reason: 'Answers the last point of the developer''s report 98a3d4ec: section 2 now points to the local-branch design''s decision for repairing an item whose run has ended or whose checkout is gone, for a pull request the harness opened and a person merges. Only section 2 changes; the rest of it is copied unchanged from main b25a89f9.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T01:45:29.103108Z
+      reason: 'yoyodyne-ihd7.8: names the code this design describes, checked against main at 06b04e05 (claims, team pause, shared records and spends, forge check, fetching the target, merges by a person, waiting pull requests). The section''s text is unchanged.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -97,6 +140,11 @@ approvals:
       by: harness
       at: 2026-11-20T19:49:03.838185Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3216, for document-3216.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 10
+      by: harness
+      at: 2026-12-04T01:45:29.103108Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5025, for document-5025.1 under the automatic approval policy
 ---
 # Working alongside other contributors
 
