@@ -56,6 +56,25 @@
       "decide": "closed"
     }
   },
+  "moments": {
+    "page": "ready",
+    "sections": {
+      "summary": "ready",
+      "band": "ready",
+      "spend": "empty",
+      "live": "empty",
+      "pipeline": "ready",
+      "throughput": "empty",
+      "factory": "ready",
+      "managers": "empty"
+    },
+    "popups": {
+      "grouping": "closed",
+      "card": "closed",
+      "report": "closed",
+      "decide": "closed"
+    }
+  },
   "pass-failures-unreadable": {
     "page": "ready",
     "sections": {

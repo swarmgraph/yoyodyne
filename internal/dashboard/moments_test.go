@@ -17,6 +17,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
@@ -88,7 +89,9 @@ func sampleNames(t *testing.T, prefix string) []string {
 // The words every saved sample carries say each moment in the reader's zone
 // with the zone named. The tests run in the samples' zone, Pacific time
 // (zone_test.go), so a moment written in UTC cannot pass for the reader's own. A field that holds a time as data, which the page
-// formats itself, is not words and is left to the page.
+// formats itself, is not words and is left to the page; so is an identifier,
+// one token with no space in it, such as a record's key that carries the
+// moment it was made ("amendments:task@2026-12-03T18:00:00Z").
 func TestNoSampleSaysAMomentInUTCOrWithoutItsZone(t *testing.T) {
 	for _, name := range sampleNames(t, "") {
 		var reading any
@@ -98,6 +101,9 @@ func TestNoSampleSaysAMomentInUTCOrWithoutItsZone(t *testing.T) {
 		var faults []string
 		walkWords(reading, "", func(path, words string) {
 			if _, err := time.Parse(time.RFC3339Nano, words); err == nil {
+				return
+			}
+			if !strings.ContainsFunc(strings.TrimSpace(words), unicode.IsSpace) {
 				return
 			}
 			for _, fault := range momentFaults(words) {
@@ -196,6 +202,64 @@ func TestTheSummariesSayTheProviderOutageAsTheRunRecordsWriteIt(t *testing.T) {
 	for _, name := range []string{"summary-busy", "summary-decisions", "summary-stopped", "summary-week"} {
 		if !strings.Contains(string(fixture(t, name)), said) {
 			t.Errorf("sample %s does not carry the provider outage as the run records write it: %q", name, said)
+		}
+	}
+}
+
+// The sweep of the read model's sentences (yoyodyne-0cef) has one saved sample,
+// standing-moments, carrying a sentence from each swept file whose sentence
+// reaches `yoyo status` or the page, so the two tests above read each of them.
+// Each sentence is checked against what its record says now: an attention
+// entry's words are held to its record when the sample is read back, the
+// dispatch wait is said by its own Says, and the held item's reason is held to
+// the hold code by readmodel's TestTheMomentsSampleSaysARefusedCarryOutAsTheHoldsWriteIt.
+// A sentence that went back to UTC therefore fails here or there, not silently.
+// The swept claims.go and silence.go sentences are not in the standing at all:
+// they go to the record of a released claim and to the watchdog's stall record,
+// and readmodel's TestSentencesSayTheirMomentsInTheLocalZone holds them.
+func TestTheMomentsSampleCarriesASentenceFromEverySweptFile(t *testing.T) {
+	var standing readmodel.Standing
+	strict(t, "standing-moments", fixture(t, "standing-moments"), &standing)
+	said := renderStatus(standing)
+
+	found := map[string]string{}
+	for _, entry := range append(append([]readmodel.Attention{}, standing.NeedsHuman...), standing.FactoryProblems...) {
+		switch {
+		case entry.Kind == readmodel.AttentionFailingTask && entry.FailingTask != nil && !entry.FailingTask.ProductPass:
+			found["failingtasks.go"] = entry.What()
+		case entry.Kind == readmodel.AttentionOperatorAction && strings.HasPrefix(entry.ID, readmodel.AmendmentBatchKeyPrefix):
+			found["amendments.go"] = entry.What()
+		case entry.Kind == readmodel.AttentionLaneHumanBlock:
+			found["laneopening.go"] = entry.What()
+		case entry.Kind == readmodel.AttentionUntracedPass:
+			found["untracedpasses.go"] = entry.What()
+		case entry.Kind == readmodel.AttentionTrackerUnanswered:
+			found["trackerlisting.go"] = entry.What()
+		case entry.Kind == readmodel.AttentionStall && entry.Stall != nil && entry.Stall.Reason == readmodel.ReasonDivergedTarget:
+			found["divergedtarget.go"] = entry.What()
+		}
+	}
+	if len(standing.Dispatching) > 0 {
+		found["dispatchwait.go"] = standing.Dispatching[0].Says()
+	}
+	for _, refused := range standing.NotStartable {
+		if strings.Contains(refused.Reason, "the harness tried to carry out the") {
+			found["holds.go"] = refused.Reason
+		}
+	}
+	for _, file := range []string{"amendments.go", "dispatchwait.go", "divergedtarget.go", "failingtasks.go", "holds.go", "laneopening.go", "trackerlisting.go", "untracedpasses.go"} {
+		sentence, ok := found[file]
+		if !ok {
+			t.Errorf("standing-moments carries no sentence from %s", file)
+			continue
+		}
+		if faults := momentFaults(sentence); len(faults) != 0 || !strings.Contains(sentence, " PST") {
+			t.Errorf("the sentence from %s does not say its moment in Pacific time with the zone named: %q", file, sentence)
+		}
+		// The factory problems are printed apart from these lines, so the
+		// failing task is held by the words test alone.
+		if file != "failingtasks.go" && !strings.Contains(said, sentence) {
+			t.Errorf("yoyo status on standing-moments does not print the sentence from %s: %q", file, sentence)
 		}
 	}
 }

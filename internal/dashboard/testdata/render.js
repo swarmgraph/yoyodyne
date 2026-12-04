@@ -369,6 +369,17 @@ failingPasses.factory_problems[0].whose = "the program manager's — the factory
 failingPasses.problems[0].entry.what = failingPasses.factory_problems[0].what;
 failingPasses.problems[0].entry.whose = failingPasses.factory_problems[0].whose;
 
+// A sentence from each read model file swept so that no moment is said in UTC
+// (yoyodyne-0cef), each in the operator's zone with the zone named. The failing
+// task's problem carries its record without its words, as every failing task's
+// does (zonedKinds in problems_test.go), so the page is handed the words its
+// factory problem carries.
+const moments = fixture("standing-moments");
+moments.problems.filter((problem) => problem.entry.kind === "failing-task").forEach((problem) => {
+  problem.entry.what = moments.factory_problems[0].what;
+  problem.entry.whose = moments.factory_problems[0].whose;
+});
+
 // The roles page while epic mode is on, with three entries of the Blocked list
 // outside every open epic. Only two of them are marked on the needs-a-human
 // line, because the list holds entries the line does not mark, and every place
@@ -423,6 +434,7 @@ const pages = [
   { name: "outside-epics-reports", token: "t", standing: ok(outsideReports), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
   { name: "outside-epics", token: "t", standing: ok(outsideEpics), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
   { name: "pass-failures", token: "t", standing: ok(failingPasses), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
+  { name: "moments", token: "t", standing: ok(moments), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "pass-failures-unreadable", token: "t", standing: ok(fixture("standing-pass-failures-unreadable")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "queues", token: "t", standing: ok(fixture("standing-queues")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
   { name: "queues-stopped", token: "t", standing: ok(fixture("standing-queues-stopped")), throughput: ok(fixture("throughput-quiet")), spend: ok(fixture("spend-quiet")) },
