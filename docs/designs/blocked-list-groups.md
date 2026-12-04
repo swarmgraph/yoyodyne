@@ -8,7 +8,7 @@ covers:
     - internal/readmodel/blockedgroups.go
     - internal/maystart/inside.go
     - internal/readmodel/epicwake.go
-checked_at: e00bc34dd6a2936399b424a9b52a41e6959a410a
+checked_at: 6d16a72a449539af0e845dce29c5ea9dcea61bdf
 status: active
 revisions:
     - action: created
@@ -31,6 +31,10 @@ revisions:
       by: architect
       at: 2026-12-04T16:04:07.222657Z
       reason: 'Reviewer report cfb39129 on yoyodyne-tg17: once that build lands, this design must say the December 3 rules are built and name the program managers'' report group ''For a program manager'', as the built code and docs/operations.md do (commit 83b9480e60 on the build''s branch). Held until the build closes so it never claims a build main does not have. No rule changes.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T21:24:30.358818Z
+      reason: 'Reviewer report 370cecf7 on dashboard fix 3 (yoyodyne-1tdx): the page design pass moves the operator''s group to the top of the page as the section Waiting on you, open on load, removes the top band, and puts the other groups in their own section, Waiting on a decision. This revision says so in Open and closed, flips the rejected alternative, updates what a reviewer checks, says the reports list sits where the page design places it, and names fix 3 as a build piece. No grouping or counting rule changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -57,6 +61,11 @@ approvals:
       by: harness
       at: 2026-12-04T16:04:07.222657Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5085, for document-5085.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 5
+      by: harness
+      at: 2026-12-04T21:24:30.358818Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5156, for document-5156.1 under the automatic approval policy
 ---
 # The Blocked list in groups
 
@@ -68,13 +77,13 @@ On December 3, 2026, at about 18:31 PST, he looked at `Waiting on the developmen
 
 This design serves the plain-language goal in [the v1 goals](../product/goals/v1-goals.md): the important findings stand out, and every distinction survives a terminal. It also serves the measure of useful work per hour of the owner's attention, because a list where his own steps sit among entries he cannot act on, or that nobody will act on, costs him time to read. The first version was built by the item for grouping the Blocked list (yoyodyne-vocj) and was the ruling the ruling item (yoyodyne-sg5o) asked for. The December 3 rules are the ruling the item for listing an entry under a role only when that role will be woken for it (yoyodyne-vq6b) asks for, and the build piece for them (yoyodyne-tg17) built them.
 
-It adds to [the observability and dashboard design](observability-and-dashboard.md) and changes none of its rules. That design's read model builds every list a surface shows, and every surface only presents it. The grouping below is worked out there, once, and the dashboard and `yoyo status` show the same groups in the same order from the same answer.
+It adds to [the observability and dashboard design](observability-and-dashboard.md) and changes none of its rules. That design's read model builds every list a surface shows, and every surface only presents it. The grouping below is worked out there, once, and the dashboard and `yoyo status` show the same groups in the same order from the same answer. Where the groups sit on the main page, and the one control that folds every list, are [the page design pass](dashboard-page-design-pass.md)'s; this design keeps the groups, their order and their counting.
 
 ## What the Blocked list holds
 
 The Blocked list is the list the dashboard and `yoyo status` show under Blocked, with its count. It holds work waiting on a decision somebody owes or on other work, and nothing else. A report not yet handled is not blocked work, in epic mode or out of it, and is not in this list: it is in the list of reports not yet handled, described below, with its own count. The one exception is an entry the ownership resolver gives to the operator with a step he can take, which stays in group 1 whatever kind of record it is, because it is a decision he owes.
 
-Everything this design describes is built. The item for grouping the Blocked list (yoyodyne-vocj) landed on main on December 2, 2026, at 21:39 PST, in the read model's code for blocked groups. The rules added on December 3, for whether a role will be woken and for the list of reports, were built by the item for listing an entry under a role only when that role will be woken for it (yoyodyne-tg17), in the same code, the page script and `yoyo status`. Where a later reading of the built code finds it differs from a rule below, this design is revised to say so.
+Everything this design describes is built. The item for grouping the Blocked list (yoyodyne-vocj) landed on main on December 2, 2026, at 21:39 PST, in the read model's code for blocked groups. The rules added on December 3, for whether a role will be woken and for the list of reports, were built by the item for listing an entry under a role only when that role will be woken for it (yoyodyne-tg17), in the same code, the page script and `yoyo status`. Where the groups sit on the page was built by the dashboard's fix for the page order (yoyodyne-1tdx). Where a later reading of the built code finds it differs from a rule below, this design is revised to say so.
 
 ## Whether a role will be woken for an entry
 
@@ -105,9 +114,11 @@ The Blocked count, the summary's What is blocked, and the Blocked line of `yoyo 
 
 ## Open and closed
 
-Every group can be opened and closed, and every group is closed when the page loads, group 1 included, as the operator asked. A closed group still shows its name and its count, for example `Waiting on the architect: 10`.
+On the main page, group 1 is not folded with the others. The page design pass shows it as the page's first section, Waiting on you, open when the page loads, each entry with its step, and reading `Nothing waits on you` in one line when it is empty. Its heading carries its count, and the page header carries one link reading `Waiting on you: N` that moves to it. There is no band of figures at the top of the page.
 
-Group 1 stays impossible to miss while closed in three ways. It is always the first group. Its heading begins with the words `Waiting on you` and the count, set apart from the other headings in words as well as in color. The same count is the attention count in the top status band and the answer to What needs you in the summary that opens the page, so the operator sees it before he reaches the list. A group the operator opens stays open until the page is reloaded; the page keeps no other state.
+Groups 2 to 8 are shown, in the order above, in the page's own section Waiting on a decision. Each can be opened and closed, and each is closed when the page loads. A closed group still shows its name and its count, for example `Waiting on the architect: 10`. The control that opens and closes a group is the one control the page design pass gives every list, and a group the operator opens stays as he left it until the page is reloaded; the page keeps no other state.
+
+The operator asked on December 2 for every group to be closed on load, group 1 included. On December 3 he called the page a mess, and the page design pass that followed moved group 1 out of the folded list to the top of the page, because it is the one thing on the page only he can move. A closed group there would put that behind a click. Every other group still opens closed, as he asked.
 
 ## What the operator can do, on each entry
 
@@ -132,7 +143,7 @@ With epic mode off, group 8 does not exist. Its entries go to the groups 2 to 7 
 
 ## Reports not yet handled
 
-A report not yet handled is listed under its own heading, `Reports not yet handled: N`, shown directly after the Blocked list, never inside it, and closed when the page loads. It is never worded as blocked. N is its own count and is added to no other count.
+A report not yet handled is listed under its own heading, `Reports not yet handled: N`, in its own section of the page where the page design pass places it, never inside the Blocked list, and closed when the page loads. It is never worded as blocked. N is its own count and is added to no other count.
 
 Its groups, in this order, each closed on load and showing its name and count while closed:
 
@@ -163,7 +174,7 @@ A terminal cannot fold a list, so `yoyo status` prints one line for each group o
 
 ## Alternatives rejected
 
-- **Group 1 open when the page loads.** The operator asked for every group closed. The status band and the summary already put its count first.
+- **Group 1 closed when the page loads, as first asked.** The page design pass made it the page's first section, and with the band at the top gone, nothing else on the page shows its entries; closed, the steps only he can take would sit behind a click. Its count is also in the header link.
 - **Leaving work outside the epics in the count.** It is not held by anybody; it is waiting by design, and counting it buried the 15 entries that were blocked.
 - **Each surface grouping for itself.** The page and `yoyo status` could then disagree about the same records.
 - **A second copy of the rule for inside or outside an epic, or for whether a role will be woken.** Either would drift from the rule that decides what starts. The grouping calls the code that decides whether work may start and the code that lists the epic events.
@@ -178,7 +189,8 @@ A terminal cannot fold a list, so `yoyo status` prints one line for each group o
 
 ## What a reviewer can check
 
-- Every group of both lists is closed on page load and shows its name and count while closed; group 1 of the Blocked list always shows, first.
+- On the main page, group 1 of the Blocked list is the first section, Waiting on you, open on load, and shows even when empty; the header links to it with its count.
+- Every other group of both lists is closed on page load and shows its name and count while closed; groups 2 to 8 of the Blocked list are in the section Waiting on a decision, in order.
 - Every entry in group 1 shows a command or every accepted answer with what each causes, and none offers fewer answers than its question takes.
 - An entry leaves group 1 once his answer is recorded.
 - No report not yet handled is in the Blocked list or its count, except one the ownership resolver gives to the operator with a step; the page and `yoyo status` never call a report blocked.
@@ -195,5 +207,6 @@ A terminal cannot fold a list, so `yoyo status` prints one line for each group o
 
 - Built: the grouping of the Blocked list, by the item for grouping the Blocked list (yoyodyne-vocj).
 - Built: the December 3 rules, by the item for listing an entry under a role only when that role will be woken for it and listing reports apart (yoyodyne-tg17). It changed the read model's blocked groups to call the list of epic events, moved reports into their own list with its groups and count, added the fault sentence to group 7, sent a program manager's entry outside the open epics to group 8, and changed the page, `yoyo status`, `yoyo status --blocked`, `yoyo status --json` and the operations guide to match.
+- Built: where the groups sit on the page, by the dashboard's fix for the page order and one home for each figure (yoyodyne-1tdx): group 1 as the first section, open on load; the other groups in their own section, Waiting on a decision; the top band removed.
 
 No build piece is outstanding.
