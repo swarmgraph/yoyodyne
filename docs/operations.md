@@ -2376,9 +2376,10 @@ the Lead Product Manager, the development manager or the architect starts only
 while a named epic is open, and then only because something waits on that role:
 a step `yoyo status` names as owed by it in an open epic, a report waiting on it
 that names an item of an open epic (one waiting on a program manager that does
-goes to the Lead Product Manager), a critical report waiting on it, or feedback
-left after an epic was delivered, for the Lead Product Manager, while another epic
-is still being worked. What waits on you or on something outside starts nobody,
+goes to the Lead Product Manager), a critical report waiting on it, an
+architect's design or ruling that landed naming build pieces, for the Lead Product
+Manager, or feedback left after an epic was delivered, for the Lead Product
+Manager, while another epic is still being worked. What waits on you or on something outside starts nobody,
 so a day in which every epic waits on you costs no pass. Such things are gathered
 for ten minutes, so several at once cost one pass, and the pass is told what they
 are. One that a pass leaves as it was comes back an hour later; after two such
