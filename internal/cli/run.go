@@ -183,6 +183,11 @@ type components struct {
 	// while it stands, and lifted by the first check that finds the settings in
 	// force again or by a pull on another harness build.
 	launchSettings *runstate.LaunchSettingsHoldStore
+	// readingGuard is the product's record of a reviewer's or reading
+	// architect's provider found not to run the guard in front of its tools:
+	// written by the review or turn that met it, which then waits, and lifted by
+	// the first reading session on that provider that starts.
+	readingGuard *runstate.LaunchSettingsHoldStore
 	// landingHolds is the hold an outside tool places on landing on one target
 	// branch (`yoyo landing hold`), read under the promotion lease by every path
 	// that lands.
@@ -609,6 +614,10 @@ func buildComponents(configPath string) (components, error) {
 	if err != nil {
 		return components{}, err
 	}
+	readingGuard, err := runstate.NewReadingGuardHoldStore(stateRoot, cfg.Product.ID)
+	if err != nil {
+		return components{}, err
+	}
 	landingHolds, err := runstate.NewLandingHoldStore(stateRoot, cfg.Product.ID)
 	if err != nil {
 		return components{}, err
@@ -685,6 +694,7 @@ func buildComponents(configPath string) (components, error) {
 		capacityProbes:   capacityProbes,
 		divergences:      divergences,
 		launchSettings:   launchSettings,
+		readingGuard:     readingGuard,
 		landingHolds:     landingHolds,
 		spend:            spendLog,
 		trackerListings:  trackerListings,
@@ -1030,6 +1040,10 @@ func pipelineFrom(parts components) orchestrator.Pipeline {
 		// launched with is recorded against the product, so a watching session
 		// starts no developer into the same refusal and it is reported once.
 		LaunchSettings: parts.launchSettings,
+		// A reviewer's provider found not to run the guard in front of its tools
+		// is recorded against the product, reported once, and waited on by every
+		// review on that provider without spending a repair attempt.
+		ReadingGuard: parts.readingGuard,
 		// A change an agent proposes to a document it may not edit is recorded
 		// here, for the same reason and in the same way: the run that argued the
 		// design was wrong is over long before anybody decides what to do about it,

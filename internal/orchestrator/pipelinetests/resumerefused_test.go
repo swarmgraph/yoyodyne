@@ -12,6 +12,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/backend/claudecode"
+	"github.com/mason-bryant/yoyodyne/internal/backend/claudecode/claudecodetest"
 	"github.com/mason-bryant/yoyodyne/internal/backend/codex"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/config"
@@ -36,6 +37,16 @@ type scriptedCLI struct {
 }
 
 func (s *scriptedCLI) Run(_ context.Context, command execution.Command, observer execution.OutputObserver) (execution.ProcessResult, error) {
+	// The check Claude Code is asked before a reviewer starts is answered as a
+	// CLI that runs the reviewer's guard answers it, so the scripted results
+	// reach the launches they were written for. A guard found not in force
+	// would hold the review instead (the orchestrator's readingguard.go).
+	if claudecodetest.IsReadingGuardCheck(command) {
+		if command.Stdin != nil {
+			_, _ = io.ReadAll(command.Stdin)
+		}
+		return claudecodetest.AnswerReadingGuardCheck(command, false), nil
+	}
 	index := s.launches
 	s.launches++
 	if command.Stdin != nil {

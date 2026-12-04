@@ -126,6 +126,7 @@ var notReChecks = map[string]string{
 	"provideroutage.go:pauseForProviderOutage": "a running run waiting out a provider refusal",
 	"provideroutage.go:noticeProviderServed":   "a provider that just served a turn, which proves the outage over",
 	"launchsettings.go:requireLaunchSettings":  "a run's own start finding the launch settings in force",
+	"readingguard.go:noticeReadingGuardServed": "a reviewer that just started, which proves its guard in force and the reading guard hold over",
 	"followups.go:followUpRound":               "the release of a hold whose follow-up the check runner found passed",
 }
 

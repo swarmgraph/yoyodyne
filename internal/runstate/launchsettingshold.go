@@ -120,19 +120,35 @@ func (h LaunchSettingsHold) version() string {
 // LaunchSettingsHoldStore is where the hold is recorded: one file under the
 // product, written the way ProviderOutageStore writes its own and for the
 // reason that store gives.
+//
+// The same store, under a file of its own, keeps the reading guard hold
+// (NewReadingGuardHoldStore): the record has the same shape, and keeping it in
+// another file is what keeps one hold from lifting or reopening the other.
 type LaunchSettingsHoldStore struct {
 	root      string
 	productID domain.ProductID
+	// name is the stem of the hold's file and its lock.
+	name string
 }
 
 func NewLaunchSettingsHoldStore(root string, productID domain.ProductID) (*LaunchSettingsHoldStore, error) {
+	return newHoldStore(root, productID, "launch-settings-hold")
+}
+
+// NewReadingGuardHoldStore is where reading sessions held on their provider's
+// guard are recorded (readingguardhold.go).
+func NewReadingGuardHoldStore(root string, productID domain.ProductID) (*LaunchSettingsHoldStore, error) {
+	return newHoldStore(root, productID, "reading-guard-hold")
+}
+
+func newHoldStore(root string, productID domain.ProductID, name string) (*LaunchSettingsHoldStore, error) {
 	if !filepath.IsAbs(root) {
 		return nil, errors.New("state root must be an absolute path")
 	}
 	if err := domain.ValidateIdentifier("product id", string(productID)); err != nil {
 		return nil, err
 	}
-	return &LaunchSettingsHoldStore{root: home.ProductDirectory(root, string(productID)), productID: productID}, nil
+	return &LaunchSettingsHoldStore{root: home.ProductDirectory(root, string(productID)), productID: productID, name: name}, nil
 }
 
 // LaunchSettingsObservation is one check finding the settings not active.
@@ -253,7 +269,7 @@ func (s *LaunchSettingsHoldStore) write(recorded LaunchSettingsHold) error {
 	if err := os.MkdirAll(s.root, 0o700); err != nil {
 		return fmt.Errorf("create product state directory: %w", err)
 	}
-	temporary, err := os.CreateTemp(s.root, ".launch-settings-hold-*.tmp")
+	temporary, err := os.CreateTemp(s.root, "."+s.name+"-*.tmp")
 	if err != nil {
 		return fmt.Errorf("create temporary launch settings hold: %w", err)
 	}
@@ -281,7 +297,7 @@ func (s *LaunchSettingsHoldStore) lock() (func(), error) {
 	if err := os.MkdirAll(s.root, 0o700); err != nil {
 		return nil, fmt.Errorf("create product state directory: %w", err)
 	}
-	file, err := os.OpenFile(filepath.Join(s.root, "launch-settings-hold.lock"), os.O_RDWR|os.O_CREATE, 0o600)
+	file, err := os.OpenFile(filepath.Join(s.root, s.name+".lock"), os.O_RDWR|os.O_CREATE, 0o600)
 	if err != nil {
 		return nil, fmt.Errorf("open launch settings hold lock: %w", err)
 	}
@@ -295,9 +311,9 @@ func (s *LaunchSettingsHoldStore) lock() (func(), error) {
 	}, nil
 }
 
-// path names the hold's file: one fixed name under the product.
+// path names the hold's file: one fixed name under the product for each hold.
 func (s *LaunchSettingsHoldStore) path() string {
-	return filepath.Join(s.root, "launch-settings-hold.json")
+	return filepath.Join(s.root, s.name+".json")
 }
 
 func boundLaunchSettingsText(text string) string {

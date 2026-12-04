@@ -521,6 +521,12 @@ type Pipeline struct {
 	// dispatch whose check found it and lifted by the first check that finds the
 	// settings in force again. It is optional; see LaunchSettingsHolds.
 	LaunchSettings LaunchSettingsHolds
+	// ReadingGuard is the product's record of a reviewer's provider that would
+	// not run the guard in front of a reading session's tools, written by the
+	// review that met it and lifted by the first reading session on that
+	// provider that starts (readingguard.go). It is optional; without it a
+	// review still waits on the refusal, and each opening files its own report.
+	ReadingGuard LaunchSettingsHolds
 	// Selection is why this pipeline is running what it runs: who chose the work
 	// and on what grounds. It is recorded with the run so that an operator reading
 	// what is in flight can see why each item was picked, which is the question
@@ -10354,6 +10360,16 @@ func (a *activeRun) reviewChange(ctx context.Context) (review.Decision, error) {
 			}
 			continue
 		}
+		// A reviewer the adapter did not start, because the installed CLI would
+		// not run the guard in front of its tools, was never asked either. The
+		// cause is the installation, so reviews on that provider are held once for
+		// the product and this one waits, spending nothing (readingguard.go).
+		if found, provider, refused := a.pipeline.readingGuardRefused(err, reported.reviewBackend); refused {
+			if waitErr := a.waitOnReadingGuard(ctx, provider, found); waitErr != nil {
+				return "", waitErr
+			}
+			continue
+		}
 		// A review the provider answered — with a verdict, a refusal, or a death
 		// that reached it — is the provider answering again, and it is recorded
 		// here for the reason a developer attempt records it: a run that met the
@@ -10361,6 +10377,11 @@ func (a *activeRun) reviewChange(ctx context.Context) (review.Decision, error) {
 		if reviewReachedProvider(reported, err) {
 			if servedErr := a.pipeline.noticeProviderServedBy(reported.reviewBackend); servedErr != nil {
 				a.outcome.ProviderOutageProblem = servedErr.Error()
+			}
+			// A reviewer that reached the provider was started, so its guard was
+			// found in force, which lifts a reading guard hold on that provider.
+			if servedErr := a.pipeline.noticeReadingGuardServed(reported.reviewBackend); servedErr != nil {
+				a.outcome.ProviderOutageProblem = appendProblem(a.outcome.ProviderOutageProblem, servedErr.Error())
 			}
 		}
 		// A review that came back with a verdict, and with no refusal reported
