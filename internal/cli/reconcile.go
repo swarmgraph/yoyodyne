@@ -658,10 +658,6 @@ func checkForStall(ctx context.Context, parts components, threshold time.Duratio
 	if err != nil {
 		return nil, err.Error()
 	}
-	readyWaits, err := runstate.NewReadyWaitStore(parts.stateRoot, parts.config.Product.ID)
-	if err != nil {
-		return nil, err.Error()
-	}
 	reading, err := watchdog.Checker{
 		Runs:     parts.store,
 		Sessions: parts.watch,
@@ -683,8 +679,8 @@ func checkForStall(ctx context.Context, parts components, threshold time.Duratio
 		Stalls:  stalls,
 		// Since when ready work has been seen waiting, so the stall is counted
 		// from when the work became ready rather than from the last run.
-		ReadyWaits: readyWaits,
-		Threshold:  threshold,
+		CountFromReadyWait: true,
+		Threshold:          threshold,
 	}.Check(ctx)
 	if err != nil {
 		return nil, err.Error()

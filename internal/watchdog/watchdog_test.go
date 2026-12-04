@@ -831,16 +831,10 @@ func (brokenBacklog) Ready(context.Context) (int, error) {
 	return 0, errors.New("bd: executable file not found in $PATH")
 }
 
-// keepsReadyWaits gives the checker the record of since when ready work has
-// been seen waiting, as the watching session and the sweep are built with.
-func (h *harness) keepsReadyWaits(t *testing.T) *runstate.ReadyWaitStore {
-	t.Helper()
-	waits, err := runstate.NewReadyWaitStore(h.root, "yoyodyne")
-	if err != nil {
-		t.Fatalf("NewReadyWaitStore() error = %v", err)
-	}
-	h.checker.ReadyWaits = waits
-	return waits
+// countsFromReadyWait has the checker count a stall from when ready work was
+// first seen waiting, as the watching session and the sweep are built.
+func (h *harness) countsFromReadyWait() {
+	h.checker.CountFromReadyWait = true
 }
 
 // Work that becomes ready after an idle night has waited as long as it has been
@@ -850,7 +844,7 @@ func TestWorkNewlyReadyAfterAnIdleSpellIsCountedFromWhenItWasSeenWaiting(t *test
 	t.Parallel()
 
 	harness := newHarness(t)
-	harness.keepsReadyWaits(t)
+	harness.countsFromReadyWait()
 	harness.watched(t, runstate.WatchWatching, "watching the backlog until stopped", moment)
 	ended := moment.Add(30 * time.Minute)
 	harness.recordEnded(t, runstate.StatusSucceeded, moment, ended)
@@ -891,7 +885,7 @@ func TestARestartedSchedulerWithReadyWorkIsNotAStallAtItsFirstCheck(t *testing.T
 	t.Parallel()
 
 	harness := newHarness(t)
-	waits := harness.keepsReadyWaits(t)
+	harness.countsFromReadyWait()
 	harness.watched(t, runstate.WatchWatching, "watching the backlog until stopped", moment)
 	started := moment.Add(time.Hour)
 	harness.record(t, runstate.StatusSucceeded, started)
@@ -921,50 +915,51 @@ func TestARestartedSchedulerWithReadyWorkIsNotAStallAtItsFirstCheck(t *testing.T
 	if reading := harness.check(t); reading.Stalled() {
 		t.Fatalf("Check() = %+v, want no stall once the item started", reading)
 	}
-	if _, waiting, err := waits.Since(); err != nil || waiting {
-		t.Fatalf("Since() = waiting %v, error %v; want the wait ended", waiting, err)
-	}
 	if events := harness.recorded(t); len(events) != 0 {
 		t.Fatalf("List() = %+v, want no stall recorded across the restart", events)
 	}
 }
 
 // Ready work that has really waited past the threshold is still a stall, and
-// something accounting for the quiet in between — here the operator's pause —
-// starts the wait afresh rather than counting the pause as waiting.
-func TestReadyWorkThatHasReallyWaitedIsAStallAndAPauseStartsTheWaitAfresh(t *testing.T) {
+// a queue that drains in between starts the wait afresh when work is ready
+// again.
+func TestReadyWorkThatHasReallyWaitedIsAStallAndADrainedQueueStartsTheWaitAfresh(t *testing.T) {
 	t.Parallel()
 
 	harness := newHarness(t)
-	harness.keepsReadyWaits(t)
+	harness.countsFromReadyWait()
 	harness.watched(t, runstate.WatchWatching, "watching the backlog until stopped", moment)
 	harness.ready(2)
 
-	seen := moment.Add(readmodel.DefaultStallThreshold + time.Minute)
-	harness.now = seen
+	early := moment.Add(readmodel.DefaultStallThreshold + time.Minute)
+	harness.now = early
 	if reading := harness.check(t); reading.Stalled() {
 		t.Fatalf("Check() = %+v, want the first sight of ready work recorded, not a stall", reading)
 	}
-
-	// The operator pauses everything for an hour.
-	if _, err := harness.holds.Hold(seen.Add(time.Minute)); err != nil {
-		t.Fatalf("Hold() error = %v", err)
-	}
-	harness.now = seen.Add(30 * time.Minute)
+	// The work is taken elsewhere and the queue drains.
+	harness.ready(0)
+	harness.now = early.Add(5 * time.Minute)
 	if reading := harness.check(t); reading.Stalled() {
-		t.Fatalf("Check() = %+v, want a pause read as no stall", reading)
+		t.Fatalf("Check() = %+v, want a drained queue read as no stall", reading)
 	}
-	if _, _, err := harness.holds.Release(); err != nil {
-		t.Fatalf("Release() error = %v", err)
+	if _, waiting, err := harness.stalls.ReadyWaitSince(); err != nil || waiting {
+		t.Fatalf("ReadyWaitSince() = waiting %v, error %v; want the wait ended", waiting, err)
 	}
-	resumed := seen.Add(time.Hour)
-	harness.now = resumed
-	if reading := harness.check(t); reading.Stalled() || !reading.Silence.ReadySeen.Equal(resumed) {
-		t.Fatalf("Check() = %+v, want the wait counted afresh from %s after the pause", reading, resumed)
+
+	// Work is ready again, and this time nothing starts it.
+	harness.ready(2)
+	seen := early.Add(time.Hour)
+	harness.now = seen
+	if reading := harness.check(t); reading.Stalled() || !reading.Silence.ReadySeen.Equal(seen) {
+		t.Fatalf("Check() = %+v, want the wait counted afresh from %s", reading, seen)
 	}
-	harness.now = resumed.Add(readmodel.DefaultStallThreshold + time.Minute)
+	harness.now = seen.Add(readmodel.DefaultStallThreshold + time.Minute)
 	reading := harness.check(t)
-	if reading.Opened == nil || !reading.Opened.Since.Equal(resumed) || reading.Opened.Ready != 2 {
-		t.Fatalf("Check() = %+v, want a stall since %s over 2 ready items", reading, resumed)
+	if reading.Opened == nil || !reading.Opened.Since.Equal(seen) || reading.Opened.Ready != 2 {
+		t.Fatalf("Check() = %+v, want a stall since %s over 2 ready items", reading, seen)
+	}
+	// The records of the wait are not stalls: the log lists the one stall.
+	if events := harness.recorded(t); len(events) != 1 || !events[0].Open() {
+		t.Fatalf("List() = %+v, want only the one standing stall", events)
 	}
 }

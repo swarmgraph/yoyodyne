@@ -135,6 +135,14 @@ func readEmptySlots(sources Sources, reading emptySlotsReading, waiting []Runnin
 // its first pulls.
 const EmptySlotsProblemAfter = DefaultStallThreshold
 
+// forgeWaitStands is how long the scheduler may go without reporting a free slot
+// empty, beside ready work and runs waiting on GitHub's checks, before the read
+// model says so itself. It is several polls, so a slot the next poll fills is
+// not reported. It is measured from the scheduler's last word that no slot
+// stood empty rather than from how long ready work has waited, so it is not
+// EmptySlotsProblemAfter; the forward-progress design keeps it at five minutes.
+const forgeWaitStands = 5 * time.Minute
+
 // newestSession is the watch session that started last among those that have
 // not recorded a stop, or empty where none has. A session's start is its
 // earliest entry on the log, notes included, since an account of empty slots
@@ -197,8 +205,8 @@ func emptySince(sessions []runstate.WatchTransition, session string, account run
 // have been started into it; the scheduler saying nothing is the contradiction.
 // It names the runs waiting so a reader sees what the slot was last used for. It
 // answers nothing before the scheduler's last word has stood for
-// EmptySlotsProblemAfter, or where no word of the newest session watching is on
-// record to measure from.
+// forgeWaitStands, or where no word of the newest session watching is on record
+// to measure from.
 func forgeWaitSlots(sessions []runstate.WatchTransition, reading emptySlotsReading, waiting []RunningRun, now time.Time) *EmptySlots {
 	if reading.free < 1 || reading.startable < 1 || reading.held {
 		return nil
@@ -229,7 +237,7 @@ func forgeWaitSlots(sessions []runstate.WatchTransition, reading emptySlotsReadi
 	// What the scheduler last said was that no slot stood empty; the reading
 	// finding one free since then is the disagreement, and its age is how long
 	// the scheduler's word has stood.
-	if now.Sub(last.EmptySlots.At) < EmptySlotsProblemAfter {
+	if now.Sub(last.EmptySlots.At) < forgeWaitStands {
 		return nil
 	}
 	shown := runs

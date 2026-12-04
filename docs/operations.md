@@ -7112,7 +7112,7 @@ has the rule.
 
   When the scheduler's last word is that no slot stands empty, yet this reading
   finds a slot free, ready work startable, and runs waiting on GitHub's checks,
-  and that has stood for the same ten minutes, the reading says it itself: no run is
+  and that has stood for five minutes, the reading says it itself: no run is
   working in the free slots, what the scheduler last counted the slots taken
   by, and that the runs waiting on GitHub hold none, naming each of them. The
   development manager moves it, because the scheduler and the reading disagree
@@ -8362,16 +8362,16 @@ when the line went quiet rather than from the settlement.
 **Ready work has to have waited as long.** The tracker keeps no time for an
 item becoming ready: one waiting on another becomes ready the moment that one
 closes, and nothing on it changes. So the first reading that finds ready work
-waiting, with nothing else accounting for the quiet, records that moment in
-`ready-waiting.json` under the product's state directory, and the `from` is the
-later of it and the last held slot. Work that became ready a minute after an
-idle night has waited a minute, not the night, and a scheduler that restarts
-onto a new build just after work became ready is not a stall at its first
-reading. A reading that finds no ready work, or finds a hold, a run still
-moving, or a provider window accounting for the quiet, ends the recorded wait.
-A watching session takes its next reading when a wait it saw reaches the
-threshold, so a stall counted this way is still said when it becomes one; a
-sweep says it at its first sweep after that.
+waiting, with nothing else accounting for the quiet, records that moment in the
+product's stall log, as an entry marked as not a stall that `yoyo status` does
+not list, and the `from` is the later of it and the last held slot. Work that
+became ready a minute after an idle night has waited a minute, not the night,
+and a scheduler that restarts onto a new build just after work became ready is
+not a stall at its first reading. A reading that reads the queue and finds no
+ready work ends the recorded wait. Because the first sight only starts the
+count, a stall is said at the first reading at least the threshold after it:
+up to twice the threshold after the work became ready in a watching session,
+which reads once per threshold, and at the next sweep after that otherwise.
 
 What the message that wakes somebody says beside that is the last poll's own
 account of the queue — "33 of the 47 admitted items are awaiting carry-out of

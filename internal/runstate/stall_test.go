@@ -217,3 +217,45 @@ func TestAProductThatHasNeverGoneQuietReadsAsNothing(t *testing.T) {
 		t.Fatalf("Standing() = %v %v, want nothing standing and no failure", open, err)
 	}
 }
+
+// A record of ready work waiting is kept in the stall log but is not a stall:
+// no reader of stalls lists it or finds it standing, and it is written closed,
+// so a build from before the field never reads it as a stall standing either.
+func TestARecordOfReadyWorkWaitingIsNotAStall(t *testing.T) {
+	t.Parallel()
+
+	store, err := NewStallStore(t.TempDir(), "yoyodyne")
+	if err != nil {
+		t.Fatalf("NewStallStore() error = %v", err)
+	}
+	seen := time.Date(2026, 12, 3, 23, 24, 0, 0, time.UTC)
+	if since, err := store.ObserveReadyWait(true, 1, seen); err != nil || !since.Equal(seen) {
+		t.Fatalf("ObserveReadyWait() = %s, %v; want the wait recorded from %s", since, err, seen)
+	}
+	if since, err := store.ObserveReadyWait(true, 1, seen.Add(5*time.Minute)); err != nil || !since.Equal(seen) {
+		t.Fatalf("ObserveReadyWait() = %s, %v; want the first sight kept", since, err)
+	}
+	if events, err := store.List(); err != nil || len(events) != 0 {
+		t.Fatalf("List() = %+v, %v; want no stall", events, err)
+	}
+	if _, standing, err := store.Standing(); err != nil || standing {
+		t.Fatalf("Standing() = %v, %v; want no stall standing", standing, err)
+	}
+	every, err := store.fold()
+	if err != nil || len(every) != 1 || every[0].ClosedAt == nil {
+		t.Fatalf("fold() = %+v, %v; want one record, written closed", every, err)
+	}
+	if since, err := store.ObserveReadyWait(false, 0, seen.Add(8*time.Minute)); err != nil || !since.IsZero() {
+		t.Fatalf("ObserveReadyWait() = %s, %v; want the wait ended", since, err)
+	}
+	if _, waiting, err := store.ReadyWaitSince(); err != nil || waiting {
+		t.Fatalf("ReadyWaitSince() = %v, %v; want no wait standing", waiting, err)
+	}
+	// A wait that ended writes nothing more while none is waiting.
+	if _, err := store.ObserveReadyWait(false, 0, seen.Add(9*time.Minute)); err != nil {
+		t.Fatalf("ObserveReadyWait() error = %v", err)
+	}
+	if every, _ := store.fold(); len(every) != 1 || every[0].WaitEnded == nil {
+		t.Fatalf("fold() = %+v, want the one wait, ended", every)
+	}
+}

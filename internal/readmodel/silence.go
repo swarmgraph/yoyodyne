@@ -90,7 +90,7 @@ type Activity struct {
 	// has ever observed, and nothing is concluded from it.
 	Since time.Time
 	// ReadySeen is since when a check has seen ready work waiting with nothing
-	// else accounting for the quiet (runstate.ReadyWaitStore), and zero where no
+	// else accounting for the quiet (runstate.StallStore.ObserveReadyWait), and zero where no
 	// check has, or where the caller keeps no such record. A stall is counted
 	// from the later of it and Since: work that became ready a minute ago after
 	// an idle night has waited a minute, not the night.
@@ -174,8 +174,8 @@ type Silence struct {
 	// when anything last held a developer slot, by starting or ending, and when a
 	// check first saw ready work waiting. The age of the stall is measured from it.
 	Since time.Time `json:"since,omitempty"`
-	// ReadySeen is since when a check has seen ready work waiting, where one has,
-	// so a caller can take its next reading when that wait reaches the bound.
+	// ReadySeen is since when a check has seen ready work waiting, where one has
+	// and nothing else accounted for the quiet.
 	ReadySeen time.Time `json:"ready_seen,omitempty"`
 	// Ready is how much admitted work waited through it.
 	Ready int `json:"ready,omitempty"`
@@ -243,7 +243,7 @@ func (a Activity) explanation() string {
 	if accounted := a.accountedOtherwise(); accounted != "" {
 		return accounted
 	}
-	if a.RecentlyHeld() {
+	if a.recentlyHeld() {
 		return "a developer run started or ended within the last " + a.threshold().String()
 	}
 	return ""
@@ -289,10 +289,9 @@ func (a Activity) StandingWindow() (ProviderWindow, bool) {
 	return a.ProviderWindow, true
 }
 
-// RecentlyHeld reports a reading the last held slot accounts for: a run started
-// or ended within the threshold. It is the one explanation that says nothing
-// about whether ready work is waiting, so a wait already seen survives it.
-func (a Activity) RecentlyHeld() bool {
+// recentlyHeld reports a reading the last held slot accounts for: a run started
+// or ended within the threshold.
+func (a Activity) recentlyHeld() bool {
 	return a.accountedOtherwise() == "" && a.Now.Sub(a.Since) < a.threshold()
 }
 

@@ -609,10 +609,6 @@ func openStallWatch(configPath string, threshold time.Duration, stderr io.Writer
 	if err != nil {
 		return nil, err
 	}
-	readyWaits, err := runstate.NewReadyWaitStore(parts.stateRoot, parts.config.Product.ID)
-	if err != nil {
-		return nil, err
-	}
 	watch := &stallWatch{
 		checker: watchdog.Checker{
 			Runs:           parts.store,
@@ -624,8 +620,10 @@ func openStallWatch(configPath string, threshold time.Duration, stderr io.Writer
 			LaunchSettings: parts.launchSettings,
 			Backlog:        readyBacklog{tracker: parts.tracker(), stateRoot: parts.stateRoot, product: parts.config.Product.ID},
 			Stalls:         stalls,
-			ReadyWaits:     readyWaits,
-			Threshold:      threshold,
+			// Counted from when ready work was first seen waiting, not only from
+			// the last run.
+			CountFromReadyWait: true,
+			Threshold:          threshold,
 		},
 		threshold: threshold,
 		stderr:    stderr,
@@ -652,11 +650,6 @@ type stallWatch struct {
 	stderr    io.Writer
 	// last is when the reading was last taken, zero before the first.
 	last time.Time
-	// due is when ready work the last reading saw waiting reaches the
-	// threshold, and zero where that reading saw none. A reading is taken then
-	// even inside the gate, so a stall counted from when the work was first
-	// seen is said when it becomes one rather than a whole threshold later.
-	due time.Time
 	// now is injected so a test does not have to spend real minutes.
 	now func() time.Time
 }
@@ -667,10 +660,10 @@ type stallWatch struct {
 // the life of the session.
 func (w *stallWatch) check(ctx context.Context) {
 	at := w.stamp()
-	if !w.last.IsZero() && at.Sub(w.last) < w.threshold && (w.due.IsZero() || at.Before(w.due)) {
+	if !w.last.IsZero() && at.Sub(w.last) < w.threshold {
 		return
 	}
-	w.last, w.due = at, time.Time{}
+	w.last = at
 	reading, err := w.checker.Check(ctx)
 	if err != nil {
 		// Nothing was recorded and nothing is guessed. It is said where the session
@@ -679,9 +672,6 @@ func (w *stallWatch) check(ctx context.Context) {
 		// tracker asked every fifteen seconds.
 		fmt.Fprintf(w.stderr, "whether this product has gone quiet was not decided: %v\n", err)
 		return
-	}
-	if seen := reading.Silence.ReadySeen; !reading.Silence.Stalled && !seen.IsZero() {
-		w.due = seen.Add(w.threshold)
 	}
 	// Only a stall this reading opened is said. One that was already standing has
 	// been said once already, by whichever reading opened it, and repeating it

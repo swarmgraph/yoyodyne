@@ -1819,13 +1819,13 @@ until its record last moved.
 Ready work also has to have waited that long. The tracker keeps no time for an
 item becoming ready — one waiting on another becomes ready the moment that one
 closes — so the first reading that finds ready work waiting, with nothing else
-accounting for it, records the moment in the product's state directory
-(`ready-waiting.json`), and the stall is counted from the later of that moment
+accounting for it, records the moment in the product's stall log, as an entry
+marked as not a stall, and the stall is counted from the later of that moment
 and the last held slot. Work that became ready a minute after an idle night has
 waited a minute, and a scheduler that restarts just after work became ready is
-not a stall at its first reading. A reading that finds no ready work, or a hold,
-a run still moving or a provider window accounting for the quiet, ends the
-recorded wait, and the next reading that finds work waiting starts it again.
+not a stall at its first reading. A reading that reads the queue and finds no
+ready work ends the recorded wait, and the next reading that finds work waiting
+starts it again.
 [The operations guide](operations.md#when-nothing-happened-at-all) has the rest.
 
 **The sink says it and does not notice it.** What notices is the harness's own
