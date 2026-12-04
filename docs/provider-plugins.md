@@ -949,6 +949,23 @@ report for one also says that a server reached the session and that somebody
 has to find out how it got there. A test sends such a call through each adapter
 for every role and checks that the report is filed.
 
+A call to a tool named after one of the harness's own blocks — any name opening
+with `yoyodyne-`, such as `yoyodyne-artifact` or `yoyodyne-memory`, with hyphens
+or underscores — is not a tool at all: it is a role that meant to write that
+block as text in its reply. The Claude Code adapter keeps what such a call was
+handed, redacted and cut at 64 KiB, and keeps no other call's input. The harness
+applies nothing from the call; a write reaches it only as a block in the reply.
+In a conversation turn and in a review, the call's content is handed back to the
+role in a further turn of the same message, or a resumed turn of the reviewer's
+own session, telling it to send the block as text. A reply that already carries
+the block beside the call is not handed back. The event log records the hand-back
+as `block_call.handed_back` and what came of it as `block_call.settled`, and the
+report on the call is filed only then: an error saying the block was not resent,
+or why it could not be handed back, or a warning beginning
+`Unexpected tool use, corrected by the role.` where it was resent. Anywhere else,
+such as a developer run, the call is reported at once as any other unexpected
+call is, described as a block rather than a tool.
+
 Codex calls are read from both of its output formats. In the format current
 versions write, a call is an item — `command_execution`, `file_change`,
 `mcp_tool_call`, `web_search`, `todo_list`, or `collab_tool_call` — started,

@@ -57,15 +57,15 @@ The verdict is one of three decisions. Approve lands the change and says whether
 
 ## What it connects to
 
-It takes the change and its size limits from the worktree code, check results from the checks part, and the work item from the tracker part through the run that asks for the review. It calls the provider through the provider adapters and records its cost through the spend log. Reports the reviewer writes beside its verdict are taken out of its reply before the verdict is read and handed to the report store; a report that cannot be read costs the verdict nothing. The separation rules are read by the workflow loader, the registry of actions and the registry of what each role may do.
+It takes the change and its size limits from the worktree code, check results from the checks part, and the work item from the tracker part through the run that asks for the review. It calls the provider through the provider adapters and records its cost through the spend log. Reports the reviewer writes beside its verdict are taken out of its reply before the verdict is read and handed to the report store; a report that cannot be read costs the verdict nothing. A reviewer that calls a tool named after one of the harness's blocks, such as its report block, has the call's content handed back to it once, in its own session, and is asked for its whole answer again with the block written as text; nothing from the call itself is acted on. The harness files its report on that call once it knows whether the block was resent. The separation rules are read by the workflow loader, the registry of actions and the registry of what each role may do.
 
 ## Where its code is
 
-The review folder holds the reviewer (what it is handed, how it is started, and how its reply is settled), the verdict rules and their validation, the count of the reviewer's reads, the repository evidence and the check of absence claims, the evidence of outside tool calls, and the record of what each review is sent. The separation folder holds the separation rules, written over the list of capabilities rather than over any one workflow. Goal review has its own folder and is not described here.
+The review folder holds the reviewer (what it is handed, how it is started, and how its reply is settled), the verdict rules and their validation, the count of the reviewer's reads, the repository evidence and the check of absence claims, the evidence of outside tool calls, the hand-back of a block sent as a tool call, and the record of what each review is sent. The separation folder holds the separation rules, written over the list of capabilities rather than over any one workflow. Goal review has its own folder and is not described here.
 
 ## How to test it
 
-Run the Go tests for both folders. The review folder's tests cover the verdict rules, the reviewer's contract, input and time limits, cost lines, a refused resume, candidates of several changes, deleted files, branch scope, and the reads each provider reports. A test holds the verdict words and the stored run schema together. The separation folder's test holds each rule against workflows built to break it.
+Run the Go tests for both folders. The review folder's tests cover the verdict rules, the reviewer's contract, input and time limits, cost lines, a refused resume, a block sent as a tool call and handed back with and without a resend, candidates of several changes, deleted files, branch scope, and the reads each provider reports. A test holds the verdict words and the stored run schema together. The separation folder's test holds each rule against workflows built to break it.
 
 ## Known traps
 
@@ -73,6 +73,7 @@ Run the Go tests for both folders. The review folder's tests cover the verdict r
 - The review budget reads whether a finding is owed, never its severity. A repair whose only finding is one marked as outside the change costs the item no round; two such findings do.
 - A reply that cannot be read as a verdict, an approval that does not say what it approves, and an approval missing its test data list are asked for once more rather than ending the run.
 - A second asking made on another provider or account, or refused by the provider, goes to a fresh session with the evidence given whole. A resume answered from a different session is refused.
+- A block sent as a tool call is handed back once. Where the reviewer's session failed or named none, or the resumed turn fails or answers from another session, the first answer is the one judged and the block is recorded as not resent. A block-named call in the resumed turn is reported at once, not handed back again.
 - A reviewer the harness stopped for falling silent or running out of time is not described as having reported a failure.
 - A usage limit, a provider overload, a brief provider error or nobody being signed in means the review was never made; the caller waits or asks again rather than ending the run.
 - Extra fields in a verdict are recorded as drift and dropped, not refused. A verdict inside one code fence, or the single verdict object in a reply with words around it, is read; a reply with two verdict objects is not.

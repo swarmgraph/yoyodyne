@@ -201,6 +201,24 @@ type ToolUseObserver interface {
 	ObserveToolUse(attribution Attribution, request backend.RunRequest, result backend.RunResult)
 }
 
+// BlockCallObserver is told what became of each call to a tool named after one
+// of the harness's blocks that an invocation asked to hand back
+// (backend.RunRequest.HandsBackBlockCalls): request and result are that
+// invocation's, and each outcome says whether the call was handed back and
+// whether the role resent it. internal/tooluse's Watch is one.
+type BlockCallObserver interface {
+	ObserveBlockCalls(attribution Attribution, request backend.RunRequest, result backend.RunResult, outcomes []backend.BlockCallOutcome)
+}
+
+// ReportsBlockCalls is the BlockCallObserver behind observer, and false where
+// there is none. A caller asks an invocation to defer the report on a
+// block-named call only where it has one, so such a call is never left
+// unreported.
+func ReportsBlockCalls(observer ToolUseObserver) (BlockCallObserver, bool) {
+	reporter, ok := observer.(BlockCallObserver)
+	return reporter, ok && reporter != nil
+}
+
 // Run makes the invocation and records what it spent.
 //
 // A line that cannot be made durable is reported, joined to whatever the

@@ -1,6 +1,8 @@
 package backend
 
 import (
+	"encoding/json"
+	"fmt"
 	"strings"
 )
 
@@ -42,6 +44,12 @@ const (
 	// scheduled job, a remote trigger, a notification, another worktree. No
 	// role's tool access permits it.
 	ToolKindOutside ToolKind = "outside"
+	// ToolKindBlock is not a tool at all: it is a call to a tool named after one
+	// of the harness's own blocks (BlockName), which a role writes as text in
+	// its reply. No role's tool access permits it, because no such tool exists;
+	// a caller that can resume the session hands the call back to the role to
+	// resend as a block.
+	ToolKindBlock ToolKind = "block"
 	// ToolKindUnknown is a tool the harness has no description of.
 	ToolKindUnknown ToolKind = "unknown"
 )
@@ -68,7 +76,8 @@ type ToolCall struct {
 	// the provider gave none.
 	ID string
 	// Tool is the provider's name for the tool, redacted. Arguments are never
-	// kept: what a call was handed can carry anything the agent read.
+	// kept: what a call was handed can carry anything the agent read. The one
+	// exception is Content.
 	Tool string
 	Kind ToolKind
 	// Parent is the call this one was made inside, such as the sub-agent call a
@@ -80,6 +89,148 @@ type ToolCall struct {
 	// this invocation, as Codex numbers its items afresh in every process, so a
 	// resumed session's calls are not the same calls as the last turn's.
 	InvocationID bool
+	// Content is what a call of kind ToolKindBlock was handed, redacted and cut
+	// to MaxBlockCallContentBytes, and empty for every other call. It is kept
+	// because it is the role's own reply sent down the wrong channel: the same
+	// words the block would have carried, which the reply's text keeps anyway,
+	// and the only copy from which the role can resend them.
+	Content string
+}
+
+// MaxBlockCallContentBytes bounds the content kept from one call to a tool
+// named after a block. A document block can be long, so the bound is generous;
+// a call cut by it is handed back saying so.
+const MaxBlockCallContentBytes = 64 << 10
+
+// blockNamePrefix opens the language tag of every fenced block the harness
+// reads from a reply (yoyodyne-artifact, yoyodyne-tracker, yoyodyne-report and
+// the rest). No tool any provider ships is named with it, so a tool name that
+// opens with it is a block the role mistook for a tool, whichever block it is
+// and including any added later.
+const blockNamePrefix = "yoyodyne-"
+
+// BlockName says whether a tool name is one of the harness's block names, and
+// gives the block's name as the fence is written. A provider that sanitizes
+// tool names may turn the hyphens into underscores, so those are read as
+// hyphens.
+func BlockName(tool string) (string, bool) {
+	name := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(tool)), "_", "-")
+	if !strings.HasPrefix(name, blockNamePrefix) || len(name) == len(blockNamePrefix) {
+		return "", false
+	}
+	return name, true
+}
+
+// BlockCallContent is what to keep from the input a block-named call was
+// handed. A JSON object whose one field is a string is that string, which is
+// how a role that meant to write a block's body usually passes it; anything
+// else is the input as it came. redact is applied before the bound.
+func BlockCallContent(input []byte, redact func(string) string) string {
+	content := strings.TrimSpace(string(input))
+	var fields map[string]any
+	if json.Unmarshal(input, &fields) == nil && len(fields) == 1 {
+		for _, value := range fields {
+			if text, ok := value.(string); ok {
+				content = text
+			}
+		}
+	}
+	if redact != nil {
+		content = redact(content)
+	}
+	if len(content) > MaxBlockCallContentBytes {
+		content = content[:MaxBlockCallContentBytes]
+	}
+	return content
+}
+
+// BlockCalls is every call in calls to a tool named after one of the
+// harness's blocks that the session made itself, in order. A sub-agent's call
+// is left out: a sub-agent's reply is not the role's.
+func BlockCalls(calls []ToolCall) []ToolCall {
+	var blocks []ToolCall
+	for _, call := range calls {
+		if call.Kind == ToolKindBlock && call.Parent == "" {
+			blocks = append(blocks, call)
+		}
+	}
+	return blocks
+}
+
+// CarriesBlock says whether a reply carries a fenced block of the named kind:
+// a line that opens with the fence and the block's name and nothing after it
+// but space.
+func CarriesBlock(reply, block string) bool {
+	opening := "```" + block
+	for _, line := range strings.Split(reply, "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, opening) && strings.TrimSpace(line[len(opening):]) == "" {
+			return true
+		}
+	}
+	return false
+}
+
+// HandBackPrompt is what a role is told about the block-named calls it made
+// in its last reply: that each is a block to write as text, what the call
+// carried, and that nothing of it was applied. what is the rest of the
+// instruction, which differs by role: what the role is to write again.
+func HandBackPrompt(calls []ToolCall, what string) string {
+	var b strings.Builder
+	b.WriteString("# A block was sent as a tool call\n\n")
+	b.WriteString("In your last reply you called a tool named after one of the harness's blocks. There is no such tool: a block is text you write in your reply, in a fenced code block whose language tag is the block's name. The harness applied nothing from the call, so whatever it carried has not been done.\n\n")
+	for _, call := range calls {
+		block, _ := BlockName(call.Tool)
+		fmt.Fprintf(&b, "You called %q. Write it as a fenced block opening with ```%s on its own line. What the call carried", call.Tool, block)
+		if len(call.Content) >= MaxBlockCallContentBytes {
+			fmt.Fprintf(&b, ", cut at %d bytes,", MaxBlockCallContentBytes)
+		}
+		b.WriteString(" is between the lines below:\n\n-----\n")
+		b.WriteString(call.Content)
+		b.WriteString("\n-----\n\n")
+	}
+	b.WriteString(strings.TrimSpace(what))
+	b.WriteString("\n")
+	return b.String()
+}
+
+// BlockCallOutcome is what became of one call to a tool named after a block:
+// whether the harness handed it back to the role in the same turn, and whether
+// the role then sent the block as text. Resent without HandedBack is a reply
+// that carried the block as text beside the call, so nothing was handed back.
+// Why is said where it could not be handed back.
+type BlockCallOutcome struct {
+	Call       ToolCall
+	HandedBack bool
+	Resent     bool
+	Why        string
+}
+
+// BlockCallsRecord is what an event log keeps of block-named calls: which
+// tool, which block, and how much each carried, never the content itself.
+func BlockCallsRecord(calls []ToolCall) []map[string]any {
+	record := make([]map[string]any, 0, len(calls))
+	for _, call := range calls {
+		block, _ := BlockName(call.Tool)
+		record = append(record, map[string]any{"tool_use_id": call.ID, "tool": call.Tool, "block": block, "content_bytes": len(call.Content)})
+	}
+	return record
+}
+
+// BlockCallOutcomesRecord is what an event log keeps of what became of
+// block-named calls: each call, whether it was handed back and resent, and why
+// one could not be handed back.
+func BlockCallOutcomesRecord(outcomes []BlockCallOutcome) []map[string]any {
+	record := make([]map[string]any, 0, len(outcomes))
+	for _, outcome := range outcomes {
+		block, _ := BlockName(outcome.Call.Tool)
+		entry := map[string]any{"tool_use_id": outcome.Call.ID, "tool": outcome.Call.Tool, "block": block, "handed_back": outcome.HandedBack, "resent": outcome.Resent}
+		if outcome.Why != "" {
+			entry["why"] = outcome.Why
+		}
+		record = append(record, entry)
+	}
+	return record
 }
 
 // ToolPolicy is the tool access an adapter launched a session under, as the
@@ -212,6 +363,16 @@ func (l *ToolCallLog) Deny(id, tool string) {
 	l.calls[len(l.calls)-1].Outcome = ToolDenied
 }
 
+// Content keeps what a call of kind ToolKindBlock was handed
+// (ToolCall.Content). Any other call keeps nothing.
+func (l *ToolCallLog) Content(id string, content string) {
+	at, seen := l.index[id]
+	if !seen || l.calls[at].Kind != ToolKindBlock {
+		return
+	}
+	l.calls[at].Content = content
+}
+
 // Gap records something the stream carried that could not be read as a tool
 // call, once however often it arrives.
 func (l *ToolCallLog) Gap(limitation string) {
@@ -240,6 +401,9 @@ func ClassifyTool(name string) ToolKind {
 	trimmed := strings.TrimSpace(name)
 	if strings.HasPrefix(trimmed, "mcp__") {
 		return ToolKindExternal
+	}
+	if _, block := BlockName(trimmed); block {
+		return ToolKindBlock
 	}
 	if kind, known := toolKinds[strings.ToLower(trimmed)]; known {
 		return kind
