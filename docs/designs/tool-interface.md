@@ -4,6 +4,13 @@ kind: design
 title: 'Tools: one interface for what the harness does on a role''s behalf'
 supports:
     - v1-goals
+covers:
+    - internal/toolcatalog
+    - internal/logread
+    - internal/repositoryread/search.go
+    - internal/chat/tool.go
+    - internal/chat/toolhandlers.go
+checked_at: 16d93ff4e7eafd5300b11de1c2a8689d2547ade8
 status: active
 revisions:
     - action: created
@@ -42,6 +49,10 @@ revisions:
       by: architect
       at: 2026-11-23T15:44:36.62227Z
       reason: 'Design review against the code, answering report 0bd5c3bf and the two findings that returned document-3680.1. Read from internal/logread at main fb616f0bf961: a window read with no position looks for its own start only for a record past 8 MiB, at an entry older than 24 hours before the window; omitted counts the window''s entries left for the next read, never what was passed over; the 8 MiB counts from the read''s start.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T01:54:49.144742Z
+      reason: 'Naming the code each design covers (yoyodyne-ihd7.8): the tool interface design named none of its code. Checked at main 16d93ff4: the tool catalog, the log reader, the repository search, and the chat package''s tool wrapper that records, limits and checks the grant for every tool call. The capability list and role bundles are left to the authority decision, configurable workflows and the program manager decision, which already name them. This section''s text is unchanged; only the list of code is added.'
 approvals:
     - policy: approvals.designs
       revision: 1
@@ -83,6 +94,11 @@ approvals:
       by: harness
       at: 2026-11-23T15:44:36.62227Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3682, for document-3682.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 9
+      by: harness
+      at: 2026-12-04T01:54:49.144742Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5033, for document-5033.1 under the automatic approval policy
 ---
 # Tools: one interface for what the harness does on a role's behalf
 
