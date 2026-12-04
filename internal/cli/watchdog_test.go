@@ -266,7 +266,7 @@ func TestTheWatchLoopsStallReadingIsGatedAndRecordsTheStallOnce(t *testing.T) {
 
 	// An hour of a session polling every fifteen seconds, which is 240 polls.
 	for poll := 0; poll < 240; poll++ {
-		loop.check(context.Background())
+		loop.check(context.Background(), time.Time{})
 		now = now.Add(15 * time.Second)
 	}
 
@@ -351,7 +351,7 @@ func TestTheWatchLoopSaysAReadingItCouldNotMakeAndRecordsNothing(t *testing.T) {
 		stderr:    said,
 		now:       func() time.Time { return now },
 	}
-	loop.check(context.Background())
+	loop.check(context.Background(), time.Time{})
 
 	if !strings.Contains(said.String(), "was not decided") {
 		t.Fatalf("the session said %q, want it to say the reading was not made", said.String())
@@ -420,5 +420,86 @@ func TestTheRetiredThresholdFlagKeepsItsValuePlaceholder(t *testing.T) {
 	}
 	if !strings.Contains(errs.String(), "-stall-after duration") {
 		t.Fatalf("the flag's placeholder is not its value type:\n%s", errs.String())
+	}
+}
+
+// The first incident, read as the watching session reads itself: a session up
+// for hours, whose last account of empty slots is cleared because nothing was
+// ready, sleeps between two polls, and an item becomes ready while it sleeps.
+// The reading due at the top of the next poll comes before that poll's pull,
+// so the scheduler has not left the item waiting at all, and no stall opens.
+// The sweep, which is told of no pull, still dates the wait from the session's
+// start, as a session that died would need.
+func TestWorkReadyWhileTheSessionSleptOpensNoStallAtTheNextPoll(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	runs, err := runstate.NewStore(root, "yoyodyne")
+	if err != nil {
+		t.Fatalf("NewStore() error = %v", err)
+	}
+	watch, err := runstate.NewWatchStore(root, "yoyodyne")
+	if err != nil {
+		t.Fatalf("NewWatchStore() error = %v", err)
+	}
+	holds, err := runstate.NewOperatorHoldStore(root)
+	if err != nil {
+		t.Fatalf("NewOperatorHoldStore() error = %v", err)
+	}
+	intake, err := runstate.NewIntakeHoldStore(root, "yoyodyne")
+	if err != nil {
+		t.Fatalf("NewIntakeHoldStore() error = %v", err)
+	}
+	stalls, err := runstate.NewStallStore(root, "yoyodyne")
+	if err != nil {
+		t.Fatalf("NewStallStore() error = %v", err)
+	}
+	session := "watch-0123456789abcdef0123456789abcdef"
+	began := time.Date(2026, 12, 3, 7, 30, 0, 0, time.UTC)
+	cleared := runstate.EmptySlots{Cleared: true, Ended: runstate.EmptySlotsNoReadyWork, At: began.Add(time.Minute)}
+	for _, transition := range []runstate.WatchTransition{
+		{SchemaVersion: runstate.WatchSchemaVersion, ProductID: "yoyodyne", SessionID: session,
+			State: runstate.WatchWatching, At: began, Reason: "watching the backlog until stopped"},
+		{SchemaVersion: runstate.WatchSchemaVersion, ProductID: "yoyodyne", SessionID: session,
+			State: runstate.WatchWatching, At: cleared.At, Reason: cleared.Says(), EmptySlots: &cleared},
+	} {
+		if err := watch.Record(transition); err != nil {
+			t.Fatalf("Record() error = %v", err)
+		}
+	}
+
+	// Two hours later the session's previous pull found nothing ready; the item
+	// became ready during the sleep that followed, and this reading is due at the
+	// top of the next poll.
+	pulled := began.Add(2*time.Hour + 3*time.Minute)
+	now := pulled.Add(30 * time.Second)
+	said := &bytes.Buffer{}
+	loop := &stallWatch{
+		checker: watchdog.Checker{
+			Runs: runs, Sessions: watch, Holds: holds, Intake: intake,
+			Backlog: &countingBacklog{count: 1}, Stalls: stalls,
+			Threshold: readmodel.DefaultStallThreshold,
+			Now:       func() time.Time { return now },
+		},
+		threshold: readmodel.DefaultStallThreshold,
+		stderr:    said,
+		now:       func() time.Time { return now },
+	}
+	loop.check(context.Background(), pulled)
+	if events, err := stalls.List(); err != nil || len(events) != 0 {
+		t.Fatalf("List() = %+v, %v; want no stall for work ready since the session's last pull", events, err)
+	}
+	if said.Len() != 0 {
+		t.Fatalf("the session said %q, want nothing", said.String())
+	}
+
+	// The sweep is told of no pull, so it reads the same records as a session
+	// that has been quiet since it started.
+	reading, err := loop.checker.Check(context.Background())
+	if err != nil {
+		t.Fatalf("Check() error = %v", err)
+	}
+	if reading.Opened == nil || !reading.Opened.Since.Equal(began) {
+		t.Fatalf("Check() = %+v, want the sweep's reading dated from the session's start", reading)
 	}
 }

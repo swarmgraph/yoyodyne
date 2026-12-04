@@ -6029,7 +6029,14 @@ func TestAWatchingSessionTakesTheStallReadingOncePerPull(t *testing.T) {
 	readings := 0
 	schedule, err := Scheduler{
 		Open: harness.open, Watching: true, Sleep: harness.sleep,
-		Watchdog: func(context.Context) { readings++ },
+		Watchdog: func(_ context.Context, pulled time.Time) {
+			// The first reading comes before any pull; each later one is told
+			// when the pull before it began.
+			if (readings == 0) != pulled.IsZero() {
+				t.Errorf("reading %d was told the previous pull began at %s", readings, pulled)
+			}
+			readings++
+		},
 	}.Schedule(context.Background())
 	if err != nil {
 		t.Fatalf("Schedule() error = %v", err)

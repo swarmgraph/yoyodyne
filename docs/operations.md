@@ -6341,8 +6341,14 @@ unused filter definitions do not refuse restoration.
 The last reading the sweep takes — after every settlement above and before the
 runs it continues, below — is whether anything is happening at all. When
 no developer run has started or ended for `--stall-after` — ten minutes by
-default — the tracker reports work ready, and no hold, no still-moving run and no provider usage window
-accounts for it, that is recorded against the product as a stall and said here:
+default — the tracker reports work ready, the scheduler's own records show it
+waiting that long too, and no hold, no still-moving run and no provider usage window
+accounts for it, that is recorded against the product as a stall and said here.
+The stall is counted from the later of the last run start or end and when the
+scheduler's records date the wait, so work that has just become ready after an
+idle spell, or that a just-restarted scheduler has not yet pulled, is not a
+stall
+([when nothing happened at all](#when-nothing-happened-at-all) says more):
 
 ```
 nothing has started on this product for 2h14m0s, with 3 item(s) ready
@@ -7054,7 +7060,8 @@ has the rule.
   **A developer slot the scheduler left empty while ready work waits is said
   as a problem.** Each time a watching scheduler leaves a slot empty while
   open, ready work no run carries is waiting, it records why on the watch log —
-  a pull that fills some free slots says why about the ones it left —
+  a pull that fills some free slots says why about the ones it left, not
+  counting the item it has just started as ready work still waiting —
   and records it again only when the reason changes. The reason is one of five:
   a hold on new work, naming who placed it; a rule keeping work out, naming the
   item it kept out — work overlapping a run in flight, an item already tried,
@@ -7063,7 +7070,12 @@ has the rule.
   is counted for; no eligible item, with why the first ready items were passed
   over; or not known, which is never left blank. The line names it in its head
   and under the runs, opening on `problem:`, with since when and whose move it
-  is, and lists each ready item passed over with why. It is dropped once the
+  is, and lists each ready item passed over with why. It is said only once
+  ready work has waited beside an empty slot for the stall alarm's bound, ten
+  minutes, counted from the first account of the stretch after the scheduler
+  last found no slot empty, so a slot the next polls fill is not a problem.
+  An account written before a restart is not said while the restarted
+  session has not made its first pull. It is dropped once the
   scheduler finds every slot filled or no ready work left, once its session
   stops, or once this reading finds every slot taken. The health check the
   development manager's passes carry lists it as a condition, with the same
@@ -8347,6 +8359,26 @@ So such a run counts as holding its slot only until its record last moved,
 which the settlement keeps on the run as `settled_quiet_since`. A sweep
 therefore still opens the stall right after it settles a dead line, dated from
 when the line went quiet rather than from the settlement.
+
+**Ready work has to have waited as long.** The tracker keeps no time for an
+item becoming ready: one waiting on another becomes ready the moment that one
+closes, and nothing on it changes. So the wait is dated from the scheduler's
+own records on the watch log, and nothing new is written for it. Where the
+newest running session has an account of empty slots standing, the wait began
+when that stretch of leaving a slot empty beside ready work began. Where it has
+none standing, the wait began no earlier than that session started. Where no
+session runs, the wait is dated from the last held slot alone. The `from` is
+the later of that moment and the last held slot. A watching session takes
+its own reading at the top of each poll, before that poll's pull, so it also
+dates the wait no earlier than its previous pull where no stretch stands: that
+pull left nothing waiting, and work that became ready while the session slept
+has not been pulled yet. Work that became ready a minute after an idle night
+has waited a minute, not the night, and a scheduler that restarts onto a new
+build just after work became ready is not a stall at its first reading. The
+sweep is told of no pull, so where its reading falls between work becoming
+ready and the session's next pull, after a session has stood idle with no
+stretch of empty slots for longer than the threshold, it can still date the
+wait from the session's start; that window is at most one poll.
 
 What the message that wakes somebody says beside that is the last poll's own
 account of the queue — "33 of the 47 admitted items are awaiting carry-out of

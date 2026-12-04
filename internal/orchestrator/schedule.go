@@ -1139,7 +1139,14 @@ type Scheduler struct {
 	// alone. What it costs is the caller's to bound — see the gate in the command
 	// that wires it, because this loop polls in seconds and the reading behind it
 	// spawns a tracker process.
-	Watchdog func(ctx context.Context)
+	//
+	// pulled is when this session's previous pull began, and zero before its
+	// first. The reading is taken before this pull, so work that became ready
+	// while the session slept has not been pulled yet; a previous pull that
+	// left no slot empty beside ready work says any work ready now became ready
+	// after it, and the reading dates the wait no earlier
+	// (readmodel.ReadyWaitingSince).
+	Watchdog func(ctx context.Context, pulled time.Time)
 	// Sleep waits out one poll interval and reports false when the context ended
 	// first. It is injected so a test does not have to spend real seconds, and
 	// defaults to a timer.
@@ -2619,6 +2626,8 @@ func (s Scheduler) Schedule(ctx context.Context) (Schedule, error) {
 		return true
 	}
 	session.enter(runstate.WatchWatching, account{reason: s.opening()})
+	// pulledAt is when the previous pull began, handed to the stall reading.
+	var pulledAt time.Time
 pulling:
 	for {
 		pullSlots, whyPassed = newSlotAccount(), map[string]string{}
@@ -2663,8 +2672,9 @@ pulling:
 		// that however carefully this loop described itself, which is the whole
 		// reason the reading is of the durable records instead.
 		if s.Watchdog != nil {
-			s.Watchdog(ctx)
+			s.Watchdog(ctx, pulledAt)
 		}
+		pulledAt = s.now()
 		// Whether a build has been deployed over this one, asked before anything
 		// is chosen and before the configuration is even read. It is asked here
 		// rather than after a run settles because those are the same moment seen
@@ -4643,7 +4653,7 @@ pulling:
 				// A pull that filled some free slots and left others empty says why
 				// about the ones it left, from what it passed over on the way; one
 				// that filled every free slot clears whatever it said before.
-				session.emptySlots(walkAccount(unfilledSlots(freeSlots, filled), queue, poll.passed, whyPassed, refused, heldProvider))
+				session.emptySlots(walkAccount(unfilledSlots(freeSlots, filled), queue, poll.passed, whyPassed, refused, heldProvider, startedNow))
 			}
 			if probing {
 				// The line is still held: what started is the probe, and the session
@@ -4708,7 +4718,7 @@ pulling:
 		if leftForReturned > 0 && len(freeSlots) == 0 {
 			pullSlots.say(pullSlots.ruleAccount("each free slot is left for a change the merge queue handed back, which is brought up to date ahead of fresh work"))
 		} else {
-			pullSlots.say(walkAccount(slotNumbers(freeSlots), queue, poll.passed, whyPassed, refused, heldProvider))
+			pullSlots.say(walkAccount(slotNumbers(freeSlots), queue, poll.passed, whyPassed, refused, heldProvider, startedNow))
 		}
 		said := account{
 			reason:     readmodel.IdleLine(passed, len(occupied)),

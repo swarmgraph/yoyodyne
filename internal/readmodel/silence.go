@@ -89,6 +89,13 @@ type Activity struct {
 	// which a failure to start anything means something. Zero is a harness nothing
 	// has ever observed, and nothing is concluded from it.
 	Since time.Time
+	// WaitingSince is the earliest moment ready work can have been waiting with
+	// nothing started, as the scheduler's own records say (ReadyWaitingSince),
+	// and zero where they say nothing. A stall is counted from the later of it
+	// and Since: work that became ready a minute ago after an idle night has
+	// waited a minute, not the night, and a scheduler that has just restarted
+	// has not yet left anything waiting.
+	WaitingSince time.Time
 	// Ready is how much admitted work the tracker itself calls ready. It is the
 	// whole of what separates a stall from a drained queue, and it costs a tracker
 	// read, which is why Unexplained answers without it.
@@ -164,9 +171,14 @@ type Activity struct {
 // when, over how much ready work, and — where it has not — what accounts for it.
 type Silence struct {
 	Stalled bool `json:"stalled,omitempty"`
-	// Since is when anything last held a developer slot, whether by starting or
-	// by ending. The age of the stall is measured from it.
+	// Since is when ready work began waiting with nothing starting: the later of
+	// when anything last held a developer slot, by starting or ending, and when
+	// the scheduler's own records date the wait from. The age of the stall is
+	// measured from it.
 	Since time.Time `json:"since,omitempty"`
+	// WaitingSince is when the scheduler's own records date the wait from, where
+	// they date it at all.
+	WaitingSince time.Time `json:"waiting_since,omitempty"`
 	// Ready is how much admitted work waited through it.
 	Ready int `json:"ready,omitempty"`
 	// Explains is what accounts for nothing having started, on a reading that is
@@ -277,14 +289,16 @@ func (a Activity) threshold() time.Duration {
 	return DefaultStallThreshold
 }
 
-// ReadSilence says whether the harness has gone quiet with work waiting.
+// ReadSilence says whether the harness has gone quiet with work waiting: ready
+// work has waited past the threshold with nothing starting, counted from the
+// later of the last held slot and when the scheduler's records date the wait.
 //
 // A drained queue is answered last rather than first, because it is the one
 // answer that costs a tracker read: everything above it is derived from records
 // the caller already holds, and Unexplained is what lets a caller skip the read
 // entirely.
 func ReadSilence(activity Activity) Silence {
-	silence := Silence{Since: activity.Since, Ready: activity.Ready}
+	silence := Silence{Since: activity.Since, Ready: activity.Ready, WaitingSince: activity.WaitingSince}
 	if explains := activity.explanation(); explains != "" {
 		silence.Explains = explains
 		return silence
@@ -292,6 +306,14 @@ func ReadSilence(activity Activity) Silence {
 	if activity.Ready <= 0 {
 		silence.Explains = "the tracker reports nothing ready to pull"
 		return silence
+	}
+	if !activity.WaitingSince.IsZero() && activity.Now.Sub(activity.WaitingSince) < activity.threshold() {
+		silence.Explains = "the scheduler's records date any wait for ready work from " + activity.WaitingSince.Local().Format("15:04 MST") +
+			", less than " + activity.threshold().String() + " ago"
+		return silence
+	}
+	if activity.WaitingSince.After(silence.Since) {
+		silence.Since = activity.WaitingSince
 	}
 	silence.Stalled = true
 	return silence

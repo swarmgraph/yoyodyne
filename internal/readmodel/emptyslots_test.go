@@ -60,7 +60,7 @@ func TestAnEmptySlotUnderAHoldIsWhoeverPlacedTheHold(t *testing.T) {
 	t.Parallel()
 
 	held := runstate.EmptySlots{Cause: ownership.EmptySlotHold, Reason: "new work is held", ReadyUnread: true, Slots: []int{2}}
-	transitions := []runstate.WatchTransition{emptySlotNote("watch-1", moment, held)}
+	transitions := []runstate.WatchTransition{emptySlotNote("watch-1", moment.Add(-time.Hour), held)}
 	operator := runstate.IntakeHold{HeldBy: runstate.IntakeHolderOperator}
 	empty, _ := readEmptySlots(Sources{Sessions: fakeSessions{transitions: transitions}}, emptySlotsReading{free: 1, startable: 2, intake: operator, held: true}, nil, moment)
 	if empty == nil || !empty.Owner.Owner.IsOperator() || empty.Owner.Reason != ownership.OperatorOwnHold {
@@ -164,4 +164,100 @@ func TestForgeWaitSlotsNamesTheRunsWaitingOnGitHub(t *testing.T) {
 	}
 }
 
+// An empty slot is a problem only once ready work has waited beside it past
+// the stall alarm's bound, counted from the first account of the stretch: a
+// slot the next polls fill is not said, and neither is the account an earlier
+// session left before a restart, while the session now choosing has not made
+// its first pull.
+func TestAnEmptySlotIsSaidOnlyOnceReadyWorkHasWaitedPastTheBound(t *testing.T) {
+	t.Parallel()
+
+	notKnown := runstate.EmptySlots{Cause: ownership.EmptySlotNotKnown, Reason: "the queue holds ready work and the scheduler passed none of it over, yet started nothing into the slot",
+		Slots: []int{2}, Ready: 1}
+	read := func(transitions []runstate.WatchTransition) *EmptySlots {
+		empty, problem := readEmptySlots(Sources{Sessions: fakeSessions{transitions: transitions}}, emptySlotsReading{free: 1, startable: 1}, nil, moment)
+		if problem != "" {
+			t.Fatalf("readEmptySlots() problem = %q", problem)
+		}
+		return empty
+	}
+
+	// Work newly ready after an idle spell: the slot has stood empty for three
+	// minutes after the session last said none was.
+	fresh := []runstate.WatchTransition{
+		emptySlotNote("watch-1", moment.Add(-2*time.Hour), runstate.EmptySlots{Cleared: true, Ended: runstate.EmptySlotsNoReadyWork}),
+		emptySlotNote("watch-1", moment.Add(-3*time.Minute), notKnown),
+	}
+	if empty := read(fresh); empty != nil {
+		t.Fatalf("empty = %+v, want nothing said for a slot empty three minutes", empty)
+	}
+
+	// A restart: the old session stopped, or simply went quiet, and the new one
+	// has written nothing yet.
+	before := []runstate.WatchTransition{
+		{SessionID: "watch-old", State: runstate.WatchWatching, At: moment.Add(-3 * time.Hour)},
+		emptySlotNote("watch-old", moment.Add(-time.Hour), notKnown),
+		{SessionID: "watch-new", State: runstate.WatchWatching, At: moment.Add(-4 * time.Minute)},
+	}
+	if empty := read(before); empty != nil {
+		t.Fatalf("empty = %+v, want nothing said before the restarted session's first pull", empty)
+	}
+	// Its first pull starts a stretch of its own, not yet past the bound.
+	restarted := append(append([]runstate.WatchTransition(nil), before...), emptySlotNote("watch-new", moment.Add(-3*time.Minute), notKnown))
+	if empty := read(restarted); empty != nil {
+		t.Fatalf("empty = %+v, want nothing said three minutes into the restarted session's stretch", empty)
+	}
+
+	// Ready work that has really waited: the stretch began past the bound, and
+	// a change of reason within it does not restart it.
+	rule := runstate.EmptySlots{Cause: ownership.EmptySlotRule, Reason: "a rule keeps yoyodyne-a out", Slots: []int{2}, Ready: 1}
+	waited := []runstate.WatchTransition{
+		emptySlotNote("watch-1", moment.Add(-2*time.Hour), runstate.EmptySlots{Cleared: true, Ended: runstate.EmptySlotsNoReadyWork}),
+		emptySlotNote("watch-1", moment.Add(-EmptySlotsProblemAfter-time.Minute), notKnown),
+		emptySlotNote("watch-1", moment.Add(-2*time.Minute), rule),
+	}
+	empty := read(waited)
+	if empty == nil || empty.Cause != ownership.EmptySlotRule {
+		t.Fatalf("empty = %+v, want the slot said once ready work has waited past the bound", empty)
+	}
+	if rendered := (Standing{ObservedAt: moment, EmptySlots: empty}).renderRunning(); !strings.Contains(rendered, "  problem: developer slot 2 left empty with 1 ready item waiting") {
+		t.Fatalf("renderRunning() = %q, want the wait said as a problem", rendered)
+	}
+}
+
 func first(empty *EmptySlots, _ string) *EmptySlots { return empty }
+
+// The wait for ready work is dated from the scheduler's own records: the
+// stretch of empty slots the newest running session has standing, that
+// session's start where it has none, and nothing where no session runs.
+func TestReadyWaitingSinceIsWorkedOutFromTheWatchLog(t *testing.T) {
+	t.Parallel()
+
+	notKnown := runstate.EmptySlots{Cause: ownership.EmptySlotNotKnown, Reason: "not known", Slots: []int{2}, Ready: 1}
+	start := runstate.WatchTransition{SessionID: "watch-1", State: runstate.WatchWatching, At: moment.Add(-3 * time.Hour)}
+	if since := ReadyWaitingSince([]runstate.WatchTransition{start}, time.Time{}); !since.Equal(start.At) {
+		t.Fatalf("ReadyWaitingSince() = %s, want the session's start %s where it has no account standing", since, start.At)
+	}
+	waiting := []runstate.WatchTransition{start,
+		emptySlotNote("watch-1", moment.Add(-time.Hour), runstate.EmptySlots{Cleared: true, Ended: runstate.EmptySlotsNoReadyWork}),
+		emptySlotNote("watch-1", moment.Add(-20*time.Minute), notKnown),
+		emptySlotNote("watch-1", moment.Add(-5*time.Minute), runstate.EmptySlots{Cause: ownership.EmptySlotRule, Reason: "a rule", Slots: []int{2}, Ready: 1}),
+	}
+	if since := ReadyWaitingSince(waiting, time.Time{}); !since.Equal(moment.Add(-20 * time.Minute)) {
+		t.Fatalf("ReadyWaitingSince() = %s, want the stretch's start", since)
+	}
+	// The session's own reading, taken before a pull, dates the wait no earlier
+	// than its previous pull where no stretch stands, and the stretch where one
+	// does.
+	pulled := moment.Add(-30 * time.Second)
+	if since := ReadyWaitingSince([]runstate.WatchTransition{start}, pulled); !since.Equal(pulled) {
+		t.Fatalf("ReadyWaitingSince() = %s, want the previous pull %s", since, pulled)
+	}
+	if since := ReadyWaitingSince(waiting, pulled); !since.Equal(moment.Add(-20 * time.Minute)) {
+		t.Fatalf("ReadyWaitingSince() = %s, want the standing stretch's start over the previous pull", since)
+	}
+	stopped := append(append([]runstate.WatchTransition(nil), waiting...), runstate.WatchTransition{SessionID: "watch-1", State: runstate.WatchStopped, At: moment})
+	if since := ReadyWaitingSince(stopped, time.Time{}); !since.IsZero() {
+		t.Fatalf("ReadyWaitingSince() = %s, want nothing where no session runs", since)
+	}
+}
