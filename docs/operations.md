@@ -9766,7 +9766,7 @@ that fails, or takes longer than five seconds, doubles the wait before that
 reading is asked for again — up to a minute for the standing and three minutes
 for the throughput and the spend — and the first quick answer puts it back on
 its ordinary clock. While it is backed off the page says so where it says when
-it asks again: `asks again in 20s, less often while the dashboard answers
+it asks again: `asks again in 20 seconds, less often while the dashboard answers
 slowly or not at all`.
 
 1. **Waiting on you** — every entry waiting on the operator with a step he can
@@ -9844,17 +9844,17 @@ slowly or not at all`.
    from three lists: every entry on the needs-a-human line, every factory
    problem, and every run and conversation held on provider capacity, each
    entry said once however many of those lists carry it. The page groups it
-   under one heading per kind, broken first, each heading saying how many are
-   under it: **broken**, part of the factory itself is not working: a part
-   that is down, a task that keeps failing, or a record that cannot be read (a
+   under one heading per kind, what is not working first, each heading saying how many are
+   under it: **Not working**, a part of the harness is down, a task keeps
+   failing, or a record cannot be read (a
    product pass failing over and over, a part the supervisor left down, a run
    record that will not read, the tracker or GitHub not answering);
-   **stalled**, work on an open item, or a run still going, that should be
-   moving and is not (a queue nothing pulls, a run that ended owing a step on
+   **Stalled**, work that should be moving and is not, on an open item or in a
+   run still going (a queue nothing pulls, a run that ended owing a step on
    an item still open, a merge whose checks cannot be read); and
-   **degraded**, work still running, but slower or limited, including work
-   held until the AI provider has capacity for it.
-   Last comes **Leftovers of
+   **Slowed**, work running slower or limited, including work held until the
+   AI provider has capacity.
+   Last comes **Cleanup after
    finished work**, which opens closed with its count in the heading and is
    never counted as stalled: a finished run's entry on a closed item, and a run
    whose clean-up the maintenance pass handed to the development manager, each
@@ -9954,9 +9954,10 @@ slowly or not at all`.
    status` prints [under the four lines](#where-the-harness-stands-the-four-lines),
    by name, opening with the three lists its lane report opens with —
    **Completed** and **Handed off** in the last 24 hours, and **Blocked on a
-   human** — one line per entry, or `none`; then its lane; its status as a word in a badge — **blocked**, **stale**,
-   or **working**, derived by the read model and never by the page — and,
-   where the word is not `working`, why, in the terminal's words, both halves
+   human** — one line per entry, or `none`; then its lane; its status in words in a badge — **blocked**, **behind on its passes**,
+   or **working**, for the read model's `blocked`, `stale` and `working`,
+   derived by the read model and never by the page — and,
+   where the status is not `working`, why, in the terminal's words, both halves
    where an instance is stale and blocked at once; under any word, the pass it
    missed since its last completed one, in the words its `yoyo status` line
    uses, with the time in the reader's zone; when its last pass
@@ -9990,8 +9991,8 @@ shows a zero for a line the model did not answer.
 Every distinction survives without colour. A state is a word in a badge as
 well as a tint, a problem is `Could not be read` as well as a red rule, a
 waiting run and a blocked one differ in the word and in a solid against a
-dashed rule, a program manager that is working, blocked, or stale differs in
-the word and in a solid, a dashed, or a dotted rule, the largest pile is listed first as well as being bold, and the
+dashed rule, a program manager that is working, blocked, or behind on its passes differs in
+the words and in a solid, a dashed, or a dotted rule, the largest pile is listed first as well as being bold, and the
 stages are joined by an arrow character rather than by a coloured bar. The page
 follows the reader's light or dark setting and their reduced-motion setting,
 and holds its badges' edges under forced colours.
@@ -10068,9 +10069,10 @@ entry of a grouping, the card shows the item whole under plain labels: **Id**,
 **Notes**, and **Run**. A field the item has nothing in says `none`, so a blank
 is never mistaken for a field the page did not read, and prose keeps its line
 breaks. **Run** is the run the harness last made for the item, in the words
-`yoyo status <item>` lists it in: `in flight — developing, 12m elapsed, $3.41
-so far` for one still going; `preserved: stopped, reviewing — work preserved,
-checked` for one that ended with its change still on a branch or in a checkout;
+`yoyo status <item>` lists it in, with the stage and the time in the page's
+own words: `in flight — developing, 12 minutes elapsed, $3.41 so far` for one
+still going; `preserved: stopped, in review — work preserved, checked` for one
+that ended with its change still on a branch or in a checkout;
 and otherwise that nothing is in flight or preserved and what the latest run
 came to, `work gone, checked` or `no artifacts recorded`. What survives is
 looked for in the repository as the card is read, exactly as `yoyo status` looks
