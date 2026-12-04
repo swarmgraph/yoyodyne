@@ -24,6 +24,13 @@ const output = process.env.DASHBOARD_BROWSER_OUTPUT;
 // the phone window runs every other check.
 const readiness = /@ready/;
 
+// Chromium will not start normally inside a developer run's sandbox, but
+// started as one process it does, so `make dashboard-browser-one-process` sets
+// DASHBOARD_BROWSER_ONE_PROCESS to 1 and Chromium is launched that way. That
+// run is the developer's own evidence only: the harness's run outside the
+// sandbox, which never sets it, decides a change.
+const launchOptions = process.env.DASHBOARD_BROWSER_ONE_PROCESS === "1" ? { args: ["--single-process"] } : {};
+
 module.exports = defineConfig({
   testDir: "./tests",
   outputDir: path.join(output, "results"),
@@ -36,6 +43,7 @@ module.exports = defineConfig({
     headless: true,
     screenshot: "only-on-failure",
     trace: "off",
+    launchOptions,
   },
   projects: [
     {

@@ -9,15 +9,12 @@
 const { test, expect } = require("@playwright/test");
 const { openLoaded } = require("../samples");
 const { sections, sectionNamed } = require("../sections");
-const { failsToday, marksNameTests, designPass } = require("../marks");
+const { failsToday, marksNameTests } = require("../marks");
 
-// The parts of the page today's page fails this check on, each with why, in
-// both windows. Every other section fits in both.
-const runningNow = "on today's page a run's stage label in Running now (.phase) never wraps, so the long sample's longest stage stretches the grid of cards past the window's right edge; " + designPass + " sets lists in one column that fits the window";
-const marks = {
-  "the page": { reason: "today's page scrolls sideways: " + runningNow },
-  "Running now": { reason: runningNow },
-};
+// The parts of the page today's page fails this check on, each with why. The
+// design pass set lists in one column that fits the window, so none fails it
+// now.
+const marks = {};
 marksNameTests(marks, ["the page", "the header", ...sections.map((section) => section.heading)]);
 
 // pastTheEdge names the first few elements under root that a person can see

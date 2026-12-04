@@ -38,7 +38,9 @@
             <p id="summary-stopped" class="summary-stopped" role="alert" hidden></p>
             <dl id="summary-answers" class="answers">
               <div class="answer">
-                <dt>Landed</dt>
+                <dt>
+                  <button class="fold" type="button" data-fold="summary:Landed" aria-expanded="true">Landed</button>
+                </dt>
                 <dd>
                   <p class="answer-says">2 code changes</p>
                   <ul class="answer-lines">
@@ -61,10 +63,15 @@
                       </div>
                     </li>
                   </ul>
+                  <p class="show-all-line" hidden>
+                    <button class="show-all" type="button" data-show-all="summary:Landed">Show all 2</button>
+                  </p>
                 </dd>
               </div>
               <div class="answer">
-                <dt>Documents published</dt>
+                <dt>
+                  <button class="fold" type="button" data-fold="summary:Documents published" aria-expanded="true">Documents published</button>
+                </dt>
                 <dd>
                   <p class="answer-says">1 document</p>
                   <ul class="answer-lines">
@@ -78,10 +85,15 @@
                       </div>
                     </li>
                   </ul>
+                  <p class="show-all-line" hidden>
+                    <button class="show-all" type="button" data-show-all="summary:Documents published">Show all 1</button>
+                  </p>
                 </dd>
               </div>
               <div class="answer">
-                <dt>In progress</dt>
+                <dt>
+                  <button class="fold" type="button" data-fold="summary:In progress" aria-expanded="true">In progress</button>
+                </dt>
                 <dd>
                   <p class="answer-says">3 runs</p>
                   <ul class="answer-lines">
@@ -116,10 +128,15 @@
                       </div>
                     </li>
                   </ul>
+                  <p class="show-all-line" hidden>
+                    <button class="show-all" type="button" data-show-all="summary:In progress">Show all 3</button>
+                  </p>
                 </dd>
               </div>
               <div class="answer">
-                <dt>Blocked</dt>
+                <dt>
+                  <button class="fold" type="button" data-fold="summary:Blocked" aria-expanded="true">Blocked</button>
+                </dt>
                 <dd>
                   <p class="answer-says">2 things waiting on somebody other than you</p>
                   <ul class="answer-lines">
@@ -145,10 +162,15 @@
                       </div>
                     </li>
                   </ul>
+                  <p class="show-all-line" hidden>
+                    <button class="show-all" type="button" data-show-all="summary:Blocked">Show all 2</button>
+                  </p>
                 </dd>
               </div>
               <div class="answer">
-                <dt>Ended without landing</dt>
+                <dt>
+                  <button class="fold" type="button" data-fold="summary:Ended without landing" aria-expanded="true">Ended without landing</button>
+                </dt>
                 <dd>
                   <p class="answer-says">4 runs</p>
                   <ul class="answer-lines">
@@ -171,10 +193,15 @@
                       </div>
                     </li>
                   </ul>
+                  <p class="show-all-line" hidden>
+                    <button class="show-all" type="button" data-show-all="summary:Ended without landing">Show all 2</button>
+                  </p>
                 </dd>
               </div>
               <div class="answer">
-                <dt>Needs your decision</dt>
+                <dt>
+                  <button class="fold" type="button" data-fold="summary:Needs your decision" aria-expanded="true">Needs your decision</button>
+                </dt>
                 <dd>
                   <p class="answer-says">1 thing only you can do</p>
                   <ul class="answer-lines">
@@ -188,6 +215,9 @@
                       </div>
                     </li>
                   </ul>
+                  <p class="show-all-line" hidden>
+                    <button class="show-all" type="button" data-show-all="summary:Needs your decision">Show all 1</button>
+                  </p>
                 </dd>
               </div>
               <div class="answer">
@@ -222,9 +252,21 @@
               <span id="documents-due"></span>
             </p>
           </div>
-          <ul id="usage-limits" class="usage-limits" hidden></ul>
-          <ul id="owner-interventions" class="usage-limits" aria-label="The operator's interventions" hidden></ul>
-          <ul id="unhandled-reports" class="usage-limits" aria-label="Unhandled reports" hidden></ul>
+          <div id="usage-limits-block" class="folded-list" hidden>
+            <h3 id="usage-limits-head" class="list-head"></h3>
+            <ul id="usage-limits" class="usage-limits"></ul>
+            <p id="usage-limits-more" class="show-all-line" hidden></p>
+          </div>
+          <div id="owner-interventions-block" class="folded-list" hidden>
+            <h3 id="owner-interventions-head" class="list-head"></h3>
+            <ul id="owner-interventions" class="usage-limits"></ul>
+            <p id="owner-interventions-more" class="show-all-line" hidden></p>
+          </div>
+          <div id="unhandled-reports-block" class="folded-list" hidden>
+            <h3 id="unhandled-reports-head" class="list-head"></h3>
+            <ul id="unhandled-reports" class="usage-limits"></ul>
+            <p id="unhandled-reports-more" class="show-all-line" hidden></p>
+          </div>
           <div class="section-ready">
             <dl id="tiles" class="tiles">
               <div class="tile">
@@ -250,9 +292,7 @@
                 </dd>
               </div>
               <div class="tile tile-quiet">
-                <dt>
-                  <button class="grouping-open tile-label" type="button" data-grouping="attention">Needs a human</button>
-                </dt>
+                <dt>Needs a human</dt>
                 <dd>
                   <span class="figure">nothing</span>
                   <span class="unit">waiting on the operator or anybody else</span>
@@ -267,13 +307,13 @@
                 </dd>
               </div>
               <div class="tile">
-                <dt>
-                  <button class="grouping-open tile-label" type="button" data-grouping="spend:days">Cost</button>
-                </dt>
+                <dt>Cost</dt>
                 <dd>
                   <span class="figure">$0.00</span>
                   <span class="unit">in the last 24 hours</span>
                   <span class="detail">$0.00 in the last 7 days</span>
+                  <span> </span>
+                  <button class="grouping-open tile-list" type="button" data-grouping="spend:days">Every day for the past 30 days</button>
                 </dd>
               </div>
             </dl>
@@ -296,32 +336,52 @@
           </div>
           <div class="section-ready">
             <ul id="live-problems" class="degraded" hidden></ul>
-            <ul id="cards" class="cards">
-              <li class="card card-run">
-                <div class="card-head">
-                  <span class="card-kind">developer run</span>
-                  <span class="phase">developing</span>
-                </div>
-                <h3 class="card-title">
-                  <button class="item-open" type="button" data-item="yoyodyne-6u6">The dashboard shows each developer slot's preferred labels</button>
-                </h3>
-                <p class="card-meta">
-                  <button class="item-open item-id" type="button" data-item="yoyodyne-6u6">yoyodyne-6u6</button>
-                  <span class="sep"> · </span>
-                  <span class="elapsed">15m elapsed</span>
-                  <span class="sep"> · </span>
-                  <span class="spend">$1.12 so far</span>
-                </p>
-                <p class="card-slot">In developer slot 1, which prefers the reliability label.</p>
-                <p class="card-provenance">claude-code · claude-opus-5 · account default</p>
-                <p class="card-id">started 2026-09-19 13:50:00 · run-3f0a8c2e5d7b4e19a6c1d0f2b8e4a7c3</p>
-              </li>
-            </ul>
-            <ul id="slots-idle" class="slots-idle" aria-label="Developer slots standing idle">
-              <li class="slot-idle">Developer slot 2 is free and prefers the usability, product or performance labels.</li>
-              <li class="slot-idle">Developer slot 3 is free and prefers no label.</li>
-            </ul>
-            <ul id="slots-for-epics" class="slots-idle" aria-label="Why the free developer slots take nothing in epic mode" hidden></ul>
+            <div id="cards-block" class="folded-list">
+              <h3 id="cards-head" class="list-head">
+                <button class="fold" type="button" data-fold="cards" aria-expanded="true">Runs and turns in flight (1)</button>
+              </h3>
+              <ul id="cards" class="cards">
+                <li class="card card-run">
+                  <div class="card-head">
+                    <span class="card-kind">developer run</span>
+                    <span class="phase">developing</span>
+                  </div>
+                  <h3 class="card-title">
+                    <button class="item-open" type="button" data-item="yoyodyne-6u6">The dashboard shows each developer slot's preferred labels</button>
+                  </h3>
+                  <p class="card-meta">
+                    <button class="item-open item-id" type="button" data-item="yoyodyne-6u6">yoyodyne-6u6</button>
+                    <span class="sep"> · </span>
+                    <span class="elapsed">15m elapsed</span>
+                    <span class="sep"> · </span>
+                    <span class="spend">$1.12 so far</span>
+                  </p>
+                  <p class="card-slot">In developer slot 1, which prefers the reliability label.</p>
+                  <p class="card-provenance">claude-code · claude-opus-5 · account default</p>
+                  <p class="card-id">started 2026-09-19 13:50:00 · run-3f0a8c2e5d7b4e19a6c1d0f2b8e4a7c3</p>
+                </li>
+              </ul>
+              <p id="cards-more" class="show-all-line" hidden>
+                <button class="show-all" type="button" data-show-all="cards">Show all 1</button>
+              </p>
+            </div>
+            <div id="slots-idle-block" class="folded-list">
+              <h3 id="slots-idle-head" class="list-head">
+                <button class="fold" type="button" data-fold="slots-idle" aria-expanded="true">Developer slots standing idle (2)</button>
+              </h3>
+              <ul id="slots-idle" class="slots-idle">
+                <li class="slot-idle">Developer slot 2 is free and prefers the usability, product or performance labels.</li>
+                <li class="slot-idle">Developer slot 3 is free and prefers no label.</li>
+              </ul>
+              <p id="slots-idle-more" class="show-all-line" hidden>
+                <button class="show-all" type="button" data-show-all="slots-idle">Show all 2</button>
+              </p>
+            </div>
+            <div id="slots-for-epics-block" class="folded-list" hidden>
+              <h3 id="slots-for-epics-head" class="list-head"></h3>
+              <ul id="slots-for-epics" class="slots-idle"></ul>
+              <p id="slots-for-epics-more" class="show-all-line" hidden></p>
+            </div>
             <p id="live-note" class="footnote">no conversation has a turn in flight.</p>
           </div>
         </section>
@@ -333,36 +393,40 @@
           <div class="section-ready">
             <ol id="stages" class="stages">
               <li class="stage stage-admitted">
-                <button class="grouping-open stage-label" type="button" data-grouping="admitted">Admitted</button>
+                <span class="stage-label">Admitted</span>
                 <span class="stage-figure">0</span>
                 <span class="stage-unit">items</span>
               </li>
               <li class="stage stage-clear">
-                <button class="grouping-open stage-label" type="button" data-grouping="held">Held back</button>
+                <span class="stage-label">Held back</span>
                 <span class="stage-figure">0</span>
                 <span class="stage-unit">items not startable now</span>
               </li>
               <li class="stage stage-clear">
-                <button class="grouping-open stage-label" type="button" data-grouping="startable">Startable</button>
+                <span class="stage-label">Startable</span>
                 <span class="stage-figure">0</span>
                 <span class="stage-unit">nothing is waiting to be pulled</span>
               </li>
               <li class="stage stage-flowing">
-                <button class="grouping-open stage-label" type="button" data-grouping="running">Running</button>
+                <span class="stage-label">Running</span>
                 <span class="stage-figure">1</span>
                 <span class="stage-unit">developer run</span>
+                <span> </span>
+                <button class="grouping-open stage-list" type="button" data-grouping="running">List the 1 item</button>
                 <ul class="piles">
                   <li class="pile">
                     <span class="pile-figure">1</span>
-                    <button class="grouping-open pile-label" type="button" data-grouping="stage:developing">developing</button>
+                    <span class="pile-label">developing</span>
+                    <span> </span>
+                    <button class="grouping-open pile-list" type="button" data-grouping="stage:developing">List the 1 item</button>
                   </li>
                 </ul>
               </li>
               <li class="stage stage-landed">
-                <button class="grouping-open stage-label" type="button" data-grouping="landed:today">Landed</button>
+                <span class="stage-label">Landed</span>
                 <span class="stage-figure">0</span>
                 <span class="stage-unit">today</span>
-                <button class="grouping-open stage-detail" type="button" data-grouping="landed:week">no runs in the last 7 days</button>
+                <span class="stage-detail">no runs in the last 7 days</span>
               </li>
             </ol>
             <ul id="pipeline-problems" class="degraded" hidden></ul>

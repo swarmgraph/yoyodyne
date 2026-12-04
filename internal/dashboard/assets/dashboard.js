@@ -140,6 +140,92 @@ var standingWarningAgeSeconds = 5 * 60;
     }
   }
 
+  // ---- folding a list, and how many of its rows it shows --------------------
+
+  // Every list on the page folds one way, the way the dashboard page design
+  // pass sets (docs/designs/dashboard-page-design-pass.md): one button in its
+  // heading, carrying aria-expanded, that hides or shows the list's rows and
+  // opens nothing else. A list shows at most rowsOnLoad rows, and where it
+  // holds more, a button under it reads "Show all N" and shows the rest; a
+  // folded list that holds more still offers it, and pressing it opens the
+  // list whole. folded and shownWhole are what the operator chose for each
+  // list, by its key, kept only until the page is reloaded, so the page's
+  // regular rereading draws every list as he left it.
+  var rowsOnLoad = 10;
+  var folded = {};
+  var shownWhole = {};
+
+  // foldList fills heading with the list's folding button, worded label, and
+  // more with its Show all button, once list holds its rows. heading and more
+  // are elements the caller placed around list; closedOnLoad is whether the
+  // list is folded until the operator opens it.
+  function foldList(key, heading, label, list, more, closedOnLoad) {
+    var rows = Array.prototype.filter.call(list.childNodes, function (row) { return Boolean(row.tagName); });
+    var button = el("button", "fold", label);
+    button.setAttribute("type", "button");
+    button.setAttribute("data-fold", key);
+    var all = el("button", "show-all");
+    all.setAttribute("type", "button");
+    all.setAttribute("data-show-all", key);
+    var draw = function () {
+      var isFolded = Object.prototype.hasOwnProperty.call(folded, key) ? folded[key] : Boolean(closedOnLoad);
+      var whole = Boolean(shownWhole[key]);
+      button.setAttribute("aria-expanded", isFolded ? "false" : "true");
+      setHidden(list, isFolded);
+      rows.forEach(function (row, at) { setHidden(row, !whole && at >= rowsOnLoad); });
+      all.textContent = whole ? "Show the first " + rowsOnLoad + " only" : "Show all " + rows.length;
+      setHidden(more, rows.length <= rowsOnLoad || (isFolded && whole));
+    };
+    button.addEventListener("click", function () {
+      folded[key] = button.getAttribute("aria-expanded") === "true";
+      draw();
+    });
+    all.addEventListener("click", function () {
+      shownWhole[key] = !shownWhole[key];
+      if (shownWhole[key]) {
+        folded[key] = false;
+      }
+      draw();
+    });
+    clear(heading);
+    heading.appendChild(button);
+    clear(more);
+    more.appendChild(all);
+    draw();
+  }
+
+  // foldedList is a list drawn whole by its caller: a heading of the given
+  // tag and class, the list, and the line its Show all button sits on, in
+  // that order, in a block of their own. rows is called with the list to fill
+  // it before the folding is applied.
+  function foldedList(key, headingTag, headingClass, label, listClass, rows, closedOnLoad) {
+    var block = el("div", "folded-list");
+    block.setAttribute("data-list", key);
+    var heading = el(headingTag, headingClass);
+    var list = el("ul", listClass);
+    var more = el("p", "show-all-line");
+    rows(list);
+    block.appendChild(heading);
+    block.appendChild(list);
+    block.appendChild(more);
+    foldList(key, heading, label, list, more, closedOnLoad);
+    return block;
+  }
+
+  // foldShownList folds one of the lists the page's shell holds, drawn under
+  // its id: its block, heading, and Show all line carry the same id with
+  // -block, -head, and -more after it. A list with no rows hides its block.
+  function foldShownList(id, label, closedOnLoad) {
+    var list = document.getElementById(id);
+    var block = document.getElementById(id + "-block");
+    setHidden(block, list.firstChild === null);
+    if (list.firstChild === null) {
+      setHidden(list, false);
+      return;
+    }
+    foldList(id, document.getElementById(id + "-head"), label, list, document.getElementById(id + "-more"), closedOnLoad);
+  }
+
   function show(state) {
     page.setAttribute("data-state", state);
   }
@@ -753,20 +839,21 @@ var standingWarningAgeSeconds = 5 * 60;
 
   // ---- section 1: the status band ----------------------------------------
 
-  // tile is one tile of the band. A tile given a grouping has its label open
-  // the list behind its figure, as a stage's label does in the pipeline.
-  function tile(label, figure, unit, detail, className, grouping) {
+  // tile is one tile of the band. A tile given a grouping offers, under its
+  // figure, the button that lists what is behind it, as a stage does in the
+  // pipeline; its label is only a label. listed, where given, is how many
+  // that list holds, where it is not the figure.
+  function tile(label, figure, unit, detail, className, grouping, listed) {
     var item = el("div", "tile" + (className ? " " + className : ""));
-    var head = el("dt", null, grouping ? null : label);
-    if (grouping) {
-      head.appendChild(groupingOpener(grouping, "tile-label", label));
-    }
-    item.appendChild(head);
+    item.appendChild(el("dt", null, label));
     var value = el("dd");
     value.appendChild(el("span", "figure", figure));
     value.appendChild(el("span", "unit", unit));
     if (detail) {
       value.appendChild(el("span", "detail", detail));
+    }
+    if (grouping) {
+      appendListOpener(value, grouping, listed === undefined ? figure : listed, "tile-list");
     }
     item.appendChild(value);
     return item;
@@ -788,7 +875,7 @@ var standingWarningAgeSeconds = 5 * 60;
     if (usage && usage.problem) {
       list.appendChild(el("li", null, "not fully read: " + usage.problem));
     }
-    setHidden(list, list.childNodes.length === 0);
+    foldShownList("usage-limits", "Usage readings (" + list.childNodes.length + ")");
   }
 
   // renderOwnerInterventions is how often the operator was asked or stepped
@@ -802,7 +889,6 @@ var standingWarningAgeSeconds = 5 * 60;
     var reading = model.standing && model.standing.owner_interventions;
     var weeks = (reading && reading.weeks) || [];
     if (reading && reading.recorded) {
-      list.appendChild(el("li", null, "The operator's interventions (asks put to him, his messages to the roles, and hand steps; a floor):"));
       [reading.day].concat(weeks).forEach(function (stretch) {
         list.appendChild(el("li", null, stretch.label + ": " + stretch.says));
       });
@@ -810,7 +896,7 @@ var standingWarningAgeSeconds = 5 * 60;
     if (reading && reading.problem) {
       list.appendChild(el("li", null, "not fully read: " + reading.problem));
     }
-    setHidden(list, list.childNodes.length === 0);
+    foldShownList("owner-interventions", "The operator's interventions: asks put to him, his messages to the roles, and hand steps; a floor");
   }
 
   // renderUnhandledReports is the reports line yoyo status prints, and under
@@ -828,7 +914,7 @@ var standingWarningAgeSeconds = 5 * 60;
         list.appendChild(el("li", null, addressee.says));
       });
     }
-    setHidden(list, list.childNodes.length === 0);
+    foldShownList("unhandled-reports", "Unhandled reports");
   }
 
   function renderBand() {
@@ -861,8 +947,8 @@ var standingWarningAgeSeconds = 5 * 60;
       // place, exactly as the terminal does, and the reason is listed under the
       // tiles.
       if (standing[line.problem]) {
-        // The attention line still opens its list, so the reason it could not
-        // be read is readable in full rather than only as a dash.
+        // The attention line still lists its entries, so the reason it could
+        // not be read is readable in full rather than only as a dash.
         tiles.appendChild(tile(line.label, "—", "could not be read", null, "tile-unreadable", line.list === "needs_human" ? "attention" : null));
         return;
       }
@@ -916,11 +1002,12 @@ var standingWarningAgeSeconds = 5 * 60;
   // the page's most important line; the detail is the line's whole count, which
   // is the figure the terminal prints, and then each role's and the harness's
   // beside it. It asks for attention when something waits on the operator.
-  // Its label opens the list of the entries, each of which opens a card.
+  // Under it, "List the N items" opens the list of every entry waiting, each
+  // of which opens a card.
   function needsHumanTile(label, standing) {
     var entries = standing.needs_human;
     if (entries.length === 0) {
-      return tile(label, "nothing", "waiting on the operator or anybody else", null, "tile-quiet", "attention");
+      return tile(label, "nothing", "waiting on the operator or anybody else", null, "tile-quiet");
     }
     var counts = byMover(entries);
     var operator = counts[0];
@@ -941,7 +1028,7 @@ var standingWarningAgeSeconds = 5 * 60;
     }
     var waiting = entries.filter(function (entry) { return !entry.outside_epics; }).length;
     var detail = parts.length ? "of " + count(waiting, "thing") + " waiting in all; " + parts.join("; ") : null;
-    return tile(label, String(operator.number), plural(operator.number, "thing") + " waiting on the operator", detail, operator.number > 0 ? "tile-attention" : null, "attention");
+    return tile(label, String(operator.number), plural(operator.number, "thing") + " waiting on the operator", detail, operator.number > 0 ? "tile-attention" : null, "attention", waiting);
   }
 
   function landedTile() {
@@ -960,18 +1047,26 @@ var standingWarningAgeSeconds = 5 * 60;
   // costTile is the spend box's figure said once more at the top of the page,
   // from the same reading: the last twenty-four hours, with the last seven days
   // beside it. Its label opens the month, as the box's own does.
+  // costTile is the spend in the band. Under its figure, the spend's own
+  // link lists every day of the past 30, as the spend section's does; it is
+  // worded by what it lists and is not a heading.
   function costTile() {
     var spend = model.spend;
+    var made;
     if (!spend) {
-      return tile("Cost", model.spendError ? "—" : "…", model.spendError ? "could not be read" : "pricing the month", null, model.spendError ? "tile-unreadable" : "tile-waiting", "spend:days");
+      made = tile("Cost", model.spendError ? "—" : "…", model.spendError ? "could not be read" : "pricing the month", null, model.spendError ? "tile-unreadable" : "tile-waiting");
+    } else if (spend.problem) {
+      made = tile("Cost", "—", "could not be read", null, "tile-unreadable");
+    } else {
+      var day = windowNamed(spend, "last 24 hours");
+      var week = windowNamed(spend, "last 7 days");
+      made = tile("Cost", (day.floor ? "≥ " : "") + (day.cost_text || money(day.cost_usd)), "in the last 24 hours", (week.floor ? "at least " : "") + (week.cost_text || money(week.cost_usd)) + " in the last 7 days", null);
     }
-    if (spend.problem) {
-      return tile("Cost", "—", "could not be read", null, "tile-unreadable", "spend:days");
-    }
-    var day = windowNamed(spend, "last 24 hours");
-    var week = windowNamed(spend, "last 7 days");
-    return tile("Cost", (day.floor ? "≥ " : "") + (day.cost_text || money(day.cost_usd)), "in the last 24 hours", (week.floor ? "at least " : "") + (week.cost_text || money(week.cost_usd)) + " in the last 7 days", null, "spend:days");
+    made.childNodes[1].appendChild(el("span", null, " "));
+    made.childNodes[1].appendChild(groupingOpener("spend:days", "tile-list", "Every day for the past 30 days"));
+    return made;
   }
+
 
   // ---- section 2: what the harness is spending ----------------------------
 
@@ -1164,10 +1259,11 @@ var standingWarningAgeSeconds = 5 * 60;
     clear(cards);
     running.forEach(function (run) { cards.appendChild(runCard(run)); });
     working.forEach(function (turn) { cards.appendChild(turnCard(turn)); });
+    foldShownList("cards", "Runs and turns in flight (" + (running.length + working.length) + ")");
     var slots = document.getElementById("slots-idle");
     clear(slots);
     idle.forEach(function (slot) { slots.appendChild(el("li", "slot-idle", sentence(slot.says))); });
-    setHidden(slots, idle.length === 0);
+    foldShownList("slots-idle", "Developer slots standing idle (" + idle.length + ")");
     // In epic mode, free slots with nothing in the named epics ready to start
     // are said as that, in the read model's words, with what each epic waits
     // on: it is not a problem, and nobody is asked to move it.
@@ -1180,7 +1276,7 @@ var standingWarningAgeSeconds = 5 * 60;
         forEpics.appendChild(el("li", "slot-idle", "In " + wait.epic + ": " + wait.says));
       });
     }
-    setHidden(forEpics, !epicSlots);
+    foldShownList("slots-for-epics", "Why the free developer slots take nothing in epic mode");
     // The half that could be read and is empty says so in words, so an
     // unreadable other half does not leave a readable emptiness looking like
     // part of the failure.
@@ -1238,18 +1334,20 @@ var standingWarningAgeSeconds = 5 * 60;
   // in full.
   function stage(label, figure, unit, className, grouping) {
     var item = el("li", "stage" + (className ? " " + className : ""));
-    item.appendChild(groupingOpener(grouping, "stage-label", label));
+    item.appendChild(el("span", "stage-label", label));
     item.appendChild(el("span", "stage-figure", figure));
     item.appendChild(el("span", "stage-unit", unit));
+    appendListOpener(item, grouping, figure, "stage-list");
     return item;
   }
 
-  // pile is one pile under a stage: a figure, and a label that opens the list
-  // of the items in it.
+  // pile is one pile under a stage: a figure, its label, and the button that
+  // lists the items in it.
   function pile(grouping, figure, label, className) {
     var entry = el("li", "pile" + (className ? " " + className : ""));
     entry.appendChild(el("span", "pile-figure", figure));
-    entry.appendChild(groupingOpener(grouping, "pile-label", label));
+    entry.appendChild(el("span", "pile-label", label));
+    appendListOpener(entry, grouping, figure, "pile-list");
     return entry;
   }
 
@@ -1303,8 +1401,10 @@ var standingWarningAgeSeconds = 5 * 60;
       var today = windowNamed(throughput, "today");
       var week = windowNamed(throughput, "last 7 days");
       var landed = stage("Landed", String(today.landed), "today", "stage-landed", "landed:today");
-      // The week is a grouping of its own, opened from its own line.
-      landed.appendChild(groupingOpener("landed:week", "stage-detail", count(week.landed, "run") + " in the last 7 days"));
+      // The week is a grouping of its own, listed from its own line.
+      var weekLine = el("span", "stage-detail", count(week.landed, "run") + " in the last 7 days");
+      appendListOpener(weekLine, "landed:week", String(week.landed), "stage-list");
+      landed.appendChild(weekLine);
       stages.appendChild(landed);
     } else if (throughput || model.throughputError) {
       stages.appendChild(stage("Landed", "—", "could not be read", "stage-unreadable", "landed:today"));
@@ -1609,6 +1709,7 @@ var standingWarningAgeSeconds = 5 * 60;
     instances.forEach(function (instance) {
       list.appendChild(managerRow(instance));
     });
+    foldShownList("managers-list", "Instances (" + instances.length + ")");
     section("managers", "ready");
   }
 
@@ -1652,7 +1753,8 @@ var standingWarningAgeSeconds = 5 * 60;
       var row = el("li", "held");
       // The heading's counts are the read model's words: how many wait to land and
       // how many left the queue, a change handed back among the second.
-      row.appendChild(el("h3", "held-title", "Merge queue for " + queue.target_branch + ": " + queue.counts_says));
+      var title = el("h3", "held-title");
+      row.appendChild(title);
       if (queue.refusal) {
         row.appendChild(el("p", "held-reason", "Not in use: " + queue.refusal.requirement + " What would let it be used: " + queue.refusal.step + "."));
       }
@@ -1698,6 +1800,9 @@ var standingWarningAgeSeconds = 5 * 60;
         entries.appendChild(item);
       });
       row.appendChild(entries);
+      var more = el("p", "show-all-line");
+      row.appendChild(more);
+      foldList("queue:" + queue.target_branch, title, "Merge queue for " + queue.target_branch + ": " + queue.counts_says, entries, more);
       list.appendChild(row);
     });
     section("queues", "ready");
@@ -1733,9 +1838,8 @@ var standingWarningAgeSeconds = 5 * 60;
     var list = document.getElementById("mcp-list");
     clear(list);
     var head = el("li", "held");
-    head.appendChild(el("h3", "held-title", calls.calls === 0
-      ? "No MCP calls in the last 24 hours; " + calls.recorded + " in the record"
-      : calls.calls + " MCP call(s) in the last 24 hours: " + mcpOutcomes(calls)));
+    var title = el("h3", "held-title");
+    head.appendChild(title);
     var tools = el("ul", "held-list");
     (calls.tools || []).forEach(function (tool) {
       tools.appendChild(el("li", "held-reason", tool.tool + " (" + tool.class + "): " + mcpOutcomes(tool)));
@@ -1744,6 +1848,11 @@ var standingWarningAgeSeconds = 5 * 60;
       tools.appendChild(el("li", "held-reason", "asked for a tool not on the caller's list: " + calls.not_on_list + " refused"));
     }
     head.appendChild(tools);
+    var more = el("p", "show-all-line");
+    head.appendChild(more);
+    foldList("mcp-tools", title, calls.calls === 0
+      ? "No MCP calls in the last 24 hours; " + calls.recorded + " in the record"
+      : calls.calls + " MCP call(s) in the last 24 hours: " + mcpOutcomes(calls), tools, more);
     if (calls.unknown_acts) {
       head.appendChild(el("p", "held-reason", calls.unknown_acts + " act call(s) in the record may or may not have happened; check each before it is asked again, with yoyo mcp calls --unknown at your terminal."));
     }
@@ -1831,11 +1940,10 @@ var standingWarningAgeSeconds = 5 * 60;
 
   // The read model puts every blocked entry in one group (blocked_groups), and
   // the page draws the groups as it is given them, grouping nothing itself
-  // (docs/designs/blocked-list-groups.md). Every group opens and closes and is
-  // closed when the page loads; a closed group still shows its name and count.
-  // openBlockedGroups is the groups the operator opened, kept only until the
-  // page is reloaded, so a poll that draws the list again leaves them open.
-  var openBlockedGroups = {};
+  // (docs/designs/blocked-list-groups.md). Every group folds by the one button
+  // in its heading and is folded when the page loads; a folded group still
+  // shows its name and count. A group the operator opens stays open across the
+  // page's rereading until the page is reloaded, as every list does.
 
   function stepLines(step) {
     var lines = [];
@@ -1922,21 +2030,10 @@ var standingWarningAgeSeconds = 5 * 60;
     var section = el("div", "problem-kind problem-kind-blocked");
     section.appendChild(el("h3", "problem-kind-heading", "Blocked (" + counted + (outside ? ", not counting " + outside + " outside the open epics" : "") + "): work waiting on a decision somebody has not made yet"));
     groups.forEach(function (group) {
-      var details = el("details", "blocked-group blocked-group-" + group.key.replace(/[^a-z0-9-]/g, "-") + (group.key === "yours" ? " blocked-yours" : ""));
+      var details = el("div", "blocked-group blocked-group-" + group.key.replace(/[^a-z0-9-]/g, "-") + (group.key === "yours" ? " blocked-yours" : ""));
       details.setAttribute("data-blocked-group", group.key);
-      if (openBlockedGroups[group.key]) {
-        details.setAttribute("open", "");
-      }
-      details.addEventListener("toggle", function () {
-        if (details.open) {
-          openBlockedGroups[group.key] = true;
-        } else {
-          delete openBlockedGroups[group.key];
-        }
-      });
-      var summary = el("summary", "problem-kind-summary");
-      summary.appendChild(el("h4", "problem-kind-heading", blockedGroupHeading(group)));
-      details.appendChild(summary);
+      var heading = el("h4", "problem-kind-heading");
+      details.appendChild(heading);
       var list = el("ul", "held-list");
       (group.entries || []).forEach(function (entry) {
         var problem = byIdentity[entry.identity];
@@ -1965,6 +2062,9 @@ var standingWarningAgeSeconds = 5 * 60;
         list.appendChild(row);
       });
       details.appendChild(list);
+      var more = el("p", "show-all-line");
+      details.appendChild(more);
+      foldList("blocked:" + group.key, heading, blockedGroupHeading(group), list, more, true);
       section.appendChild(details);
     });
     return section;
@@ -1974,7 +2074,8 @@ var standingWarningAgeSeconds = 5 * 60;
   // the Blocked list and never inside it, in the read model's groups
   // (report_groups). A report is never said to be blocked: each row reads as a
   // report not yet handled, a critical one marked so in words, and the list
-  // has its own count. Every group is closed when the page loads.
+  // has its own count. The list and every group in it are folded when the
+  // page loads.
   function renderReportGroups(groups, problems) {
     var byIdentity = {};
     problems.forEach(function (problem) { byIdentity[problem.identity] = problem; });
@@ -1988,38 +2089,17 @@ var standingWarningAgeSeconds = 5 * 60;
       }
     });
     var section = el("div", "problem-kind problem-kind-reports");
-    var whole = el("details", "report-groups");
+    var whole = el("div", "report-groups");
     whole.setAttribute("data-report-groups", "");
-    if (openBlockedGroups["reports"]) {
-      whole.setAttribute("open", "");
-    }
-    whole.addEventListener("toggle", function () {
-      if (whole.open) {
-        openBlockedGroups["reports"] = true;
-      } else {
-        delete openBlockedGroups["reports"];
-      }
-    });
-    var head = el("summary", "problem-kind-summary");
-    head.appendChild(el("h3", "problem-kind-heading", "Reports not yet handled: " + counted + (outside ? ", not counting " + outside + " outside the open epics" : "")));
+    var head = el("h3", "problem-kind-heading");
     whole.appendChild(head);
+    var all = el("ul", "report-group-list");
+    whole.appendChild(all);
     groups.forEach(function (group) {
-      var opened = "report:" + group.key;
-      var details = el("details", "report-group report-group-" + group.key.replace(/[^a-z0-9-]/g, "-"));
+      var details = el("li", "report-group report-group-" + group.key.replace(/[^a-z0-9-]/g, "-"));
       details.setAttribute("data-report-group", group.key);
-      if (openBlockedGroups[opened]) {
-        details.setAttribute("open", "");
-      }
-      details.addEventListener("toggle", function () {
-        if (details.open) {
-          openBlockedGroups[opened] = true;
-        } else {
-          delete openBlockedGroups[opened];
-        }
-      });
-      var summary = el("summary", "problem-kind-summary");
-      summary.appendChild(el("h4", "problem-kind-heading", group.name + ": " + group.count + (group.says ? ". " + group.says : "")));
-      details.appendChild(summary);
+      var heading = el("h4", "problem-kind-heading");
+      details.appendChild(heading);
       var list = el("ul", "held-list");
       (group.entries || []).forEach(function (entry) {
         var problem = byIdentity[entry.identity];
@@ -2029,8 +2109,14 @@ var standingWarningAgeSeconds = 5 * 60;
         list.appendChild(problemRow(problem, entry.critical ? "critical report not yet handled" : "report not yet handled"));
       });
       details.appendChild(list);
-      whole.appendChild(details);
+      var more = el("p", "show-all-line");
+      details.appendChild(more);
+      foldList("report:" + group.key, heading, group.name + ": " + group.count + (group.says ? ". " + group.says : ""), list, more, true);
+      all.appendChild(details);
     });
+    var allMore = el("p", "show-all-line");
+    whole.appendChild(allMore);
+    foldList("reports", head, "Reports not yet handled: " + counted + (outside ? ", not counting " + outside + " outside the open epics" : ""), all, allMore, true);
     section.appendChild(whole);
     return section;
   }
@@ -2065,20 +2151,17 @@ var standingWarningAgeSeconds = 5 * 60;
       if (ofKind.length === 0) {
         return;
       }
-      var heading = named.heading + " (" + ofKind.length + "): " + named.says;
-      // A group that opens closed is a details element whose summary carries
-      // the heading and the count, so the number is read without opening it.
-      var group = el(named.closed ? "details" : "div", "problem-kind problem-kind-" + named.kind);
-      if (named.closed) {
-        var summary = el("summary", "problem-kind-summary");
-        summary.appendChild(el("h3", "problem-kind-heading", heading));
-        group.appendChild(summary);
-      } else {
-        group.appendChild(el("h3", "problem-kind-heading", heading));
-      }
+      // A kind that opens folded still carries its count in its heading, so
+      // the number is read without opening it.
+      var group = el("div", "problem-kind problem-kind-" + named.kind);
+      var heading = el("h3", "problem-kind-heading");
+      group.appendChild(heading);
       var list = el("ul", "held-list");
       ofKind.forEach(function (problem) { list.appendChild(problemRow(problem)); });
       group.appendChild(list);
+      var more = el("p", "show-all-line");
+      group.appendChild(more);
+      foldList("problems:" + named.kind, heading, named.heading + " (" + ofKind.length + "): " + named.says, list, more, named.closed);
       kinds.appendChild(group);
     });
     section("factory", "ready");
@@ -2153,6 +2236,21 @@ var standingWarningAgeSeconds = 5 * 60;
     var button = opener("data-item", id, el("button", "item-open" + (className ? " " + className : ""), text));
     button.addEventListener("click", function () { showCard(id, { element: button, kind: "data-item", key: id }); });
     return button;
+  }
+
+  // appendListOpener puts under a figure the one button that opens the list of
+  // the items behind it, worded "List the N items". A figure that could not
+  // be read, or is still being read, has no N, and its button reads "List the
+  // items": the list says why. A figure with nothing in it offers no list. A
+  // heading, a label, or a folding control never opens one.
+  function appendListOpener(parent, key, figure, className) {
+    var counted = /^[0-9]+$/.test(String(figure));
+    if (!key || (counted && Number(figure) === 0) || (!counted && figure !== "—" && figure !== "…")) {
+      return;
+    }
+    var text = !counted ? "List the items" : "List the " + figure + (Number(figure) === 1 ? " item" : " items");
+    parent.appendChild(el("span", null, " "));
+    parent.appendChild(groupingOpener(key, className, text));
   }
 
   function groupingOpener(key, className, text) {
@@ -2594,6 +2692,28 @@ var standingWarningAgeSeconds = 5 * 60;
     return row;
   }
 
+  // A card opens on what is recorded (docs/designs/dashboard-page-design-pass.md):
+  // it shows the fields that hold a value, and names the ones that do not
+  // together in one last line, "Not recorded: Target branch, Build on disk",
+  // rather than a row each. unrecorded is the words a field is drawn with
+  // when its record holds nothing, and gatherUnrecorded moves every such
+  // field of a card into that one line, once the card is drawn.
+  var unrecorded = { "none": true, "not recorded": true, "not recorded yet": true, "none recorded": true, "none is recorded": true };
+
+  function gatherUnrecorded(fields) {
+    var missing = [];
+    Array.prototype.slice.call(fields.childNodes).forEach(function (row) {
+      if (!row.tagName || row.childNodes.length !== 2 || !unrecorded[row.childNodes[1].textContent.trim()]) {
+        return;
+      }
+      missing.push(row.childNodes[0].textContent);
+      fields.removeChild(row);
+    });
+    if (missing.length > 0) {
+      fields.appendChild(field("Not recorded", missing.join(", "), "card-field-unrecorded"));
+    }
+  }
+
   // runField is the run the harness last made for the item, in the words the
   // terminal lists a run in: in flight with its phase and spend, ended with
   // its outcome and what remains of its change, and the facts under it.
@@ -2663,6 +2783,7 @@ var standingWarningAgeSeconds = 5 * 60;
     fields.appendChild(runField(item));
     // The last recurring pass handed this item, in the read model's own words.
     fields.appendChild(field("Last pass", item.considered_problem ? "could not be read: " + item.considered_problem : (item.last_considered ? item.last_considered.says : "no recurring pass has been handed this item")));
+    gatherUnrecorded(fields);
     section("card", "ready");
   }
 
@@ -3083,6 +3204,7 @@ var standingWarningAgeSeconds = 5 * 60;
     heading.textContent = entry.label;
     note.textContent = (entry.id || entry.work_item_id || entry.label) + " · read " + clock(standing.observed_at);
     entryFields(entry);
+    gatherUnrecorded(document.getElementById("card-fields"));
     section("card", "ready");
   }
 
@@ -3711,7 +3833,8 @@ var standingWarningAgeSeconds = 5 * 60;
 
   function summaryAnswer(answer, at) {
     var item = el("div", "answer" + (answer.unread ? " answer-unread" : ""));
-    item.appendChild(el("dt", null, answer.heading));
+    var heading = el("dt", null, answer.heading);
+    item.appendChild(heading);
     var says = el("dd", null);
     says.appendChild(el("p", "answer-says", answer.says));
     if ((answer.detail || []).length > 0) {
@@ -3747,6 +3870,9 @@ var standingWarningAgeSeconds = 5 * 60;
         list.appendChild(line);
       });
       says.appendChild(list);
+      var more = el("p", "show-all-line");
+      says.appendChild(more);
+      foldList("summary:" + answer.heading, heading, answer.heading, list, more);
     }
     item.appendChild(says);
     return item;
