@@ -4,18 +4,32 @@ kind: design
 title: A design not yet published is checked against the admitted work it touches
 supports:
     - v1-goals
+covers:
+    - internal/orchestrator/documentoverlap.go
+    - internal/designagreement
+    - internal/chat/agreement.go
+checked_at: 06b04e05c617be8b9d15928b469ce9787daa068d
 status: active
 revisions:
     - action: created
       by: architect
       at: 2026-11-20T19:30:37.522534Z
       reason: 'yoyodyne-ifd.78.8: the ruling on how a design not yet published is checked against admitted work. Overlap is found by the harness, listed in the architect''s and the Lead Product Manager''s passes until answered, and judged by the architect, who revises, records agreement, or reports the conflict to the Lead Product Manager. Names four build pieces.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T01:39:43.123038Z
+      reason: 'yoyodyne-ihd7.8: records the code this design describes, checked against main at 06b04e05: the overlap list in internal/orchestrator/documentoverlap.go, the agreement note''s wording in internal/designagreement, and the architect''s agree action in internal/chat/agreement.go. The section''s text is unchanged.'
 approvals:
     - policy: approvals.designs
       revision: 0
       by: harness
       at: 2026-11-20T19:30:37.522534Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3211, for document-3211.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 1
+      by: harness
+      at: 2026-12-04T01:39:43.123038Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5019, for document-5019.1 under the automatic approval policy
 ---
 # A design not yet published is checked against the admitted work it touches
 
