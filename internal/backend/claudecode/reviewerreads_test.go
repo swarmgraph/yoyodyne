@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	backendapi "github.com/mason-bryant/yoyodyne/internal/backend"
+	"github.com/mason-bryant/yoyodyne/internal/backend/claudecode/claudecodetest"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 )
@@ -153,6 +154,9 @@ type readingCLI struct {
 }
 
 func (c *readingCLI) Run(_ context.Context, command execution.Command, observer execution.OutputObserver) (execution.ProcessResult, error) {
+	if claudecodetest.IsReadingGuardCheck(command) {
+		return claudecodetest.AnswerReadingGuardCheck(command, false), nil
+	}
 	c.command = command
 	if command.Stdin != nil {
 		_, _ = io.ReadAll(command.Stdin)

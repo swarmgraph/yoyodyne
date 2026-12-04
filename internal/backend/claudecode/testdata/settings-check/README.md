@@ -30,7 +30,21 @@ output, unedited, one answer per line. Neither was written by hand.
   as the other recordings' tests do, and the hooks answer drops the catalogue of
   every hook event.
 
-**Where they came from.** `2.1.286 (Claude Code)` (`claude --version`), the
+- `claude-2.1.332-reading-guard.jsonl` is the answer to the check
+  `../../readingcheck.go` makes before a reviewer or an architect reading its
+  checkout starts: `initialize` and `get_hooks_listing`, asked with a reading
+  session's flags and its `yoyo reads guard` hook. The CLI lists the hook as one
+  it will run. `claude-2.1.332-reading-guard-safe-mode.jsonl` is the same with
+  `--safe-mode` added: the hook is still listed, marked `"disabled":true`. Both
+  were recorded on 2026-12-03 by the developer run for yoyodyne-fg96 from
+  `2.1.332 (Claude Code)` at `~/.local/bin/claude`, with a fresh, empty
+  `CLAUDE_CONFIG_DIR`, no network, and the hook's command given as
+  `yoyo reads guard /checkout || exit 2`; the tests put the real hook command in
+  its place. They are trimmed to what the check reads: the `initialize` answer
+  keeps only `claude_code_version`, and the hooks answer drops the catalogue of
+  every hook event.
+
+**Where the 2.1.286 files came from.** `2.1.286 (Claude Code)` (`claude --version`), the
 Homebrew cask build at `/opt/homebrew/Caskroom/claude-code@latest/2.1.286/claude`,
 recorded on 2026-10-09 by the developer run for yoyodyne-ifd.435.24. The CLI ran
 with a fresh, empty `CLAUDE_CONFIG_DIR` and no login, in an empty directory, with
