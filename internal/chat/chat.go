@@ -1894,12 +1894,13 @@ func (s *Session) send(ctx context.Context, message string) (Reply, error) {
 	for round := 0; ; round++ {
 		answer, err := s.takeTurn(ctx, permit, prompt, operatorMessage, &reply, false, resultsInPrompt)
 		// The turn block-named calls were handed back in says whether its reply
-		// carried their blocks; a turn that failed carried none.
+		// carried their blocks; a turn that failed never put them in front of
+		// the role, and carried none.
 		settled := answer
 		if err != nil {
 			settled = ""
 		}
-		if settleErr := errors.Join(s.settleHandedBackBlockCalls(settled), s.settleBlockCallsSentAlready(settled)); settleErr != nil {
+		if settleErr := errors.Join(s.settleHandedBackBlockCalls(settled, err), s.settleBlockCallsSentAlready(settled)); settleErr != nil {
 			err = errors.Join(err, settleErr)
 		}
 		spent.Turns++

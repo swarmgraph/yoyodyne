@@ -5,6 +5,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/oneline"
 	"github.com/mason-bryant/yoyodyne/internal/spend"
 )
 
@@ -97,15 +98,26 @@ func (s *Session) handBlockCallsBack() error {
 
 // settleHandedBackBlockCalls records, for every call handed back in the turn
 // just taken, whether its reply carried the block, and files the report on
-// each. An empty reply is a turn that failed, which resent nothing.
-func (s *Session) settleHandedBackBlockCalls(reply string) error {
+// each. A turn that failed never put the hand-back in front of the role, so
+// its calls are recorded as not handed back, with the failure as the reason.
+func (s *Session) settleHandedBackBlockCalls(reply string, failure error) error {
 	handed := s.blockCallsHandedBack
 	s.blockCallsHandedBack = nil
+	if failure != nil {
+		why := "the turn it was handed back in failed: " + oneline.Bound(execution.NewRedactor(s.options.RedactValues...).Redact(failure.Error()), maxHandBackFailureBytes)
+		return s.settleBlockCalls(handed, func(call backend.ToolCall) backend.BlockCallOutcome {
+			return backend.BlockCallOutcome{Call: call, Why: why}
+		})
+	}
 	return s.settleBlockCalls(handed, func(call backend.ToolCall) backend.BlockCallOutcome {
 		block, _ := backend.BlockName(call.Tool)
-		return backend.BlockCallOutcome{Call: call, HandedBack: true, Resent: reply != "" && backend.CarriesBlock(reply, block)}
+		return backend.BlockCallOutcome{Call: call, HandedBack: true, Resent: backend.CarriesBlock(reply, block)}
 	})
 }
+
+// maxHandBackFailureBytes bounds the failure quoted in why a call was not
+// handed back, so its report stays two sentences.
+const maxHandBackFailureBytes = 300
 
 // settleUnhandedBlockCalls records that this round's block-named calls could
 // not be handed back, and why, and files the report on each.
@@ -152,7 +164,7 @@ func (s *Session) settleBlockCallsSentAlready(reply string) error {
 // ends, however it ends.
 func (s *Session) settleBlockCallsAtEnd() error {
 	return errors.Join(
-		s.settleHandedBackBlockCalls(""),
+		s.settleHandedBackBlockCalls("", errors.New("the message ended before the turn answered")),
 		s.settleUnhandedBlockCalls("the message ended before another turn could be taken"),
 	)
 }

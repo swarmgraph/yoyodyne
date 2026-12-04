@@ -6,6 +6,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/oneline"
 	"github.com/mason-bryant/yoyodyne/internal/spend"
 )
 
@@ -20,9 +21,10 @@ const handBackPromptWhat = `Nothing about the change has moved, so give your who
 // it carried reaches the harness only as a block in the reply.
 //
 // Where the call cannot be handed back — the reviewer's session failed or
-// named no session to resume — or the resumed session fails or answers from
-// another session, the first answer is the one judged, and the call is
-// reported as not resent. Either way the tool-use report on each call is filed
+// named no session to resume, or the review was started behind a launch gate,
+// which allows one start — or the resumed turn fails or answers from another
+// session, the first answer is the one judged, and the call is recorded and
+// reported as not handed back, with why. Either way the tool-use report on each call is filed
 // here, saying what became of it (spend.BlockCallObserver). The resumed
 // invocation does not hand back again: a block-named call in it is reported
 // as any other unexpected call is.
@@ -78,6 +80,11 @@ func (r Reviewer) handBackBlockCalls(ctx context.Context, provider spend.Metered
 		return result, settle(notHandedBack("the reviewer's session failed in the same reply"))
 	case result.SessionID == "":
 		return result, settle(notHandedBack("the provider named no session to resume"))
+	case first.LaunchGate != nil:
+		// A review started behind a launch gate may start the provider once:
+		// the gate is spent on the first launch, so a resumed turn could not
+		// start, and the call is settled now rather than said to be handed back.
+		return result, settle(notHandedBack("the review was started in a way that allows the reviewer to be started only once, so it could not be asked again"))
 	}
 
 	handed := request.subject()
@@ -94,16 +101,33 @@ func (r Reviewer) handBackBlockCalls(ctx context.Context, provider spend.Metered
 	second.HandsBackBlockCalls = false
 	resent, err := provider.Run(ctx, second)
 	*sequence = *execution.NewSequence(*lastSequence)
-	if err != nil && backend.IsInvocationNotRecorded(err) {
-		return result, errors.Join(err, settle(handedBack(calls, "")))
-	}
-	if err != nil || resent.IsError || (resent.SessionID != "" && resent.SessionID != result.SessionID) {
-		// The first answer is judged: the resumed one is either missing or was
-		// given somewhere that never saw the evidence.
-		return result, settle(handedBack(calls, ""))
+	// A resumed turn that did not answer in the reviewer's own session never
+	// put the hand-back in front of the reviewer that made the call, so the
+	// call is settled as not handed back, with why, and the first answer is
+	// the one judged.
+	switch {
+	case err != nil && backend.IsInvocationNotRecorded(err):
+		return result, errors.Join(err, settle(notHandedBack(resumeFailed(err.Error()))))
+	case err != nil:
+		return result, settle(notHandedBack(resumeFailed(err.Error())))
+	case resent.IsError:
+		return result, settle(notHandedBack(resumeFailed(resent.DescribeFailure())))
+	case resent.SessionID != "" && resent.SessionID != result.SessionID:
+		return result, settle(notHandedBack("the resumed turn was answered from session " + resent.SessionID + " instead of the reviewer's own"))
 	}
 	return resent, settle(handedBack(calls, resent.FinalText))
 }
+
+// resumeFailed is why a call could not be handed back when the turn it was
+// handed back in failed, with the failure redacted by the caller's report and
+// kept to one bounded line.
+func resumeFailed(failure string) string {
+	return "the turn it was handed back in failed: " + oneline.Bound(failure, maxResumeFailureBytes)
+}
+
+// maxResumeFailureBytes bounds the failure quoted in why a call was not
+// handed back, so a report stays two sentences.
+const maxResumeFailureBytes = 300
 
 // handedBack is each call's outcome once it was handed back, resent where
 // reply carries its block.

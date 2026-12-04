@@ -2,6 +2,7 @@ package review
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -30,12 +31,16 @@ func (p *toolUsePile) List() ([]report.Report, error) {
 // what it was asked.
 type scriptedReviewer struct {
 	results  []backendapi.RunResult
+	errs     []error
 	requests []backendapi.RunRequest
 }
 
 func (s *scriptedReviewer) Run(_ context.Context, request backendapi.RunRequest) (backendapi.RunResult, error) {
 	index := len(s.requests)
 	s.requests = append(s.requests, request)
+	if index < len(s.errs) && s.errs[index] != nil {
+		return backendapi.RunResult{LastEvent: request.LastSequence}, s.errs[index]
+	}
 	result := s.results[index]
 	result.Backend = domain.BackendClaudeCode
 	result.Process = execution.ProcessResult{Status: execution.ProcessSucceeded}
@@ -53,7 +58,14 @@ const (
 // as a tool, and whose second answer is second.
 func reviewWithBlockCall(t *testing.T, second string) (Result, *scriptedReviewer, *toolUsePile, []execution.Event) {
 	t.Helper()
-	provider := &scriptedReviewer{results: []backendapi.RunResult{
+	return reviewWithBlockCallAs(t, second, nil, nil)
+}
+
+// reviewWithBlockCallAs is reviewWithBlockCall with the review started behind
+// gate, and with the second invocation failing with secondErr.
+func reviewWithBlockCallAs(t *testing.T, second string, gate *execution.LaunchGate, secondErr error) (Result, *scriptedReviewer, *toolUsePile, []execution.Event) {
+	t.Helper()
+	provider := &scriptedReviewer{errs: []error{nil, secondErr}, results: []backendapi.RunResult{
 		{
 			SessionID: "review-session",
 			FinalText: blockCallVerdict,
@@ -68,6 +80,7 @@ func reviewWithBlockCall(t *testing.T, second string) (Result, *scriptedReviewer
 		return nil
 	})
 	request.Spend.ProductID = "yoyodyne"
+	request.LaunchGate = gate
 	reviewer := Reviewer{Backend: provider, Clock: reviewClock{}, Model: testReviewModel,
 		ToolUse: tooluse.Watch{Reports: pile, RepositoryID: "yoyodyne", Clock: reviewClock{}, Problem: func(err error) { t.Errorf("tool-use report: %v", err) }}}
 	result, err := reviewer.Review(context.Background(), request)
@@ -131,5 +144,49 @@ func TestAReviewerBlockCallNotResentIsNeverApplied(t *testing.T) {
 	}
 	if len(pile.reports) != 1 || pile.reports[0].Severity != report.SeverityCritical || !strings.Contains(pile.reports[0].Message, "did not send a yoyodyne-report block afterwards") {
 		t.Fatalf("tool-use reports = %#v, want one critical report saying the block was not resent", pile.reports)
+	}
+}
+
+// A review started behind a launch gate may start the reviewer only once, so
+// the call is not handed back, and the record and the report say so and why
+// rather than claiming a hand-back that could not happen.
+func TestAGatedReviewSaysItsBlockCallWasNotHandedBack(t *testing.T) {
+	t.Parallel()
+
+	result, provider, pile, events := reviewWithBlockCallAs(t, "", &execution.LaunchGate{}, nil)
+	if len(provider.requests) != 1 {
+		t.Fatalf("invocations = %d, want the gated reviewer started once", len(provider.requests))
+	}
+	if result.Decision != DecisionApprove || len(result.Reports) != 0 {
+		t.Fatalf("result = decision %q, %d report(s), want the first answer judged and nothing applied from the call", result.Decision, len(result.Reports))
+	}
+	if eventPayload(events, execution.EventBlockCallHandedBack) != "" {
+		t.Fatal("a hand-back was recorded that never happened")
+	}
+	if settled := eventPayload(events, execution.EventBlockCallSettled); !strings.Contains(settled, `"handed_back":false`) || !strings.Contains(settled, "started only once") {
+		t.Fatalf("settled = %q, want the call recorded as not handed back, with why", settled)
+	}
+	if len(pile.reports) != 1 || pile.reports[0].Severity != report.SeverityCritical || !strings.Contains(pile.reports[0].Message, "could not hand it back to the reviewer, because the review was started in a way that allows the reviewer to be started only once") {
+		t.Fatalf("tool-use reports = %#v", pile.reports)
+	}
+}
+
+// A resumed turn that fails never put the hand-back in front of the reviewer,
+// so the call is recorded and reported as not handed back, with the failure.
+func TestAReviewerBlockCallWhoseResumeFailsWasNotHandedBack(t *testing.T) {
+	t.Parallel()
+
+	result, provider, pile, events := reviewWithBlockCallAs(t, "", nil, errors.New("the provider refused the resume"))
+	if len(provider.requests) != 2 {
+		t.Fatalf("invocations = %d, want one hand-back tried", len(provider.requests))
+	}
+	if result.Decision != DecisionApprove {
+		t.Fatalf("result = %#v, want the first answer judged", result)
+	}
+	if settled := eventPayload(events, execution.EventBlockCallSettled); !strings.Contains(settled, `"handed_back":false`) || !strings.Contains(settled, "the provider refused the resume") {
+		t.Fatalf("settled = %q, want the call recorded as not handed back, with the failure", settled)
+	}
+	if len(pile.reports) != 1 || !strings.Contains(pile.reports[0].Message, "could not hand it back to the reviewer, because the turn it was handed back in failed: the provider refused the resume") {
+		t.Fatalf("tool-use reports = %#v", pile.reports)
 	}
 }

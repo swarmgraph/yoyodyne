@@ -958,7 +958,11 @@ applies nothing from the call; a write reaches it only as a block in the reply.
 In a conversation turn and in a review, the call's content is handed back to the
 role in a further turn of the same message, or a resumed turn of the reviewer's
 own session, telling it to send the block as text. A reply that already carries
-the block beside the call is not handed back. The event log records the hand-back
+the block beside the call is not handed back, and neither is a reviewer's call
+in a review started behind a launch gate, which may start the reviewer only
+once. A turn the call was handed back in that fails never reached the role, so
+the call is recorded as not handed back, with the failure as the reason. The
+event log records the hand-back
 as `block_call.handed_back` and what came of it as `block_call.settled`, and the
 report on the call is filed only then: an error saying the block was not resent,
 or why it could not be handed back, or a warning beginning

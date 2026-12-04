@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -168,6 +169,28 @@ func TestABlockCalledAsAToolBesideTheBlockIsNotHandedBack(t *testing.T) {
 		t.Fatalf("settled = %s", settled)
 	}
 	if len(toolUse.reports) != 1 || !strings.Contains(toolUse.reports[0].Message, "the same reply also carried the yoyodyne-report block") {
+		t.Fatalf("tool-use reports = %#v", toolUse.reports)
+	}
+}
+
+// A turn the call was handed back in that fails never put it in front of the
+// architect, so it is recorded and reported as not handed back, with why.
+func TestABlockCallWhoseHandBackTurnFailsWasNotHandedBack(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	session, provider, reports, toolUse := architectBlockCallSession(t, root, backendapi.RunResult{})
+	provider.errs = []error{nil, errors.New("the provider went away")}
+	if _, err := session.Send(context.Background(), "Check the design against main."); err == nil {
+		t.Fatal("Send() succeeded over a failed turn")
+	}
+	if len(reports.appended) != 0 {
+		t.Fatalf("collected = %#v, want nothing applied from the call", reports.appended)
+	}
+	if settled := onlyEventPayload(t, root, session, execution.EventBlockCallSettled); !strings.Contains(settled, `"handed_back":false`) || !strings.Contains(settled, "the provider went away") {
+		t.Fatalf("settled = %s, want the call recorded as not handed back, with the failure", settled)
+	}
+	if len(toolUse.reports) != 1 || !strings.Contains(toolUse.reports[0].Message, "could not hand it back to the architect, because the turn it was handed back in failed") {
 		t.Fatalf("tool-use reports = %#v", toolUse.reports)
 	}
 }
