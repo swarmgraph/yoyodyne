@@ -819,6 +819,11 @@ type Session struct {
 	mcpMessage *mcpcall.Caller
 	mcpRounds  map[capability.Capability]int
 	mcpSection *string
+	// blockCallsMade are this round's invocations that called a tool named
+	// after one of the harness's blocks, and blockCallsHandedBack are those
+	// handed back in the turn being taken; see blockcalls.go.
+	blockCallsMade       []blockCallInvocation
+	blockCallsHandedBack []blockCallInvocation
 	// pass names the recurring-task firing whose turns this session is taking,
 	// where one is, so a lane report it writes is stamped with it. It is empty on
 	// an operator's own conversation.
@@ -1731,6 +1736,18 @@ func (s *Session) servedByAlternate() string {
 // Each turn is recorded before the next begins, so a conversation interrupted
 // part way still resumes from what was actually said.
 func (s *Session) Send(ctx context.Context, message string) (Reply, error) {
+	s.blockCallsMade, s.blockCallsHandedBack = nil, nil
+	reply, err := s.send(ctx, message)
+	// A block-named call the message did not settle — the message ended before
+	// it could be handed back, or before the turn it was handed back in
+	// answered — is settled here, however the message ended (blockcalls.go).
+	if settleErr := s.settleBlockCallsAtEnd(); settleErr != nil {
+		err = errors.Join(err, settleErr)
+	}
+	return reply, err
+}
+
+func (s *Session) send(ctx context.Context, message string) (Reply, error) {
 	s.failureOutput = ""
 	s.providerFailed = false
 	if err := s.PublishDocuments(ctx); err != nil {
@@ -1876,6 +1893,16 @@ func (s *Session) Send(ctx context.Context, message string) (Reply, error) {
 	permit := budget.Decide(messageSpent(), s.options.MessageBudget).Permission
 	for round := 0; ; round++ {
 		answer, err := s.takeTurn(ctx, permit, prompt, operatorMessage, &reply, false, resultsInPrompt)
+		// The turn block-named calls were handed back in says whether its reply
+		// carried their blocks; a turn that failed never put them in front of
+		// the role, and carried none.
+		settled := answer
+		if err != nil {
+			settled = ""
+		}
+		if settleErr := errors.Join(s.settleHandedBackBlockCalls(settled, err), s.settleBlockCallsSentAlready(settled)); settleErr != nil {
+			err = errors.Join(err, settleErr)
+		}
 		spent.Turns++
 		s.freshPass = false
 		if round == 0 && errors.Is(err, errTurnInputTooLarge) {
@@ -1896,6 +1923,7 @@ func (s *Session) Send(ctx context.Context, message string) (Reply, error) {
 		reply.FailoverProblem = appendProblem(reply.FailoverProblem, s.failoverProblem)
 		reply.Evidence = s.Evidence()
 		if err != nil {
+			err = errors.Join(err, s.settleUnhandedBlockCalls("the turn it was made in failed"))
 			reply.Text = appendProse(reply.Text, answer)
 			reply.Wording = terms.MergeFindings(reply.Wording, s.replyWording(parsedReply{Prose: answer}))
 			return reply, err
@@ -2545,6 +2573,12 @@ func (s *Session) Send(ctx context.Context, message string) (Reply, error) {
 		if handBack {
 			continuation = renderHandedBackTrackerBlock(refused, maxTrackerRounds-trackerRounds, continuation)
 		}
+		// A call to a tool named after one of the harness's blocks is handed
+		// back ahead of whatever else this round carries, so the role can send
+		// the block it meant to (blockcalls.go).
+		if handBack := s.blockCallHandBack(); handBack != "" {
+			continuation = handBack + continuation
+		}
 		// A request refused past a tool's limit hands nothing back, but the
 		// role was still asking, so the decision is what ends the message and
 		// the stop is recorded rather than read as the role finishing.
@@ -2559,6 +2593,9 @@ func (s *Session) Send(ctx context.Context, message string) (Reply, error) {
 					return reply, err
 				}
 			}
+			if err := s.settleUnhandedBlockCalls("the message's budget allowed no further turn"); err != nil {
+				return reply, err
+			}
 			if err := s.recordMessageStopped(&reply, decision.Stop, messageSpent()); err != nil {
 				return reply, err
 			}
@@ -2566,6 +2603,9 @@ func (s *Session) Send(ctx context.Context, message string) (Reply, error) {
 		}
 		if continuation == "" {
 			break
+		}
+		if err := s.handBlockCallsBack(); err != nil {
+			return reply, err
 		}
 		permit = decision.Permission
 		prompt = continuation
@@ -2817,7 +2857,7 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 		Log:         s.options.Spend,
 		Attribution: s.spendAttribution(),
 		Clock:       s.options.Clock,
-		ToolUse:     s.options.ToolUse,
+		ToolUse:     s.toolUseObserver(),
 		// A turn the provider has already answered is not thrown away because the
 		// cost log would not take the line. The answer comes back and what is
 		// missing from the log is named on the reply instead. It accumulates
@@ -2869,6 +2909,10 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 		// recorded before it arrives here, so nothing about what is recorded
 		// depends on whether anybody was.
 		ReplySink: s.stream.write,
+		// A call to a tool named after one of the harness's blocks is handed
+		// back to the role in the next round of this message (blockcalls.go).
+		// A memory save is not a round of the message, so it hands nothing back.
+		HandsBackBlockCalls: !savingMemory && s.handsBackBlockCalls(),
 	}
 	policy := s.failoverPolicy()
 	configuredProvider := provider

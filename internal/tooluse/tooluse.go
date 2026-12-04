@@ -35,6 +35,11 @@ import (
 // error on a surface that can render nothing but the words.
 const ErrorLabel = "ERROR: unexpected tool use."
 
+// ResentLabel opens the report on a call to a tool named after one of the
+// harness's blocks whose block the role sent as text after all, so it reads as
+// a warning rather than an error: nothing was lost.
+const ResentLabel = "Unexpected tool use, corrected by the role."
+
 // GapLabel opens every report of tool use the harness could not fully see.
 const GapLabel = "Tool use not fully observed."
 
@@ -64,7 +69,7 @@ type Watch struct {
 	// Show, where set, is where each report is also printed, one line, as soon
 	// as it is filed, so a person watching the command that made the
 	// invocation sees it there and not only in the pile. The line is the
-	// report's own text, which opens with ErrorLabel or GapLabel.
+	// report's own text, which opens with ErrorLabel, ResentLabel or GapLabel.
 	Show io.Writer
 }
 
@@ -141,10 +146,16 @@ func (w Watch) observe(attribution spend.Attribution, request backend.RunRequest
 		}
 	}
 	invocation := describe(attribution, request, result)
-	redactor := execution.NewRedactor(request.RedactValues...)
 	var entries []pending
 	var fresh []pending
 	for index, call := range unexpected {
+		// A call to a tool named after a block, made where the caller hands it
+		// back, is reported by ObserveBlockCalls once the caller knows whether
+		// the role resent it, so the report says so rather than only that the
+		// call was refused.
+		if request.HandsBackBlockCalls && call.Kind == backend.ToolKindBlock && call.Parent == "" {
+			continue
+		}
 		key := callKey(attribution, request, result, call, index)
 		if filed[key] {
 			continue
@@ -170,6 +181,106 @@ func (w Watch) observe(attribution spend.Attribution, request backend.RunRequest
 			entries = append(entries, pending{key: key, severity: report.SeverityWarning, message: gapMessage(request, gaps, invocation)})
 		}
 	}
+	return w.file(attribution, request, entries)
+}
+
+// ObserveBlockCalls files the report on each call to a tool named after one of
+// the harness's blocks that a caller handed back, or could not, saying what
+// became of it. request and result are the invocation the call was made in,
+// as ObserveToolUse was given them, so the call keeps the identity it would
+// have been reported under there and is never reported twice.
+func (w Watch) ObserveBlockCalls(attribution spend.Attribution, request backend.RunRequest, result backend.RunResult, outcomes []backend.BlockCallOutcome) {
+	if len(outcomes) == 0 {
+		return
+	}
+	if err := w.observeBlockCalls(attribution, request, result, outcomes); err != nil {
+		w.problem(fmt.Errorf("ERROR: report a block sent as a tool call by the %s on invocation %s: %w", roleWords(request.Role), request.RunID, err))
+	}
+}
+
+func (w Watch) observeBlockCalls(attribution spend.Attribution, request backend.RunRequest, result backend.RunResult, outcomes []backend.BlockCallOutcome) error {
+	if w.Reports == nil {
+		return fmt.Errorf("there is no report pile to file %d block call(s) in", len(outcomes))
+	}
+	existing, err := w.Reports.List()
+	if err != nil {
+		return fmt.Errorf("read the report pile: %w", err)
+	}
+	filed := map[string]bool{}
+	for _, reported := range existing {
+		if reported.ToolUse != "" {
+			filed[reported.ToolUse] = true
+		}
+	}
+	invocation := describe(attribution, request, result)
+	// A call's identity counts its place among the invocation's unexpected
+	// calls where the provider gave it no identifier, as ObserveToolUse does.
+	unexpected, _ := Check(request, result)
+	var entries []pending
+	for _, outcome := range outcomes {
+		index := 0
+		for at, call := range unexpected {
+			if call.ID == outcome.Call.ID && call.Tool == outcome.Call.Tool {
+				index = at
+				break
+			}
+		}
+		key := callKey(attribution, request, result, outcome.Call, index)
+		if filed[key] {
+			continue
+		}
+		filed[key] = true
+		severity := report.SeverityCritical
+		if outcome.Resent {
+			// Nothing was lost: the role sent the block it meant to. The call is
+			// still worth knowing about, because a role that keeps making it is
+			// spending turns on it.
+			severity = report.SeverityWarning
+		}
+		entries = append(entries, pending{key: key, severity: severity, message: blockCallMessage(request, outcome, invocation)})
+		if len(entries) == maxCallReports {
+			break
+		}
+	}
+	return w.file(attribution, request, entries)
+}
+
+// blockCallMessage is the two sentences a call to a tool named after a block
+// is reported in: what the role did, and what became of what it meant to send.
+func blockCallMessage(request backend.RunRequest, outcome backend.BlockCallOutcome, invocation string) string {
+	call := outcome.Call
+	block, _ := backend.BlockName(call.Tool)
+	identity := ""
+	if call.ID != "" {
+		identity = fmt.Sprintf(", call %s", call.ID)
+	}
+	var consequence string
+	switch {
+	case outcome.HandedBack && outcome.Resent:
+		consequence = fmt.Sprintf("The harness applied nothing from the call, handed its content back to the %s in the same turn, and the %s then sent the %s block as text, so nothing was lost.", roleWords(request.Role), roleWords(request.Role), block)
+	case outcome.Resent:
+		consequence = fmt.Sprintf("The harness applied nothing from the call and did not hand it back, because the same reply also carried the %s block as text, so nothing was lost.", block)
+	case outcome.HandedBack:
+		consequence = fmt.Sprintf("The harness applied nothing from the call and handed its content back to the %s in the same turn, but the %s did not send a %s block afterwards, so what the call carried was not acted on; its event log holds the reply.", roleWords(request.Role), roleWords(request.Role), block)
+	default:
+		why := strings.TrimSpace(outcome.Why)
+		if why == "" {
+			why = "no further turn could be taken"
+		}
+		consequence = fmt.Sprintf("The harness applied nothing from the call and could not hand it back to the %s, because %s, so what the call carried was not acted on.", roleWords(request.Role), strings.TrimSuffix(why, "."))
+	}
+	label := ErrorLabel
+	if outcome.Resent {
+		label = ResentLabel
+	}
+	return fmt.Sprintf("%s The %s called a tool named %q on %s%s, but %s is a block the %s writes as text in its reply, not a tool. %s",
+		label, roleWords(request.Role), call.Tool, invocation, identity, block, roleWords(request.Role), consequence)
+}
+
+// file files each entry as the harness's own report, keyed by the call or the
+// invocation it is about.
+func (w Watch) file(attribution spend.Attribution, request backend.RunRequest, entries []pending) error {
+	redactor := execution.NewRedactor(request.RedactValues...)
 	for _, entry := range entries {
 		collected, err := report.Collect([]report.Entry{{Severity: entry.severity, Message: oneline.Bound(redactor.Redact(entry.message), report.MaxMessageBytes)}}, report.Attribution{
 			Role:         report.HarnessReporter,
@@ -353,6 +464,8 @@ func kindWords(kind backend.ToolKind) string {
 		return "it keeps notes inside the session"
 	case backend.ToolKindOutside:
 		return "it reaches outside the invocation"
+	case backend.ToolKindBlock:
+		return "it is the name of one of the harness's own blocks, which a role writes as text in its reply, not a tool"
 	default:
 		return "nothing records what it does"
 	}

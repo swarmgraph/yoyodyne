@@ -629,6 +629,12 @@ func (p *streamParser) parseMessage(messageType string, raw json.RawMessage, par
 				"input_bytes": len(block.Input),
 			}
 			p.tools.Start(block.ID, block.Name, toolKind(block.Name), parent)
+			// A call to a tool named after one of the harness's blocks is the
+			// role's reply sent down the wrong channel, so what it was handed is
+			// kept for the harness to hand back (backend.ToolCall.Content).
+			if _, isBlock := backend.BlockName(block.Name); isBlock {
+				p.tools.Content(block.ID, backend.BlockCallContent(block.Input, p.redactor.Redact))
+			}
 			if p.recordReads {
 				if target := backend.ReadTarget(block.Name, block.Input); target != "" {
 					payload[backend.ReadTargetKey] = truncate(p.redactor.Redact(target))

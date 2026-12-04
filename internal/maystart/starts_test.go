@@ -176,6 +176,7 @@ var starts = map[string]launch{
 	"internal/orchestrator/teampullrequest.go Reconciler.adoptTeamWait AdoptRun":                        because(writesTheRecord),
 	"internal/repositoryask/asker.go Asker.Ask RunRequest{}":                                            because(insideASession),
 	"internal/repositoryask/asker.go Asker.Ask provider.Run":                                            because(insideASession),
+	"internal/review/blockcalls.go Reviewer.handBackBlockCalls provider.Run":                            because(insideASession),
 	"internal/review/reviewer.go Reviewer.Review RunRequest{}":                                          because(insideASession),
 	"internal/review/reviewer.go Reviewer.Review provider.Run":                                          because(insideASession),
 	"internal/runrecover/recover.go Recoverer.Recover AdoptRun":                                         because("writes the development manager's request on a run; what then takes the run up asks under its own path"),
