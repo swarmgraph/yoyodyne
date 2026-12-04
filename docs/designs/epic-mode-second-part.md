@@ -20,7 +20,7 @@ covers:
     - internal/cli/epicmerged.go
     - internal/cli/epicwake.go
     - internal/cli/epicdocuments.go
-checked_at: 7adf819bda71b9348d872a9eccce69e40a3c19c4
+checked_at: a567dc69834b5345e06ae08f7e31bbdd45353ca1
 status: active
 revisions:
     - action: created
@@ -103,6 +103,10 @@ revisions:
       by: architect
       at: 2026-12-04T03:49:32.029972Z
       reason: 'yoyodyne-ye2x, reviewer report 5735b9d5: a piece that never joined is now offered both answers, the add and the remove that keeps it out with the operator''s words; a new point 8 says what is recorded for it. Read from the change''s branch at 2bf08f0786; points 1 to 5 and 7 copied unchanged from main 18570f5b90.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T17:14:58.907013Z
+      reason: 'yoyodyne-n5hn: adds a fifth way a new piece may join an open epic without the operator. The Lead Product Manager admits a build piece that a member''s landed design names, and a reviewer judges it against the member''s text and the epic''s description, never against the design alone. It also names the one build piece that builds it. Point 6 of the rule for a finding is unchanged here; its approved amendment is still owed. Read at main a567dc6983.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -204,6 +208,11 @@ approvals:
       by: harness
       at: 2026-12-04T03:49:32.029972Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5057, for document-5057.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 20
+      by: harness
+      at: 2026-12-04T17:14:58.907013Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5094, for document-5094.1 under the automatic approval policy
 ---
 # Epic mode, second part
 
@@ -338,16 +347,16 @@ For the ruling on when a member is done: a member whose pull request was merged 
 
 A new piece joins an open epic without asking the operator only when all of these hold.
 
-1. It was made by one of four acts: the development manager splitting or replacing a member, a correction from the check of the whole epic, a correction asked for in review of a member's change, or the Lead Product Manager admitting a finding while epic mode is on, as the subsection on a finding admitted while epic mode is on says. The development manager writes the piece in the first three, and the Lead Product Manager in the fourth. Evidence the check lacked, and feedback on a closed member, are written as corrections of the second and third kind.
-2. Its record names the member or the check it came from, or, for a finding, the report or finding it was admitted from and the epic its admission named.
-3. A reviewer session that did not write the piece, and did not make the check, the review or the finding it came from, was given the copied description, the removed items with the operator's words, the piece's text, and the text of what it came from, as the subsection on a piece split from a member and the subsection on a finding admitted while epic mode is on say. It answered that the piece asks only for what the description or what it came from already asks, and not for what the operator took out.
+1. It was made by one of five acts: the development manager splitting or replacing a member, a correction from the check of the whole epic, a correction asked for in review of a member's change, the Lead Product Manager admitting a finding while epic mode is on, as the subsection on a finding admitted while epic mode is on says, or the Lead Product Manager admitting a build piece that a member's landed design or ruling names, as the subsection on a build piece a member's design names says. The development manager writes the piece in the first three, and the Lead Product Manager in the fourth and fifth. Evidence the check lacked, and feedback on a closed member, are written as corrections of the second and third kind.
+2. Its record names the member or the check it came from; for a finding, the report or finding it was admitted from and the epic its admission named; for a build piece of a member's design, the epic, the member, the document and the build piece.
+3. A reviewer session that did not write the piece, and did not make the check, the review, the finding or the document it came from, was given the copied description, the removed items with the operator's words, the piece's text, and the text of what it came from, as the subsections on a piece split from a member, on a finding admitted while epic mode is on, and on a build piece a member's design names say. It answered that the piece asks only for what the description or what it came from already asks, and not for what the operator took out.
 4. Fewer than twelve pieces have joined that naming.
 
 Twelve is a limit in code, and no command or setting raises it. The operator may still put any further item in with `yoyo epic add`. That is the operator's own act, so it does not count toward the twelve.
 
-An item that already exists never joins by a role's act or by a judgment. Only the operator's start or add puts it in. Anything else stays outside: an item attached under the epic, moved under it, or made by any other act, and while epic mode is on the link that would attach it is refused, as a later subsection says. Where the reviewer answers that a new piece is outside, or cannot tell, or twelve have joined, it does not join, starts nothing, and is a question about scope, except for a finding, whose question is put as its own subsection says.
+An item that already exists never joins by a role's act or by a judgment. Only the operator's start or add puts it in. Anything else stays outside: an item attached under the epic, moved under it, or made by any other act, and while epic mode is on the link that would attach it is refused, as a later subsection says. Where the reviewer answers that a new piece is outside, or cannot tell, or twelve have joined, it does not join, starts nothing, and is a question about scope, except for a finding or a build piece of a member's design, whose question is put as its own subsection says.
 
-The judgment is a paid call. It is reserved before it is made, and looked up before it is sent again. This piece builds the judgment, its limit, and the split that uses it. Pieces 10 and 11 use it for the second and third acts, and yoyodyne-ihmf for the fourth.
+The judgment is a paid call. It is reserved before it is made, and looked up before it is sent again. This piece builds the judgment, its limit, and the split that uses it. Pieces 10 and 11 use it for the second and third acts, yoyodyne-ihmf for the fourth, and the build piece named in the subsection on a build piece a member's design names for the fifth.
 
 ### A piece split from a member
 
@@ -422,7 +431,7 @@ Ruled on November 29, 2026, for yoyodyne-q6wu, to the operator's words of about 
 7. **Only a new item.** Only the item that the admitting act creates is judged, and only in that act. An item that existed before it never joins by this judgment, and a later edit of an item names no epic.
 8. **No parent link.** A joined finding is not put under the epic's own item, and the tracker's refusal of new children under that item stays as it is. Membership is in the progress entry, as for every joined piece, and is never worked out from parent links, so the harness writes no such link.
 9. **After it joins.** It is a joined piece like any other. The rule for an edited piece applies to it, a piece split from it is judged against its text as last judged inside, the operator can take it out with `yoyo epic remove`, and it still counts toward the twelve once taken out.
-10. **What is recorded and shown.** The progress entry records the join with the act that made it, the report or finding it came from, the reviewer's reason, the session and the time. `yoyo status` shows for each epic which items joined without the operator, by any of the four acts, what each came from, the reviewer's reason, and how many of the twelve are used.
+10. **What is recorded and shown.** The progress entry records the join with the act that made it, the report or finding it came from, the reviewer's reason, the session and the time. `yoyo status` shows for each epic which items joined without the operator, by any of the five acts, what each came from, the reviewer's reason, and how many of the twelve are used.
 11. **A restart.** The judgment is reserved before it is made and looked up before it is sent again, and the question's identifier is in the progress entry before it is sent, so a restart makes no second call and sends no second question.
 12. **With no epic named, or epic mode off,** nothing here runs.
 
@@ -433,6 +442,32 @@ The action that creates items, the Lead Product Manager's admission, the judgmen
 Rejected: judging a finding against every open epic, because each finding would then cost one paid call for each open epic, and two epics could both answer inside for an item that belongs to at most one, while the Lead Product Manager, who already reads the finding to admit it, names the likely epic for nothing; sending a finding judged outside to the Lead Product Manager as a question about scope first, because the operator asked to be asked, and her admission already named the epic; creating the finding under the epic's own item, because the tracker refuses that today and membership never follows parent links; judging an existing item when a role later names an epic on it, because a role could then bring any open item into an epic.
 
 A reviewer can check: a finding admitted naming an open epic and judged inside joins, may start, and its join, source and reason show on status with the count of twelve; one judged outside, or cannot tell, starts nothing and sends one question under "Needs your decision" with the add command built from the identifiers; a thirteenth join of any act sends the question instead; a finding that waits on an open item outside the epic does not join and its add command lists that item; the judging session is neither the finder's nor the Lead Product Manager's; an admission naming no epic is a suggestion and makes no call; the field naming a closed epic, or used with epic mode off, is refused; an existing item is never judged; a joined finding has no parent link to the epic's item; a restart makes no second call and sends no second question; with no epic named, nothing here runs.
+
+### A build piece a member's design names
+
+Ruled on December 4, 2026, for yoyodyne-n5hn, after the operator asked that day why only the development manager could add work to a started epic. The dashboard page design pass landed at 12:17 AM PST that day and named four fixes. None of them was admitted until 7:27 AM PST, and both developer slots stood empty in between. The wake for landed designs (yoyodyne-8qkv) tells the Lead Product Manager that a member's design has landed. This rule lets what she admits from it join without the operator, provided it asks for nothing the operator has not already named.
+
+1. **The fifth act.** While epic mode is on, the Lead Product Manager creates an item that carries out one build piece that a member's landed design or ruling names. The action that creates an item gains one optional field for it, naming four things: the open epic, the member, the document by its identifier, and the build piece by its name as the document writes it. The item is created on its own, with no parent link, as point 8 of the subsection on a finding says.
+2. **What the harness refuses, and says why.** The field is refused where epic mode is off; where the epic is not open; where the member is neither a member nor a joined piece of that epic, or the operator took it out; where the document is not on the target branch when the item is created; where it comes with the field naming a finding or the field naming a check; and where an item already names the same naming, document and build piece, so one build piece is admitted once. The harness reads which build pieces were admitted from the epic's progress entry, and writes the new one there before the judgment is reserved, so a restart admits nothing twice. Only the Lead Product Manager's create action takes the field. The development manager reaches the same piece by splitting the member, the first act.
+3. **Who judges, and what it is given.** A reviewer session of the joining rule. It is not the Lead Product Manager's session, which wrote the item, and not the session of the role that wrote the document. It is given the epic's description as copied when the operator named it, the member's text as copied under the subsection on a piece split from a member, the items the operator took out with his words, the item's title, description and acceptance criteria, and the document's text at the commit of the target branch the harness read when the item was created. That commit is recorded with the item in the progress entry.
+4. **The answer.** Inside only where both of these hold: the item asks for what the named build piece asks and no more, and what it asks is already asked by the epic's description or the member's text and is nothing the operator took out. A role writes the document, so the document says which piece this is and never widens what the epic asks: a build piece that asks for more than the member and the description is outside, however plainly the design names it. Otherwise the answer is outside, or cannot tell. Every answer carries the reviewer's reason in plain words.
+5. **Joining.** Judged inside, it joins that naming as point 5 of the subsection on a finding says: where fewer than twelve pieces have joined, under the same two locks, with the digest of its judged text kept. It may then start under the one decision.
+6. **Not joining.** Judged outside, or cannot tell, or twelve already joined, or where it reaches an open item outside the epic by the links of point 1 of the subsection on an item outside the epic: it does not join and starts nothing. The harness puts one question to the operator, as for a finding, naming the epic, the member, the document, the build piece, and the reviewer's reason, the limit or the blocking items, with the add command built from the identifiers. Nothing waits on his answer, and the epic carries on.
+7. **Links between pieces.** The item may be created waiting on a member or a joined piece of the same epic, such as another build piece of the same design that joined first. The Lead Product Manager admits a design's build pieces in the order the design gives, so that what one waits on has joined first. A piece that waits on one judged outside reaches an open item outside the epic and does not join, by point 6.
+8. **After it joins.** It is a joined piece like any other, as point 9 of the subsection on a finding says.
+9. **What is recorded and shown.** The progress entry records the join with the act that made it, the member, the document, the commit read, the build piece, the reviewer's reason, the session and the time. `yoyo status` shows it among the items joined without the operator.
+10. **A restart.** As point 11 of the subsection on a finding: no second call and no second question.
+11. **With no epic named, or epic mode off,** nothing here runs, and an admission without the field is handled as it is today.
+
+What this does not change: an item that already exists never joins by a judgment; the limit of twelve, shared by all five acts; the rule for an edited piece; and the refusal of new children under the epic's own item. The new entries in the progress record and the operator's question are the ones this ruling names, as the invariant that a new waiting record carries the architect's ruling requires.
+
+One build piece is needed: **admitting a build piece a member's design names**. It adds the field on the create action and its refusals, the judgment's inputs, the join, the operator's question and what status shows, with tests for each case. It is expected inside 300 to 600 changed lines. The development manager writes it as a split of yoyodyne-n5hn, the first act, so it joins under the rule as it already stands.
+
+The action that creates items, the judgment built by piece 9, the code built for a finding by yoyodyne-ihmf, and the code that lists what needs the operator's decision were not read for this ruling. A builder who finds any of them differing from it stops and asks the architect.
+
+Rejected: letting the Lead Product Manager create items under the epic's own item, because membership never follows parent links and point 4 of the subsection on an item outside the epic refuses that link; judging the item against the design alone, because a role writes the design and could then widen the epic without the operator; leaving every such piece to the development manager to split, because the Lead Product Manager is the role woken when a design lands, and passing the work to a second role keeps the slots empty longer; sending a piece judged outside back to the Lead Product Manager as a question about scope, because she wrote it, and the operator asked on November 29 to be asked himself about work outside what he named; letting it join with no judgment because a design names it, for the same reason as judging against the design alone.
+
+A reviewer can check: a build piece a member's landed design names, asking for part of that member, joins, may start, and shows on status with its member, document and build piece; one asking for more than the member and the description starts nothing and sends one question to the operator with the add command; the field is refused with epic mode off, for a closed epic, for an item not in the epic or taken out, for a document not on the target branch, and for a second item naming the same build piece; the judging session is not the Lead Product Manager's; the judgment is given the document at the commit recorded; a piece waiting on another of the same design's pieces that joined may join, and one waiting on a piece judged outside does not; a thirteenth join sends the question instead; a restart makes no second call and sends no second question; with no epic named, nothing here runs.
 
 ## The check of the whole epic: piece 10 (yoyodyne-9k1y.12)
 
