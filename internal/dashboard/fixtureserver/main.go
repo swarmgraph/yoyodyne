@@ -16,6 +16,10 @@
 // its own on a port of its own, bound to loopback with the same server and the
 // same policy `yoyo dashboard` uses, so what the browser shows is what the
 // product shows and the policy is exercised on the way.
+//
+// One scenario, long, is not read from fixtures as they are: it is built when
+// the server starts from the busy sample, with every list the page draws as
+// rows made as long as a real one gets (long.go).
 package main
 
 import (
@@ -47,10 +51,14 @@ type scenario struct {
 	pending bool
 	// refused is a dashboard whose state cannot be read at all.
 	refused string
+	// long is the long sample (long.go), built from the busy sample's
+	// fixtures rather than named ones.
+	long bool
 }
 
 // scenarios are the same pairings testdata/render.js renders, so a capture and
-// a render of one name show one state.
+// a render of one name show one state, and the long sample, which only the
+// browser tests open.
 var scenarios = map[string]scenario{
 	"quiet":      {standing: "standing-quiet", throughput: "throughput-quiet", spend: "spend-quiet"},
 	"busy":       {standing: "standing-busy", throughput: "throughput-busy", spend: "spend-busy"},
@@ -59,6 +67,7 @@ var scenarios = map[string]scenario{
 	"degraded":   {standing: "standing-degraded", throughput: "throughput-degraded", spend: "spend-busy"},
 	"unreadable": {standing: "standing-unreadable", throughput: "throughput-unreadable", spend: "spend-unreadable"},
 	"loading":    {pending: true},
+	"long":       {long: true},
 	"refused":    {refused: "the state root could not be resolved: open /Users/somebody/Library/Application Support/Yoyodyne/state: permission denied"},
 }
 
@@ -74,6 +83,10 @@ type fixtureReader struct {
 	spend      readmodel.Spend
 	pending    bool
 	refused    error
+	// aliases is the original of every identifier and name the long sample
+	// gave a repeat, so the card or report opened on a repeat is the one it
+	// repeats.
+	aliases map[string]string
 }
 
 func (r fixtureReader) WorkItem(ctx context.Context, id string) (readmodel.WorkItem, error) {
@@ -85,6 +98,11 @@ func (r fixtureReader) WorkItem(ctx context.Context, id string) (readmodel.WorkI
 		return readmodel.WorkItem{}, r.refused
 	}
 	var item readmodel.WorkItem
+	if original, ok := r.aliases[id]; ok {
+		item, err := r.WorkItem(ctx, original)
+		item.ID = id
+		return item, err
+	}
 	if err := load(r.dir, "item-"+id, &item); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return readmodel.WorkItem{}, fmt.Errorf("%w: no fixture item-%s.json", readmodel.ErrNoSuchWorkItem, id)
@@ -106,6 +124,11 @@ func (r fixtureReader) ProgramManagerReport(ctx context.Context, agent string) (
 		return readmodel.ProgramManagerReport{}, r.refused
 	}
 	var answer readmodel.ProgramManagerReport
+	if original, ok := r.aliases[agent]; ok {
+		answer, err := r.ProgramManagerReport(ctx, original)
+		answer.Instance.Agent = agent
+		return answer, err
+	}
 	if err := load(r.dir, "report-"+agent, &answer); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return readmodel.ProgramManagerReport{}, fmt.Errorf("%w: no fixture report-%s.json", readmodel.ErrNoSuchProgramManager, agent)
@@ -223,6 +246,23 @@ func reader(dir string, s scenario) (dashboard.Reader, error) {
 	r := fixtureReader{dir: dir, pending: s.pending}
 	if s.refused != "" {
 		r.refused = errors.New(s.refused)
+	}
+	if s.long {
+		sample, err := buildLong(dir)
+		if err != nil {
+			return nil, fmt.Errorf("the long sample: %w", err)
+		}
+		r.aliases = sample.aliases
+		if err := decode(sample.standing, &r.standing); err != nil {
+			return nil, fmt.Errorf("the long sample's standing: %w", err)
+		}
+		if err := decode(sample.throughput, &r.throughput); err != nil {
+			return nil, fmt.Errorf("the long sample's throughput: %w", err)
+		}
+		if err := decode(sample.spend, &r.spend); err != nil {
+			return nil, fmt.Errorf("the long sample's spend: %w", err)
+		}
+		return r, nil
 	}
 	if s.standing != "" {
 		if err := load(dir, s.standing, &r.standing); err != nil {

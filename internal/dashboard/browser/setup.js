@@ -11,7 +11,7 @@ const path = require("path");
 const readline = require("readline");
 
 // The samples the tests open. A test that opens another sample adds it here.
-const samples = ["quiet", "busy"];
+const samples = ["quiet", "busy", "long"];
 
 const checkout = path.resolve(__dirname, "..", "..", "..");
 

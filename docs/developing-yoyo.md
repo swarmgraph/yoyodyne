@@ -461,6 +461,20 @@ the built server, Playwright's results and any screenshot of a failure go to
 `$YOYODYNE_TEST_SCRATCH/dashboard-browser` where the harness sets that folder,
 and to a new temporary folder anywhere else.
 
+The saved samples are short, and a list that never shortens looks fine with
+three rows, so the server also offers a `long` sample, built when it starts
+rather than saved (`internal/dashboard/fixtureserver/long.go`). It repeats the
+busy sample's entries with new identifiers until every list the main page
+draws as rows holds at least 50 entries, and the merge queue 60 with a third
+handed back; some repeats carry a 240-character title or an unbroken path of
+more than 80 characters, and each repeat's times move back, so the sample spans
+several days. The readiness test runs on it as well as on the `quiet` sample.
+Its Go tests hold every list to its length, and hold every list of the standing
+the page's script reads to being lengthened or named in `longExempt` with the
+reason it is never long, so a list the page starts drawing cannot stay short
+unnoticed. Run `go run ./internal/dashboard/fixtureserver -scenario long` to
+look at it in your own browser.
+
 Where Node, the packages, or Chromium is missing, each target prints a line
 starting `yoyo check could not run:` naming what is missing and the command
 that installs it, and exits non-zero. The harness reads that as a check that
