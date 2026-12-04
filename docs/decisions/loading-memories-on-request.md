@@ -2,18 +2,32 @@
 id: loading-memories-on-request
 kind: decision
 title: A role sees a one-line summary of every memory and loads the full text of the ones it asks for
+covers:
+    - internal/runstate/memory.go
+    - internal/chat/memory.go
+    - internal/cli/agentmemory.go
+checked_at: fdaf084e3a95de765f96693e78db274d6c68af41
 status: active
 revisions:
     - action: created
       by: architect
       at: 2026-12-03T19:14:15.125511Z
       reason: 'Records the ruling yoyodyne-108g asks for, on the operator''s direction of Dec 3 about 11:05 PST: every memory gets a one-line summary, a turn starts from a bounded list plus memories marked or matched to the message, the rest load by name, and the budget rises to 128 KiB. Names three build pieces. Resent with one compound word reworded.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T02:10:08.107472Z
+      reason: 'yoyodyne-ihd7.8: names the code this decision describes, as built on main at 16d93ff4: the memory store with its summary, mark and budget, what a turn starts from and loading by name, and the command that shows memories. The section''s text is unchanged.'
 approvals:
     - policy: approvals.designs
       revision: 0
       by: harness
       at: 2026-12-03T19:14:15.125511Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4788, for document-4788.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 1
+      by: harness
+      at: 2026-12-04T02:10:08.107472Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5035, for document-5035.1 under the automatic approval policy
 ---
 # A role sees a one-line summary of every memory and loads the full text of the ones it asks for
 

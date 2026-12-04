@@ -4,6 +4,12 @@ kind: design
 title: 'Checks on CI: a short local check, the full suite on the forge before review, and a switch back to local checks'
 supports:
     - v1-goals
+covers:
+    - internal/config/cichecks.go
+    - internal/publish/cichecks.go
+    - internal/orchestrator/cichecks.go
+    - internal/orchestrator/ciconflict.go
+checked_at: fdaf084e3a95de765f96693e78db274d6c68af41
 status: active
 revisions:
     - action: created
@@ -30,6 +36,10 @@ revisions:
       by: architect
       at: 2026-12-04T01:47:16.277965Z
       reason: Answers the reviewer on run-af1419be (pull request 3622). The section on evidence bound to the reviewed revision and build 7 now say each passing CI result is recorded with its commit and the workflow digest, as cichecks.go does, and that reliance on it by integration outside the merge queue is not confirmed. The section on unreadable output now describes what the built list says, and the rejected alternative that contradicted it is reworded. 'At the look that finds it' is replaced. Nothing else changes.
+    - action: amended
+      by: architect
+      at: 2026-12-04T02:14:22.983754Z
+      reason: 'yoyodyne-ihd7.8: names the code this design describes, read at main fdaf084e: the setting (config/cichecks.go), reading the forge''s check results (publish/cichecks.go), the wait and fallback (orchestrator/cichecks.go), and the conflict check that ends the wait (orchestrator/ciconflict.go). The merge queue''s own CI files belong to the merge queue design. The section''s text is unchanged.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -61,6 +71,11 @@ approvals:
       by: harness
       at: 2026-12-04T01:47:16.277965Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4738, for document-4738.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 6
+      by: harness
+      at: 2026-12-04T02:14:22.983754Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5040, for document-5040.1 under the automatic approval policy
 ---
 # Checks on CI: a short local check, the full suite on the forge before review, and a switch back to local checks
 
