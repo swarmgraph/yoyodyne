@@ -4,7 +4,7 @@
 
    Two rules run through it. Every distinction survives without colour — a
    state is a word as well as a tint, a problem is "Could not be read" as well
-   as a red rule, the largest pile says "(most)" as well as being bold — so the
+   as a red rule, the largest pile is listed first as well as being bold — so the
    page reads the same in greyscale, in forced-colours mode, and to a reader who
    cannot tell the tints apart. And polish never implies precision the model did
    not claim: a figure that is a floor says "at least", a figure nobody could
@@ -155,9 +155,6 @@ code {
 .freshness-stale {
   color: var(--attention);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  font-size: 0.75rem;
 }
 
 /* ---- the page's own states ------------------------------------------------ */

@@ -652,6 +652,9 @@ async function run(scenario, shared) {
     throw new Error(`${scenario.name}: the shell carries a template this driver does not fill`);
   }
   const document = parse(shell);
+  // The shell loads page-words.js, the page's words for moments, durations,
+  // and stored values, before the page's script, and so does this.
+  const words = fs.readFileSync(path.join(assets, "page-words.js"), "utf8");
   const script = fs.readFileSync(path.join(assets, "dashboard.js"), "utf8");
 
   const storage = shared || new Map();
@@ -702,6 +705,7 @@ async function run(scenario, shared) {
     clearTimeout: (id) => { timeouts.delete(id); }
   };
   const context = vm.createContext({ document, window, fetch, console });
+  new vm.Script(words, { filename: "page-words.js" }).runInContext(context);
   new vm.Script(script, { filename: "dashboard.js" }).runInContext(context);
   await settle();
 
@@ -932,6 +936,7 @@ async function run(scenario, shared) {
     .filter((line) => line !== "")
     .join("\n")
     .replace('href="/assets/dashboard.css"', 'href="../../assets/dashboard.css"')
+    .replace('src="/assets/page-words.js"', 'src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"')
     .replace('src="/assets/dashboard.js"', 'src="about:blank" data-note="the script ran once to produce this render; it is not loaded again here"');
   return { matrix, html: "<!doctype html>\n" + html + "\n", standingWarningAgeSeconds: context.standingWarningAgeSeconds, requests, storage, switchedAt, stored: storage.get("yoyo-dashboard-token") };
 }
@@ -978,7 +983,8 @@ async function checkStandingWarning(scenario, threshold) {
     const rendered = await run(Object.assign({}, scenario, { standing: ok(reading) }));
     const warningHidden = rendered.html.includes('<p id="stale" class="stale" role="status" hidden>');
     assert.strictEqual(warningHidden, offset < 0, `standing at warning threshold ${offset < 0 ? "minus" : "plus"} ${Math.abs(offset)}s`);
-    assert(rendered.html.includes('class="freshness freshness-stale">stale<'), "the small stale marker must remain at every warning boundary");
+    assert(rendered.html.includes('class="freshness freshness-stale">this reading is out of date'), "the header must say the reading is out of date at every warning boundary");
+    assert(!/>stale</.test(rendered.html), "the bare word stale is shown");
     assert(rendered.html.includes('<time id="observed-at" datetime="' + reading.observed_at + '">'), "the observed time must remain at every warning boundary");
     assert.strictEqual(rendered.html.includes("The reading of the standing is"), offset >= 0, "the standing's age warning must follow its threshold");
   }
@@ -1031,7 +1037,7 @@ async function main() {
     // when this driver is called directly rather than through the Go suite.
     if (scenario.name === "run-steps") {
       assert(rendered.html.includes("Checks still running"));
-      assert(rendered.html.includes('<span class="phase">checking</span>'));
+      assert(rendered.html.includes('<span class="phase">running the checks</span>'));
     }
     if (scenario.name.startsWith("attention-run-")) {
       assert(!rendered.html.includes('data-entry="owed-step:run-live"'));

@@ -566,7 +566,7 @@ Each pass takes sixteen steps, in this order, and each is recorded:
   cleared. Until such a clean-up succeeds or she stops it, its run's entry is
   the development manager's, naming her two decisions. On the dashboard such a
   run, and a finished run's entry on a closed
-  item, is listed under *Leftovers of finished work*, which opens closed and is
+  item, is listed under *Cleanup after finished work*, which opens closed and is
   never counted as stalled.
 - **scratch** — the scratch folders runs were given under the repository's
   `.git` directory before each run's scratch moved to
@@ -8158,7 +8158,9 @@ longer than they would have been — and on the "Needs a human" line's
 list, with the leftovers of finished work listed apart, which the dashboard's
 problems section shows: every `needs_human` entry, every `factory_problems`
 entry, and each run and conversation above, each said once. Each carries its
-`kind` (`broken`, `stalled`, `blocked`, `degraded`, or `leftover`). A
+`kind` (`broken`, `stalled`, `blocked`, `degraded`, or `leftover`), which the
+dashboard says as `not working`, `stalled`, `waiting on a decision`, `slowed`,
+or `cleanup after finished work`. A
 `leftover` is a finished run's unfinished step or unmerged pull request whose
 work item is closed, or whose run has a clean-up the maintenance pass handed
 to the development manager and she has not stopped; it is never counted as
@@ -8180,7 +8182,7 @@ not capacity and is not here; the outage banner says it. Both lists are always
 present, and each says under `runs_problem` or `conversations_problem` when
 its records could not be read rather than reporting an empty list. It is not
 printed as a fifth line: it is the read model's capacity query, carried for the
-dashboard's problems section, which lists each entry as degraded, and for scripts.
+dashboard's problems section, which lists each entry as slowed, and for scripts.
 
 ### The Blocked list in groups
 
@@ -9730,25 +9732,30 @@ provider's usage window, when every role is held by one, or when the provider
 is answering nobody, and, where none of those stands, when no new work is
 starting because as many pull requests as the limit allows are waiting for a
 person to merge, each named by number and by its work item. Beside the product's name the page says when the reading
-was observed, how old the dashboard's snapshot of it was when it was served —
-`taken 4s ago; open and ready work as the tracker listed it at 14:04:20; asks
-again every 10 s` — when the tracker listed the open and ready work it shows,
-and when it asks again. Where a reading takes the dashboard longer than its
-interval, the age says how long the reading took: `taken 1m ago, by a reading
-that took 58s; open and ready work as the tracker listed it at 14:04:20; asks
-again every 10 s`. A standing that says nothing of when the tracker listed its
-work leaves the middle part out. It marks the page **stale** when a reading is older than two of its
-intervals and two of the time its last build took. For the
-standing, routine lag shows only that small marker and the observed time; its
-red age warning appears once the reading is five minutes old or more. The
-throughput and spend age warnings appear as soon as they are stale. An age
-warning says plainly what is old — `The reading
-of the standing is 5m old, older than two of its 10s intervals and two of the
-12s its last reading took: the dashboard is falling behind reading it, so what
-is shown may not be what the harness is doing now.` Failed builds and failed polls still get an explanation
+was taken and how old the dashboard's snapshot of it was when it was served —
+`last read 14:05 PST, 4 seconds ago` — then when the tracker listed the open
+and ready work it shows, and when it asks again: `open and ready work as the
+tracker listed it at 14:04 PST; asks again every 10 seconds`. Where a reading
+takes the dashboard longer than its interval, the age says how long the
+reading took: `last read 14:05 PST, 1 minute ago, by a reading that took 58
+seconds`. A standing that says nothing of when the tracker listed its work
+leaves that part out. Every moment on the page is said this one way, in the
+reader's own zone with the zone named and never to the second: `14:05 PST`
+for a moment on the reading's day and `Dec 2, 14:05 PST` for one before; and
+every duration in words: `45 seconds`, `12 minutes`, `2 hours 5 minutes`,
+`3 days 4 hours`. The header says `this reading is out of date` when a reading
+is older than two of its intervals and two of the time its last build took,
+and says why. For the standing, routine lag gives only that sentence in the
+header, with why there; its age warning under the header appears once the
+reading is five minutes old or more. The throughput and spend age warnings
+appear as soon as they are out of date. An age warning says plainly what is
+old — `The reading of the standing is 5 minutes old, older than two of its 10
+seconds intervals and two of the 12 seconds its last reading took: the
+dashboard is falling behind reading it, so what is shown may not be what the
+harness is doing now.` Failed builds and failed polls still get an explanation
 immediately. A reading whose latest build failed shows the failure beside its
 age — `The dashboard's last reading of the standing failed — bd list timed out
-after 2m0s — so what is shown is the reading taken 34s ago.` A poll that fails
+after 2m0s — so what is shown is the reading taken 34 seconds ago.` A poll that fails
 after one that succeeded, of any of the three readings, says which reading
 failed and which it is still showing. The throughput and spend
 sections say the same under their own figures, rather than going blank on one
@@ -9810,7 +9817,7 @@ slowly or not at all`.
    the operator's through `yoyo gate record`, ready work a switch or a missing session stops, other
    items, a role's conversation, parked by the Lead Product Manager, covered by
    other work, and not offered for a reason nothing here can read — each with
-   its next step and whose move that is, and the largest marked `(most)`, with
+   its next step and whose move that is, the largest listed first, with
    how many await a decision or the carrying out of one and the documents
    waiting for a slot beside them; and how many are startable and next to be
    pulled — while every developer slot is taken, said as `45 ready, waiting
@@ -9984,16 +9991,23 @@ Every distinction survives without colour. A state is a word in a badge as
 well as a tint, a problem is `Could not be read` as well as a red rule, a
 waiting run and a blocked one differ in the word and in a solid against a
 dashed rule, a program manager that is working, blocked, or stale differs in
-the word and in a solid, a dashed, or a dotted rule, the largest pile says `(most)` as well as being bold, and the
+the word and in a solid, a dashed, or a dotted rule, the largest pile is listed first as well as being bold, and the
 stages are joined by an arrow character rather than by a coloured bar. The page
 follows the reader's light or dark setting and their reduced-motion setting,
 and holds its badges' edges under forced colours.
 
-The words are the terminal's wherever the terminal has them — `no developer
-runs`, `12m elapsed`, `$3.41 so far`, `cost unknown (its event log is gone)`,
-the refusal each item carries, the remedy each parked run carries — because the
-page and `yoyo status` are two projections of one model and a reader moving
-between them should not have to translate.
+The words are the read model's wherever it has them — `no developer runs`,
+`$3.41 so far`, `cost unknown (its event log is gone)`, the refusal each item
+carries, the remedy each parked run carries — because the page and `yoyo
+status` are two projections of one model. Where the page writes words of its
+own, for a moment, a duration, or a value the read model stores as a code, it
+takes them from one table in the page's words script: a run's stage reads
+`running the checks` or `in review` rather than `checking` or `reviewing`, a
+problem's kind reads `not working`, `stalled`, `slowed`, or `cleanup after
+finished work`, a program manager that has missed its passes reads `behind on
+its passes`, and a work item's status reads `being worked on` rather than
+`in_progress`. A test holds that table to the read model's lists, so a new
+value with no words fails it.
 
 ### Opening the month of spend
 
@@ -10468,7 +10482,7 @@ plane, and work is still directed from the conversation and the commands above.
   or the spend that fails after one succeeded is not a refusal: the answer is
   the last good reading, whole, with the failure and when it happened under
   `snapshot.failure` and `snapshot.failed_at` beside that reading's age, and
-  the page marks itself **stale** and names the failure. What the
+  the page says the reading is out of date and names the failure. What the
   read model could read with one source missing is a different thing, and is
   said inside the answer line by line — the page says that line could not be
   read in place of its count, as the terminal does, and lists the reason under
