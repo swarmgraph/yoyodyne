@@ -1393,8 +1393,8 @@ or those naming no role"), and where all are read that part is left out. With
 nothing unhandled there is no line. `yoyo status --json` carries the count for
 each addressee under `standing.reports.addressees`, each with `role` (absent
 for no role named), `unhandled`, `critical`, and `read`, and the line itself as
-`standing.reports_says`; the dashboard shows the same line and figures at the
-top of the band ([design](designs/reports-nobody-reads.md)).
+`standing.reports_says`; the dashboard shows the same line and figures in its
+section of reports not yet handled ([design](designs/reports-nobody-reads.md)).
 
 ### A report always reaches a reader, and none is lost to a refusal
 

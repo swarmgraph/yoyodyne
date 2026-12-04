@@ -106,6 +106,7 @@ var longBorrowed = []struct{ fixture, key string }{
 	{"standing-mcp-calls", "mcp_calls"},
 	{"standing-unhandled-reports", "reports"},
 	{"standing-unhandled-reports", "reports_says"},
+	{"standing-unhandled-reports", "owner_interventions"},
 }
 
 // longSample is the long sample's three readings as JSON, and the original of

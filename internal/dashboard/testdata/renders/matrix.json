@@ -359,7 +359,8 @@
       "spend": "empty",
       "throughput": "empty",
       "managers": "empty",
-      "reports": "ready"
+      "reports": "ready",
+      "interventions": "ready"
     },
     "popups": {
       "grouping": "closed",

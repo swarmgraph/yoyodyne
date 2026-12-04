@@ -1098,8 +1098,8 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		"quiet":          {`<p id="yours-empty" class="empty">Nothing waits on you.</p>`, "Nothing waits on a decision by a role, on other work, or on the harness.", "Nothing is running, and no conversation has a turn in flight.", "The backlog is empty", "Nothing ran in the last 7 days", "Nothing is recorded as spent: no run, conversation, branch review, side thread, or exchange here has a priced record.", "Nothing is broken, stalled, or degraded, and no work is held on provider capacity.", `<p id="managers-empty" class="empty">No instance of the program manager role is configured, and none has a restart request open.</p>`},
 		// What waits on the operator could not be read, so it is said as that
 		// and never as nothing waiting, and the queue could not be read.
-		"degraded": {`<p id="yours-problem" class="problem">Could not be read: the recorded directives could not be read`, `<a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: 0</a>`, `<p id="pipeline-problem" class="problem">Could not be read: the admitted work could not be read`},
-		"unreadable":     {"Could not be read: the recorded runs could not be read: open runs: input/output error", "Could not be read: the spend could not be read: open streams: input/output error", "yoyo doctor says whether bd answers in this checkout"},
+		"degraded":   {`<p id="yours-problem" class="problem">Could not be read: the recorded directives could not be read`, `<a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: 0</a>`, `<p id="pipeline-problem" class="problem">Could not be read: the admitted work could not be read`},
+		"unreadable": {"Could not be read: the recorded runs could not be read: open runs: input/output error", "Could not be read: the spend could not be read: open streams: input/output error", "yoyo doctor says whether bd answers in this checkout"},
 		// Nothing waits on the operator and everything waits on a role or the
 		// harness: the commonest real case. Waiting on you is one line, and
 		// every role's wait is in Waiting on a decision.
@@ -1165,10 +1165,10 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			"$4.25 from 2 invocations whose moment could not be read, counted in every window above and on no day here",
 			"1 exchange record could not be read, so every figure here and above is at least what it says",
 		},
-		"spend-days-empty":   {`<h2 id="grouping-heading" class="popup-title">Spend by day</h2>`, `<p id="grouping-empty" class="empty">Nothing is recorded as spent: no run, conversation, branch review, side thread, or exchange here has a priced record.</p>`},
-		"spend-days-error":   {`<h2 id="grouping-heading" class="popup-title">Spend by day</h2>`, "the spend could not be read: open streams: input/output error", "yoyo status --spend 30 prices the same records"},
-		"refused":            {"permission denied", "yoyo doctor says what cannot be read"},
-		"wrong-token":        {"that is not the token this dashboard printed when it started"},
+		"spend-days-empty": {`<h2 id="grouping-heading" class="popup-title">Spend by day</h2>`, `<p id="grouping-empty" class="empty">Nothing is recorded as spent: no run, conversation, branch review, side thread, or exchange here has a priced record.</p>`},
+		"spend-days-error": {`<h2 id="grouping-heading" class="popup-title">Spend by day</h2>`, "the spend could not be read: open streams: input/output error", "yoyo status --spend 30 prices the same records"},
+		"refused":          {"permission denied", "yoyo doctor says what cannot be read"},
+		"wrong-token":      {"that is not the token this dashboard printed when it started"},
 		// The card: every field under a plain label, the run in the terminal's
 		// words, and a field the item has nothing in saying so.
 		"card": {
@@ -1192,9 +1192,9 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			`<span class="grouping-detail">waiting on yoyodyne-ifd.199</span>`,
 			`data-item="yoyodyne-ifd.219"`,
 		},
-		"grouping-landed":  {`Landed last 7 days (4 items)`, "from 2026-09-13, local days, newest first", `data-item="yoyodyne-ifd.439"`, "landed 2026-09-19 13:41:00", `data-item="yoyodyne-ifd.435"`},
-		"grouping-empty":   {`<h2 id="grouping-heading" class="popup-title">Startable</h2>`, "the harness is choosing nothing: Paused on the provider's usage limit until 2026-09-19 11:50 PDT", `<p id="grouping-empty" class="empty">No admitted item is startable.</p>`},
-		"grouping-error":   {`<h2 id="grouping-heading" class="popup-title">Admitted</h2>`, "Could not be read: the admitted work could not be read: bd list", "yoyo doctor says whether bd answers in this checkout"},
+		"grouping-landed": {`Landed last 7 days (4 items)`, "from 2026-09-13, local days, newest first", `data-item="yoyodyne-ifd.439"`, "landed 2026-09-19 13:41:00", `data-item="yoyodyne-ifd.435"`},
+		"grouping-empty":  {`<h2 id="grouping-heading" class="popup-title">Startable</h2>`, "the harness is choosing nothing: Paused on the provider's usage limit until 2026-09-19 11:50 PDT", `<p id="grouping-empty" class="empty">No admitted item is startable.</p>`},
+		"grouping-error":  {`<h2 id="grouping-heading" class="popup-title">Admitted</h2>`, "Could not be read: the admitted work could not be read: bd list", "yoyo doctor says whether bd answers in this checkout"},
 		// The card over the grouping it was opened from: a stopped run with its
 		// change preserved, said as `yoyo status` says it.
 		"grouping-card": {

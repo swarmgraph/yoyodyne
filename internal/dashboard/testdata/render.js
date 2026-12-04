@@ -419,21 +419,9 @@ outsideReports.blocked_groups = outsideReports.blocked_groups.filter((group) => 
   return group.key === "yours" || group.entries.length > 0;
 });
 
-// What the operator's interventions read in a week with some recorded, in
-// the shape the read model gives them (readmodel.OwnerInterventions).
-const interventionTally = (label, says) => ({ since: "2026-09-11T00:00:00Z", until: "2026-09-18T00:00:00Z", asks: 2, messages: 3, hand_steps: 1, person_only: 1, not_person_only: 4, not_said: 1, label, says });
-const interventions = {
-  day: interventionTally("last 24 hours", "1 ask, 1 message, no hand steps"),
-  weeks: [
-    interventionTally("last 7 days", "2 asks, 3 messages, 1 hand step"),
-    interventionTally("the week before", "nothing recorded"),
-    interventionTally("two weeks before", "1 ask, no messages, no hand steps"),
-    interventionTally("three weeks before", "nothing recorded")
-  ],
-  entries: [],
-  recorded: true,
-  floor: "a floor: only what the harness recorded"
-};
+// What the operator's interventions read in a week with some recorded, from
+// the one fixture that records any, which the long sample borrows too.
+const interventions = fixture("standing-unhandled-reports").owner_interventions;
 
 const pages = [
   { name: "outside-epics-reports", token: "t", standing: ok(outsideReports), throughput: ok(fixture("throughput-busy")), spend: ok(fixture("spend-busy")) },
