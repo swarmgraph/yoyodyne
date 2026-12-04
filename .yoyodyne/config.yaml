@@ -225,6 +225,9 @@ execution:
   heavy_checks:
     make race: 1
     make test: 2
+    # One browser suite at a time (docs/designs/dashboard-browser-tests.md):
+    # Chromium uses several cores, and a second suite would mostly wait.
+    make dashboard-browser: 1
 
 # Conservative by default: integration and publishing are opted in to
 # separately. Automatic integration is refused unless it is actually gated by
@@ -488,6 +491,34 @@ path_checks:
   - command: make codex-resume
     paths: scripts/codex-resume.paths
     needs_provider_clis: true
+  # The dashboard's browser tests, run outside the developer's sandbox for any
+  # change touching the dashboard. The operator's decision of 2026-12-03 ("Ok--
+  # please switch that on"), as docs/designs/dashboard-browser-tests.md sets it.
+  - command: make dashboard-browser
+    paths: scripts/dashboard-browser.paths
+
+# The dashboard's browser tests (docs/designs/dashboard-browser-tests.md),
+# switched on at the operator's decision of 2026-12-03 ("Ok-- please switch that
+# on"). The packages come from this install step, which the harness runs with
+# the network before a run uses them; Chromium is installed once for the whole
+# machine by a person, so the environment is marked machine and runs where the
+# harness runs, outside the developer's sandbox.
+install:
+  - name: dashboard browser packages
+    run: cd internal/dashboard/browser && npm install --no-package-lock --ignore-scripts --no-audit --no-fund --cache "$YOYODYNE_INSTALL_CACHE" --prefer-offline
+    inputs: [internal/dashboard/browser/package.json]
+    outputs: [internal/dashboard/browser/node_modules]
+    time_limit: 10m
+
+environments:
+  - name: dashboard browser
+    needs: [dashboard browser packages]
+    machine: true
+    how_to_install: "In internal/dashboard/browser in your own checkout, run: npm install --no-package-lock --ignore-scripts && npx playwright install chromium"
+    where: harness
+    check: make dashboard-browser-ready
+    test: make dashboard-browser
+    time_limit: 15m
 
 # MCP servers the harness calls on the roles' behalf (docs/configuration.md,
 # "MCP servers"). The git server is the operator's choice of 2026-11-15 for the
