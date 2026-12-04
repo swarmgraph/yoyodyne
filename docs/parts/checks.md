@@ -27,7 +27,7 @@ approvals:
 
 A project declares its checks as lines of shell. The harness knows nothing about what they do: it runs the lines the project lists, in order, and records how each one ended. This part is the one runner every list of checks goes through. That covers a developer run's checks, a landing's checks, and the supervisor's regular run on the head of the target branch.
 
-It does four things:
+It does five things:
 
 - Runs one list of checks in one directory, each under a time limit, and records what each spent against what it was given.
 - Tells every check which Go packages the change touches, so a check that wants to can run only those.

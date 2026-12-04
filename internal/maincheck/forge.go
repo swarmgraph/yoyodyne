@@ -159,7 +159,7 @@ func (c *Check) readForge(ctx context.Context, now time.Time) Outcome {
 		run := couldNot(branch, commit, joinDetail(readFrom, fmt.Sprintf("the forge could not be read: %v", err)))
 		if !now.Before(deadline) {
 			run.Detail = joinDetail(run.Detail, fmt.Sprintf("and the %s the checks are waited for has passed", c.forgeWaitLimit()))
-			return c.recordForge(run)
+			return c.recordForge(c.reportForgeSettled(run, "the forge could not be read for it, and"))
 		}
 		return c.recordForgeTrouble(run)
 	}
@@ -224,7 +224,51 @@ func (c *Check) readForge(ctx context.Context, now time.Time) Outcome {
 		}
 		run.ReportID = id
 	}
+	if run.Outcome == runstate.MainCheckCouldNotRun {
+		run = c.reportForgeSettled(run, "the forge was read, but")
+	}
 	return c.recordForge(run)
+}
+
+// reportForgeSettled files the warning a commit owes once its wait limit has
+// passed without every named check passing or failing, and answers the run
+// with the report named on it, so the warning for a forge that could not be
+// read is not filed in its place. That warning would say the commit is read
+// again, which is untrue here: the commit is settled and only a later commit
+// is read. how says what the forge's answer was, ahead of the wait limit.
+func (c *Check) reportForgeSettled(run runstate.MainCheckRun, how string) runstate.MainCheckRun {
+	if c.Reports == nil {
+		run.Detail = joinDetail(run.Detail, "the report of this could not be filed: no report pile is wired")
+		return run
+	}
+	var reasons []string
+	for _, check := range run.Checks {
+		if check.Outcome == runstate.MainCheckCouldNotRun {
+			reasons = append(reasons, check.Command+": "+check.Detail)
+		}
+	}
+	said := ""
+	if len(reasons) > 0 {
+		said = " Not settled: " + strings.Join(reasons, "; ") + "."
+	}
+	message := fmt.Sprintf("The forge's checks on %s at commit %s have no result: %s not every check named in main_forge_checks (%s) passed or failed within %s of the commit.%s "+
+		"The commit is not taken as passed and will not be read again; a later commit is read when the branch moves.",
+		run.Branch, run.Commit, how, strings.Join(c.ForgeChecks, ", "), c.forgeWaitLimit(), said)
+	id, err := report.NewID()
+	if err == nil {
+		err = c.Reports.Append(report.Report{
+			SchemaVersion: report.SchemaVersion, ID: id, Role: report.HarnessReporter,
+			RunID: "main-check:" + run.Commit, Build: c.Build,
+			ProductID: c.Product, RepositoryID: c.RepositoryID, Severity: report.SeverityWarning,
+			Message: oneline.Fold(message, report.MaxMessageBytes-len(oneline.Marker)), RecordedAt: c.now().UTC(),
+		})
+	}
+	if err != nil {
+		run.Detail = joinDetail(run.Detail, fmt.Sprintf("the report of this could not be filed: %v", err))
+		return run
+	}
+	run.ReportID = id
+	return run
 }
 
 // forgeAlreadyRead is what a look says where the record already settles the

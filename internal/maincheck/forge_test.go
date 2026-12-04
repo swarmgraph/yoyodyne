@@ -182,8 +182,19 @@ func TestAForgeCheckNotReportedInTimeIsRecordedAsCouldNotRunAndNeverAsPassed(t *
 		t.Fatalf("checks = %+v; want race named as not finished in time", outcome.Run.Checks)
 	}
 	filed, _ := f.reports.List()
-	if len(filed) != 1 || filed[0].Severity != report.SeverityWarning {
-		t.Fatalf("reports = %+v; want one warning", filed)
+	if len(filed) != 1 || filed[0].Severity != report.SeverityWarning || outcome.Run.ReportID != filed[0].ID {
+		t.Fatalf("reports = %+v; want one warning, named on the run", filed)
+	}
+	for _, want := range []string{cleanCommit, "the forge was read, but not every check named in main_forge_checks (race, test) passed or failed within 2h0m0s of the commit",
+		"race: it had not finished within 2h0m0s of the commit", "will not be read again; a later commit is read when the branch moves"} {
+		if !strings.Contains(filed[0].Message, want) {
+			t.Fatalf("the warning does not say %q:\n%s", want, filed[0].Message)
+		}
+	}
+	for _, untrue := range []string{"could not be read", "looked at again"} {
+		if strings.Contains(filed[0].Message, untrue) {
+			t.Fatalf("the warning says %q, which is untrue for a forge that was read:\n%s", untrue, filed[0].Message)
+		}
 	}
 
 	// The commit is settled: later looks neither ask nor record again.
@@ -332,5 +343,28 @@ func TestAForgePassAfterAnUnreadableLookStandsWhenItsChecksStartedFirst(t *testi
 	f.lookForge(t)
 	if len(reader.asked) != asked || len(f.forgeRuns(t)) != 2 {
 		t.Fatal("a settled commit was read or recorded again")
+	}
+}
+
+// A forge that still cannot be read once the wait limit has passed settles the
+// commit too, and its warning says so rather than promising another look.
+func TestAForgeUnreadablePastTheWaitLimitSettlesTheCommitAndSaysSo(t *testing.T) {
+	f, reader := newForgeFixture(t)
+	reader.err = errors.New("HTTP 502: bad gateway")
+	f.now = f.git.committed.Add(3 * time.Hour)
+	outcome, _ := f.lookForge(t)
+	if outcome.Run.Outcome != runstate.MainCheckCouldNotRun || outcome.Run.ReportID == "" {
+		t.Fatalf("outcome = %+v", outcome.Run)
+	}
+	filed, _ := f.reports.List()
+	if len(filed) != 1 || !strings.Contains(filed[0].Message, "the forge could not be read for it, and not every check") ||
+		!strings.Contains(filed[0].Message, "will not be read again") || strings.Contains(filed[0].Message, "looked at again") {
+		t.Fatalf("reports = %+v", filed)
+	}
+	f.now = f.now.Add(10 * time.Minute)
+	asked := len(reader.asked)
+	f.lookForge(t)
+	if len(reader.asked) != asked || len(f.forgeRuns(t)) != 1 {
+		t.Fatal("a commit settled past its wait limit was read again")
 	}
 }
