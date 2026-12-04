@@ -7,19 +7,28 @@ supports:
 covers:
     - internal/review
     - internal/separation
-checked_at: c3e7f7183ce72e2dc2b2ec5e53a8a1600a64f5d6
+checked_at: ab25ef7bd22d32bdfa8cd084bf74768ffb37041b
 status: active
 revisions:
     - action: created
       by: architect
       at: 2026-12-03T18:50:18.587965Z
       reason: 'Sixth part description for the part descriptions work (yoyodyne-ufy5): independent review, written from the reviewer code (first 48 KiB), the verdict rules and the separation rules read at main c3e7f7183ce7 on Dec 3. Goal review is left out because its code was not read; a correction can add it.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T04:23:52.443233Z
+      reason: 'The reviewer''s warning (report 26396df5): once the fix that hands a block called as a tool back to its role (yoyodyne-yg62) lands, the reviewer resumes its own session a second time and the metered second call writes a second cost line, read on the fix''s branch at commit 9bf4ee40b2. Only the rules section changes, which the fix''s own edits to this description do not touch.'
 approvals:
     - policy: approvals.designs
       revision: 0
       by: harness
       at: 2026-12-03T18:50:18.587965Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4769, for document-4769.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 1
+      by: harness
+      at: 2026-12-04T04:23:52.443233Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5055, for document-5055.1 under the automatic approval policy
 ---
 # Independent review
 
@@ -43,7 +52,7 @@ The verdict is one of three decisions. Approve lands the change and says whether
 
 ## Rules that must hold
 
-1. The reviewer is never the author. Its call is separate from the developer's, has no tools, and resumes only its own session, and only when asking it again for a reply that could not be read.
+1. The reviewer is never the author. Its call is separate from the developer's, is started with no tools, and resumes only its own session, for one of two reasons: to ask again for a reply that could not be read, or to hand back, once, a call it made to a tool named after one of the harness's blocks, asking for its whole answer again with the block written as text.
 2. These separation rules hold over any workflow a project writes, not only the built one: no step both writes the change and returns the verdict on it; no step that returns a verdict also moves the branch; no role holds the branch move or the lease that admits one move at a time; the branch move is taken with that lease; and every path to the branch move crosses both a check step and a review step after the last step that wrote the change.
 3. Nothing the verdict rules do not accept is an approval, including a provider failure.
 4. An approval that carries a blocker or major finding the change still owes is refused as contradicting itself. An approval of a work item's change that names any finding the change still owes becomes a repair.
@@ -53,7 +62,7 @@ The verdict is one of three decisions. Approve lands the change and says whether
 8. Escalate is refused at branch scope, which has no work item to send it about.
 9. A reviewer must be given a model; there is no default.
 10. What each review is sent is recorded before the provider starts, and a review whose record cannot be written is not started.
-11. Each review writes one line to the cost log, marked as review by the reviewer itself and never by its caller, whatever its verdict and including reviews that gave none.
+11. Each call a review makes to the provider writes one line to the cost log, marked as review by the reviewer itself and never by its caller, whatever its verdict and including calls that gave none. A review that asks again, or hands a block back, makes a second call and so writes a second line.
 
 ## What it connects to
 
