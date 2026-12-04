@@ -6,7 +6,7 @@ supports:
     - design-document-upkeep
 covers:
     - internal/beads
-checked_at: e843743b672a66385272156e73f8ea6347e73a7b
+checked_at: d2023c92d7feac5d15d868cee405568d2debdfe8
 status: active
 revisions:
     - action: created
@@ -17,6 +17,10 @@ revisions:
       by: architect
       at: 2026-12-03T18:11:19.258222Z
       reason: 'For the part descriptions work. Corrects the landed tracker part from main e843743b: drops the opening sentence naming a checked commit, which repeated the header and was already wrong, and says the store lock file and the Unix item write lock file have no test file of their own. Nothing else changes; covers stays the tracker folder.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T18:46:08.744711Z
+      reason: 'Design corrections item (yoyodyne-jaxl), point 8 (reports 8f50d68c, c2dfc305, 2e12ec2f): the list of files with no test beside them named two, while the tracker folder at main b6451cb57262 has seven. The section now names all seven and no longer claims how they are tested. The code list and checked commit were already right, and nothing else changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -28,6 +32,11 @@ approvals:
       by: harness
       at: 2026-12-03T18:11:19.258222Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4715, for document-4715.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 2
+      by: harness
+      at: 2026-12-04T18:46:08.744711Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5118, for document-5118.1 under the automatic approval policy
 ---
 # The tracker and how the harness reads and writes it
 
@@ -68,7 +77,14 @@ It does five things:
 
 ## Where its code is
 
-All of it is in the tracker folder, `internal/beads`. Most files there have a test file beside them; the store lock file and the Unix file for the lock on each item's writes do not, and are tested through the client's tests. The parts described here are:
+All of it is in the tracker folder, `internal/beads`. Most files there have a test file beside them. Seven do not:
+
+- `storelock.go`, the store lock;
+- `writelock.go`, `writelock_unix.go` and `writelock_other.go`, the lock on each item's writes and its two forms for Unix and other systems;
+- `exportidentity_unix.go` and `exportidentity_other.go`, which tell whether the export file is still the one that was read, in two forms for Unix and other systems;
+- `exportversions.go`.
+
+A developer changing one of these finds which tests in the folder drive it before relying on them. The parts described here are:
 
 - the client: every item read and write, the one path every call takes, and how unusual stored values are read;
 - the shared listings and the shared listing reads;
