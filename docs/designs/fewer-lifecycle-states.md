@@ -7,7 +7,7 @@ supports:
 covers:
     - internal/followup
     - internal/runstate
-checked_at: e53acf2d0fc59a8c795bc9573dc64237cb1c9678
+checked_at: 74c02cae947c0ae459d34e65e7944668a9a05cff
 status: active
 revisions:
     - action: created
@@ -22,6 +22,10 @@ revisions:
       by: architect
       at: 2026-12-03T21:58:51.325505Z
       reason: 'yoyodyne-ihd7.8: names the code this design describes, so it is checked against that code as it changes: the follow-up records and the run state records where its holds and waits are kept, both folders confirmed present on main at e53acf2d0fc5 by listing. The reviewer''s checklist is resent word for word; nothing the design says changes.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T01:23:01.57304Z
+      reason: 'yoyodyne-jque: rules where the stall alarm finds when ready work began waiting (no new file, nothing in the stall log; the scheduler''s existing records hold it), and names the one-poll gap the reviewer found (report 96e9029c) and the moment that closes it. Resends the Dec 3 ruling, which was refused for want of a publishing place and never reached main.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -38,6 +42,11 @@ approvals:
       by: harness
       at: 2026-12-03T21:58:51.325505Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4938, for document-4938.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 3
+      by: harness
+      at: 2026-12-04T01:23:01.57304Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5015, for document-5015.1 under the automatic approval policy
 ---
 # Fewer lifecycle states: one record for every wait and hold, one meaning for each recovery decision, one writer for each store
 
@@ -176,6 +185,7 @@ In `internal/orchestrator`:
 | The development manager's list of stopped runs, including her waits | its own store | the harness for her decisions; the sweep that reopens waits that cannot end |
 | Pass records, dispositions and reports | the pass and report stores | the harness for each role's pass |
 | Why ready work was not started | the scheduler's pull records | the scheduler |
+| When ready work began waiting | worked out from the scheduler's lines on the watch log about empty slots, and its stamp as the watching session | nobody; read only |
 | Workflow observation | the workflow store | the harness, observing the run |
 | Program start records and records beside leases | the state directory | each program, and each worker as it starts |
 | The brake's record, count and trial runs | the hold on new work | the scheduler and the development manager's decision |
@@ -183,6 +193,27 @@ In `internal/orchestrator`:
 | The landing hold | its own record | the outside tool, through `yoyo landing hold` |
 | The pause for each endpoint | the scheduler's own records | the scheduler |
 | The records named only by file above | the run state and orchestrator packages | not read |
+
+#### When ready work began waiting
+
+Ruled on December 3, 2026 for the fix that stops false stall alarms (yoyodyne-jque). The stall alarm needs the moment ready work began waiting beside an empty developer slot. That moment gets no store of its own and no line in the stall log.
+
+- **No new file.** A file such as `ready-waiting.json` would have three writers (the watching session, the sweep and the Slack sink), its time would depend on which of them looked first, and it would copy what the watch log already holds. A new store needs the architect's ruling, and each store has one writer.
+- **Nothing in the stall log.** Every line there opens or closes a stall, and the Slack messages and reports that read it would have to skip lines that are not stalls.
+
+Every reader works the moment out the same way, from records the scheduler already writes:
+
+1. **The newest running watch session has a line standing that says it left a slot empty beside ready work**, and it has not filled the slot since: the wait counts from the first such line after it last filled its slots.
+2. **That session has no such line standing:** the wait counts from the later of that session's start and the start of its most recent pull. A pull that left no slot empty beside ready work left no work waiting, so work ready now became ready after it.
+3. **No watch session is running:** the wait counts from when a run last started or ended. A stopped scheduler with work waiting is a real stall.
+
+**The one-poll gap, and what closes it.** The scheduler writes a line about an empty slot only when its reason for leaving the slot empty changes, so a session that has sat idle for hours with nothing ready writes nothing in that time and its start is hours old. Work that becomes ready during one poll interval has not been pulled yet. Without step 2's pull time, a reader would date that work's wait from the session's start and report a stall for work ready only seconds ago.
+
+- The watching session itself already closes it: it takes its stall reading at the top of each poll, before pulling, and passes in when its previous pull began.
+- Every other reader, such as `yoyo reconcile` and the Slack sink, learns that time from the watch holder stamp. The watching session is the only writer of the stamp, and it already replaces it whole by renaming a new copy over it. It gains one field, when the current or most recent pull began, rewritten at the start of each pull. A stamp from a build older than the field, or one lost in a crash, leaves the reader at the session's start, which is no worse than before.
+- The same field shows a session that has stopped pulling while still holding the lease: a pull time several poll intervals old beside ready work is a hung scheduler, which is a real stall.
+
+The stall fix (yoyodyne-jque) may land with only the session's own reading closed, because that reading runs every poll and is the one that acts on what it finds. Stamping the pull time on the holder record is a separate small piece of work for the other readers, and it is no reason to hold the fix back.
 
 ## The target
 
