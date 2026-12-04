@@ -7,7 +7,8 @@ supports:
 covers:
     - internal/config
     - internal/backend/claudecode
-checked_at: a19af32e15e6af67e33ed3773342cc4f5cb6d3a0
+    - internal/runstate/install.go
+checked_at: 70ecf18c289076616886c5df22d26b621fcb3332
 status: active
 revisions:
     - action: created
@@ -26,6 +27,10 @@ revisions:
       by: architect
       at: 2026-12-03T22:45:05.565565Z
       reason: 'yoyodyne-ihd7.8, design headers item: the developer settings check row said a fixed 30 seconds a question. The settings check timing fix (yoyodyne-ifd.428.220), landed November 27, gives each process 30 seconds on an idle machine, scaled by load per core up to ten times, and tries a timed out check once more; a check that cannot finish still refuses the start. Read from the code at main dca0ff361fdc, as approved in amendment-ba9849f30c468ddda2a95e213874b6a1. The limit stays in code. Every other row is unchanged, and the settings check code is added to what the decision covers.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T18:48:59.723861Z
+      reason: 'Design corrections item (yoyodyne-jaxl), reviewer report 831197ed: the row for install tries said three, five minutes apart. The code at main d2023c92 (InstallRetries 3 and InstallRetryInterval 5 minutes in internal/runstate/install.go) makes one try and then up to three more, four in all. The design for installing a project''s dependencies also says four and rejects three. Only that row changes, and the install code is added to what the decision covers.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -47,6 +52,11 @@ approvals:
       by: harness
       at: 2026-12-03T22:45:05.565565Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4978, for document-4978.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 4
+      by: harness
+      at: 2026-12-04T18:48:59.723861Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5121, for document-5121.1 under the automatic approval policy
 ---
 # Which limits stay in code and which a project sets
 
@@ -116,7 +126,7 @@ These need no new work:
 | Triage actions | one repair grant and one re-run per item, one merge re-arm per publication, five delegated crossings, sixteen override records | Bound decisions. |
 | Document publication returns | three | Bounds a decision loop for the owning role. |
 | Check reruns and harness continuations | `MaxCheckStageContinuations` two, `CheckRerunAllowanceFactor` three, `MaxHarnessStallContinuations` one | Bound what the harness decides on its own before a role is asked. |
-| Tries of an install step | three, five minutes apart | Bounds what the harness decides on its own before the development manager is asked. |
+| Tries of an install step that failed for a cause outside the work | four: one try and up to three more, five minutes apart (`InstallRetries` three and `InstallRetryInterval` five minutes), as [installing a project's dependencies](../designs/project-dependencies-in-runs.md) says | Bounds what the harness decides on its own before the development manager is asked. |
 | Background work after a final reply | 5 minutes | Ends work the sandbox started. A safety limit, not a pace. |
 | Window that counts a run as active | 1 hour | Evidence the dead claim check reads. Moving it would let a claim be judged on less evidence. |
 | Developer settings check | 30 seconds for each of the check's processes on an idle machine, scaled by the machine's load averaged over one minute per core: unchanged up to one per core, in proportion past that, and at most ten times; a check that runs out of time is tried once more at once, with the limit read again | Safety: the sandbox and the notes guard must be confirmed before a developer starts. A check that cannot finish still refuses the start; it is never passed for want of an answer. |
