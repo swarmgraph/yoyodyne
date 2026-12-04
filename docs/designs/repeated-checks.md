@@ -4,6 +4,9 @@ kind: design
 title: 'Repeated checks: when two runs are the same run, and the first one removed'
 supports:
     - v1-goals
+covers:
+    - internal/checks
+checked_at: d7b37999fed3cbd2d06b384cce12d32f1599ba69
 status: active
 revisions:
     - action: created
@@ -22,6 +25,10 @@ revisions:
       by: architect
       at: 2026-11-22T05:54:36.018658Z
       reason: Brings this design into line with the code from the comparison findings for the checks designs (docs/diagnoses, group 4; the second reading stands). Says the single rerun of untouched tests is the one built rule. Redraws the inventory for checks on CI and the harness's merge queue. Restates the one possible duplicate as the candidate pull request against the push to main, with the commit condition the trial week records. Records that the getting-started walk already has its own path check. Read at main 62d9a16a5.
+    - action: amended
+      by: architect
+      at: 2026-12-03T23:58:34.280623Z
+      reason: yoyodyne-ihd7.8 - gives this design the list of code it covers, checked at main d7b37999; the wording is unchanged
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -43,6 +50,11 @@ approvals:
       by: harness
       at: 2026-11-22T05:54:36.018658Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3407, for document-3407.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 4
+      by: harness
+      at: 2026-12-03T23:58:34.280623Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5006, for document-5006.1 under the automatic approval policy
 ---
 # Repeated checks: when two runs are the same run, and the first one removed
 
