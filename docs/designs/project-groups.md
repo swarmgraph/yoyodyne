@@ -10,12 +10,21 @@ revisions:
       by: architect
       at: 2026-11-20T22:52:10.59931Z
       reason: 'yoyodyne-ob8d: the design for project groups. First stage needs no change to intent: each project keeps its own harness and repository, the group shares one intent repository, tracker and records through the contributors design''s references, management runs only in the managing project, work spanning projects lands as ordered steps that keep every combination working, proved by group checks bound to every commit read. One harness for the whole group waits on the operator amending the v1 non-goal and is not designed here.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T04:11:32.711127Z
+      reason: 'yoyodyne-ihd7.8: this design covers no code yet. None of its build pieces has been built, so it names no code; the piece that first builds part of it adds the paths it creates. The text is unchanged from main at 8d433c083e36.'
 approvals:
     - policy: approvals.designs
       revision: 0
       by: harness
       at: 2026-11-20T22:52:10.59931Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3253, for document-3253.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 1
+      by: harness
+      at: 2026-12-04T04:11:32.711127Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5067, for document-5067.1 under the automatic approval policy
 ---
 # Project groups
 
