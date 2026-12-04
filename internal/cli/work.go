@@ -414,6 +414,8 @@ func snapshotOf(state runstate.State) chat.RunSnapshot {
 			state.DirectivePause.DirectiveID, state.DirectivePause.Unresolved)
 	case state.EpicWait != nil:
 		snapshot.Detail = "waiting for " + state.EpicWait.Summary()
+	case state.ReadingGuardWait.Waiting():
+		snapshot.Detail = "its review waits on " + state.ReadingGuardWait.Summary()
 	case state.DependencyPause != nil:
 		snapshot.Detail = "paused waiting on unfinished work it depends on: " + state.DependencyPause.Summary()
 	case state.CIWait != nil:

@@ -166,6 +166,8 @@ func holdsNoSlotBecause(state runstate.State) string {
 		return "it is waiting on GitHub's checks"
 	case state.EpicWait != nil:
 		return "it waits for its epic"
+	case state.ReadingGuardWait.Waiting():
+		return "its review waits on the reading guard hold"
 	case state.DependencyPause != nil:
 		return "it is paused on work its item waits on"
 	case state.ForgeWait != nil:

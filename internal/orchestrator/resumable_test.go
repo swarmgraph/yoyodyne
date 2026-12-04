@@ -63,6 +63,10 @@ func resumableRuns() map[string]runstate.State {
 	epic.EpicWait = &runstate.EpicWait{Since: at}
 	runs["pausedForEpic"] = epic
 
+	guard := preservedRun(runstate.PhaseReviewing)
+	guard.ReadingGuardWait = &runstate.ReadingGuardWait{Provider: "claude-code", Since: at}
+	runs["pausedForReadingGuard"] = guard
+
 	ciWait := preservedRun(runstate.PhaseChecking)
 	ciWait.CIWait = &runstate.CIWait{}
 	runs["pausedForCIWait"] = ciWait

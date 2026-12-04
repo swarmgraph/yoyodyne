@@ -1184,6 +1184,10 @@ type Outcome struct {
 	// PausedByEpic is why a run already started may not go on to its next call to
 	// a provider under the epics the operator named.
 	PausedByEpic *OutsideNamedEpicsError `json:"paused_by_epic,omitempty"`
+	// PausedOnReadingGuard is the wait a run's review stopped for, where the
+	// reviewer's provider would not run the guard in front of its reads
+	// (readingguard.go).
+	PausedOnReadingGuard *runstate.ReadingGuardWait `json:"paused_on_reading_guard,omitempty"`
 	// PausedByCIWait is the wait for the forge's checks this run parked on after
 	// pushing its candidate commit (cichecks.go).
 	PausedByCIWait *runstate.CIWait `json:"paused_by_ci_wait,omitempty"`
@@ -9384,6 +9388,10 @@ func (a *activeRun) stop(ctx context.Context, cause error) (Outcome, error) {
 	if errors.As(cause, &forEpic) {
 		return a.pauseForEpic(forEpic)
 	}
+	var onReadingGuard readingGuardPause
+	if errors.As(cause, &onReadingGuard) {
+		return a.pauseForReadingGuard(onReadingGuard)
+	}
 	var waitingForCI ciWaitPause
 	if errors.As(cause, &waitingForCI) {
 		return a.pauseForCIWait(waitingForCI)
@@ -9852,6 +9860,7 @@ func (a *activeRun) fail(cause error, status runstate.Status) (Outcome, error) {
 	a.state.DirectivePause = nil
 	a.state.DependencyPause = nil
 	a.state.EpicWait = nil
+	a.state.ReadingGuardWait = nil
 	a.state.CIWait = nil
 	a.state.TrackerPause = nil
 	a.state.OperatorHeldSince = nil
@@ -9978,6 +9987,7 @@ func (a *activeRun) recordEndingAfterRefusedSave(status runstate.Status, complet
 	durable.DirectivePause = nil
 	durable.DependencyPause = nil
 	durable.EpicWait = nil
+	durable.ReadingGuardWait = nil
 	durable.CIWait = nil
 	durable.TrackerPause = nil
 	durable.OperatorHeldSince = nil
@@ -10363,8 +10373,13 @@ func (a *activeRun) reviewChange(ctx context.Context) (review.Decision, error) {
 		// A reviewer the adapter did not start, because the installed CLI would
 		// not run the guard in front of its tools, was never asked either. The
 		// cause is the installation, so reviews on that provider are held once for
-		// the product and this one waits, spending nothing (readingguard.go).
+		// the product and this one waits, spending nothing: a developer run stops
+		// and gives its developer slot back while it waits, and a run that holds
+		// none waits here (readingguard.go).
 		if found, provider, refused := a.pipeline.readingGuardRefused(err, reported.reviewBackend); refused {
+			if !a.state.HarnessAuthored() {
+				return "", a.holdOnReadingGuard(ctx, provider, found)
+			}
 			if waitErr := a.waitOnReadingGuard(ctx, provider, found); waitErr != nil {
 				return "", waitErr
 			}

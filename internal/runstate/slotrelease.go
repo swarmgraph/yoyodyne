@@ -420,6 +420,8 @@ func (s *Store) holderSays(state State, counted bool, now time.Time) string {
 	switch {
 	case state.EpicWait != nil:
 		return "not counted: the run waits for its epic, and takes a slot again when it continues"
+	case state.ReadingGuardWait.Waiting():
+		return "not counted: the run's review waits on " + state.ReadingGuardWait.Summary() + ", and takes a slot again when it continues"
 	case state.DependencyPause != nil:
 		return "not counted: the run is paused on work its item waits on, and takes a slot again when it continues"
 	case state.CIWait.Waiting() && state.CIWait.Overdue(now):

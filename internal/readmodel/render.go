@@ -358,8 +358,13 @@ func (s Standing) renderPaused() string {
 				s.named(run.WorkItemID, ""), run.WaitingForGitHub, strings.TrimSuffix(pausedAgo(s.ObservedAt, run.PausedSince), " ago"))
 			continue
 		}
-		fmt.Fprintf(&rendered, "  %s — waiting on unfinished work it depends on: %s, paused %s\n",
-			s.named(run.WorkItemID, ""), run.WaitingOn, pausedAgo(s.ObservedAt, run.PausedSince))
+		if run.WaitingOnReadingGuard {
+			fmt.Fprintf(&rendered, "  %s — its review waits on %s, paused %s; it is continued once the hold lifts\n",
+				s.named(run.WorkItemID, ""), run.WaitingOn, pausedAgo(s.ObservedAt, run.PausedSince))
+		} else {
+			fmt.Fprintf(&rendered, "  %s — waiting on unfinished work it depends on: %s, paused %s\n",
+				s.named(run.WorkItemID, ""), run.WaitingOn, pausedAgo(s.ObservedAt, run.PausedSince))
+		}
 		if run.NotContinued != "" {
 			fmt.Fprintf(&rendered, "    %s\n", run.NotContinued)
 		}

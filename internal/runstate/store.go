@@ -521,7 +521,7 @@ func HoldingDocumentLandings(states []State) int {
 }
 
 // ReclaimSlot is how a run paused on work its item waits on, waiting for its
-// epic, or waiting for the forge's checks on a pushed commit, takes a developer
+// epic or on the reading guard hold, or waiting for the forge's checks on a pushed commit, takes a developer
 // slot again before it continues. It is the reservation's capacity check made
 // for a run that already exists: under the same lock, against the same limit,
 // counting every other run that holds a slot, and it refuses with the same
@@ -564,6 +564,7 @@ func (s *Store) ReclaimSlot(ctx context.Context, state State, maxConcurrent int)
 	}
 	reclaimed.DependencyPause = nil
 	reclaimed.EpicWait = nil
+	reclaimed.ReadingGuardWait = nil
 	reclaimed.ContinuationWait = nil
 	// A run waiting for the forge's checks takes its slot back here too, but
 	// keeps the wait on its record, marked as holding the slot: what the forge

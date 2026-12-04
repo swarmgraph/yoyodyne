@@ -187,6 +187,33 @@ func TestARunPausedOnADependencyIsSaidAsPausedAndItsSlotAsFree(t *testing.T) {
 	}
 }
 
+// A run whose review waits on the reading guard hold holds no developer slot,
+// and status says it as paused on that hold, not on unfinished work.
+func TestARunWaitingOnTheReadingGuardHoldIsSaidAsPausedOnIt(t *testing.T) {
+	t.Parallel()
+	sources := quietSources()
+	sources.Capacity = 1
+	sources.Slots = []domain.DeveloperSlot{{}}
+	sources.Runs = fakeRuns{
+		incomplete: []runstate.State{{
+			RunID: "run-b", WorkItemID: "yoyodyne-wyr7", Status: runstate.StatusRunning, Phase: runstate.PhaseReviewing,
+			StartedAt: moment.Add(-3 * time.Hour), UpdatedAt: moment.Add(-2 * time.Hour),
+			ReadingGuardWait: &runstate.ReadingGuardWait{Provider: domain.BackendClaudeCode, Since: moment.Add(-2 * time.Hour)},
+		}},
+	}
+	standing := ReadStanding(context.Background(), sources)
+	if len(standing.Running) != 0 || len(standing.PausedRuns) != 1 || !standing.PausedRuns[0].WaitingOnReadingGuard {
+		t.Fatalf("running = %+v, paused = %+v; want the run paused on the reading guard hold", standing.Running, standing.PausedRuns)
+	}
+	if len(standing.DeveloperSlots) != 1 || !standing.DeveloperSlots[0].Free() {
+		t.Fatalf("developer slots = %+v, want the slot the waiting run gave back counted free", standing.DeveloperSlots)
+	}
+	want := "  yoyodyne-wyr7 (not in the tracker) — its review waits on the hold on reviews on claude-code, which the installed CLI would not start with the guard in front of the reviewer's reads, paused 2h00m ago; it is continued once the hold lifts\n"
+	if rendered := standing.Render(); !strings.Contains(rendered, want) || strings.Contains(rendered, "unfinished work") {
+		t.Fatalf("rendered:\n%s\nwant: %q", rendered, want)
+	}
+}
+
 // A confirmed document's landing is running, not paused, and holds no developer
 // slot: it is listed with the running runs and every developer slot beside it
 // reads free.
