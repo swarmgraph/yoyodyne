@@ -475,6 +475,29 @@ reason it is never long, so a list the page starts drawing cannot stay short
 unnoticed. Run `go run ./internal/dashboard/fixtureserver -scenario long` to
 look at it in your own browser.
 
+Besides the readiness test, four checks run in both windows, each as one test
+for each list or section so a failure names what it found:
+
+- `tests/order.spec.js`: on the busy sample, the main page's sections appear
+  in the order `sections.json` lists. The file records the page's order today;
+  the change that reorders the page changes it.
+- `tests/folding.spec.js`: on the long sample, every list `lists.js` names has
+  one button in its heading carrying `aria-expanded`, which folds and unfolds
+  its rows and opens no pop-up.
+- `tests/rows.spec.js`: on the long sample, no list shows more than 10 rows on
+  load, and a longer one has a "Show all N" button that shows the rest.
+- `tests/fit.spec.js`: on the long sample, the page does not scroll sideways
+  and nothing in its header or in any section reaches past the window's right
+  edge.
+
+`lists.js` says how each test finds a list (the part of the page it sits in,
+its heading, and its rows) and how many entries the long sample gives it, so a
+change that moves a list or its heading changes it there. A check today's page
+fails is marked as expected to fail with `test.fail`, and its reason, in the
+`marks` near the top of its spec. Such a test passes while the page still has
+the problem and fails once the page no longer does, so the change that fixes
+the page removes the mark; a mark naming no test stops the spec from loading.
+
 Where Node, the packages, or Chromium is missing, each target prints a line
 starting `yoyo check could not run:` naming what is missing and the command
 that installs it, and exits non-zero. The harness reads that as a check that
