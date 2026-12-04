@@ -6341,12 +6341,13 @@ unused filter definitions do not refuse restoration.
 The last reading the sweep takes — after every settlement above and before the
 runs it continues, below — is whether anything is happening at all. When
 no developer run has started or ended for `--stall-after` — ten minutes by
-default — the tracker reports work ready, ready work has been seen waiting for
-that long too, and no hold, no still-moving run and no provider usage window
+default — the tracker reports work ready, the scheduler's own records show it
+waiting that long too, and no hold, no still-moving run and no provider usage window
 accounts for it, that is recorded against the product as a stall and said here.
-The first reading that sees the work waiting records when, and the stall is
-counted from the later of that and the last run start or end, so work that has
-just become ready after an idle spell is not a stall
+The stall is counted from the later of the last run start or end and when the
+scheduler's records date the wait, so work that has just become ready after an
+idle spell, or that a just-restarted scheduler has not yet pulled, is not a
+stall
 ([when nothing happened at all](#when-nothing-happened-at-all) says more):
 
 ```
@@ -8361,17 +8362,17 @@ when the line went quiet rather than from the settlement.
 
 **Ready work has to have waited as long.** The tracker keeps no time for an
 item becoming ready: one waiting on another becomes ready the moment that one
-closes, and nothing on it changes. So the first reading that finds ready work
-waiting, with nothing else accounting for the quiet, records that moment in the
-product's stall log, as an entry marked as not a stall that `yoyo status` does
-not list, and the `from` is the later of it and the last held slot. Work that
-became ready a minute after an idle night has waited a minute, not the night,
-and a scheduler that restarts onto a new build just after work became ready is
-not a stall at its first reading. A reading that reads the queue and finds no
-ready work ends the recorded wait. Because the first sight only starts the
-count, a stall is said at the first reading at least the threshold after it:
-up to twice the threshold after the work became ready in a watching session,
-which reads once per threshold, and at the next sweep after that otherwise.
+closes, and nothing on it changes. So the wait is dated from the scheduler's
+own records on the watch log, and nothing new is written for it. Where the
+newest running session has an account of empty slots standing, the wait began
+when that stretch of leaving a slot empty beside ready work began. Where it has
+none standing, the wait began no earlier than that session started. Where no
+session runs, the wait is dated from the last held slot alone. The `from` is
+the later of that moment and the last held slot. Work that became ready a
+minute after an idle night has waited a minute, not the night, once the
+scheduler has left a slot empty beside it, and a scheduler that restarts onto
+a new build just after work became ready is not a stall at its first
+reading.
 
 What the message that wakes somebody says beside that is the last poll's own
 account of the queue — "33 of the 47 admitted items are awaiting carry-out of

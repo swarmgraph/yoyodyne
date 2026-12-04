@@ -170,6 +170,45 @@ func newestSession(sessions []runstate.WatchTransition) string {
 	return newest
 }
 
+// ReadyWaitingSince is the earliest moment ready work can have been waiting
+// with nothing started, as the scheduler's own records on the watch log say,
+// and zero where no session is running. A stall is counted from the later of
+// it and the last held slot (LastHeld).
+//
+// Where the newest running session has an account of empty slots standing, it
+// is when that stretch of leaving a slot empty beside ready work began
+// (emptySince). Where it has none standing, it is when that session started:
+// a session that has not left a slot empty beside ready work has not left any
+// waiting, and one that has just restarted has not had a poll to start it.
+// Where no session runs, nothing here dates the wait and it is zero, so the
+// stall is counted from the last held slot alone. It is worked out from the
+// watch log rather than recorded anywhere of its own, so every reader of the
+// stall comes to the same moment and nothing new is written.
+func ReadyWaitingSince(sessions []runstate.WatchTransition) time.Time {
+	newest := newestSession(sessions)
+	if newest == "" {
+		return time.Time{}
+	}
+	var started time.Time
+	var latest *runstate.EmptySlots
+	for index := range sessions {
+		transition := &sessions[index]
+		if transition.SessionID != newest {
+			continue
+		}
+		if started.IsZero() || transition.At.Before(started) {
+			started = transition.At
+		}
+		if transition.EmptySlots != nil && (latest == nil || !transition.EmptySlots.At.Before(latest.At)) {
+			latest = transition.EmptySlots
+		}
+	}
+	if latest != nil && !latest.Cleared {
+		return emptySince(sessions, newest, *latest)
+	}
+	return started
+}
+
 // emptySince is when the session's current stretch of leaving a slot empty
 // beside ready work began: its first account that left one empty after the
 // last that left none. Reasons that change within the stretch do not restart

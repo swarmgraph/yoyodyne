@@ -72,10 +72,8 @@ type StallEvent struct {
 	// OpenedAt is when a checker first noticed, which is later than Since by at
 	// most the threshold and by however long the checker was itself away.
 	OpenedAt time.Time `json:"opened_at"`
-	// Since is when ready work began waiting with nothing starting: the later of
-	// when anything last held a developer slot, by starting or ending a run, and
-	// when a check first saw ready work waiting (ObserveReadyWait). It is what the
-	// age of a stall is measured from. It is kept apart from OpenedAt because they answer
+	// Since is when anything last held a developer slot, by starting or ending a
+	// run, which is what the age of a stall is measured from. It is kept apart from OpenedAt because they answer
 	// different questions: one is how long nothing happened, and the other is how
 	// long it took anybody to notice.
 	Since time.Time `json:"since"`
@@ -93,15 +91,6 @@ type StallEvent struct {
 	// reported would leave a reader deciding for themselves whether it was fixed
 	// or merely stopped being looked for.
 	Cleared string `json:"cleared,omitempty"`
-	// ReadyWaiting marks an entry that is not a stall: it records when a check
-	// first saw ready work waiting with nothing else accounting for the quiet,
-	// which is what a stall is counted from (ObserveReadyWait). OpenedAt and
-	// Since are that moment, and WaitEnded is when a check next found no ready
-	// work waiting. Such an entry is written closed at its own moment, so a build
-	// from before the field reads it as a stall that ended as it began rather
-	// than as one standing; List leaves it out.
-	ReadyWaiting bool       `json:"ready_waiting,omitempty"`
-	WaitEnded    *time.Time `json:"wait_ended,omitempty"`
 }
 
 // Open reports a stall that is still standing.
@@ -155,12 +144,6 @@ func (e StallEvent) Validate() error {
 	if e.ClosedAt == nil && strings.TrimSpace(e.Cleared) != "" {
 		problems = append(problems, errors.New("what cleared a stall requires the close that recorded it"))
 	}
-	if e.ReadyWaiting && e.ClosedAt == nil {
-		problems = append(problems, errors.New("a record of ready work waiting is written closed, so no build reads it as a stall standing"))
-	}
-	if e.WaitEnded != nil && (!e.ReadyWaiting || e.WaitEnded.IsZero()) {
-		problems = append(problems, errors.New("wait_ended belongs only to a record of ready work waiting, and needs its moment"))
-	}
 	return errors.Join(problems...)
 }
 
@@ -179,8 +162,8 @@ func NewStallEventID() (string, error) {
 type StallObservation struct {
 	// Stalled is the reading itself.
 	Stalled bool
-	// Since is when ready work began waiting with nothing starting, and Ready is
-	// how much work was waiting. Both are only read where a stall is being opened.
+	// Since is when anything last held a developer slot, and Ready is how much work
+	// was waiting. Both are only read where a stall is being opened.
 	Since time.Time
 	Ready int
 	// Chooser is what the record last said about the thing that chooses work,
@@ -294,90 +277,6 @@ func (s *StallStore) Reconcile(observation StallObservation) (StallReconciliatio
 	}
 }
 
-// ObserveReadyWait records what one check found about ready work waiting, at
-// the moment given, and returns since when it has waited, or the zero time
-// where none is waiting.
-//
-// The tracker keeps no time for an item becoming ready: one waiting on another
-// becomes ready the moment that one closes, and nothing on it changes. So the
-// first check that finds ready work waiting, with nothing else accounting for
-// the quiet, records the moment here, and later checks keep it until one finds
-// no ready work. The stall is counted from the later of it and the last held
-// slot, so work that became ready a minute after an idle night has waited a
-// minute. It is kept in this log, under the same lock as Reconcile, because
-// every process that takes the stall reading reads and writes it.
-func (s *StallStore) ObserveReadyWait(waiting bool, ready int, at time.Time) (time.Time, error) {
-	at = at.UTC()
-	unlock, err := s.lock()
-	if err != nil {
-		return time.Time{}, err
-	}
-	defer unlock()
-	every, err := s.fold()
-	if err != nil {
-		return time.Time{}, err
-	}
-	var latest *StallEvent
-	for index := range every {
-		if every[index].ReadyWaiting && (latest == nil || !every[index].OpenedAt.Before(latest.OpenedAt)) {
-			latest = &every[index]
-		}
-	}
-	open := latest != nil && latest.WaitEnded == nil
-	switch {
-	case waiting && open:
-		return latest.Since, nil
-	case waiting:
-		eventID, err := NewStallEventID()
-		if err != nil {
-			return time.Time{}, err
-		}
-		closed := at
-		seen := StallEvent{
-			SchemaVersion: StallSchemaVersion,
-			ProductID:     s.productID,
-			EventID:       eventID,
-			OpenedAt:      at,
-			Since:         at,
-			Ready:         max(ready, 0),
-			ClosedAt:      &closed,
-			Cleared:       "not a stall: this records when ready work was first seen waiting, which a stall is counted from",
-			ReadyWaiting:  true,
-		}
-		if err := s.Record(seen); err != nil {
-			return time.Time{}, err
-		}
-		return at, nil
-	case open:
-		ended := *latest
-		endedAt := at
-		ended.WaitEnded = &endedAt
-		if err := s.Record(ended); err != nil {
-			return time.Time{}, err
-		}
-	}
-	return time.Time{}, nil
-}
-
-// ReadyWaitSince is since when ready work has been recorded waiting, and false
-// where no wait stands.
-func (s *StallStore) ReadyWaitSince() (time.Time, bool, error) {
-	every, err := s.fold()
-	if err != nil {
-		return time.Time{}, false, err
-	}
-	var latest *StallEvent
-	for index := range every {
-		if every[index].ReadyWaiting && (latest == nil || !every[index].OpenedAt.Before(latest.OpenedAt)) {
-			latest = &every[index]
-		}
-	}
-	if latest == nil || latest.WaitEnded != nil {
-		return time.Time{}, false, nil
-	}
-	return latest.Since, true, nil
-}
-
 // lock serializes Reconcile across processes, as the intake hold's lock does
 // for its own read-modify-write.
 func (s *StallStore) lock() (func(), error) {
@@ -455,25 +354,8 @@ func (s *StallStore) Record(event StallEvent) error {
 
 // List returns every recorded stall, folded to one entry each and oldest first.
 // A log that does not exist yet is a product that has never gone quiet, which is
-// not a failure to read. The records of ready work waiting are not stalls and
-// are left out.
+// not a failure to read.
 func (s *StallStore) List() ([]StallEvent, error) {
-	every, err := s.fold()
-	if err != nil {
-		return nil, err
-	}
-	stalls := every[:0]
-	for _, event := range every {
-		if !event.ReadyWaiting {
-			stalls = append(stalls, event)
-		}
-	}
-	return stalls, nil
-}
-
-// fold reads the whole log, records of ready work waiting included, folded to
-// one entry per event and oldest first.
-func (s *StallStore) fold() ([]StallEvent, error) {
 	file, err := os.Open(s.Path())
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil

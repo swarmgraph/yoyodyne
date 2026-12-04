@@ -33,16 +33,6 @@ func TestASweepOnAProductWithoutSlackRecordsAStallAndStatusReadsItBack(t *testin
 	stateRoot := t.TempDir()
 	t.Setenv("YOYODYNE_STATE_HOME", stateRoot)
 	configPath := stalledProject(t, 4)
-	// An earlier sweep saw the work waiting an hour ago: the stall is counted
-	// from when ready work was first seen waiting, so a first sight alone is not
-	// one.
-	seenBy, err := runstate.NewStallStore(stateRoot, "yoyodyne")
-	if err != nil {
-		t.Fatalf("NewStallStore() error = %v", err)
-	}
-	if _, err := seenBy.ObserveReadyWait(true, 4, time.Now().Add(-time.Hour)); err != nil {
-		t.Fatalf("ObserveReadyWait() error = %v", err)
-	}
 
 	stdout, stderr, code := runCLI(t, "reconcile", "--config", configPath)
 	if code != 0 {
@@ -265,7 +255,7 @@ func TestTheWatchLoopsStallReadingIsGatedAndRecordsTheStallOnce(t *testing.T) {
 	loop := &stallWatch{
 		checker: watchdog.Checker{
 			Runs: runs, Sessions: watch, Holds: holds, Intake: intake,
-			Backlog: backlog, Stalls: stalls, CountFromReadyWait: true,
+			Backlog: backlog, Stalls: stalls,
 			Threshold: readmodel.DefaultStallThreshold,
 			Now:       func() time.Time { return now },
 		},
@@ -293,17 +283,13 @@ func TestTheWatchLoopsStallReadingIsGatedAndRecordsTheStallOnce(t *testing.T) {
 	}
 
 	// And the stall is recorded once, and said once, however many readings agreed
-	// with it. The first reading only saw the work waiting; the stall is counted
-	// from that sight, and the next reading, a threshold later, opened it.
+	// with it.
 	events, err := stalls.List()
 	if err != nil {
 		t.Fatalf("List() error = %v", err)
 	}
 	if len(events) != 1 || !events[0].Open() {
 		t.Fatalf("List() = %+v, want the one standing stall", events)
-	}
-	if seen := began.Add(2 * time.Hour); !events[0].Since.Equal(seen) || events[0].OpenedAt.After(seen.Add(readmodel.DefaultStallThreshold+15*time.Second)) {
-		t.Fatalf("stall since %s opened %s, want since %s and opened a threshold after it", events[0].Since, events[0].OpenedAt, seen)
 	}
 	if got := strings.Count(said.String(), "nothing has started on this product"); got != 1 {
 		t.Fatalf("the session said it %d time(s):\n%s", got, said.String())

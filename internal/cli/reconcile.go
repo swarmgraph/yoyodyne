@@ -675,12 +675,9 @@ func checkForStall(ctx context.Context, parts components, threshold time.Duratio
 		// for, which is the same reading the sink's heartbeat takes: work marked for
 		// a conversation and work the product manager parked are ready to the tracker
 		// and are not work anything will pull.
-		Backlog: readyBacklog{tracker: parts.tracker(), stateRoot: parts.stateRoot, product: parts.config.Product.ID},
-		Stalls:  stalls,
-		// Since when ready work has been seen waiting, so the stall is counted
-		// from when the work became ready rather than from the last run.
-		CountFromReadyWait: true,
-		Threshold:          threshold,
+		Backlog:   readyBacklog{tracker: parts.tracker(), stateRoot: parts.stateRoot, product: parts.config.Product.ID},
+		Stalls:    stalls,
+		Threshold: threshold,
 	}.Check(ctx)
 	if err != nil {
 		return nil, err.Error()

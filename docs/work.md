@@ -2585,8 +2585,9 @@ all there is, and the pass reports the dispatch nothing recorded.
 Everything above is what the session says about itself, which works exactly as
 long as it is choosing at all. So on every pull — at most once per
 `--stall-after`, ten minutes by default — it reads the durable records instead:
-nothing started for that long, work the tracker calls ready and seen waiting
-for that long too, and no hold, full
+nothing started for that long, work the tracker calls ready and that the
+session's own record of empty slots shows waiting for that long too, and no
+hold, full
 machine, still-moving run or provider usage window to account for it is
 [recorded against the product as a stall](operations.md#when-nothing-happened-at-all),
 which `yoyo status` reads back and the Slack sink, where one is running, takes to

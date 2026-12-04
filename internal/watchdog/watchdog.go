@@ -91,13 +91,6 @@ type Checker struct {
 	// what keeps a healthy idle product from spawning a tracker process on every
 	// check.
 	Backlog Backlog
-	// CountFromReadyWait counts a stall from the later of the last held slot
-	// and when a check first saw ready work waiting, which the stall log keeps
-	// (runstate.StallStore.ObserveReadyWait). The watching session and the sweep
-	// set it. A checker without it counts from the last held slot alone, which
-	// reads work that became ready a minute ago after an idle night as a night
-	// of stall.
-	CountFromReadyWait bool
 	// Stalls is the durable record. One stall at a time is its rule rather than
 	// this pass's, which is what makes a checker running every few seconds and one
 	// running every few minutes agree about how many stalls there were.
@@ -199,6 +192,12 @@ func (c Checker) Check(ctx context.Context) (Reading, error) {
 		// so a batch of runs ending just before the pull that refills the slots
 		// is not read as a line that has been quiet since the batch began.
 		Since: readmodel.LastHeld(runs, sessions),
+		// And counted from no earlier than the scheduler's own records date a
+		// wait for ready work: the stretch of empty slots it has standing, or
+		// the newest session's start where it has none. Work that became ready
+		// a minute ago after an idle night, or a scheduler that has just
+		// restarted, has not left work waiting since the last run.
+		WaitingSince: readmodel.ReadyWaitingSince(sessions),
 		// In flight *and still moving*: a run whose process was killed leaves a
 		// record saying it is in flight until `yoyo reconcile` settles it, and
 		// taking that at face value would silence this for the crash it exists to
@@ -232,17 +231,6 @@ func (c Checker) Check(ctx context.Context) (Reading, error) {
 			return Reading{}, fmt.Errorf("read what is ready to pull: %w", err)
 		}
 		activity.Ready = count
-		// The wait is recorded only where the queue was read: a reading that
-		// finds none waiting ends it, and one that finds some keeps the moment
-		// the first such reading saw it. A run starting or ending meanwhile needs
-		// no record, because the stall is counted from the later of the two.
-		if c.CountFromReadyWait {
-			seen, err := c.Stalls.ObserveReadyWait(count > 0, count, now)
-			if err != nil {
-				return Reading{}, fmt.Errorf("record since when ready work has waited: %w", err)
-			}
-			activity.ReadySeen = seen
-		}
 	}
 	silence := readmodel.ReadSilence(activity)
 

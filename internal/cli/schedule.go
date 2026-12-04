@@ -620,10 +620,7 @@ func openStallWatch(configPath string, threshold time.Duration, stderr io.Writer
 			LaunchSettings: parts.launchSettings,
 			Backlog:        readyBacklog{tracker: parts.tracker(), stateRoot: parts.stateRoot, product: parts.config.Product.ID},
 			Stalls:         stalls,
-			// Counted from when ready work was first seen waiting, not only from
-			// the last run.
-			CountFromReadyWait: true,
-			Threshold:          threshold,
+			Threshold:      threshold,
 		},
 		threshold: threshold,
 		stderr:    stderr,
