@@ -394,10 +394,16 @@ func (e QueueEntryStanding) StepSays() string {
 	return e.Step + ", since " + localMoment(*e.StepSince)
 }
 
-// Finished reports an entry the queue is done with.
+// Finished reports an entry the queue is done with, for showing: one that
+// landed, was released, or was set aside, and one handed back to its run or to
+// the development manager. A change handed back is no longer waiting to land;
+// its run, or the decision on it, is where it is shown, and it rejoins the
+// queue as a new entry if it is approved again
+// (docs/designs/dashboard-page-design-pass.md). The queue's own record keeps
+// it; only what the read model counts as finished changes.
 func (e QueueEntryStanding) Finished() bool {
 	switch e.State {
-	case QueueEntryLanded, QueueEntryReleased, QueueEntrySetAside:
+	case QueueEntryLanded, QueueEntryReleased, QueueEntrySetAside, QueueEntryHandedBack:
 		return true
 	}
 	return false
@@ -408,12 +414,16 @@ type MergeQueueStanding struct {
 	Repository   string `json:"repository"`
 	TargetBranch string `json:"target_branch"`
 	// Entries are the entries the queue has not finished with, in the order
-	// they are worked, and the few it finished most recently after them.
+	// they are worked, and after them the few that most recently left it,
+	// newest first, each with how it left.
 	Entries []QueueEntryStanding `json:"entries"`
-	// Open counts the entries the queue has not finished with, and Finished
-	// every entry it is done with, shown or not.
+	// Open counts the entries the queue has not finished with, which are
+	// waiting to land, and Finished every entry that left it, shown or not.
 	Open     int `json:"open"`
 	Finished int `json:"finished"`
+	// CountsSays is the two counts in the words every surface heads the queue
+	// with (Heading).
+	CountsSays string `json:"counts_says"`
 	// Refusal is the queue's last refusal to admit a change, where it has one
 	// standing: the switch is on and the queue is not in use.
 	Refusal *runstate.MergeQueueRefusal `json:"refusal,omitempty"`
@@ -433,7 +443,7 @@ type MergeQueueStanding struct {
 	Figures *QueueFigures `json:"figures,omitempty"`
 }
 
-// recentlyFinishedShown bounds the finished entries a queue shows.
+// recentlyFinishedShown bounds the entries that left the queue it shows.
 const recentlyFinishedShown = 3
 
 // ReadMergeQueues is every queue the product has, and what could not be read,
@@ -504,12 +514,14 @@ func readMergeQueue(queues MergeQueues, key runstate.MergeQueueKey, now time.Tim
 		if read.left.After(left) {
 			left = read.left
 		}
+		// The worker stopping on an entry the same way pass after pass is a
+		// problem whether or not the entry has left the queue.
+		if repeated != nil && repeated.entryID == read.EntryID {
+			read.repeatedStop = repeated
+		}
 		if read.Finished() {
 			finished = append(finished, read)
 			continue
-		}
-		if repeated != nil && repeated.entryID == read.EntryID {
-			read.repeatedStop = repeated
 		}
 		open = append(open, read)
 	}
@@ -529,12 +541,29 @@ func readMergeQueue(queues MergeQueues, key runstate.MergeQueueKey, now time.Tim
 	standing.Figures = queueFigures(queues, key, all, now)
 	placeTheHead(open, left, standing)
 	overdueSteps(&standing, open, now, overdueAfter)
+	markRepeatedStops(&standing, finished)
 	standing.Open, standing.Finished = len(open), len(finished)
-	if len(finished) > recentlyFinishedShown {
-		finished = finished[len(finished)-recentlyFinishedShown:]
-	}
-	standing.Entries = append(open, finished...)
+	standing.CountsSays = standing.Heading()
+	standing.Entries = append(open, recentlyLeft(finished)...)
 	return standing, strings.Join(problems, "; ")
+}
+
+// recentlyLeft is the entries that most recently left the queue, newest first,
+// at most recentlyFinishedShown of them, and after them any older one the
+// queue's worker keeps stopping on, so that problem is never left unshown. An
+// entry with no record of when it left counts as leaving before every one
+// that has one, and entries that left together keep the order they are
+// worked in.
+func recentlyLeft(finished []QueueEntryStanding) []QueueEntryStanding {
+	newest := append([]QueueEntryStanding(nil), finished...)
+	sort.SliceStable(newest, func(i, j int) bool { return newest[i].left.After(newest[j].left) })
+	shown := newest[:min(len(newest), recentlyFinishedShown):min(len(newest), recentlyFinishedShown)]
+	for _, entry := range newest[len(shown):] {
+		if entry.Overdue != nil {
+			shown = append(shown, entry)
+		}
+	}
+	return shown
 }
 
 // sayHeld adds to each waiting entry the queue's last choice held for a change
@@ -563,7 +592,9 @@ func sayReturnedWaits(queues []MergeQueueStanding, runs Runs) {
 	for q := range queues {
 		for e := range queues[q].Entries {
 			entry := &queues[q].Entries[e]
-			if !entry.returned && entry.Finished() {
+			// A change handed back has left the queue, and what its run waits for
+			// is still said beside it.
+			if !entry.returned && entry.Finished() && entry.State != QueueEntryHandedBack {
 				continue
 			}
 			if run, err := records.Read(entry.RunID); err == nil {
@@ -841,6 +872,12 @@ func shortened(commit string) string {
 	return commit
 }
 
+// Heading is the queue's two counts as every surface heads the queue with
+// them: "4 waiting to land; 12 left the queue".
+func (q MergeQueueStanding) Heading() string {
+	return fmt.Sprintf("%d waiting to land; %d left the queue", q.Open, q.Finished)
+}
+
 // RenderMergeQueues is one block per queue, printed under the four lines: the
 // queue's last refusal where one stands, what its worker last found, and one
 // line per entry naming the work by identifier and title.
@@ -850,7 +887,7 @@ func (s Standing) RenderMergeQueues() string {
 	}
 	var rendered strings.Builder
 	for _, queue := range s.MergeQueues {
-		fmt.Fprintf(&rendered, "Merge queue for %s: %d waiting to land, %d finished\n", queue.TargetBranch, queue.Open, queue.Finished)
+		fmt.Fprintf(&rendered, "Merge queue for %s: %s\n", queue.TargetBranch, queue.Heading())
 		if refusal := queue.Refusal; refusal != nil {
 			fmt.Fprintf(&rendered, "  not in use: %s What would let it be used: %s.\n", refusal.Requirement, refusal.Step)
 		}
@@ -863,7 +900,10 @@ func (s Standing) RenderMergeQueues() string {
 		if figures := queue.Figures; figures != nil && (figures.Candidates > 0 || figures.Splits > 0) {
 			fmt.Fprintf(&rendered, "  figures: %s\n", figures.Says)
 		}
-		for _, entry := range queue.Entries {
+		for index, entry := range queue.Entries {
+			if index == queue.Open {
+				rendered.WriteString("  most recently left the queue:\n")
+			}
 			fmt.Fprintf(&rendered, "  %d. %s %s — %s, in %s — %s\n", entry.Place, entry.WorkItemID, entry.Title, entry.Label, entry.ModeLabel, entry.Why)
 			if entry.CarriesSays != "" {
 				fmt.Fprintf(&rendered, "     its candidate carries %s\n", entry.CarriesSays)

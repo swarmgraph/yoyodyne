@@ -7198,7 +7198,7 @@ has the rule.
 
   ```text
   Running (2 developer runs, 1 with no process behind it, 1 holding no developer slot):
-    yoyodyne-ifd.428.34 (…) — no process can be found behind it: no process holds it, and nothing has been written to it since 2026-09-27T01:05:29Z; recorded as checking; it holds no developer slot; `yoyo reconcile` settles it — a parked run once its record has not moved for 30m0s — and `yoyo run yoyodyne-ifd.428.34` continues it before then, 20h02m elapsed, $41.20 so far
+    yoyodyne-ifd.428.34 (…) — no process can be found behind it: no process holds it, and nothing has been written to it since 2026-09-26 18:05 PDT; recorded as checking; it holds no developer slot; `yoyo reconcile` settles it — a parked run once its record has not moved for 30m0s — and `yoyo run yoyodyne-ifd.428.34` continues it before then, 20h02m elapsed, $41.20 so far
   ```
 
   What ends it depends on what it was parked on, because the
@@ -7266,7 +7266,7 @@ has the rule.
   session are named apart on purpose — telling you to start a session you are
   already running, or one that is on its way back, sends you to the wrong place.
   A provider window is named apart from all of them for the same reason and says
-  `Paused on the provider's usage limit until 13:43Z`: nobody has a move, the
+  `Paused on the provider's usage limit until 2026-09-05 06:43 PDT`: nobody has a move, the
   window lifts on the provider's clock, and
   reporting it as a session finding nothing to start sends you to look at a queue
   that is fine.
@@ -7712,7 +7712,7 @@ state.
 out the provider's usage window, the reading opens with that and nothing else:
 
 ```text
-Paused on the provider's usage limit until 13:43Z
+Paused on the provider's usage limit until 2026-09-05 06:43 PDT
 Running: nothing
 Working: nothing
 Not startable (3 of 7 admitted items):
@@ -7821,7 +7821,7 @@ instance**, where any is configured or any has a restart request open:
 
 ```text
 Program managers (2):
-  factory-pgm — lane reliability — stale: no pass has completed since 2026-09-25T07:00:00Z, and its schedule is every 1h0m0s; blocked on a human for 1 thing
+  factory-pgm — lane reliability — stale: no pass has completed since 2026-09-25 00:00 PDT, and its schedule is every 1h0m0s; blocked on a human for 1 thing
     Completed (last 24 hours):
       - "Retire the operator's maintenance job" (yoyodyne-ifd.434.9) — closed, 2026-09-25 06:40 PDT
     Handed off (last 24 hours):
@@ -9940,8 +9940,10 @@ slowly or not at all`.
 8. **Merge queues** — shown only where the product has a merge queue record;
    a product with none shows no panel at all, so the page is the seven
    sections above. For each target branch: how many changes wait to land and
-   how many have finished, what the queue's worker last found, why the queue
-   last refused a change where it did, and one line per change naming the work
+   how many left the queue, a change handed back among those that left, what
+   the queue's worker last found, why the queue last refused a change where it
+   did, and one line per change, the ones waiting first and then at most the
+   three that most recently left, naming the work
    item by identifier and title, the queue it is in, where it stands, and why,
    all in the read model's words, then what the queue is doing with it now and
    since when, in the reader's zone, and the problem marked on a change whose

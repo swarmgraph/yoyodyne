@@ -2990,10 +2990,19 @@ has already started. See the
 
 Where a product has a merge queue record, `yoyo status` prints each queue under
 the four lines, and the dashboard shows it in a **Merge queues** panel: the
-target branch, how many changes wait to land and how many have finished, what
-the queue's worker last found, why the queue last refused a change where it
-did, and one line per change naming the work item by identifier and title, the
-queue mode it was admitted in, where it stands, and why. A change reads as
+target branch, headed with how many changes wait to land and how many left the
+queue ("3 waiting to land; 12 left the queue"), what the queue's worker last
+found, why the queue last refused a change where it did, and one line per
+change naming the work item by identifier and title, the queue mode it was
+admitted in, where it stands, and why. The changes waiting to land come first,
+in the order the queue works them; after them come at most the three that most
+recently left the queue, newest first, each saying how it left: landed,
+released, set aside, or handed back. A change handed back to its run or to the
+development manager has left the queue: it is counted with those that left,
+never among those waiting, and its run or the decision on it is where it is
+shown. `yoyo status` puts a `most recently left the queue:` line above them. A
+change the queue's worker keeps stopping on stays listed, with its problem,
+however long ago it left. A change reads as
 landed only once the queue confirmed the landing on the target; one that is
 approved, verified, or held by the forge says so and says it has not landed,
 and one whose landing nothing has confirmed yet reads as uncertain. A queue
@@ -3032,7 +3041,8 @@ required checks have all ended with one not passing, failed or cancelled, which
 GitHub will not make by itself however long the queue waits. The same problem
 is on the attention line, in the problems list, and in the factory health check
 the managers read, as a `merge-queue-overdue` entry. A change waiting behind the
-head, passed over, or handed back is not marked: the head is what holds it.
+head or passed over is not marked: the head is what holds it. A change handed
+back has left the queue and is not marked either.
 
 So is a change the queue's worker has stopped on the same way on three passes in
 a row or more — the same change, the same reason, and no other pass between —

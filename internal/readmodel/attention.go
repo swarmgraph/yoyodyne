@@ -610,10 +610,10 @@ func (a Attention) What() string {
 		switch {
 		case a.OperatorHold != nil:
 			return fmt.Sprintf("all harness activity is held, since %s",
-				a.OperatorHold.HeldAt.UTC().Format(time.RFC3339))
+				localMoment(a.OperatorHold.HeldAt))
 		case a.IntakeHold != nil:
 			what := fmt.Sprintf("intake is held, since %s: %s",
-				a.IntakeHold.HeldAt.UTC().Format(time.RFC3339), singleLine(intakeClause(*a.IntakeHold), maxRefusalBytes))
+				localMoment(a.IntakeHold.HeldAt), singleLine(intakeClause(*a.IntakeHold), maxRefusalBytes))
 			// The brake's hold names the runs that tripped it, each with its item
 			// and what stopped it: on 2026-09-19 the line said only that intake
 			// was held, and finding which three runs had stopped it was the
@@ -623,9 +623,9 @@ func (a Attention) What() string {
 			}
 			return what
 		case a.CapacityHold != nil:
-			what := "every role is held by the provider's usage limit, since " + a.CapacityHold.Since.UTC().Format(time.RFC3339)
+			what := "every role is held by the provider's usage limit, since " + localMoment(a.CapacityHold.Since)
 			if !a.CapacityHold.ResetsAt.IsZero() {
-				what += ", until " + a.CapacityHold.ResetsAt.UTC().Format(time.RFC3339)
+				what += ", until " + localMoment(a.CapacityHold.ResetsAt)
 			}
 			return what
 		case a.ProviderHold != nil:
@@ -749,7 +749,7 @@ func (a Attention) What() string {
 			// long a queue has been unpulled is half of what makes it worth acting
 			// on.
 			if a.Stall.Reason != ReasonProviderAway && a.Stall.Reason != ReasonDivergedTarget && a.Stall.Reason != ReasonDrainOverrun && !a.Stall.Since.IsZero() {
-				what += ", since " + a.Stall.Since.UTC().Format(time.RFC3339)
+				what += ", since " + localMoment(a.Stall.Since)
 			}
 			return what
 		}

@@ -940,8 +940,10 @@ func TestAnApprovedChangeWaitingInTheMergeQueueIsTheHarnesssWait(t *testing.T) {
 	if !observation.Anomalies[0].Actionable || !observation.Anomalies[1].Actionable {
 		t.Errorf("the decisions owed are not listed first: %+v", observation.Anomalies)
 	}
-	if len(observation.MergeQueues) != 2 {
-		t.Errorf("merge queue entries listed = %+v, want the two the queue has not finished with", observation.MergeQueues)
+	// A change handed back has left the queue: its stoppage is listed above, and
+	// the queue lists only the change still waiting to land.
+	if len(observation.MergeQueues) != 1 || observation.MergeQueues[0].WorkItem != "yoyodyne-queued" {
+		t.Errorf("merge queue entries listed = %+v, want the one waiting to land", observation.MergeQueues)
 	}
 }
 

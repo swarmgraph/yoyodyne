@@ -50,10 +50,10 @@ type ProviderWindow struct {
 // alarm with the cause left to archaeology. So every surface that says this
 // state puts this first and writes its own sentences after it.
 //
-// The time is said as the hour and minute in UTC, which is how the operator
-// writes one and is short enough to sit inside a sentence. A window the provider
-// named no time for says so rather than inventing one, because "until" with
-// nothing after it is the confident emptiness every answer here avoids.
+// The time is said as every moment in a sentence is, in the reader's zone with
+// the zone named and with its date, since a window can reset on another day.
+// A window the provider named no time for says so rather than inventing one,
+// because "until" with nothing after it is the confident emptiness every answer here avoids.
 func (w ProviderWindow) Says() string {
 	if !w.Waiting {
 		return ""
@@ -61,7 +61,7 @@ func (w ProviderWindow) Says() string {
 	if w.ResetsAt.IsZero() {
 		return "Paused on the provider's usage limit; the provider named no time it resets"
 	}
-	return "Paused on the provider's usage limit until " + w.ResetsAt.UTC().Format("15:04") + "Z"
+	return "Paused on the provider's usage limit until " + localMoment(w.ResetsAt)
 }
 
 // Standing reports a window that is still accounting for a quiet line at the

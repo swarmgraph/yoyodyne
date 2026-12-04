@@ -285,7 +285,7 @@ func TestACitationTheRecordDoesNotBearOutIsAClaimWithItsReason(t *testing.T) {
 				s.RestartRequests = fakeRestartRequests{requests: []runstate.RestartRequest{restartRequest("restart-0123456789abcdef", "writing-pgm")}}
 			}},
 		{"a citation to a handled report", "report-00000000000000000000000000000003",
-			"which the Lead Product Manager handled at 2026-08-30T11:30:00Z", func(s *Sources) {
+			"which the Lead Product Manager handled at " + saidAt("2026-08-30T11:30:00Z") + "", func(s *Sources) {
 				s.Reports = fakeReports{
 					reports: []report.Report{filedBy("report-00000000000000000000000000000003", "factory-pgm")},
 					handlings: []report.Handling{{ReportID: "report-00000000000000000000000000000003", Role: domain.RoleProductManager,
@@ -304,7 +304,7 @@ func TestACitationTheRecordDoesNotBearOutIsAClaimWithItsReason(t *testing.T) {
 				s.Exchanges = fakeExchanges{exchanges: []exchange.Exchange{askedBy("exchange-0123456789abcdef", "factory-pgm", exchange.OutcomeResolved)}}
 			}},
 		{"a citation to an answered restart request", "restart-fedcba9876543210",
-			"which was answered at 2026-08-30T11:50:00Z", func(s *Sources) {
+			"which was answered at " + saidAt("2026-08-30T11:50:00Z") + "", func(s *Sources) {
 				s.RestartRequests = fakeRestartRequests{requests: []runstate.RestartRequest{answered}}
 			}},
 	}
@@ -363,7 +363,7 @@ func TestAnInstanceWithNoCompletedPassWithinTwiceItsScheduleIsStale(t *testing.T
 
 	factory := instanceNamed(t, sources, "factory-pgm")
 	if factory.Status != ProgramManagerStale || !factory.Stale ||
-		!strings.Contains(factory.StaleSays, "no pass has completed since 2026-08-30T09:30:00Z, and its schedule is every 1h0m0s") {
+		!strings.Contains(factory.StaleSays, "no pass has completed since "+saidAt("2026-08-30T09:30:00Z")+", and its schedule is every 1h0m0s") {
 		t.Fatalf("factory-pgm = %s, %q; want stale from its last completed pass, the refused one not counted", factory.Status, factory.StaleSays)
 	}
 	if factory.LastCompletedPassAt == nil || !factory.LastCompletedPassAt.Equal(moment.Add(-150*time.Minute)) {
@@ -387,7 +387,7 @@ func TestAnInstanceWithNoCompletedPassIsStaleFromTwiceItsScheduleAfterActivation
 	sources.Passes = fakePasses{}
 
 	if factory := instanceNamed(t, sources, "factory-pgm"); factory.Status != ProgramManagerStale ||
-		!strings.Contains(factory.StaleSays, "no pass has ever completed, and it was first woken at 2026-08-30T09:00:00Z") {
+		!strings.Contains(factory.StaleSays, "no pass has ever completed, and it was first woken at "+saidAt("2026-08-30T09:00:00Z")+"") {
 		t.Errorf("factory-pgm = %s, %q; want stale three hours after activation on an hourly schedule", factory.Status, factory.StaleSays)
 	}
 	if writing := instanceNamed(t, sources, "writing-pgm"); writing.Status != ProgramManagerWorking {
@@ -410,7 +410,7 @@ func TestAnInstanceNothingHasWokenIsStaleFromTwiceItsScheduleAfterItWasFirstSeen
 	}}
 
 	if factory := instanceNamed(t, sources, "factory-pgm"); factory.Status != ProgramManagerStale ||
-		factory.StaleSays != "no pass has ever completed, and it was first seen in the configuration at 2026-08-30T09:30:00Z on a schedule of every 1h0m0s" {
+		factory.StaleSays != "no pass has ever completed, and it was first seen in the configuration at "+saidAt("2026-08-30T09:30:00Z")+" on a schedule of every 1h0m0s" {
 		t.Errorf("factory-pgm = %s, %q; want stale past twice its schedule after it was first seen", factory.Status, factory.StaleSays)
 	}
 	if writing := instanceNamed(t, sources, "writing-pgm"); writing.Status != ProgramManagerWorking {
@@ -435,7 +435,7 @@ func TestAnInstancesFirstConversationCountsWhereItIsEarlierThanItWasFirstSeen(t 
 	sources.FirstSeen = fakeFirstSeen{seen: map[string]time.Time{"factory-pgm": moment.Add(-10 * time.Minute)}}
 
 	if factory := instanceNamed(t, sources, "factory-pgm"); factory.Status != ProgramManagerStale ||
-		!strings.Contains(factory.StaleSays, "first woken at 2026-08-30T09:00:00Z") {
+		!strings.Contains(factory.StaleSays, "first woken at "+saidAt("2026-08-30T09:00:00Z")+"") {
 		t.Errorf("factory-pgm = %s, %q; want stale from its conversation three hours ago", factory.Status, factory.StaleSays)
 	}
 }
@@ -517,7 +517,7 @@ func TestTheInstancesAreRenderedOneLineEachAndTheStaleOnesCounted(t *testing.T) 
 
 	none := "    Completed (last 24 hours): none\n    Handed off (last 24 hours): none\n    Blocked on a human: none\n"
 	want := "Program managers (2):\n" +
-		"  factory-pgm — lane reliability — stale: no pass has completed since 2026-08-30T07:00:00Z, and its schedule is every 1h0m0s\n" + none +
+		"  factory-pgm — lane reliability — stale: no pass has completed since " + saidAt("2026-08-30T07:00:00Z") + ", and its schedule is every 1h0m0s\n" + none +
 		"  writing-pgm — lane writing — blocked: blocked on 1 open ask (exchange-0123456789abcdef); 1 blocker its report names that the record does not bear out\n" + none
 	if got := standing.RenderProgramManagers(); got != want {
 		t.Errorf("RenderProgramManagers() =\n%s\nwant\n%s", got, want)
@@ -688,7 +688,7 @@ func TestAnInstancesMissedPassIsOnItsLineUntilAPassCompletes(t *testing.T) {
 		t.Errorf("writing-pgm MissedPass = %+v, want a recurring task's miss not read as an instance's", writing.MissedPass)
 	}
 	rendered := Standing{ProgramManagers: []ProgramManager{factory}}.RenderProgramManagers()
-	for _, want := range []string{"factory-pgm — lane reliability — working: its scheduled pass was cancelled before it completed at 2026-08-30T11:40:00Z — the harness's — ", "the watch session carrying it stopped"} {
+	for _, want := range []string{"factory-pgm — lane reliability — working: its scheduled pass was cancelled before it completed at " + saidAt("2026-08-30T11:40:00Z") + " — the harness's — ", "the watch session carrying it stopped"} {
 		if !strings.Contains(rendered, want) {
 			t.Errorf("rendered = %q, want %q", rendered, want)
 		}

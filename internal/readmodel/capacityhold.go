@@ -407,7 +407,7 @@ func parkedRunRefusal(run runstate.State) (runstate.UsageLimitExhaustion, bool) 
 // window, and failover is what would have moved the work off it.
 //
 // The reset time is said in full rather than as the hour, because a seven-day
-// window resets on another day and "until 03:00Z" read on a Tuesday is a
+// window resets on another day and "until 03:00 PST" read on a Tuesday is a
 // sentence that lies by omission.
 func (h CapacityHold) Says() string {
 	if !h.Holding {
@@ -417,7 +417,7 @@ func (h CapacityHold) Says() string {
 	if h.ResetsAt.IsZero() {
 		head += ", and the provider named no time it lifts"
 	} else {
-		head += " until " + h.ResetsAt.UTC().Format(time.RFC3339)
+		head += " until " + localMoment(h.ResetsAt)
 	}
 	agents := fmt.Sprintf("all %d agents", len(h.Agents))
 	if len(h.Agents) == 1 {
@@ -431,7 +431,7 @@ func (h CapacityHold) Says() string {
 		why = fmt.Sprintf("%s run on %s and fail over to %s, and the provider is refusing both", agents, list(h.Models), list(h.Alternates))
 	}
 	return fmt.Sprintf("%s: %s; %s since %s",
-		head, why, h.stoppedSays(), h.Since.UTC().Format(time.RFC3339))
+		head, why, h.stoppedSays(), localMoment(h.Since))
 }
 
 // stoppedSays is what the provider has stopped inside the hold, from whichever

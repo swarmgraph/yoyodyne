@@ -57,6 +57,7 @@
       ],
       "open": 1,
       "finished": 0,
+      "counts_says": "1 waiting to land; 0 left the queue",
       "last_pass": {
         "at": "2026-09-19T14:04:00Z",
         "outcome": "stopped",
@@ -105,6 +106,7 @@
       ],
       "open": 1,
       "finished": 0,
+      "counts_says": "1 waiting to land; 0 left the queue",
       "last_pass": {
         "at": "2026-09-19T14:04:00Z",
         "outcome": "stopped",
@@ -151,6 +153,7 @@
       ],
       "open": 1,
       "finished": 0,
+      "counts_says": "1 waiting to land; 0 left the queue",
       "last_pass": {
         "at": "2026-09-19T14:04:00Z",
         "outcome": "waiting",

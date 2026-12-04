@@ -263,7 +263,7 @@ func (c PullRequestChecks) ChangeFails() bool {
 // word one reading two ways.
 func (c PullRequestChecks) Describe(targetBranch string) string {
 	if c.ReadError != "" {
-		return fmt.Sprintf("checks unread: %s; attempted %s", c.ReadError, c.ReadAt.UTC().Format(time.RFC3339))
+		return fmt.Sprintf("checks unread: %s; attempted %s", c.ReadError, LocalStamp(c.ReadAt))
 	}
 	target := targetBranch
 	if strings.TrimSpace(target) == "" {
@@ -305,7 +305,7 @@ func (c PullRequestChecks) Describe(targetBranch string) string {
 			rerun += ", and it failed again"
 		}
 	}
-	return fmt.Sprintf("checks %s; head %s %s%s; read %s", standing, head, behind, rerun, c.ReadAt.UTC().Format(time.RFC3339))
+	return fmt.Sprintf("checks %s; head %s %s%s; read %s", standing, head, behind, rerun, LocalStamp(c.ReadAt))
 }
 
 func (f FailingCheck) describe() string {

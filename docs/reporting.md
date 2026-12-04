@@ -1886,7 +1886,7 @@ one entry, not one per poll, since a run of unchanged polls is one account — a
 the sink says one note in the channel instead of the alarm, at note severity and
 to nobody's phone. The note opens with the cause and nothing else:
 
-> Paused on the provider's usage limit until 13:43Z. Nothing has been chosen on
+> Paused on the provider's usage limit until 2026-09-05 06:43 PDT. Nothing has been chosen on
 > this product for 30 minutes; nothing has stopped and nothing is waiting on
 > anybody, and the harness asks again when the window lifts.
 

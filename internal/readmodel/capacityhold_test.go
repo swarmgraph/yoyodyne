@@ -90,9 +90,9 @@ func TestTheSeptemberStoppageReadsAsAHoldOverEveryRole(t *testing.T) {
 	}
 	said := hold.Says()
 	for _, want := range []string{
-		"Every role is paused on the provider's usage limit until 2026-09-13T03:00:00Z",
+		"Every role is paused on the provider's usage limit until " + saidAt("2026-09-13T03:00:00Z") + "",
 		"all 5 agents run on opus and none names an alternate, so nothing fails over",
-		"20 turns refused since 2026-09-08T07:38:40Z",
+		"20 turns refused since " + saidAt("2026-09-08T07:38:40Z") + "",
 	} {
 		if !strings.Contains(said, want) {
 			t.Fatalf("says %q, want %q in it", said, want)
@@ -307,9 +307,9 @@ func TestRunsParkedOnTheLimitAreAHoldWithNoConversationRefused(t *testing.T) {
 	}
 	said := hold.Says()
 	for _, want := range []string{
-		"Every role is paused on the provider's usage limit until 2026-09-13T03:00:00Z",
+		"Every role is paused on the provider's usage limit until " + saidAt("2026-09-13T03:00:00Z") + "",
 		"all 5 agents run on opus and none names an alternate, so nothing fails over",
-		"2 runs parked since 2026-09-08T07:38:40Z",
+		"2 runs parked since " + saidAt("2026-09-08T07:38:40Z") + "",
 	} {
 		if !strings.Contains(said, want) {
 			t.Fatalf("says %q, want %q in it", said, want)
@@ -340,7 +340,7 @@ func TestParkedRunsAndRefusedTurnsAreOneHold(t *testing.T) {
 	if !hold.Since.Equal(holdOpened.Add(-time.Hour)) {
 		t.Fatalf("since = %s, want the run's park, which came before the first refused turn", hold.Since)
 	}
-	if said := hold.Says(); !strings.Contains(said, "1 run parked and 20 turns refused since 2026-09-08T06:38:40Z") {
+	if said := hold.Says(); !strings.Contains(said, "1 run parked and 20 turns refused since "+saidAt("2026-09-08T06:38:40Z")+"") {
 		t.Fatalf("says %q, want both records counted in it", said)
 	}
 }
@@ -432,7 +432,7 @@ func TestParkedRunsAreTheHoldWhereTheLogIsMissingOrUnreadable(t *testing.T) {
 	if standing.CapacityHold == nil || standing.CapacityHold.ParkedRuns != 1 {
 		t.Fatalf("standing = %+v, want the hold read from the runs with no log wired", standing.CapacityHold)
 	}
-	if !strings.HasPrefix(standing.Paused, "Every role is paused on the provider's usage limit until 2026-09-13T03:00:00Z") {
+	if !strings.HasPrefix(standing.Paused, "Every role is paused on the provider's usage limit until "+saidAt("2026-09-13T03:00:00Z")+"") {
 		t.Fatalf("paused = %q, want the hold as the banner", standing.Paused)
 	}
 
@@ -464,7 +464,7 @@ func TestAHoldIsTheBannerAndAnAttentionEntry(t *testing.T) {
 	if standing.CapacityHold == nil || !standing.CapacityHold.Holding {
 		t.Fatalf("standing = %+v, want the hold carried", standing.CapacityHold)
 	}
-	if !strings.HasPrefix(standing.Paused, "Every role is paused on the provider's usage limit until 2026-09-13T03:00:00Z") {
+	if !strings.HasPrefix(standing.Paused, "Every role is paused on the provider's usage limit until "+saidAt("2026-09-13T03:00:00Z")+"") {
 		t.Fatalf("paused = %q, want the hold as the banner", standing.Paused)
 	}
 	if !strings.HasPrefix(standing.Render(), standing.Paused) {

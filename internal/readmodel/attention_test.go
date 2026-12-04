@@ -115,13 +115,13 @@ func attentionOfEveryKind(t *testing.T) map[AttentionKind]struct {
 		AttentionFailingTask: {FailingTaskAttention(failingTask),
 			"the recurring task development-manager-sweep has failed before its first turn 2 times in a row since 2026-08-30T09:00:00Z: the harness refused the message it composed for the pass; latest: scheduled pass's message is 47768 bytes, limit is 32768"},
 		AttentionHold: {intakeHoldAttention(brake),
-			"intake is held, since 2026-08-30T10:00:00Z: " + singleLine(brake.Account(), maxRefusalBytes) +
+			"intake is held, since " + saidAt("2026-08-30T10:00:00Z") + ": " + singleLine(brake.Account(), maxRefusalBytes) +
 				"; tripped by a run of yoyodyne-ifd.300: checks failed"},
 		AttentionDirective: {directiveAttention(paused),
 			"directive directive-4f2c is unresolved: which branch does this land on?"},
 		AttentionOutage: {Sources{}.OutageAttention(outage), outage.Says()},
 		AttentionStall: {stallEntry,
-			"a watch session is alive and has found nothing it can start, since 2026-08-30T11:00:00Z"},
+			"a watch session is alive and has found nothing it can start, since " + saidAt("2026-08-30T11:00:00Z") + ""},
 		AttentionHeldWork: {heldWorkAttention(HeldAwaitingCarryOut, 2),
 			"2 admitted items await carry-out of a decision already recorded"},
 		AttentionOperatorAction: {operatorActionAttention(OperatorAction{
@@ -206,7 +206,7 @@ func attentionOfEveryKind(t *testing.T) map[AttentionKind]struct {
 			RunID: "run-parked", WorkItemID: "yoyodyne-ifd.150", State: CapacityStateWaiting, RefusedBy: "an exhausted usage limit",
 			Since: moment.Add(-time.Hour), ResetsAt: &capacity.ResetsAt, Remedy: waitingRunRemedy,
 		}}}.Attention()[0],
-			"the run run-parked for yoyodyne-ifd.150 is waiting on an exhausted usage limit, since 2026-08-30T11:00:00Z; it resets at 2026-08-30T13:00:00Z"},
+			"the run run-parked for yoyodyne-ifd.150 is waiting on an exhausted usage limit, since " + saidAt("2026-08-30T11:00:00Z") + "; it resets at " + saidAt("2026-08-30T13:00:00Z") + ""},
 		AttentionMergeQueueOverdue: {queueOverdueAttention(QueueEntryOverdue{
 			TargetBranch: "main", EntryID: "mqe-17", Order: 17, Place: 1, WorkItemID: "yoyodyne-ifd.428.126.6.5", Title: "Stop the local race check",
 			Step: "waiting for GitHub to merge pull request 1697", Since: moment.Add(-3 * time.Hour), BoundSeconds: 7200,
@@ -217,7 +217,7 @@ func attentionOfEveryKind(t *testing.T) map[AttentionKind]struct {
 		// The capacity hold is the third switch under the hold kind; it is
 		// checked with the rest below, and named here so the map is one per kind.
 		"": {capacityEntry,
-			"every role is held by the provider's usage limit, since 2026-08-30T11:00:00Z, until 2026-08-30T13:00:00Z"},
+			"every role is held by the provider's usage limit, since " + saidAt("2026-08-30T11:00:00Z") + ", until " + saidAt("2026-08-30T13:00:00Z") + ""},
 	}
 }
 

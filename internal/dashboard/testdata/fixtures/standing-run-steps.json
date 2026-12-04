@@ -59,7 +59,7 @@
         },
         "target_branch": "main"
       },
-      "what": "merge of pull request 700 for yoyodyne-ifd.363 is queued; checks failing: build (naming no file); head abc level with main; read 2026-09-19T14:50:00Z",
+      "what": "merge of pull request 700 for yoyodyne-ifd.363 is queued; checks failing: build (naming no file); head abc level with main; read 2026-09-19 07:50 PDT",
       "whose": "the harness's — `yoyo reconcile` reads the failed checks and withdraws the merge to update its head, wait for a target fix, or return the change for repair"
     },
     {
@@ -270,7 +270,7 @@
           "owner": "harness",
           "remedy": "settle the run"
         },
-        "what": "merge of pull request 700 for yoyodyne-ifd.363 is queued; checks failing: build (naming no file); head abc level with main; read 2026-09-19T14:50:00Z",
+        "what": "merge of pull request 700 for yoyodyne-ifd.363 is queued; checks failing: build (naming no file); head abc level with main; read 2026-09-19 07:50 PDT",
         "whose": "the harness's — `yoyo reconcile` reads the failed checks and withdraws the merge to update its head, wait for a target fix, or return the change for repair",
         "work_item_id": "yoyodyne-ifd.363"
       },
