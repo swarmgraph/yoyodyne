@@ -499,9 +499,11 @@ func parksTheRun(err error) bool {
 		held     operatorHoldPause
 		ciWait   ciWaitPause
 		epic     epicPause
+		guard    readingGuardPause
 	)
 	return errors.As(err, &limited) || errors.As(err, &stopped) ||
-		errors.As(err, &directed) || errors.As(err, &waiting) || errors.As(err, &held) || errors.As(err, &ciWait) || errors.As(err, &epic)
+		errors.As(err, &directed) || errors.As(err, &waiting) || errors.As(err, &held) || errors.As(err, &ciWait) || errors.As(err, &epic) ||
+		errors.As(err, &guard)
 }
 
 // raisesAnEscalation reports an ending the definition has no outcome for at all:

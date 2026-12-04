@@ -968,6 +968,11 @@ type Pull struct {
 	// Optional; see launchSettingsHeld. A pull wired without the record chooses
 	// as it did, and each dispatch it makes is refused on the check itself.
 	LaunchSettings ScheduleLaunchSettings
+	// ReadingGuard is the product's record of a reviewer's provider that would
+	// not run the guard in front of its reads. A run whose review waits on it
+	// is continued once it has lifted (readingGuardLifted). Optional; a pull
+	// wired without it continues no such run, and says so.
+	ReadingGuard ScheduleReadingGuard
 	// MergeQueues is the merge queues the session works beside its pulls, each
 	// in a goroutine of its own (mergequeuedriver.go). Nil works none.
 	MergeQueues ScheduleMergeQueues
@@ -9566,7 +9571,7 @@ func slotlessStarts(occupied map[string]runstate.State, mine map[string]int, sta
 // push, dependency, or wait for GitHub.
 func stillPausedAsContinued(now, from runstate.State) bool {
 	return now.RunID == from.RunID && reflect.DeepEqual(now.CIWait, from.CIWait) &&
-		reflect.DeepEqual(now.DependencyPause, from.DependencyPause) && reflect.DeepEqual(now.EpicWait, from.EpicWait) && reflect.DeepEqual(now.ForgeWait, from.ForgeWait)
+		reflect.DeepEqual(now.DependencyPause, from.DependencyPause) && reflect.DeepEqual(now.EpicWait, from.EpicWait) && reflect.DeepEqual(now.ReadingGuardWait, from.ReadingGuardWait) && reflect.DeepEqual(now.ForgeWait, from.ForgeWait)
 }
 
 // withoutItems is occupied without the items named, as a copy.

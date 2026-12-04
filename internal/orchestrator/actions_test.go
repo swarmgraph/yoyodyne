@@ -1060,6 +1060,7 @@ var notAStep = map[string]string{
 	"pauseForServerOverload":    "waits out a provider that could not serve the invocation",
 	"pauseForProviderOutage":    "waits out a provider nobody is logged into or nobody can reach, spending nothing",
 	"waitOnReadingGuard":        "waits out a reviewer whose provider would not run the guard in front of its tools, spending nothing (readingguard.go)",
+	"holdOnReadingGuard":        "stops a developer run to wait, with its slot given back, on a reviewer whose provider would not run the guard in front of its tools, spending nothing (readingguard.go)",
 	"awaitRecordedUsageLimit":   "serves a usage-limit deadline an earlier process recorded",
 
 	// Developer routing (developerrouting.go): which endpoint of a pinned pair a
