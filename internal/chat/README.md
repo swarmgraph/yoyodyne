@@ -325,6 +325,7 @@ not be paired with its concern instead.
 | `compact.go`, `memory.go` | session compaction and the role's own memory |
 | `passcontext.go` | what a recurring turn starts from: a provider session of its own, the product intent with other documents left out, the briefing's unchanging opening sent after the instructions so the provider's cache serves it, and its second part marked as a cached block of the message, bounded to a third of the window, the previous turn's account carried forward, the conversation's session set aside and put back (`EndPass`), and compactions the provider reports |
 | `usagelimit.go`, `providerwait.go`, `provideroutage.go`, `hold.go` | provider refusals, waits that put the conversation down, the operator hold |
+| `readingguard.go` | a turn the adapter did not start because the guard in front of its reads was not in force: the product's one hold and one report, `ErrReadingGuardOff`, and lifting the hold when a turn reading its checkout is served |
 | `rebuild.go` | continuing on a provider that never held the session |
 | `requestsize.go` | measuring the selected endpoint's input, shortening history and then the briefing before sending, and retrying a size refusal once |
 | `steer.go`, `work.go`, `milestone.go` | console slash commands: `/work`, `/stop`, `commandMenu` (the list a slash opens at the prompt, read out of `commandHelp`), surveys (`SurveyWork`), `StartWork`, `StopWork` |

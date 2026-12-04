@@ -1806,7 +1806,7 @@ func (w MergeQueueWorker) ask(ctx context.Context, lease *runstate.Lease, key ru
 	if routed {
 		refusedOn, refusedModel = endpoint.AccountAlias, requestedModel(endpoint)
 	}
-	refusal := w.refusedReview(entry, result, reviewErr, refusedOn, refusedModel)
+	refusal := w.refusedReview(entry, result, reviewErr, reviewBackend, refusedOn, refusedModel)
 	unreadable, isUnreadable := unsettledReply(reviewErr)
 	if refusal != "" || isUnreadable || reviewErr != nil || result.RequestedModel != reviewModel {
 		evidence.RefusedEntries = nil
@@ -1864,12 +1864,18 @@ func (w MergeQueueWorker) ask(ctx context.Context, lease *runstate.Lease, key ru
 		if err := p.noticeProviderServedBy(reviewBackend); err != nil {
 			return generation, false, err
 		}
+		if err := p.noticeReadingGuardServed(reviewBackend); err != nil {
+			return generation, false, err
+		}
 		return generation, false, nil
 	}
 	if reviewErr != nil {
 		return generation, false, fmt.Errorf("the review of generation %d did not finish: %w", generation.Number, reviewErr)
 	}
 	if err := p.noticeProviderServedBy(reviewBackend); err != nil {
+		return generation, false, err
+	}
+	if err := p.noticeReadingGuardServed(reviewBackend); err != nil {
 		return generation, false, err
 	}
 	return w.moved(ctx, lease, key, generation)
@@ -1879,7 +1885,7 @@ func (w MergeQueueWorker) ask(ctx context.Context, lease *runstate.Lease, key ru
 // capacity, overloaded, not logged in or unreachable, or killed by something
 // that judged nothing — and records what a run's review records of the same
 // refusal. It is empty for a review the provider answered.
-func (w MergeQueueWorker) refusedReview(entry runstate.MergeQueueEntry, result review.Result, reviewErr error, account, model string) string {
+func (w MergeQueueWorker) refusedReview(entry runstate.MergeQueueEntry, result review.Result, reviewErr error, provider domain.Backend, account, model string) string {
 	p := w.Pipeline
 	what := fmt.Sprintf("the merge queue review of %s for run %s", entry.WorkItemID, entry.RunID)
 	if limit, refused := refusedReviewForUsageLimit(result.UsageLimit, reviewErr); refused {
@@ -1895,6 +1901,12 @@ func (w MergeQueueWorker) refusedReview(entry runstate.MergeQueueEntry, result r
 	}
 	if transient := result.TransientFailure; transient != nil && reviewErr != nil {
 		return "the provider's invocation died before it judged anything"
+	}
+	// A reviewer the adapter did not start because its guard was not in force
+	// holds reviews on that provider once for the product (readingguard.go).
+	if found, on, refused := p.readingGuardRefused(reviewErr, provider); refused {
+		_ = p.noticeReadingGuardOff(on, found, what)
+		return fmt.Sprintf("the installed %s CLI would not run the guard in front of the reviewer's tools", on)
 	}
 	return ""
 }
