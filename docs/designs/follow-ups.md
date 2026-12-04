@@ -7,7 +7,7 @@ supports:
 covers:
     - internal/followup
     - internal/orchestrator/followups.go
-checked_at: bcc7a76d8b8527ab383acb37c801cca23b30d2c2
+checked_at: 7977f88427d86003557a307f6de2fe400769b025
 status: active
 revisions:
     - action: created
@@ -38,6 +38,10 @@ revisions:
       by: architect
       at: 2026-12-03T15:44:39.275181Z
       reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers, the follow-up record, its checks and check runner, and where the watch session wires them in, as the design''s own list of what was found built names, listed at main bcc7a76d8b85. The section is resent word for word; nothing the design says changes.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T06:33:48.410222Z
+      reason: 'Answers the developer''s report on giving back a waiting review''s developer slot (yoyodyne-wyr7): the hold on reviewers and reading architects lifts only when a reading session happens to start, so runs waiting on it can stay waiting after the fix. Adds the reading guard to the environment checks the harness supplies, and says the hold writes a follow-up carrying it and is one the harness may lift. Read at main 7977f88427d8; the rest of the section is unchanged.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -74,6 +78,11 @@ approvals:
       by: harness
       at: 2026-12-03T15:44:39.275181Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4633, for document-4633.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 7
+      by: harness
+      at: 2026-12-04T06:33:48.410222Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5081, for document-5081.1 under the automatic approval policy
 ---
 # Follow-ups: every wait has an owner, a check the harness runs, and two deadlines
 
@@ -150,10 +159,21 @@ A check is chosen from a closed list kept in the harness's own code, as every ca
 - A file exists at a path in the repository, at the target branch's current commit.
 - A hold has been released.
 - A provider can be used again, by its reset passing or a successful check of the provider. Where an exhausted endpoint has no reset, this check runs as the paced probe of yoyodyne-ifd.435.21, at the pacing the check runner sets for it; the scheduler keeps no probe schedule of its own.
-- **An environment check supplied by the harness**, for a stop cause it recognises: a license accepted (`xcodebuild -license check` passing), a tool found on the search path, a login still valid. The harness attaches it to the hold or stop when it records the cause. This takes in re-checking a hold whose cause a command can confirm (yoyodyne-ifd.432.25.19), and nothing else re-checks such a hold.
+- **An environment check supplied by the harness**, for a stop cause it recognises: a license accepted (`xcodebuild -license check` passing), a tool found on the search path, a login still valid, the reading guard still running on a provider. The harness attaches it to the hold or stop when it records the cause. This takes in re-checking a hold whose cause a command can confirm (yoyodyne-ifd.432.25.19), and nothing else re-checks such a hold.
 - **A command check the project declares by name** in `follow_ups.command_checks` in `.yoyodyne/config.yaml`, each with a command and a time limit. A follow-up names the check, never the command. It runs with what a project's configured check may do and nothing more.
 
 There is no check that is only a time. A wait for a clock no one controls uses the provider check above, and every other wait that time alone would end is one whose deadline brings it back.
+
+### The reading guard still running
+
+Decided December 3, 2026, from the developer's report on giving back a waiting review's developer slot (yoyodyne-wyr7). The hold on reviewers and reading architects, placed when the installed provider tool would not run the guard that keeps a reading session's shell to Git and its reads inside its checkout, is a hold the harness places for a cause a check can confirm. Until this is built it is lifted only when a reading session on that provider happens to start. With no reading architect turn due and nothing in the merge queue, nothing starts one, so developer runs waiting on that hold stay waiting after the installation is fixed.
+
+- **The check.** The environment check `reading-guard`, whose target is the provider. It runs the same check a reading session runs before it starts: the provider's tool launched with a reviewer session's own flags, settings, directory and environment, asked its version and the hooks it will run, with no prompt sent, so it makes no provider call and costs nothing. It passes where the guard is listed exactly as passed and not turned off, and no policy turns hooks off. It fails with what was found, in the words the hold already uses. Where the question could not be put at all, it is recorded as a check that could not be run. Each provider adapter that holds reading sessions supplies this check; a provider that supplies none is recorded as one that could not be run, as the login check is.
+- **The follow-up.** The hold, when it opens, writes a follow-up carrying that check, in the same act, the way the hold over checks that could not start does. The development manager waits, every developer slot it holds is counted as empty, and it counts as priority 0 for its deadlines. Its owner is the development manager: what clears the cause is a fixed installation or a landed change to the adapter, which is not a step only the operator can take, the same as a tool missing from the search path.
+- **Lifting it.** The hold's kind is one the harness may lift. When the check passes, the harness releases the hold, records that it did and why, and says so in the channel and on `yoyo status`. A reading session that starts on that provider still lifts it too; that is the harness noticing the fix, not a second schedule re-checking the cause.
+- **What does not change.** The hold opens and files its one report as it does now. A refusal on another harness build still opens a hold of its own in its place.
+
+The developer's launch settings hold has the same way of lifting. It was not read for this revision and is not decided here.
 
 ## What ends a follow-up
 
