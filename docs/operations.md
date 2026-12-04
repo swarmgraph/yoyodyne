@@ -6352,8 +6352,8 @@ The last reading the sweep takes — after every settlement above and before the
 runs it continues, below — is whether anything is happening at all. When
 no developer run has started or ended for `--stall-after` — ten minutes by
 default — the tracker reports work ready, the scheduler's own records show it
-waiting that long too, and no hold, no still-moving run and no provider usage window
-accounts for it, that is recorded against the product as a stall and said here.
+waiting that long too, and no hold, no still-moving run, no provider usage window
+and no move onto a new build within its limit accounts for it, that is recorded against the product as a stall and said here.
 The stall is counted from the later of the last run start or end and when the
 scheduler's records date the wait, so work that has just become ready after an
 idle spell, or that a just-restarted scheduler has not yet pulled, is not a
@@ -7085,7 +7085,9 @@ has the rule.
   minutes, counted from the first account of the stretch after the scheduler
   last found no slot empty, so a slot the next polls fill is not a problem.
   An account written before a restart is not said while the restarted
-  session has not made its first pull. It is dropped once the
+  session has not made its first pull, and no account is said while the
+  scheduler is moving onto a new build within that move's limit, which the
+  stall reading below takes from the same watch log lines. It is dropped once the
   scheduler finds every slot filled or no ready work left, once its session
   stops, or once this reading finds every slot taken. The health check the
   development manager's passes carry lists it as a condition, with the same
@@ -8329,8 +8331,8 @@ that work is where a problem shows. The JSON reading carries the same items as
 
 Under the four lines, `yoyo status` reads back every stretch in which this
 product went quiet: nothing started at all, while the tracker reported work
-ready, and no hold, no full machine, no still-moving run and no provider usage
-window accounted for it.
+ready, and no hold, no full machine, no still-moving run, no provider usage
+window and no move onto a new build within its limit accounted for it.
 
 Work the tracker reports ready counts only where a developer run could be
 started for it: not work a conversation carries, not parked work, and, while
@@ -8389,6 +8391,25 @@ sweep is told of no pull, so where its reading falls between work becoming
 ready and the session's next pull, after a session has stood idle with no
 stretch of empty slots for longer than the threshold, it can still date the
 wait from the session's start; that window is at most one poll.
+
+**A move onto a new build accounts for the quiet, up to the move's limit.**
+While the scheduler [winds down to restart onto a newly installed
+build](#a-session-draining-to-restart-into-a-deployed-build) it starts nothing
+new on purpose, and every line it writes meanwhile says it is winding down and
+the bound on that. So a reading taken while those lines stand, or after the
+scheduler's last line said it was stopping to restart and before the session
+on the new build has written its first, records no stall and clears one that
+stood; from that first line the wait is dated from the new session's start, as
+above, which covers its first pulls. The move's limit is the bound on winding down,
+or the latest check it says it waits out past the bound, and then five minutes
+for the session on the new build to come up; for a scheduler already stopped
+to restart, it is five minutes after the stop. Past that limit the move
+accounts for nothing, and the stall it opens says so beside the scheduler's
+last word: when it began winding down or stopped, when it was to be on the new
+build, and that it is still winding down or that nothing on the new build has
+written since. A watching session looks for a newly installed build before it
+takes its own reading, so the reading made at the moment a move falls due
+already sees it winding down.
 
 What the message that wakes somebody says beside that is the last poll's own
 account of the queue — "33 of the 47 admitted items are awaiting carry-out of

@@ -22,6 +22,8 @@ func (a Attention) Since() time.Time {
 			return a.IntakeHold.HeldAt
 		case a.CapacityHold != nil:
 			return a.CapacityHold.Since
+		case a.ProviderHold != nil:
+			return a.ProviderHold.Since
 		}
 	case AttentionDirective:
 		if a.Directive != nil {

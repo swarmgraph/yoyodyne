@@ -146,14 +146,18 @@ func (a Attention) Label() string {
 	}[a.Kind]
 }
 
-// The three switches an AttentionHold entry can be about, as its ID names them.
-// None of the three is a record with an identifier of its own — each is one
-// file under the product, present or absent — so the name of the switch is
-// what identifies it.
+// The switches an AttentionHold entry can be about, as its ID names them.
+// None of them is a record with an identifier of its own — each is one file
+// under the product, present or absent — so the name of the switch is what
+// identifies it. HoldLaunchSettings is developers held on their provider's
+// launch settings, and HoldReadingGuard reviewers and reading architects held
+// on their provider's guard (providerhold.go).
 const (
-	HoldOperator = "operator"
-	HoldIntake   = "intake"
-	HoldCapacity = "capacity"
+	HoldOperator       = "operator"
+	HoldIntake         = "intake"
+	HoldCapacity       = "capacity"
+	HoldLaunchSettings = "launch-settings"
+	HoldReadingGuard   = "reading-guard"
 )
 
 // Mover is who has to act next on one thing waiting: the operator, one of the
@@ -265,6 +269,10 @@ type Attention struct {
 	OperatorHold *runstate.OperatorHold `json:"operator_hold,omitempty"`
 	IntakeHold   *runstate.IntakeHold   `json:"intake_hold,omitempty"`
 	CapacityHold *CapacityHold          `json:"capacity_hold,omitempty"`
+	// ProviderHold is the hold on one provider's developers, or on its
+	// reviewers and reading architects, on an AttentionHold entry whose ID is
+	// HoldLaunchSettings or HoldReadingGuard; the ID says which.
+	ProviderHold *runstate.LaunchSettingsHold `json:"provider_hold,omitempty"`
 	// Outage is the provider's outage record, on an AttentionOutage entry.
 	Outage *runstate.ProviderOutage `json:"outage,omitempty"`
 	// LoginCommand is the command that logs the refused account in again, on
@@ -464,7 +472,7 @@ func (a Attention) Named() bool {
 	case AttentionFailingTask:
 		return a.FailingTask != nil && a.FailingTask.ProductPass
 	case AttentionHold:
-		return a.IntakeHold != nil && a.IntakeHold.HeldBy == runstate.IntakeHolderBrake
+		return a.IntakeHold != nil && a.IntakeHold.HeldBy == runstate.IntakeHolderBrake || a.ProviderHold != nil
 	}
 	return false
 }
@@ -620,6 +628,8 @@ func (a Attention) What() string {
 				what += ", until " + a.CapacityHold.ResetsAt.UTC().Format(time.RFC3339)
 			}
 			return what
+		case a.ProviderHold != nil:
+			return providerHoldWhat(a.ID, *a.ProviderHold)
 		}
 	case AttentionDirective:
 		if a.Directive != nil {
@@ -874,6 +884,8 @@ func (a Attention) Whose() string {
 			return intakeHoldWhose(*a.IntakeHold, a.Ownership)
 		case a.CapacityHold != nil:
 			return a.CapacityHold.whose(a.Mover)
+		case a.ProviderHold != nil:
+			return providerHoldWhose(a.ID, a.Mover)
 		}
 	case AttentionDirective:
 		return a.Mover.Possessive() + " — the work it affects waits until `yoyo directive resolve` settles it"
@@ -1547,6 +1559,8 @@ func (a Attention) ownershipRecord() ownership.Record {
 			record.Hold = ownership.OperatorHold
 		case a.CapacityHold != nil:
 			record.Hold = ownership.CapacityHold
+		case a.ProviderHold != nil:
+			record.Hold = providerHoldSwitch(a.ID)
 		case a.IntakeHold != nil:
 			record = intakeHoldRecord(*a.IntakeHold)
 		}

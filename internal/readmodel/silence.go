@@ -155,6 +155,12 @@ type Activity struct {
 	// had time to answer, so a dispatch that died mid-wait stops accounting for the
 	// quiet within minutes of when it would have asked again.
 	TrackerWaits []DispatchWait
+	// BuildMove is the scheduler's move onto a newly installed build, as the
+	// watch log has it under way (ReadBuildMove), and nil where it has none.
+	// It accounts for the quiet because the scheduler starts nothing on purpose
+	// while it winds down and restarts; what bounds it is the move's own limit,
+	// past which it accounts for nothing and a stall says the move overran.
+	BuildMove *BuildMove
 	// Watched says a session has at some point watched this product. A product no
 	// session has ever watched is not a line that stopped — nothing was choosing
 	// work here, so nothing is failing to, and an operator running items by name
@@ -185,6 +191,11 @@ type Silence struct {
 	// not a stall. It is the words a closed stall record keeps, so a stall that
 	// cleared says what cleared it rather than only stopping.
 	Explains string `json:"explains,omitempty"`
+	// MoveOverran is, on a stall, the scheduler's move onto a new build that
+	// has run past its limit, in words, where one has. It is what the stall
+	// says beside the scheduler's last word, so a move that went wrong is named
+	// rather than left to look like a scheduler that stopped choosing.
+	MoveOverran string `json:"move_overran,omitempty"`
 }
 
 // ActiveRuns counts the developer runs whose records say they are in flight and
@@ -239,8 +250,9 @@ func (a Activity) Unexplained() bool {
 // explanation is what accounts for nothing having started, or nothing at all.
 // The order is the order a reader would accept them in: the switches somebody
 // placed, then the work that is visibly moving, then the provider refusing to
-// serve any more of it, then a dispatch waiting out the tracker, then a product nobody ever watched, then a machine too
-// young to have gone quiet.
+// serve any more of it, then a dispatch waiting out the tracker, then the
+// scheduler moving onto a new build within its limit, then a product nobody ever
+// watched, then a machine too young to have gone quiet.
 func (a Activity) explanation() string {
 	switch {
 	case a.OperatorHeld:
@@ -259,6 +271,8 @@ func (a Activity) explanation() string {
 		return a.ProviderWindow.Says()
 	case len(a.TrackerWaits) > 0:
 		return a.TrackerWaits[0].Says()
+	case a.BuildMove != nil && a.BuildMove.Standing(a.Now):
+		return a.BuildMove.Says()
 	case !a.Watched:
 		return "no watch session has ever run on this product"
 	case a.Since.IsZero():
@@ -316,6 +330,9 @@ func ReadSilence(activity Activity) Silence {
 		silence.Since = activity.WaitingSince
 	}
 	silence.Stalled = true
+	if activity.BuildMove != nil {
+		silence.MoveOverran = activity.BuildMove.Overran()
+	}
 	return silence
 }
 

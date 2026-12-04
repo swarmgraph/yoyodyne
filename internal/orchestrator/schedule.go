@@ -2666,20 +2666,15 @@ pulling:
 			schedule.Stopped = ScheduleCancelled
 			break
 		}
-		// Whether anything is happening at all, asked before anything is chosen
-		// and answered from records rather than from this pass's own account of
-		// itself. A session that has stopped choosing would report nothing about
-		// that however carefully this loop described itself, which is the whole
-		// reason the reading is of the durable records instead.
-		if s.Watchdog != nil {
-			s.Watchdog(ctx, pulledAt)
-		}
-		pulledAt = s.now()
 		// Whether a build has been deployed over this one, asked before anything
 		// is chosen and before the configuration is even read. It is asked here
 		// rather than after a run settles because those are the same moment seen
 		// from either side — this is the top of the loop a settled run returns to,
-		// and it is the last point before the next item is claimed.
+		// and it is the last point before the next item is claimed. It is asked
+		// before the stall reading below, so a wind-down that begins here is on
+		// the watch log when that reading is taken: the timer that finds a move
+		// due is what wakes a quiet loop, and a reading taken first counted the
+		// wait the move was about to explain as ready work left waiting.
 		if !drain.active && s.Watching && s.Deployment != nil {
 			replaced, err := s.Deployment.Replaced()
 			switch {
@@ -2701,6 +2696,15 @@ pulling:
 				beginMove(at)
 			}
 		}
+		// Whether anything is happening at all, asked before anything is chosen
+		// and answered from records rather than from this pass's own account of
+		// itself. A session that has stopped choosing would report nothing about
+		// that however carefully this loop described itself, which is the whole
+		// reason the reading is of the durable records instead.
+		if s.Watchdog != nil {
+			s.Watchdog(ctx, pulledAt)
+		}
+		pulledAt = s.now()
 		if drain.active {
 			// A start nobody is working is not waited on, before the bound or after
 			// it (stopUnworked); its goroutine comes back at the next collect.
