@@ -523,7 +523,7 @@ func (s *Session) renderOperatorFindings() string {
 	}
 	var standing []report.Report
 	for _, reported := range report.ByFiling(reports) {
-		if handling, done := handled[reported.ID]; done && (handling.NeedsOperator || handling.Hand != "") && !returned[reported.ID] && (!addressedOnly || handling.Role == s.state.Role) {
+		if handling, done := handled[reported.ID]; done && handling.Covers == "" && (handling.NeedsOperator || handling.Hand != "") && !returned[reported.ID] && (!addressedOnly || handling.Role == s.state.Role) {
 			standing = append(standing, reported)
 		}
 	}

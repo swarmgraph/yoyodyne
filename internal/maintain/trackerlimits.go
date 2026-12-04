@@ -117,12 +117,15 @@ func (p *Pass) checkTrackerLimits() runstate.SweepStep {
 		Message:  oneline.Fold(message, report.MaxMessageBytes-len(oneline.Marker)),
 	}}, report.Attribution{
 		Role:         report.HarnessReporter,
-		RunID:        "tracker-limits:" + now.UTC().Format("20060102T150405"),
+		RunID:        report.TrackerLimitsRun + now.UTC().Format("20060102T150405"),
 		Build:        p.Build,
 		ProductID:    p.Product,
 		RepositoryID: p.RepositoryID,
 	}, now)
 	if err == nil {
+		// Named so that its undecided filings read as one entry (report,
+		// findings.go).
+		collected[0].Finding = report.TrackerLimitsFinding(passed)
 		err = p.Reports.Append(collected[0])
 	}
 	if err != nil {

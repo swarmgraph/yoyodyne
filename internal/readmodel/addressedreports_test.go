@@ -2,6 +2,7 @@ package readmodel
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -94,5 +95,55 @@ func TestReportsPassedOverCountsOnlyPassesThatSaidNothing(t *testing.T) {
 	})
 	if got := passed[id]; got.Passes != 2 || got.Role != domain.RoleArchitect || !got.Latest.Equal(moment) {
 		t.Fatalf("ReportsPassedOver() = %+v, want two passes, the latest at %s", got, moment)
+	}
+}
+
+// Fifteen hourly warnings the harness filed about one finding wait on the
+// development manager as one entry, counted once, saying how many times it was
+// filed, when first and when last, with the latest figures.
+func TestTheHarnessFilingsOfOneFindingWaitAsOneEntry(t *testing.T) {
+	t.Parallel()
+
+	sources := quietSources()
+	var filed []report.Report
+	for n := 1; n <= 15; n++ {
+		reported := filedReport(fmt.Sprintf("report-%032x", 0xd00+n), report.SeverityWarning, moment.Add(time.Duration(n-16)*time.Hour))
+		reported.Role, reported.Agent, reported.WorkItemID = report.HarnessReporter, "", ""
+		reported.RunID = report.TrackerLimitsRun + reported.RecordedAt.Format("20060102T150405")
+		reported.For = domain.RoleDevelopmentManager
+		reported.Finding = report.TrackerLimitsFinding([]string{"listings"})
+		reported.Message = fmt.Sprintf("Maintenance found the tracker past its limits: %d of the 200 listings took longer than their bound.", n)
+		filed = append(filed, reported)
+	}
+	other := filedReport("report-00000000000000000000000000000e01", report.SeverityWarning, moment.Add(-time.Hour))
+	other.For = domain.RoleDevelopmentManager
+	filed = append(filed, other)
+	sources.Reports = fakeReports{reports: filed}
+
+	var entries []Attention
+	for _, waiting := range ReadStanding(context.Background(), sources).NeedsHuman {
+		if waiting.Kind == AttentionAddressedReport {
+			entries = append(entries, waiting)
+		}
+	}
+	if len(entries) != 2 {
+		t.Fatalf("addressed report entries = %d, want the fifteen filings as one and the other report", len(entries))
+	}
+	var folded Attention
+	for _, entry := range entries {
+		if entry.ID == filed[14].ID {
+			folded = entry
+		}
+	}
+	if folded.Report == nil {
+		t.Fatalf("entries = %+v, want one named by the latest filing %s", entries, filed[14].ID)
+	}
+	for _, want := range []string{
+		"filed 15 times, the first at " + filed[0].RecordedAt.Local().Format("15:04 MST on Jan 2") + " and the latest at " + filed[14].RecordedAt.Local().Format("15:04 MST on Jan 2"),
+		"15 of the 200 listings",
+	} {
+		if !strings.Contains(folded.What(), want) {
+			t.Fatalf("what = %q, want it to say %q", folded.What(), want)
+		}
 	}
 }

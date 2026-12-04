@@ -265,15 +265,26 @@ func Summarize(reports []Report, handlings []Handling, now time.Time) Pile {
 // its report is holding. A nil map is a pile nothing has been decided about
 // rather than one whose decisions could not be read; a caller that cannot tell
 // those apart must not call this.
+//
+// The unhandled count is of entries, as Unhandled returns them: the harness's
+// filings of one finding count once (findings.go), and the entry is as old as
+// the first of them. Collected counts every filing.
 func SummarizeHandled(reports []Report, handled map[string]Handling, now time.Time) Pile {
 	pile := Pile{Collected: len(reports)}
+	var open []Report
 	for _, reported := range reports {
-		if _, done := handled[reported.ID]; done {
-			continue
+		if _, done := handled[reported.ID]; !done {
+			open = append(open, reported)
 		}
+	}
+	for _, reported := range Fold(open) {
 		pile.Unhandled++
-		if pile.Oldest.IsZero() || reported.RecordedAt.Before(pile.Oldest) {
-			pile.Oldest = reported.RecordedAt
+		filed := reported.RecordedAt
+		if reported.Filings != nil {
+			filed = reported.Filings.First
+		}
+		if pile.Oldest.IsZero() || filed.Before(pile.Oldest) {
+			pile.Oldest = filed
 		}
 		if reported.Severity == SeverityCritical {
 			pile.Critical++
