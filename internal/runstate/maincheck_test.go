@@ -132,3 +132,25 @@ func TestMainCheckStandingIsReadForEachSourceAndKeptForEach(t *testing.T) {
 		t.Fatal("a source this harness does not name was accepted")
 	}
 }
+
+// A run that could not run never stands as the latest over a result for its
+// own commit, whichever was stored first; one on another commit still does.
+func TestAResultForACommitOutranksACouldNotRunOnItStoredAfterIt(t *testing.T) {
+	start := time.Date(2026, 12, 4, 10, 0, 0, 0, time.UTC)
+	passed := mainCheckRun(start, strings.Repeat("b", 40), MainCheckPassed)
+	unread := mainCheckRun(start.Add(10*time.Minute), strings.Repeat("b", 40), MainCheckCouldNotRun)
+	passed.From, unread.From = MainCheckFromForge, MainCheckFromForge
+	runs := []MainCheckRun{passed, unread}
+	standing := ReadMainCheckStanding(runs, MainCheckFromForge)
+	if standing.Latest == nil || standing.Latest.Outcome != MainCheckPassed {
+		t.Fatalf("latest = %+v; want the pass on its own commit", standing.Latest)
+	}
+	if latest := LatestMainCheckRun(runs, MainCheckFromForge); latest == nil || latest.Outcome != MainCheckCouldNotRun {
+		t.Fatalf("the latest stored run = %+v; want the could-not-run", latest)
+	}
+	later := mainCheckRun(start.Add(20*time.Minute), strings.Repeat("c", 40), MainCheckCouldNotRun)
+	later.From = MainCheckFromForge
+	if standing := ReadMainCheckStanding(append(runs, later), MainCheckFromForge); standing.Latest.Commit != strings.Repeat("c", 40) {
+		t.Fatalf("latest = %+v; a could-not-run on a later commit should stand", standing.Latest)
+	}
+}

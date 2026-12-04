@@ -403,7 +403,7 @@ func (c *Check) reportCouldNotRun(run runstate.MainCheckRun) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("the record of earlier runs could not be read: %w", err)
 	}
-	if latest := runstate.ReadMainCheckStanding(runs, run.From).Latest; latest != nil &&
+	if latest := runstate.LatestMainCheckRun(runs, run.From); latest != nil &&
 		latest.Outcome == runstate.MainCheckCouldNotRun && latest.Commit == run.Commit && latest.Branch == run.Branch {
 		return "", nil
 	}

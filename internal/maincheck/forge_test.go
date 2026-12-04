@@ -12,6 +12,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/checks"
 	"github.com/mason-bryant/yoyodyne/internal/maincheck"
 	"github.com/mason-bryant/yoyodyne/internal/publish"
+	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/report"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
@@ -290,5 +291,46 @@ func TestAProjectWithNoForgeChecksBehavesAsBeforeAndBothSourcesStandApart(t *tes
 	here := runstate.ReadMainCheckStanding(runs, runstate.MainCheckFromHere)
 	if here.LatestPassed == nil || here.Latest.Outcome != runstate.MainCheckPassed {
 		t.Fatalf("the forge's failure changed this machine's standing: %+v", here)
+	}
+}
+
+// A forge pass whose checks started before a look that could not read the
+// forge is stored ahead of that look, since the record is ordered by when each
+// run started; the pass still stands as the commit's latest result, and status
+// does not say the latest run could not run.
+func TestAForgePassAfterAnUnreadableLookStandsWhenItsChecksStartedFirst(t *testing.T) {
+	f, reader := newForgeFixture(t)
+	started := f.now.Add(-10 * time.Minute)
+	reader.err = errors.New("HTTP 502: bad gateway")
+	if outcome, _ := f.lookForge(t); outcome.Run.Outcome != runstate.MainCheckCouldNotRun {
+		t.Fatalf("outcome = %+v; want could not run", outcome.Run)
+	}
+
+	reader.err = nil
+	reader.checks[cleanCommit] = []publish.RequiredCheck{forgeCheck("race", publish.CheckPassed, started), forgeCheck("test", publish.CheckPassed, started)}
+	f.now = f.now.Add(10 * time.Minute)
+	if outcome, _ := f.lookForge(t); outcome.Run.Outcome != runstate.MainCheckPassed {
+		t.Fatalf("outcome = %+v; want a pass", outcome.Run)
+	}
+	runs := f.forgeRuns(t)
+	if len(runs) != 2 || runs[0].Outcome != runstate.MainCheckPassed {
+		t.Fatalf("runs = %+v; want the pass stored ahead of the look that could not read the forge", runs)
+	}
+	standing := runstate.ReadMainCheckStanding(runs, runstate.MainCheckFromForge)
+	if standing.Latest == nil || standing.Latest.Outcome != runstate.MainCheckPassed || standing.LatestPassed == nil {
+		t.Fatalf("standing = %+v; want the pass as the latest run", standing)
+	}
+	here, forge, problem := readmodel.ReadMainChecks(f.runs)
+	said := readmodel.Standing{MainChecks: here, MainForgeChecks: forge, MainChecksProblem: problem}.RenderMainChecks()
+	if !strings.Contains(said, "Checks on main, from the forge: last passed on main at "+cleanCommit[:12]) || strings.Contains(said, "COULD NOT RUN") {
+		t.Fatalf("status says:\n%s", said)
+	}
+
+	// The commit is settled, so later looks read nothing and record nothing.
+	f.now = f.now.Add(10 * time.Minute)
+	asked := len(reader.asked)
+	f.lookForge(t)
+	if len(reader.asked) != asked || len(f.forgeRuns(t)) != 2 {
+		t.Fatal("a settled commit was read or recorded again")
 	}
 }

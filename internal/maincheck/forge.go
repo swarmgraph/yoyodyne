@@ -323,7 +323,7 @@ func forgeSpan(checks []publish.RequiredCheck, now time.Time) (time.Time, time.T
 // whole stretch.
 func (c *Check) recordForgeTrouble(run runstate.MainCheckRun) Outcome {
 	if runs, err := c.Runs.List(); err == nil {
-		latest := runstate.ReadMainCheckStanding(runs, runstate.MainCheckFromForge).Latest
+		latest := runstate.LatestMainCheckRun(runs, runstate.MainCheckFromForge)
 		if latest != nil && latest.Outcome == runstate.MainCheckCouldNotRun && latest.Commit == run.Commit && latest.Branch == run.Branch {
 			return Outcome{Said: "the checks on main from the forge could not be read again, which is already recorded: " + run.Detail}
 		}

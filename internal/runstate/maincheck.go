@@ -389,14 +389,43 @@ type MainCheckStanding struct {
 	LatestResult *MainCheckRun
 }
 
+// LatestMainCheckRun is the latest run of one source as stored, whatever it
+// came to, and nil where there is none. It is for telling a repeat of the same
+// trouble on one commit from a new one; the standing (ReadMainCheckStanding)
+// is what says where the branch stands.
+func LatestMainCheckRun(runs []MainCheckRun, from MainCheckSource) *MainCheckRun {
+	for index := len(runs) - 1; index >= 0; index-- {
+		if runs[index].From == from {
+			run := runs[index]
+			return &run
+		}
+	}
+	return nil
+}
+
 // ReadMainCheckStanding picks the three runs of one source out of a list
 // oldest first. Each source stands on its own: a failure stays the standing
 // until a later commit passes that source's checks, whatever the other says.
 func ReadMainCheckStanding(runs []MainCheckRun, from MainCheckSource) MainCheckStanding {
+	// A commit that has a result is settled by it, whatever order the runs
+	// were stored in: the record is sorted by when each run started, and a
+	// forge result starts when its earliest check did, which can be before a
+	// look that could not read the forge for the same commit. So a run that
+	// could not run never stands as the latest over a result for its own
+	// commit.
+	settled := map[[2]string]bool{}
+	for _, run := range runs {
+		if run.From == from && run.Outcome != MainCheckCouldNotRun && run.Commit != "" {
+			settled[[2]string{run.Branch, run.Commit}] = true
+		}
+	}
 	var standing MainCheckStanding
 	for index := len(runs) - 1; index >= 0; index-- {
 		run := runs[index]
 		if run.From != from {
+			continue
+		}
+		if run.Outcome == MainCheckCouldNotRun && settled[[2]string{run.Branch, run.Commit}] {
 			continue
 		}
 		if standing.Latest == nil {
