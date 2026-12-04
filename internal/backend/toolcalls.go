@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"unicode/utf8"
 )
 
 // Tool calls are what an invocation's stream showed the agent actually doing,
@@ -139,7 +140,14 @@ func BlockCallContent(input []byte, redact func(string) string) string {
 		content = redact(content)
 	}
 	if len(content) > MaxBlockCallContentBytes {
-		content = content[:MaxBlockCallContentBytes]
+		// The cut keeps the content's lines, which a document block needs, so
+		// it steps back to a rune start itself rather than folding through
+		// oneline.Bound.
+		end := MaxBlockCallContentBytes
+		for end > 0 && !utf8.RuneStart(content[end]) {
+			end--
+		}
+		content = content[:end]
 	}
 	return content
 }

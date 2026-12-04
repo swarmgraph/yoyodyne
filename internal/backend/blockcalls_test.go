@@ -3,6 +3,7 @@ package backend
 import (
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 // Every tool name that opens with the harness's block prefix is a block, with
@@ -53,6 +54,10 @@ func TestOnlyABlockCallKeepsItsContent(t *testing.T) {
 	}
 	if got := BlockCallContent([]byte(strings.Repeat("x", MaxBlockCallContentBytes+10)), nil); len(got) != MaxBlockCallContentBytes {
 		t.Fatalf("BlockCallContent kept %d bytes, want the bound", len(got))
+	}
+	// A cut that would fall inside a character steps back to its start.
+	if got := BlockCallContent([]byte("x"+strings.Repeat("é", MaxBlockCallContentBytes)), nil); len(got) != MaxBlockCallContentBytes-1 || !utf8.ValidString(got) {
+		t.Fatalf("BlockCallContent kept %d bytes, valid %v, want a cut on a character boundary", len(got), utf8.ValidString(got))
 	}
 }
 
