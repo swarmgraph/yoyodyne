@@ -1,15 +1,18 @@
 {
-  "about": "The main page's sections, top to bottom, by their headings, as the section order check (tests/order.spec.js) holds the page to them. It records the order the page has today. The design pass over the page (docs/designs/dashboard-page-design-pass.md) sets the order it should have, and the change that reorders the page changes this file with it. A section marked optional is shown only where the product has what it lists, and is left out of the order where the page does not show it.",
+  "about": "The main page's sections, top to bottom, by their headings, as the section order check (tests/order.spec.js) holds the page to them. It records the order the design pass over the page (docs/designs/dashboard-page-design-pass.md) sets, and a change that reorders the page changes this file with it. A heading is its name without the count some headings carry. A section marked optional is shown only where the product has what it lists, and is left out of the order where the page does not show it.",
   "sections": [
+    { "heading": "Waiting on you" },
     { "heading": "Summary" },
-    { "heading": "Where the harness stands" },
-    { "heading": "What the harness is spending" },
     { "heading": "Running now" },
     { "heading": "Where the work stands" },
-    { "heading": "Throughput" },
-    { "heading": "Problems: broken, stalled, blocked, or degraded" },
-    { "heading": "Program managers" },
+    { "heading": "Waiting on a decision" },
+    { "heading": "Problems" },
+    { "heading": "Reports not yet handled", "optional": true },
     { "heading": "Merge queues", "optional": true },
+    { "heading": "Spend" },
+    { "heading": "What finished" },
+    { "heading": "Program managers" },
+    { "heading": "The operator's interventions", "optional": true },
     { "heading": "MCP calls", "optional": true }
   ]
 }

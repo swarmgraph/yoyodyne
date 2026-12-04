@@ -17,6 +17,15 @@
         <time id="observed-at" datetime="2026-09-19T14:05:09Z">14:05:09</time>
         <span id="freshness" class="freshness">asks again every 10 s</span>
       </p>
+      <p class="header-links">
+        <a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: 0</a>
+        <a class="page-link" href="/backlog">The backlog over time</a>
+        ·
+        <a class="page-link" href="/delivery">How the work ships</a>
+        ·
+        <a class="page-link" href="/documents">Design Documents</a>
+        <span id="documents-due"></span>
+      </p>
       <p class="switch-token">
         <button type="button" id="switch-token" class="switch-token-button">Use a different token</button>
       </p>
@@ -25,6 +34,18 @@
       <div class="state state-ready">
         <p id="stale" class="stale" role="status" hidden></p>
         <p id="banner" class="banner" role="status" hidden></p>
+        <section id="yours" class="panel yours" data-state="empty" aria-labelledby="yours-heading">
+          <div class="panel-head">
+            <h2 id="yours-heading">
+              <span class="heading-name">Waiting on you</span>
+              <span id="yours-heading-count" class="heading-count">: 0</span>
+            </h2>
+            <p class="panel-note">every entry waiting on you with a step you can take now, each with that step; a decision this page can take carries its Approve, Decline and Ask about it first buttons</p>
+          </div>
+          <div class="section-empty">
+            <p id="yours-empty" class="empty">Nothing waits on you.</p>
+          </div>
+        </section>
         <section id="summary" class="panel summary" data-state="ready" aria-labelledby="summary-heading">
           <div class="panel-head">
             <h2 id="summary-heading">Summary</h2>
@@ -199,33 +220,11 @@
                 </dd>
               </div>
               <div class="answer">
-                <dt>
-                  <button class="fold" type="button" data-fold="summary:Needs your decision" aria-expanded="true">Needs your decision</button>
-                </dt>
-                <dd>
-                  <p class="answer-says">1 thing only you can do</p>
-                  <ul class="answer-lines">
-                    <li>
-                      <span class="answer-line">Provider unavailable (18:00 PDT) — next: log in to the provider again; waiting on you, because it is a credential or account only a person holds</span>
-                      <div class="summary-detail">
-                        <button class="detail-toggle" type="button" data-detail="entry-5-0" aria-expanded="false">Detail</button>
-                        <ul class="detail-lines" hidden>
-                          <li>unauthenticated: The provider is not authenticated; the operator must log in: every role is waiting on it, and the harness asks again on its own until it answers; 0 turns refused since 2026-10-25 18:00 PDT — the operator's — log in to the provider again; the harness resumes on its own once it answers, and nothing is released or restarted (needs the provider's login)</li>
-                        </ul>
-                      </div>
-                    </li>
-                  </ul>
-                  <p class="show-all-line" hidden>
-                    <button class="show-all" type="button" data-show-all="summary:Needs your decision">Show all 1</button>
-                  </p>
-                </dd>
-              </div>
-              <div class="answer">
                 <dt>Cost</dt>
                 <dd>
                   <p class="answer-says">$12.30 across 40 provider calls</p>
                   <div class="summary-detail">
-                    <button class="detail-toggle" type="button" data-detail="answer-6" aria-expanded="false">Detail</button>
+                    <button class="detail-toggle" type="button" data-detail="answer-5" aria-expanded="false">Detail</button>
                     <ul class="detail-lines" hidden>
                       <li>run: $10.00 over 30 calls</li>
                     </ul>
@@ -233,60 +232,6 @@
                 </dd>
               </div>
             </dl>
-          </div>
-        </section>
-        <section id="band" class="panel band" data-state="empty" aria-labelledby="band-heading">
-          <div class="panel-head">
-            <h2 id="band-heading">Where the harness stands</h2>
-            <p class="panel-note">
-              each account's provider usage as last reported, the four lines
-              <code>yoyo status</code>
-              prints, and what landed
-            </p>
-            <p class="band-links">
-              <a class="page-link" href="/backlog">The backlog over time</a>
-              ·
-              <a class="page-link" href="/delivery">How the work ships</a>
-              ·
-              <a class="page-link" href="/documents">Design Documents</a>
-              <span id="documents-due"></span>
-            </p>
-          </div>
-          <div id="usage-limits-block" class="folded-list" hidden>
-            <h3 id="usage-limits-head" class="list-head"></h3>
-            <ul id="usage-limits" class="usage-limits"></ul>
-            <p id="usage-limits-more" class="show-all-line" hidden></p>
-          </div>
-          <div id="owner-interventions-block" class="folded-list" hidden>
-            <h3 id="owner-interventions-head" class="list-head"></h3>
-            <ul id="owner-interventions" class="usage-limits"></ul>
-            <p id="owner-interventions-more" class="show-all-line" hidden></p>
-          </div>
-          <div id="unhandled-reports-block" class="folded-list">
-            <h3 id="unhandled-reports-head" class="list-head">
-              <button class="fold" type="button" data-fold="unhandled-reports" aria-expanded="true">Unhandled reports</button>
-            </h3>
-            <ul id="unhandled-reports" class="usage-limits">
-              <li>Reports: 34 unhandled, 1 of them critical (development manager 27, Lead Product Manager 4, no role named 3); no pass reads those for the Lead Product Manager or those naming no role; read them with yoyo reports</li>
-              <li>development manager: 27 unhandled, 1 of them critical; a recurring pass reads them</li>
-              <li>Lead Product Manager: 4 unhandled; no pass reads them</li>
-              <li>no role named: 3 unhandled; no pass reads them</li>
-            </ul>
-            <p id="unhandled-reports-more" class="show-all-line" hidden>
-              <button class="show-all" type="button" data-show-all="unhandled-reports">Show all 4</button>
-            </p>
-          </div>
-          <div class="section-empty">
-            <p id="band-empty" class="empty">The harness is idle: nothing is running, no conversation has a turn in flight, nothing is admitted, and nothing waits on anybody.</p>
-          </div>
-        </section>
-        <section id="spend" class="panel spend" data-state="empty" aria-labelledby="spend-heading">
-          <div class="panel-head">
-            <h2 id="spend-heading">What the harness is spending</h2>
-            <p class="panel-note">the last 24 hours, rolling from this reading, and the last 7 local days, each split by kind</p>
-          </div>
-          <div class="section-empty">
-            <p id="spend-empty" class="empty">Nothing is recorded as spent: no run, conversation, branch review, side thread, or exchange here has a priced record.</p>
           </div>
         </section>
         <section id="live" class="panel live" data-state="empty" aria-labelledby="live-heading">
@@ -301,32 +246,83 @@
         <section id="pipeline" class="panel pipeline" data-state="empty" aria-labelledby="pipeline-heading">
           <div class="panel-head">
             <h2 id="pipeline-heading">Where the work stands</h2>
-            <p class="panel-note">admitted work, what holds it, what is running, and what landed</p>
+            <p class="panel-note">admitted work, what holds it back by what each waits on, and what can start; what is running is in Running now, and what landed in What finished</p>
           </div>
           <div class="section-empty">
-            <p id="pipeline-empty" class="empty">The backlog is empty: nothing is admitted, and nothing is running.</p>
+            <p id="pipeline-empty" class="empty">The backlog is empty: nothing is admitted.</p>
           </div>
         </section>
-        <section id="throughput" class="panel throughput" data-state="empty" aria-labelledby="throughput-heading">
+        <section id="waiting" class="panel waiting" data-state="empty" aria-labelledby="waiting-heading">
           <div class="panel-head">
-            <h2 id="throughput-heading">Throughput</h2>
-            <p class="panel-note">
-              local calendar days, today counting as the first; the endings
-              <code>yoyo status</code>
-              prints, and what each cost is in the spend box above
-            </p>
+            <h2 id="waiting-heading">Waiting on a decision</h2>
+            <p class="panel-note">work waiting on a decision a role, other work, or the harness has not made yet, in the Blocked list's groups; what waits on you is in the first section</p>
           </div>
           <div class="section-empty">
-            <p id="throughput-empty" class="empty">Nothing ran in the last 7 days, from 2026-09-13.</p>
+            <p id="waiting-empty" class="empty">Nothing waits on a decision by a role, on other work, or on the harness.</p>
           </div>
         </section>
         <section id="factory" class="panel factory" data-state="empty" aria-labelledby="factory-heading">
           <div class="panel-head">
-            <h2 id="factory-heading">Problems: broken, stalled, blocked, or degraded</h2>
-            <p class="panel-note">everything the harness is not doing that it should, where nothing in the ordinary flow fixes it by itself, broken first; each with how long it has stood, what it has cost, who has to act next, the work item that fixes it, and how many it covers. Work held on provider capacity is listed here as degraded. The entries marked yours are the ones Needs a human counts.</p>
+            <h2 id="factory-heading">Problems</h2>
+            <p class="panel-note">everything the harness is not doing that it should, where nothing in the ordinary flow fixes it by itself, broken first; each with how long it has stood, what it has cost, who has to act next, the work item that fixes it, and how many it covers. Work held on provider capacity is listed here as degraded. What waits on a decision is in its own sections above.</p>
           </div>
           <div class="section-empty">
-            <p id="factory-empty" class="empty">Nothing is broken, stalled, blocked, or degraded: nothing waits on anybody, and no work is held on provider capacity.</p>
+            <p id="factory-empty" class="empty">Nothing is broken, stalled, or degraded, and no work is held on provider capacity.</p>
+          </div>
+        </section>
+        <section id="reports" class="panel reports" data-state="ready" aria-labelledby="reports-heading">
+          <div class="panel-head">
+            <h2 id="reports-heading">Reports not yet handled</h2>
+            <p class="panel-note">
+              the reports line
+              <code>yoyo status</code>
+              prints, each addressee's line, and the reports themselves in their groups
+            </p>
+          </div>
+          <div class="section-ready">
+            <ul id="reports-problems" class="degraded" hidden></ul>
+            <div id="unhandled-reports-block" class="folded-list">
+              <h3 id="unhandled-reports-head" class="list-head">
+                <button class="fold" type="button" data-fold="unhandled-reports" aria-expanded="true">Reports, and who each waits on</button>
+              </h3>
+              <ul id="unhandled-reports" class="usage-limits">
+                <li>Reports: 34 unhandled, 1 of them critical (development manager 27, Lead Product Manager 4, no role named 3); no pass reads those for the Lead Product Manager or those naming no role; read them with yoyo reports</li>
+                <li>development manager: 27 unhandled, 1 of them critical; a recurring pass reads them</li>
+                <li>Lead Product Manager: 4 unhandled; no pass reads them</li>
+                <li>no role named: 3 unhandled; no pass reads them</li>
+              </ul>
+              <p id="unhandled-reports-more" class="show-all-line" hidden>
+                <button class="show-all" type="button" data-show-all="unhandled-reports">Show all 4</button>
+              </p>
+            </div>
+            <div id="report-groups"></div>
+          </div>
+        </section>
+        <section id="spend" class="panel spend" data-state="empty" aria-labelledby="spend-heading">
+          <div class="panel-head">
+            <h2 id="spend-heading">Spend</h2>
+            <p class="panel-note">each account's provider usage as last reported, then the last 24 hours, rolling from this reading, and the last 7 local days, each split by kind</p>
+          </div>
+          <div id="usage-limits-block" class="folded-list" hidden>
+            <h3 id="usage-limits-head" class="list-head"></h3>
+            <ul id="usage-limits" class="usage-limits"></ul>
+            <p id="usage-limits-more" class="show-all-line" hidden></p>
+          </div>
+          <div class="section-empty">
+            <p id="spend-empty" class="empty">Nothing is recorded as spent: no run, conversation, branch review, side thread, or exchange here has a priced record.</p>
+          </div>
+        </section>
+        <section id="throughput" class="panel throughput" data-state="empty" aria-labelledby="throughput-heading">
+          <div class="panel-head">
+            <h2 id="throughput-heading">What finished</h2>
+            <p class="panel-note">
+              local calendar days, today counting as the first; the endings
+              <code>yoyo status</code>
+              prints, and what each cost is in Spend above
+            </p>
+          </div>
+          <div class="section-empty">
+            <p id="throughput-empty" class="empty">Nothing ran in the last 7 days, from 2026-09-13.</p>
           </div>
         </section>
         <section id="managers" class="panel managers" data-state="empty" aria-labelledby="managers-heading">

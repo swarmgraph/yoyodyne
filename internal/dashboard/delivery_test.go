@@ -24,8 +24,8 @@ import (
 
 // The page is served without the token, as the backlog page is, so it carries
 // nothing of the read model: its states, its time scale with both of the
-// reading's scales, its own scripts, and the links back. The main page's top
-// status band links to it beside the backlog page, and each of the two pages
+// reading's scales, its own scripts, and the links back. The main page's
+// header links to it beside the backlog page, and each of the two pages
 // links to the other.
 func TestServesTheDeliveryPageWithoutTheTokenAndNothingOfTheReadModel(t *testing.T) {
 	t.Parallel()
@@ -69,8 +69,8 @@ func TestServesTheDeliveryPageWithoutTheTokenAndNothingOfTheReadModel(t *testing
 	}
 
 	_, main := w.get("/", nil)
-	if !regexp.MustCompile(`(?s)id="band".*<a class="page-link" href="/backlog">[^<]*</a>[^<]*<a class="page-link" href="/delivery">.*id="spend"`).MatchString(main) {
-		t.Fatalf("the top status band carries no link to the delivery page beside the backlog page's:\n%s", main)
+	if !regexp.MustCompile(`(?s)<header>.*<a class="page-link" href="/backlog">[^<]*</a>[^<]*<a class="page-link" href="/delivery">.*</header>`).MatchString(main) {
+		t.Fatalf("the main page's header carries no link to the delivery page beside the backlog page's:\n%s", main)
 	}
 	_, backlog := w.get("/backlog", nil)
 	if !strings.Contains(backlog, `<a class="page-link" href="/delivery">`) {
