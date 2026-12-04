@@ -8,19 +8,28 @@ covers:
     - internal/maincheck
     - internal/runstate/maincheck.go
     - internal/readmodel/maincheck.go
-checked_at: a567dc69834b5345e06ae08f7e31bbdd45353ca1
+checked_at: 7398b1fe7a0919e990ea37c828e91fe563601648
 status: active
 revisions:
     - action: created
       by: architect
       at: 2026-12-04T17:33:52.335286Z
       reason: Design for reading the forge's result for main's head instead of running main's checks here (yoyodyne-ifd.429.306), asked for by the operator on November 24 and again on December 4. Read at main a567dc69834b from the code for the check of main, its record and status line, the forge reading and the CI workflow. It also carries the ruling the rule on new waiting records requires for the new 10-minute look. Resent after the word check refused the compound 'main-branch'; nothing else changed.
+    - action: amended
+      by: architect
+      at: 2026-12-04T18:55:38.460764Z
+      reason: 'yoyodyne-ifd.429.306: applies the developer''s approved proposal (amendment-d3d66fed). A check the forge has not started is asked to run again only once 30 minutes have passed since the head''s commit time. Only a result where every named check passed or failed, or a commit recorded as could not run after the wait limit, ends the looking for a commit. A commit recorded as could not run because the forge could not be read is read again at the next look. Written from main 70ecf18c; nothing else in the section changes. Resent after the word check refused a hyphenated compound.'
 approvals:
     - policy: approvals.designs
       revision: 0
       by: harness
       at: 2026-12-04T17:33:52.335286Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5098, for document-5098.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 1
+      by: harness
+      at: 2026-12-04T18:55:38.460764Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5127, for document-5127.1 under the automatic approval policy
 ---
 # Main's checks from the forge
 
@@ -53,17 +62,17 @@ A project with no forge, or whose forge runs no checks on pushes to its target b
 The forge reading is a second source inside the existing check of main in `internal/maincheck`. It does not get a service of its own. Every 10 minutes, a fixed time held in code, it:
 
 1. Reads the head of the target branch from the remote and fetches it, as the local run already does, falling back to the local branch and saying so where the remote cannot be read.
-2. Stops there if the record already holds a forge result for that commit.
+2. Stops there if the record already holds a final forge result for that commit. A result is final when every named check ended passed or failed, or when the wait limit passed and the commit was recorded as could not run. A commit recorded as could not run earlier, because the forge could not be read (step 6), has no final result, and the next look reads it again.
 3. Otherwise asks the forge, in one call, for the named checks on that exact commit, matched by its full identifier.
 4. Records the commit when every named check has ended passed or failed. While any is queued or running and the wait limit has not passed, it records nothing and looks again in 10 minutes.
-5. Acts as follows on a check that ended cancelled, skipped, never started, or in any other state that judges nothing. On the current head, it asks the forge once to run that check again, as the merge queue already does. Once the wait limit passes without every named check passing or failing, it records the commit as could not run, saying which checks and why.
-6. Records could not run, with the forge's error, when the forge cannot be read. The next look tries again. One warning report is filed for each stretch of such results on one commit, as for a local run that could not run.
+5. Acts as follows on a check that ended cancelled, skipped, or in any other state that judges nothing. On the current head, it asks the forge once to run that check again, as the merge queue already does. A check the forge has not started at all is asked to run again the same way, but only once 30 minutes have passed since the head's commit time. That time is held in code and equals the shortest wait limit allowed. Until then the forge may simply not have queued the check yet, and asking earlier would cancel work it was about to start. Once the wait limit passes without every named check passing or failing, it records the commit as could not run, saying which checks and why, and that result is final.
+6. Records the commit as could not run, with the forge's error, when the forge cannot be read. That result is not final: the next look tries again. One warning report is filed for each stretch of such results on one commit, as for a local run that could not run.
 
 A head that moves on before its checks finish is passed over. Its checks are not waited for, because the newer head holds everything it held. GitHub cancels a queued run on main when a newer push arrives, so a cancelled check on a commit that is no longer the head says nothing and is not recorded.
 
 The forge reading holds no developer slot and no permit for heavy checks. It does not hold back the supervisor's move onto a new build, since nothing runs here.
 
-Restarts lose nothing that matters. Waiting is not written down: the wait limit is measured from the head commit's commit time, which Git holds, and the next look after a restart reads the same commit again. The only thing held in memory is that a check was asked to run again on a commit. After a restart it may be asked once more, which costs one extra run on the forge and nothing here.
+Restarts lose nothing that matters. Waiting is not written down: the wait limit and the 30 minutes before asking again for an unstarted check are both measured from the head commit's commit time, which Git holds, and the next look after a restart reads the same commit again. The only thing held in memory is that a check was asked to run again on a commit. After a restart it may be asked once more, which costs one extra run on the forge and nothing here.
 
 ## A failure
 

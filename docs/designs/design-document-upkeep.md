@@ -8,7 +8,7 @@ supports:
 covers:
     - internal/doccoverage
     - internal/doccheck
-checked_at: e7a1195edec4b6c06bc5a3a50b006c61dd8e34a4
+checked_at: 7398b1fe7a0919e990ea37c828e91fe563601648
 status: active
 revisions:
     - action: created
@@ -55,6 +55,10 @@ revisions:
       by: architect
       at: 2026-12-03T17:05:16.821341Z
       reason: 'Approves amendment-0b6b21400568ab3d26d131c1dd353ec1 from the developer of the fix for checkouts without history (yoyodyne-wd2q): GitHub''s test job fetches the whole history, so a header truly off main is refused there too; cannot tell covers any checkout still lacking it. Says the harness''s own document checks keep such a header off main. Replaces this morning''s rejection of the fetch, since only full test jobs pay for it. Section 1 only.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T19:08:29.12706Z
+      reason: 'Point 10 of the design corrections item (yoyodyne-jaxl): the last paragraph of section 5 said this design had not been checked against the decision on documents and code in one merge queue and asked piece 4 to check it first. It has been checked: the decision, the queue''s order code and its tests at main 7398b1fe all hold that a document never starts ahead of code already waiting. The paragraph now says so and points to the merge queue design''s section on queue order, the one place the order is stated. The rest of the section is copied unchanged.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -111,6 +115,11 @@ approvals:
       by: harness
       at: 2026-12-03T17:05:16.821341Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4655, for document-4655.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 11
+      by: harness
+      at: 2026-12-04T19:08:29.12706Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5137, for document-5137.1 under the automatic approval policy
 ---
 # Design document upkeep
 
@@ -260,7 +269,7 @@ The run is the architect's: what it writes is recorded under the architect, and 
 
 **Rejected.** A fresh architect conversation for each document, because it would escape the limit on waiting documents that every conversation is held to. Giving the upkeep turn tools that read the repository, because roles that only read are refused tools, and reads through the harness already serve. Recording the header landing as an architect revision of each document, because it changes no text a role decided, and would fill every revision log with entries saying nothing.
 
-**Documents do not take code's turns.** A document landing runs the project's document checks only, on its own count of landings, never on a developer seat, as the route for landing documents already says. Where the merge queue is on, a document entry never starts ahead of a code entry already waiting. That route also says documents merge through the queue where it is on; whether the queue today orders entries so that a document never delays a code entry is settled by the decision record on documents and code in one merge queue, which this design has not been checked against. Piece 4 reads that record and the queue's code first. Where they already meet this rule, piece 4 adds a test that shows it; where they do not, piece 4 changes the order, and the architect revises that record to match.
+**Documents do not take code's turns.** A document landing runs the project's document checks only, on its own count of landings, never on a developer seat, as the route for landing documents already says. Where the merge queue is on, a document entry never starts ahead of a code entry that was already waiting when the document joined the queue, and priority 0 code goes ahead of a document whenever it joined; code of any other priority that joins after a document does not hold the document back. The whole order is stated in one place, [the merge queue design's section on the order the queue takes entries in](integration-through-a-merge-queue.md#the-order-the-queue-takes-entries-in), and the decision record on documents and code in one merge queue points to it rather than restating it. This was checked on December 4, 2026, against main at commit 7398b1fe: the queue's order code (`internal/orchestrator/mergequeueorder.go`) already keeps this rule, and its tests show it (`TestADocumentNeverStartsAheadOfCodeAlreadyWaiting` in `internal/orchestrator/mergequeueorder_test.go`), so piece 4 changes nothing in the order.
 
 ## 6. Designs before a developer starts
 
