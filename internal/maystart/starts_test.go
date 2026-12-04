@@ -89,6 +89,7 @@ var starts = map[string]launch{
 	"internal/backend/claudecode/settingscheck.go Backend.ask Command{}":                                because(asksTheProgram),
 	"internal/backend/claudecode/sandboxprobe.go Backend.probeSandbox Command{}":                        because(asksTheProgram),
 	"internal/backend/claudecode/sandboxprobe.go Backend.probeSandbox Serve":                            because("serves the sandbox probe a stand-in for the model on a local port, which asks for one fixed command and calls no provider"),
+	"internal/backend/claudecode/readingcheck.go Backend.askReadingGuard Command{}":                     because(asksTheProgram),
 	"internal/backend/claudecode/subagentcheck.go Backend.CheckSubagentLaunch Command{}":                because(asksTheProgram),
 	"internal/backend/codex/backend.go Backend.CheckAvailability Command{} (2)":                         because(asksTheProgram),
 	"internal/backend/codex/backend.go Backend.CheckAvailability Command{}":                             because(asksTheProgram),

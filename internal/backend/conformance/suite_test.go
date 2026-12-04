@@ -12,6 +12,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
 	compiled "github.com/mason-bryant/yoyodyne/internal/backend/adapters"
+	"github.com/mason-bryant/yoyodyne/internal/backend/claudecode/claudecodetest"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 )
@@ -374,6 +375,12 @@ func (r streamRunner) Run(_ context.Context, command execution.Command, observer
 			observer(execution.Output{Stream: execution.StreamStdout, Text: "[]"})
 		}
 		return execution.ProcessResult{Status: execution.ProcessSucceeded}, nil
+	}
+	// Claude Code is asked before a reading session starts whether it will run
+	// the session's guard. That too is the CLI's configuration rather than the
+	// provider speaking, so it is answered as a CLI that runs the guard.
+	if claudecodetest.IsReadingGuardCheck(command) {
+		return claudecodetest.AnswerReadingGuardCheck(command, false), nil
 	}
 	status := execution.ProcessSucceeded
 	if r.sample.ExitCode != 0 {
