@@ -3,13 +3,15 @@ package orchestrator
 import (
 	"context"
 	"errors"
-	"slices"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
+	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/chat"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
@@ -17,113 +19,69 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
-// pageDesign is a design shaped as the dashboard page design was: a section of
-// fixes with bold names and expected sizes, and other lists around it that are
-// not pieces.
-const pageDesign = `---
-id: page-pass
-kind: design
-title: One design pass over the page
----
-# One design pass over the page
+// pageDesignBody is a design shaped as the dashboard page design was: a
+// section of fixes with bold names and expected sizes.
+const pageDesignBody = "# One design pass over the page\n\n" +
+	"## The fixes, in order\n\n" +
+	"1. **Merge queue entries and the read model's times (about 400 lines, Go).** A handed back entry counted as finished.\n" +
+	"2. **One folding control, ten rows on load, one column (about 550 lines).** The heading button on every list.\n" +
+	"3. Words and times on the page. The problem kind labels.\n"
 
-## What is wrong
-
-- **Not a piece.** The tiles repeat the sections.
-
-## The fixes, in order
-
-Each is sized to the work item size rule.
-
-1. **Merge queue entries and the read model's times (about 400 lines, Go).** A handed back entry counted as finished.
-2. **One folding control, ten rows on load, one column (about 550 lines).** The heading button on every list.
-   - an indented detail line, not a piece
-3. Words and times on the page. The problem kind labels.
-
-` + "```" + `
-1. **Inside a code block.** Not a piece.
-` + "```" + `
-
-## How to tell the work is done
-
-1. Not a piece either.
-`
-
-func TestBuildPiecesReadsTheSectionOfPiecesInTheDocumentsOwnWords(t *testing.T) {
-	t.Parallel()
-
-	got := BuildPieces(pageDesign)
-	want := []string{
-		"Merge queue entries and the read model's times",
-		"One folding control, ten rows on load, one column",
-		"Words and times on the page",
-	}
-	if !slices.Equal(got, want) {
-		t.Fatalf("BuildPieces() = %q, want %q", got, want)
-	}
-	numbered := "## 7. Build pieces, for the Lead Product Manager to admit\n\n- The overlap list: worked out from the records.\n### A sub-heading stays inside\n- A second piece\n## Next\n- outside\n"
-	if got := BuildPieces(numbered); !slices.Equal(got, []string{"The overlap list", "A second piece"}) {
-		t.Fatalf("BuildPieces(numbered heading) = %q", got)
-	}
-	for _, none := range []string{"# Title\n\n## Why\n\n1. A reason, not a piece.\n", "## Which cause explains it, and what fixes it\n\n1. Not a piece.\n", ""} {
-		if got := BuildPieces(none); len(got) != 0 {
-			t.Fatalf("BuildPieces(%q) = %q, want no pieces", none, got)
-		}
-	}
-}
-
-// landingFixture is a run store that keeps the record of landed designs, a
-// sweep store, and the Lead Product Manager's recurring task already taken this
-// hour, so whatever fires is fired by the landing.
+// landingFixture is an architect's design landed through the pipeline, as a
+// document run does, and the Lead Product Manager's recurring task last taken
+// ten minutes before the trigger's clock, so whatever fires is fired by the
+// landing.
 type landingFixture struct {
 	runs   *runstate.Store
 	sweeps *runstate.SweepStore
 	role   *wokenRole
-	root   string
 }
 
-func newLandingFixture(t *testing.T) landingFixture {
+func landPiecesDesign(t *testing.T, body string) landingFixture {
 	t.Helper()
-	root := t.TempDir()
-	runs, err := runstate.NewStore(root, "example")
+	_, _, provider, pipeline, runs := automaticFixture(t)
+	original := provider.Respond
+	provider.Respond = func(request backend.RunRequest) (backend.RunResult, error) {
+		if request.Role == domain.RoleArchitect {
+			write := fmt.Sprintf("Written.\n%s\n{\"documents\":[{\"action\":\"create\",\"id\":\"page-pass\",\"kind\":\"design\",\"title\":\"One design pass over the page\",\"directory\":\"docs/designs\",\"body\":%q,\"reason\":\"yoyodyne-page: the design pass over the page\"}]}\n```", artifact.WriteFence, body)
+			return backend.RunResult{Backend: domain.BackendClaudeCode, SessionID: "author-session", FinalText: write}, nil
+		}
+		return original(request)
+	}
+	options, _ := publicationConversation(t, pipeline, provider)
+	session, err := chat.Open(options)
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err := session.Send(context.Background(), "Write the design."); err != nil {
+		t.Fatal(err)
+	}
+	recorded, err := runs.Recorded()
+	if err != nil || len(recorded) != 1 || recorded[0].Integration == nil {
+		t.Fatalf("runs = %+v, %v; want the design landed", recorded, err)
+	}
 	sweeps := sweepStore(t)
-	claimed(t, sweeps, "report-triage")
-	return landingFixture{runs: runs, sweeps: sweeps, role: &wokenRole{answers: []scriptedTurn{{result: complete("admitted the pieces")}}}, root: root}
+	if _, err := sweeps.Claim(context.Background(), "report-triage", time.Hour, recurringNow.Add(-10*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sweeps.Settle(context.Background(), "report-triage", ""); err != nil {
+		t.Fatal(err)
+	}
+	return landingFixture{runs: runs, sweeps: sweeps, role: &wokenRole{answers: []scriptedTurn{{result: complete("admitted the pieces")}}}}
 }
 
 func (f landingFixture) trigger(work RecurringOpenWork, decide StartDecision) Trigger {
 	return Trigger{Tasks: reportTriageTask(), Claims: f.sweeps, Reports: f.sweeps, Roles: f.role, Clock: recurringClock{},
-		DesignLandings: f.runs.DesignLandings(), OpenWork: work, MayStart: decide}
+		DesignLandings: f.runs, OpenWork: work, MayStart: decide}
 }
 
-func landedDocument(owner domain.AgentRole, content, before string) runstate.DocumentPublication {
-	return runstate.DocumentPublication{
-		WriteID: "document-12.1",
-		Owner:   owner,
-		Answers: []string{"yoyodyne-page"},
-		Candidate: artifact.ConfirmedDocument{
-			Artifact: artifact.Artifact{ID: "page-pass", Title: "One design pass over the page", Path: "docs/designs/page-pass.md"},
-			Content:  content,
-			Before:   before,
-		},
-	}
-}
-
-func (f landingFixture) land(t *testing.T, document runstate.DocumentPublication) {
+func (f landingFixture) waiting(t *testing.T) []runstate.State {
 	t.Helper()
-	recordDesignLanding(context.Background(), f.runs, document, "on main as commit abc123 through run run-1.", recurringNow.Add(-time.Minute))
-}
-
-func (f landingFixture) pending(t *testing.T) []runstate.DesignLanding {
-	t.Helper()
-	record, _, err := f.runs.DesignLandings().Load()
+	waiting, err := f.runs.DesignPiecesWaitingSince(recurringNow.Add(-DesignLandingWindow))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return record.Pending
+	return waiting
 }
 
 // epicModeOn opens an epic in a state root of its own and answers starts as
@@ -147,12 +105,14 @@ func epicModeOn(t *testing.T) StartDecision {
 func TestALandedDesignNamingPiecesWakesTheLeadProductManagerWhileEpicModeIsOn(t *testing.T) {
 	t.Parallel()
 
-	f := newLandingFixture(t)
+	f := landPiecesDesign(t, pageDesignBody)
+	if waiting := f.waiting(t); len(waiting) != 1 {
+		t.Fatalf("waiting = %d run(s), want the landed design's run", len(waiting))
+	}
 	decide := epicModeOn(t)
 	if decide(maystart.Pass(maystart.RecurringPass, domain.RoleProductManager)).MayStart() {
 		t.Fatal("epic mode lets her scheduled pass start, so this test proves nothing about the wake")
 	}
-	f.land(t, landedDocument(domain.RoleArchitect, pageDesign, ""))
 	work := openWork{items: []beads.WorkItem{
 		{ID: "yoyodyne-page", Title: "Design the page", Description: "Merge queue entries and the read model's times are wrong."},
 		{ID: "yoyodyne-fold", Title: "One folding control, ten rows on load, one column", Status: "open"},
@@ -169,10 +129,9 @@ func TestALandedDesignNamingPiecesWakesTheLeadProductManagerWhileEpicModeIsOn(t 
 	message := f.role.messages[0]
 	for _, want := range []string{
 		"landed on the target branch naming pieces to build",
-		"page-pass (One design pass over the page) at docs/designs/page-pass.md, landed on main as commit abc123 through run run-1",
+		"page-pass (One design pass over the page) at docs/designs/page-pass.md, landed on main as commit ",
 		"It answers yoyodyne-page.",
-		"- Merge queue entries and the read model's times\n",
-		"- Words and times on the page\n",
+		"Pieces no work item matches by the document's own words:\n    - Merge queue entries and the read model's times\n    - Words and times on the page\n",
 		"Pieces an item already matches:\n    - One folding control, ten rows on load, one column: yoyodyne-fold",
 		"work the collected reports",
 	} {
@@ -180,32 +139,26 @@ func TestALandedDesignNamingPiecesWakesTheLeadProductManagerWhileEpicModeIsOn(t 
 			t.Fatalf("the wake is missing %q:\n%s", want, message)
 		}
 	}
-	if pending := f.pending(t); len(pending) != 0 {
-		t.Fatalf("pending = %+v, want the landing settled once the pass completed", pending)
+	if waiting := f.waiting(t); len(waiting) != 0 {
+		t.Fatalf("waiting = %+v, want the landing marked once the pass completed", waiting)
+	}
+	recorded, err := f.runs.Recorded()
+	if err != nil || len(recorded) != 1 || recorded[0].DesignPiecesWoken == nil {
+		t.Fatalf("runs = %+v (%v), want the run marked as put to her", recorded, err)
 	}
 	again, err := f.trigger(work, decide).Fire(context.Background())
 	if err != nil || len(again.Fired) != 0 {
 		t.Fatalf("second Fire() = %+v (%v), want nothing fired for a landing already put to her", again, err)
 	}
-	// The same landing reported again, as the queue's account of it would be,
-	// wakes nobody.
-	f.land(t, landedDocument(domain.RoleArchitect, pageDesign, ""))
-	if pending := f.pending(t); len(pending) != 0 {
-		t.Fatalf("pending = %+v, want a landing already put to her not recorded again", pending)
-	}
 }
 
-// A design naming no pieces, a revision whose pieces its earlier revision named,
-// and a document of another role wake nobody.
-func TestALandedDesignNamingNoNewPiecesWakesNobody(t *testing.T) {
+// A design naming no pieces leaves nothing waiting and wakes nobody.
+func TestALandedDesignNamingNoPiecesWakesNobody(t *testing.T) {
 	t.Parallel()
 
-	f := newLandingFixture(t)
-	f.land(t, landedDocument(domain.RoleArchitect, "# A ruling\n\n## Why\n\n1. A reason.\n", ""))
-	f.land(t, landedDocument(domain.RoleArchitect, pageDesign+"\nA later paragraph.\n", pageDesign))
-	f.land(t, landedDocument(domain.RoleProductManager, pageDesign, ""))
-	if pending := f.pending(t); len(pending) != 0 {
-		t.Fatalf("pending = %+v, want nothing recorded", pending)
+	f := landPiecesDesign(t, "# A ruling\n\n## Why\n\n1. A reason, not a piece.\n")
+	if waiting := f.waiting(t); len(waiting) != 0 {
+		t.Fatalf("waiting = %+v, want nothing", waiting)
 	}
 	swept, err := f.trigger(openWork{}, nil).Fire(context.Background())
 	if err != nil || len(swept.Fired) != 0 || len(f.role.messages) != 0 {
@@ -213,37 +166,48 @@ func TestALandedDesignNamingNoNewPiecesWakesNobody(t *testing.T) {
 	}
 }
 
-// A design every piece of which already has an item is settled without a pass,
-// because there is nothing for her to admit; an item naming the document, or
-// the item it answers, with most of a piece's words counts as one.
-func TestALandedDesignWhosePiecesAreAdmittedWakesNobody(t *testing.T) {
+// A design every piece of which already has an item still wakes her, because a
+// match by wording can be wrong: the wake says every piece seems matched and
+// names the items for her to confirm. An item naming the item the document
+// answers, with most of a piece's words, counts as a match.
+func TestALandedDesignWhosePiecesAreAdmittedStillWakesHerToConfirm(t *testing.T) {
 	t.Parallel()
 
-	f := newLandingFixture(t)
-	f.land(t, landedDocument(domain.RoleArchitect, pageDesign, ""))
+	f := landPiecesDesign(t, pageDesignBody)
 	work := openWork{items: []beads.WorkItem{
 		{ID: "yoyodyne-queue", Title: "Merge queue entries and the read model's times", Status: "closed"},
-		{ID: "yoyodyne-fold", Title: "Fold every list", Description: "Fix 2 of page-pass: one folding control, ten rows when the page loads, in one column."},
-		{ID: "yoyodyne-words", Title: "Fix 3: the words and times shown on the page", Description: "Named by the design answering yoyodyne-page."},
+		{ID: "yoyodyne-fold", Title: "Fold every list", Description: "Fix 2 of the design answering yoyodyne-page: one folding control, ten rows when the page loads, in one column."},
+		{ID: "yoyodyne-words", Title: "Words and times on the page."},
 	}}
 	swept, err := f.trigger(work, nil).Fire(context.Background())
-	if err != nil || len(swept.Fired) != 0 || len(f.role.messages) != 0 {
-		t.Fatalf("Fire() = %+v (%v), want no pass for pieces all admitted", swept, err)
+	if err != nil || len(swept.Fired) != 1 || len(f.role.messages) != 1 {
+		t.Fatalf("Fire() = %+v (%v), want one pass", swept, err)
 	}
-	record, _, err := f.runs.DesignLandings().Load()
-	if err != nil || len(record.Pending) != 0 || record.Delivered["document-12.1"].IsZero() {
-		t.Fatalf("record = %+v (%v), want the landing settled as delivered", record, err)
+	message := f.role.messages[0]
+	for _, want := range []string{
+		"Every piece has an item that matches it by the document's own words",
+		"confirm each item below covers its piece",
+		"- Merge queue entries and the read model's times: yoyodyne-queue",
+		"- One folding control, ten rows on load, one column: yoyodyne-fold",
+		"- Words and times on the page: yoyodyne-words",
+	} {
+		if !strings.Contains(message, want) {
+			t.Fatalf("the wake is missing %q:\n%s", want, message)
+		}
+	}
+	if strings.Contains(message, "Pieces no work item matches") {
+		t.Fatalf("the wake lists unmatched pieces where every piece matched:\n%s", message)
 	}
 }
 
 // A tracker that cannot be read still wakes her, saying it could not tell and
-// listing every piece; a pass that did not complete leaves the landing waiting.
+// listing every piece; a pass that did not complete leaves the landing waiting,
+// and the next is not tried within the recurring minimum.
 func TestALandingWhoseMatchCannotBeToldIsSaidSoAndKeptUntilAPassCompletes(t *testing.T) {
 	t.Parallel()
 
-	f := newLandingFixture(t)
+	f := landPiecesDesign(t, pageDesignBody)
 	f.role.answers = []scriptedTurn{{err: errors.New("the provider refused")}}
-	f.land(t, landedDocument(domain.RoleArchitect, pageDesign, ""))
 	swept, err := f.trigger(unreadableWork{}, nil).Fire(context.Background())
 	if err != nil {
 		t.Fatalf("Fire() error = %v", err)
@@ -257,8 +221,12 @@ func TestALandingWhoseMatchCannotBeToldIsSaidSoAndKeptUntilAPassCompletes(t *tes
 			t.Fatalf("the wake is missing %q:\n%s", want, message)
 		}
 	}
-	if pending := f.pending(t); len(pending) != 1 {
-		t.Fatalf("pending = %+v, want the landing still waiting after a pass that did not complete", pending)
+	if waiting := f.waiting(t); len(waiting) != 1 {
+		t.Fatalf("waiting = %+v, want the landing still waiting after a pass that did not complete", waiting)
+	}
+	again, err := f.trigger(unreadableWork{}, nil).Fire(context.Background())
+	if err != nil || len(again.Fired) != 0 {
+		t.Fatalf("Fire() straight after = %+v (%v), want no second pass within the recurring minimum", again, err)
 	}
 }
 
@@ -273,15 +241,14 @@ func (unreadableWork) List(context.Context, string) ([]beads.WorkItem, error) {
 func TestALandingWaitsWhereTheLeadProductManagerHasNoTask(t *testing.T) {
 	t.Parallel()
 
-	f := newLandingFixture(t)
-	f.land(t, landedDocument(domain.RoleArchitect, pageDesign, ""))
+	f := landPiecesDesign(t, pageDesignBody)
 	trigger := f.trigger(openWork{}, nil)
 	trigger.Tasks = map[string]config.RecurringTask{}
 	swept, err := trigger.Fire(context.Background())
 	if err != nil || len(swept.Fired) != 0 {
 		t.Fatalf("Fire() = %+v (%v), want nothing fired", swept, err)
 	}
-	if pending := f.pending(t); len(pending) != 1 {
-		t.Fatalf("pending = %+v, want the landing kept", pending)
+	if waiting := f.waiting(t); len(waiting) != 1 {
+		t.Fatalf("waiting = %+v, want the landing kept", waiting)
 	}
 }

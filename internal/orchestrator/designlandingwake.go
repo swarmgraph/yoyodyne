@@ -10,17 +10,17 @@ package orchestrator
 // landed design's pieces went unadmitted until somebody noticed they were
 // missing.
 //
-// # What is recorded, and when
+// # What waits, and where that is read from
 //
-// When an architect's document lands on the target branch, on either path a
-// document lands by (settledDocumentAttempt, and HarnessRunItems.Complete for a
-// document the merge queue landed), its text is read for a section of pieces:
-// a heading that opens "Build pieces", "Pieces" or "Fixes", "The" and a
-// section number aside, and the numbered or bulleted lines under it
-// (BuildPieces). A document that names some is recorded as waiting for her
-// (runstate.DesignLandings), with each piece in the document's own words. A
-// revision whose pieces were all named by the revision before it is not: those
-// pieces were put to her when that revision landed.
+// A landing waits on her when an architect's document run landed a document
+// naming pieces the revision before it did not, and no pass of hers that was
+// woken for it has completed (runstate.State.DesignPiecesWaiting). It is read
+// from the document run's own record, which already holds the document and its
+// landing on either path a document lands by, and found through the run index,
+// so no record of its own is kept and a pull with nothing waiting reads no
+// record at all. Only runs started in the last DesignLandingWindow count, which
+// keeps landings from before the wake existed out of it. The pieces are read
+// from the document's text by internal/buildpieces.
 //
 // # The wake
 //
@@ -28,15 +28,17 @@ package orchestrator
 // a critical report is, and in place of that task's own firing: the pass is
 // hers, carries her task's prompt, and moves her cadence. It starts by the path
 // of a prompted pass, which epic mode lets start for her, so it is woken
-// whether or not epic mode is on. Each landing is put to her once: a pass that
-// named it and completed settles it, and one that did not leaves it waiting for
-// the next pull.
+// whether or not epic mode is on. A pass that completed marks each run it named
+// (runstate.DesignPiecesWokenRecorded), so each landing is put to her once; one
+// that did not leaves them waiting, and the next is not taken sooner than the
+// recurring minimum after her last firing, so a pass that keeps failing is not
+// retried every pull.
 //
 // Before the pass is claimed the tracker is read for every item, and each piece
 // is matched by its own words against the items' text (matchPieces). The wake
-// lists the pieces no item matched and the items that matched the rest. A
-// landing every piece of which already has an item is settled without a pass,
-// because there is nothing for her to admit. A tracker that cannot be read
+// lists the pieces no item matched and the items that matched the rest, and
+// asks her to confirm each match: a match by wording can be wrong, so a landing
+// whose pieces all seem matched still wakes her. A tracker that cannot be read
 // leaves the match unknown, and the wake says it could not tell and lists every
 // piece.
 
@@ -44,33 +46,31 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"regexp"
 	"slices"
+	"sort"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/buildpieces"
 	"github.com/mason-bryant/yoyodyne/internal/config"
-	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/sweep"
 )
 
-// DesignLandingRecord is the architect's documents that landed naming build
-// pieces and have not yet been put to the Lead Product Manager. It is satisfied
-// by *runstate.DesignLandingStore.
-type DesignLandingRecord interface {
-	Load() (runstate.DesignLandings, bool, error)
-	Settle(ctx context.Context, writes []string, at time.Time) (runstate.DesignLandings, error)
+// DesignLandingRuns is the run records a landing waiting on the Lead Product
+// Manager is read from and marked in. It is satisfied by *runstate.Store.
+type DesignLandingRuns interface {
+	DesignPiecesWaitingSince(since time.Time) ([]runstate.State, error)
+	Update(ctx context.Context, runID string, update runstate.RunUpdate) (runstate.State, error)
 }
 
-// designLandingsHolder is a run store that keeps the record, which
-// *runstate.Store does. A store without it records no landing.
-type designLandingsHolder interface {
-	DesignLandings() *runstate.DesignLandingStore
-}
+// DesignLandingWindow is how long after its run started a landing can still
+// wake her. It is long enough for a document to wait for its slot, its review
+// and the merge queue, and it keeps every landing from before the wake existed
+// from waking her at once.
+const DesignLandingWindow = 7 * 24 * time.Hour
 
 // maxDesignLandingsListed and maxPiecesListed bound what one wake lists; what
 // is left over waits for the next.
@@ -79,168 +79,78 @@ const (
 	maxPiecesListed         = 30
 )
 
-var (
-	headingLine   = regexp.MustCompile(`^(#{2,6})\s+(.+?)\s*#*\s*$`)
-	sectionNumber = regexp.MustCompile(`^\d+(\.\d+)*[.)]?\s+`)
-	pieceLine     = regexp.MustCompile(`^(?:\d+[.)]|[-*+])\s+(.+)$`)
-	trailingAside = regexp.MustCompile(`\s*\([^()]*\)[\s.:;,]*$`)
-)
-
-// BuildPieces is the pieces a document names, each in the document's own
-// words, in the order it names them, and none where it has no section of
-// pieces. A section of pieces is one whose heading opens "Build pieces",
-// "Pieces" or "Fixes", after any section number and a leading "The"; it runs to
-// the next heading of the same level or higher, and its pieces are the lines in
-// it that open a numbered or bulleted list item without indentation.
-func BuildPieces(content string) []string {
-	var pieces []string
-	inSection, level, fenced := false, 0, false
-	for _, line := range strings.Split(content, "\n") {
-		trimmed := strings.TrimRight(line, " \t\r")
-		if strings.HasPrefix(strings.TrimSpace(trimmed), "```") {
-			fenced = !fenced
-			continue
-		}
-		if fenced {
-			continue
-		}
-		if heading := headingLine.FindStringSubmatch(trimmed); heading != nil {
-			depth := len(heading[1])
-			if inSection && depth <= level {
-				inSection = false
-			}
-			if !inSection && piecesHeading(heading[2]) {
-				inSection, level = true, depth
-			}
-			continue
-		}
-		if !inSection {
-			continue
-		}
-		if item := pieceLine.FindStringSubmatch(trimmed); item != nil {
-			if name := pieceName(item[1]); name != "" {
-				pieces = append(pieces, name)
-			}
-		}
-	}
-	return pieces
+// DesignLanding is one landed architect's document naming build pieces, as
+// the wake puts it to her.
+type DesignLanding struct {
+	RunID    string
+	Document string
+	Title    string
+	Path     string
+	// Answers are the work items the document says it answers.
+	Answers []string
+	// Pieces are the pieces the document names that its earlier revision did
+	// not, each in the document's own words.
+	Pieces []string
+	// Landed says where it landed, naming the commit.
+	Landed string
 }
 
-// piecesHeading reports a heading that opens a section of pieces.
-func piecesHeading(text string) bool {
-	text = strings.ToLower(sectionNumber.ReplaceAllString(strings.TrimSpace(text), ""))
-	text = strings.TrimPrefix(text, "the ")
-	for _, opening := range []string{"build pieces", "pieces", "fixes"} {
-		if text == opening || strings.HasPrefix(text, opening+" ") || strings.HasPrefix(text, opening+",") || strings.HasPrefix(text, opening+":") {
-			return true
-		}
-	}
-	return false
-}
-
-// pieceName is what a piece is called: its bold opening where it has one, and
-// otherwise its first sentence, without a closing aside such as an expected
-// size.
-func pieceName(text string) string {
-	text = strings.TrimSpace(text)
-	if strings.HasPrefix(text, "**") {
-		if end := strings.Index(text[2:], "**"); end > 0 {
-			text = text[2 : 2+end]
-		}
-	} else {
-		for _, stop := range []string{". ", ": ", " — "} {
-			if at := strings.Index(text, stop); at > 0 {
-				text = text[:at]
-			}
-		}
-	}
-	text = trailingAside.ReplaceAllString(text, "")
-	text = strings.TrimRight(strings.TrimSpace(text), ".:;,")
-	return truncateLine(strings.Join(strings.Fields(text), " "), maxPassEventLineBytes)
-}
-
-// recordDesignLanding records a landed architect's document that names build
-// pieces, so the Lead Product Manager is woken for them. store is the run store
-// the landing path holds, and a store that keeps no such record records
-// nothing. landed says where the document landed, naming the commit.
-//
-// Like the other writes a landing makes on the side, it is bounded and never
-// stops the landing: a record that could not be written costs the wake, and her
-// scheduled pass still reads the design.
-func recordDesignLanding(ctx context.Context, store any, document runstate.DocumentPublication, landed string, at time.Time) {
-	holder, keeps := store.(designLandingsHolder)
-	if !keeps || document.Owner != domain.RoleArchitect {
-		return
-	}
-	pieces := newPieces(document.Candidate.Content, document.Candidate.Before)
-	if len(pieces) == 0 {
-		return
-	}
-	artifact := document.Candidate.Artifact
-	bounded, cancel := trackerRecordContext(ctx)
-	defer cancel()
-	_, _ = holder.DesignLandings().Add(bounded, runstate.DesignLanding{
-		WriteID:  document.WriteID,
+// designLandingOf is the landing a waiting run's record holds.
+func designLandingOf(state runstate.State) DesignLanding {
+	artifact := state.Document.Candidate.Artifact
+	return DesignLanding{
+		RunID:    state.RunID,
 		Document: artifact.ID,
 		Title:    strings.Join(strings.Fields(artifact.Title), " "),
 		Path:     artifact.Path,
-		Answers:  document.AnsweredItems(),
-		Pieces:   pieces,
-		Landed:   strings.TrimSuffix(strings.TrimSpace(landed), "."),
-		LandedAt: at,
-	})
-}
-
-// newPieces is the pieces content names that before, the revision it replaces,
-// did not. A new document's pieces are all new.
-func newPieces(content, before string) []string {
-	earlier := map[string]bool{}
-	for _, piece := range BuildPieces(before) {
-		earlier[normalizedWords(piece)] = true
+		Answers:  state.Document.AnsweredItems(),
+		Pieces:   state.DesignPieces(),
+		Landed:   fmt.Sprintf("on %s as commit %s", state.Integration.TargetBranch, state.Integration.TargetCommit),
 	}
-	var pieces []string
-	for _, piece := range BuildPieces(content) {
-		if !earlier[normalizedWords(piece)] {
-			pieces = append(pieces, piece)
-		}
-	}
-	return pieces
-}
-
-// designLandingWakeWired reports a trigger that wakes the Lead Product Manager
-// for landed designs.
-func (t Trigger) designLandingWakeWired() bool {
-	return t.DesignLandings != nil
 }
 
 // designLandingsWaiting is the Lead Product Manager's task the wake is a firing
-// of, and the landings waiting for her, oldest first. It claims nothing.
-func (t Trigger) designLandingsWaiting() (string, config.RecurringTask, []runstate.DesignLanding, error) {
-	if !t.designLandingWakeWired() {
+// of, and the run records of the landings waiting for her, oldest first. It
+// claims nothing, and finds nothing due sooner than the recurring minimum after
+// her task last fired.
+func (t Trigger) designLandingsWaiting() (string, config.RecurringTask, []runstate.State, error) {
+	if t.DesignLandings == nil {
 		return "", config.RecurringTask{}, nil, nil
 	}
 	name, task, found := t.productManagerTask()
 	if !found {
 		return "", config.RecurringTask{}, nil, nil
 	}
-	record, _, err := t.DesignLandings.Load()
+	now := t.now()
+	waiting, err := t.DesignLandings.DesignPiecesWaitingSince(now.Add(-DesignLandingWindow))
 	if err != nil {
 		return "", config.RecurringTask{}, nil, fmt.Errorf("read which landed designs name build pieces the Lead Product Manager has not been woken for, so she is not woken for them until it can be: %w", err)
 	}
-	return name, task, record.Pending, nil
+	if len(waiting) == 0 {
+		return "", config.RecurringTask{}, nil, nil
+	}
+	last, fired, err := t.Claims.Find(name)
+	if err != nil {
+		return "", config.RecurringTask{}, nil, fmt.Errorf("read when the Lead Product Manager's task %s last fired, so she is not woken for a landed design until it can be: %w", name, err)
+	}
+	if fired && now.Before(last.FiredAt.Add(config.MinRecurringInterval)) {
+		return "", config.RecurringTask{}, nil, nil
+	}
+	sort.SliceStable(waiting, func(i, j int) bool { return waiting[i].UpdatedAt.Before(waiting[j].UpdatedAt) })
+	return name, task, waiting, nil
 }
 
 // designLandingCandidate is the wake as a firing the pull may claim, due from
 // the oldest landing waiting.
-func (t Trigger) designLandingCandidate(name string, task config.RecurringTask, pending []runstate.DesignLanding, due time.Time) candidate {
+func (t Trigger) designLandingCandidate(name string, task config.RecurringTask, waiting []runstate.State, due time.Time) candidate {
 	return candidate{
 		name: name, role: task.Role, conversation: roleConversationKey(task.Role), kind: firingCritical,
 		due: due, known: true,
 		find: func(context.Context) (passDue, error) {
 			return passDue{
-				start: maystart.Pass(maystart.PromptedPass, task.Role).Due("design-landing", pending[0].WriteID),
+				start: maystart.Pass(maystart.PromptedPass, task.Role).Due("design-landing", waiting[0].RunID),
 				claim: func(ctx context.Context) (claimedFiring, bool, error) {
-					return t.wakeForDesignLandings(ctx, name, task, pending, due)
+					return t.wakeForDesignLandings(ctx, name, task, waiting, due)
 				},
 			}, nil
 		},
@@ -248,11 +158,10 @@ func (t Trigger) designLandingCandidate(name string, task config.RecurringTask, 
 }
 
 // wakeForDesignLandings matches the waiting landings' pieces against the
-// tracker, settles those with nothing left to admit, and claims a firing of the
-// Lead Product Manager's task for the rest.
-func (t Trigger) wakeForDesignLandings(ctx context.Context, name string, task config.RecurringTask, pending []runstate.DesignLanding, due time.Time) (claimedFiring, bool, error) {
-	if len(pending) > maxDesignLandingsListed {
-		pending = pending[:maxDesignLandingsListed]
+// tracker and claims a firing of the Lead Product Manager's task for them.
+func (t Trigger) wakeForDesignLandings(ctx context.Context, name string, task config.RecurringTask, waiting []runstate.State, due time.Time) (claimedFiring, bool, error) {
+	if len(waiting) > maxDesignLandingsListed {
+		waiting = waiting[:maxDesignLandingsListed]
 	}
 	var items []beads.WorkItem
 	var unread error
@@ -261,41 +170,23 @@ func (t Trigger) wakeForDesignLandings(ctx context.Context, name string, task co
 	} else if items, unread = t.OpenWork.List(ctx, ""); unread != nil {
 		items = nil
 	}
-	var woken []designLandingMatch
-	var settled []string
-	for _, landing := range pending {
+	woken := make([]designLandingMatch, 0, len(waiting))
+	runs := make([]string, 0, len(waiting))
+	documents := make([]string, 0, len(waiting))
+	for _, state := range waiting {
+		landing := designLandingOf(state)
 		match := designLandingMatch{landing: landing, unread: unread}
 		if unread == nil {
 			match.unadmitted, match.admitted = matchPieces(landing, items)
-			if len(match.unadmitted) == 0 {
-				settled = append(settled, landing.WriteID)
-				continue
-			}
 		}
 		woken = append(woken, match)
+		runs = append(runs, landing.RunID)
+		documents = append(documents, landing.Document)
 	}
 	now := t.now()
-	var problems []error
-	if len(settled) > 0 {
-		write, stopWriting := recordContext(ctx)
-		_, err := t.DesignLandings.Settle(write, settled, now)
-		stopWriting()
-		if err != nil {
-			problems = append(problems, fmt.Errorf("record the landed designs whose pieces all have items as settled: %w", err))
-		}
-	}
-	if len(woken) == 0 {
-		return claimedFiring{}, false, errors.Join(problems...)
-	}
 	claimed, err := t.Claims.Summon(ctx, name, now)
 	if err != nil {
-		return claimedFiring{}, false, errors.Join(append(problems, fmt.Errorf("claim the firing of the recurring task %s for a landed design naming build pieces: %w", name, err))...)
-	}
-	writes := make([]string, 0, len(woken))
-	documents := make([]string, 0, len(woken))
-	for _, match := range woken {
-		writes = append(writes, match.landing.WriteID)
-		documents = append(documents, match.landing.Document)
+		return claimedFiring{}, false, fmt.Errorf("claim the firing of the recurring task %s for a landed design naming build pieces: %w", name, err)
 	}
 	return claimedFiring{take: func(ctx context.Context) Fired {
 		return t.run(ctx, firing{
@@ -310,21 +201,28 @@ func (t Trigger) wakeForDesignLandings(ctx context.Context, name string, task co
 				if !answered {
 					return fmt.Sprintf("the pass did not complete, so the landed design(s) %s are not recorded as put to the Lead Product Manager, and she is woken for them again", strings.Join(documents, ", "))
 				}
-				write, stopWriting := recordContext(ctx)
-				defer stopWriting()
-				if _, err := t.DesignLandings.Settle(write, writes, now); err != nil {
-					return fmt.Sprintf("the landed design(s) this pass named could not be recorded as put to the Lead Product Manager, so she is woken for them again: %v", err)
+				var unmarked []string
+				for _, runID := range runs {
+					write, stopWriting := recordContext(ctx)
+					_, err := t.DesignLandings.Update(write, runID, runstate.DesignPiecesWokenRecorded{At: now})
+					stopWriting()
+					if err != nil {
+						unmarked = append(unmarked, fmt.Sprintf("run %s: %v", runID, err))
+					}
+				}
+				if len(unmarked) > 0 {
+					return "the landed design(s) this pass named could not all be recorded as put to the Lead Product Manager, so she is woken for those again: " + strings.Join(unmarked, "; ")
 				}
 				return ""
 			},
 		})
-	}}, true, errors.Join(problems...)
+	}}, true, nil
 }
 
 // designLandingMatch is one landing as the wake puts it: the pieces no item
 // matched, and the items that matched the rest, or why that could not be told.
 type designLandingMatch struct {
-	landing    runstate.DesignLanding
+	landing    DesignLanding
 	unadmitted []string
 	admitted   map[string][]string
 	unread     error
@@ -336,14 +234,14 @@ type designLandingMatch struct {
 // item it answers, and carries at least two thirds of the piece's longer words.
 // The items the document answers are left out: they asked for the design, not
 // for its pieces.
-func matchPieces(landing runstate.DesignLanding, items []beads.WorkItem) ([]string, map[string][]string) {
+func matchPieces(landing DesignLanding, items []beads.WorkItem) ([]string, map[string][]string) {
 	answered := map[string]bool{}
 	for _, id := range landing.Answers {
 		answered[id] = true
 	}
 	var names []string
 	for _, name := range append([]string{landing.Document, landing.Path}, landing.Answers...) {
-		if normalized := normalizedWords(name); normalized != "" {
+		if normalized := buildpieces.Words(name); normalized != "" {
 			names = append(names, " "+normalized+" ")
 		}
 	}
@@ -358,7 +256,7 @@ func matchPieces(landing runstate.DesignLanding, items []beads.WorkItem) ([]stri
 		if answered[item.ID] {
 			continue
 		}
-		text := " " + normalizedWords(strings.Join([]string{item.Title, item.Description, item.Design, item.AcceptanceCriteria, item.Notes}, " ")) + " "
+		text := " " + buildpieces.Words(strings.Join([]string{item.Title, item.Description, item.Design, item.AcceptanceCriteria, item.Notes}, " ")) + " "
 		words := map[string]bool{}
 		for _, word := range strings.Fields(text) {
 			words[word] = true
@@ -369,7 +267,7 @@ func matchPieces(landing runstate.DesignLanding, items []beads.WorkItem) ([]stri
 	var unadmitted []string
 	admitted := map[string][]string{}
 	for _, piece := range landing.Pieces {
-		wording := normalizedWords(piece)
+		wording := buildpieces.Words(piece)
 		var longer []string
 		for _, word := range strings.Fields(wording) {
 			if len(word) >= 4 {
@@ -399,14 +297,6 @@ func matchPieces(landing runstate.DesignLanding, items []beads.WorkItem) ([]stri
 		}
 	}
 	return unadmitted, admitted
-}
-
-// normalizedWords is text in lower case with everything but letters and digits
-// read as a space, so wording is compared whatever its punctuation and spacing.
-func normalizedWords(text string) string {
-	return strings.Join(strings.FieldsFunc(strings.ToLower(text), func(r rune) bool {
-		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
-	}), " ")
 }
 
 // designLandingMessage is what the harness says when it wakes the Lead Product
@@ -441,8 +331,12 @@ func designLandingMessage(name string, task config.RecurringTask, woken []design
 			lines = append(lines, pieceLines(landing.Pieces, nil)...)
 			continue
 		}
-		lines = append(lines, "  Pieces no work item matches by the document's own words:")
-		lines = append(lines, pieceLines(match.unadmitted, nil)...)
+		if len(match.unadmitted) == 0 {
+			lines = append(lines, "  Every piece has an item that matches it by the document's own words. A match by wording can be wrong, so confirm each item below covers its piece, and admit any piece none does.")
+		} else {
+			lines = append(lines, "  Pieces no work item matches by the document's own words:")
+			lines = append(lines, pieceLines(match.unadmitted, nil)...)
+		}
 		var matched []string
 		for _, piece := range landing.Pieces {
 			if len(match.admitted[piece]) > 0 {

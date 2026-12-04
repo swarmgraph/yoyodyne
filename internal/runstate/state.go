@@ -4704,6 +4704,11 @@ type State struct {
 	// first attempt's. Absent on every other run, and on a document run whose
 	// revision names its item.
 	DocumentItem string `json:"document_item,omitempty"`
+	// DesignPiecesWoken is when a completed pass of the Lead Product Manager's
+	// was woken for the build pieces this run's landed document names
+	// (DesignPiecesWaiting). Absent on every other run, and on one whose pieces
+	// have not been put to her yet.
+	DesignPiecesWoken *time.Time `json:"design_pieces_woken,omitempty"`
 	// SweepContinuations are the times the reconcile sweep continued this run
 	// after the process serving its usage-limit wait had exited on the
 	// in-process bound: the wait served by the sweep rather than by a person

@@ -1278,13 +1278,17 @@ mode is on. A section of pieces is one whose heading opens "Build pieces",
 "Pieces" or "Fixes" (a section number and a leading "The" aside), and each
 numbered or bulleted line under it is a piece, called by its bold opening or its
 first sentence. A revision whose pieces the revision before it already named
-wakes nobody. The wake is her next pass, taken at the next pull in place of her
-recurring task's own firing, and it names each document, the items it answers,
-the pieces no work item matches by the document's own words, and the items that
-match the rest; a tracker that cannot be read is said, with every piece listed.
-A document all of whose pieces already have an item is settled without a pass.
-Each landing is put to her once, by a pass that completed; one that did not is
-put to her again.
+wakes nobody. What waits is read from the landed document run's own record,
+through the run index, so nothing else is kept for it. The wake is her next pass,
+taken at the next pull in place of her recurring task's own firing, and it names
+each document, the items it answers, the pieces no work item matches by the
+document's own words, and the items that match the rest, which she is asked to
+confirm; a document whose pieces all seem matched still wakes her, because a
+match by wording can be wrong. A tracker that cannot be read is said, with every
+piece listed. A pass that completed marks each run it named, so each landing is
+put to her once; one that did not leaves them waiting, and the next try comes no
+sooner than five minutes after her task last fired. Only document runs started
+in the last seven days count.
 
 It is not the answer for a run that could not finish. That is a failure and is
 reported as one. Nor is it an alternative to repair: a change that has work left

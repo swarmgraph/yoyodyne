@@ -364,7 +364,7 @@ func (t Trigger) candidates(ctx context.Context, outage runstate.ProviderOutage,
 		}
 		if len(pending) > 0 {
 			delivering = name
-			due := pending[0].LandedAt
+			due := pending[0].UpdatedAt
 			if taskDue, dueKnown := dues[name]; dueKnown && taskDue.Before(due) {
 				due = taskDue
 			}
