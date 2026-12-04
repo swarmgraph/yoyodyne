@@ -10394,9 +10394,7 @@ func (a *activeRun) reviewChange(ctx context.Context) (review.Decision, error) {
 				a.outcome.ProviderOutageProblem = servedErr.Error()
 			}
 			// A reviewer that reached the provider was started, so its guard was
-			// found in force, which lifts a reading guard hold on that provider,
-			// and ends a wait on it this run was taken up from.
-			a.state.ReadingGuardWait = nil
+			// found in force, which lifts a reading guard hold on that provider.
 			if servedErr := a.pipeline.noticeReadingGuardServed(reported.reviewBackend); servedErr != nil {
 				a.outcome.ProviderOutageProblem = appendProblem(a.outcome.ProviderOutageProblem, servedErr.Error())
 			}

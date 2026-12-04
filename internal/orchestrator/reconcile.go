@@ -778,11 +778,10 @@ func (r Reconciler) settle(ctx context.Context, state runstate.State) (Reconcili
 		return result, nil
 	}
 	// So does a run whose review waits on the reading guard hold: a watching
-	// session's pull continues it once the hold lifts or its next check is due
-	// (readingguard.go).
+	// session's pull continues it once the hold lifts (readingguard.go).
 	if pausedForReadingGuard(state) {
 		result := reconciliationOf(state, ActionResumable)
-		result.Detail = "the run's review waits on " + state.ReadingGuardWait.Summary() + ", and a watching `yoyo work` session continues it once the hold lifts or its next check is due"
+		result.Detail = "the run's review waits on " + state.ReadingGuardWait.Summary() + ", and a watching `yoyo work` session continues it once the hold lifts"
 		return result, nil
 	}
 	if park, parked := r.parkNothingServes(state); parked && r.vanished(park) {

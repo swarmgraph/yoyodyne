@@ -24,7 +24,7 @@ var resumeShapes = []func(runstate.State) bool{
 	pausedForDependency,
 	pausedForEpic,
 	// A run whose review waits on the reading guard hold is continued once the
-	// hold lifts or its next check is due (readingguard.go).
+	// hold lifts (readingguard.go).
 	pausedForReadingGuard,
 	// A run that pushed its candidate and waits for the forge's checks is
 	// continued once the forge has decided (cichecks.go).

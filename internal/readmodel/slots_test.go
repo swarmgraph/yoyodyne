@@ -208,7 +208,7 @@ func TestARunWaitingOnTheReadingGuardHoldIsSaidAsPausedOnIt(t *testing.T) {
 	if len(standing.DeveloperSlots) != 1 || !standing.DeveloperSlots[0].Free() {
 		t.Fatalf("developer slots = %+v, want the slot the waiting run gave back counted free", standing.DeveloperSlots)
 	}
-	want := "  yoyodyne-wyr7 (not in the tracker) — its review waits on the hold on reviews on claude-code, which the installed CLI would not start with the guard in front of the reviewer's reads, paused 2h00m ago; it is continued once the hold lifts or its next check is due\n"
+	want := "  yoyodyne-wyr7 (not in the tracker) — its review waits on the hold on reviews on claude-code, which the installed CLI would not start with the guard in front of the reviewer's reads, paused 2h00m ago; it is continued once the hold lifts\n"
 	if rendered := standing.Render(); !strings.Contains(rendered, want) || strings.Contains(rendered, "unfinished work") {
 		t.Fatalf("rendered:\n%s\nwant: %q", rendered, want)
 	}

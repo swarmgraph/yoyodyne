@@ -43,7 +43,6 @@ func (u SlotGivenBack) apply(state *State) (bool, error) {
 	}
 	if u.ReadingGuardWait != nil {
 		wait := *u.ReadingGuardWait
-		wait.TakenUp = nil
 		state.ReadingGuardWait = &wait
 	}
 	if u.ContinuationWait != nil {

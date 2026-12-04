@@ -4996,8 +4996,8 @@ type State struct {
 	// ReadingGuardWait records that this run's review was not started because
 	// the reviewer's provider would not run the guard in front of its reads, and
 	// that the run gave its developer slot back to wait on the product's reading
-	// guard hold (readingguardwait.go). Taking the run up again marks it taken
-	// up rather than clearing it, and the review starting clears it.
+	// guard hold (readingguardwait.go). It is cleared when the run is picked up
+	// again.
 	ReadingGuardWait *ReadingGuardWait `json:"reading_guard_wait,omitempty"`
 	// RedeployStop records that the watch session hosting this run stopped it
 	// in order to restart into a build deployed over it, once the drain the
@@ -5884,10 +5884,7 @@ func (s State) Validate() error {
 		if err := s.ReadingGuardWait.Validate(); err != nil {
 			problems = append(problems, fmt.Errorf("reading_guard_wait: %w", err))
 		}
-		// A wait taken up again stays on the record until its review starts
-		// (ReadingGuardWait.TakenUp), so a run that ends before then may carry
-		// it; only a wait still stopped for needs a run in flight.
-		if s.Status.Terminal() && s.ReadingGuardWait.Waiting() {
+		if s.Status.Terminal() {
 			problems = append(problems, errors.New("reading_guard_wait requires a run that is still in flight"))
 		}
 	}

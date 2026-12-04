@@ -969,10 +969,9 @@ type Pull struct {
 	// as it did, and each dispatch it makes is refused on the check itself.
 	LaunchSettings ScheduleLaunchSettings
 	// ReadingGuard is the product's record of a reviewer's provider that would
-	// not run the guard in front of its reads, which a run whose review waits on
-	// it is continued by (readingGuardDue): once the hold lifts, or once
-	// OutageProbe has passed since it was last confirmed. Optional; a pull wired
-	// without it continues such a run OutageProbe after it began to wait.
+	// not run the guard in front of its reads. A run whose review waits on it
+	// is continued once it has lifted (readingGuardLifted). Optional; a pull
+	// wired without it continues no such run, and says so.
 	ReadingGuard ScheduleReadingGuard
 	// MergeQueues is the merge queues the session works beside its pulls, each
 	// in a goroutine of its own (mergequeuedriver.go). Nil works none.

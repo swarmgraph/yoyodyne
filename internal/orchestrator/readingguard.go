@@ -17,15 +17,14 @@ package orchestrator
 //
 // A developer run does not wait holding its developer slot: it records the
 // wait on itself (runstate.ReadingGuardWait), gives the slot back and stops,
-// and a watching session's pull continues it once the hold has lifted or its
-// next check is due (readingGuardDue). A run that holds no developer slot, a
-// document's landing, waits in its own process.
+// and a watching session's pull continues it once the hold has lifted
+// (readingGuardLifted). A run that holds no developer slot, a document's
+// landing, waits in its own process.
 
 import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
@@ -142,8 +141,7 @@ func (e readingGuardPause) Error() string {
 // wait on it with its developer slot given back (runstate.ReadingGuardWait),
 // as a run paused on its item's dependencies does. Whatever holds the run
 // otherwise — a watching session's pull — continues it once the hold has
-// lifted or its next check is due (readingGuardDue), and the review that run
-// asks for again is that check. Nothing is charged: no repair attempt, no
+// lifted (readingGuardLifted). Nothing is charged: no repair attempt, no
 // relaunch, no review round, and no stop.
 func (a *activeRun) holdOnReadingGuard(ctx context.Context, provider domain.Backend, found backend.LaunchSettingsCheck) error {
 	a.noticeReadingGuardFor(provider, found)
@@ -198,52 +196,26 @@ type ScheduleReadingGuard interface {
 	Standing() (runstate.LaunchSettingsHold, bool, error)
 }
 
-// readingGuardChecksUnderway is the providers on which a run continued to ask
-// its review again while the hold stood has not reached that review yet. It
-// is counted for one probe interval from when it was taken up, so a run that
-// never gets there holds the next check back by that much and no more.
-func readingGuardChecksUnderway(runs []runstate.State, probe time.Duration, now time.Time) map[string]bool {
-	underway := map[string]bool{}
-	for _, state := range runs {
-		if state.Status.InFlight() && state.ReadingGuardWait.CheckUnderway(now, probe) {
-			underway[string(state.ReadingGuardWait.Provider)] = true
-		}
-	}
-	return underway
-}
-
-// readingGuardDue says whether a run waiting on the reading guard hold may be
-// continued now, and why, or why not. It may once no hold stands on its
-// provider, and once the probe interval has passed since the hold was last
-// confirmed: the review that run asks for is the check that lifts the hold or
-// confirms it again, and a confirmation moves the next check on by another
-// interval, so the runs waiting take turns at it rather than all asking at
-// once. probing says another run waiting on the same provider is already being
-// continued as the hold's check, at this pull or at one before whose run has
-// not reached its review yet (readingGuardChecksUnderway). A hold that cannot be read is treated as
-// due, because the review is the check either way.
-func readingGuardDue(holds ScheduleReadingGuard, state runstate.State, probe time.Duration, now time.Time, probing bool) (bool, string) {
+// readingGuardLifted says whether a run waiting on the reading guard hold may
+// be continued now, and why, or why not: once no hold stands on its provider,
+// as a run paused on a dependency is continued once that work closes. The pull
+// only reads the record. It re-checks nothing about the hold's cause and keeps
+// no timer of its own: the check runner is the one schedule that does that
+// (docs/designs/follow-ups.md), and the hold is lifted by the first reading
+// session on that provider that starts (noticeReadingGuardServed and the
+// architect's own, internal/chat/readingguard.go).
+func readingGuardLifted(holds ScheduleReadingGuard, state runstate.State) (bool, string) {
 	wait := state.ReadingGuardWait
+	since := wait.Since.Local().Format("2006-01-02 15:04 MST")
 	if holds == nil {
-		next := wait.Since.Add(probe)
-		if now.Before(next) {
-			return false, fmt.Sprintf("run %s's review waits on %s; it is asked again from %s", state.RunID, wait.Summary(), next.Local().Format("2006-01-02 15:04 MST"))
-		}
-		return true, fmt.Sprintf("run %s's review waited on %s since %s, and is asked again now as the hold's next check", state.RunID, wait.Summary(), wait.Since.Local().Format("2006-01-02 15:04 MST"))
+		return false, fmt.Sprintf("run %s's review waits on %s since %s, and this session was given no record of the hold to read whether it has lifted", state.RunID, wait.Summary(), since)
 	}
 	hold, standing, err := holds.Standing()
 	if err != nil {
-		return !probing, fmt.Sprintf("run %s's review waited on %s since %s, and the hold could not be read (%v), so the review is asked again as its check", state.RunID, wait.Summary(), wait.Since.Local().Format("2006-01-02 15:04 MST"), err)
+		return false, fmt.Sprintf("run %s's review waits on %s since %s, and whether the hold has lifted could not be read: %v", state.RunID, wait.Summary(), since, err)
 	}
-	if !standing || hold.Provider != wait.Provider {
-		return true, fmt.Sprintf("run %s's review waited on %s since %s, and the hold has lifted, so the harness is continuing it in its own worktree and developer session", state.RunID, wait.Summary(), wait.Since.Local().Format("2006-01-02 15:04 MST"))
+	if standing && hold.Provider == wait.Provider {
+		return false, fmt.Sprintf("run %s's review waits on %s since %s; it is continued once the hold lifts, which the first reviewer or reading architect started on %s does", state.RunID, wait.Summary(), since, wait.Provider)
 	}
-	next := hold.LastSeen.Add(probe)
-	if now.Before(next) {
-		return false, fmt.Sprintf("run %s's review waits on %s, last confirmed at %s; it is asked again from %s, as the hold's next check", state.RunID, wait.Summary(), hold.LastSeen.Local().Format("2006-01-02 15:04 MST"), next.Local().Format("2006-01-02 15:04 MST"))
-	}
-	if probing {
-		return false, fmt.Sprintf("run %s's review waits on %s; another run waiting on it has been continued as the hold's check, and this one follows once the hold lifts or its next check is due", state.RunID, wait.Summary())
-	}
-	return true, fmt.Sprintf("run %s's review waited on %s since %s, and the hold's next check is due, so the harness is continuing it in its own worktree and developer session and its review is that check", state.RunID, wait.Summary(), wait.Since.Local().Format("2006-01-02 15:04 MST"))
+	return true, fmt.Sprintf("run %s's review waited on %s since %s, and the hold has lifted, so the harness is continuing it in its own worktree and developer session", state.RunID, wait.Summary(), since)
 }

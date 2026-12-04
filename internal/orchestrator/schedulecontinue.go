@@ -357,9 +357,6 @@ func (s Scheduler) continuationCandidates(ctx context.Context, pull Pull, occupi
 		}
 		return found
 	}
-	// probing is the providers a run waiting on the reading guard hold is
-	// already continued on at this pull, as the hold's one check.
-	probing := readingGuardChecksUnderway(incomplete, pull.OutageProbe, now)
 	for _, state := range paused {
 		// What is said about a run passed over is written onto the run and onto a
 		// continuation the development manager asked for as well, so the run and
@@ -399,20 +396,17 @@ func (s Scheduler) continuationCandidates(ctx context.Context, pull Pull, occupi
 			continue
 		}
 		// Its review waits on the reading guard hold: continued once the hold
-		// lifts, or once its next check is due, one run to a check
-		// (readingGuardDue). Whatever else its item waits on is asked as the run
-		// is taken up.
+		// lifts (readingGuardLifted). Whatever else its item waits on is asked as
+		// the run is taken up.
 		if wait := state.ReadingGuardWait; wait.Waiting() && state.DependencyPause == nil && state.CIWait == nil {
-			provider := string(wait.Provider)
-			due, why := readingGuardDue(pull.ReadingGuard, state, pull.OutageProbe, now, probing[provider])
-			if !due {
+			lifted, why := readingGuardLifted(pull.ReadingGuard, state)
+			if !lifted {
 				passOver(state, why)
 				continue
 			}
-			probing[provider] = true
 			_, holdsOne := occupied[state.WorkItemID]
 			candidates = append(candidates, candidate(state, holdsOne, why+ownSlotMove(pull.Runs, state, incomplete, now),
-				fmt.Sprintf("run %s's review waited on %s, may be asked again now, and is continued when a developer slot is free", state.RunID, wait.Summary()), nil))
+				fmt.Sprintf("run %s's review waited on %s, which has lifted, and it is continued when a developer slot is free", state.RunID, wait.Summary()), nil))
 			continue
 		}
 		// Nothing but its epic: whatever else its item waits on is asked as the run

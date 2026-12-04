@@ -45,10 +45,10 @@ func guardOffRefusal() error {
 // A developer run whose reviewer the installed CLI would not start with its
 // guard stops to wait on the reading guard hold with its developer slot given
 // back, spending no repair attempt, relaunch, review round, or time in its own
-// process. Taken up while the hold stands and refused again, it waits afresh
-// on the same hold and one report. Taken up once a reviewer starts, it lands
-// as if the refusals had never happened, and the review starting lifts the
-// hold and ends the wait.
+// process. Taken up by name while the hold stands and refused again, it waits
+// afresh on the same hold and one report. Taken up once a reviewer starts, it
+// lands as if the refusals had never happened, and the review starting lifts
+// the hold.
 func TestADeveloperRunWhoseReviewMeetsTheGuardHoldGivesItsSlotBackAndGoesOn(t *testing.T) {
 	t.Parallel()
 
@@ -138,15 +138,15 @@ func TestADeveloperRunWhoseReviewMeetsTheGuardHoldGivesItsSlotBackAndGoesOn(t *t
 		t.Fatalf("Standing() after the review was started = %t, %v, want the hold lifted by itself", found, err)
 	}
 	if landed, err := store.Load(first.RunID); err != nil || landed.ReadingGuardWait != nil {
-		t.Fatalf("landed run wait = %+v, %v; want the wait ended by the review starting", landed.ReadingGuardWait, err)
+		t.Fatalf("landed run wait = %+v, %v; want the wait ended when the run was taken up", landed.ReadingGuardWait, err)
 	}
 }
 
 // A watching session gives the slot a run waiting on the reading guard hold
-// gave back to other ready work, continues one waiting run as the hold's
-// check once the probe interval has passed since the hold was last confirmed,
+// gave back to other ready work, continues no waiting run while the hold
+// stands however long it has stood, since it re-checks no hold's cause itself,
 // and continues every waiting run once the hold has lifted.
-func TestAWatchingSessionContinuesRunsWaitingOnTheGuardHoldOneCheckAtATime(t *testing.T) {
+func TestAWatchingSessionContinuesRunsWaitingOnTheGuardHoldOnceItLifts(t *testing.T) {
 	t.Parallel()
 
 	harness := newRealScheduleHarness(t, 1, "yoyodyne-task", "yoyodyne-other")
@@ -164,23 +164,20 @@ func TestAWatchingSessionContinuesRunsWaitingOnTheGuardHoldOneCheckAtATime(t *te
 		}
 		return served(request)
 	}
-	// The session's clock and the runs' clock are moved on together, so a hold
-	// a run confirms is read as confirmed when the pull reads it.
-	var shift atomic.Int64
-	now := func() time.Time { return time.Now().UTC().Add(time.Duration(shift.Load())) }
 	start := func(ctx context.Context, id string, selection runstate.Selection) (Outcome, error) {
 		pipeline := automatic(newSharedPipeline(t, harness.repository, harness.worktreeRoot, harness.store, harness, provider, []string{"exit 0"}), provider)
-		pipeline.Clock = shiftedClock(now)
 		pipeline.Config.Execution.MaxConcurrentDevelopers = 1
 		pipeline.Config.Execution.TransientRelaunchesBeforeBlocking = 0
 		pipeline.Selection, pipeline.NewRunID = selection, runstate.NewRunID
 		pipeline.ReadingGuard, pipeline.Reports = holds, reports
 		return pipeline.Run(ctx, id)
 	}
+	// The session's clock can be moved on, to show the wait has no timer.
+	var shift atomic.Int64
 	schedule := func() Schedule {
 		t.Helper()
 		made, err := Scheduler{
-			Now: now,
+			Now: func() time.Time { return time.Now().UTC().Add(time.Duration(shift.Load())) },
 			Open: func(ctx context.Context) (Pull, error) {
 				pull, err := harness.open(ctx)
 				pull.Continuations, pull.Start = harnessContinuations{harness: harness}, start
@@ -221,27 +218,20 @@ func TestAWatchingSessionContinuesRunsWaitingOnTheGuardHoldOneCheckAtATime(t *te
 		t.Fatalf("waiting runs = %d after %d reviews, want both items started on the one slot and both waiting", len(waiting), reviews())
 	}
 
-	// While the hold stands and was confirmed within the probe interval,
-	// nothing is continued, and each run says why.
-	held := schedule()
-	if len(held.Started) != 0 || !deferredSaying(held, "yoyodyne-task", "as the hold's next check") || reviews() != 2 {
-		t.Fatalf("pass while the hold stands = %s, want nothing continued and the wait said", held.Render())
+	// While the hold stands nothing is continued, a day later as much as now,
+	// and each run says why.
+	for _, later := range []time.Duration{0, 24 * time.Hour} {
+		shift.Store(int64(later))
+		held := schedule()
+		if len(held.Started) != 0 || !deferredSaying(held, "yoyodyne-task", "it is continued once the hold lifts") || reviews() != 2 {
+			t.Fatalf("pass %s on while the hold stands = %s, want nothing continued and the wait said", later, held.Render())
+		}
 	}
-
-	// Past the probe interval one run is continued as the hold's check, and the
-	// other waits for it.
-	shift.Store(int64(2 * time.Hour))
-	checked := schedule()
-	if len(checked.Started) != 1 || reviews() != 3 || len(waitingRuns()) != 2 {
-		t.Fatalf("pass past the probe = %s after %d reviews, want one run asked again and both waiting after its refusal", checked.Render(), reviews())
-	}
-	if hold, found, err := holds.Standing(); err != nil || !found || hold.Refusals != 3 {
-		t.Fatalf("Standing() = %+v, %t, %v; want the hold confirmed by the check", hold, found, err)
-	}
+	shift.Store(0)
 
 	// Once the hold lifts, every waiting run is continued and lands, one slot
-	// at a time.
-	shift.Store(0)
+	// at a time. A reviewer started on the provider lifts it; here the hold is
+	// cleared as that would.
 	guardOff.Store(false)
 	if _, _, err := holds.Clear(); err != nil {
 		t.Fatal(err)
@@ -266,74 +256,43 @@ func TestAWatchingSessionContinuesRunsWaitingOnTheGuardHoldOneCheckAtATime(t *te
 	}
 }
 
-// When a run waiting on the reading guard hold may be continued.
-func TestReadingGuardDue(t *testing.T) {
+// When a run waiting on the reading guard hold may be continued: once no hold
+// stands on its provider, and never on a hold that could not be read.
+func TestReadingGuardLifted(t *testing.T) {
 	t.Parallel()
 
-	now := baseTime.Add(2 * time.Hour)
 	state := runstate.State{RunID: "run-1", ReadingGuardWait: &runstate.ReadingGuardWait{Provider: domain.BackendClaudeCode, Since: baseTime}}
-	hold := func(provider domain.Backend, lastSeen time.Time) fixedReadingGuard {
-		return fixedReadingGuard{hold: runstate.LaunchSettingsHold{Provider: provider, LastSeen: lastSeen}, standing: true}
+	standing := func(provider domain.Backend) fixedReadingGuard {
+		return fixedReadingGuard{hold: runstate.LaunchSettingsHold{Provider: provider, LastSeen: baseTime}, standing: true}
 	}
 	for _, tc := range []struct {
-		name    string
-		holds   ScheduleReadingGuard
-		probing bool
-		due     bool
-		says    string
+		name   string
+		holds  ScheduleReadingGuard
+		lifted bool
+		says   string
 	}{
-		{"the hold lifted", fixedReadingGuard{}, false, true, "the hold has lifted"},
-		{"a hold on another provider", hold(domain.BackendCodex, now), false, true, "the hold has lifted"},
-		{"confirmed within the interval", hold(domain.BackendClaudeCode, now.Add(-10*time.Minute)), false, false, "asked again from"},
-		{"its next check due", hold(domain.BackendClaudeCode, now.Add(-time.Hour)), false, true, "its review is that check"},
-		{"another run already the check", hold(domain.BackendClaudeCode, now.Add(-time.Hour)), true, false, "another run waiting on it has been continued"},
-		{"lifted while another run checked", fixedReadingGuard{}, true, true, "the hold has lifted"},
-		{"no record within the interval", nil, false, false, "asked again from"},
+		{"the hold lifted", fixedReadingGuard{}, true, "the hold has lifted"},
+		{"a hold on another provider", standing(domain.BackendCodex), true, "the hold has lifted"},
+		{"the hold standing", standing(domain.BackendClaudeCode), false, "it is continued once the hold lifts"},
+		{"a hold that could not be read", fixedReadingGuard{err: errors.New("disk gone")}, false, "could not be read: disk gone"},
+		{"no record of the hold", nil, false, "given no record of the hold"},
 	} {
-		holds := tc.holds
-		if tc.name == "no record within the interval" {
-			state := state
-			state.ReadingGuardWait = &runstate.ReadingGuardWait{Provider: domain.BackendClaudeCode, Since: now.Add(-time.Minute)}
-			due, says := readingGuardDue(nil, state, 30*time.Minute, now, tc.probing)
-			if due != tc.due || !strings.Contains(says, tc.says) {
-				t.Errorf("%s: readingGuardDue() = %t, %q; want %t saying %q", tc.name, due, says, tc.due, tc.says)
-			}
-			continue
+		lifted, says := readingGuardLifted(tc.holds, state)
+		if lifted != tc.lifted || !strings.Contains(says, tc.says) {
+			t.Errorf("%s: readingGuardLifted() = %t, %q; want %t saying %q", tc.name, lifted, says, tc.lifted, tc.says)
 		}
-		due, says := readingGuardDue(holds, state, 30*time.Minute, now, tc.probing)
-		if due != tc.due || !strings.Contains(says, tc.says) {
-			t.Errorf("%s: readingGuardDue() = %t, %q; want %t saying %q", tc.name, due, says, tc.due, tc.says)
-		}
-	}
-
-	// A run taken up as the check is counted for one probe interval from when
-	// it was taken up, and gives no developer slot back while it is.
-	taken := baseTime.Add(time.Hour)
-	checking := runstate.State{Status: runstate.StatusRunning, ReadingGuardWait: &runstate.ReadingGuardWait{Provider: domain.BackendClaudeCode, Since: baseTime, TakenUp: &taken}}
-	if underway := readingGuardChecksUnderway([]runstate.State{checking}, 30*time.Minute, taken.Add(10*time.Minute)); !underway[string(domain.BackendClaudeCode)] {
-		t.Fatal("a run taken up ten minutes ago was not counted as the hold's check")
-	}
-	if underway := readingGuardChecksUnderway([]runstate.State{checking}, 30*time.Minute, taken.Add(time.Hour)); len(underway) != 0 {
-		t.Fatal("a run taken up an hour ago was still counted as the hold's check")
-	}
-	if checking.AwaitsContinuation() || pausedForReadingGuard(checking) {
-		t.Fatal("a run taken up again reads as still waiting")
 	}
 }
-
-// shiftedClock is a run's clock read from a function.
-type shiftedClock func() time.Time
-
-func (c shiftedClock) Now() time.Time { return c() }
 
 // fixedReadingGuard is a hold record that answers one way.
 type fixedReadingGuard struct {
 	hold     runstate.LaunchSettingsHold
 	standing bool
+	err      error
 }
 
 func (f fixedReadingGuard) Standing() (runstate.LaunchSettingsHold, bool, error) {
-	return f.hold, f.standing, nil
+	return f.hold, f.standing, f.err
 }
 
 // lockedReports is fakeReports for runs a watching session starts.

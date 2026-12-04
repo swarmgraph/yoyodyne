@@ -305,7 +305,7 @@ func DeadRunRemedy(state State, grace time.Duration) string {
 	case state.EpicWait != nil:
 		return fmt.Sprintf("it waits for its epic: it is picked up once %s is added to an epic the operator named, or `yoyo epic off` turns epic mode off, and the sweep leaves it until then", item)
 	case state.ReadingGuardWait.Waiting():
-		return fmt.Sprintf("its review waits on %s: a watching `yoyo work` session continues it once the hold lifts or its next check is due, and the sweep leaves it until then", state.ReadingGuardWait.Summary())
+		return fmt.Sprintf("its review waits on %s: a watching `yoyo work` session continues it once the hold lifts, which the first reviewer or reading architect started on %s does, and the sweep leaves it until then", state.ReadingGuardWait.Summary(), state.ReadingGuardWait.Provider)
 	case state.DependencyPause != nil:
 		return fmt.Sprintf("it is paused because %s waits on unfinished work (%s): a watching `yoyo work` session continues it at the first pull after that work closes, and the sweep leaves it until then", item, state.DependencyPause.Summary())
 	case state.CIWait.Waiting():

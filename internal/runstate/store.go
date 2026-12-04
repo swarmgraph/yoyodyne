@@ -564,14 +564,7 @@ func (s *Store) ReclaimSlot(ctx context.Context, state State, maxConcurrent int)
 	}
 	reclaimed.DependencyPause = nil
 	reclaimed.EpicWait = nil
-	// A wait on the reading guard hold is kept, marked taken up, until the
-	// review it was taken up for is started (ReadingGuardWait.TakenUp).
-	if wait := reclaimed.ReadingGuardWait; wait != nil {
-		taken := *wait
-		at := now.UTC()
-		taken.TakenUp = &at
-		reclaimed.ReadingGuardWait = &taken
-	}
+	reclaimed.ReadingGuardWait = nil
 	reclaimed.ContinuationWait = nil
 	// A run waiting for the forge's checks takes its slot back here too, but
 	// keeps the wait on its record, marked as holding the slot: what the forge
