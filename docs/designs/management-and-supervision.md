@@ -4,6 +4,43 @@ kind: design
 title: 'Management and supervision: the typed request contract and process residency'
 supports:
     - v1-goals
+covers:
+    - internal/supervise/children_darwin.go
+    - internal/supervise/children_linux.go
+    - internal/supervise/children_other.go
+    - internal/supervise/children_unix.go
+    - internal/supervise/copies.go
+    - internal/supervise/deploy.go
+    - internal/supervise/host.go
+    - internal/supervise/machine.go
+    - internal/supervise/reap_other.go
+    - internal/supervise/reap_unix.go
+    - internal/supervise/rebuild.go
+    - internal/supervise/settings.go
+    - internal/supervise/signal_other.go
+    - internal/supervise/signal_unix.go
+    - internal/supervise/startreason.go
+    - internal/supervise/stop.go
+    - internal/supervise/supervise.go
+    - internal/exchange
+    - internal/sidestream
+    - internal/watchdog
+    - internal/redeploy
+    - internal/shutdown
+    - internal/orchestrator/movewatch.go
+    - internal/orchestrator/supervision.go
+    - internal/runstate/supervision.go
+    - internal/runstate/exchange.go
+    - internal/runstate/sidestream.go
+    - internal/chat/exchange.go
+    - internal/chat/sidestream.go
+    - internal/chat/sidemerge.go
+    - internal/cli/exchange.go
+    - internal/cli/exchangeevidence.go
+    - internal/cli/sidestream.go
+    - internal/config/services.go
+    - internal/agentcontext/merge.go
+checked_at: 06b04e05c617be8b9d15928b469ce9787daa068d
 status: active
 revisions:
     - action: created
@@ -74,6 +111,10 @@ revisions:
       by: architect
       at: 2026-11-28T09:48:33.154907Z
       reason: 'yoyodyne-ifd.428.225: the paragraph before the move ruling said a watch session takes up a new build between runs, never interrupting one, which a reader could take to forbid the pause part 4 requires (report-820b94a963fd0e14875535c013446448). It now says a move never ends a run, and that where runs are in flight the scheduler pauses each, keeps its work, and continues it on the new build. Nothing else in the section changes; it is copied from main 915924052928.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T01:43:41.596672Z
+      reason: 'yoyodyne-ihd7.8: name the code this design describes, checked at main 06b04e05; the Recovery section''s text is unchanged'
 approvals:
     - policy: approvals.designs
       revision: 7
@@ -125,6 +166,11 @@ approvals:
       by: harness
       at: 2026-11-28T09:48:33.154907Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4348, for document-4348.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 17
+      by: harness
+      at: 2026-12-04T01:43:41.596672Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5023, for document-5023.1 under the automatic approval policy
 ---
 # Management and supervision: the typed request contract and process residency
 
