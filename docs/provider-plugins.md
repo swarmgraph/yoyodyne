@@ -624,8 +624,14 @@ The CLI finds these on its own, so every invocation carries, whatever its role:
 
 Settings passed with `--settings` and admin-managed policy settings are read
 whatever `--setting-sources` says, so the developer's sandbox and its
-`yoyo goals guard` hook are unchanged. The read-only roles keep `--safe-mode`
-and their empty tool list as before. What was loaded is recorded the way a Codex
+`yoyo goals guard` hook are unchanged. The read-only roles with no tools keep
+`--safe-mode` and their empty tool list as before. A reviewer, and an architect
+reading its clean checkout, run without `--safe-mode`, because it also turns off
+hooks and their tools are guarded by one: `yoyo reads guard` runs before every
+Read, Glob, Grep and Bash call and refuses every program but Git's read-only
+commands and every path outside the checkout, however it is written. Their empty
+`--setting-sources` is what keeps the checkout's `CLAUDE.md` files and rules out
+of them, which a test asks the installed CLI. What was loaded is recorded the way a Codex
 invocation's is, with two kinds Claude Code has and Codex does not: settings
 sources and connectors.
 
