@@ -310,8 +310,17 @@ func TestTheFixturesAreTheReadModelsShape(t *testing.T) {
 			if answer.From == "" || answer.To == "" || answer.Roles == nil || answer.Weeks == nil || answer.Reviews == nil || answer.ReviewOutcomes == nil || answer.Completed == nil {
 				t.Fatalf("fixture %s is not what the spend accomplished as the server sends it: %+v", name, answer)
 			}
+		case strings.HasPrefix(name, "stalls-"):
+			// Stalls the product recorded, each beside the watch sessions whose
+			// last word it carries, which `yoyo status` prints rather than the page
+			// (TestYoyoStatusSaysEachStallInTheReadersZone).
+			var stalls []stallSample
+			strict(t, name, body, &stalls)
+			if len(stalls) == 0 {
+				t.Fatalf("fixture %s carries no stall", name)
+			}
 		default:
-			t.Fatalf("fixture %s is none of a standing, a summary, a throughput, a spend, an accomplishment, an item, or a report", name)
+			t.Fatalf("fixture %s is none of a standing, a summary, a throughput, a spend, an accomplishment, an item, a report, or a list of stalls", name)
 		}
 	}
 	if standings < 4 || throughputs < 3 || spends < 3 || items < 3 || reports < 3 || summaries < 3 {

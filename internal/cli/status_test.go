@@ -1845,7 +1845,7 @@ func TestStatusReadsBackWhatTheProductRecordedAboutGoingQuiet(t *testing.T) {
 	}
 	for _, fact := range []string{
 		"nothing started on this product for 7h30m0s",
-		"2026-09-01T06:05:00Z",
+		"from " + dead.Local().Format("2006-01-02 15:04 MST") + ",",
 		"3 items",
 		"has said nothing since",
 		"cleared by: 1 developer run(s) are in flight",

@@ -1,0 +1,438 @@
+{
+  "observed_at": "2026-12-03T22:30:00Z",
+  "capacity_blocked": {
+    "runs": [],
+    "conversations": []
+  },
+  "running": [],
+  "dispatching": [
+    {
+      "work_item_id": "yoyodyne-ifd.219",
+      "boundary": "claim",
+      "attempt": 2,
+      "delay_seconds": 120,
+      "at": "2026-12-03T22:29:00Z",
+      "failure": "bd update: timed out after 30s",
+      "session_id": "watch-7f3a"
+    }
+  ],
+  "working": [],
+  "not_startable": [
+    {
+      "work_item_id": "yoyodyne-ifd.153",
+      "title": "Triage names the phase a run stopped in",
+      "reason": "run run-5035c832 stopped on it and its change is preserved, so a fresh run would start over on top of work that is still there; the harness tried to carry out the \"rerun\" the development manager decided and was refused by the hold on new work (intake is held by the operator, last at 2026-12-03 13:40 PST), so it is hers to move rather than the harness's: what clears it is the operator releasing the hold on new work with `yoyo intake release`",
+      "kind": "held",
+      "held_since": "2026-12-03T20:15:00Z",
+      "run_id": "run-5035c832b1e04d7fa9c3e2b8d1f06a11"
+    }
+  ],
+  "admitted": 1,
+  "awaiting_decision": 0,
+  "awaiting_carry_out": 0,
+  "needs_human": [
+    {
+      "kind": "operator-action",
+      "id": "amendments:architect-amendments@2026-12-03T18:00:00Z",
+      "mover": "operator",
+      "ownership": {
+        "owner": "operator",
+        "reason": "fundamental-intent",
+        "remedy": "do what the finding asks",
+        "capability": "the step the finding names"
+      },
+      "operator_action": {
+        "key": "amendments:architect-amendments@2026-12-03T18:00:00Z",
+        "subject": "the architect's batch of 1 proposed change",
+        "needs": "decide amendment-3f9a1c2e8b7d4a60 approve. The reasons: amendment-3f9a1c2e8b7d4a60 (a change to observability-and-dashboard): the page design pass already says this.",
+        "reason": "fundamental-intent",
+        "recorded_in": "the pass of architect-amendments at 2026-12-03 10:00 PST, which `yoyo sweeps --task architect-amendments` shows whole",
+        "found_by": "the architect, arguing the undecided changes proposed to its documents on a recurring pass",
+        "ends": "it ends once every proposal in it is decided with `yoyo amendment approve|decline <id> --reason ...`",
+        "since": "2026-12-03T18:00:00Z"
+      },
+      "label": "person needed",
+      "what": "the architect's batch of 1 proposed change needs your hand: decide amendment-3f9a1c2e8b7d4a60 approve. The reasons: amendment-3f9a1c2e8b7d4a60 (a change to observability-and-dashboard): the page design pass already says… (found by the architect, arguing the undecided changes proposed to its documents on a recurring pass; recorded in the pass of architect-amendments at 2026-12-03 10:00 PST, which `yoyo sweeps --task architect-amendments` shows whole)",
+      "whose": "the operator's — only a person can act on this, for a change to the fundamental goals, which only the operator decides; it ends once every proposal in it is decided with `yoyo amendment approve|decline <id> --reason ...`",
+      "owner_reason": "a change to the fundamental goals, which only the operator decides"
+    },
+    {
+      "kind": "blocked-on-a-human",
+      "id": "yoyodyne-ifd.430.9",
+      "mover": "operator",
+      "ownership": {
+        "owner": "operator",
+        "reason": "credential",
+        "remedy": "take the step the program manager's report names",
+        "capability": "the step the entry cites"
+      },
+      "work_item_id": "yoyodyne-ifd.430.9",
+      "blocked_on_a_human": {
+        "agent": "factory-pgm",
+        "entry": {
+          "item": "yoyodyne-ifd.430.9",
+          "what": "renew the forge token",
+          "reason": "credential",
+          "reason_says": "",
+          "cites": "report-1",
+          "record": "report",
+          "since": "2026-12-03T19:05:00Z",
+          "mover": "operator"
+        }
+      },
+      "label": "blocked on a human",
+      "what": "yoyodyne-ifd.430.9 is blocked on a human, says the program manager factory-pgm: renew the forge token (a credential or account only a person holds; since 2026-12-03 11:05 PST)",
+      "whose": "the operator's — only a person can act on this; it stays on the program manager's report, pass after pass, until the act that clears it is recorded on report-1",
+      "owner_reason": "a credential or account only a person holds"
+    },
+    {
+      "kind": "untraced-pass",
+      "id": "factory-watch",
+      "mover": "program-manager",
+      "ownership": {
+        "owner": "program-manager",
+        "remedy": "record the pass's findings at its next pass"
+      },
+      "untraced_pass": {
+        "task": "factory-watch",
+        "role": "program-manager",
+        "started_at": "2026-12-03T21:00:00Z",
+        "findings": 2,
+        "first": "reviews wait an hour for a slot"
+      },
+      "label": "findings not recorded",
+      "what": "the pass of factory-watch at 2026-12-03 13:00 PST reported 2 finding(s) and left no trace of them: no memory written, no lane report changed, no report filed, no work admitted; the first: reviews wait an hour for a slot",
+      "whose": "the program manager's — its next pass is told which findings they were, and a pass of the task that takes a turn clears this; nothing here needs a person"
+    },
+    {
+      "kind": "tracker-unanswered",
+      "id": "2026-12-03T22:05:00Z",
+      "mover": "harness",
+      "ownership": {
+        "owner": "harness",
+        "remedy": "ask the tracker again until it answers"
+      },
+      "tracker_listings": {
+        "schema_version": 0,
+        "product_id": "",
+        "failing_since": "2026-12-03T22:05:00Z",
+        "failures": 3,
+        "latest_at": "2026-12-03T22:25:00Z",
+        "latest": "bd list did not answer within its 30s bound on any of 3 attempts over 1m40s"
+      },
+      "label": "tracker not answering",
+      "what": "the tracker has not answered a listing since 2026-12-03 14:05 PST: 3 listing(s) failed after their retries, the latest at 2026-12-03 14:25 PST: bd list did not answer within its 30s bound on any of 3 attempts over 1m40s",
+      "whose": "the harness's — each listing its time limit killed is asked again, twice, before it is given up on, a pass carries on with what it could read and names what it could not, and the first listing that answers clears this"
+    },
+    {
+      "kind": "stall",
+      "id": "diverged-target:release",
+      "mover": "operator",
+      "ownership": {
+        "owner": "operator",
+        "reason": "diverged-history",
+        "remedy": "say which history is right, following \"Unwedging a target branch that diverged from the forge\" in docs/operations.md",
+        "capability": "rights on the protected branch"
+      },
+      "stall": {
+        "reason": "diverged-target",
+        "says": "the target branch release will not catch up to the remote's, so the harness chooses no work for it: the remote's release has 2 commits the local one lacks and the local one has 1 the remote lacks; 2 promotions refused since 2026-12-03 09:45 PST",
+        "clears": "follow \"Unwedging a target branch that diverged from the forge\" in docs/operations.md, and the next `yoyo reconcile` that finds the branches converged lifts it; nothing needs releasing",
+        "since": "2026-12-03T17:45:00Z"
+      },
+      "label": "work not starting",
+      "what": "the target branch release will not catch up to the remote's, so the harness chooses no work for it: the remote's release has 2 commits the local one lacks and the local one has 1 the remote lacks; 2 promotions refused since 2026-12-03 09:45 PST",
+      "whose": "the operator's — follow \"Unwedging a target branch that diverged from the forge\" in docs/operations.md, and the next `yoyo reconcile` that finds the branches converged lifts it; nothing needs releasing",
+      "owner_reason": "saying which history is right on a target branch that diverged from the forge, which needs rights on the protected branch no role holds"
+    }
+  ],
+  "reports": {
+    "collected": 0,
+    "unhandled": 0
+  },
+  "startable": 0,
+  "admitted_items": [
+    {
+      "work_item_id": "yoyodyne-ifd.153",
+      "title": "Triage names the phase a run stopped in"
+    }
+  ],
+  "startable_items": [],
+  "factory_problems": [
+    {
+      "kind": "failing-task",
+      "id": "development-manager-sweep",
+      "mover": "harness",
+      "ownership": {
+        "owner": "harness",
+        "remedy": "fix the harness's refusal of what it composed",
+        "capability": "harness fix"
+      },
+      "failing_task": {
+        "task": "development-manager-sweep",
+        "role": "development-manager",
+        "cause": "message-refused",
+        "problem": "scheduled pass's message is 47768 bytes, limit is 32768",
+        "failures": 2,
+        "first_at": "2026-12-03T20:00:00Z",
+        "raised_at": "2026-12-03T21:00:00Z",
+        "latest_at": "2026-12-03T21:00:00Z"
+      },
+      "label": "scheduled task failing",
+      "what": "the recurring task development-manager-sweep has failed before its first turn 2 times in a row since 2026-12-03 12:00 PST: the harness refused the message it composed for the pass; latest: scheduled pass's message is 47768 bytes, limit is 32768",
+      "whose": "the harness's — the harness refuses what it composed for the pass, which is a defect in the harness rather than anything waiting it out will end; every firing meets the same refusal until the harness is fixed, and the first firing that takes a turn clears this"
+    }
+  ],
+  "problems": [
+    {
+      "cost": {
+        "money": "not recorded",
+        "runs": 2,
+        "stood_seconds": 9000,
+        "waiting": 0
+      },
+      "count": 2,
+      "entry": {
+        "failing_task": {
+          "cause": "message-refused",
+          "failures": 2,
+          "first_at": "2026-12-03T20:00:00Z",
+          "latest_at": "2026-12-03T21:00:00Z",
+          "problem": "scheduled pass's message is 47768 bytes, limit is 32768",
+          "raised_at": "2026-12-03T21:00:00Z",
+          "role": "development-manager",
+          "task": "development-manager-sweep"
+        },
+        "id": "development-manager-sweep",
+        "kind": "failing-task",
+        "label": "scheduled task failing",
+        "mover": "harness",
+        "ownership": {
+          "capability": "harness fix",
+          "owner": "harness",
+          "remedy": "fix the harness's refusal of what it composed"
+        }
+      },
+      "identity": "broken:failing-task:development-manager-sweep:",
+      "kind": "broken",
+      "latest": "2026-12-03T21:00:00Z",
+      "since": "2026-12-03T20:00:00Z",
+      "sources": [
+        "development-manager-sweep"
+      ]
+    },
+    {
+      "cost": {
+        "money": "not recorded",
+        "runs": 0,
+        "stood_seconds": 5400,
+        "waiting": 0
+      },
+      "count": 1,
+      "entry": {
+        "id": "factory-watch",
+        "kind": "untraced-pass",
+        "label": "findings not recorded",
+        "mover": "program-manager",
+        "ownership": {
+          "owner": "program-manager",
+          "remedy": "record the pass's findings at its next pass"
+        },
+        "untraced_pass": {
+          "findings": 2,
+          "first": "reviews wait an hour for a slot",
+          "role": "program-manager",
+          "started_at": "2026-12-03T21:00:00Z",
+          "task": "factory-watch"
+        },
+        "what": "the pass of factory-watch at 2026-12-03 13:00 PST reported 2 finding(s) and left no trace of them: no memory written, no lane report changed, no report filed, no work admitted; the first: reviews wait an hour for a slot",
+        "whose": "the program manager's — its next pass is told which findings they were, and a pass of the task that takes a turn clears this; nothing here needs a person"
+      },
+      "identity": "broken:untraced-pass:factory-watch:",
+      "kind": "broken",
+      "since": "2026-12-03T21:00:00Z",
+      "sources": [
+        "factory-watch"
+      ]
+    },
+    {
+      "cost": {
+        "money": "not recorded",
+        "runs": 0,
+        "stood_seconds": 1500,
+        "waiting": 0
+      },
+      "count": 3,
+      "entry": {
+        "id": "2026-12-03T22:05:00Z",
+        "kind": "tracker-unanswered",
+        "label": "tracker not answering",
+        "mover": "harness",
+        "ownership": {
+          "owner": "harness",
+          "remedy": "ask the tracker again until it answers"
+        },
+        "tracker_listings": {
+          "failing_since": "2026-12-03T22:05:00Z",
+          "failures": 3,
+          "latest": "bd list did not answer within its 30s bound on any of 3 attempts over 1m40s",
+          "latest_at": "2026-12-03T22:25:00Z",
+          "product_id": "",
+          "schema_version": 0
+        },
+        "what": "the tracker has not answered a listing since 2026-12-03 14:05 PST: 3 listing(s) failed after their retries, the latest at 2026-12-03 14:25 PST: bd list did not answer within its 30s bound on any of 3 attempts over 1m40s",
+        "whose": "the harness's — each listing its time limit killed is asked again, twice, before it is given up on, a pass carries on with what it could read and names what it could not, and the first listing that answers clears this"
+      },
+      "identity": "broken:tracker-unanswered:2026-12-03T22:05:00Z:",
+      "kind": "broken",
+      "latest": "2026-12-03T22:25:00Z",
+      "since": "2026-12-03T22:05:00Z",
+      "sources": [
+        "2026-12-03T22:05:00Z"
+      ]
+    },
+    {
+      "cost": {
+        "money": "not recorded",
+        "runs": 0,
+        "stood_seconds": 17100,
+        "waiting": 0
+      },
+      "count": 1,
+      "entry": {
+        "id": "diverged-target:release",
+        "kind": "stall",
+        "label": "work not starting",
+        "mover": "operator",
+        "owner_reason": "saying which history is right on a target branch that diverged from the forge, which needs rights on the protected branch no role holds",
+        "ownership": {
+          "capability": "rights on the protected branch",
+          "owner": "operator",
+          "reason": "diverged-history",
+          "remedy": "say which history is right, following \"Unwedging a target branch that diverged from the forge\" in docs/operations.md"
+        },
+        "stall": {
+          "clears": "follow \"Unwedging a target branch that diverged from the forge\" in docs/operations.md, and the next `yoyo reconcile` that finds the branches converged lifts it; nothing needs releasing",
+          "reason": "diverged-target",
+          "says": "the target branch release will not catch up to the remote's, so the harness chooses no work for it: the remote's release has 2 commits the local one lacks and the local one has 1 the remote lacks; 2 promotions refused since 2026-12-03 09:45 PST",
+          "since": "2026-12-03T17:45:00Z"
+        },
+        "what": "the target branch release will not catch up to the remote's, so the harness chooses no work for it: the remote's release has 2 commits the local one lacks and the local one has 1 the remote lacks; 2 promotions refused since 2026-12-03 09:45 PST",
+        "whose": "the operator's — follow \"Unwedging a target branch that diverged from the forge\" in docs/operations.md, and the next `yoyo reconcile` that finds the branches converged lifts it; nothing needs releasing"
+      },
+      "identity": "stalled:stall:diverged-target:release:",
+      "kind": "stalled",
+      "since": "2026-12-03T17:45:00Z",
+      "sources": [
+        "diverged-target:release"
+      ]
+    },
+    {
+      "cost": {
+        "money": "not recorded",
+        "runs": 0,
+        "stood_seconds": 16200,
+        "waiting": 0
+      },
+      "count": 1,
+      "entry": {
+        "id": "amendments:architect-amendments@2026-12-03T18:00:00Z",
+        "kind": "operator-action",
+        "label": "person needed",
+        "mover": "operator",
+        "operator_action": {
+          "ends": "it ends once every proposal in it is decided with `yoyo amendment approve|decline \u003cid\u003e --reason ...`",
+          "found_by": "the architect, arguing the undecided changes proposed to its documents on a recurring pass",
+          "key": "amendments:architect-amendments@2026-12-03T18:00:00Z",
+          "needs": "decide amendment-3f9a1c2e8b7d4a60 approve. The reasons: amendment-3f9a1c2e8b7d4a60 (a change to observability-and-dashboard): the page design pass already says this.",
+          "reason": "fundamental-intent",
+          "recorded_in": "the pass of architect-amendments at 2026-12-03 10:00 PST, which `yoyo sweeps --task architect-amendments` shows whole",
+          "since": "2026-12-03T18:00:00Z",
+          "subject": "the architect's batch of 1 proposed change"
+        },
+        "owner_reason": "a change to the fundamental goals, which only the operator decides",
+        "ownership": {
+          "capability": "the step the finding names",
+          "owner": "operator",
+          "reason": "fundamental-intent",
+          "remedy": "do what the finding asks"
+        },
+        "what": "the architect's batch of 1 proposed change needs your hand: decide amendment-3f9a1c2e8b7d4a60 approve. The reasons: amendment-3f9a1c2e8b7d4a60 (a change to observability-and-dashboard): the page design pass already says… (found by the architect, arguing the undecided changes proposed to its documents on a recurring pass; recorded in the pass of architect-amendments at 2026-12-03 10:00 PST, which `yoyo sweeps --task architect-amendments` shows whole)",
+        "whose": "the operator's — only a person can act on this, for a change to the fundamental goals, which only the operator decides; it ends once every proposal in it is decided with `yoyo amendment approve|decline \u003cid\u003e --reason ...`"
+      },
+      "identity": "blocked:operator-action:amendments:architect-amendments@2026-12-03T18:00:00Z:",
+      "kind": "blocked",
+      "since": "2026-12-03T18:00:00Z",
+      "sources": [
+        "amendments:architect-amendments@2026-12-03T18:00:00Z"
+      ]
+    },
+    {
+      "cost": {
+        "money": "not recorded",
+        "runs": 0,
+        "stood_seconds": 12300,
+        "waiting": 0
+      },
+      "count": 1,
+      "entry": {
+        "blocked_on_a_human": {
+          "agent": "factory-pgm",
+          "entry": {
+            "cites": "report-1",
+            "item": "yoyodyne-ifd.430.9",
+            "mover": "operator",
+            "reason": "credential",
+            "reason_says": "",
+            "record": "report",
+            "since": "2026-12-03T19:05:00Z",
+            "what": "renew the forge token"
+          }
+        },
+        "id": "yoyodyne-ifd.430.9",
+        "kind": "blocked-on-a-human",
+        "label": "blocked on a human",
+        "mover": "operator",
+        "owner_reason": "a credential or account only a person holds",
+        "ownership": {
+          "capability": "the step the entry cites",
+          "owner": "operator",
+          "reason": "credential",
+          "remedy": "take the step the program manager's report names"
+        },
+        "what": "yoyodyne-ifd.430.9 is blocked on a human, says the program manager factory-pgm: renew the forge token (a credential or account only a person holds; since 2026-12-03 11:05 PST)",
+        "whose": "the operator's — only a person can act on this; it stays on the program manager's report, pass after pass, until the act that clears it is recorded on report-1",
+        "work_item_id": "yoyodyne-ifd.430.9"
+      },
+      "identity": "blocked:blocked-on-a-human:yoyodyne-ifd.430.9:yoyodyne-ifd.430.9",
+      "kind": "blocked",
+      "since": "2026-12-03T19:05:00Z",
+      "sources": [
+        "yoyodyne-ifd.430.9"
+      ]
+    }
+  ],
+  "blocked_groups": [
+    {
+      "key": "yours",
+      "name": "Waiting on you",
+      "count": 2,
+      "counted": true,
+      "entries": [
+        {
+          "identity": "blocked:operator-action:amendments:architect-amendments@2026-12-03T18:00:00Z:",
+          "step": {
+            "does": "decide amendment-3f9a1c2e8b7d4a60 approve. The reasons: amendment-3f9a1c2e8b7d4a60 (a change to observability-and-dashboard): the page design pass already says this."
+          }
+        },
+        {
+          "identity": "blocked:blocked-on-a-human:yoyodyne-ifd.430.9:yoyodyne-ifd.430.9",
+          "step": {
+            "does": "renew the forge token"
+          }
+        }
+      ]
+    }
+  ],
+  "report_groups": []
+}
