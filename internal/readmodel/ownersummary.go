@@ -576,6 +576,11 @@ func summarizeWaiting(in SummaryInputs, now time.Time, names summaryNames) (Summ
 	// Work outside every open epic is waiting by design while epic mode is on,
 	// so it is not said to be blocked here (docs/designs/blocked-list-groups.md).
 	outside := outsideIdentities(standing.BlockedGroups)
+	// A report not yet handled is not blocked work, in epic mode or out of it:
+	// it is in the list of reports not yet handled, never said here.
+	for identity := range listedIdentities(standing.ReportGroups) {
+		outside[identity] = true
+	}
 	var mine, theirs, noStep []Attention
 	for _, waiting := range standing.NeedsHuman {
 		switch {

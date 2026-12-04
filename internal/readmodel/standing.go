@@ -944,6 +944,11 @@ type Standing struct {
 	// shows them in, the operator's first, and while epic mode is on the work
 	// outside every open epic last and uncounted (blockedgroups.go).
 	BlockedGroups []BlockedGroup `json:"blocked_groups"`
+	// ReportGroups is the reports not yet handled, apart from the Blocked list
+	// and never counted in it, in the groups every surface shows them in, and
+	// while epic mode is on those no role's pass will start for last and
+	// uncounted (blockedgroups.go, GroupReports).
+	ReportGroups []BlockedGroup `json:"report_groups"`
 	// HandedOnTasks is each clean-up the maintenance pass handed to the
 	// development manager after it failed the same way three passes in a row,
 	// which puts its run's entries among the leftovers of finished work.
@@ -1911,7 +1916,9 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	standing.SetProblems(fixing)
 	// SetProblems groups the Blocked list as if epic mode were off; the reading
 	// knows the epics, so it groups the list again under them.
-	standing.BlockedGroups = GroupBlocked(standing.Problems, epicScopeOf(standing.Epics, sources.Epics))
+	scope := epicScopeOf(standing.Epics, sources.Epics, reports, handlings)
+	standing.BlockedGroups = GroupBlocked(standing.Problems, scope)
+	standing.ReportGroups = GroupReports(standing.Problems, scope)
 	standing.MarkOutsideEpics()
 	for index := range standing.NeedsHuman {
 		standing.NeedsHuman[index].titles = standing.Titles

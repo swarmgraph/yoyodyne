@@ -676,6 +676,9 @@ func (s Standing) renderNeedsHuman() string {
 	if outside > 0 {
 		fmt.Fprintf(&rendered, "%s (%d), not counted as waiting on anybody: %s\n", blockedOutsideName, outside, BlockedOutsideSays)
 	}
+	if reports := OutsideEpicsCount(s.ReportGroups); reports > 0 {
+		fmt.Fprintf(&rendered, "Reports outside the open epics (%d), not counted as waiting on anybody: %s\n", reports, ReportsOutsideSays)
+	}
 	if len(noStep) > 0 {
 		fmt.Fprintf(&rendered, "%s (%d), each naming you without a step you can take:\n", blockedFaultName, len(noStep))
 		for _, waiting := range noStep {

@@ -8180,9 +8180,14 @@ dashboard's problems section, which lists each entry as degraded, and for script
 ### The Blocked list in groups
 
 Under the four lines, `yoyo status` prints the Blocked list: the problems of
-kind `blocked`, in groups by who or what each waits on, as
+kind `blocked` other than reports not yet handled, in groups by who or what
+each waits on, as
 [the design for the Blocked list in groups](designs/blocked-list-groups.md)
-rules. The groups come in this order, and each entry is in exactly one:
+rules. It holds only work waiting on a decision or on other work: a report not
+yet handled is never in it or its count, in epic mode or out of it, and is in
+[the list of reports not yet handled](#reports-not-yet-handled) printed after
+it, unless it is yours with a step to take. The groups come in this order, and
+each entry is in exactly one:
 
 1. **Waiting on you**: what you can move now. Each entry says what you can
    do: the command to type, whole, and what it does; or, for a question, every
@@ -8195,12 +8200,21 @@ rules. The groups come in this order, and each entry is in exactly one:
    no step.
 2. **Waiting on the Lead Product Manager**, **the architect**, and **the
    development manager**, then one group for each program manager instance,
-   then one for any other part a record names, such as GitHub.
+   then one for any other part a record names, such as GitHub. While epic mode
+   is on, an entry is under one of these roles only where the list of epic
+   events starts that role's pass for it; a program manager is woken for
+   nothing then, so its entry is under the Lead Product Manager where she is
+   woken for it. An entry no role's pass will start for is under **Outside the
+   open epics** when it names no member of an open epic, and under **Waiting on
+   a fault in the harness** when it does.
 3. **Waiting on other work**: one entry for each item whose stopped run the
    development manager decided to wait on another item for, naming that item,
    such as `ex-5 waits on ex-9, which is not finished`. Once it is closed, the
    stopped item goes back to her for a decision.
-4. **Waiting on a fault in the harness**: what the harness has to fix, and any
+4. **Waiting on a fault in the harness**: what the harness has to fix; while
+   epic mode is on, any entry inside an open epic whose role nothing will wake
+   for it, which says `This waits on the <role>, but nothing will start the
+   <role>'s pass for it; the harness has to be fixed`; and any
    entry that names you but offers no step you can take, or asks a question and
    offers fewer answers than it takes. Such an entry says `This names you, but
    offers no step you can take; the harness has to be fixed`. It is placed here
@@ -8210,7 +8224,8 @@ rules. The groups come in this order, and each entry is in exactly one:
    a human" line prints it under `Waiting on a fault in the harness`, and the
    summary lists it under "Blocked" as waiting on a fault in the harness.
 5. **Outside the open epics**, only while epic mode is on: every entry for
-   work in no open epic, except one in your group, with the sentence `Nothing
+   work in no open epic, and every entry naming no work item that no role's
+   pass will start for, except one in your group, with the sentence `Nothing
    here starts until it is added to an open epic, or epic mode is turned off.`
    These are not counted as blocked, here, on the dashboard, or in the
    summary, and their count is said once, beside this group's name. The "Needs
@@ -8221,8 +8236,8 @@ rules. The groups come in this order, and each entry is in exactly one:
    `outside_epics: true`. Every place that says how many are outside says this
    group's count, on the dashboard and in `yoyo status` alike, although the
    group can hold entries `needs_human` does not carry. Whether an item is outside is the same rule that decides whether it
-   may start. A report naming no work item is never put here, and an open epic
-   is never an entry of its own.
+   may start, and whether a role will be woken is the list of epic events that
+   starts passes. An open epic is never an entry of its own.
 
 Within a group the entry that has waited longest comes first. A terminal cannot
 fold a list, so each group is one line with its name and count, and only your
@@ -8236,15 +8251,40 @@ Blocked (12, not counting 74 outside the open epics):
   Waiting on the architect: 10
   Waiting on the development manager: 1
   Outside the open epics: 74 — Nothing here starts until it is added to an open epic, or epic mode is turned off.
+Reports not yet handled: 2, not counting 20 outside the open epics
+  For the development manager: 2
+  Outside the open epics: 20 — These start no pass while epic mode is on: each names no work in an open epic and is not critical. They are read when epic mode is turned off, or when what they name joins an open epic.
 ```
 
-`yoyo status --blocked` prints every entry of every group. `yoyo status
---json` carries the groups as `standing.blocked_groups`: each with its `key`,
+#### Reports not yet handled
+
+After the Blocked list, `yoyo status` prints `Reports not yet handled: N`, then
+one line for each of its groups with its name and count: **For the Lead
+Product Manager**, which also holds the reports addressed to no role and the
+pile's own entry, **For the architect**, **For the development manager**, **For
+a program manager**, and, only while epic mode is on, **Outside the open
+epics**. With epic mode off every report is under the role it is for and
+counted. While epic mode is on, a report is under its role only where the list
+of epic events starts that role's pass for it, in practice a report naming
+work in an open epic; a critical report starts a pass of its role whatever it
+names, so it is always under its role and counted. Every other report is in
+the group outside the open epics, under its sentence, and is not counted in N.
+Within a group critical reports come first, marked `critical:`, then the rest,
+the longest waiting first. A report is never worded or counted as blocked: the
+summary's "Blocked" leaves reports out, and the "Needs a human" line prints the
+reports outside the open epics as one line of their own, `Reports outside the
+open epics (N), not counted as waiting on anybody`.
+
+`yoyo status --blocked` prints every entry of every group of both lists.
+`yoyo status --json` carries the reports' groups as `standing.report_groups`,
+shaped as the Blocked list's groups are, with `critical: true` on a critical
+report, and the Blocked list's groups as `standing.blocked_groups`: each with its `key`,
 `name`, `says` where it has a sentence, `count`, `counted` (whether its count
 is in the Blocked count), and its `entries`, each naming the problem in
 `standing.problems` by its `identity`, with the `step` on an entry of your
 group, `decision` where the dashboard's decisions window decides it,
-`waits_on` on an entry waiting on other work, and `no_step` on an entry that
+`waits_on` on an entry waiting on other work, `not_woken` on an entry inside
+an open epic whose role nothing will wake, and `no_step` on an entry that
 names you and offers none. An entry in `needs_human` that names you and offers
 no step carries `no_step: true`. The dashboard draws the same groups from the
 same answer, and on an entry of your group that the decisions window decides
@@ -9824,8 +9864,8 @@ slowly or not at all`.
    queue nothing pulls, a run that ended owing a step on an item still open, a
    merge whose checks cannot be read); **blocked**, work waiting on a decision
    somebody has not made yet (stopped runs waiting on the development manager,
-   proposed changes waiting on their owner, reports nobody has handled, a step
-   only a person can take); and **degraded**, work still running, but slower
+   proposed changes waiting on their owner, a step only a person can take);
+   and **degraded**, work still running, but slower
    or limited, including work held until the AI provider has capacity for it.
    The blocked entries are shown in the groups of
    [the Blocked list](#the-blocked-list-in-groups), each a group that opens
@@ -9835,7 +9875,12 @@ slowly or not at all`.
    shows the command or the answers it takes. A group you open stays open
    until the page is reloaded. While epic mode is on, the work outside every
    open epic is the last group, with its sentence, and the Blocked heading's
-   count leaves it out.
+   count leaves it out. Directly after the Blocked list comes
+   [the list of reports not yet handled](#reports-not-yet-handled), headed
+   `Reports not yet handled: N` with its own count, closed when the page loads,
+   its groups closed too; each of its entries reads as a report not yet
+   handled, a critical one as a critical report not yet handled, and none is
+   called blocked.
    Last comes **Leftovers of
    finished work**, which opens closed with its count in the heading and is
    never counted as stalled: a finished run's entry on a closed item, and a run

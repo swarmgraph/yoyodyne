@@ -459,17 +459,31 @@ var standingWarningAgeSeconds = 5 * 60;
   // terminal's line and the Blocked list say it, rather than a count of the
   // entries marked outside_epics, because the list holds entries the
   // needs-a-human line does not carry. It is empty where there are none.
+  // The reports not yet handled that no pass will start for are counted the
+  // same way, from their own list's group (report_groups), and said apart.
   function outsideCounted(standing) {
-    var number = 0;
-    (standing.blocked_groups || []).forEach(function (group) {
-      if (group.key === "outside") {
-        number += group.count;
-      }
-    });
-    if (number === 0) {
+    var outsideOf = function (groups) {
+      var number = 0;
+      (groups || []).forEach(function (group) {
+        if (group.key === "outside") {
+          number += group.count;
+        }
+      });
+      return number;
+    };
+    var number = outsideOf(standing.blocked_groups);
+    var reports = outsideOf(standing.report_groups);
+    var parts = [];
+    if (number > 0) {
+      parts.push(number + " outside the open epics");
+    }
+    if (reports > 0) {
+      parts.push(count(reports, "report") + " outside the open epics");
+    }
+    if (parts.length === 0) {
       return "";
     }
-    return number + " outside the open epics, not counted as waiting on anybody";
+    return parts.join(" and ") + ", not counted as waiting on anybody";
   }
 
   // handCounted is how many decisions roles made need the operator's hand, in
@@ -1771,13 +1785,16 @@ var standingWarningAgeSeconds = 5 * 60;
     return localMoment(problem.since) + (named(problem.latest) ? "; latest " + localMoment(problem.latest) : "");
   }
 
-  function problemRow(problem) {
+  // problemRow is one problem as a row. stateSays, where given, is said in
+  // place of the problem's kind, as a report not yet handled is never said to
+  // be blocked.
+  function problemRow(problem, stateSays) {
     var entry = problem.entry;
     var yours = entry.mover === "operator" && !entry.no_step;
-    var row = el("li", "held problem problem-" + problem.kind + (yours ? " problem-yours" : ""));
+    var row = el("li", "held problem problem-" + (stateSays ? "report" : problem.kind) + (yours ? " problem-yours" : ""));
     var head = el("div", "held-head");
     head.appendChild(el("span", "held-kind", entry.label || entry.kind));
-    head.appendChild(el("span", "held-state", yours ? problem.kind + ", yours" : problem.kind));
+    head.appendChild(el("span", "held-state", stateSays || (yours ? problem.kind + ", yours" : problem.kind)));
     row.appendChild(head);
     row.appendChild(el("h3", "held-title", saidWhat(entry)));
     var facts = el("dl", "held-facts");
@@ -1940,11 +1957,79 @@ var standingWarningAgeSeconds = 5 * 60;
         if (entry.no_step) {
           row.appendChild(el("p", "held-reason", entry.no_step));
         }
+        if (entry.not_woken) {
+          row.appendChild(el("p", "held-reason", entry.not_woken));
+        }
         list.appendChild(row);
       });
       details.appendChild(list);
       section.appendChild(details);
     });
+    return section;
+  }
+
+  // renderReportGroups is the reports not yet handled, shown directly after
+  // the Blocked list and never inside it, in the read model's groups
+  // (report_groups). A report is never said to be blocked: each row reads as a
+  // report not yet handled, a critical one marked so in words, and the list
+  // has its own count. Every group is closed when the page loads.
+  function renderReportGroups(groups, problems) {
+    var byIdentity = {};
+    problems.forEach(function (problem) { byIdentity[problem.identity] = problem; });
+    var counted = 0;
+    var outside = 0;
+    groups.forEach(function (group) {
+      if (group.counted) {
+        counted += group.count;
+      } else {
+        outside += group.count;
+      }
+    });
+    var section = el("div", "problem-kind problem-kind-reports");
+    var whole = el("details", "report-groups");
+    whole.setAttribute("data-report-groups", "");
+    if (openBlockedGroups["reports"]) {
+      whole.setAttribute("open", "");
+    }
+    whole.addEventListener("toggle", function () {
+      if (whole.open) {
+        openBlockedGroups["reports"] = true;
+      } else {
+        delete openBlockedGroups["reports"];
+      }
+    });
+    var head = el("summary", "problem-kind-summary");
+    head.appendChild(el("h3", "problem-kind-heading", "Reports not yet handled: " + counted + (outside ? ", not counting " + outside + " outside the open epics" : "")));
+    whole.appendChild(head);
+    groups.forEach(function (group) {
+      var opened = "report:" + group.key;
+      var details = el("details", "report-group report-group-" + group.key.replace(/[^a-z0-9-]/g, "-"));
+      details.setAttribute("data-report-group", group.key);
+      if (openBlockedGroups[opened]) {
+        details.setAttribute("open", "");
+      }
+      details.addEventListener("toggle", function () {
+        if (details.open) {
+          openBlockedGroups[opened] = true;
+        } else {
+          delete openBlockedGroups[opened];
+        }
+      });
+      var summary = el("summary", "problem-kind-summary");
+      summary.appendChild(el("h4", "problem-kind-heading", group.name + ": " + group.count + (group.says ? ". " + group.says : "")));
+      details.appendChild(summary);
+      var list = el("ul", "held-list");
+      (group.entries || []).forEach(function (entry) {
+        var problem = byIdentity[entry.identity];
+        if (!problem) {
+          return;
+        }
+        list.appendChild(problemRow(problem, entry.critical ? "critical report not yet handled" : "report not yet handled"));
+      });
+      details.appendChild(list);
+      whole.appendChild(details);
+    });
+    section.appendChild(whole);
     return section;
   }
 
@@ -1970,6 +2055,9 @@ var standingWarningAgeSeconds = 5 * 60;
       var ofKind = problems.filter(function (problem) { return problem.kind === named.kind; });
       if (named.kind === "blocked" && standing.blocked_groups) {
         kinds.appendChild(renderBlockedGroups(standing.blocked_groups, ofKind));
+        if (standing.report_groups) {
+          kinds.appendChild(renderReportGroups(standing.report_groups, ofKind));
+        }
         return;
       }
       if (ofKind.length === 0) {
