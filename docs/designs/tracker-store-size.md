@@ -8,7 +8,7 @@ covers:
     - internal/beads
     - internal/maintain
     - internal/dolttool
-checked_at: 1c06799f44d9cdb989e43d7acbf0921efc86a47c
+checked_at: e2cd76fd692e750ca012eef874abe2354e30e0d2
 status: active
 revisions:
     - action: created
@@ -51,6 +51,10 @@ revisions:
       by: architect
       at: 2026-12-03T15:40:09.225887Z
       reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers: the one tracker reader and writer, the maintenance passes that run the rebuild and clear the backup folder, and the install of the pinned database program, each in the listing of internal this morning. The section is resent word for word; nothing the design says changes.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T18:38:36.475641Z
+      reason: 'Design corrections item (yoyodyne-jaxl), point 5: point 4 of this section said the regrowth figures are in ''that item''s diagnosis'' without a path, so a reader could not find it; the diagnosis is on main at docs/diagnoses/yoyodyne-ifd-428-238-store-regrowth.md (landed Nov 29) and is now named by path. Read at main e2cd76fd692e; nothing else in the section changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -102,6 +106,11 @@ approvals:
       by: harness
       at: 2026-12-03T15:40:09.225887Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4626, for document-4626.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 10
+      by: harness
+      at: 2026-12-04T18:38:36.475641Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5112, for document-5112.1 under the automatic approval policy
 ---
 # Keeping the tracker store small
 
@@ -132,7 +141,7 @@ The version of `dolt` the harness installs was chosen on November 22, 2026, on t
 1. A note saying a recurring pass left an item is written the first time a pass leaves it, and again only when one of these happens: the reason given changes; the same reason is given a second time in a row; or the same reason is given for the first time after the pass has been told to decide the item or ask about it. Those two later notes carry wording the first note does not, which the rules for an item a pass keeps leaving promise, so an unchanged reason writes at most three notes. Every other repeat with the same reason is counted in the harness's own state and shown wherever the note is shown, as "left again N times since" with the time of the latest. One ruling item collected about fifty such notes in three days; each was a write to the store and kept forever in its history.
 2. The automatic export no longer runs inside every write. The tracker reader and writer writes the export at most once every five minutes when something has changed, and always before any commit that carries the export, so what is committed is never older than the store.
 3. The dashboard's open and ready listings come from one shared listing refreshed at most once a minute, not from a tracker read on every page refresh. A reader that fails keeps the last good listing and its time, as the dashboard already does for its other sections. Build piece 10 widens this to every caller of those two listings.
-4. A value the harness keeps on an item to describe its present state, such as the reason a ready item has not started, is worded so that it stays the same while that state does. It names nothing that changes from one scheduling pass to the next while the item's own state does not, such as which item another developer slot took, a time, or a count. Where the new wording would be the same as what is kept, the harness writes nothing. The developer of the fix for the store's regrowth (yoyodyne-ifd.428.238) measured that nearly half of the 20,554 commits after the rebuild of November 19, 2026 were one such reason, rewritten only because it named the item another slot had taken; the figures are in that item's diagnosis. For each value the harness keeps this way, a test shows that two passes with the item's state unchanged write the value at most once. A reviewer checks that no new value of this kind names anything outside the item's own state.
+4. A value the harness keeps on an item to describe its present state, such as the reason a ready item has not started, is worded so that it stays the same while that state does. It names nothing that changes from one scheduling pass to the next while the item's own state does not, such as which item another developer slot took, a time, or a count. Where the new wording would be the same as what is kept, the harness writes nothing. The developer of the fix for the store's regrowth (yoyodyne-ifd.428.238) measured that nearly half of the 20,554 commits after the rebuild of November 19, 2026 were one such reason, rewritten only because it named the item another slot had taken; the figures are in that item's diagnosis, `docs/diagnoses/yoyodyne-ifd-428-238-store-regrowth.md`. For each value the harness keeps this way, a test shows that two passes with the item's state unchanged write the value at most once. A reviewer checks that no new value of this kind names anything outside the item's own state.
 
 Rejected: removing notes the harness writes, or merging old notes into one. Notes are append only by the operator's standing rule, and the chain of reasons runs through them.
 
