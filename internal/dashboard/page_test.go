@@ -790,8 +790,9 @@ func TestARenderWithoutNodeFailsUnlessDeclaredUnavailable(t *testing.T) {
 // of the three pop-ups reaches each of its four and is closed in another, the
 // page reaches its own four, and no scenario sets a style or sends the token
 // anywhere but as a bearer to this origin — render.js refuses both.
-// openGroup is a group of the Blocked list drawn open.
-var openGroup = regexp.MustCompile(`<details class="blocked-group[^>]*\sopen[\s=>]`)
+// openGroup is a group of the Blocked list drawn open: its folding button
+// says it is expanded.
+var openGroup = regexp.MustCompile(`data-fold="blocked:[^"]*" aria-expanded="true"`)
 
 func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 	node := renderer(t)
@@ -906,9 +907,9 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 	}
 	for scenario, expectations := range map[string][]string{
 		// A run whose clean-up was handed to the development manager is listed
-		// among the leftovers of finished work, in a group that opens closed, and
+		// among the leftovers of finished work, in a group that opens folded, and
 		// not counted as stalled.
-		"run-steps": {"Stalled (3): work on an open item", `<details class="problem-kind problem-kind-leftover">`, "Leftovers of finished work (1): on closed items, or cleanups handed to the development manager; none of it is counted as stalled", `<span class="held-state">leftover</span>`, "handed to the development manager in report report-0123456789abcdef0123456789abcdef", "Next tried after ",
+		"run-steps": {"Stalled (3): work on an open item", `data-fold="problems:leftover" aria-expanded="false"`, "Leftovers of finished work (1): on closed items, or cleanups handed to the development manager; none of it is counted as stalled", `<span class="held-state">leftover</span>`, "handed to the development manager in report report-0123456789abcdef0123456789abcdef", "Next tried after ",
 			"the development manager's — a clean-up of this run failed the same way on three maintenance passes in a row and was handed to her; her `retry-cleanup` has the next pass try it again"},
 		"pass-failures":            {"Problems: broken, stalled, blocked, or degraded", "Broken (1): part of the factory itself is not working: a part that is down, a task that keeps failing, or a record that cannot be read", `<span class="held-state">broken</span>`, "maintenance has failed 5 times", "2026-10-04 12:00 UTC; latest 2026-10-04 12:20 UTC", "5 runs spent on it", "none admitted yet", "factory-flow program manager factory-flow-pm", "development manager resolves the cause"},
 		"pass-failures-unreadable": {"product pass failures could not be read whole: permission denied"},
@@ -944,20 +945,22 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		"decisions": {
 			// The Blocked list in the read model's groups: what waits on the
 			// operator first, set apart in its words, each entry with every
-			// answer it takes; every group closed, its name and count shown.
-			`<details class="blocked-group blocked-group-yours blocked-yours" data-blocked-group="yours">`,
+			// answer it takes; every group folded, its name and count shown.
+			`<div class="blocked-group blocked-group-yours blocked-yours" data-blocked-group="yours">`,
+			`data-fold="blocked:yours" aria-expanded="false"`,
 			"&gt;&gt; Waiting on you: 3 &lt;&lt;",
 			"It asks: Approve or decline the proposed change amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d?",
 			`<code class="blocked-command">yoyo amendment approve amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d</code>`,
 			`<code class="blocked-command">yoyo amendment decline amendment-7c2b9e4d1a6f3c8e5b0d2f4a6c8e1b3d --reason "&lt;why&gt;"</code>`,
-			`<details class="blocked-group blocked-group-architect" data-blocked-group="architect">`,
+			`<div class="blocked-group blocked-group-architect" data-blocked-group="architect">`,
 			"Waiting on the Lead Product Manager: 1",
 			// A report not yet handled is never in the Blocked list: it is in
 			// its own list after it, with its own count, and is never said to
 			// be blocked.
-			`<details class="report-groups" data-report-groups>`,
-			"Reports not yet handled: 1",
-			`<details class="report-group report-group-product-manager" data-report-group="product-manager">`,
+			`<div class="report-groups" data-report-groups>`,
+			`data-fold="reports" aria-expanded="false">Reports not yet handled: 1</button>`,
+			`<li class="report-group report-group-product-manager" data-report-group="product-manager">`,
+			`data-fold="report:product-manager" aria-expanded="false">For the Lead Product Manager: 1</button>`,
 			"For the Lead Product Manager: 1",
 			`<span class="held-state">report not yet handled</span>`,
 			// The decisions window's controls are on the operator's entries too.
@@ -1033,9 +1036,11 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			"Nothing here is the operator's: only a change to the fundamental goals or an act only a person can perform is, and nothing here waits on one. Needs a human:",
 			// What waits on a person, counted per mover in the model's order: the
 			// operator's is the figure, and each role's and the harness's are
-			// beside it, out of the whole the terminal prints. The label opens
-			// the list.
-			`<button class="grouping-open tile-label" type="button" data-grouping="attention">Needs a human</button>`,
+			// beside it, out of the whole the terminal prints. "List the N items"
+			// under the figure opens the list of every entry waiting; the label
+			// opens nothing.
+			`<dt>Needs a human</dt>`,
+			`<button class="grouping-open tile-list" type="button" data-grouping="attention">List the 10 items</button>`,
 			`<span class="figure">1</span>`,
 			`<span class="unit">thing waiting on the operator</span>`,
 			`<span class="detail">of 10 things waiting in all; 1 decision a role made that needs your hand, counted as the harness's missing capability; the Lead Product Manager's: 3, the architect's: 2, the development manager's: 1, the harness's: 2</span>`,
@@ -1071,7 +1076,8 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		// In epic mode with nothing in the named epics ready, the free slots are
 		// said as free for that reason, and not as a problem.
 		"slots-epics": {
-			`<ul id="slots-for-epics" class="slots-idle" aria-label="Why the free developer slots take nothing in epic mode">`,
+			`data-fold="slots-for-epics" aria-expanded="true">Why the free developer slots take nothing in epic mode</button>`,
+			`<ul id="slots-for-epics" class="slots-idle">`,
 			`<li class="slot-idle">2 developer slots are free because nothing in the epics you named is ready to start, and while epic mode is on nothing outside them starts. This is not a problem; the members wait on:</li>`,
 			`<li class="slot-idle">In yoyodyne-ifd.429: Review threads (yoyodyne-ifd.429.3) has a change waiting on GitHub's checks</li>`,
 			`<li class="slot-idle">In yoyodyne-ifd.430: none of its 2 members still to do is ready to start</li>`,
@@ -1085,7 +1091,8 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		// The reports line yoyo status prints, and under it each addressee's
 		// figures in the model's words.
 		"unhandled-reports": {
-			`<ul id="unhandled-reports" class="usage-limits" aria-label="Unhandled reports">`,
+			`data-fold="unhandled-reports" aria-expanded="true">Unhandled reports</button>`,
+			`<ul id="unhandled-reports" class="usage-limits">`,
 			"Reports: 34 unhandled, 1 of them critical (development manager 27, Lead Product Manager 4, no role named 3); no pass reads those for the Lead Product Manager or those naming no role; read them with yoyo reports",
 			"development manager: 27 unhandled, 1 of them critical; a recurring pass reads them",
 			"Lead Product Manager: 4 unhandled; no pass reads them",
@@ -1093,7 +1100,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		},
 		"grouping-slots": {"developing, 15m elapsed, in developer slot 1, which prefers the reliability label"},
 		"quiet":          {"The harness is idle", "Nothing is running, and no conversation has a turn in flight.", "The backlog is empty", "Nothing ran in the last 7 days", "Nothing is recorded as spent: no run, conversation, branch review, side thread, or exchange here has a priced record.", "Nothing is broken, stalled, blocked, or degraded: nothing waits on anybody, and no work is held on provider capacity.", `<p id="managers-empty" class="empty">No instance of the program manager role is configured, and none has a restart request open.</p>`},
-		"degraded":       {`<span class="figure">—</span>`, `<li class="stage stage-unreadable">`, "Could not be read: the admitted work could not be read", `<button class="grouping-open pile-label" type="button" data-grouping="stage:developing">developing</button>`},
+		"degraded":       {`<span class="figure">—</span>`, `<li class="stage stage-unreadable">`, "Could not be read: the admitted work could not be read", `<span class="pile-label">developing</span>`, `<button class="grouping-open pile-list" type="button" data-grouping="stage:developing">List the 2 items</button>`},
 		"unreadable":     {"Could not be read: the recorded runs could not be read: open runs: input/output error", "Could not be read: the spend could not be read: open streams: input/output error", "yoyo doctor says whether bd answers in this checkout"},
 		// Nothing waits on the operator and everything waits on a role or the
 		// harness: the commonest real case. The operator's figure is zero, and
@@ -1204,7 +1211,9 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			`<h2 id="card-heading" class="popup-title">Triage names the phase a run stopped in</h2>`,
 			`<p class="card-run-preserved">preserved: stopped, reviewing — work preserved</p>`,
 			"reason: review: the reviewer asked for repair 3 times",
-			`<dd class="card-none">none</dd>`,
+			// The fields the item's record does not hold are named together in
+			// the card's one last line rather than a row each.
+			"<dt>Not recorded</dt>\n              <dd>Held by, Relevant goals — goals the change must not break, Parent</dd>",
 			"cost $18.62",
 		},
 		// The Needs-a-human list: every entry by what it is, in the terminal's
@@ -1296,11 +1305,11 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			}
 		}
 	}
-	// Every group of the Blocked list is closed when the page loads, and what
+	// Every group of the Blocked list is folded when the page loads, and what
 	// waits on the operator is the first group, shown even when it is empty.
 	for _, scenario := range []string{"decisions", "busy", "roles", "degraded"} {
 		body := page(scenario)
-		groups := strings.Count(body, `<details class="blocked-group`)
+		groups := strings.Count(body, `<div class="blocked-group`)
 		if groups == 0 || strings.Count(body, `data-blocked-group="`) != groups {
 			t.Errorf("the %s render draws no Blocked groups, or draws one as something else", scenario)
 		}
@@ -1311,7 +1320,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			t.Errorf("the %s render does not put what waits on the operator first", scenario)
 		}
 	}
-	if !strings.Contains(page("degraded"), ">Nothing waits on you</h4>") {
+	if !strings.Contains(page("degraded"), ">Nothing waits on you</button>") {
 		t.Errorf("the degraded render does not say that nothing waits on the operator")
 	}
 	// The held items are listed oldest hold first, in the order the model gave

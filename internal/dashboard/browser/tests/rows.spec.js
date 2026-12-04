@@ -8,27 +8,12 @@
 const { test, expect } = require("@playwright/test");
 const { openLoaded } = require("../samples");
 const { lists, rowsOnLoad, shownRows } = require("../lists");
-const { failsToday, marksNameTests, designPass } = require("../marks");
+const { failsToday, marksNameTests } = require("../marks");
 
-// The lists today's page fails this check on, each with why: each holds more
-// than rowsOnLoad entries in the long sample. The lists that hold fewer pass.
-const fix = "; " + designPass + " shows at most 10 rows on load, with a Show all button for the rest";
-const everyRow = { reason: "today's page shows every row of this list on load, with no Show all button" + fix };
-const detailsGroup = { reason: "today's page folds this group of the Blocked list closed with a details element, which opens to every row at once, with no Show all button" + fix };
-const marks = {
-  "Summary: Landed": everyRow,
-  "Summary: In progress": everyRow,
-  "Summary: Blocked": everyRow,
-  "Running now": everyRow,
-  "Blocked: Waiting on you": detailsGroup,
-  "Blocked: Waiting on the Lead Product Manager": detailsGroup,
-  "Blocked: Waiting on the architect": detailsGroup,
-  "Blocked: Waiting on the development manager": detailsGroup,
-  "Problems: Degraded": everyRow,
-  "Program managers": everyRow,
-  "Merge queue for main": everyRow,
-  "MCP calls by tool": everyRow,
-};
+// The lists today's page fails this check on, each with why. The design pass
+// shows at most 10 rows of every list on load, with a Show all button for the
+// rest, so none fails it now.
+const marks = {};
 marksNameTests(marks, lists.map((list) => list.name));
 
 for (const list of lists) {

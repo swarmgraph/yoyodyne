@@ -38,7 +38,9 @@
             <p id="summary-stopped" class="summary-stopped" role="alert" hidden></p>
             <dl id="summary-answers" class="answers">
               <div class="answer">
-                <dt>Landed</dt>
+                <dt>
+                  <button class="fold" type="button" data-fold="summary:Landed" aria-expanded="true">Landed</button>
+                </dt>
                 <dd>
                   <p class="answer-says">2 code changes</p>
                   <ul class="answer-lines">
@@ -61,10 +63,15 @@
                       </div>
                     </li>
                   </ul>
+                  <p class="show-all-line" hidden>
+                    <button class="show-all" type="button" data-show-all="summary:Landed">Show all 2</button>
+                  </p>
                 </dd>
               </div>
               <div class="answer">
-                <dt>Documents published</dt>
+                <dt>
+                  <button class="fold" type="button" data-fold="summary:Documents published" aria-expanded="true">Documents published</button>
+                </dt>
                 <dd>
                   <p class="answer-says">1 document</p>
                   <ul class="answer-lines">
@@ -78,10 +85,15 @@
                       </div>
                     </li>
                   </ul>
+                  <p class="show-all-line" hidden>
+                    <button class="show-all" type="button" data-show-all="summary:Documents published">Show all 1</button>
+                  </p>
                 </dd>
               </div>
               <div class="answer">
-                <dt>In progress</dt>
+                <dt>
+                  <button class="fold" type="button" data-fold="summary:In progress" aria-expanded="true">In progress</button>
+                </dt>
                 <dd>
                   <p class="answer-says">3 runs</p>
                   <ul class="answer-lines">
@@ -116,10 +128,15 @@
                       </div>
                     </li>
                   </ul>
+                  <p class="show-all-line" hidden>
+                    <button class="show-all" type="button" data-show-all="summary:In progress">Show all 3</button>
+                  </p>
                 </dd>
               </div>
               <div class="answer">
-                <dt>Blocked</dt>
+                <dt>
+                  <button class="fold" type="button" data-fold="summary:Blocked" aria-expanded="true">Blocked</button>
+                </dt>
                 <dd>
                   <p class="answer-says">2 things waiting on somebody other than you</p>
                   <ul class="answer-lines">
@@ -145,10 +162,15 @@
                       </div>
                     </li>
                   </ul>
+                  <p class="show-all-line" hidden>
+                    <button class="show-all" type="button" data-show-all="summary:Blocked">Show all 2</button>
+                  </p>
                 </dd>
               </div>
               <div class="answer">
-                <dt>Ended without landing</dt>
+                <dt>
+                  <button class="fold" type="button" data-fold="summary:Ended without landing" aria-expanded="true">Ended without landing</button>
+                </dt>
                 <dd>
                   <p class="answer-says">4 runs</p>
                   <ul class="answer-lines">
@@ -171,10 +193,15 @@
                       </div>
                     </li>
                   </ul>
+                  <p class="show-all-line" hidden>
+                    <button class="show-all" type="button" data-show-all="summary:Ended without landing">Show all 2</button>
+                  </p>
                 </dd>
               </div>
               <div class="answer">
-                <dt>Needs your decision</dt>
+                <dt>
+                  <button class="fold" type="button" data-fold="summary:Needs your decision" aria-expanded="true">Needs your decision</button>
+                </dt>
                 <dd>
                   <p class="answer-says">1 thing only you can do</p>
                   <ul class="answer-lines">
@@ -188,6 +215,9 @@
                       </div>
                     </li>
                   </ul>
+                  <p class="show-all-line" hidden>
+                    <button class="show-all" type="button" data-show-all="summary:Needs your decision">Show all 1</button>
+                  </p>
                 </dd>
               </div>
               <div class="answer">
@@ -222,9 +252,21 @@
               <span id="documents-due"></span>
             </p>
           </div>
-          <ul id="usage-limits" class="usage-limits" hidden></ul>
-          <ul id="owner-interventions" class="usage-limits" aria-label="The operator's interventions" hidden></ul>
-          <ul id="unhandled-reports" class="usage-limits" aria-label="Unhandled reports" hidden></ul>
+          <div id="usage-limits-block" class="folded-list" hidden>
+            <h3 id="usage-limits-head" class="list-head"></h3>
+            <ul id="usage-limits" class="usage-limits"></ul>
+            <p id="usage-limits-more" class="show-all-line" hidden></p>
+          </div>
+          <div id="owner-interventions-block" class="folded-list" hidden>
+            <h3 id="owner-interventions-head" class="list-head"></h3>
+            <ul id="owner-interventions" class="usage-limits"></ul>
+            <p id="owner-interventions-more" class="show-all-line" hidden></p>
+          </div>
+          <div id="unhandled-reports-block" class="folded-list" hidden>
+            <h3 id="unhandled-reports-head" class="list-head"></h3>
+            <ul id="unhandled-reports" class="usage-limits"></ul>
+            <p id="unhandled-reports-more" class="show-all-line" hidden></p>
+          </div>
           <div class="section-empty">
             <p id="band-empty" class="empty">The harness is idle: nothing is running, no conversation has a turn in flight, nothing is admitted, and nothing waits on anybody.</p>
           </div>
@@ -304,12 +346,17 @@
             <ul id="mcp-problems" class="degraded" hidden></ul>
             <ul id="mcp-list" class="held-list">
               <li class="held">
-                <h3 class="held-title">7 MCP call(s) in the last 24 hours: 4 made, 2 refused, 1 outcome not known</h3>
+                <h3 class="held-title">
+                  <button class="fold" type="button" data-fold="mcp-tools" aria-expanded="true">7 MCP call(s) in the last 24 hours: 4 made, 2 refused, 1 outcome not known</button>
+                </h3>
                 <ul class="held-list">
                   <li class="held-reason">mail.search (read): 4 made</li>
                   <li class="held-reason">mail.send (act): 1 refused, 1 outcome not known</li>
                   <li class="held-reason">asked for a tool not on the caller's list: 1 refused</li>
                 </ul>
+                <p class="show-all-line" hidden>
+                  <button class="show-all" type="button" data-show-all="mcp-tools">Show all 3</button>
+                </p>
                 <p class="held-reason">1 act call(s) in the record may or may not have happened; check each before it is asked again, with yoyo mcp calls --unknown at your terminal.</p>
               </li>
             </ul>

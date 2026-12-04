@@ -85,7 +85,7 @@ export GOTOOLCHAIN
 # outgrows it is a package to split.
 TEST_TIMEOUT ?= 43m
 
-.PHONY: build test race race-macos vet test-macos fmt fmtcheck toolchaincheck cachecheck check doccheck getting-started adoption validate-machine-home codex-resume dashboard-browser dashboard-browser-ready dashboard-browser-tools dist dist-verify clean-dist release release-notes
+.PHONY: build test race race-macos vet test-macos fmt fmtcheck toolchaincheck cachecheck check doccheck getting-started adoption validate-machine-home codex-resume dashboard-browser dashboard-browser-ready dashboard-browser-one-process dashboard-browser-tools dist dist-verify clean-dist release release-notes
 .NOTPARALLEL: check
 
 # Says which Go version the Go targets run on, before any of them runs. Where
@@ -573,20 +573,25 @@ codex-resume: cachecheck
 
 # The dashboard's browser tests: Playwright Test driving Chromium with no
 # window against the real page, served by the sample data server
-# (docs/designs/dashboard-browser-tests.md). They run where the harness runs
-# its own checks, never inside a developer run, whose sandbox will not let
-# Chromium start: as the path check for a change touching a path
+# (docs/designs/dashboard-browser-tests.md). The run that decides a change is
+# the harness's, where it runs its own checks outside a developer run's
+# sandbox: as the path check for a change touching a path
 # scripts/dashboard-browser.paths lists, and as the test of the environment
 # that provides a browser. `dashboard-browser-ready` runs the readiness test
 # alone, in the desktop window; `dashboard-browser` runs every test in both
-# windows. Node, the packages, or Chromium missing is a fact about the machine
+# windows. Chromium will not start normally inside a developer run's sandbox,
+# but started as one process it does, so a developer may run
+# `dashboard-browser-one-process`, every test in both windows with Chromium
+# started that way, as its own evidence; the harness's run outside the sandbox
+# still decides, and a crash of Chromium as one process counts nothing against
+# a change. Node, the packages, or Chromium missing is a fact about the machine
 # rather than the change, so each target then prints the line that tells the
 # harness the check could not run, naming the install command, and spends no
 # repair attempt. docs/developing-yoyo.md says how to run them by hand.
 DASHBOARD_BROWSER ?= internal/dashboard/browser
 NODE ?= node
 DASHBOARD_BROWSER_INSTALL = npm install --no-package-lock --ignore-scripts && npx playwright install chromium
-DASHBOARD_BROWSER_RUN = cd '$(DASHBOARD_BROWSER)' && YOYODYNE_GO='$(GO)' '$(NODE)' node_modules/@playwright/test/cli.js test
+DASHBOARD_BROWSER_RUN = cd '$(DASHBOARD_BROWSER)' && $(DASHBOARD_BROWSER_ENV) YOYODYNE_GO='$(GO)' '$(NODE)' node_modules/@playwright/test/cli.js test
 
 dashboard-browser-tools:
 	@if ! command -v '$(NODE)' >/dev/null 2>&1; then \
@@ -606,6 +611,10 @@ dashboard-browser-ready: dashboard-browser-tools cachecheck
 	$(DASHBOARD_BROWSER_RUN) --project desktop --grep @ready
 
 dashboard-browser: dashboard-browser-tools cachecheck
+	$(DASHBOARD_BROWSER_RUN)
+
+dashboard-browser-one-process: DASHBOARD_BROWSER_ENV = DASHBOARD_BROWSER_ONE_PROCESS=1
+dashboard-browser-one-process: dashboard-browser-tools cachecheck
 	$(DASHBOARD_BROWSER_RUN)
 
 clean-dist:

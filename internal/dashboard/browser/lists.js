@@ -35,15 +35,15 @@ function summaryAnswer(term, holds) {
   };
 }
 
-// panelList is a list drawn straight in one of the page's sections, whose
-// heading is the section's own.
-function panelList(name, section, rows, holds) {
+// panelList is a list the page's shell holds under its id, in a block of its
+// own with its heading and its Show all line.
+function panelList(name, id, holds) {
   return {
     name,
     holds,
     find(page) {
-      const region = page.locator("#" + section);
-      return { region, heading: region.locator(".panel-head"), rows: page.locator(rows) };
+      const region = page.locator("#" + id + "-block");
+      return { region, heading: page.locator("#" + id + "-head"), rows: page.locator("#" + id + " > li") };
     },
   };
 }
@@ -67,7 +67,7 @@ function blockedGroup(name, group, holds) {
     holds,
     find(page) {
       const region = page.locator(`#factory-kinds [data-blocked-group="${group}"]`);
-      return { region, heading: region.locator(":scope > summary"), rows: region.locator(":scope > .held-list > li") };
+      return { region, heading: region.locator(":scope > .problem-kind-heading"), rows: region.locator(":scope > .held-list > li") };
     },
   };
 }
@@ -88,20 +88,20 @@ function heldEntry(name, list, holds) {
 
 const lists = [
   summaryAnswer("Landed", 50),
-  summaryAnswer("In progress", 127),
-  summaryAnswer("Blocked", 11),
+  summaryAnswer("In progress", 160),
+  summaryAnswer("Blocked", 10),
   summaryAnswer("Ended without landing", 1),
   summaryAnswer("Needs your decision", 10),
-  panelList("Usage readings", "band", "#usage-limits > li", 2),
-  panelList("Unhandled reports", "band", "#unhandled-reports > li", 4),
-  panelList("Running now", "live", "#cards > li", 150),
+  panelList("Usage readings", "usage-limits", 2),
+  panelList("Unhandled reports", "unhandled-reports", 4),
+  panelList("Running now", "cards", 150),
   problemKind("Stalled", "stalled", 5),
   blockedGroup("Waiting on you", "yours", 50),
   blockedGroup("Waiting on the Lead Product Manager", "product-manager", 50),
   blockedGroup("Waiting on the architect", "architect", 50),
   blockedGroup("Waiting on the development manager", "development-manager", 50),
   problemKind("Degraded", "degraded", 12),
-  panelList("Program managers", "managers", "#managers-list > li", 50),
+  panelList("Program managers", "managers-list", 50),
   heldEntry("Merge queue for main", "queues-list", 63),
   heldEntry("MCP calls by tool", "mcp-list", 51),
 ];
