@@ -70,7 +70,7 @@ func (f FailingTask) Says() string {
 		return (runstate.PassFailure{Task: f.Task, Failures: f.Failures, FirstAt: f.FirstAt, WentWrong: f.WentWrong, Problem: f.Problem, FailureOutput: f.FailureOutput}).Says()
 	}
 	return fmt.Sprintf("the recurring task %s has failed before its first turn %d times in a row since %s: %s; latest: %s",
-		f.Task, f.Failures, f.FirstAt.UTC().Format(time.RFC3339), f.Cause.Describe(), singleLine(f.Problem, maxRefusalBytes))
+		f.Task, f.Failures, localMoment(f.FirstAt), f.Cause.Describe(), singleLine(f.Problem, maxRefusalBytes))
 }
 
 // Mark identifies one standing failure across readings: the task and the

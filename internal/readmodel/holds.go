@@ -455,7 +455,7 @@ func heldFor(runID, account string, reading decidedStanding, since time.Time) ba
 // development manager's.
 func refusedCarryOut(refused runstate.TriageCarryOut) string {
 	return fmt.Sprintf("the harness tried to carry out the %q the development manager decided and was refused by %s (%s, last at %s), so it is hers to move rather than the harness's: what clears it is %s",
-		refused.Decision, refused.Gate, strings.TrimSpace(refused.Refusal), refused.RefusedAt.UTC().Format(time.RFC3339), strings.TrimSpace(refused.Clears))
+		refused.Decision, refused.Gate, strings.TrimSpace(refused.Refusal), localMoment(refused.RefusedAt), strings.TrimSpace(refused.Clears))
 }
 
 // waitStands is the clause a hold closes on while a decision to wait on named

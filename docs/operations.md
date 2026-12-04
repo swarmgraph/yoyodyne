@@ -4358,7 +4358,7 @@ failing, the fourth line carries it under `Waiting on the harness`:
 
 ```text
 Waiting on the harness (1):
-  the tracker has not answered a listing since 2026-09-30T18:13:00Z: 2 listing(s) failed after their retries, the latest at 2026-09-30T18:23:00Z: bd list did not answer within its 2m0s bound on any of 3 attempts over 6m10s: … — the harness's — each listing its time limit killed is asked again, twice, before it is given up on, a pass carries on with what it could read and names what it could not, and the first listing that answers clears this
+  the tracker has not answered a listing since 2026-09-30 11:13 PDT: 2 listing(s) failed after their retries, the latest at 2026-09-30 11:23 PDT: bd list did not answer within its 2m0s bound on any of 3 attempts over 6m10s: … — the harness's — each listing its time limit killed is asked again, twice, before it is given up on, a pass carries on with what it could read and names what it could not, and the first listing that answers clears this
 ```
 
 `--json` carries it as an entry of kind `tracker-unanswered`, with the record
@@ -6362,7 +6362,7 @@ stall
 
 ```
 nothing has started on this product for 2h14m0s, with 3 item(s) ready
-  the session choosing work last recorded watching at 2026-09-01T06:05:00Z, and has said nothing since
+  the session choosing work last recorded watching at 2026-08-31 23:05 PDT, and has said nothing since
 ```
 
 The second line is the one to act on: a session whose last word was `stopped`
@@ -8382,7 +8382,7 @@ member of a named epic ready still does.
 
 ```text
 nothing started on this product for 7h30m0s from 2026-09-01T06:05:00Z, with 3 items ready; it cleared at 2026-09-01T13:35:00Z
-  the session choosing work last recorded watching at 2026-09-01T06:05:00Z, and has said nothing since
+  the session choosing work last recorded watching at 2026-08-31 23:05 PDT, and has said nothing since
   cleared by: 1 developer run(s) are in flight and still moving
 ```
 
@@ -11142,7 +11142,7 @@ harness's does:
 ```text
 Needs a human: nothing
 Waiting on the harness (1):
-  the recurring task development-manager-sweep has failed before its first turn 2 times in a row since 2026-09-26T06:39:00Z: the harness refused the message it composed for the pass; latest: scheduled pass's message is 47768 bytes, limit is 32768; … — the harness's — the harness refuses what it composed for the pass, which is a defect in the harness rather than anything waiting it out will end; every firing meets the same refusal until the harness is fixed, and the first firing that takes a turn clears this
+  the recurring task development-manager-sweep has failed before its first turn 2 times in a row since 2026-09-25 23:39 PDT: the harness refused the message it composed for the pass; latest: scheduled pass's message is 47768 bytes, limit is 32768; … — the harness's — the harness refuses what it composed for the pass, which is a defect in the harness rather than anything waiting it out will end; every firing meets the same refusal until the harness is fixed, and the first firing that takes a turn clears this
 ```
 
 Whose move it is follows the cause. A message the harness refused, or a turn it

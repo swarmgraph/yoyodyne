@@ -113,7 +113,7 @@ func attentionOfEveryKind(t *testing.T) map[AttentionKind]struct {
 			"the slack service has 2 copies running, where one should run: pid 77 on build 3d3d367a1b2c since " + localMoment(moment.Add(-time.Hour)) +
 				" (the supervisor's); pid 99 on build 1a2b3c4d5e6f, an old build, since " + localMoment(moment.Add(-2*time.Hour)) + " (not started by the supervisor, so it is left running; `kill 99` stops it)"},
 		AttentionFailingTask: {FailingTaskAttention(failingTask),
-			"the recurring task development-manager-sweep has failed before its first turn 2 times in a row since 2026-08-30T09:00:00Z: the harness refused the message it composed for the pass; latest: scheduled pass's message is 47768 bytes, limit is 32768"},
+			"the recurring task development-manager-sweep has failed before its first turn 2 times in a row since " + localMoment(time.Date(2026, 8, 30, 9, 0, 0, 0, time.UTC)) + ": the harness refused the message it composed for the pass; latest: scheduled pass's message is 47768 bytes, limit is 32768"},
 		AttentionHold: {intakeHoldAttention(brake),
 			"intake is held, since 2026-08-30T10:00:00Z: " + singleLine(brake.Account(), maxRefusalBytes) +
 				"; tripped by a run of yoyodyne-ifd.300: checks failed"},
@@ -150,7 +150,7 @@ func attentionOfEveryKind(t *testing.T) map[AttentionKind]struct {
 		AttentionHumanGate: {humanGateAttention("yoyodyne-ifd.209.7", HumanGateWait{Gate: "soak-reviewed", Statement: "the operator has judged the parity soak"}),
 			`yoyodyne-ifd.209.7 waits on the step "soak-reviewed", which only a person can take: the operator has judged the parity soak`},
 		AttentionUntracedPass: {untracedPassAttention(UntracedPass{Task: "factory-watch", Role: domain.RoleProgramManager, StartedAt: moment.Add(-time.Hour), Findings: 2, First: "reviews wait an hour for a slot"}),
-			"the pass of factory-watch at 2026-08-30T11:00:00Z reported 2 finding(s) and left no trace of them: no memory written, no lane report changed, no report filed, no work admitted; the first: reviews wait an hour for a slot"},
+			"the pass of factory-watch at " + localMoment(time.Date(2026, 8, 30, 11, 0, 0, 0, time.UTC)) + " reported 2 finding(s) and left no trace of them: no memory written, no lane report changed, no report filed, no work admitted; the first: reviews wait an hour for a slot"},
 		AttentionFactoryStall: {factoryStallAttention(FactoryStall{
 			Since: moment.Add(-6 * time.Hour), LastPull: moment.Add(-6 * time.Hour), Limit: 2 * time.Hour, At: moment,
 			Failures: []PassFailure{{Task: "development-manager-sweep", At: moment.Add(-time.Hour), Attempts: 6, Problem: "list work items: timed out"}},
@@ -162,7 +162,7 @@ func attentionOfEveryKind(t *testing.T) map[AttentionKind]struct {
 			FailingSince: moment.Add(-time.Hour), Failures: 3, LatestAt: moment,
 			Latest: "bd list did not answer within its 30s bound on any of 3 attempts over 1m40s",
 		}),
-			"the tracker has not answered a listing since 2026-08-30T11:00:00Z: 3 listing(s) failed after their retries, the latest at 2026-08-30T12:00:00Z: bd list did not answer within its 30s bound on any of 3 attempts over 1m40s"},
+			"the tracker has not answered a listing since " + localMoment(time.Date(2026, 8, 30, 11, 0, 0, 0, time.UTC)) + ": 3 listing(s) failed after their retries, the latest at " + localMoment(time.Date(2026, 8, 30, 12, 0, 0, 0, time.UTC)) + ": bd list did not answer within its 30s bound on any of 3 attempts over 1m40s"},
 		AttentionForgeCertificate: {forgeCertificateAttention(runstate.ForgeCertificateFailure{
 			SupervisorPID: 4242, Since: moment.Add(-time.Hour), Checks: 3, LatestAt: moment, Latest: "x509: certificate signed by unknown authority",
 		}),
@@ -184,7 +184,7 @@ func attentionOfEveryKind(t *testing.T) map[AttentionKind]struct {
 			Item: "yoyodyne-ifd.430.9", What: "renew the forge token", Reason: ownership.OperatorCredential, Cites: "report-1",
 			Record: CitedReport, Since: moment.Add(-time.Hour), Mover: ownership.ResolveBlockedOnAHuman(ownership.OperatorCredential),
 		}}}})[0],
-			"yoyodyne-ifd.430.9 is blocked on a human, says the program manager factory-pgm: renew the forge token (a credential or account only a person holds; since 2026-08-30T11:00:00Z)"},
+			"yoyodyne-ifd.430.9 is blocked on a human, says the program manager factory-pgm: renew the forge token (a credential or account only a person holds; since " + localMoment(time.Date(2026, 8, 30, 11, 0, 0, 0, time.UTC)) + ")"},
 		AttentionDocumentApproval: {documentApprovalAttention(DocumentApproval{
 			WriteID: "document-4.1", ConversationID: "chat-1", Agent: "product-manager", Owner: domain.RoleProductManager,
 			Action: "create", Document: "v2-goals", Kind: "goals", Title: "V2 goals", Directory: "docs/product",

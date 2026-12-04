@@ -141,7 +141,7 @@ func (d DivergedTargets) Validate() error {
 // DivergedTargetRecovery beside it.
 func (d DivergedTarget) Says() string {
 	return fmt.Sprintf("the target branch %s will not catch up to the remote's, so the harness chooses no work for it: %s; %s refused since %s",
-		d.TargetBranch, d.Held, count(d.Refusals, "promotion"), d.Since.UTC().Format(time.RFC3339))
+		d.TargetBranch, d.Held, count(d.Refusals, "promotion"), d.Since.Local().Format("2006-01-02 15:04 MST"))
 }
 
 // Mark names the divergence durably, so a surface that says it once can tell
