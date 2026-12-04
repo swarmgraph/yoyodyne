@@ -6,7 +6,12 @@ supports:
     - design-document-upkeep
 covers:
     - internal/chat/compact.go
-checked_at: 13f0097d91201cbae687208dc01dbad1ec4b11f5
+    - internal/backend/readcheckout.go
+    - internal/backend/claudecode/backend.go
+    - internal/backend/codex
+    - internal/chat/readcheckout.go
+    - internal/gitworktree/readcheckout.go
+checked_at: cdd64b82f404d278a4ed39452693cca18f5617cc
 status: active
 revisions:
     - action: created
@@ -21,6 +26,10 @@ revisions:
       by: architect
       at: 2026-12-03T22:34:27.992167Z
       reason: Point 5 said tool results count toward compaction through the context size the provider reports after each turn. The landed grant piece for the architect's read access (yoyodyne-eslc) counts them in bytes, added to the harness's own measure of the session against the existing session budget, which is what the point's own words about the existing rule applying unchanged meant. Read from internal/chat/compact.go at 9bda2e432b46. Point 5 now describes the code; points 1 to 4 and 6 are unchanged.
+    - action: amended
+      by: architect
+      at: 2026-12-04T19:11:33.986317Z
+      reason: 'Point 11 of the design corrections item (yoyodyne-jaxl): build piece 2 said the reviewer''s reading profile is given for every adapter that has one, which contradicts point 6 and the code at main 7398b1fe, where only an adapter whose sandbox confines reads to the checkout gives them (Claude Code yes, Codex no). The Context section also still said the code had not been read. Both now describe the code, and the build pieces say all three are built and where. Points 1 to 6 are unchanged.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -37,14 +46,19 @@ approvals:
       by: harness
       at: 2026-12-03T22:34:27.992167Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4972, for document-4972.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 3
+      by: harness
+      at: 2026-12-04T19:11:33.986317Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5139, for document-5139.1 under the automatic approval policy
 ---
 # The architect's conversation reads one clean checkout of main, with the reviewer's access and no more
 
 ## Context
 
-The operator decided on December 3, 2026 at about 11:05 PST that the architect should be able to read the code. Today every management role is refused every tool, so that text inside the evidence a role is given cannot make it read unrelated local files and send them out. The architect reads the repository only through the harness's repository read, at most six paths and two rounds a reply, which makes a document checked against code slow and often partial. The reviewer already reads one checkout with file reading, search and git commands that only read, inside the sandbox, with no network and no writes.
+The operator decided on December 3, 2026 at about 11:05 PST that the architect should be able to read the code. Before then every management role was refused every tool, so that text inside the evidence a role is given could not make it read unrelated local files and send them out. The architect read the repository only through the harness's repository read, at most six paths and two rounds a reply, which made a document checked against code slow and often partial. The reviewer already read one checkout with file reading, search and git commands that only read, inside the sandbox, with no network and no writes.
 
-This record was written from the work item and the existing designs. The adapter's tool settings, the reviewer's sandbox profile and the code that compacts a conversation were not read for it; the first build piece reads them first, and where they differ from what is said here, the code is described and this record is revised.
+This record was first written from the work item and the existing designs, before the adapter's tool settings, the reviewer's sandbox profile and the code that compacts a conversation had been read. The build read them, and where they differed this record was revised to describe the code: point 5 for how tool results are counted, point 6 for Codex, and build piece 2 for which adapters give the tools.
 
 ## Decision
 
@@ -70,12 +84,12 @@ This record was written from the work item and the existing designs. The adapter
 
 ## Build pieces
 
-Each is sized to the work item size rule, about 300 to 600 changed lines.
+Each was sized to the work item size rule, about 300 to 600 changed lines. All three are built, as main read at commit 7398b1fe on December 4, 2026.
 
-1. **The checkout keeper.** Create the product's clean checkout of main, move it between turns as decision 3 says, record the commit on each architect turn and in its account, and repair or recreate it when it is missing or dirty. It starts by reading how the reviewer's checkout is made and confined.
-2. **The grant through each adapter.** Give the architect's turns the reviewer's reading profile pointed at that checkout, for every adapter that has one, record the paths and searches the provider reports, and count tool results toward compaction as decision 5 says. Tests show a write, a network call and a read outside the checkout each refused.
-3. **The architect's briefing.** Tell the architect the checkout exists, at which commit, and that the repository read block remains the way to record exact evidence; drop from the briefing anything it now repeats.
+1. **The checkout keeper.** Create the product's clean checkout of main, move it between turns as decision 3 says, record the commit on each architect turn and in its account, and repair or recreate it when it is missing or dirty. Built in `internal/gitworktree/readcheckout.go`.
+2. **The grant through each adapter that confines reads.** Give the architect's turns the reviewer's reading tools pointed at that checkout, only through an adapter whose sandbox keeps reads inside the checkout, as decision 6 says; every other adapter gives none and the architect keeps the repository read block. Record the paths and searches the provider reports, and count tool results toward compaction as decision 5 says. Tests show a write, a network call and a read outside the checkout each refused. Built: an adapter says it confines reads by implementing `CheckoutReadsGiver` in `internal/backend/readcheckout.go`, and one that does not implement it gives no tools. Claude Code implements it in `internal/backend/claudecode/backend.go`, and its tests in `internal/backend/claudecode/checkoutreads_test.go` show the three refusals. Codex does not implement it, and `internal/backend/codex/checkoutreads_test.go` shows it gives none.
+3. **The architect's briefing.** Tell the architect the checkout exists, at which commit, and that the repository read block remains the way to record exact evidence; drop from the briefing anything it now repeats. Built in `internal/chat/readcheckout.go`, which offers the tools only when the adapter gives them, so the briefing never offers tools the turn will not hold.
 
 ## What a reviewer can check
 
-An architect turn's record names one commit; the files its tools read were at that commit; no tool it was given can write or reach the network; and no other management role was given the same tools.
+An architect turn's record names one commit; the files its tools read were at that commit; no tool it was given can write or reach the network; no other management role was given the same tools; and an adapter that does not confine reads to the checkout gives the architect no tools at all.
