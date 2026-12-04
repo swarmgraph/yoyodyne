@@ -66,6 +66,7 @@ var longLists = []longList{
 	{"standing", "operator_decisions", longEntries},
 	{"standing", "problems", longEntries},
 	{"standing", "blocked_groups[].entries", longEntries},
+	{"standing", "report_groups[].entries", longEntries},
 	{"standing", "program_managers", longEntries},
 	{"standing", "merge_queues[].entries", longQueueEntries},
 	{"standing", "mcp_calls.tools", longEntries},

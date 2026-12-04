@@ -2,27 +2,34 @@ package readmodel
 
 // The Blocked list in groups, worked out once for every surface.
 //
-// The Blocked list is the problems of kind blocked (problems.go). The design
-// for the Blocked list in groups (docs/designs/blocked-list-groups.md) puts
-// each of its entries in exactly one group, by who or what it waits on: what
-// the operator can move now first, each with the step he can take; then each
-// role; then other work; then faults in the harness; and, while epic mode is
-// on, work outside every open epic last, apart, and not counted as blocked.
-// The dashboard and `yoyo status` show these groups as they are here and
-// group nothing themselves.
+// The Blocked list is the problems of kind blocked (problems.go), less the
+// reports not yet handled. The design for the Blocked list in groups
+// (docs/designs/blocked-list-groups.md) puts each of its entries in exactly
+// one group, by who or what it waits on: what the operator can move now first,
+// each with the step he can take; then each role; then other work; then faults
+// in the harness; and, while epic mode is on, work outside every open epic
+// last, apart, and not counted as blocked. A report not yet handled is never
+// blocked work: it is in the list of reports not yet handled (GroupReports),
+// with groups and a count of its own, unless the operator owns it and has a
+// step to take. The dashboard and `yoyo status` show these groups as they are
+// here and group nothing themselves.
 //
-// Who an entry waits on is the ownership registry's answer the entry carries,
-// and whether its work item is outside the open epics is the start rule's
-// answer (maystart.Decision.Outside), asked through the standing's epic
-// records; neither is decided here.
+// Who an entry waits on is the ownership registry's answer the entry carries;
+// whether its work item is outside the open epics is the start rule's answer
+// (maystart.Decision.Outside), asked through the standing's epic records; and
+// whether a role's pass will start for it while epic mode is on is the list of
+// epic events (EpicWakeEvents). None of the three is decided here.
 
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
+	"github.com/mason-bryant/yoyodyne/internal/epicwake"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
+	"github.com/mason-bryant/yoyodyne/internal/report"
 )
 
 // The groups' keys, in the order the list shows them. A program manager's
@@ -52,7 +59,19 @@ const (
 	BlockedNoStepSays      = "This names you, but offers no step you can take; the harness has to be fixed"
 	blockedOtherWorkSays   = "Each waits on another item that is not finished."
 	blockedHarnessFaultSay = "Each is the harness's to fix, or names you without offering a step."
+	// ReportsName heads the list of reports not yet handled, and
+	// ReportsOutsideSays is the sentence its group outside the open epics
+	// carries.
+	ReportsName        = "Reports not yet handled"
+	ReportsOutsideSays = "These start no pass while epic mode is on: each names no work in an open epic and is not critical. They are read when epic mode is turned off, or when what they name joins an open epic."
 )
+
+// NotWokenSays is the sentence on an entry inside an open epic that its owner
+// names a role for and that nothing will start the role's pass for.
+func NotWokenSays(role Mover) string {
+	title := strings.TrimPrefix(role.WaitingOn(), "Waiting on ")
+	return "This waits on " + title + ", but nothing will start " + title + "'s pass for it; the harness has to be fixed"
+}
 
 // BlockedGroup is one group of the Blocked list: its key, its name, the
 // sentence it carries where it has one, how many entries it holds, whether
@@ -82,11 +101,15 @@ func (g BlockedGroup) Heading() string {
 // Decision is the key of the decision the dashboard's decisions window
 // approves, declines, or asks about (OperatorDecision.Key), on an entry of his
 // that is one; WaitsOn is the unfinished item an entry waiting on other work
-// waits for.
+// waits for. NotWoken is the sentence on an entry inside an open epic whose
+// role no pass will start for (NotWokenSays). Critical marks a critical report
+// in the list of reports not yet handled.
 type BlockedEntry struct {
 	Identity string        `json:"identity"`
 	Step     *OperatorStep `json:"step,omitempty"`
 	NoStep   string        `json:"no_step,omitempty"`
+	NotWoken string        `json:"not_woken,omitempty"`
+	Critical bool          `json:"critical,omitempty"`
 	Decision string        `json:"decision,omitempty"`
 	WaitsOn  string        `json:"waits_on,omitempty"`
 }
@@ -137,21 +160,74 @@ func (s OperatorStep) Lines() []string {
 }
 
 // EpicScope is what the grouping needs of epic mode: whether it is on, the open
-// epics, and whether a work item is outside every one of them.
+// epics, whether a work item is outside every one of them, and the events that
+// start a role's pass.
 type EpicScope struct {
 	On        bool
 	OpenEpics []string
 	// Outside answers for one work item, from the start rule.
 	Outside func(workItemID string) bool
+	// Events is the list of epic events owed now (EpicWakeEvents): while epic
+	// mode is on, a role's pass starts only for one of these.
+	Events []epicwake.Event
+}
+
+// Wakes reports whether, while epic mode is on, the role's pass will start for
+// an entry: the list of epic events holds an event for that role about the
+// entry's work item, or about its report. A document kept waiting for the
+// epics wakes its writer about the document, not about the members its event
+// lists for the pass to read, so it wakes no role for an entry. With epic mode
+// off every role's pass runs on its schedule, so every role is woken.
+func (s EpicScope) Wakes(role Mover, workItemID, reportID string) bool {
+	if !s.On {
+		return true
+	}
+	for _, event := range s.Events {
+		if MoverOf(event.Role) != role {
+			continue
+		}
+		if reportID != "" && event.Report == reportID {
+			return true
+		}
+		if workItemID == "" || strings.HasPrefix(event.Key, epicwake.HeldDocumentEvent) {
+			continue
+		}
+		if slices.Contains(event.Items, workItemID) {
+			return true
+		}
+		for _, naming := range event.Namings {
+			if naming.WorkItemID == workItemID {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// wakesFor is whether the pass an entry's owner stands for will start for it:
+// a program manager is woken for nothing while epic mode is on, because the
+// events it would owe go to the Lead Product Manager, so its entries are hers
+// where she is woken for them. It answers with the role whose group the entry
+// goes to.
+func (s EpicScope) wakesFor(entry Attention, reportID string) (Mover, bool) {
+	if entry.Mover == MoverProgramManager && s.On {
+		return MoverProductManager, s.Wakes(MoverProductManager, entry.WorkItemID, reportID)
+	}
+	return entry.Mover, s.Wakes(entry.Mover, entry.WorkItemID, reportID)
 }
 
 // epicScopeOf is the scope a standing's epic records give, and an empty one
 // where epic mode is off, could not be read, or nothing can ask the start rule.
-func epicScopeOf(epics *Epics, records EpicRecords) EpicScope {
+// The reports are the pile as the standing read it, for the list of epic
+// events.
+func epicScopeOf(epics *Epics, records EpicRecords, reports []report.Report, handlings []report.Handling) EpicScope {
 	if epics == nil || epics.Mode != epicscope.ModeEpic || records == nil {
 		return EpicScope{}
 	}
 	scope := EpicScope{On: true}
+	if epics.read {
+		scope.Events = EpicWakeEvents(epics, epics.record, epics.view, reports, handlings)
+	}
 	for _, epic := range epics.Open {
 		scope.OpenEpics = append(scope.OpenEpics, epic.WorkItemID)
 	}
@@ -208,6 +284,10 @@ func GroupBlocked(problems []Problem, scope EpicScope) []BlockedGroup {
 			add(BlockedHarnessFault, blockedFaultName, blockedHarnessFaultSay, true, listed)
 			continue
 		}
+		if IsUnhandledReport(entry) {
+			// A report not yet handled is not blocked work (GroupReports).
+			continue
+		}
 		if heldOnOtherWork(entry) {
 			listed.WaitsOn = entry.HeldWork.WaitsOn
 		}
@@ -216,6 +296,23 @@ func GroupBlocked(problems []Problem, scope EpicScope) []BlockedGroup {
 			continue
 		}
 		key, name, says := blockedGroupOf(entry)
+		if scope.On && roleGroup(key) {
+			// While epic mode is on, an entry is under a role only where the
+			// list of epic events starts that role's pass for it.
+			if role, woken := scope.wakesFor(entry, ""); woken {
+				if role != entry.Mover {
+					key, name, says = BlockedProductManager, role.WaitingOn(), ""
+				}
+			} else if entry.WorkItemID != "" {
+				// Inside an open epic and woken for by nobody: nobody will move
+				// it, which is the harness's to fix.
+				listed.NotWoken = NotWokenSays(entry.Mover)
+				key, name, says = BlockedHarnessFault, blockedFaultName, blockedHarnessFaultSay
+			} else {
+				add(BlockedOutside, blockedOutsideName, BlockedOutsideSays, false, listed)
+				continue
+			}
+		}
 		add(key, name, says, true, listed)
 	}
 	yours.Count = len(yours.Entries)
@@ -226,6 +323,103 @@ func GroupBlocked(problems []Problem, scope EpicScope) []BlockedGroup {
 		grouped = append(grouped, group)
 	}
 	return grouped
+}
+
+// roleGroup reports a group of the Blocked list for a role whose pass epic
+// mode starts only for an event: the Lead Product Manager's, the architect's,
+// the development manager's, or a program manager's, whose events go to the
+// Lead Product Manager.
+func roleGroup(key string) bool {
+	switch {
+	case key == BlockedProductManager, key == BlockedArchitect, key == BlockedDevelopmentManager:
+		return true
+	}
+	return key == BlockedProgramManager || strings.HasPrefix(key, BlockedProgramManager+":")
+}
+
+// IsUnhandledReport reports an entry that is a report not yet handled, or the
+// pile of them, and not the operator's: the list of reports not yet handled
+// holds it, never the Blocked list. One the operator owns stays in the Blocked
+// list, where it is a decision he owes or a fault in the harness.
+func IsUnhandledReport(entry Attention) bool {
+	return (entry.Kind == AttentionAddressedReport || entry.Kind == AttentionReports) && !entry.Mover.IsOperator()
+}
+
+// GroupReports is the list of reports not yet handled in groups, from the
+// problems list and the epic scope: one group for each role a report is for,
+// the Lead Product Manager's first and holding every report addressed to no
+// role, and, while epic mode is on, every report no role's pass will start for
+// last, apart, and not counted. A critical report starts a pass of the role it
+// is for whatever it names, so it is always under that role. Within a group
+// critical reports come first, then the rest, the longest waiting first.
+func GroupReports(problems []Problem, scope EpicScope) []BlockedGroup {
+	var keys []string
+	groups := map[string]*BlockedGroup{}
+	for _, problem := range problems {
+		if problem.Kind != ProblemBlocked || !IsUnhandledReport(problem.Entry) {
+			continue
+		}
+		entry := problem.Entry
+		reportID := ""
+		critical := false
+		if entry.Report != nil {
+			reportID = entry.Report.ID
+			critical = entry.Report.Severity == report.SeverityCritical
+		}
+		listed := BlockedEntry{Identity: problem.Identity, Critical: critical}
+		key, name, says, counted := reportGroupOf(entry)
+		if scope.On && !critical {
+			if _, woken := scope.wakesFor(entry, reportID); !woken || reportID == "" {
+				key, name, says, counted = BlockedOutside, blockedOutsideName, ReportsOutsideSays, false
+			}
+		}
+		group, seen := groups[key]
+		if !seen {
+			group = &BlockedGroup{Key: key, Name: name, Says: says, Counted: counted}
+			groups[key] = group
+			keys = append(keys, key)
+		}
+		group.Entries = append(group.Entries, listed)
+	}
+	grouped := []BlockedGroup{}
+	for _, key := range blockedOrder(keys) {
+		group := *groups[key]
+		slices.SortStableFunc(group.Entries, func(a, b BlockedEntry) int {
+			switch {
+			case a.Critical == b.Critical:
+				return 0
+			case a.Critical:
+				return -1
+			}
+			return 1
+		})
+		group.Count = len(group.Entries)
+		grouped = append(grouped, group)
+	}
+	return grouped
+}
+
+// reportGroupOf is the group of the list of reports a report goes to by the
+// owner it carries: the role it is for, the Lead Product Manager where it is
+// for none.
+func reportGroupOf(entry Attention) (key, name, says string, counted bool) {
+	switch entry.Mover {
+	case MoverProductManager, MoverUnnamed, "":
+		return BlockedProductManager, reportsFor(MoverProductManager), "", true
+	case MoverArchitect:
+		return BlockedArchitect, reportsFor(MoverArchitect), "", true
+	case MoverDevelopmentManager:
+		return BlockedDevelopmentManager, reportsFor(MoverDevelopmentManager), "", true
+	case MoverProgramManager:
+		return BlockedProgramManager, "For a program manager", "", true
+	}
+	return BlockedMover + ":" + string(entry.Mover), reportsFor(entry.Mover), "", true
+}
+
+// reportsFor is the name of the group of reports for one owner: "For the
+// architect".
+func reportsFor(mover Mover) string {
+	return "For " + strings.TrimPrefix(mover.WaitingOn(), "Waiting on ")
 }
 
 func isOpenEpic(scope EpicScope, item string) bool {
@@ -328,10 +522,14 @@ func BlockedCount(groups []BlockedGroup) int {
 }
 
 // MarkOutsideEpics marks each entry of the needs-a-human line that the
-// Blocked list's groups put outside the open epics, and clears the mark on
-// every other, so the line's counts by owner leave that work out.
+// Blocked list's groups, or the groups of reports not yet handled, put outside
+// the open epics, and clears the mark on every other, so the line's counts by
+// owner leave that work out.
 func (s *Standing) MarkOutsideEpics() {
 	outside := outsideIdentities(s.BlockedGroups)
+	for identity := range outsideIdentities(s.ReportGroups) {
+		outside[identity] = true
+	}
 	for index := range s.NeedsHuman {
 		s.NeedsHuman[index].OutsideEpics = outside[string(ProblemBlocked)+":"+attentionIdentity(s.NeedsHuman[index])]
 	}
@@ -346,6 +544,21 @@ func OutsideEpicsCount(groups []BlockedGroup) int {
 		}
 	}
 	return 0
+}
+
+// ReportsCount is how many reports not yet handled the list of them counts:
+// every group's but the one outside the open epics.
+func ReportsCount(groups []BlockedGroup) int { return BlockedCount(groups) }
+
+// listedIdentities is the identities of every problem a list's groups hold.
+func listedIdentities(groups []BlockedGroup) map[string]bool {
+	listed := map[string]bool{}
+	for _, group := range groups {
+		for _, entry := range group.Entries {
+			listed[entry.Identity] = true
+		}
+	}
+	return listed
 }
 
 // outsideIdentities is the identities of the problems the grouping put
@@ -515,12 +728,12 @@ func writtenStep(text string) (OperatorStep, bool) {
 	return OperatorStep{Does: text}, true
 }
 
-// RenderBlocked is the Blocked list as `yoyo status` prints it. A terminal
-// cannot fold a list, so it prints one line for each group with its name and
-// count, and the line for the work outside the open epics carries its
-// sentence. Under the operator's group it prints every entry with its step;
-// it prints the other groups' entries only where all is set, which is
-// `yoyo status --blocked`.
+// RenderBlocked is the Blocked list as `yoyo status` prints it, and after it
+// the list of reports not yet handled. A terminal cannot fold a list, so it
+// prints one line for each group with its name and count, and the line for the
+// work outside the open epics carries its sentence. Under the operator's group
+// it prints every entry with its step; it prints the other groups' entries,
+// and the reports, only where all is set, which is `yoyo status --blocked`.
 func (s Standing) RenderBlocked(all bool) string {
 	if s.BlockedGroups == nil {
 		return ""
@@ -570,7 +783,52 @@ func (s Standing) RenderBlocked(all bool) string {
 			if entry.NoStep != "" {
 				rendered.WriteString("      " + entry.NoStep + "\n")
 			}
+			if entry.NotWoken != "" {
+				rendered.WriteString("      " + entry.NotWoken + "\n")
+			}
 		}
 	}
+	s.renderReportGroups(&rendered, problems, all)
 	return s.Titles.Cite(rendered.String())
+}
+
+// renderReportGroups is the list of reports not yet handled as `yoyo status`
+// prints it after the Blocked list: its head and count, then one line for each
+// group with its name and count, the line for the reports outside the open
+// epics carrying its sentence. It prints each group's reports only where all
+// is set, each critical one marked so in words.
+func (s Standing) renderReportGroups(rendered *strings.Builder, problems map[string]Problem, all bool) {
+	if s.ReportGroups == nil {
+		return
+	}
+	head := fmt.Sprintf("%s: %d", ReportsName, ReportsCount(s.ReportGroups))
+	for _, group := range s.ReportGroups {
+		if !group.Counted && group.Count > 0 {
+			head += fmt.Sprintf(", not counting %d outside the open epics", group.Count)
+		}
+	}
+	rendered.WriteString(head + "\n")
+	for _, group := range s.ReportGroups {
+		line := "  " + group.Heading()
+		if group.Key == BlockedOutside {
+			line += " — " + group.Says
+		}
+		rendered.WriteString(line + "\n")
+		if !all {
+			continue
+		}
+		for _, entry := range group.Entries {
+			problem, found := problems[entry.Identity]
+			if !found {
+				continue
+			}
+			waiting := problem.Entry
+			waiting.titles = s.Titles
+			mark := ""
+			if entry.Critical {
+				mark = "critical: "
+			}
+			fmt.Fprintf(rendered, "    - %s%s — %s\n", mark, waiting.CitedWhat(), waiting.CitedWhose())
+		}
+	}
 }

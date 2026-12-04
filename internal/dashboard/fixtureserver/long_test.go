@@ -116,6 +116,13 @@ func TestTheLongSampleCarriesWhatMakesAPageHardToLayOut(t *testing.T) {
 	readings, _ := longReadings(t)
 	noSpace := regexp.MustCompile(`\S{80,}`)
 	for _, list := range longLists {
+		// The list of reports not yet handled names each report only by the
+		// identity of its entry in the problems list, and the page draws that
+		// problem's row, whose words the problems list carries long; the list
+		// itself holds no words to lengthen, so it is held only to its length.
+		if list.path == "report_groups[].entries" {
+			continue
+		}
 		var unbrokenFound, titleFound bool
 		listsAt(readings[list.reading], list.path, func(parent map[string]any, key string) {
 			walkStrings(parent[key], func(key, value string) (string, bool) {

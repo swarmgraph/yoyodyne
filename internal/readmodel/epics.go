@@ -144,6 +144,14 @@ type Epics struct {
 	// why what was refused could not be read.
 	ItemsProblem      string `json:"items_problem,omitempty"`
 	NotStartedProblem string `json:"not_started_problem,omitempty"`
+
+	// record and view are the record of the named epics and what is kept of
+	// their progress, as this reading read them, so the Blocked list can ask
+	// the list of epic events (EpicWakeEvents) which role a pass starts for.
+	// read says they were read with epic mode on.
+	record epicscope.Record
+	view   epicprogress.View
+	read   bool
 }
 
 // FactoryWideStart is whether one kind of work may start, and why not.
@@ -247,6 +255,7 @@ func readEpics(ctx context.Context, sources Sources, standing Standing, needs []
 		// Membership is then the record's alone, for showing only.
 		view = epicprogress.View{Record: record}
 	}
+	epics.record, epics.view, epics.read = record, view, true
 	facts := epicFacts{
 		record:   record,
 		view:     view,

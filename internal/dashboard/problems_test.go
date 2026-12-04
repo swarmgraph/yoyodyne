@@ -42,7 +42,7 @@ func TestEveryStandingFixtureCarriesItsDerivedProblems(t *testing.T) {
 		if len(standing.NeedsHuman) != line {
 			t.Errorf("fixture %s has a problem of the operator's its needs-a-human line does not carry", name)
 		}
-		want := problemMembers(t, standing.Problems, standing.ProblemsProblem, standing.BlockedGroups)
+		want := problemMembers(t, standing.Problems, standing.ProblemsProblem, standing.BlockedGroups, standing.ReportGroups)
 		if strings.HasSuffix(strings.TrimRight(string(body), " \n"), ",\n"+want+"\n}") {
 			continue
 		}
@@ -71,12 +71,12 @@ func TestEveryStandingFixtureCarriesItsDerivedProblems(t *testing.T) {
 // fixtures do, and render.js supplies the words the page shows.
 var zonedKinds = map[string]bool{"failing-task": true, "capacity-degraded": true, "heavy-check-kept": true}
 
-// problemMembers is the problems, the problem with them, and the Blocked
-// list's groups as the members a
+// problemMembers is the problems, the problem with them, the Blocked list's
+// groups, and the groups of reports not yet handled as the members a
 // standing fixture ends with, indented as the fixtures are. The fixture's own
 // text is held to it, so a fixture that leaves the list out, or carries a
 // sentence the list does not, differs.
-func problemMembers(t *testing.T, problems []readmodel.Problem, problem string, groups []readmodel.BlockedGroup) string {
+func problemMembers(t *testing.T, problems []readmodel.Problem, problem string, groups, reports []readmodel.BlockedGroup) string {
 	t.Helper()
 	encoded, err := json.Marshal(problems)
 	if err != nil {
@@ -97,7 +97,8 @@ func problemMembers(t *testing.T, problems []readmodel.Problem, problem string, 
 		Problems        []map[string]any         `json:"problems"`
 		ProblemsProblem string                   `json:"problems_problem,omitempty"`
 		BlockedGroups   []readmodel.BlockedGroup `json:"blocked_groups"`
-	}{generic, problem, groups}, "", "  ")
+		ReportGroups    []readmodel.BlockedGroup `json:"report_groups"`
+	}{generic, problem, groups, reports}, "", "  ")
 	if err != nil {
 		t.Fatal(err)
 	}
