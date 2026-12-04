@@ -4,6 +4,13 @@ kind: design
 title: Who owns what, and when it reaches the operator
 supports:
     - v1-goals
+covers:
+    - internal/ownership
+    - internal/readmodel/operatoraction.go
+    - internal/readmodel/amendments.go
+    - internal/runstate/amendment.go
+    - internal/chat/amendmentdecision.go
+checked_at: 16d93ff4e7eafd5300b11de1c2a8689d2547ade8
 status: active
 revisions:
     - action: created
@@ -82,6 +89,10 @@ revisions:
       by: architect
       at: 2026-11-26T10:46:04.096648Z
       reason: Written whole again from main at 7b966a408cc0, replacing the handed-back revision (document-3851.1). The list of kinds points to the table; the closed list covers a concern and a merge left to a person; five rows say what the code does; two subsections describe the step checks (yoyodyne-r3xa) and what credential means (yoyodyne-e427) from internal/ownership; the reviewer joins the escalation ladder; asks meet the step checks once yoyodyne-ifd.430.101 is built. Links to stopped-run recovery and follow-ups name the files only.
+    - action: amended
+      by: architect
+      at: 2026-12-04T01:52:42.690278Z
+      reason: 'yoyodyne-ihd7.8: the design now names the code it describes, checked against main at 16d93ff4: the ownership package, the operator''s waiting list in the read model, and the record, decision and display of proposed changes. The section text is unchanged; only the list of code is added. internal/amendment is left to the decision record on who approves a change to intent, which already names it.'
 approvals:
     - policy: approvals.designs
       revision: 1
@@ -173,6 +184,11 @@ approvals:
       by: harness
       at: 2026-11-26T10:46:04.096648Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4115, for document-4115.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 19
+      by: harness
+      at: 2026-12-04T01:52:42.690278Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5031, for document-5031.1 under the automatic approval policy
 ---
 # Who owns what, and when it reaches the operator
 
