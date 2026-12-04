@@ -60,8 +60,9 @@ const (
 	// for the team's merge, so it would name none of them. Format 4 added the
 	// KeptCheckout flag for the same reason, format 5 the CheaperFirst flag,
 	// format 6 ConflictAt, format 7 SlotAskedAt, and format 8 the ConflictModel
-	// flag, and format 9 the LeftProcesses flag.
-	runIndexVersion = 9
+	// flag, format 9 the LeftProcesses flag, and format 10 the DesignPieces
+	// flag.
+	runIndexVersion = 10
 	runIndexName    = ".run-index.json"
 	runIndexLock    = ".run-index.lock"
 	// maxEncodedRunIndexBytes bounds what reading the index will take in. An
@@ -116,6 +117,10 @@ type runIndexEntry struct {
 	// (State.LeftProcesses), which yoyo status names whether or not the run has
 	// ended. Format 8 did not hold it.
 	LeftProcesses bool `json:"left_processes,omitempty"`
+	// DesignPieces is a run whose landed architect's document names build pieces
+	// the Lead Product Manager has not been woken for
+	// (State.DesignPiecesWaiting). Format 9 did not hold it.
+	DesignPieces bool `json:"design_pieces,omitempty"`
 }
 
 func runIndexEntryOf(state State) runIndexEntry {
@@ -135,6 +140,7 @@ func runIndexEntryOf(state State) runIndexEntry {
 		SlotAskedAt:   conflictSlotAsked(state),
 		ConflictModel: state.ConflictModel != nil,
 		LeftProcesses: len(state.LeftProcesses) > 0,
+		DesignPieces:  state.DesignPiecesWaiting(),
 	}
 }
 
@@ -160,6 +166,7 @@ func (e runIndexEntry) covers(next runIndexEntry) bool {
 		(e.CheaperFirst || !next.CheaperFirst) &&
 		(e.ConflictModel || !next.ConflictModel) &&
 		(e.LeftProcesses || !next.LeftProcesses) &&
+		(e.DesignPieces || !next.DesignPieces) &&
 		!e.ConflictAt.Before(next.ConflictAt) &&
 		!e.SlotAskedAt.Before(next.SlotAskedAt)
 }
@@ -174,6 +181,7 @@ func (e runIndexEntry) widened(next runIndexEntry) runIndexEntry {
 	next.CheaperFirst = next.CheaperFirst || e.CheaperFirst
 	next.ConflictModel = next.ConflictModel || e.ConflictModel
 	next.LeftProcesses = next.LeftProcesses || e.LeftProcesses
+	next.DesignPieces = next.DesignPieces || e.DesignPieces
 	if next.ConflictAt.Before(e.ConflictAt) {
 		next.ConflictAt = e.ConflictAt
 	}

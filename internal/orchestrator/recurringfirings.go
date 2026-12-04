@@ -353,6 +353,24 @@ func (t Trigger) candidates(ctx context.Context, outage runstate.ProviderOutage,
 			})
 		}
 	}
+	// An architect's document that landed naming build pieces is put to the Lead
+	// Product Manager the same way, as a firing of her task in place of its own,
+	// and after any critical report waiting, which takes her conversation first
+	// (designlandingwake.go).
+	if !away && delivering == "" {
+		name, task, pending, err := t.designLandingsWaiting()
+		if err != nil {
+			problems = append(problems, err)
+		}
+		if len(pending) > 0 {
+			delivering = name
+			due := pending[0].UpdatedAt
+			if taskDue, dueKnown := dues[name]; dueKnown && taskDue.Before(due) {
+				due = taskDue
+			}
+			candidates = append(candidates, t.designLandingCandidate(name, task, pending, due))
+		}
+	}
 	for _, name := range t.names() {
 		task := t.Tasks[name]
 		if !task.Enabled || name == delivering {
