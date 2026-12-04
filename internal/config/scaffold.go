@@ -1267,6 +1267,15 @@ landing_checks: []
 #   main_checks:
 #     - go test -race ./...
 main_checks: []
+# Checks the forge runs on every push to the target branch, named as the forge
+# shows them (on GitHub, the job name). The supervisor reads their result for
+# the branch's head instead of running anything here for them, and waits for
+# them up to execution.main_forge_wait_limit (2h unless set; at least 30m) from
+# the head's commit time. Nothing pairs one with a command in main_checks: take
+# a command off main_checks yourself where the forge's check stands for it.
+# Empty reads nothing from the forge.
+#
+#   main_forge_checks: [race, test, vet]
 # The configured checks the harness's merge queue runs on a candidate, each run
 # whole on exactly the candidate commit, and the one check it adds, told only the
 # Go packages the change touches, to a candidate whose approved head has no

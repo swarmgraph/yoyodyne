@@ -58,7 +58,7 @@ When a configuration fails its checks, every problem is reported at once, not on
 
 ## What it connects to
 
-Nearly every other part reads it. The scheduler reads the developer slots, their preferences, the queue reading interval, the failure brake, and the limit on pull requests waiting for a person. Developer runs read the check lists and time limits, the usage limit waits, and the models. The merge queue reads its switch, its checks, its batch size, and when a step is overdue. The main branch check reads its commands and schedule. The provider adapters read the providers, accounts, models, effort, and what a Claude Code or Codex invocation is given beside its prompt. Research and outside files read their own sections. The reviewer's copy of a change and the size check in front of the checks both read the review limits, so they always agree.
+Nearly every other part reads it. The scheduler reads the developer slots, their preferences, the queue reading interval, the failure brake, and the limit on pull requests waiting for a person. Developer runs read the check lists and time limits, the usage limit waits, and the models. The merge queue reads its switch, its checks, its batch size, and when a step is overdue. The main branch check reads its commands and schedule, and the checks it reads from the forge instead with their wait limit. The provider adapters read the providers, accounts, models, effort, and what a Claude Code or Codex invocation is given beside its prompt. Research and outside files read their own sections. The reviewer's copy of a change and the size check in front of the checks both read the review limits, so they always agree.
 
 The part descriptions folder is one fixed folder, `docs/parts`, and not a setting, and it is not among the protected document folders, so a developer whose change makes a description untrue may correct it.
 
@@ -74,6 +74,7 @@ The main defaults, held in code:
 | Queue reading interval | 1 minute |
 | Forge check interval | 5 minutes |
 | Main branch check interval | 4 hours |
+| Wait for the forge's checks on the main branch's head, from its commit time | 2 hours |
 | Wait before restarting onto a new build | 15 minutes |
 | Build cache size | 40 GiB |
 | Merge queue batch | 4 code changes |

@@ -54,6 +54,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/maintain"
 	"github.com/mason-bryant/yoyodyne/internal/maintenancejob"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
+	"github.com/mason-bryant/yoyodyne/internal/publish"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/redeploy"
 	"github.com/mason-bryant/yoyodyne/internal/releasecut"
@@ -1021,12 +1022,13 @@ func (p *product) forgeCheck(repository string, log func(format string, args ...
 
 // mainCheck is the run of the project's main_checks on the head of the branch
 // runs land on, on a schedule of its own every execution.main_check_interval,
-// whether or not the maintenance pass is enabled (internal/maincheck). A
-// project that lists no main checks, or a supervisor with no process runner,
-// has none, and nil is returned with no error.
+// whether or not the maintenance pass is enabled (internal/maincheck), and the
+// reading of main_forge_checks from the forge for the same head. A project
+// that lists neither, or a supervisor with no process runner, has none, and nil
+// is returned with no error.
 func (p *product) mainCheck(repository string, log func(format string, args ...any)) (*maincheck.Check, error) {
 	cfg := p.resolved.Config
-	if p.runner == nil || len(cfg.MainChecks) == 0 {
+	if p.runner == nil || (len(cfg.MainChecks) == 0 && len(cfg.MainForgeChecks) == 0) {
 		return nil, nil
 	}
 	runs, err := runstate.NewMainCheckStore(p.stateRoot, cfg.Product.ID)
@@ -1054,14 +1056,23 @@ func (p *product) mainCheck(repository string, log func(format string, args ...a
 			Permits:           heavyCheckPermits(cfg, p.stateRoot, p.runner),
 			FailingTests:      cfg.FailingTests,
 		},
-		CheckTimeout: cfg.Execution.LandingCheckTimeout.Duration(),
-		Runs:         runs,
-		Reports:      reports,
-		Product:      cfg.Product.ID,
-		RepositoryID: string(cfg.Product.RepositoryID),
-		Build:        buildinfo.Commit(),
-		Now:          p.now,
-		Log:          log,
+		CheckTimeout:   cfg.Execution.LandingCheckTimeout.Duration(),
+		Runs:           runs,
+		Reports:        reports,
+		Product:        cfg.Product.ID,
+		RepositoryID:   string(cfg.Product.RepositoryID),
+		Build:          buildinfo.Commit(),
+		Now:            p.now,
+		Log:            log,
+		ForgeChecks:    append([]string(nil), cfg.MainForgeChecks...),
+		ForgeWaitLimit: cfg.Execution.MainForgeWaitLimitInForce(),
+		Forge: publish.GitHub{
+			Runner:       p.runner,
+			Dir:          repository,
+			Remote:       cfg.Execution.Remote,
+			PushRemote:   cfg.Execution.PushRemote,
+			RedactValues: execution.SensitiveEnvironmentValues(p.environ),
+		},
 	}, nil
 }
 

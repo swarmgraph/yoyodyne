@@ -485,7 +485,6 @@ func newResolution() *resolution {
 			"execution.work_poll":                                  OriginDefault,
 			"execution.forge_check_interval":                       OriginDefault,
 			"execution.main_check_interval":                        OriginDefault,
-			"execution.main_forge_wait_limit":                      OriginDefault,
 			"execution.redeploy_drain_limit":                       OriginDefault,
 			"execution.build_cache_limit_gib":                      OriginDefault,
 			"execution.factory_stall_after":                        OriginDefault,

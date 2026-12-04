@@ -1151,6 +1151,10 @@ report naming the commit, both runs' failing tests, the last commit that passed
 on its first try and the commits between. Either way the next run waits for the branch to move. A run that could not run files a
 warning and is tried again ten minutes later. While a run is under way, the supervisor
 waits for it to finish before it moves onto a new build.
+For a project that lists `main_forge_checks`, the supervisor also reads the
+forge's result for those checks on the branch's head every ten minutes instead
+of running them here, and `yoyo status` shows a line for each source in use
+([reading the forge's result instead](configuration.md#reading-the-forges-result-instead)).
 [The checks run on main](configuration.md#the-checks-run-on-main) has the rest.
 
 ### The supervisor's forge check

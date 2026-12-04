@@ -75,7 +75,8 @@ func (c Checker) results(ctx context.Context, naming epicprogress.Naming, id, co
 			for _, check := range run.Checks {
 				commands = append(commands, check.Command)
 			}
-			if run.Commit == commit && config.CheckSetDigest(commands) == want && !slices.ContainsFunc(run.Checks, couldNotRun) {
+			// A forge reading names the forge's checks, not commands run here.
+			if run.From == runstate.MainCheckFromHere && run.Commit == commit && config.CheckSetDigest(commands) == want && !slices.ContainsFunc(run.Checks, couldNotRun) {
 				return Results{Commit: commit, From: fromScheduled + " at " + runstate.LocalStamp(run.StartedAt), Checks: run.Checks}, nil
 			}
 		}

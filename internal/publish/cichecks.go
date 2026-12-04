@@ -262,13 +262,14 @@ func (g GitHub) RequiredChecks(ctx context.Context, commit string, required []st
 	var reported struct {
 		TotalCount *int `json:"total_count"`
 		CheckRuns  []struct {
-			ID         int64  `json:"id"`
-			Name       string `json:"name"`
-			HeadSHA    string `json:"head_sha"`
-			Status     string `json:"status"`
-			Conclusion string `json:"conclusion"`
-			HTMLURL    string `json:"html_url"`
-			StartedAt  string `json:"started_at"`
+			ID          int64  `json:"id"`
+			Name        string `json:"name"`
+			HeadSHA     string `json:"head_sha"`
+			Status      string `json:"status"`
+			Conclusion  string `json:"conclusion"`
+			HTMLURL     string `json:"html_url"`
+			StartedAt   string `json:"started_at"`
+			CompletedAt string `json:"completed_at"`
 		} `json:"check_runs"`
 	}
 	if err := json.Unmarshal([]byte(strings.TrimSpace(runs.Stdout)), &reported); err != nil {
@@ -303,13 +304,14 @@ func (g GitHub) RequiredChecks(ctx context.Context, commit string, required []st
 		run := reported.CheckRuns[index]
 		conclusion := strings.ToLower(strings.TrimSpace(run.Conclusion))
 		reading.Checks = append(reading.Checks, RequiredCheck{
-			Name:       name,
-			Result:     checkResult(run.Status, conclusion),
-			Commit:     commit,
-			Conclusion: conclusion,
-			ID:         run.ID,
-			URL:        strings.TrimSpace(run.HTMLURL),
-			StartedAt:  checkStartedAt(run.Status, run.StartedAt),
+			Name:        name,
+			Result:      checkResult(run.Status, conclusion),
+			Commit:      commit,
+			Conclusion:  conclusion,
+			ID:          run.ID,
+			URL:         strings.TrimSpace(run.HTMLURL),
+			StartedAt:   checkStartedAt(run.Status, run.StartedAt),
+			CompletedAt: checkCompletedAt(run.Status, run.CompletedAt),
 		})
 	}
 	return reading, nil

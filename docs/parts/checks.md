@@ -33,6 +33,7 @@ It does four things:
 - Tells every check which Go packages the change touches, so a check that wants to can run only those.
 - Reads what a failing check printed, for the names of its failing tests, where the project declares how its checks name them.
 - Runs the checks the project lists for the main branch on the head of that branch, on a schedule, and reports what it finds.
+- Where the project names `main_forge_checks`, reads the forge's result for those checks on the head of the branch every ten minutes instead of running them here, and keeps it in the same record, marked as from the forge ([main's checks from the forge](../designs/main-checks-from-the-forge.md)). The branch's standing is worked out for each source separately, and `yoyo status` shows a line for each source in use.
 
 ## Rules that must hold
 
@@ -60,11 +61,12 @@ It does four things:
 - The run's event log, which receives every start, every line of output and every ending.
 - The report pile, which receives the main branch run's warnings and critical reports.
 - The supervisor, which runs the main branch run as one of the things it keeps going, and asks it whether a run is under way before moving onto a new build.
-- Git, through which the main branch run reads, fetches and checks out the head of the branch.
+- Git, through which the main branch run reads, fetches and checks out the head of the branch, and from which the forge reading takes the head commit's time.
+- The forge adapter (`internal/publish`), through which the forge reading asks for the named checks on one commit, reads a failing check's output, and asks the forge once to run again a check that ended without judging the commit.
 
 ## Where its code is
 
-The runner, and how the changed Go packages are worked out, are in the checks folder, `internal/checks`. The main branch run and the keeping of its failing test output are in the main branch check folder, `internal/maincheck`. Every file in both folders has a test file beside it, apart from the file holding the checks folder's time limits.
+The runner, and how the changed Go packages are worked out, are in the checks folder, `internal/checks`. The main branch run and the keeping of its failing test output are in the main branch check folder, `internal/maincheck`; the forge reading is `forge.go` there. Every file in both folders has a test file beside it, apart from the file holding the checks folder's time limits.
 
 The checks folder also holds code this description does not yet cover:
 
@@ -87,6 +89,9 @@ A developer changing any of those reads the code first, and adds what it does he
 Run the project's Go tests for the checks folder and the main branch check folder. A change to how limits are worked out needs a test where the list's limit, the check's own limit and the caller's deadline each turn out to be the smallest. A change to the main branch run needs a test of a restart between two runs.
 
 ## Known traps
+
+- **Two sources write one record.** The run here and the forge reading each run off the supervisor's goroutine and both save to the record of checks on main, so the save is made one at a time inside the check of main. Read the standing with the source you mean: `runstate.ReadMainCheckStanding` takes it, and a forge pass never covers a failure here or the other way round. The record keeps its bound of runs for each source, so frequent forge readings never push this machine's last passing run out.
+- **The forge reading's waiting is not written down.** Its wait limit is counted from the head commit's own commit time, and only which checks were asked to run again is held in memory. A commit is settled once it has a forge result that passed or failed, or a could not run recorded after the wait limit; a could not run recorded earlier, for a forge that could not be read, is tried again at the next look.
 
 - **Elapsed time alone does not say which limit stopped a check.** The list's limit or the caller's deadline can leave a check far less than its own. Keep the fields that record the limit given, whose limit it was, and whether the list or the caller stopped the check. They are how a slow suite is diagnosed before it starts failing work that was passing.
 - **Waiting for a heavy check place must stay outside the time a check is given.** The wait happens before any limit is worked out. Moving it after would count the machine's queue against the change.
