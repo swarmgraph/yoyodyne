@@ -26,6 +26,10 @@ revisions:
       by: architect
       at: 2026-11-22T13:40:14.166821Z
       reason: 'Answers the reviewer on run-26ba99a6: the section on a failed check whose output cannot be read said the handling was built. On main the harness still runs the full local checks when such output cannot be read. The colour code fix (yoyodyne-ifd.429.239) is only on its branch, so it is marked not yet built. A log still unreadable after it lands keeps the local rerun and is reported once. Read at main 4fb999d4, including cichecks.go.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T01:47:16.277965Z
+      reason: Answers the reviewer on run-af1419be (pull request 3622). The section on evidence bound to the reviewed revision and build 7 now say each passing CI result is recorded with its commit and the workflow digest, as cichecks.go does, and that reliance on it by integration outside the merge queue is not confirmed. The section on unreadable output now describes what the built list says, and the rejected alternative that contradicted it is reworded. 'At the look that finds it' is replaced. Nothing else changes.
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -52,6 +56,11 @@ approvals:
       by: harness
       at: 2026-11-22T13:40:14.166821Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3450, for document-3450.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 5
+      by: harness
+      at: 2026-12-04T01:47:16.277965Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4738, for document-4738.1 under the automatic approval policy
 ---
 # Checks on CI: a short local check, the full suite on the forge before review, and a switch back to local checks
 
@@ -61,10 +70,27 @@ It serves the v1 goal to isolate implementation tasks in harness-managed Git wor
 
 ## What is built and what is not
 
-Checked against the code at main 94f2620cb45e, from the second comparison reading for the checks group (`docs/diagnoses/yoyodyne-ifd-437-84-4b.md`); the code itself was not read for this revision.
+Checked against the code at main 5d6a53979369 on December 3, 2026, by reading the file that runs the wait for the forge's checks. The publishing adapter and the merge queue's own code were not read for this revision.
 
-- Built: the setting and its validation; the push, the draft pull request and reading results for a commit; the wait as a recorded state, with the slot released and the wait shown on `yoyo status` and the dashboard; a CI failure recorded with its output held to 8 KiB; the fallback to local checks; the flow at the merge queue stage; CI results in the reviewer's evidence as text; this repository's configuration.
-- Not built: CI results recorded as evidence bound to the commit, which integration relies on, with the digest of the workflow file (build 7); the flow at the replay stage (build 6, its first half); the warning for a required check that never starts (build 9).
+Built:
+
+- the setting and its validation;
+- the push, the draft pull request, and reading results for a commit;
+- the wait as a recorded state, with the slot released and the wait shown on `yoyo status` and the dashboard; the forge is read at most once a minute for one waiting run;
+- a pull request that conflicts with its target ends the wait as soon as the harness finds the conflict, before anything its checks say (the conflict check, yoyodyne-ifd.429.305, landed November 25 at 01:41 PST); the rest of this design does not yet describe it;
+- a CI failure recorded with its output held to 8 KiB;
+- a failed check whose log cannot be read is handed back to the developer all the same, naming the check, why its log could not be read and where it is, and reported once as a warning for the development manager; the full checks do not run on this machine for it. The fix for logs carrying terminal colour codes (yoyodyne-ifd.429.239) landed November 22 at 07:35 PST; the code that strips those codes was not read for this revision;
+- the fallback to local checks, including a forge that stays unreadable for five minutes; after a fallback the forge is read again for the same commit, and a failure there counts;
+- each passing result recorded on the run with the commit each required check ran on and the digest of the workflow files at that commit, and shown to the reviewer as counting or as giving no credit;
+- the flow at the merge queue stage;
+- this repository's configuration, with the macOS test list naming a package whole or by its tests that skip inside a sandbox or off macOS, and a check in make test that fails when one is missing (yoyodyne-ifd.429.322, landed November 28 at 21:34 PST).
+
+Not built, or not confirmed:
+
+- whether integration outside the merge queue relies on the recorded evidence was not read for this revision (build 7);
+- the flow at the replay stage (build 6, its first half);
+- the warning for a required check that never starts on three runs in a row (build 9);
+- reading the forge's result for main's head in place of the scheduled main checks (yoyodyne-ifd.429.306) is open and waits on a ruling this design will carry.
 
 ## The switch
 
@@ -113,11 +139,11 @@ The output is scrubbed of secrets before it is written anywhere. It is recorded 
 
 ### A failed check whose output cannot be read
 
-Today, when a required check has failed but the harness cannot read its output, the run treats the forge as unreadable: it records why and runs the full declared checks on this machine over the same commit, spending no repair round, as described under When CI is down or slow. This is what the code at main 4fb999d4 does (`internal/orchestrator/cichecks.go`, `handBackCIFailure`). The commonest cause is a log that contains terminal colour codes, which the forge's reading tool refuses to return.
+The commonest reason a failed check's log could not be read was terminal colour codes, which the forge's reading tool refuses to return. Since the work on unreadable failed check output (yoyodyne-ifd.429.239) landed on November 22, the harness reads such a log and removes the colour codes before the output is shown, recorded, or passed to any role, and the failure goes back to the developer with its failing tests as above. The code that removes them was not read for this revision.
 
-The work on unreadable failed check output (yoyodyne-ifd.429.239) changes this, and is not yet built. Once it lands, the harness reads such a log and removes the colour codes before the output is shown, recorded, or passed to any role, and the failure goes back to the developer with its failing tests as above. A log the harness still cannot read after that keeps the local rerun of the full checks, spends no repair round, and is reported once, in plain words, naming the check and why its output could not be read.
+A failed check whose log still cannot be read is handed back to the developer as a failure all the same, naming the check, why its log could not be read and where the log is, and is reported once as a warning for the development manager. The full checks do not run on this machine for it. This is what the code at main 5d6a53979369 does.
 
-Handing back a failure with no output, so that the developer sees only the check's name and a link, was rejected. A developer cannot reach the forge, so such a repair is a guess. On November 21 and 22 one run spent four repair attempts that way while its tests passed on this machine every time, and the local rerun was what named the failing test.
+The cost of that choice is known: a developer cannot reach the forge, so a repair made from the check's name alone can be a guess. On November 21 and 22 one run spent four repair attempts that way while its tests passed on this machine every time, before the colour codes were removed. The warning to the development manager is what makes a repeated case visible. If such failures recur after the colour code fix, the local rerun of the full checks for that case is the change to make, and this section is revised with it.
 
 ## When CI is down or slow
 
@@ -142,7 +168,7 @@ Switching off takes effect at each run's next check stage. A run waiting for CI 
 
 The rule that integration requires typed evidence bound to the exact candidate revision holds unchanged. A CI result counts as evidence only when the harness's own action reads it from the forge for the exact candidate commit, for every check in `required`, each passed, and records the digest of the workflow file at that commit. Any later change to the candidate, to `required`, or to that workflow file invalidates it. A result for a pull request's head that is not the candidate commit counts for nothing.
 
-This is not built outside the merge queue. Today the CI results reach the reviewer as text, and nothing records them as evidence that integration relies on, so the configuration guide still describes the full local checks running before promotion on that path. Until build 7 lands, nothing may treat the reviewer's text as that evidence.
+The recording is built: each passing result is recorded on the run with the commit each required check ran on and the digest of the workflow files at that commit, and the reviewer is shown each result as counting or as giving no credit. Whether integration outside the merge queue relies on that record, rather than on the full local checks the configuration guide describes before promotion on that path, was not read for this revision and is not confirmed. Until it is, nothing on that path may treat the reviewer's text alone as that evidence.
 
 ## The rule on developers verifying before submitting
 
@@ -169,6 +195,7 @@ No parked build is made unnecessary: the switch back and the fallback both run t
 - **Dropping the narrowed race check at the queue stage where GitHub runs no race check.** Rejected because a change would then land with no race check having seen it on the candidate.
 - **Keeping 16 KiB of output per failing check and raising the run record's limit.** Rejected because the end of a check's output is what names the failure, the record's limit already holds for local failures, and one limit for both keeps a CI failure in the same shape as a local one.
 - **Refusing a `required` name the forge has never shown, when the configuration is read.** Rejected because reading the configuration has no forge access, and a new CI job has not yet run when its name is first added; the warning after three runs catches the same mistake without refusing a correct setting.
+- **Treating a failed check whose log cannot be read as the forge being down.** This was the behaviour until November 22 and is no longer: it ran the full checks on this machine for every such failure, which was the load this design exists to remove, when most such logs only needed their colour codes removed. Its cost and when to return to it are stated under A failed check whose output cannot be read.
 
 ## Builds
 
@@ -180,7 +207,7 @@ The development manager decomposes these into work items. Built ones are marked;
 4. Built: a CI failure recorded as a failed check with its output, scrubbed, held to 8 KiB in total across failing checks, spending a repair round.
 5. Built: the fallback to local checks, with its reasons recorded.
 6. The queue stage is built, with the narrowed race check where owed. The replay stage is not built.
-7. CI results reach the reviewer's evidence as text; this is built. Recording them as typed evidence bound to the commit, with the digest of the workflow file, which integration relies on, is not built.
+7. Built: CI results reach the reviewer's evidence, and each passing result is recorded on the run with the commit each required check ran on and the digest of the workflow files at that commit. Not confirmed: whether integration outside the merge queue relies on that record.
 8. Built: this repository's configuration: the short check as exact commands, including the macOS target, and the required checks named as this repository's CI jobs are named.
 9. Not built: the warning report for a required check that has never started on three runs in a row, filed for the development manager once per check until it starts again.
 
@@ -193,10 +220,12 @@ The development manager decomposes these into work items. Built ones are marked;
 - At the merge queue stage, where the race check is owed and no required check is a race check, the narrowed race check runs locally on the candidate and takes a permit; where a required check is a race check, it does not run.
 - A CI failure reaches the developer with the failing checks, failing tests and the end of the output, scrubbed, and spends one repair round.
 - The output recorded for a CI failure is at most 8 KiB across all its failing checks, and at most 200 lines from any one check.
+- A failed required check whose log still cannot be read goes back to the developer naming the check, why its log could not be read and where it is, is reported once to the development manager, and does not run the full checks on this machine.
 - Before the review that precedes integration, CI not finishing within `wait_limit`, ending cancelled or skipped, never starting, or the forge unreadable each fall back to local checks, spending no repair round.
 - At the merge queue stage, a required check cancelled, skipped or never started is asked to run once more before the local checks run, and no repair round is spent.
 - A required check that never starts on three runs in a row files one warning report for the development manager naming it.
 - No slot is held during the wait.
 - A CI result for a commit other than the candidate gives no credit.
+- Each passing result is recorded on the run with its commit and the digest of the workflow files at that commit.
 - After a restart during the wait, no new commit is pushed and the wait continues.
 - The tests only macOS exercises run locally on every run with the switch on.
