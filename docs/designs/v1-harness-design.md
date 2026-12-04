@@ -170,6 +170,10 @@ revisions:
       by: architect
       at: 2026-11-22T16:10:48.880828Z
       reason: One subsection only, copied from main 828db957. The reviewer paragraph said a Claude Code reviewer is refused every tool; since the change the operator approved on October 18, and as the provider adapters design records as built, it has read and search tools over the run's worktree and a shell limited to git commands that only read, while management roles hold none. Also rewords one joined-up compound. Nothing else changes.
+    - action: amended
+      by: architect
+      at: 2026-12-04T01:18:20.696932Z
+      reason: 'Giving every design a list of the code it describes (yoyodyne-ihd7.8): records that this overview design lists no code, and why. Naming the whole harness would mark it as behind after nearly every change and pay for checks that tell nobody anything. Naming only cmd/yoyo was rejected because other designs describe that code more exactly. Only the Status section changes.'
 approvals:
     - revision: 0
       by: operator
@@ -239,6 +243,11 @@ approvals:
       by: harness
       at: 2026-11-22T16:10:48.880828Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3472, for document-3472.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 41
+      by: harness
+      at: 2026-12-04T01:18:20.696932Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5011, for document-5011.1 under the automatic approval policy
 ---
 
 # Yoyodyne V1 Harness Design
@@ -248,6 +257,8 @@ approvals:
 This document records the agreed v1 design and the implementation sequence for reaching self-hosting early. Beads issue `yoyodyne-fmk` tracks completion of this design. Epic `yoyodyne-ifd` and its dependent milestone issues track implementation, which belongs in Beads rather than a Markdown task list.
 
 The most recent implementation of this system is described here: https://github.com/mason-bryant/yoyodyne
+
+This design deliberately names no code in its header. It describes the whole harness at the level of roles, stores and boundaries, and every part it describes has its own design, decision or part description that names the code it covers and is checked when that code changes. If this design named the code too, nearly every change landed would mark it as behind the code and pay for a check whose answer would almost always be that the overview still holds. The alternative of naming only the command entry point, `cmd/yoyo`, was rejected because this design says nothing about how that code works that the designs for the command line and for configuration do not say more exactly. When a statement here and a design that names the code disagree, the design that names the code describes what is built, and this document is revised to match.
 
 ## Summary
 
