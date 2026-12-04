@@ -320,6 +320,7 @@ func AwaitingContinuation(run runstate.State) bool {
 		run.DirectivePause != nil ||
 		run.DependencyPause != nil ||
 		run.EpicWait != nil ||
+		run.ReadingGuardWait.Waiting() ||
 		run.CIWait != nil ||
 		parkedOnTrackerRead(run) ||
 		run.OperatorHeldSince != nil ||

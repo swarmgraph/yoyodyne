@@ -272,6 +272,9 @@ func WaitOf(state runstate.State) *Wait {
 	case state.EpicWait != nil:
 		since := state.EpicWait.Since
 		return &Wait{Kind: "its epic", Since: &since, Release: state.EpicWait.Summary()}
+	case state.ReadingGuardWait.Waiting():
+		since := state.ReadingGuardWait.Since
+		return &Wait{Kind: "the reading guard hold", Since: &since, Release: "the hold lifting, which the first reviewer or reading architect started on " + string(state.ReadingGuardWait.Provider) + " does: " + state.ReadingGuardWait.Summary()}
 	case state.DependencyPause != nil:
 		return &Wait{Kind: "work its item waits on", Release: fmt.Sprintf("that work closing (%s)", state.DependencyPause.Summary())}
 	case state.CIWait != nil:
