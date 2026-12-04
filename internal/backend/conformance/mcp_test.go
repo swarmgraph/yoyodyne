@@ -35,6 +35,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
 	compiled "github.com/mason-bryant/yoyodyne/internal/backend/adapters"
+	"github.com/mason-bryant/yoyodyne/internal/backend/claudecode/claudecodetest"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
@@ -383,6 +384,11 @@ func (r *containmentRunner) Run(_ context.Context, command execution.Command, ob
 		encoded, _ := json.Marshal(servers)
 		observer(execution.Output{Stream: execution.StreamStdout, Text: string(encoded)})
 		return execution.ProcessResult{Status: execution.ProcessSucceeded}, nil
+	}
+	// The check Claude Code is put to before a reading session starts is held
+	// to the same containment above, and answered as a CLI that runs the guard.
+	if claudecodetest.IsReadingGuardCheck(command) {
+		return claudecodetest.AnswerReadingGuardCheck(command, false), nil
 	}
 	r.turns++
 	stream := []string{

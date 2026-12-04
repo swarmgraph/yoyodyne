@@ -893,13 +893,16 @@ func adapterVersion() string {
 // versionCheckTimeout is how long the executable is given to say its version.
 const versionCheckTimeout = 10 * time.Second
 
+// unknownVersion is installedVersion's answer where the CLI would not say.
+const unknownVersion = "(version unknown)"
+
 // installedVersion is what the CLI says its version is, for the record of an
-// invocation, and "(version unknown)" where it would not say: a record of what
-// was sent is worth keeping even when the program will not name itself.
+// invocation, and unknownVersion where it would not say: a record of what was
+// sent is worth keeping even when the program will not name itself.
 func (b Backend) installedVersion(ctx context.Context, configDir string) string {
 	result, err := b.Runner.Run(ctx, execution.Command{Name: b.binary(), Args: []string{"--version"}, Env: environmentFor(configDir), Timeout: versionCheckTimeout}, nil)
 	if err != nil || result.Status != execution.ProcessSucceeded || strings.TrimSpace(result.Stdout) == "" {
-		return "(version unknown)"
+		return unknownVersion
 	}
 	return strings.TrimSpace(result.Stdout)
 }
@@ -1125,7 +1128,8 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (backend.R
 		// it, CLAUDE.md, CLAUDE.local.md, .claude/rules and a folder's own
 		// CLAUDE.md among them, and the folder above's too:
 		// TestTheInstalledCLIRunsOnlyGitAndReadsNothingOutsideTheCheckout asks
-		// the installed CLI.
+		// the installed CLI. Before the session starts, the CLI is asked whether
+		// it will run that hook (readingcheck.go).
 		if !inspects {
 			args = append(args, "--safe-mode")
 		}
@@ -1235,6 +1239,14 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (backend.R
 			return backend.RunResult{}, fmt.Errorf("prepare the developer's temporary folder: %w", err)
 		}
 		environment = temporary.Environment(environment)
+	}
+	// A session that inspects a directory starts only once the installed CLI is
+	// seen to run the guard in front of its tools, asked with this launch's own
+	// flags, settings and environment (readingcheck.go).
+	if inspects {
+		if err := b.requireReadingGuard(ctx, request.Role, request.WorkingDirectory, environment, args, settings, configDir); err != nil {
+			return backend.RunResult{}, err
+		}
 	}
 	// What the provider is about to be sent is recorded first, from the same
 	// parts the arguments and the standard input above were made of; an

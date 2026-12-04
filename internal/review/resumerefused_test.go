@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/backend/claudecode"
+	"github.com/mason-bryant/yoyodyne/internal/backend/claudecode/claudecodetest"
 	"github.com/mason-bryant/yoyodyne/internal/backend/codex"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
@@ -23,6 +24,11 @@ type scriptedProcess struct {
 }
 
 func (s *scriptedProcess) Run(_ context.Context, command execution.Command, observer execution.OutputObserver) (execution.ProcessResult, error) {
+	// The check Claude Code is put to before a reviewer starts is answered as
+	// a CLI that runs the reviewer's guard; the test is about the launch after.
+	if claudecodetest.IsReadingGuardCheck(command) {
+		return claudecodetest.AnswerReadingGuardCheck(command, false), nil
+	}
 	index := len(s.commands)
 	s.commands = append(s.commands, command)
 	if command.Stdin != nil {
