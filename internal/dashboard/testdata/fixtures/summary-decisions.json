@@ -218,7 +218,7 @@
         "latest": "2026-10-25T18:00:00-07:00",
         "latest_says": "18:00 PDT",
         "detail": [
-          "unauthenticated: The provider is not authenticated; the operator must log in: every role is waiting on it, and the harness asks again on its own until it answers; 0 turns refused since 2026-10-26T01:00:00Z — the operator's — log in to the provider again; the harness resumes on its own once it answers, and nothing is released or restarted (needs the provider's login)"
+          "unauthenticated: The provider is not authenticated; the operator must log in: every role is waiting on it, and the harness asks again on its own until it answers; 0 turns refused since 2026-10-25 18:00 PDT — the operator's — log in to the provider again; the harness resumes on its own once it answers, and nothing is released or restarted (needs the provider's login)"
         ]
       }
     ]

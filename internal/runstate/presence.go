@@ -144,7 +144,7 @@ func (s *Store) presence(state State, quiet time.Duration, now time.Time, forSho
 			return presence, nil
 		}
 		presence.Says = fmt.Sprintf("no process holds it, and nothing has been written to it since %s",
-			lastMoved.UTC().Format(time.RFC3339))
+			LocalStamp(lastMoved))
 		return presence, nil
 	case err != nil:
 		return RunPresence{Found: true}, err
@@ -157,7 +157,7 @@ func (s *Store) presence(state State, quiet time.Duration, now time.Time, forSho
 		presence.Found = true
 		return presence, nil
 	}
-	presence.Says = fmt.Sprintf("%s, and nothing has been written to it since %s", gone, lastMoved.UTC().Format(time.RFC3339))
+	presence.Says = fmt.Sprintf("%s, and nothing has been written to it since %s", gone, LocalStamp(lastMoved))
 	return presence, nil
 }
 

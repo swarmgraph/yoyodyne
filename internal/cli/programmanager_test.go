@@ -243,7 +243,7 @@ func TestAProgramManagerNothingHasWokenIsStaleFromTwiceItsScheduleAfterItWasFirs
 					instance, decoded.Standing.ProgramManagersProblem, tc.stale, tc.loadedAgo)
 			}
 			if tc.stale {
-				want := "no pass has ever completed, and it was first seen in the configuration at " + loaded.Format(time.RFC3339) + " on a schedule of every 2h0m0s"
+				want := "no pass has ever completed, and it was first seen in the configuration at " + loaded.Local().Format("2006-01-02 15:04 MST") + " on a schedule of every 2h0m0s"
 				if instance.Status != readmodel.ProgramManagerStale || instance.StaleSays != want {
 					t.Errorf("instance = %s, %q; want stale saying %q", instance.Status, instance.StaleSays, want)
 				}

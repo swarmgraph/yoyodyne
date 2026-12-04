@@ -27,9 +27,16 @@ import (
 const (
 	// longEntries is the fewest entries any list in the long sample holds.
 	longEntries = 50
-	// longQueueEntries is the fewest the merge queue holds, a third of them
-	// handed back.
+	// longQueueEntries is how many entries the merge queue shows waiting to
+	// land. It is built from three times as many, a third of them handed back,
+	// which the read model counts as having left the queue with the ones that
+	// landed (readmodel.QueueEntryStanding.Finished); the queue shows the
+	// first longQueueEntries of the rest, then the few that most recently left.
 	longQueueEntries = 60
+	longQueueBuilt   = longQueueEntries * 3
+	// longQueueLeftShown is how many of the entries that left the queue it
+	// shows, as the read model bounds them.
+	longQueueLeftShown = 3
 	// longTitle is how long a lengthened title is, in characters.
 	longTitle = 240
 	// longUnbroken is the fewest characters in a lengthened entry's run with
@@ -148,7 +155,11 @@ func buildLong(dir string) (longSample, error) {
 	for _, list := range longLists {
 		listsAt(readings[list.reading], list.path, func(parent map[string]any, key string) {
 			entries, _ := parent[key].([]any)
-			parent[key] = sample.lengthen(entries, list.least)
+			least := list.least
+			if list.path == "merge_queues[].entries" {
+				least = longQueueBuilt
+			}
+			parent[key] = sample.lengthen(entries, least)
 		})
 	}
 	sample.recount()
@@ -169,11 +180,13 @@ func (s longSample) recount() {
 	listsAt(s.throughput, "windows[].landed_items", func(window map[string]any, key string) {
 		window["landed"] = len(listOf(window[key]))
 	})
-	// A third of the merge queue is handed back; the rest waits to land.
+	// A third of the merge queue is handed back. As the read model shows a
+	// queue, those have left it with the ones that landed: the queue lists the
+	// entries waiting to land, then the few that most recently left, and
+	// counts both.
 	listsAt(s.standing, "merge_queues[].entries", func(queue map[string]any, key string) {
-		entries := listOf(queue[key])
-		open := 0
-		for i, entry := range entries {
+		var waiting, left []any
+		for i, entry := range listOf(queue[key]) {
 			entry, ok := entry.(map[string]any)
 			if !ok {
 				continue
@@ -185,13 +198,24 @@ func (s longSample) recount() {
 				entry["why"] = "handed back to its run for repair: its candidate failed the checks; the next move is the developer's: repair the change and submit it again"
 				delete(entry, "step")
 				delete(entry, "step_since")
+				delete(entry, "in_order")
+			}
+			if longLeftTheQueue[fmt.Sprint(entry["state"])] {
+				left = append(left, entry)
 				continue
 			}
-			open++
+			waiting = append(waiting, entry)
 		}
-		queue["open"] = open
+		waiting = waiting[:min(len(waiting), longQueueEntries)]
+		queue["open"], queue["finished"] = len(waiting), len(left)
+		queue["counts_says"] = fmt.Sprintf("%d waiting to land; %d left the queue", len(waiting), len(left))
+		queue[key] = append(waiting, left[:min(len(left), longQueueLeftShown)]...)
 	})
 }
+
+// longLeftTheQueue is the states of an entry the read model counts as having
+// left its queue.
+var longLeftTheQueue = map[string]bool{"landed": true, "released": true, "set-aside": true, "handed-back": true}
 
 // lengthen repeats entries, each repeat restamped, until there are at least
 // least of them. A list with no entry to repeat stays empty, and the test

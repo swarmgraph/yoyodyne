@@ -543,7 +543,7 @@ func TestAStallHoldingNothingBackIsNotAttention(t *testing.T) {
 	// carries it beside whose move it is, and the refusal beside the item does not
 	// repeat it: one timestamp twice in four lines is what stops them being read at
 	// a glance.
-	if !strings.Contains(standing.NeedsHuman[0].What(), "since "+moment.Add(-time.Hour).Format(time.RFC3339)) {
+	if !strings.Contains(standing.NeedsHuman[0].What(), "since "+localMoment(moment.Add(-time.Hour))) {
 		t.Fatalf("needs a human = %q, want it to say since when", standing.NeedsHuman[0].What())
 	}
 	if len(standing.NotStartable) != 1 || strings.Contains(standing.NotStartable[0].Reason, "since ") {

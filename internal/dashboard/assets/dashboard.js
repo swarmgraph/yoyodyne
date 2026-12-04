@@ -1650,7 +1650,9 @@ var standingWarningAgeSeconds = 5 * 60;
     clear(list);
     queues.forEach(function (queue) {
       var row = el("li", "held");
-      row.appendChild(el("h3", "held-title", "Merge queue for " + queue.target_branch + ": " + queue.open + " waiting to land, " + queue.finished + " finished"));
+      // The heading's counts are the read model's words: how many wait to land and
+      // how many left the queue, a change handed back among the second.
+      row.appendChild(el("h3", "held-title", "Merge queue for " + queue.target_branch + ": " + queue.counts_says));
       if (queue.refusal) {
         row.appendChild(el("p", "held-reason", "Not in use: " + queue.refusal.requirement + " What would let it be used: " + queue.refusal.step + "."));
       }

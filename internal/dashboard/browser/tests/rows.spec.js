@@ -26,7 +26,7 @@ const marks = {
   "Blocked: Waiting on the development manager": detailsGroup,
   "Problems: Degraded": everyRow,
   "Program managers": everyRow,
-  "Merge queue for main": { reason: "today's page shows every change in the merge queue on load, the handed back ones among those waiting, with no Show all button" + fix },
+  "Merge queue for main": everyRow,
   "MCP calls by tool": everyRow,
 };
 marksNameTests(marks, lists.map((list) => list.name));

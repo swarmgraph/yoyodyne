@@ -152,7 +152,7 @@ func (o ProviderOutage) Says() string {
 		head = "The provider is not authenticated; the operator must log in"
 	}
 	said := fmt.Sprintf("%s: every role is waiting on it, and the harness asks again on its own until it answers; %s refused since %s",
-		head, count(o.Refusals, "turn"), o.Since.UTC().Format(time.RFC3339))
+		head, count(o.Refusals, "turn"), LocalStamp(o.Since))
 	if endpoint := o.endpoint(); endpoint != "" {
 		said += " (" + endpoint + ")"
 	}

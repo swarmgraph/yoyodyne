@@ -6,7 +6,7 @@
     "status": "stale",
     "stale": true,
     "blocked": true,
-    "stale_says": "no pass has completed since 2026-09-19T08:00:00Z, and its schedule is every 1h0m0s",
+    "stale_says": "no pass has completed since 2026-09-19 01:00 PDT, and its schedule is every 1h0m0s",
     "last_completed_pass_at": "2026-09-19T08:00:00Z",
     "blockers": [
       {

@@ -917,11 +917,14 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		// landing nothing has confirmed, never read as landed.
 		"queues": {
 			"Merge queues",
-			"Merge queue for main: 3 waiting to land, 1 finished",
+			"Merge queue for main: 3 waiting to land; 2 left the queue",
 			"Last pass: waiting — landing waits while another process lands a change on main",
 			"3. yoyodyne-ifd.230 Say on the run which check the stage is on — verified, not landed yet, in the harness's own queue",
 			"4. yoyodyne-ifd.231 Name the target branch in the landing line — uncertain whether it landed, in the harness's own queue — landing attempt 1 asked for moving main onto the candidate",
 			"5. yoyodyne-ifd.232 Keep the reviewer's summary on the card — waiting, in the harness's own queue",
+			// A change handed back has left the queue: it is counted with the
+			// ones that landed and listed after the ones waiting, never among them.
+			"6. yoyodyne-ifd.226 Say the merge queue's figures for the day — handed back, in the harness's own queue — sent back to its run for repair",
 			"2. yoyodyne-ifd.222 Name the stale program managers on the channel — landed, in the harness's own queue — landed on main as 4b825dc642cb, confirmed on the target",
 		},
 		// A queued change the read model marked as a problem, under the owner it
@@ -1102,7 +1105,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			"Needs a human: nothing waiting on the operator; waiting on others: the Lead Product Manager's: 2, the architect's: 2, the development manager's: 1, the harness's: 1.",
 		},
 		"held": {
-			`<p id="banner" class="banner" role="status">Every role is paused`, "Degraded (4): work still running, but slower or limited, including work held until the AI provider has capacity for it", "every role is held by the provider's usage limit, since 2026-09-19T12:02:00Z, until 2026-09-19T18:50:00Z", "are ready and nothing is choosing work: Paused on the provider's usage limit until 18:50Z (most)", "next: the harness asks again when the provider's usage limit resets; whose: nobody's", "Nothing here is the operator's: only a change to the fundamental goals or an act only a person can perform is", "the harness is choosing nothing: Paused on the provider's usage limit until 18:50Z",
+			`<p id="banner" class="banner" role="status">Every role is paused`, "Degraded (4): work still running, but slower or limited, including work held until the AI provider has capacity for it", "every role is held by the provider's usage limit, since 2026-09-19 05:02 PDT, until 2026-09-19 11:50 PDT", "are ready and nothing is choosing work: Paused on the provider's usage limit until 2026-09-19 11:50 PDT (most)", "next: the harness asks again when the provider's usage limit resets; whose: nobody's", "Nothing here is the operator's: only a change to the fundamental goals or an act only a person can perform is", "the harness is choosing nothing: Paused on the provider's usage limit until 2026-09-19 11:50 PDT",
 			// One thing waiting, the provider holding every role, and it is the
 			// harness's rather than the operator's: the registry gives it to the
 			// harness, which resumes the roles when the limit resets.
@@ -1187,7 +1190,7 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			`data-item="yoyodyne-ifd.219"`,
 		},
 		"grouping-landed":  {`Landed last 7 days (4 items)`, "from 2026-09-13, local days, newest first", `data-item="yoyodyne-ifd.439"`, "landed 2026-09-19 13:41:00", `data-item="yoyodyne-ifd.435"`},
-		"grouping-empty":   {`<h2 id="grouping-heading" class="popup-title">Startable</h2>`, "the harness is choosing nothing: Paused on the provider's usage limit until 18:50Z", `<p id="grouping-empty" class="empty">No admitted item is startable.</p>`},
+		"grouping-empty":   {`<h2 id="grouping-heading" class="popup-title">Startable</h2>`, "the harness is choosing nothing: Paused on the provider's usage limit until 2026-09-19 11:50 PDT", `<p id="grouping-empty" class="empty">No admitted item is startable.</p>`},
 		"grouping-error":   {`<h2 id="grouping-heading" class="popup-title">Admitted</h2>`, "Could not be read: the admitted work could not be read: bd list", "yoyo doctor says whether bd answers in this checkout"},
 		"grouping-loading": {`<h2 id="grouping-heading" class="popup-title">Landed today</h2>`, `<span id="grouping-waiting">Reading what the runs came to…</span>`},
 		// The card over the grouping it was opened from: a stopped run with its

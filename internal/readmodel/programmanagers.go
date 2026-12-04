@@ -244,7 +244,7 @@ func missedWhat(trigger runstate.PassTrigger, how runstate.MissKind) string {
 
 // sentence is the miss as the instance's line says it.
 func (m ProgramManagerMiss) sentence() string {
-	return fmt.Sprintf("%s at %s — the %s's — %s", m.What, m.At.UTC().Format(time.RFC3339), m.WaitingOn, m.Says)
+	return fmt.Sprintf("%s at %s — the %s's — %s", m.What, localMoment(m.At), m.WaitingOn, m.Says)
 }
 
 // ProgramManager is one program manager instance as the read model carries it.
@@ -593,7 +593,7 @@ func staleness(instance ProgramManagerInstance, last time.Time, completed bool, 
 	if completed {
 		if now.Sub(last) > bound {
 			return true, fmt.Sprintf("no pass has completed since %s, and its schedule is every %s",
-				last.UTC().Format(time.RFC3339), instance.Every)
+				localMoment(last), instance.Every)
 		}
 		return false, ""
 	}
@@ -605,7 +605,7 @@ func staleness(instance ProgramManagerInstance, last time.Time, completed bool, 
 		how = "first seen in the configuration"
 	}
 	return true, fmt.Sprintf("no pass has ever completed, and it was %s at %s on a schedule of every %s",
-		how, activated.at.UTC().Format(time.RFC3339), instance.Every)
+		how, localMoment(activated.at), instance.Every)
 }
 
 // activation is the earliest trace of an instance, and whether it is the
@@ -793,7 +793,7 @@ func (c citable) resolve(agent, cites string) (CitedRecord, string) {
 			return "", fmt.Sprintf("it cites restart request %s, which %s made rather than this instance", cites, request.Agent)
 		}
 		if !request.Open() {
-			return "", fmt.Sprintf("it cites restart request %s, which was answered at %s", cites, request.AnsweredAt.UTC().Format(time.RFC3339))
+			return "", fmt.Sprintf("it cites restart request %s, which was answered at %s", cites, localMoment(*request.AnsweredAt))
 		}
 		return CitedRestartRequest, ""
 	}
@@ -802,7 +802,7 @@ func (c citable) resolve(agent, cites string) (CitedRecord, string) {
 			return "", fmt.Sprintf("it cites report %s, which %s filed rather than this instance", cites, nameOrNobody(filed.Agent))
 		}
 		if handling, handled := c.handled[cites]; handled {
-			return "", fmt.Sprintf("it cites report %s, which the %s handled at %s", cites, handling.Role.Title(), handling.RecordedAt.UTC().Format(time.RFC3339))
+			return "", fmt.Sprintf("it cites report %s, which the %s handled at %s", cites, handling.Role.Title(), localMoment(handling.RecordedAt))
 		}
 		return CitedReport, ""
 	}
@@ -811,7 +811,7 @@ func (c citable) resolve(agent, cites string) (CitedRecord, string) {
 			return "", fmt.Sprintf("it cites amendment %s, which %s proposed rather than this instance", cites, nameOrNobody(proposal.Agent))
 		}
 		if decision, decided := amendment.DecisionOn(c.amendments, cites); decided {
-			return "", fmt.Sprintf("it cites amendment %s, which was decided (%s) at %s", cites, decision.Verdict, decision.DecidedAt.UTC().Format(time.RFC3339))
+			return "", fmt.Sprintf("it cites amendment %s, which was decided (%s) at %s", cites, decision.Verdict, localMoment(decision.DecidedAt))
 		}
 		return CitedAmendment, ""
 	}

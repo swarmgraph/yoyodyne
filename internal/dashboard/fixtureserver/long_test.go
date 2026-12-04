@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -156,16 +157,27 @@ func TestTheLongSampleCarriesWhatMakesAPageHardToLayOut(t *testing.T) {
 		t.Errorf("the long standing's times fall on %d day(s), want at least 2", len(days))
 	}
 
+	// The queue lists what waits to land, then the few that most recently
+	// left it, handed back among them, as the read model shows a queue.
 	for _, queue := range listOf(readings["standing"]["merge_queues"]) {
-		entries := listOf(queue.(map[string]any)["entries"])
-		handedBack := 0
-		for _, entry := range entries {
-			if entry.(map[string]any)["state"] == "handed-back" {
+		queue := queue.(map[string]any)
+		entries := listOf(queue["entries"])
+		waiting, handedBack := 0, 0
+		for index, entry := range entries {
+			state := fmt.Sprint(entry.(map[string]any)["state"])
+			if !(readmodel.QueueEntryStanding{State: readmodel.QueueEntryState(state)}).Finished() {
+				if waiting != index {
+					t.Errorf("entry %d of the merge queue waits to land after one that left the queue", index+1)
+				}
+				waiting++
+			}
+			if state == "handed-back" {
 				handedBack++
 			}
 		}
-		if handedBack < len(entries)/3 {
-			t.Errorf("the merge queue holds %d handed back of %d, want a third", handedBack, len(entries))
+		if handedBack == 0 || len(entries)-waiting > longQueueLeftShown || queue["open"] != float64(waiting) || queue["finished"].(float64) < float64(waiting)/2 {
+			t.Errorf("the merge queue shows %d waiting and %d that left, %d handed back, counted %v waiting and %v left; want the waiting ones, then at most %d that left with one handed back, and a third of all handed back",
+				waiting, len(entries)-waiting, handedBack, queue["open"], queue["finished"], longQueueLeftShown)
 		}
 	}
 

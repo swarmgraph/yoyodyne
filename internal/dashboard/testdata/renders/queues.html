@@ -183,7 +183,7 @@
                       <div class="summary-detail">
                         <button class="detail-toggle" type="button" data-detail="entry-5-0" aria-expanded="false">Detail</button>
                         <ul class="detail-lines" hidden>
-                          <li>unauthenticated: The provider is not authenticated; the operator must log in: every role is waiting on it, and the harness asks again on its own until it answers; 0 turns refused since 2026-10-26T01:00:00Z — the operator's — log in to the provider again; the harness resumes on its own once it answers, and nothing is released or restarted (needs the provider's login)</li>
+                          <li>unauthenticated: The provider is not authenticated; the operator must log in: every role is waiting on it, and the harness asks again on its own until it answers; 0 turns refused since 2026-10-25 18:00 PDT — the operator's — log in to the provider again; the harness resumes on its own once it answers, and nothing is released or restarted (needs the provider's login)</li>
                         </ul>
                       </div>
                     </li>
@@ -304,12 +304,13 @@
             <ul id="queues-problems" class="degraded" hidden></ul>
             <ul id="queues-list" class="held-list">
               <li class="held">
-                <h3 class="held-title">Merge queue for main: 3 waiting to land, 1 finished</h3>
+                <h3 class="held-title">Merge queue for main: 3 waiting to land; 2 left the queue</h3>
                 <p class="held-reason">Last pass: waiting — landing waits while another process lands a change on main</p>
                 <ul class="held-list">
                   <li class="held-reason">3. yoyodyne-ifd.230 Say on the run which check the stage is on — verified, not landed yet, in the harness's own queue — candidate 1 passed its checks and its independent review and has not begun to land</li>
                   <li class="held-reason">4. yoyodyne-ifd.231 Name the target branch in the landing line — uncertain whether it landed, in the harness's own queue — landing attempt 1 asked for moving main onto the candidate, and nothing has established what became of it yet</li>
                   <li class="held-reason">5. yoyodyne-ifd.232 Keep the reviewer's summary on the card — waiting, in the harness's own queue — waiting for its turn; no candidate has been built for it yet</li>
+                  <li class="held-reason">6. yoyodyne-ifd.226 Say the merge queue's figures for the day — handed back, in the harness's own queue — sent back to its run for repair; the next move is the developer's: make test failed on the candidate</li>
                   <li class="held-reason">2. yoyodyne-ifd.222 Name the stale program managers on the channel — landed, in the harness's own queue — landed on main as 4b825dc642cb, confirmed on the target</li>
                 </ul>
               </li>
