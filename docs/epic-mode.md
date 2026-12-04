@@ -67,15 +67,17 @@ does not join until you add it with `yoyo epic add`.
 **Findings.** When the Lead Product Manager admits work from a report and names an
 open epic it may belong to, a reviewer session that neither found nor wrote it judges
 whether the epic already asks for it. If it does, it joins and may start. If not, it
-starts nothing and you are asked once, under "Needs your decision", with the
-`yoyo epic add` that would put it in; the epic carries on meanwhile.
+starts nothing and you are asked once, under "Needs your decision", with both
+answers: the `yoyo epic add` that would put it in, and the `yoyo epic remove` with
+your words that keeps it out and takes the question off every list. The epic
+carries on meanwhile.
 
 At most twelve pieces join one epic without you, counting split pieces, corrections and
 findings together, and `yoyo status` shows each one, where it came from, the reviewer's
 reason, and how many of the twelve are used. See
 [what joins a named epic](operations.md#what-joins-a-named-epic).
 
-To take an item out, give your reason:
+To take an item out, or to keep out one you were asked about, give your reason:
 
 ```bash
 yoyo epic remove yoyodyne-ab1 yoyodyne-ab1.9 --words "not needed now"

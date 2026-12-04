@@ -1988,15 +1988,21 @@ needs it, or to ask you whether to add it. A build older than this one refuses a
 progress file holding such a question, and so starts nothing.
 
 `remove` takes one item out of an open epic, a member or a piece that joined it.
-Your words are required and kept, with when it was taken out and, for a member,
-when and how it had been put in. The item no longer starts, a run under way for it
+It is also your answer no to a question the harness put to you about whether an item
+that never joined belongs in the epic, a finding or a piece: it keeps that item out,
+the record marks it as kept out rather than taken out, and the question leaves
+`yoyo status`, the dashboard and the Blocked list. Your words are required and kept,
+with when it was taken out and, for a member, when and how it had been put in. The item no longer starts, a run under way for it
 waits with its work kept, and another epic may have it. A piece that joined and was
 taken out cannot join again. `add` puts an item back, and the record keeps the
 removal. `remove` prints each piece that came from the item, which stays, with the
 command that takes it out. It refuses an epic that was never named or has ended, and
-an item that is not in it; where the epic's progress cannot be read it takes out only
-an item in its recorded list. A build older than `remove` refuses a record that has a
-removal, and so starts nothing.
+an item that is not in it and that you were not asked about, or that is already out;
+where the epic's progress cannot be read it takes out only an item in its recorded list.
+Keeping out an item that never joined leaves an earlier check of the whole epic standing,
+because that check never read the item. A build older than `remove` refuses a record that has a
+removal, and so starts nothing; likewise a build older than keeping an item out refuses a
+record holding one kept out, until it is moved onto the newer build.
 
 `budget` sets the limit on what an open epic may spend, in the cost the provider
 reports, in US dollars. There is none unless you set one, and running it again
@@ -2100,12 +2106,13 @@ seen is judged again. Where the epic cannot be delivered without the piece, or a
 asked for it in review, she handles the report as needing you, for the reason of lifting
 a hold you placed. Her handling decides only that you are asked: the harness then writes
 you one question for that piece, sent to you directly once, with the commands built from
-the epic and the piece and her words beside them as her reason. A piece that never joined
-is offered `yoyo epic add <epic> <piece>`, which puts it in. A piece that joined and whose
-edited text was judged outside is offered two answers: `yoyo epic add <epic> <piece>`,
-which keeps it as it now reads, because an item you added is never compared again, or
-`yoyo epic remove <epic> <piece> --words <text>`, which lets the epic be delivered without
-it. Until you answer, the piece starts nothing, nothing more is judged, `yoyo status`
+the epic and the piece and her words beside them as her reason. Every such question offers
+two answers. A piece that never joined is offered `yoyo epic add <epic> <piece>`, which
+puts it in, or `yoyo epic remove <epic> <piece> --words "<why>"`, which keeps it out with
+your words. A piece that joined and whose edited text was judged outside is offered
+`yoyo epic add <epic> <piece>`, which keeps it as it now reads, because an item you added
+is never compared again, or `yoyo epic remove <epic> <piece> --words "<why>"`, which lets
+the epic be delivered without it. Until you answer, the piece starts nothing, nothing more is judged, `yoyo status`
 shows the step as yours with the same commands, and the other members carry on. While a
 piece waits on its text it does not count as work ready to start.
 
@@ -2133,8 +2140,11 @@ and while fewer than twelve have joined, it joins and may start. Judged outside,
 tell, or with twelve already joined, or where it waits on open work outside the epic, it
 does not join and starts nothing; the harness asks you once, sent to you directly and
 shown under "Needs your decision", naming the finding, the report and why it did not
-join, with `yoyo epic add <epic> <finding>` built from the identifiers, listing any open
-work it waits on. Nothing waits on your answer and the epic carries on, and the finding
+join, with both answers built from the identifiers: `yoyo epic add <epic> <finding>`,
+listing any open work it waits on, puts it in, and
+`yoyo epic remove <epic> <finding> --words "<why>"` keeps it out, records your words, and
+takes the question off `yoyo status`, the dashboard and the Blocked list. Nothing waits on
+your answer and the epic carries on, and the finding
 is never judged again. An item that already existed never joins this way, and the field
 is refused while epic mode is off or where the epic it names is not open. A finding that
 joined is like any other piece that joined.

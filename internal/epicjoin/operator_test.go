@@ -62,7 +62,7 @@ func TestAHandlingThatDoesNotNameTheOperatorSendsHimNothing(t *testing.T) {
 	}
 }
 
-func TestAPieceThatNeverJoinedIsOfferedOnlyTheAddOnce(t *testing.T) {
+func TestAPieceThatNeverJoinedIsOfferedTheAddAndTheKeepOutOnce(t *testing.T) {
 	t.Parallel()
 	b := newBench(t)
 	b.split(piece, member)
@@ -73,7 +73,8 @@ func TestAPieceThatNeverJoinedIsOfferedOnlyTheAddOnce(t *testing.T) {
 		t.Fatalf("questions %+v, and the piece keeps %+v", questions, asked.Answered)
 	}
 	question := questions[0]
-	if !strings.Contains(question.Message, "`yoyo epic add "+epic+" "+piece+"`") || strings.Contains(question.Message, "yoyo epic remove") ||
+	add, keepOut := "`yoyo epic add "+epic+" "+piece+"` puts it in", "`yoyo epic remove "+epic+" "+piece+" --words \"<why>\"` keeps it out"
+	if !strings.Contains(question.Message, add) || !strings.Contains(question.Message, keepOut) || strings.Index(question.Message, add) > strings.Index(question.Message, keepOut) ||
 		!strings.Contains(question.Message, "only the operator can take it out") || !strings.Contains(question.Message, asked.Question) ||
 		question.Role != report.HarnessReporter || question.WorkItemID != piece || question.DuringEpic != epic || question.Addressee() != domain.RoleProductManager {
 		t.Fatalf("the question is %+v", question)
@@ -102,7 +103,7 @@ func TestAJoinedPieceJudgedOutsideAfterAnEditIsOfferedTheAddAndTheRemove(t *test
 	if len(questions) != 1 {
 		t.Fatalf("%d questions were put to the operator", len(questions))
 	}
-	add, remove := "`yoyo epic add "+epic+" "+piece+"`", "`yoyo epic remove "+epic+" "+piece+" --words <text>`"
+	add, remove := "`yoyo epic add "+epic+" "+piece+"`", "`yoyo epic remove "+epic+" "+piece+" --words \"<why>\"`"
 	message := questions[0].Message
 	if !strings.Contains(message, add) || !strings.Contains(message, remove) || strings.Index(message, add) > strings.Index(message, remove) {
 		t.Fatalf("the question does not offer the add and the remove as two answers: %s", message)
@@ -185,4 +186,39 @@ func TestAPieceFromAReviewCommentRewrittenAfterHerAnswerIsJudgedAgain(t *testing
 		t.Fatalf("%d calls were made, the last given %q", len(b.requests), b.requests[len(b.requests)-1].Prompt)
 	}
 	b.wants(correcting, epicprogress.AnswerInside, true)
+}
+
+// No is an answer too: the operator keeps a piece that never joined out of the
+// epic with his words, it stays outside and starts nothing, the question waits on
+// nobody, and his add still puts it in later.
+func TestAPieceThatNeverJoinedIsKeptOutByTheOperatorsNo(t *testing.T) {
+	t.Parallel()
+	b := newBench(t)
+	b.split(piece, member)
+	b.outsideAndAnswered(piece, true)
+	if len(b.operatorQuestions()) != 1 {
+		t.Fatalf("%d questions were put to the operator", len(b.operatorQuestions()))
+	}
+	if _, err := b.operator().Remove(epic, "yoyodyne-zz9", "not this", b.now); err == nil || !strings.Contains(err.Error(), "is not in epic") {
+		t.Fatalf("an item nobody asked him about was not refused as outside the epic: %v", err)
+	}
+	record, err := b.operator().Remove(epic, piece, "not part of this epic", b.now)
+	b.must(err)
+	named, _ := record.Named(epic)
+	removal := named.Removed[len(named.Removed)-1]
+	if removal.WorkItemID != piece || !removal.KeptOut || removal.Words != "not part of this epic" || removal.AddedAt != nil || !named.TakenOut(piece) {
+		t.Fatalf("his answer is kept as %+v", removal)
+	}
+	b.round()
+	if why := b.waits(piece); why != "" || b.starts(piece) || !b.starts(otherMember) || len(b.operatorQuestions()) != 1 {
+		t.Fatalf("after his no it waits (%q), starts (%t), the other member starts (%t), with %d questions", why, b.starts(piece), b.starts(otherMember), len(b.operatorQuestions()))
+	}
+	if _, err := b.operator().Remove(epic, piece, "again", b.now); err == nil || !strings.Contains(err.Error(), "is not in epic") {
+		t.Error("an item already kept out was kept out a second time")
+	}
+	_, err = b.operator().Add(epic, piece, b.now)
+	b.must(err)
+	if !b.starts(piece) {
+		t.Error("the piece does not start once the operator added it after keeping it out")
+	}
 }

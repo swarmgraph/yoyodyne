@@ -460,6 +460,7 @@ func TestARecordWithoutRemovalsIsWrittenAsBefore(t *testing.T) {
 		{WorkItemID: "yoyodyne-9k1y.2", RemovedAt: namedAt, Words: strings.Repeat("x", MaxWordsBytes+1)},
 		{WorkItemID: "yoyodyne-9k1y.2", RemovedAt: namedAt, Words: "no", Act: ActAdd},
 		{WorkItemID: "yoyodyne-9k1y.2", RemovedAt: namedAt, Words: "no", AddedAt: &namedAt, Act: "moved"},
+		{WorkItemID: "yoyodyne-9k1y.2", RemovedAt: namedAt, Words: "no", AddedAt: &namedAt, Act: ActAdd, KeptOut: true},
 	} {
 		record := read(t, root)
 		record.Epics[0].Removed = []Removal{removal}

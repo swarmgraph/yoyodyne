@@ -251,13 +251,17 @@ func (a *ScopeAnswer) valid() bool {
 }
 
 // Offers is each command the operator is offered for a piece, in the order the
-// question names them: the add, and the remove where the piece joined.
+// question names them: the add, which is yes, and the remove, which is no. For a
+// piece that joined, no lets the epic be delivered without it; for one that
+// never joined, no keeps it out.
 func (q OperatorQuestion) Offers(epic, piece string) []string {
-	offers := []string{fmt.Sprintf("yoyo epic add %s %s", epic, piece)}
-	if q.Joined {
-		offers = append(offers, fmt.Sprintf("yoyo epic remove %s %s --words <text>", epic, piece))
-	}
-	return offers
+	return []string{fmt.Sprintf("yoyo epic add %s %s", epic, piece), KeepOutCommand(epic, piece)}
+}
+
+// KeepOutCommand is the command that answers no to a question whether an item
+// belongs in an epic, recording the operator's words.
+func KeepOutCommand(epic, item string) string {
+	return fmt.Sprintf("yoyo epic remove %s %s --words \"<why>\"", epic, item)
 }
 
 // Seen is a text first seen at a time.
@@ -668,7 +672,7 @@ func (e Entry) correctsFrom(item, from string) bool {
 // round of correction.
 func (e Entry) Superseded(epic epicscope.Epic, check Check) bool {
 	return !check.Passed() && slices.ContainsFunc(epic.Removed, func(removal epicscope.Removal) bool {
-		return removal.RemovedAt.After(check.At) && !slices.ContainsFunc(e.Joined, func(joined Joined) bool {
+		return !removal.KeptOut && removal.RemovedAt.After(check.At) && !slices.ContainsFunc(e.Joined, func(joined Joined) bool {
 			return joined.At.After(check.At) && joined.At.Before(removal.RemovedAt)
 		})
 	})
@@ -1163,8 +1167,24 @@ func Files(stateRoot string, product domain.ProductID) string {
 func Holding(stateRoot string, product domain.ProductID) epicscope.JoinedReader {
 	return func(record epicscope.Record) (epicscope.Joins, error) {
 		view, err := Read(stateRoot, product, record)
-		return epicscope.Joins{Holders: view.Holders, Unreadable: func(epic epicscope.Epic) string { return view.Unreadable(Of(epic)) }}, err
+		return epicscope.Joins{Holders: view.Holders, Unreadable: func(epic epicscope.Epic) string { return view.Unreadable(Of(epic)) }, Asked: view.AskedOperator}, err
 	}
+}
+
+// AskedOperator reports an item outside the epic, not taken out, that the
+// harness asked the operator whether it belongs in it: a finding that did not
+// join, or a piece whose question about scope the Lead Product Manager's
+// handling put to him. Taking it out is his answer no (epicscope.Operator.Remove).
+func (v View) AskedOperator(epic epicscope.Epic, item string) bool {
+	if epic.Has(item) || epic.TakenOut(item) {
+		return false
+	}
+	entry, _ := v.Entry(Of(epic))
+	piece, asked := entry.Asked(item)
+	if !asked || entry.Has(item) {
+		return false
+	}
+	return entry.AsksOperator(piece) && piece.Question != "" || piece.Answered != nil && piece.Answered.Operator != ""
 }
 
 // Holders is every open epic the item is in, as a member or as a piece that

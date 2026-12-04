@@ -40,7 +40,8 @@ func TestStatusShowsWhatJoinedAnEpicAndTheFindingsItAsksTheOperatorAbout(t *test
 		"yoyodyne-ep.1.1, split by the development manager from "+stateOne,
 		"Asked you in "+question+": "+stateOther+", a finding admitted from "+found+", did not join",
 		"nothing in it asks for a new dashboard",
-		"`yoyo epic add "+stateEpic+" "+stateOther+"` puts it in")
+		"`yoyo epic add "+stateEpic+" "+stateOther+"` puts it in",
+		"`yoyo epic remove "+stateEpic+" "+stateOther+" --words \"<why>\"` keeps it out")
 	if slices.ContainsFunc(epic.Waits, func(wait EpicWait) bool { return wait.WorkItemID == stateOther }) {
 		t.Errorf("the epic waits on the finding that did not join: %+v", epic.Waits)
 	}
@@ -48,10 +49,48 @@ func TestStatusShowsWhatJoinedAnEpicAndTheFindingsItAsksTheOperatorAbout(t *test
 	if at < 0 || !standing.NeedsHuman[at].Mover.IsOperator() || !strings.Contains(standing.NeedsHuman[at].OperatorAction.Needs, "`yoyo epic add "+stateEpic+" "+stateOther+"`") {
 		t.Fatalf("what needs the operator is %+v", standing.NeedsHuman)
 	}
+	if step, ok := standing.NeedsHuman[at].OperatorStep(); !ok || len(step.Answers) != 2 ||
+		step.Answers[1].Command != "yoyo epic remove "+stateEpic+" "+stateOther+" --words \"<why>\"" {
+		t.Fatalf("the question offers %+v (%t), want yes and no", step, ok)
+	}
 	// Once he adds it, or it is closed, nothing is asked of him.
 	b.status(stateOther, "closed")
 	if standing := b.standing(); slices.ContainsFunc(standing.NeedsHuman, func(waiting Attention) bool { return waiting.WorkItemID == stateOther }) ||
 		len(standing.Epics.Open[0].Findings) != 0 {
 		t.Errorf("a closed finding is still asked about")
+	}
+}
+
+// His no keeps the finding out of the epic with his words, and the question
+// leaves what needs him, the Blocked list, the epic's lines and yoyo status.
+func TestAFindingTheOperatorKeepsOutLeavesEveryList(t *testing.T) {
+	t.Parallel()
+	const (
+		found    = "report-3f2ac1904e6b48d0b5e7c2a10d9f4a77"
+		question = "report-0000000000000000000000000000000a"
+	)
+	b := newStateBench(t)
+	b.status(stateOther, "open")
+	b.entry.Pieces = []epicprogress.Piece{
+		{WorkItemID: stateOther, From: epicprogress.FromFinding(found), Finding: found, Judgment: "judgment-3", At: hours(1), WithSource: true, Question: question,
+			Outcome: &epicprogress.Outcome{At: hours(1), Answer: epicprogress.AnswerOutside, Why: "nothing in it asks for a new dashboard", Session: "session-3"}},
+	}
+	asks := func(standing Standing) bool {
+		for _, group := range standing.BlockedGroups {
+			for _, entry := range group.Entries {
+				if strings.Contains(entry.Identity, question) {
+					return true
+				}
+			}
+		}
+		return slices.ContainsFunc(standing.NeedsHuman, func(waiting Attention) bool { return waiting.WorkItemID == stateOther }) ||
+			len(standing.Epics.Open[0].Findings) != 0 || strings.Contains(standing.RenderLines()+standing.RenderBlocked(true), question)
+	}
+	if !asks(b.standing()) {
+		t.Fatal("the question is not asked before he answers")
+	}
+	b.remove(stateOther, hours(2))
+	if standing := b.standing(); asks(standing) {
+		t.Errorf("after his no the question is still listed:\n%s%s", standing.RenderLines(), standing.RenderBlocked(true))
 	}
 }
