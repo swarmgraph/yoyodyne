@@ -4,6 +4,12 @@ kind: design
 title: 'The machine home: where the harness keeps everything that is not the repository'
 supports:
     - v1-goals
+covers:
+    - internal/home
+    - internal/runstate/stateroot.go
+    - internal/runstate/homemigrate.go
+    - internal/runstate/machineidentity.go
+checked_at: 0b587b60d249dd0988e5b05aae624a49668bf77f
 status: active
 revisions:
     - action: created
@@ -70,6 +76,10 @@ revisions:
       by: architect
       at: 2026-11-22T16:03:28.031713Z
       reason: 'Design review against the code: the accounts line under One home now names where each Codex account keeps its own Codex home, accounts/<account>/codex-home/, which the line did not say. Read at main 828db957; no other sentence in the section changes and no requirement changes.'
+    - action: amended
+      by: architect
+      at: 2026-12-04T01:48:23.189922Z
+      reason: 'yoyodyne-ihd7.8: adds the list of code this design describes, the home folder and the state files that resolve the state root, carry the move by hand, and keep the machine''s identity, found by listing those folders at main a19af32e15e6. The supervisor''s own move is not built, so its folder is not listed. The section''s text is unchanged.'
 approvals:
     - policy: approvals.designs
       revision: 1
@@ -146,6 +156,11 @@ approvals:
       by: harness
       at: 2026-11-22T16:03:28.031713Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3464, for document-3464.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 16
+      by: harness
+      at: 2026-12-04T01:48:23.189922Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4983, for document-4983.1 under the automatic approval policy
 ---
 # The machine home
 
