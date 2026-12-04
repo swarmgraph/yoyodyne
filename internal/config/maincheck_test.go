@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -66,5 +67,71 @@ func TestADevelopmentManagerMayApplyTheMainChecksAndTheirInterval(t *testing.T) 
 		if err := RoleMayApply(key); err != nil {
 			t.Fatalf("RoleMayApply(%q) = %v, want it applicable", key, err)
 		}
+	}
+}
+
+// main_forge_checks reads nothing from the forge by default, keeps the
+// revision of a project that does not name it, and is read with its wait limit
+// where it does (docs/designs/main-checks-from-the-forge.md).
+func TestMainForgeChecksAreOffByDefaultAndReadWithTheirWaitLimit(t *testing.T) {
+	t.Parallel()
+
+	inherited := loadProject(t, minimalProjectConfig, nil)
+	if got := inherited.Config.MainForgeChecks; len(got) != 0 {
+		t.Fatalf("inherited main_forge_checks = %v, want none", got)
+	}
+	if got := inherited.Config.Execution.MainForgeWaitLimitInForce(); got != 2*time.Hour {
+		t.Fatalf("inherited main_forge_wait_limit = %s, want 2h", got)
+	}
+	set := loadProject(t, minimalProjectConfig+"main_forge_checks: [race, test]\nexecution:\n  main_forge_wait_limit: 45m\n", nil)
+	if got := set.Config.MainForgeChecks; len(got) != 2 || got[0] != "race" {
+		t.Fatalf("main_forge_checks = %v", got)
+	}
+	if got := set.Config.Execution.MainForgeWaitLimitInForce(); got != 45*time.Minute {
+		t.Fatalf("main_forge_wait_limit = %s, want 45m", got)
+	}
+	encoded, err := json.Marshal(inherited.Config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(encoded), "main_forge") {
+		t.Fatalf("a project naming no forge checks carries them in its digested form, so its revision would change: %s", encoded)
+	}
+	if inherited.Config.Revision() == set.Config.Revision() {
+		t.Fatal("naming forge checks left the configuration revision unchanged")
+	}
+	for _, key := range []string{"main_forge_checks", "execution.main_forge_wait_limit"} {
+		if err := RoleMayApply(key); err != nil {
+			t.Fatalf("RoleMayApply(%q) = %v, want it applicable", key, err)
+		}
+	}
+}
+
+func TestMainForgeChecksRefuseABlankNameARepeatAndAShortWaitLimit(t *testing.T) {
+	t.Parallel()
+
+	for body, want := range map[string]string{
+		"main_forge_checks: [\"  \"]\n":              "main forge check 0 cannot be empty",
+		"main_forge_checks: [race, race]\n":          `main_forge_checks names "race" more than once`,
+		"execution:\n  main_forge_wait_limit: 10m\n": "execution.main_forge_wait_limit must be at least 30m0s",
+	} {
+		_, err := loadProjectError(t, minimalProjectConfig+body, nil)
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Fatalf("LoadResolved() error = %v, want one saying %q", err, want)
+		}
+	}
+}
+
+func TestMainForgeChecksAreRefusedForAForgeAdapterThatCannotReadCheckResults(t *testing.T) {
+	saved := forgeAdapterCapabilities["github"][ForgeReadCheckResults]
+	forgeAdapterCapabilities["github"][ForgeReadCheckResults] = false
+	defer func() { forgeAdapterCapabilities["github"][ForgeReadCheckResults] = saved }()
+
+	problems := mainForgeCheckProblems(Config{MainForgeChecks: []string{"race"}})
+	if len(problems) != 1 || !strings.Contains(problems[0], "cannot read check results for a named commit") {
+		t.Fatalf("problems = %v", problems)
+	}
+	if problems := mainForgeCheckProblems(Config{}); len(problems) != 0 {
+		t.Fatalf("an empty list was refused: %v", problems)
 	}
 }

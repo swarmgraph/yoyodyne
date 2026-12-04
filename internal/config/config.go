@@ -148,6 +148,14 @@ type Config struct {
 	// project that names none runs nothing on its branch, which is what every
 	// project did before this existed.
 	MainChecks []string `yaml:"main_checks,omitempty" json:"main_checks,omitempty"`
+	// MainForgeChecks name checks as the project's forge shows them on commits
+	// of the target branch, such as a GitHub job name. The supervisor reads
+	// their result for the branch's head from the forge, in place of running
+	// anything here for them (internal/maincheck,
+	// docs/designs/main-checks-from-the-forge.md). Nothing pairs one with a
+	// command in MainChecks: whatever MainChecks still lists runs here. Empty,
+	// the default, reads nothing from the forge.
+	MainForgeChecks []string `yaml:"main_forge_checks,omitempty" json:"main_forge_checks,omitempty"`
 	// MergeQueueChecks are the configured checks the harness's merge queue runs
 	// on a candidate, each run whole on exactly the candidate commit. A project
 	// that names none has every configured check run whole there, which is what
@@ -564,6 +572,12 @@ type Execution struct {
 	// moved since the last one, so an idle branch costs nothing. Zero, which a
 	// configuration built in code rather than loaded carries, is the default.
 	MainCheckInterval Duration `yaml:"main_check_interval" json:"main_check_interval"`
+	// MainForgeWaitLimit is how long, measured from the head commit's own
+	// commit time, the supervisor waits for every check main_forge_checks
+	// names to finish on that commit before it records the commit as could not
+	// run. Zero reads as DefaultMainForgeWaitLimit; at least
+	// MinMainForgeWaitLimit.
+	MainForgeWaitLimit Duration `yaml:"main_forge_wait_limit,omitempty" json:"main_forge_wait_limit,omitempty"`
 	// RedeployDrainLimit bounds how long a watch session that has found a build
 	// deployed over it waits out the runs it hosts before it restarts anyway.
 	// Past it the hosted runs are stopped and preserved — worktree, branch,
@@ -1478,6 +1492,7 @@ func (c Config) Validate() error {
 	problems = append(problems, heavyCheckProblems(c)...)
 	problems = append(problems, failingTestProblems(c)...)
 	problems = append(problems, ciCheckProblems(c)...)
+	problems = append(problems, mainForgeCheckProblems(c)...)
 	problems = append(problems, batchPullRequestProblems(c.Execution)...)
 	problems = append(problems, developerModelProblems(c.Execution)...)
 	problems = append(problems, cheaperFirstProblems(c)...)

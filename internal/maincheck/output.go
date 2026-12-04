@@ -343,6 +343,9 @@ type checkOutput struct {
 	// second is the run of only the failing tests once more, nil where there
 	// was none.
 	second *outputCapture
+	// forge is set where first is the end of the forge's log of a failing
+	// check rather than a run here.
+	forge bool
 }
 
 func (f *failingOutput) find(command string) *checkOutput {
@@ -365,6 +368,10 @@ func (f *failingOutput) render(run runstate.MainCheckRun) string {
 	out.WriteString("Secrets are masked. One test keeps at most 16 KiB of output, and one check at most 64 KiB across both its runs.\n")
 	for _, check := range f.checks {
 		out.WriteString("\n")
+		if check.forge {
+			out.WriteString(check.first.render(fmt.Sprintf("=== %q, as the forge's log of it ends", check.command)))
+			continue
+		}
 		out.WriteString(check.first.render(fmt.Sprintf("=== %q, first run, which failed", check.command)))
 		if check.second != nil {
 			out.WriteString("\n")

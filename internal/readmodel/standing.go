@@ -1324,6 +1324,9 @@ type Standing struct {
 	// maincheck.go.
 	MainChecks        *MainChecks `json:"main_checks,omitempty"`
 	MainChecksProblem string      `json:"main_checks_problem,omitempty"`
+	// MainForgeChecks is the same for the forge's results for the branch's
+	// head (main_forge_checks); nil where none has been recorded.
+	MainForgeChecks *MainChecks `json:"main_forge_checks,omitempty"`
 
 	// Titles is this reading's one listing of the tracker, which the rendered
 	// lines show every work item they name against. It is nil where no tracker
@@ -1671,7 +1674,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	markOutside(standing.DocumentsWaitingForSlot, standing.Epics)
 	standing.MCPCalls, standing.MCPCallsProblem = ReadMCPCalls(sources.MCPCalls, now)
 	standing.IntakeQueries, standing.IntakeQueriesProblem = ReadIntakeQueries(sources.IntakeQueries)
-	standing.MainChecks, standing.MainChecksProblem = ReadMainChecks(sources.MainChecks)
+	standing.MainChecks, standing.MainForgeChecks, standing.MainChecksProblem = ReadMainChecks(sources.MainChecks)
 	needs = append(needs, standing.Services.Attention()...)
 	needsProblem = joinProblems(needsProblem, standing.ServicesProblem)
 	// A running part whose build cannot read a key the configuration now

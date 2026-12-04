@@ -1,8 +1,8 @@
 package readmodel
 
-// The checks run on the head of the target branch (internal/maincheck), as
-// every surface reads them: when the branch last passed them, and what the
-// latest run came to where that is anything else.
+// The checks of the head of the target branch (internal/maincheck), as every
+// surface reads them, for each source in use: when the branch last passed
+// them, and what the latest run came to where that is anything else.
 
 import (
 	"fmt"
@@ -17,50 +17,74 @@ type MainCheckRecord interface {
 	List() ([]runstate.MainCheckRun, error)
 }
 
-// MainChecks is where the branch stands with its checks.
+// MainChecks is where the branch stands with the checks of one source: this
+// machine's run of main_checks, or the forge's results for main_forge_checks
+// (docs/designs/main-checks-from-the-forge.md). Each source is read on its
+// own, so neither covers a failure of the other.
 type MainChecks struct {
+	// From is the source.
+	From runstate.MainCheckSource `json:"from,omitempty"`
 	// LastPassed is the latest run that passed on its first run, and nil where
 	// none has: a run that passed only when its failing tests were run once
 	// more is not a clean run (runstate.MainCheckStanding).
 	LastPassed *runstate.MainCheckRun `json:"last_passed,omitempty"`
 	// Latest is the latest run, whatever it came to.
 	Latest runstate.MainCheckRun `json:"latest"`
+	// LatestResult is the latest run that passed or failed, where it is not
+	// Latest: a failure stays the standing until a later commit passes, so a
+	// later run that could not run does not hide it.
+	LatestResult *runstate.MainCheckRun `json:"latest_result,omitempty"`
 }
 
-// ReadMainChecks reads the record. A product with no record wired, or one
-// that has never run its checks on the branch, reads nil and says nothing; a
-// record that cannot be read says so rather than reading as no runs.
-func ReadMainChecks(record MainCheckRecord) (*MainChecks, string) {
+// ReadMainChecks reads the record, for this machine and for the forge. A
+// product with no record wired, or one whose source has never recorded a run,
+// reads nil for it and says nothing; a record that cannot be read says so
+// rather than reading as no runs.
+func ReadMainChecks(record MainCheckRecord) (here, forge *MainChecks, problem string) {
 	if record == nil {
-		return nil, ""
+		return nil, nil, ""
 	}
 	runs, err := record.List()
 	if err != nil {
-		return nil, fmt.Sprintf("the record of checks on the branch could not be read: %v", err)
+		return nil, nil, fmt.Sprintf("the record of checks on the branch could not be read: %v", err)
 	}
-	standing := runstate.ReadMainCheckStanding(runs)
+	return readMainChecksFrom(runs, runstate.MainCheckFromHere), readMainChecksFrom(runs, runstate.MainCheckFromForge), ""
+}
+
+func readMainChecksFrom(runs []runstate.MainCheckRun, from runstate.MainCheckSource) *MainChecks {
+	standing := runstate.ReadMainCheckStanding(runs, from)
 	if standing.Latest == nil {
-		return nil, ""
+		return nil
 	}
-	return &MainChecks{LastPassed: standing.LatestPassed, Latest: *standing.Latest}, ""
+	checks := &MainChecks{From: from, LastPassed: standing.LatestPassed, Latest: *standing.Latest}
+	if result := standing.LatestResult; result != nil && !result.StartedAt.Equal(standing.Latest.StartedAt) {
+		checks.LatestResult = result
+	}
+	return checks
 }
 
 // RenderMainChecks is the checks on the branch as `yoyo status` prints them
-// under the four lines: when the branch last passed, and the latest run where
-// it did not pass.
+// under the four lines: for each source in use, when the branch last passed
+// its checks, and the latest run where it did not pass.
 func (s Standing) RenderMainChecks() string {
 	if s.MainChecksProblem != "" {
 		return "\nChecks on main: could not be read: " + s.MainChecksProblem + "\n"
 	}
-	if s.MainChecks == nil {
-		return ""
-	}
-	checks := *s.MainChecks
 	var text strings.Builder
+	for _, checks := range []*MainChecks{s.MainForgeChecks, s.MainChecks} {
+		if checks != nil {
+			checks.render(&text)
+		}
+	}
+	return text.String()
+}
+
+func (checks MainChecks) render(text *strings.Builder) {
+	source := checks.From.Words()
 	if passed := checks.LastPassed; passed != nil {
-		fmt.Fprintf(&text, "\nChecks on main: last passed on %s at %s, in the run started at %s\n", passed.Branch, shortCommit(passed.Commit), runstate.LocalStamp(passed.StartedAt))
+		fmt.Fprintf(text, "\nChecks on main, %s: last passed on %s at %s, in the run started at %s\n", source, passed.Branch, shortCommit(passed.Commit), runstate.LocalStamp(passed.StartedAt))
 	} else {
-		fmt.Fprintf(&text, "\nChecks on main: no run has passed on its first try yet\n")
+		fmt.Fprintf(text, "\nChecks on main, %s: no run has passed on its first try yet\n", source)
 	}
 	latest := checks.Latest
 	if latest.Outcome == runstate.MainCheckPassed {
@@ -71,33 +95,44 @@ func (s Standing) RenderMainChecks() string {
 			}
 		}
 		if len(underLoad) > 0 {
-			fmt.Fprintf(&text, "  Latest run, on %s at %s, passed only when its failing tests were run once more, so it is not counted as a clean run and they fail under load: %s\n",
+			fmt.Fprintf(text, "  Latest run, on %s at %s, passed only when its failing tests were run once more, so it is not counted as a clean run and they fail under load: %s\n",
 				shortCommit(latest.Commit), runstate.LocalStamp(latest.StartedAt), strings.Join(underLoad, "; "))
 		}
-		return text.String()
+		return
 	}
+	renderRun(text, "LATEST RUN", latest)
+	if result := checks.LatestResult; result != nil && result.Outcome == runstate.MainCheckFailed {
+		renderRun(text, "LATEST RESULT", *result)
+	}
+}
+
+// renderRun is one line for a run that did not pass: its outcome, its commit,
+// and its failing checks with their tests and links, or what it said.
+func renderRun(text *strings.Builder, label string, run runstate.MainCheckRun) {
 	on := ""
-	if latest.Commit != "" {
-		on = " on " + shortCommit(latest.Commit)
+	if run.Commit != "" {
+		on = " on " + shortCommit(run.Commit)
 	}
-	fmt.Fprintf(&text, "  LATEST RUN %s%s, started at %s", strings.ToUpper(latest.Outcome.Words()), on, runstate.LocalStamp(latest.StartedAt))
+	fmt.Fprintf(text, "  %s %s%s, started at %s", label, strings.ToUpper(run.Outcome.Words()), on, runstate.LocalStamp(run.StartedAt))
 	var failing []string
-	for _, check := range latest.Checks {
+	for _, check := range run.Checks {
 		if check.Outcome == runstate.MainCheckFailed {
 			named := check.Command
 			if len(check.FailingTests) > 0 {
 				named += " (" + strings.Join(check.FailingTests, ", ") + ")"
 			}
+			if check.URL != "" {
+				named += " " + check.URL
+			}
 			failing = append(failing, named)
 		}
 	}
 	if len(failing) > 0 {
-		fmt.Fprintf(&text, ": %s", strings.Join(failing, "; "))
-	} else if latest.Detail != "" {
-		fmt.Fprintf(&text, ": %s", latest.Detail)
+		fmt.Fprintf(text, ": %s", strings.Join(failing, "; "))
+	} else if run.Detail != "" {
+		fmt.Fprintf(text, ": %s", run.Detail)
 	}
 	text.WriteString("\n")
-	return text.String()
 }
 
 func shortCommit(commit string) string {
