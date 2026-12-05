@@ -67,7 +67,7 @@ func TestTheSessionIsGivenWhatTheDesignNames(t *testing.T) {
 	request := (*requests)[0]
 	for _, want := range []string{
 		"# The description of epic " + epic, "Do both things.",
-		removed + ", the second thing\n  The operator: not needed now",
+		removed + " (title: the second thing)\n  The operator: not needed now",
 		"## " + member + ", the first thing\n\nChange: commit " + commit + "\nReview: approve: it does the first thing",
 		"The target branch at commit " + commit,
 		"## On commit " + commit + ": " + fromRun, "- make test: failed; failing: TestA", "- make vet: passed",

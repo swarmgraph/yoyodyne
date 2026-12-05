@@ -138,7 +138,7 @@ The operator named the epic, and its description as it read then is the whole of
 
 For each thing the description asks, give one answer:
 - "met", saying in "says" where you looked;
-- "taken out", naming in "removal" the item the operator took out, only for what that item would have given;
+- "taken out", giving in "removal" the identifier of the item the operator took out and nothing else, such as "yoyodyne-x1", only for what that item would have given;
 - "not met", saying in "says" what is missing;
 - "cannot be told", saying in "says" why. Set "for_a_person" to true only where the description itself reserves that step for a person.
 
@@ -158,7 +158,7 @@ func prompt(given Given, results []Results) string {
 	out := 0
 	for _, removal := range epic.Removed {
 		if epic.TakenOut(removal.WorkItemID) {
-			fmt.Fprintf(&said, "- %s, %s\n  The operator: %s\n", removal.WorkItemID, given.Titles[removal.WorkItemID], removal.Words)
+			fmt.Fprintf(&said, "- %s (title: %s)\n  The operator: %s\n", removal.WorkItemID, given.Titles[removal.WorkItemID], removal.Words)
 			out++
 		}
 	}

@@ -523,7 +523,7 @@ func (f epicFacts) progressProblems(runs Runs, files string) []string {
 					f.name(id, ""), reserved.For, localMoment(reserved.At), singleLine(why, maxEpicReasonBytes), reserved.UnknownReportFor().Title()))
 				continue
 			}
-			says = append(says,fmt.Sprintf("In %s, the result of %s, written down at %s before it was made, cannot be known: %s. The development manager decides.",
+			says = append(says, fmt.Sprintf("In %s, the result of %s, written down at %s before it was made, cannot be known: %s. The development manager decides.",
 				f.name(id, ""), reserved.For, localMoment(reserved.At), singleLine(reserved.Result.Says, maxEpicReasonBytes)))
 		}
 		older, err := f.olderRuns(runs, epic)
