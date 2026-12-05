@@ -2677,7 +2677,20 @@ counts too, which is what a squash or rebase merge leaves on the target: the swe
 asks the forge about pull requests records it, and asks once more about a merge it
 recorded before it kept that commit. One whose pull request the forge reports merged,
 where the target branch does not hold the commit it names, waits on the harness to
-confirm that merge. A closed member that holds child items in the tracker
+confirm that merge. A closed member whose work is a design or a ruling has a document
+as its change, and counts as landed when a document that answers it has landed: one its
+owner named in "answers" when writing it, tied to it since, or whose revision reason
+names it by its first word. The run that published the document counts where a commit
+it recorded is on its target branch, by the same test as a member's own run, or, in a
+companion intent repository, where it recorded its landing. A document that landed
+with no run of its own, because the harness found it already on the target branch or
+you recorded it with `/landed`, counts through its conversation's record of that
+landing. Status names the document and the commit, as `<member> is done: its document
+<document> landed on main as commit <commit>, published by run <run>`. A document that
+only covers the member's code, or answers only the epic, does not count, and nothing is
+read from its text. A closed member whose only document is written and not landed yet
+stays with the Lead Product Manager, and status names that document beside it. A
+closed member that holds child items in the tracker
 counts as done when every child is done in the same ways, at any depth, and status names
 each child that is not. The children do not become members, start nothing, and do not
 count toward the twelve; the check of the whole epic is given each child's change with

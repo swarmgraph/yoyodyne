@@ -106,18 +106,24 @@ type EpicStanding struct {
 	Joined   []EpicJoined          `json:"joined,omitempty"`
 	Findings []EpicFindingQuestion `json:"findings,omitempty"`
 	// Landed is each closed member counted done because a commit recorded for
-	// one of its runs is on its target branch, naming that commit, so a member
-	// whose change no run of it landed itself is seen to be done and why.
+	// one of its runs is on its target branch, or because a document answering
+	// it landed (epicdocuments.go), naming that commit, so a member whose change
+	// no run of it landed itself is seen to be done and why.
 	Landed []EpicLandedCommit `json:"landed_by_commit,omitempty"`
 }
 
 // EpicLandedCommit is the commit on its target branch that counted a closed
-// member done, and the run it was recorded for.
+// member done, and the run it was recorded for. For a ruling or design member
+// it is the commit its document landed as: Document names the document, and
+// RunID the run that published it, or Conversation the conversation that
+// recorded it landed with no run of its own.
 type EpicLandedCommit struct {
-	WorkItemID string `json:"work_item_id"`
-	RunID      string `json:"run_id"`
-	Commit     string `json:"commit"`
-	Branch     string `json:"branch"`
+	WorkItemID   string `json:"work_item_id"`
+	RunID        string `json:"run_id,omitempty"`
+	Commit       string `json:"commit"`
+	Branch       string `json:"branch,omitempty"`
+	Document     string `json:"document,omitempty"`
+	Conversation string `json:"conversation,omitempty"`
 	// name is the member as status names it.
 	name string
 }
@@ -128,7 +134,18 @@ func (l EpicLandedCommit) Line() string {
 	if name == "" {
 		name = l.WorkItemID
 	}
-	return fmt.Sprintf("%s is done: commit %s, recorded for its run %s, is on %s", name, l.Commit, l.RunID, l.Branch)
+	if l.Document == "" {
+		return fmt.Sprintf("%s is done: commit %s, recorded for its run %s, is on %s", name, l.Commit, l.RunID, l.Branch)
+	}
+	where := "landed"
+	if l.Branch != "" {
+		where += " on " + l.Branch
+	}
+	by := fmt.Sprintf("published by run %s", l.RunID)
+	if l.RunID == "" {
+		by = fmt.Sprintf("as conversation %s recorded it", l.Conversation)
+	}
+	return fmt.Sprintf("%s is done: its document %s %s as commit %s, %s", name, l.Document, where, shortCommit(l.Commit), by)
 }
 
 // EpicFeedback is one comment left after delivery and the item it became, which
@@ -319,6 +336,10 @@ type epicStandings struct {
 	// steps is what the steps read from records of their own are worked out
 	// from (epicsteps.go).
 	steps stepRecords
+	// landings is each document the conversations recorded as landed with no
+	// run, read once and only when a member needs it (epicdocuments.go).
+	landings     []documentLanding
+	landingsRead bool
 }
 
 func newEpicStandings(ctx context.Context, facts epicFacts, sources Sources, standing Standing, needs []Attention, needsProblem, problem string, progressErr error) *epicStandings {
@@ -769,6 +790,14 @@ func (s *epicStandings) doneAt(epic epicscope.Epic, entry epicprogress.Entry, id
 				return true, false, nil
 			}
 		}
+		found, landed, err := s.documentLanded(id, at)
+		if err != nil {
+			return false, false, err
+		}
+		if landed {
+			s.onBranchAt[id] = found
+			return true, false, nil
+		}
 	}
 	if done {
 		return done, handed, nil
@@ -1192,7 +1221,9 @@ func landed(run runstate.State) bool {
 // finished reports a closed item whose work is done by its own runs: a landing
 // the tracker or a run recorded, a summary the reviewer approved, or a commit
 // recorded for any of its runs that is on its target branch however it got
-// there. Which commit counted it is kept in onBranch for status to name.
+// there; or, for a ruling or design, by a document answering it that landed
+// (epicdocuments.go). Which commit counted it is kept in onBranch for status to
+// name.
 func (s *epicStandings) finished(id string) (bool, error) {
 	runs, err := s.runsOf(id)
 	if err != nil {
@@ -1211,7 +1242,12 @@ func (s *epicStandings) finished(id string) (bool, error) {
 			return true, nil
 		}
 	}
-	return false, nil
+	found, landed, err := s.documentLanded(id, time.Time{})
+	if err != nil || !landed {
+		return false, err
+	}
+	s.onBranch[id] = found
+	return true, nil
 }
 
 // recordedCommits is each commit the harness recorded for a run that is its
@@ -1254,10 +1290,19 @@ func recordedCommits(run runstate.State) []string {
 // done"). Work that reached the branch only by a squash, rebase or cherry-pick
 // the harness recorded no commit for is not seen here, and stays named.
 func (s *epicStandings) onTarget(run runstate.State) (string, error) {
+	return s.firstOnTarget(run, recordedCommits(run))
+}
+
+// firstOnTarget is the first of the commits given for a run that is on its
+// target branch, and empty where none is.
+func (s *epicStandings) firstOnTarget(run runstate.State, commits []string) (string, error) {
 	if s.contents == nil || run.TargetBranch == "" {
 		return "", nil
 	}
-	for _, commit := range recordedCommits(run) {
+	for _, commit := range commits {
+		if strings.TrimSpace(commit) == "" {
+			continue
+		}
 		key := [2]string{run.TargetBranch, commit}
 		carried, asked := s.carried[key]
 		if !asked {
@@ -1359,6 +1404,9 @@ func (s *epicStandings) replaced(epic epicscope.Epic, entry epicprogress.Entry, 
 			named = append(named, s.name(child, ""))
 		}
 		why += "; the children it holds that are not done: " + strings.Join(named, ", ")
+	}
+	if waiting := s.waitingDocuments(id); len(waiting) > 0 {
+		why += "; its document written and not landed yet: " + strings.Join(waiting, ", ")
 	}
 	return epicMember{waits: []EpicWait{{Owner: MoverProductManager, Says: fmt.Sprintf(
 		"%s %s: admit it again, have it replaced, or ask the operator to take it out (yoyo epic remove %s %s --words <text>)", s.name(id, ""), why, epic.WorkItemID, id)}}}, nil

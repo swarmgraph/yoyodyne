@@ -47,6 +47,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -60,9 +62,9 @@ const (
 	// for the team's merge, so it would name none of them. Format 4 added the
 	// KeptCheckout flag for the same reason, format 5 the CheaperFirst flag,
 	// format 6 ConflictAt, format 7 SlotAskedAt, and format 8 the ConflictModel
-	// flag, format 9 the LeftProcesses flag, and format 10 the DesignPieces
-	// flag.
-	runIndexVersion = 10
+	// flag, format 9 the LeftProcesses flag, format 10 the DesignPieces
+	// flag, and format 11 the items each document run answers.
+	runIndexVersion = 11
 	runIndexName    = ".run-index.json"
 	runIndexLock    = ".run-index.lock"
 	// maxEncodedRunIndexBytes bounds what reading the index will take in. An
@@ -121,6 +123,12 @@ type runIndexEntry struct {
 	// the Lead Product Manager has not been woken for
 	// (State.DesignPiecesWaiting). Format 9 did not hold it.
 	DesignPieces bool `json:"design_pieces,omitempty"`
+	// Answers is each work item a document run's document answers
+	// (DocumentPublication.AnsweredItems), which epic status reads to find the
+	// document that is a closed ruling or design member's change
+	// (DocumentRunsAnswering). Format 10 did not hold it, so documents that
+	// landed before it are found once the index is rebuilt in this format.
+	Answers []string `json:"answers,omitempty"`
 }
 
 func runIndexEntryOf(state State) runIndexEntry {
@@ -141,7 +149,24 @@ func runIndexEntryOf(state State) runIndexEntry {
 		ConflictModel: state.ConflictModel != nil,
 		LeftProcesses: len(state.LeftProcesses) > 0,
 		DesignPieces:  state.DesignPiecesWaiting(),
+		Answers:       answersOf(state),
 	}
+}
+
+func answersOf(state State) []string {
+	if state.Document == nil {
+		return nil
+	}
+	return state.Document.AnsweredItems()
+}
+
+// same reports two entries that say the same of their run.
+func (e runIndexEntry) same(other runIndexEntry) bool {
+	if !slices.Equal(e.Answers, other.Answers) {
+		return false
+	}
+	e.Answers, other.Answers = nil, nil
+	return reflect.DeepEqual(e, other)
 }
 
 func documentOf(state State) string {
@@ -167,6 +192,7 @@ func (e runIndexEntry) covers(next runIndexEntry) bool {
 		(e.ConflictModel || !next.ConflictModel) &&
 		(e.LeftProcesses || !next.LeftProcesses) &&
 		(e.DesignPieces || !next.DesignPieces) &&
+		!slices.ContainsFunc(next.Answers, func(id string) bool { return !slices.Contains(e.Answers, id) }) &&
 		!e.ConflictAt.Before(next.ConflictAt) &&
 		!e.SlotAskedAt.Before(next.SlotAskedAt)
 }
@@ -182,6 +208,13 @@ func (e runIndexEntry) widened(next runIndexEntry) runIndexEntry {
 	next.ConflictModel = next.ConflictModel || e.ConflictModel
 	next.LeftProcesses = next.LeftProcesses || e.LeftProcesses
 	next.DesignPieces = next.DesignPieces || e.DesignPieces
+	answers := slices.Clone(next.Answers)
+	for _, id := range e.Answers {
+		if !slices.Contains(answers, id) {
+			answers = append(answers, id)
+		}
+	}
+	next.Answers = answers
 	if next.ConflictAt.Before(e.ConflictAt) {
 		next.ConflictAt = e.ConflictAt
 	}
@@ -631,7 +664,7 @@ func (s *Store) writeIndexed(state State, write func() error) error {
 	if err := write(); err != nil {
 		return err
 	}
-	if index.Runs[state.RunID] == next {
+	if index.Runs[state.RunID].same(next) {
 		return nil
 	}
 	index.Runs[state.RunID] = next
