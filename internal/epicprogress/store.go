@@ -815,23 +815,45 @@ func (s *Store) call(naming Naming, id, purpose string, reserve func(Naming, Res
 // when and on what evidence; any other answer writes none. A check already kept is
 // left as it is. It is refused for a naming that has ended, for a check with no
 // answer or one missing what its answer needs, and for an answer of taken out that
-// names no item the operator's record holds as taken out.
+// names no item the operator's record holds as taken out. An answer of taken out
+// may name the item by its identifier alone or begin with it, as in "yoyodyne-x1,
+// its title"; the identifier alone is kept.
+//
+// Where the answer itself is refused, the reservation's result is written in the
+// same write as one whose answer could not be kept (Refused), so the check waits
+// for the development manager rather than being started again, and the error is
+// ErrAnswerRefused.
 func (s *Store) Checked(naming Naming, check Check) (Check, error) {
 	err := epicscope.UnderLock(s.stateRoot, s.product, func(record epicscope.Record) error {
 		_, epic, err := s.open(record, naming)
 		if err != nil {
 			return err
 		}
-		if strings.TrimSpace(check.Commit) == "" || len(check.Findings) == 0 {
-			return errors.New("a check of the whole epic needs the commit it read and an answer for each thing the description asks")
+		if strings.TrimSpace(check.Commit) == "" {
+			return errors.New("a check of the whole epic needs the commit it read")
 		}
-		for _, finding := range check.Findings {
+		check.Findings = slices.Clone(check.Findings)
+		var why error
+		if len(check.Findings) == 0 {
+			why = errors.New("it gave no answer for any thing the description asks")
+		}
+		for i, finding := range check.Findings {
+			if finding.Answer == TakenOut {
+				if item, named := epic.TakenOutNamed(finding.Removal); named {
+					check.Findings[i].Removal, finding.Removal = item, item
+				}
+			}
 			if !finding.valid() {
-				return fmt.Errorf("the answer to %q is not met, taken out, not met or cannot be told with what that answer needs", finding.Asks)
+				why = fmt.Errorf("the answer to %q is not met, taken out, not met or cannot be told with what that answer needs", finding.Asks)
+				break
 			}
 			if finding.Answer == TakenOut && !epic.TakenOut(finding.Removal) {
-				return fmt.Errorf("the answer to %q is that the operator took it out, and the operator's record holds no removal of %s from epic %s", finding.Asks, finding.Removal, naming.WorkItemID)
+				why = fmt.Errorf("the answer to %q is that the operator took it out, and the operator's record holds no removal of %s from epic %s", finding.Asks, finding.Removal, naming.WorkItemID)
+				break
 			}
+		}
+		if why != nil {
+			return errors.Join(fmt.Errorf("%w: %w", ErrAnswerRefused, why), s.refuse(naming, check.ID, why.Error()))
 		}
 		check.Found, check.At, check.Owed = FoundOf(check.Findings), s.now().UTC(), nil
 		return s.change(naming, func(entry *Entry) error {
@@ -855,6 +877,51 @@ func (s *Store) Checked(naming Naming, check Check) (Check, error) {
 		})
 	})
 	return check, err
+}
+
+// ErrAnswerRefused is a check of the whole epic whose answer was refused, so
+// nothing of it was kept.
+var ErrAnswerRefused = errors.New("the answer of the check of the whole epic was refused, so nothing of it was kept")
+
+// RefusedSays begins what is written as the result of a check whose answer was
+// refused.
+const RefusedSays = "its answer was refused, so nothing of it was kept: "
+
+// Refused writes that the answer to the check with the identifier id was refused,
+// and why. The answer was given and could not be kept, so the call's result is
+// written as one that cannot be known: the harness files the report that result
+// owes to the development manager, status names it, and the check is made once
+// more, under the same reservation, only once that report is handled, as for any
+// paid call whose result cannot be known (docs/designs/epic-mode-second-part.md,
+// "Where each step is recorded", step 3). A check started again under a new
+// identifier with the same inputs would very likely be refused the same way.
+func (s *Store) Refused(naming Naming, id, why string) error {
+	return epicscope.UnderLock(s.stateRoot, s.product, func(record epicscope.Record) error {
+		if _, _, err := s.open(record, naming); err != nil {
+			return err
+		}
+		return s.refuse(naming, id, why)
+	})
+}
+
+// refuse is Refused, under the lock already held. A check already kept, and a
+// call with no answer or one whose result already cannot be known, are left as
+// they are.
+func (s *Store) refuse(naming Naming, id, why string) error {
+	return s.change(naming, func(entry *Entry) error {
+		if slices.ContainsFunc(entry.Checks, func(kept Check) bool { return kept.ID == id }) {
+			return errUnchanged
+		}
+		at := slices.IndexFunc(entry.Reservations, func(r Reservation) bool { return r.ID == id })
+		if at < 0 || entry.Reservations[at].Result == nil {
+			return fmt.Errorf("the check %s was not reserved and answered", id)
+		}
+		if entry.Reservations[at].Result.Unknown {
+			return errUnchanged
+		}
+		entry.Reservations[at].Result = &Result{At: s.now().UTC(), Says: RefusedSays + strings.TrimSpace(why), Unknown: true}
+		return nil
+	})
 }
 
 // missing is what a check found missing, each thing asked with what is missing.

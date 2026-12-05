@@ -25,6 +25,7 @@ import (
 type Progress interface {
 	CallWhileOpen(naming epicprogress.Naming, id, purpose string, lookUp func() (string, epicprogress.Looked, error), send func() (string, error)) (string, error)
 	Checked(naming epicprogress.Naming, check epicprogress.Check) (epicprogress.Check, error)
+	Refused(naming epicprogress.Naming, id, why string) error
 }
 
 // Request is one check, for the session that makes it: what it is told to do, and
@@ -116,7 +117,9 @@ func Recorded(finalText, session string) (string, error) {
 // why. A check already made under id is answered from what was kept, and one
 // reserved and not answered is looked up before anything is sent again. An answer
 // from a session that wrote or reviewed a member, or judged a piece that joined,
-// is refused and nothing is kept of it.
+// is refused and nothing is kept of it but why: the check then waits for the
+// development manager's handling of the report about it, and is made once more
+// under the same identifier after it (epicprogress.Store.Refused).
 func (c Checker) Check(ctx context.Context, naming epicprogress.Naming, id string, given Given) (epicprogress.Check, maystart.Decision, error) {
 	decision := c.MayStart(maystart.CheckOfTheEpic(naming))
 	if !decision.MayStart() {
@@ -145,14 +148,20 @@ func (c Checker) Check(ctx context.Context, naming epicprogress.Naming, id strin
 	if err != nil {
 		return epicprogress.Check{}, decision, err
 	}
+	// An answer refused here, or by Checked, is written as refused, so the check
+	// waits for the development manager rather than being made again under a new
+	// identifier with the same inputs (epicprogress.Store.Refused).
+	refuse := func(why error) (epicprogress.Check, maystart.Decision, error) {
+		return epicprogress.Check{}, decision, errors.Join(fmt.Errorf("%w: %w", epicprogress.ErrAnswerRefused, why), c.Progress.Refused(naming, id, why.Error()))
+	}
 	var answer recorded
 	decoder := json.NewDecoder(bytes.NewReader([]byte(says)))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&answer); err != nil {
-		return epicprogress.Check{}, decision, fmt.Errorf("read the recorded answer of check %s: %w", id, err)
+		return refuse(fmt.Errorf("the recorded answer of check %s could not be read: %w", id, err))
 	}
 	if answer.Session == "" || slices.Contains(Worked(given), answer.Session) {
-		return epicprogress.Check{}, decision, fmt.Errorf("the session %q that answered check %s is not one that did none of the epic's work, so its answer is not kept", answer.Session, id)
+		return refuse(fmt.Errorf("the session %q that answered check %s is not one that did none of the epic's work, so its answer is not kept", answer.Session, id))
 	}
 	check, err := c.Progress.Checked(naming, epicprogress.Check{ID: id, Commit: commit, Findings: answer.Findings, Again: given.Again})
 	return check, decision, err
