@@ -7156,11 +7156,27 @@ has the rule.
   said as the problem above, counting only the ready members of the open
   epics, never the ready work outside them.
 
+  A member waiting on a step of a role that was woken for it until its passes
+  ran out, so that no pass starts for it again, waits on nobody who will move
+  it. Then the line says the free slots are a problem, not that they are
+  expected, and the step's own line under it names the member, the role, the
+  step owed, since when it has waited on that role, how many of its passes
+  ended without taking it, and since when no pass has started for it. The same
+  step is listed under its role on the needs line of `yoyo status` and among
+  the stalled problems on the dashboard, as an `epic-step-not-taken` entry,
+  with `yoyo epic send-back` named where the work moved up from another role.
+
   ```text
   Running (1 developer run):
     …
     2 developer slots are free because nothing in the epics you named is ready to start, and while epic mode is on nothing outside them starts. This is not a problem; the members wait on:
       in (P1) Batched landings (yoyodyne-ifd.429.267), waiting on the forge: (P1) Piece 2 (yoyodyne-ifd.429.267.2): its pull request waits for GitHub's checks
+  ```
+
+  ```text
+  Running (nothing):
+    2 developer slots are free because nothing in the epics you named is ready to start, and while epic mode is on nothing outside them starts. This is a problem: 1 step a member waits on was not taken by the role woken for it, and no pass starts for it again; the members wait on:
+      in (P0) Factory health (yoyodyne-fh), waiting on the Lead Product Manager: (P0) Count the stops (yoyodyne-fh.3): closed without its change having landed. It has waited on the Lead Product Manager since 2026-12-04 10:15 PST, 2 passes of the Lead Product Manager ended without taking it, and no pass has started for it since 2026-12-04 12:20 PST, so this is a problem
   ```
 
   **A run with no process behind it is named as one rather than as running.**
@@ -7615,6 +7631,7 @@ they are not the labels a person reads:
 | `unreadable-run` | unreadable run |
 | `merge-queue-overdue` | merge queue not moving |
 | `concern` | question waiting for your answer |
+| `epic-step-not-taken` | epic step not taken |
 
 ### What each decision says
 
@@ -7685,6 +7702,7 @@ your hand**, never under **Yours to decide**.
 | `degraded-service`, `config-mismatch`, `tracker-unanswered`, `forge-certificate`, `factory-stall` | the harness |
 | `failing-task` | the harness for a firing refused before its first turn; for a repeatedly failing pass, the role that resolves its failures, and yours only for a recorded person-only step |
 | `service-copies`, `check-could-not-run`, `heavy-check-kept`, `product-decision`, `unreadable-run` | the development manager |
+| `epic-step-not-taken` | the role the step is with, which is the Lead Product Manager once work has moved up to her |
 | `merge-queue-overdue` | the development manager; yours only for a change the queue's worker stopped on the same way pass after pass because the forge refused the harness's token, or the Git remote refused its key or login (`credential`) |
 | `hold` | yours for your own pause or intake hold (`own-hold`); for the brake's hold, the development manager, the harness while it carries her decision out, and the Lead Product Manager once it is escalated; the harness for the provider holding every role |
 | `directive` | the Lead Product Manager |
@@ -8054,7 +8072,8 @@ sentence about it: its `kind`, from a closed set — `amendment`,
 `outage`, `stall`, `held-work`, `operator-action`, `product-decision`,
 `human-gate`, `untraced-pass`, `factory-stall`, `tracker-unanswered`, `forge-certificate`,
 `check-could-not-run`, `heavy-check-kept`, `blocked-on-a-human`,
-`document-approval`, `unreadable-run`, `merge-queue-overdue`, `concern` — the `id`
+`document-approval`, `unreadable-run`, `merge-queue-overdue`, `concern`,
+`epic-step-not-taken` — the `id`
 of the record it is about (an amendment's, a
 directive's, a run's, a work item's, a service's name, a recurring task's
 name, a human gate's name, which switch a hold is: `operator`, `intake`, or
@@ -8068,7 +8087,8 @@ conversation and the document's identifier there, as
 `<conversation>/document-<turn>.<n>`, and for an `unreadable-run` the run, and
 for a `merge-queue-overdue` the queue entry, as `yoyo status` names it, and
 for a `concern` the conversation and the concern's identifier there, as
-`<conversation>/c<turn>.<n>`), the
+`<conversation>/c<turn>.<n>`, and for an `epic-step-not-taken` the key of the
+step's event in the record of epic events, with the member as the work item), the
 `mover` whose move it is, in the same closed vocabulary the
 page counts by (`operator`, a role such as `architect`,
 `development-manager`, or `program-manager`, `harness`, `forge`, `provider`, `nobody`, or

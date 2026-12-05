@@ -141,7 +141,8 @@ func problemKindOf(a Attention) ProblemKind {
 		AttentionTrackerUnanswered, AttentionForgeCertificate, AttentionUnrunCheck, AttentionUnreadableRun,
 		AttentionUntracedPass:
 		return ProblemBroken
-	case AttentionStall, AttentionFactoryStall, AttentionOwedStep, AttentionPublication, AttentionKeptHeavyCheck, AttentionMergeQueueOverdue:
+	case AttentionStall, AttentionFactoryStall, AttentionOwedStep, AttentionPublication, AttentionKeptHeavyCheck, AttentionMergeQueueOverdue,
+		AttentionEpicStepNotTaken:
 		return ProblemStalled
 	case AttentionOutage, AttentionCapacityDegraded, AttentionCapacityBlocked:
 		return ProblemDegraded
@@ -232,6 +233,8 @@ func problemFacts(a Attention) (since, latest time.Time, count, runs, waiting in
 		return a.KeptHeavyCheck.Since(), time.Time{}, 0, 1, 0
 	case a.QueueOverdue != nil:
 		return a.QueueOverdue.Since, time.Time{}, 0, 0, 0
+	case a.EpicStep != nil:
+		return a.EpicStep.Since, a.EpicStep.Raised, 0, 0, 0
 	case a.OwedStep != nil:
 		return a.OwedStep.EndedAt, time.Time{}, 0, 1, 0
 	case a.Publication != nil:

@@ -135,6 +135,12 @@ const (
 	// has answered. The conversation and the concern's identifier there are the
 	// ID.
 	KindConcern Kind = "concern"
+	// KindEpicStepNotTaken is a step a member of an open epic waits on, owed by
+	// a role that was woken for it until its passes ran out without taking it,
+	// so no pass starts for it again (internal/epicwake, Kept.Raised). The
+	// member is the WorkItemID, the epic the ID, and the registry names the
+	// role the step is with as the mover.
+	KindEpicStepNotTaken Kind = "epic-step-not-taken"
 )
 
 // CapacityStand is where one run or conversation stands against the
@@ -206,6 +212,7 @@ func AttentionKinds() []Kind {
 		KindCapacityBlocked,
 		KindMergeQueueOverdue,
 		KindConcern,
+		KindEpicStepNotTaken,
 	}
 }
 

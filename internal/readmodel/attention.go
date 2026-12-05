@@ -76,6 +76,7 @@ const (
 	AttentionCapacityBlocked   = ownership.KindCapacityBlocked
 	AttentionMergeQueueOverdue = ownership.KindMergeQueueOverdue
 	AttentionConcern           = ownership.KindConcern
+	AttentionEpicStepNotTaken  = ownership.KindEpicStepNotTaken
 )
 
 // AttentionKinds is the whole vocabulary, so a test that has to cover every
@@ -142,6 +143,7 @@ func (a Attention) Label() string {
 		AttentionUnreadableRun:     "unreadable run",
 		AttentionCapacityBlocked:   "held on provider capacity",
 		AttentionMergeQueueOverdue: "merge queue not moving",
+		AttentionEpicStepNotTaken:  "epic step not taken",
 		AttentionConcern:           "question waiting for your answer",
 	}[a.Kind]
 }
@@ -364,6 +366,9 @@ type Attention struct {
 	// what it waits on, on an AttentionMergeQueueOverdue entry; the entry is
 	// the ID.
 	QueueOverdue *QueueEntryOverdue `json:"merge_queue_overdue,omitempty"`
+	// EpicStep is the step an open epic waits on that its role's passes ran
+	// out on, on an AttentionEpicStepNotTaken entry; the event's key is the ID.
+	EpicStep *EpicStepNotTaken `json:"epic_step_not_taken,omitempty"`
 	// LaneHumanBlock is the program manager's entry and the instance that wrote
 	// it, on an AttentionLaneHumanBlock entry.
 	LaneHumanBlock *LaneHumanBlock `json:"blocked_on_a_human,omitempty"`
@@ -843,6 +848,10 @@ func (a Attention) What() string {
 		if a.QueueOverdue != nil {
 			return a.QueueOverdue.Says()
 		}
+	case AttentionEpicStepNotTaken:
+		if a.EpicStep != nil {
+			return a.EpicStep.Says()
+		}
 	case AttentionLaneHumanBlock:
 		if a.LaneHumanBlock != nil {
 			return a.LaneHumanBlock.Says()
@@ -1071,6 +1080,10 @@ func (a Attention) Whose() string {
 			return a.Mover.Possessive() + " — the queue lands its entries in order, so nothing behind this one lands until it moves, and its worker meets the same stop on every pass, so waiting will not move it; find and clear what stops it, and the next pass goes on, or `yoyo queue hand-back " + a.ID + " --reason <why>` sends it back to its run so the entries behind it go on, which can be done from her conversation as well"
 		}
 		return a.Mover.Possessive() + " — the queue lands its entries in order, so nothing behind this one lands until it moves; find what holds it, then `yoyo queue retry " + a.ID + " --reason <why>` takes it up again on the same checked and reviewed candidate, or `yoyo queue hand-back " + a.ID + " --reason <why>` sends it back to its run so the entries behind it go on, and either can be done from her conversation as well"
+	case AttentionEpicStepNotTaken:
+		if a.EpicStep != nil {
+			return a.EpicStep.whose(a.Mover)
+		}
 	case AttentionKeptHeavyCheck:
 		return a.Mover.Possessive() + " — the place is given back by itself once the last of those processes goes; if it is a hang, `yoyo heavy-checks release " + a.ID + " --by <name> --reason <why>` gives it back now and records who and why"
 	case AttentionLaneHumanBlock:
@@ -1619,6 +1632,10 @@ func (a Attention) ownershipRecord() ownership.Record {
 	case AttentionMergeQueueOverdue:
 		if a.QueueOverdue != nil {
 			record.Reason = ownership.OperatorReason(a.QueueOverdue.PersonOnly)
+		}
+	case AttentionEpicStepNotTaken:
+		if a.EpicStep != nil {
+			record.Role = a.EpicStep.Role
 		}
 	}
 	return record

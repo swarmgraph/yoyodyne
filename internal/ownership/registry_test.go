@@ -319,6 +319,8 @@ func TestTheRulesFollowTheDesignsTable(t *testing.T) {
 		{"a merge queue stop naming no act only a person can take is the development manager's", KindMergeQueueOverdue, Record{Reason: OperatorHumanGate}, MoverDevelopmentManager, ""},
 		{"a merge queue stop on a credential the forge refused is the operator's", KindMergeQueueOverdue, Record{Reason: OperatorCredential}, MoverOperator, OperatorCredential},
 		{"a merge queue stop on a repository setting is the operator's", KindMergeQueueOverdue, Record{Reason: OperatorRepositorySetting}, MoverOperator, OperatorRepositorySetting},
+		{"an epic step no pass will take is the role it is with", KindEpicStepNotTaken, Record{Role: domain.RoleProductManager}, MoverProductManager, ""},
+		{"an epic step naming no role is the Lead Product Manager's to classify", KindEpicStepNotTaken, Record{}, MoverProductManager, ""},
 		{"a document kept waiting for the epics is its writer's", KindHeldDocument, Record{Role: domain.RoleArchitect}, MoverArchitect, ""},
 		{"a document kept waiting after its writer's pass is the operator's, as his own hold", KindHeldDocument, Record{Role: domain.RoleArchitect, WriterPassEnded: true}, MoverOperator, OperatorOwnHold},
 		{"a document the operator answered to keep is nobody's", KindHeldDocument, Record{Role: domain.RoleArchitect, WriterPassEnded: true, KeptByOperator: true}, MoverNobody, ""},
