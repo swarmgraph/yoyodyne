@@ -2852,7 +2852,9 @@ in the order they ran, the ones that could not run included: how each ended,
 when it started and finished, and the last 2 KiB of each output stream, cut at
 a line. Those closing lines are where a test runner says what it ran and how
 that ended, so a pass that ran nothing can be told from one that ran everything
-without opening the event log. Why a check could not run is in
+without opening the event log. A review made by a later process than the one
+that ran the checks, such as after the run waited for the forge's checks, is
+shown those closing lines from the record. Why a check could not run is in
 `checks_passed.could_not_run` under the same command.
 
 ### What a developer has to have run

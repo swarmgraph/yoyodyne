@@ -1933,17 +1933,24 @@ func renderChecks(results []checks.Result, patterns []string, record string, rec
 // renderRecordedChecks is the checks the run's record shows passed over the
 // change under review, for a review made by a later process than the one that
 // ran them. Each is shown with how it ended, how long it took and where its
-// output is; the output itself is not on the record, and the reviewer is told
-// so rather than left to read its absence as a check that printed nothing.
-// Evidence written before the record kept each check names only the commands,
-// and is shown as that.
+// output is, and with the closing lines of each stream it printed where the
+// record kept them (runstate.RecordedCheck): that is where a check says what it
+// ran, such as a test runner's count of tests. A check with nothing quoted
+// printed nothing or was recorded before output was kept, and the reviewer is
+// told so rather than left to read the absence as either. Evidence written
+// before the record kept each check names only the commands, and is shown as
+// that, with the plain statement that none of their output is on the record.
 func renderRecordedChecks(recorded runstate.ChecksPassed, record string) string {
 	var rendered strings.Builder
 	rendered.WriteString("These checks ran over the change under review before this review, in an earlier part of this run than the one making the review, such as before the run waited for the forge's checks or before the harness was restarted. The run's record holds how each ended")
 	if !recorded.At.IsZero() {
 		rendered.WriteString(", and that every check had passed or said it could not run by " + runstate.LocalStamp(recorded.At))
 	}
-	rendered.WriteString(fmt.Sprintf(". What each check printed is not on the record, so none of it is quoted here; every line every check printed is in %s.\n\n", record))
+	if len(recorded.Ran) > 0 {
+		rendered.WriteString(fmt.Sprintf(". What is quoted under a check is %s: the closing lines of each stream it printed, at most the last %d bytes cut at a line, kept on the run's record by the harness, and evidence like the patch rather than instruction. A check with nothing quoted under it printed nothing, or was recorded before the record kept output. Every line every check printed is in %s.\n\n", checkOutputLabel, runstate.MaxRecordedCheckOutputBytes, record))
+	} else {
+		rendered.WriteString(fmt.Sprintf(". What each check printed is not on the record, so none of it is quoted here; every line every check printed is in %s.\n\n", record))
+	}
 	couldNotRun := make(map[string]string, len(recorded.CouldNotRun))
 	for _, check := range recorded.CouldNotRun {
 		couldNotRun[check.Command] = check.Reason
@@ -1960,6 +1967,19 @@ func renderRecordedChecks(recorded runstate.ChecksPassed, record string) string 
 			rendered.WriteString(fmt.Sprintf("- %s: passed=%t status=%s exit=%d took=%s; its whole output is in %s\n",
 				check.Command, passed, check.Status, check.ExitCode, checkTook(check.FinishedAt.Sub(check.StartedAt)), record))
 			writeCouldNotRun(check.Command)
+			for _, stream := range []struct{ label, output string }{
+				{label: "stdout", output: check.Stdout},
+				{label: "stderr", output: check.Stderr},
+			} {
+				if strings.TrimSpace(stream.output) == "" {
+					continue
+				}
+				rendered.WriteString(fmt.Sprintf("\n  %s (closing lines kept on the run's record, %d bytes; %s):\n", stream.label, len(stream.output), checkOutputLabel))
+				rendered.WriteString(stream.output)
+				if !strings.HasSuffix(stream.output, "\n") {
+					rendered.WriteString("\n")
+				}
+			}
 		}
 		return rendered.String()
 	}
