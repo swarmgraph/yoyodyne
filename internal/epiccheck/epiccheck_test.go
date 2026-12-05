@@ -3,6 +3,7 @@ package epiccheck
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/home"
@@ -189,16 +191,131 @@ func TestAnAnswerOfTakenOutThatNamesNoRemovalIsRefused(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), test.says) {
 				t.Fatalf("error %v, want one saying %q", err, test.says)
 			}
-			if entry := entryOf(t, root, naming); len(entry.Checks)+len(entry.Deliveries) != 0 {
+			entry := entryOf(t, root, naming)
+			if len(entry.Checks)+len(entry.Deliveries) != 0 {
 				t.Fatalf("kept %+v", entry)
 			}
+			refusedAndWaiting(t, err, entry, test.says)
 		})
 	}
 	root := t.TempDir()
 	naming := named(t, root)
-	if _, _, err := checkerAt(t, root, answering()).Check(context.Background(), naming, "check-1", givenAt(t, root)); err == nil || !strings.Contains(err.Error(), "an answer for each thing") {
+	_, _, err := checkerAt(t, root, answering()).Check(context.Background(), naming, "check-1", givenAt(t, root))
+	if err == nil || !strings.Contains(err.Error(), "no answer for any thing") {
 		t.Fatalf("a check with no answer: %v", err)
 	}
+	refusedAndWaiting(t, err, entryOf(t, root, naming), "no answer for any thing")
+}
+
+// refusedAndWaiting is a refused answer kept as the call's result, with why, so
+// the check waits for the report about it and is neither under way nor owed
+// afresh under a new identifier.
+func refusedAndWaiting(t *testing.T, err error, entry epicprogress.Entry, says string) {
+	t.Helper()
+	if !errors.Is(err, epicprogress.ErrAnswerRefused) {
+		t.Fatalf("error %v is not a refused answer", err)
+	}
+	waiting, found := entry.CheckWaiting()
+	why, refused := waiting.Result.Refusal()
+	if !found || waiting.ID != "check-1" || !refused || !strings.Contains(why, says) {
+		t.Fatalf("the refusal is not kept as the call's result: %+v", entry.Reservations)
+	}
+	if _, underway := entry.CheckUnderway(); underway {
+		t.Fatal("a refused check is shown as under way, so it would be made again")
+	}
+	if waiting.UnknownReportFor() != domain.RoleDevelopmentManager {
+		t.Fatalf("the report about it is for %s", waiting.UnknownReportFor())
+	}
+}
+
+// An answer of taken out may give the identifier of the item alone, or begin with
+// it and go on with its title, as the check of the design document upkeep epic
+// (yoyodyne-ihd7) did; the identifier alone is kept. An identifier that only
+// begins like the removed one names another item, and is refused.
+func TestAnAnswerOfTakenOutMayNameTheItemWithItsTitle(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct {
+		removal string
+		kept    bool
+	}{
+		"the identifier alone":         {removed, true},
+		"the identifier and its title": {removed + ", The second thing ...", true},
+		"after a colon":                {" " + removed + ": the second thing", true},
+		"ending a sentence":            {removed + ".", true},
+		"a longer identifier":          {removed + "0, The second thing", false},
+		"a member and its title":       {member + ", the first thing", false},
+		"the title alone":              {"The second thing", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			root := t.TempDir()
+			naming := named(t, root)
+			finding := epicprogress.Finding{Asks: "the second thing", Answer: epicprogress.TakenOut, Removal: test.removal}
+			_, _, err := checkerAt(t, root, answering(met, finding)).Check(context.Background(), naming, "check-1", givenAt(t, root))
+			entry := entryOf(t, root, naming)
+			if !test.kept {
+				if len(entry.Checks) != 0 {
+					t.Fatalf("kept %+v", entry.Checks)
+				}
+				refusedAndWaiting(t, err, entry, "the answer to")
+				return
+			}
+			must(t, err)
+			if len(entry.Checks) != 1 || entry.Checks[0].Findings[1].Removal != removed || len(entry.Deliveries) != 1 {
+				t.Fatalf("kept %+v, deliveries %+v, want the removal kept as %s and the epic delivered", entry.Checks, entry.Deliveries, removed)
+			}
+			if _, waiting := entry.CheckWaiting(); waiting {
+				t.Fatal("a kept check is shown as waiting")
+			}
+		})
+	}
+}
+
+// A refused answer sends nothing more for the check until the report about it is
+// handled; then the check is made once more under the same identifier, and an
+// answer that can be kept is kept.
+func TestARefusedCheckIsMadeOnceMoreOnlyAfterItsReportIsHandled(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	naming := named(t, root)
+	c := checkerAt(t, root, answering(met, epicprogress.Finding{Asks: "the second thing", Answer: epicprogress.TakenOut, Removal: "yoyodyne-other"}))
+	if _, _, err := c.Check(context.Background(), naming, "check-1", givenAt(t, root)); !errors.Is(err, epicprogress.ErrAnswerRefused) {
+		t.Fatalf("the first answer: %v", err)
+	}
+	if _, _, err := c.Check(context.Background(), naming, "check-1", givenAt(t, root)); !errors.Is(err, epicprogress.ErrResultUnknown) || c.sent != 1 {
+		t.Fatalf("asked again before the report is handled: %v, sent %d", err, c.sent)
+	}
+	store, err := epicprogress.Open(root, product)
+	must(t, err)
+	must(t, store.UnknownReported(naming, "check-1", "report-refused"))
+	must(t, store.UnknownHandled(naming, "check-1", "report-refused"))
+	c.Judge = func(context.Context, Request) (string, error) {
+		c.sent++
+		return answering(met, takenOut), nil
+	}
+	if _, _, err := c.Check(context.Background(), naming, "check-1", givenAt(t, root)); err != nil || c.sent != 2 {
+		t.Fatalf("after the report is handled: %v, sent %d", err, c.sent)
+	}
+	entry := entryOf(t, root, naming)
+	reserved, _ := entry.Reservation("check-1")
+	if len(entry.Checks) != 1 || len(entry.Deliveries) != 1 || len(reserved.Unknowns) != 1 {
+		t.Fatalf("kept %+v, reservation %+v", entry.Checks, reserved)
+	}
+	if _, refused := reserved.Unknowns[0].Refusal(); !refused {
+		t.Fatalf("the earlier refusal is not kept: %+v", reserved.Unknowns)
+	}
+}
+
+// An answer given by a session that did some of the epic's work is refused and
+// kept as refused, so the check is not made again on its own.
+func TestAnAnswerFromASessionThatWorkedIsKeptAsRefused(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	naming := named(t, root)
+	encoded, err := json.Marshal(recorded{Findings: []epicprogress.Finding{met, takenOut}, Session: "session-reviewer"})
+	must(t, err)
+	_, _, err = checkerAt(t, root, string(encoded)).Check(context.Background(), naming, "check-1", givenAt(t, root))
+	refusedAndWaiting(t, err, entryOf(t, root, naming), "did none of the epic's work")
 }
 
 func progressFiles(t *testing.T, root string) map[string]string {

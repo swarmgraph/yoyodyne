@@ -95,6 +95,13 @@ func (j Joiner) unknownReport(naming epicprogress.Naming, reserved epicprogress.
 	}
 	message := fmt.Sprintf("In epic %s, a paid call was made and its result cannot be known: %s (reserved as %s; %s).%s Handle this report once you have decided about it: the harness then makes the call once more, and sends nothing for it until then.",
 		naming.WorkItemID, oneline.Fold(reserved.For, report.MaxMessageBytes/4), reserved.ID, oneline.Fold(reserved.Result.Says, report.MaxMessageBytes/4), again)
+	if why, refused := reserved.Result.Refusal(); refused {
+		if again != "" {
+			again = fmt.Sprintf(" It was made once more after %d earlier report(s) about it were handled.", len(reserved.Unknowns))
+		}
+		message = fmt.Sprintf("In epic %s, %s (reserved as %s) answered, and its answer was refused, so nothing of it was kept: %s.%s It is not made again on its own, because the same inputs would very likely be refused the same way. Decide what has to change first; once you handle this report, the harness makes it once more under the same reservation.",
+			naming.WorkItemID, oneline.Fold(reserved.For, report.MaxMessageBytes/4), reserved.ID, oneline.Fold(why, report.MaxMessageBytes/4), again)
+	}
 	collected, err := report.Collect([]report.Entry{{Severity: report.SeverityWarning, Message: message, For: to}}, report.Attribution{
 		Role:         report.HarnessReporter,
 		RunID:        "epic-call:" + reserved.ID,

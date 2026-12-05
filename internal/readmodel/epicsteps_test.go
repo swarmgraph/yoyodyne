@@ -167,6 +167,10 @@ func TestEachEventStartsFromItsRecordThroughWhatStatusShows(t *testing.T) {
 				HandedBack: []runstate.HandedBackDocument{{ID: "document-9.1", Artifact: "the-design", RunID: "run-doc", Reason: "a finding", At: hours(1), Answers: []string{stateOne}}}})
 			b.sources.Conversations = saved
 		}, architect, "the document the-design (document-9.1), which answers Title " + stateOne + " (" + stateOne + "), was handed back by run run-doc"},
+		"a check of the whole epic whose answer was refused": {func(b *stateBench) {
+			b.landed(stateOne, stateTwo)
+			b.entry.Reservations = []epicprogress.Reservation{refusedCheck("report-1")}
+		}, manager, "was refused, so nothing of it was kept and it is not sent again on its own (the answer to \"the second thing\" names no removal): decide about it by handling report report-1"},
 		"a question between roles naming a member": {func(b *stateBench) {
 			b.ask("Is "+stateOne+" enough?", hours(1))
 		}, architect, "has a question between roles that is not answered"},
@@ -203,6 +207,44 @@ func TestEachEventStartsFromItsRecordThroughWhatStatusShows(t *testing.T) {
 				t.Errorf("the same record gives the event another key")
 			}
 		})
+	}
+}
+
+// refusedCheck is the call of a check of the whole epic whose answer was refused
+// (epicprogress.Store.Refused).
+func refusedCheck(report string) epicprogress.Reservation {
+	return epicprogress.Reservation{ID: "check-1", For: epicprogress.CheckFor + " at commit abc", At: hours(1),
+		Result: &epicprogress.Result{At: hours(2), Says: epicprogress.RefusedSays + `the answer to "the second thing" names no removal`, Unknown: true, Report: report}}
+}
+
+// A check of the whole epic whose answer was refused, once every member is done,
+// is one step of the development manager's, named with why, and is neither owed
+// afresh nor under way, so nothing makes it again on its own and the epic is not
+// delivered.
+func TestARefusedCheckOfTheWholeEpicWaitsForTheDevelopmentManager(t *testing.T) {
+	t.Parallel()
+	b := newStateBench(t)
+	b.landed(stateOne, stateTwo)
+	b.entry.Reservations = []epicprogress.Reservation{refusedCheck("")}
+	events, standing := b.events()
+	if standing.CheckDue() || standing.State != EpicWorking {
+		t.Fatalf("a refused check is due again, or the epic is %s:\n%s", standing.State, standing.render())
+	}
+	refused := slices.DeleteFunc(slices.Clone(standing.Waits), func(wait EpicWait) bool { return !strings.Contains(wait.Says, "check-1") })
+	if len(refused) != 1 || refused[0].Owner != MoverDevelopmentManager || !strings.Contains(refused[0].Says, "names no removal") ||
+		!strings.Contains(refused[0].Says, "the harness is filing the development manager a report") {
+		t.Fatalf("the refused check is %d steps, want one of the development manager's naming why: %+v", len(refused), refused)
+	}
+	woken := slices.DeleteFunc(slices.Clone(events), func(event epicwake.Event) bool { return !strings.Contains(event.Says, "check-1") })
+	if len(woken) != 1 || woken[0].Role != domain.RoleDevelopmentManager {
+		t.Fatalf("the refused check wakes %+v", woken)
+	}
+	// Once the report is handled and the call renewed, it is under way again under
+	// the same identifier, and only then due.
+	b.entry.Reservations[0].Unknowns, b.entry.Reservations[0].Result, b.entry.Reservations[0].Renewed = []epicprogress.Result{*b.entry.Reservations[0].Result}, nil, true
+	b.entry.Reservations[0].Unknowns[0].Report = "report-1"
+	if _, standing := b.events(); !standing.CheckDue() || !strings.Contains(standing.render(), "under way, as check-1") {
+		t.Fatalf("a renewed check is not under way:\n%s", standing.render())
 	}
 }
 

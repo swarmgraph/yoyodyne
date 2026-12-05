@@ -136,8 +136,12 @@ func (s *epicStandings) recordedSteps(epic epicscope.Epic, entry epicprogress.En
 			continue
 		}
 		owner, says := unknownStep(reserved)
-		waits = append(waits, EpicWait{Owner: owner, step: "unknown:" + reserved.ID,
-			Says: fmt.Sprintf("the result of %s (%s) cannot be known: %s", reserved.ID, singleLine(reserved.For, maxEpicReasonBytes), says)})
+		what := fmt.Sprintf("the result of %s (%s) cannot be known: %s", reserved.ID, singleLine(reserved.For, maxEpicReasonBytes), says)
+		if why, refused := reserved.Result.Refusal(); refused {
+			what = fmt.Sprintf("the answer to %s (%s) was refused, so nothing of it was kept and it is not sent again on its own (%s): %s",
+				reserved.ID, singleLine(reserved.For, maxEpicReasonBytes), singleLine(why, maxEpicReasonBytes), says)
+		}
+		waits = append(waits, EpicWait{Owner: owner, step: "unknown:" + reserved.ID, Says: what})
 	}
 	for _, proposal := range s.steps.proposals {
 		for _, id := range open {

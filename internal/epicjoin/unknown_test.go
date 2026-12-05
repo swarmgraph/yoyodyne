@@ -109,3 +109,24 @@ func TestAnUnknownResultsReportKeptFromBeingFiledIsFiledUnderItsIdentifier(t *te
 		t.Fatalf("reports %+v, want one under %s", filed, reserved.Result.Report)
 	}
 }
+
+// The report about a check whose answer was refused says it was refused and why,
+// rather than that its result cannot be known, and says it is not made again
+// until the report is handled.
+func TestTheReportAboutARefusedAnswerSaysWhy(t *testing.T) {
+	t.Parallel()
+	b := newBench(t)
+	b.split(piece, member)
+	reserved := epicprogress.Reservation{ID: "check-1", For: epicprogress.CheckFor + " " + epic + " at commit abc", At: b.now,
+		Result: &epicprogress.Result{At: b.now, Says: epicprogress.RefusedSays + "the operator's record holds no removal of yoyodyne-other", Unknown: true}}
+	filed, err := b.joiner().unknownReport(b.entry().Naming, reserved, "", b.now)
+	b.must(err)
+	for _, says := range []string{"answered, and its answer was refused, so nothing of it was kept: the operator's record holds no removal of yoyodyne-other", "It is not made again on its own", "reserved as check-1"} {
+		if !strings.Contains(filed.Message, says) {
+			t.Errorf("the report does not say %q: %s", says, filed.Message)
+		}
+	}
+	if strings.Contains(filed.Message, "cannot be known") || filed.Addressee() != domain.RoleDevelopmentManager {
+		t.Errorf("the report is for %s and says: %s", filed.Addressee(), filed.Message)
+	}
+}

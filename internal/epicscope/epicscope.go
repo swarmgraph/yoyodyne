@@ -245,6 +245,25 @@ func (e Epic) TakenOut(item string) bool {
 	return !e.Has(item) && slices.ContainsFunc(e.Removed, func(removal Removal) bool { return removal.WorkItemID == item })
 }
 
+// TakenOutNamed is the item taken out that a check's answer names: the answer is
+// the identifier alone, or begins with it and goes on with anything that cannot
+// be part of one, such as "yoyodyne-ihd7.8, Every design ...". Only an item
+// TakenOut holds is found, and the identifier is matched whole.
+func (e Epic) TakenOutNamed(removal string) (string, bool) {
+	removal = strings.TrimSpace(removal)
+	end := strings.IndexFunc(removal, func(r rune) bool {
+		return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '.' || r == '_')
+	})
+	if end < 0 {
+		end = len(removal)
+	}
+	item := strings.TrimRight(removal[:end], ".")
+	if item == "" || !e.TakenOut(item) {
+		return "", false
+	}
+	return item, true
+}
+
 // Validate refuses a record this build cannot speak for.
 func (r Record) Validate() error {
 	var problems []error
