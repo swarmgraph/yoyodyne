@@ -20,7 +20,7 @@ covers:
     - internal/cli/epicmerged.go
     - internal/cli/epicwake.go
     - internal/cli/epicdocuments.go
-checked_at: 7398b1fe7a0919e990ea37c828e91fe563601648
+checked_at: a61960c48779b86085777fad35cde8921a260a3e
 status: active
 revisions:
     - action: created
@@ -111,6 +111,10 @@ revisions:
       by: architect
       at: 2026-12-04T19:00:22.609834Z
       reason: 'Design corrections item (yoyodyne-jaxl), point 3 (reviewer report a5321550): the piece 11 paragraph said the operator is asked only where the epic cannot be delivered without the piece or a person asked for it in review, which reads as excluding the two cases where the harness puts a question to him directly: a finding admitted while epic mode is on, and a build piece a member''s design names, each judged outside. That sentence now applies only to review comments, and the two direct cases are named with where each is ruled. The rest of the section is copied unchanged from main 7398b1fe.'
+    - action: amended
+      by: architect
+      at: 2026-12-05T17:54:19.798557Z
+      reason: 'yoyodyne-ifd.428.240: a closed ruling or design member counts as done when a document answering it has landed, under the first way to be done; the tie is the publishing run''s record of what it answers and the commit it landed as, or the conversation''s record of a document landed another way; the run index gains the items each document run answers so documents already landed are found. Also replaces the sentence saying the read model''s code was not read.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -222,6 +226,11 @@ approvals:
       by: harness
       at: 2026-12-04T19:00:22.609834Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5132, for document-5132.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 22
+      by: harness
+      at: 2026-12-05T17:54:19.798557Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5181, for document-5181.1 under the automatic approval policy
 ---
 # Epic mode, second part
 
@@ -302,9 +311,13 @@ A check of the whole epic whose answers include both a step the description rese
 
 ### When a member is done
 
-Ruled on November 26, 2026, for yoyodyne-9k1y.22. Only the two delivered states and cancelled finish an epic. A member is done in one of three ways, read from the records each time.
+Ruled on November 26, 2026, for yoyodyne-9k1y.22, and widened on December 5, 2026, for the fix to epic status for ruling and design members (yoyodyne-ifd.428.240). Only the two delivered states and cancelled finish an epic. A member is done in one of three ways, read from the records each time.
 
 1. **Its change is on the target branch,** however it got there: through the merge queue, merged on the forge outside the queue, or merged by hand. What shows it is a commit the harness recorded for that member, contained in the target branch at the commit the read model reads: the approved head of the member's run, or the merge commit of its pull request as the harness recorded it when it confirmed the merge. The forge reporting a merge is not enough on its own, and neither is a commit on the branch that no record ties to the member. A member whose pull request the harness has not yet confirmed as merged is shown as waiting for that confirmation, not as closed without a change. The read model asks the forge nothing itself.
+
+   **A member whose work is a design or a ruling has a document as its change,** and it is done this way when a revision of a document that answers it has landed. What ties the two is the run that published that revision. The harness records in that run, from the moment the document was written, each item the document answers: the items its owner named as answered, and the item its revision reason names by its first word. It also records the commit the document landed as. The run counts for the member where it names the member as answered and its landing commit, or another commit the harness recorded for it, is contained in the target branch at the commit the read model reads, by the same test as a member's own run. A document can also land with no run of its own: the harness found it already on the target branch, or the operator recorded it as landed by hand. Then the owning conversation's record of that landing, which names the document write and the commit, ties it to the items that write answers. Where the documents are kept in a companion intent repository the read model cannot read, the recorded landing stands, because the harness read the file at that commit when it recorded it. Status names the document and the commit, for example: done, its ruling, document blocked-list-groups, landed on main as commit 9b1967f8.
+
+   Only answering counts. A document that names only the epic, or lists the member only as code it covers, does not finish the member. Neither does a revision written and not yet landed, and nothing is read from a document's text or an item's close reason. A closed member whose only document is written and not landed is put to the Lead Product Manager as any closed member without a landed change is, and status names the waiting document beside it, so she can see it is on its way.
 2. **Its item is judged by its summary and the reviewer approved it.** Nothing in the tracker marks such an item. It is read from the item's run: the run ended complete, the reviewer approved it as that item's work, and it recorded no change and no pull request.
 3. **It is closed and every child it holds is done.** A member with child items in the tracker counts as done where it is closed, holds at least one child, and every child counts as done by these same three ways, at any depth. The children are not members because of this. They start nothing, join nothing, do not count toward the twelve, and membership is still never worked out from parent links: this rule says only when a member's own work is finished, never what may start. The check of the whole epic is given each child's landed change as part of that member's.
 
@@ -312,9 +325,18 @@ A member closed with none of these is not done, and status names it, with any ch
 
 An item the operator took out is no longer a member and is not waited for. A member cancelled or given up by a role, or with an unanswered question, leaves the epic open and is named. It is never shown as delivered.
 
-The code in the read model that works out where an epic stands was not read for this ruling. A builder who finds that the harness records no merge commit for a pull request merged outside the queue stops and asks the architect.
+**What the read model does today.** Read on December 5, 2026, at commit a61960c48779. Epic status (internal/readmodel/epicstate.go) counts a closed member finished by its own runs: a landing the tracker or a run recorded, a summary the reviewer approved, or a commit recorded for any of its runs that is on its target branch however it got there; and through children as the third way says. It finds runs by the member's own identifier. A document's publishing run is filed under its own run identifier, so no document has counted for any member until the fix below.
 
-Rejected: counting a parent done only through children that are members or joined pieces, because children made before the naming could then count only once the operator added them, and the operator would be asked to act on finished work; counting a closed parent done because it was closed, because a role's act of closing would then finish what the operator named; reading a merge from the words of a commit message, because anyone who can write a commit could then finish a member.
+**How the fix is built,** as one piece under yoyodyne-ifd.428.240, sized at about 400 to 600 changed lines with its tests:
+
+- The run index gains, for each document run, the items it answers, taken from the run record in the same way the run itself lists them. Its format moves on, so the index is rebuilt from every record and documents that landed before the fix are found. Publishing runs have recorded what they answer since November 24, 2026, so the ruling on grouping the Blocked list (yoyodyne-sg5o) is found this way with nothing filled in by hand. A document published before then whose revision reason does not name its item is not found, and its member stays named for the Lead Product Manager as now.
+- The run store answers which document runs answer one item, from the index.
+- In epic status, a closed member not finished by its own runs is checked against those document runs, and then against the conversations' records of documents landed with no run. The commit that counted it and the document are kept, beside the run, for status to name.
+- Tests cover: a ruling member whose document landed through its publishing run; one whose document landed with no run of its own; one whose document is written and not landed; one with no document; one whose document only lists it as code it covers; and an index in the earlier format rebuilt so that a document landed before the fix is found. make test passes.
+
+A builder who finds that a conversation's record of a document landed with no run does not keep what the write answered stops and asks the architect, rather than reading it from the document's text.
+
+Rejected: a fourth way to be done, because a document is a ruling member's change and one test for a change on the branch is easier to check than two; reading the close reason or the document's text, because anyone who writes either could then finish a member; requiring a run of the member's own, because work done in a role's conversation never has one; and a mark a role sets on the item when it closes it, because that is a second record a role writes and can get wrong, where the harness already records what a document answers.
 
 **A cancelled or given up member is the Lead Product Manager's to decide**, and so is one whose pull request a person closed. That role admits the item again, or has the development manager write a piece in its place, which joins by the joining rule as a split of that member. Such a member counts as done when that piece is. Where the epic should be delivered without the item, only the operator can take it out, because the operator named the epic and it holds everything else back until it ends. The operator is then asked, for the reason of lifting a hold the operator placed, with the command that does it.
 
