@@ -9,7 +9,10 @@ package readmodel
 // operator asked, so it is not said as a problem; it is said as what it is,
 // with what the members wait on, which is what would fill the slot. A member
 // that is ready while a slot stands empty is still the problem it always was,
-// counted over the ready members alone.
+// counted over the ready members alone. And a member waiting on a step whose
+// role's passes ran out on it waits on nobody who will move it, so where any
+// does, the line says the slots stand free over a problem, and names it
+// (epicstepnottaken.go).
 //
 // Both accounts of an empty slot are settled here, after the epics are read:
 // the scheduler's own, and the one the read model makes while runs wait on
@@ -33,6 +36,9 @@ type EmptySlotsForEpics struct {
 	// Waits is what the open epics wait on, one entry for each thing waited
 	// for, in the epics' order. It is empty where every epic has ended.
 	Waits []EpicSlotWait `json:"waits,omitempty"`
+	// NotTaken is how many of the waits are steps no pass will be started for
+	// again, which makes the free slots a problem rather than expected.
+	NotTaken int `json:"not_taken,omitempty"`
 }
 
 // EpicSlotWait is one thing an open epic waits on.
@@ -50,6 +56,10 @@ func (e EmptySlotsForEpics) Says() string {
 	if len(e.Waits) == 0 {
 		return slots + " because every epic you named has ended, and while epic mode is on nothing outside them starts"
 	}
+	if e.NotTaken > 0 {
+		return slots + " because nothing in the epics you named is ready to start, and while epic mode is on nothing outside them starts. This is a problem: " +
+			stepsNotTakenSays(e.NotTaken) + "; the members wait on:"
+	}
 	return slots + " because nothing in the epics you named is ready to start, and while epic mode is on nothing outside them starts. This is not a problem; the members wait on:"
 }
 
@@ -57,8 +67,8 @@ func (e EmptySlotsForEpics) Says() string {
 // reading are said as. Where no member of the open epics is ready, they are free
 // only because nothing the epics let start is ready: either account of an empty
 // slot is dropped, because the ready work it counted is work the named epics
-// keep out, and the reason is said instead, with no problem and nobody to move
-// it. Where some member is ready, the account stands as the problem it is, but
+// keep out, and the reason is said instead, as no problem unless a member waits
+// on a step no pass will be started for again. Where some member is ready, the account stands as the problem it is, but
 // counts no more ready items than the open epics hold ready. It decides nothing
 // where the epics or their members could not be read, or where no slot is free.
 func (s *Standing) settleEmptySlotsForEpics(free int) {
@@ -82,6 +92,9 @@ func (s *Standing) settleEmptySlotsForEpics(free int) {
 		// about it.
 		for _, wait := range open.Waits {
 			settled.Waits = append(settled.Waits, EpicSlotWait{Epic: open.WorkItemID, EpicWait: wait})
+			if wait.NotTaken != nil {
+				settled.NotTaken++
+			}
 		}
 		switch {
 		case open.Running > 0:
@@ -130,7 +143,7 @@ func (s Standing) renderEmptySlotsForEpics() string {
 	var rendered strings.Builder
 	fmt.Fprintf(&rendered, "  %s\n", s.EmptySlotsForEpics.Says())
 	for _, wait := range s.EmptySlotsForEpics.Waits {
-		said := wait.Says
+		said := notTakenLine(wait.Says, wait.NotTaken)
 		if wait.WorkItemID != "" {
 			said = s.named(wait.WorkItemID, "") + ": " + said
 		}

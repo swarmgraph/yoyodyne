@@ -1668,6 +1668,10 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	// A finding admitted naming an epic that did not join is a question the harness
 	// put to the operator, so it is among what needs his decision.
 	needs = append(needs, standing.Epics.findingAttention()...)
+	// A step an open epic waits on that its role's passes ran out on waits on
+	// nobody who will move it, so it is a problem of that role's, said where
+	// the operator looks first (epicstepnottaken.go).
+	needs = append(needs, standing.Epics.stepNotTakenAttention()...)
 	if runningProblem == "" {
 		standing.settleEmptySlotsForEpics(slots.free)
 	}
