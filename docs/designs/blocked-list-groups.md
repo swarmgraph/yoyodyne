@@ -8,7 +8,7 @@ covers:
     - internal/readmodel/blockedgroups.go
     - internal/maystart/inside.go
     - internal/readmodel/epicwake.go
-checked_at: 6d16a72a449539af0e845dce29c5ea9dcea61bdf
+checked_at: b55b9e67a4057d9beefd73c4e454586692fb69e0
 status: active
 revisions:
     - action: created
@@ -35,6 +35,10 @@ revisions:
       by: architect
       at: 2026-12-04T21:24:30.358818Z
       reason: 'Reviewer report 370cecf7 on dashboard fix 3 (yoyodyne-1tdx): the page design pass moves the operator''s group to the top of the page as the section Waiting on you, open on load, removes the top band, and puts the other groups in their own section, Waiting on a decision. This revision says so in Open and closed, flips the rejected alternative, updates what a reviewer checks, says the reports list sits where the page design places it, and names fix 3 as a build piece. No grouping or counting rule changes.'
+    - action: amended
+      by: architect
+      at: 2026-12-05T06:45:34.667247Z
+      reason: 'yoyodyne-o4zx: writes the change the developer proposed (amendment-c50e161a), approved this pass: the Build pieces section names the count of the entries Waiting on a fault in the harness as broken factory problems, built by that item. Each problem shows its entry''s own sentence. The kind that names the operator with no step counts whether or not epic mode is on; the kind whose role is never woken arises only with epic mode on. No grouping or counting rule changes. Checked against main b5a7b5c1853b.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -66,6 +70,11 @@ approvals:
       by: harness
       at: 2026-12-04T21:24:30.358818Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5156, for document-5156.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 6
+      by: harness
+      at: 2026-12-05T06:45:34.667247Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5169, for document-5169.1 under the automatic approval policy
 ---
 # The Blocked list in groups
 
@@ -208,5 +217,6 @@ A terminal cannot fold a list, so `yoyo status` prints one line for each group o
 - Built: the grouping of the Blocked list, by the item for grouping the Blocked list (yoyodyne-vocj).
 - Built: the December 3 rules, by the item for listing an entry under a role only when that role will be woken for it and listing reports apart (yoyodyne-tg17). It changed the read model's blocked groups to call the list of epic events, moved reports into their own list with its groups and count, added the fault sentence to group 7, sent a program manager's entry outside the open epics to group 8, and changed the page, `yoyo status`, `yoyo status --blocked`, `yoyo status --json` and the operations guide to match.
 - Built: where the groups sit on the page, by the dashboard's fix for the page order and one home for each figure (yoyodyne-1tdx): group 1 as the first section, open on load; the other groups in their own section, Waiting on a decision; the top band removed.
+- Built: the count of the entries Waiting on a fault in the harness as broken factory problems, by the item for counting those entries (yoyodyne-o4zx). Each entry of the two kinds this design sends there by rule, an entry whose role will not be woken for it and an entry that names the operator but offers him no step, is one factory problem of kind broken on the dashboard's list of what is broken and in `yoyo status`. The problem shows the same sentence its Blocked entry shows, never a name the code uses for the kind. It leaves that list on the first look after its entry leaves the group. An entry that names the operator with no step counts whether or not epic mode is on; an entry whose role will not be woken arises only while epic mode is on, and work outside the open epics is never counted as one. One problem for each entry, not one for each cause: each entry is a separate item somebody has to check, and the sentences already name the role, so twenty entries for one role read as one cause at a glance.
 
 No build piece is outstanding.
