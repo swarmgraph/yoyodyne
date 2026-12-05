@@ -511,8 +511,46 @@ Where Node, the packages, or Chromium is missing, each target prints a line
 starting `yoyo check could not run:` naming what is missing and the command
 that installs it, and exits non-zero. The harness reads that as a check that
 could not run rather than one that failed, so it spends no repair attempt.
+
+A run that checked nothing fails. The tests' own reporter, `count.js`, ends
+every run with a line saying how many tests ran and how they ended, then one
+such line for each sample a test opened, and one for tests that ended before
+opening any sample, such as a test whose browser did not start:
+
+```
+dashboard browser tests: 98 tests ran: 98 passed, 0 marked as expected to fail and still failing, 0 failed
+  on the busy sample: 2 tests ran: 2 passed, 0 marked as expected to fail and still failing, 0 failed
+  on the long sample: 95 tests ran: 95 passed, 0 marked as expected to fail and still failing, 0 failed
+  on the quiet sample: 1 test ran: 1 passed, 0 marked as expected to fail and still failing, 0 failed
+```
+
+Where no test ran, or the browser did not start or closed under a test, it
+prints a line starting `the dashboard browser check failed:` naming the cause,
+and the run fails even where Playwright would have passed it: a test marked as
+expected to fail would otherwise count a browser that went away as the failure
+it expects. In the one-process run described below, Chromium not starting or
+closing says nothing against the change, so there the reporter prints a line
+starting `the dashboard browser run could not start Chromium as one process:`
+where Chromium would not start that way, and fails only a run in which no test
+ran. Only each test's last attempt counts, so a test tried again with
+`--retries` that passed is counted as passing. The reporter also writes how
+many tests ran to the file the Makefile names in `DASHBOARD_BROWSER_COUNT`, and
+each target fails with the same opening words where the tests exit zero
+without writing a number above zero there, so a run whose reporter never ended
+cannot pass either. Like any check's output, all of it, Playwright's list of
+tests included, is kept in the run's event log,
+`runs/<run>.events.jsonl` under the product's folder in the harness's state
+directory. Where the browser tests run as a check and pass, the run record
+keeps their closing lines, the count lines among them, in
+`checks_passed.ran`; where they run as the test of the environment that
+provides a browser, the record keeps their last 200 lines with that test's
+result, passed or not
+([what a run keeps of a check's output](configuration.md#what-a-run-keeps-of-a-checks-output)).
+
 `internal/composition` holds all three targets to that, over a stand-in
-`node`, holds the one-process target alone to starting the tests with
+`node`: missing tools as a check that could not run, and tests that exit zero
+having run none, or without saying how many ran, as a failure. It holds the
+one-process target alone to starting the tests with
 `DASHBOARD_BROWSER_ONE_PROCESS` set to 1, and holds
 `scripts/dashboard-browser.paths` to choosing the tests for a change to
 `internal/dashboard` or to the list itself and for nothing else.

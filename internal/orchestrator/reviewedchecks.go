@@ -7,8 +7,9 @@ import (
 
 // recordChecks is each check of a stage that passed as it ended, for the
 // evidence the stage writes (runstate.ChecksPassed.Ran). The record keeps how
-// each ended and when, and none of what it printed, which stays in the run's
-// event log.
+// each ended and when, and the closing lines of each stream it printed, where a
+// check says what it ran and how that ended; the whole of what it printed stays
+// in the run's event log.
 func recordChecks(results []checks.Result) []runstate.RecordedCheck {
 	if len(results) == 0 {
 		return nil
@@ -21,6 +22,8 @@ func recordChecks(results []checks.Result) []runstate.RecordedCheck {
 			ExitCode:   result.Process.ExitCode,
 			StartedAt:  result.Process.StartedAt.UTC(),
 			FinishedAt: result.Process.FinishedAt.UTC(),
+			Stdout:     keptTail(result.Process.Stdout, runstate.MaxRecordedCheckOutputBytes),
+			Stderr:     keptTail(result.Process.Stderr, runstate.MaxRecordedCheckOutputBytes),
 		})
 	}
 	return recorded

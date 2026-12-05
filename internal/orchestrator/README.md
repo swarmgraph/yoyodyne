@@ -181,7 +181,8 @@ field holds X" questions are answered in `internal/runstate/state.go`.
     onto a new build stopped the run at its checks is `keepChecks` in
     `keptchecks.go`: checks that already passed on the same change keep their
     results, and `keepPassed` records each check as it passes. The evidence a
-    passing stage writes keeps each check as it ended (`recordChecks` in
+    passing stage writes keeps each check as it ended, with the closing lines
+    of what it printed (`recordChecks` in
     `reviewedchecks.go`, onto `runstate.ChecksPassed.Ran`), and a review made
     by a later process than the one that ran the checks, such as after the
     wait for the forge's checks, is handed that record

@@ -1247,9 +1247,12 @@ type ChecksPassed struct {
 	// It is what the reviewer is shown of the checks where the review is made
 	// by a later process than the one that ran them — a run that waited for the
 	// forge's checks, or was picked back up after a restart — whose own memory
-	// of the stage is gone. What each check printed is not kept here; it stays
-	// in the run's event log, which the reviewer is told. Empty on evidence
-	// recorded before this field existed.
+	// of the stage is gone. Each keeps the closing lines of what it printed,
+	// where a check says what it ran and how that ended — such as a test
+	// runner's count of passed tests — so a pass that ran nothing can be told
+	// from one that ran everything; the whole of what it printed stays in the
+	// run's event log, which the reviewer is told. Empty on evidence recorded
+	// before this field existed.
 	Ran []RecordedCheck `json:"ran,omitempty"`
 	At  time.Time       `json:"at"`
 }
@@ -1257,13 +1260,22 @@ type ChecksPassed struct {
 // RecordedCheck is one check as it ended, kept on the evidence it helped earn.
 // A check that said it could not run is here too, and why it could not is in
 // the evidence's CouldNotRun under the same command.
+// Stdout and Stderr are the last MaxRecordedCheckOutputBytes of each stream
+// it wrote, cut at a line where one falls inside the bound.
 type RecordedCheck struct {
 	Command    string                  `json:"command"`
 	Status     execution.ProcessStatus `json:"status"`
 	ExitCode   int                     `json:"exit_code"`
 	StartedAt  time.Time               `json:"started_at"`
 	FinishedAt time.Time               `json:"finished_at"`
+	Stdout     string                  `json:"stdout,omitempty"`
+	Stderr     string                  `json:"stderr,omitempty"`
 }
+
+// MaxRecordedCheckOutputBytes bounds each output stream a RecordedCheck keeps:
+// enough for the lines a check closes on, and small enough that a stage of
+// many checks does not swell the run's record.
+const MaxRecordedCheckOutputBytes = 2 << 10
 
 // Validate rejects evidence that cannot describe checks that actually ran.
 func (c ChecksPassed) Validate() error {
@@ -1285,6 +1297,9 @@ func (c ChecksPassed) Validate() error {
 	for i, check := range c.Ran {
 		if strings.TrimSpace(check.Command) == "" {
 			problems = append(problems, fmt.Errorf("ran[%d]: command is blank", i))
+		}
+		if len(check.Stdout) > MaxRecordedCheckOutputBytes || len(check.Stderr) > MaxRecordedCheckOutputBytes {
+			problems = append(problems, fmt.Errorf("ran[%d]: output exceeds the %d byte bound", i, MaxRecordedCheckOutputBytes))
 		}
 	}
 	return errors.Join(problems...)
@@ -2697,6 +2712,12 @@ func (s *State) recordedTexts() []recordedText {
 		// held to the bound the stage's own record of it is.
 		unstated("checks_passed.narrowed", "checks_passed.narrowed", &s.ChecksPassed.Narrowed, MaxRecordedTextBytes)
 		unstated("checks_passed.whole_by", "checks_passed.whole_by", &s.ChecksPassed.WholeBy, MaxRecordedTextBytes)
+		// A check's closing output is the tail the run cut it to; this holds it
+		// to that bound for a record written some other way.
+		for index := range s.ChecksPassed.Ran {
+			nested("checks_passed.ran[].stdout", at("checks_passed.ran", index, "stdout"), &s.ChecksPassed.Ran[index].Stdout, MaxRecordedCheckOutputBytes)
+			nested("checks_passed.ran[].stderr", at("checks_passed.ran", index, "stderr"), &s.ChecksPassed.Ran[index].Stderr, MaxRecordedCheckOutputBytes)
+		}
 	}
 	own("check_stage_continuation_refused", &s.CheckStageContinuationRefused, MaxBlockerBytes, truncatedNote(MaxBlockerBytes))
 	own("check_stage_continuation_wait_noted", &s.CheckStageContinuationWaitNoted, MaxBlockerBytes, truncatedNote(MaxBlockerBytes))
