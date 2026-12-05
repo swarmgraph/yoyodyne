@@ -236,6 +236,8 @@ var structuredStrings = map[string]string{
 	"check_stage_continuations[].commit":                                                     "the harness commit the record already holds",
 	"checks_passed.commands[]":                                                               "commands the configuration declares",
 	"checks_passed.could_not_run[].command":                                                  "a command the configuration declares",
+	"checks_passed.ran[].command":                                                            "a command the configuration declares",
+	"checks_passed.ran[].status":                                                             "a process status the runner names",
 	"check_stage.ran[]":                                                                      "commands the configuration declares",
 	"check_stage.kept[]":                                                                     "commands the configuration declares",
 	"kept_checks.content":                                                                    "a digest the worktree manager computes over the change",

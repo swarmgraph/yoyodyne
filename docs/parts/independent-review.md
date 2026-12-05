@@ -42,7 +42,7 @@ The reviewer is handed, apart from its fixed instructions and any persona the pr
 
 - the work item context and the architectural invariants the harness selected, shown apart from the untrusted evidence because the change could not have edited them;
 - the patch, a listing of the repository and copies of files it names, with every file the size limit kept out named, and test data kept out listed with its size and digest;
-- the result of each configured check, quoting the last 4 KiB of each output stream and every line matching what the item's acceptance criteria quote;
+- the result of each configured check, with how long it took and where its whole output is kept, quoting the last 4 KiB of each output stream and every line matching what the item's acceptance criteria quote. Where the review is made by a later process than the one that ran the checks, such as after the run waited for the forge's checks, the reviewer is given the run's record of the checks that passed over the change instead, each with its result, how long it took and where its output is, and is told the output is not quoted. Only where neither shows a check ran is the reviewer told that none did;
 - what the developer claimed the change does, what it recorded having run, and the accounts its attempts ended on, all marked as the developer's own word;
 - where they apply: forge check results the harness read, tests that failed only outside the change and passed when run again, environment results, the calls the developer made to outside tools (marked as outside data nobody checked), and, for a queue candidate, the review that first approved it.
 
