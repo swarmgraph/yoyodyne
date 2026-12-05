@@ -421,6 +421,94 @@ func TestEachHarnessFaultEntryIsABrokenProblem(t *testing.T) {
 	}
 }
 
+// pacedRecords are memberRecords that also answer the harness's record of
+// pacing the epic events, as the state root's epicRecords do.
+type pacedRecords struct {
+	memberRecords
+	kept []epicwake.Kept
+}
+
+func (p pacedRecords) Paced() ([]epicwake.Kept, error) { return p.kept, nil }
+
+// While epic mode is on, an entry stays under a role only while that role's
+// passes for it have not run out. Once the passes of the role an event is owed
+// to end without settling it, the event moves up to the Lead Product Manager,
+// and once hers do too it is put on status and wakes nobody: the entry whose
+// owner names the role whose passes ran out is a fault in the harness, like an
+// entry nobody is woken for, and an entry whose role will still be woken, with
+// a pass already spent or not, stays under that role.
+func TestWhileEpicModeIsOnAnEntryLeavesItsRoleOnceThatRolesPassesForItRunOut(t *testing.T) {
+	t.Parallel()
+	stillWoken := carriedItemAttention("yoyodyne-ep.1", domain.ConversationWith(domain.RoleArchitect))
+	ranOut := carriedItemAttention("yoyodyne-ep.2", domain.ConversationWith(domain.RoleDevelopmentManager))
+	standing := blockedStanding(stillWoken, ranOut)
+	waits := []EpicWait{
+		{WorkItemID: "yoyodyne-ep.1", Owner: MoverArchitect, Says: "a design owed"},
+		{WorkItemID: "yoyodyne-ep.2", Owner: MoverDevelopmentManager, Says: "a stop to decide"},
+	}
+	identity := func(entry Attention) string { return "blocked:" + attentionIdentity(entry) }
+
+	// The scope a reading builds, with the pacing record the state root holds.
+	scopeWith := func(pace func(event epicwake.Event) epicwake.Kept) EpicScope {
+		t.Helper()
+		record, view := wakeRecords(t)
+		epics := wakeEpics(waits, true)
+		epics.Mode = epicscope.ModeEpic
+		epics.record, epics.view, epics.read = record, view, true
+		var kept []epicwake.Kept
+		for _, event := range epicScopeOf(epics, memberRecords{}, nil, nil).Events {
+			kept = append(kept, pace(event))
+		}
+		if !slices.ContainsFunc(kept, func(event epicwake.Kept) bool { return slices.Contains(event.Items, "yoyodyne-ep.2") }) {
+			t.Fatalf("the list of epic events = %+v, want one about yoyodyne-ep.2", kept)
+		}
+		return epicScopeOf(epics, pacedRecords{kept: kept}, nil, nil)
+	}
+	aboutRanOut := func(event epicwake.Event) bool { return slices.Contains(event.Items, "yoyodyne-ep.2") }
+	spent := moment.Add(-2 * time.Hour)
+	movedUp := scopeWith(func(event epicwake.Event) epicwake.Kept {
+		kept := epicwake.Kept{Event: event, Seen: spent, Woken: []time.Time{spent}}
+		if aboutRanOut(event) {
+			kept.From, kept.Role, kept.Woken = event.Role, domain.RoleProductManager, nil
+		}
+		return kept
+	})
+	raised := scopeWith(func(event epicwake.Event) epicwake.Kept {
+		kept := epicwake.Kept{Event: event, Seen: spent}
+		if aboutRanOut(event) {
+			kept.From, kept.Role, kept.Raised = event.Role, domain.RoleProductManager, &spent
+		}
+		return kept
+	})
+
+	for name, scope := range map[string]EpicScope{"moved up to the Lead Product Manager": movedUp, "put on status": raised} {
+		on := GroupBlocked(standing.Problems, scope)
+		if keys := groupKeys(on); !slices.Equal(keys, []string{BlockedYours, BlockedArchitect, BlockedHarnessFault}) {
+			t.Fatalf("%s: groups = %v, want his, the architect's, then the harness's faults", name, keys)
+		}
+		if architect := groupOf(t, on, BlockedArchitect); architect.Count != 1 || architect.Entries[0].Identity != identity(stillWoken) {
+			t.Errorf("%s: the architect's group = %+v, want the member the architect will still be woken for", name, architect)
+		}
+		fault := groupOf(t, on, BlockedHarnessFault)
+		if fault.Count != 1 || fault.Entries[0].Identity != identity(ranOut) || fault.Entries[0].NotWoken != NotWokenSays(MoverDevelopmentManager) {
+			t.Errorf("%s: the harness's faults = %+v, want the member whose development manager's passes ran out", name, fault)
+		}
+		if BlockedCount(on) != 2 {
+			t.Errorf("%s: BlockedCount = %d, want both entries counted", name, BlockedCount(on))
+		}
+	}
+
+	// Moved up, the event wakes the Lead Product Manager; put on status, nobody.
+	if !movedUp.Wakes(MoverProductManager, "yoyodyne-ep.2", "") {
+		t.Error("an event that moved up to the Lead Product Manager does not wake her")
+	}
+	for _, role := range []Mover{MoverProductManager, MoverDevelopmentManager} {
+		if raised.Wakes(role, "yoyodyne-ep.2", "") {
+			t.Errorf("an event put on status wakes the %s", role)
+		}
+	}
+}
+
 // A document kept waiting for the epics wakes its writer about the document,
 // not about the members its event lists for the pass to read.
 func TestAHeldDocumentsEventWakesNoRoleForAnEntry(t *testing.T) {
