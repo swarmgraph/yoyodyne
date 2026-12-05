@@ -490,3 +490,29 @@ func (s *Store) DocumentRuns(id string) ([]State, error) {
 	return s.indexed("document "+id, func(entry runIndexEntry) bool { return entry.Document == id },
 		func(unreadableRun) bool { return false }, func(state State) bool { return documentOf(state) == id })
 }
+
+// DocumentRunsAnswering lists every document run whose document answers one
+// work item (DocumentPublication.AnsweredItems), most recently started first,
+// chosen by the run index. A document run is filed under its own run
+// identifier, so Runs never finds it for the item it answers; epic status asks
+// this to find the document that is a closed ruling or design member's change
+// (docs/designs/epic-mode-second-part.md, "When a member is done"). A record
+// that will not read is left out rather than refusing the listing, as for
+// DocumentRuns: a document missed leaves its member named for the Lead Product
+// Manager, which is what status says without this.
+func (s *Store) DocumentRunsAnswering(workItemID string) ([]State, error) {
+	id := strings.TrimSpace(workItemID)
+	if id == "" {
+		return nil, errors.New("a work item is required to find the documents that answer it")
+	}
+	states, err := s.indexed("answering "+id, func(entry runIndexEntry) bool { return slices.Contains(entry.Answers, id) },
+		func(unreadableRun) bool { return false },
+		func(state State) bool {
+			return state.Document != nil && slices.Contains(state.Document.AnsweredItems(), id)
+		})
+	if err != nil {
+		return nil, err
+	}
+	NewestFirst(states)
+	return states, nil
+}
