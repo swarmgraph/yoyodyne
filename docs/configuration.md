@@ -2839,6 +2839,22 @@ Prefer the non-interactive, non-daemon, pinned-install form of each tool. A
 check that prompts, starts a watcher, or resolves dependencies differently
 between runs makes the integration gate nondeterministic.
 
+### What a run keeps of a check's output
+
+Every line a check prints goes to the run's event log,
+`runs/<run>.events.jsonl` under the product's folder in the harness's state
+directory, whatever the check's result. The run's record keeps less. A check
+that failed keeps the output around its first failure, and its closing lines,
+in `check_failure.output`.
+Once every check has passed, the record's evidence names them in
+`checks_passed.commands`. `checks_passed.ran` holds every check of that stage
+in the order they ran, the ones that could not run included: how each ended,
+when it started and finished, and the last 2 KiB of each output stream, cut at
+a line. Those closing lines are where a test runner says what it ran and how
+that ended, so a pass that ran nothing can be told from one that ran everything
+without opening the event log. Why a check could not run is in
+`checks_passed.could_not_run` under the same command.
+
 ### What a developer has to have run
 
 The checks above are what the harness runs. What a developer has to have run

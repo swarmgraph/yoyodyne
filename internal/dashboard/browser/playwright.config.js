@@ -49,7 +49,12 @@ module.exports = defineConfig({
   globalSetup: require.resolve("./setup.js"),
   forbidOnly: true,
   retries: 0,
-  reporter: oneProcess ? [["list"], [require.resolve("./oneprocess.js")]] : [["list"]],
+  // count.js says how many tests ran, in all and on each sample, and fails a
+  // run in which none ran or the browser did not start; the one-process run
+  // adds its own reporter after it (oneprocess.js).
+  reporter: oneProcess
+    ? [["list"], [require.resolve("./count.js")], [require.resolve("./oneprocess.js")]]
+    : [["list"], [require.resolve("./count.js")]],
   use: {
     browserName: "chromium",
     headless: true,
