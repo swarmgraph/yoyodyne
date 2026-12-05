@@ -2,6 +2,7 @@ package readmodel
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"reflect"
 	"slices"
@@ -319,6 +320,104 @@ func TestWhileEpicModeIsOnAnEntryIsUnderARoleOnlyWhenThatRoleWillBeWoken(t *test
 		if strings.Contains(strings.Join(append([]string{entry.Says}, entry.Detail...), " "), "yoyodyne-out") {
 			t.Errorf("the summary's Blocked says %q, which is outside the open epics", entry.Says)
 		}
+	}
+}
+
+// Each entry of the Blocked list's group for faults in the harness is one
+// problem of kind broken on the list of what is broken, carrying the sentence
+// its Blocked entry shows: work inside an open epic whose role nothing will
+// wake, and an entry naming the operator with no step. The broken problem
+// leaves on the first grouping after its entry leaves that group, is never
+// listed twice by grouping again, and with epic mode off nothing outside the
+// epics is counted as broken for want of a pass.
+func TestEachHarnessFaultEntryIsABrokenProblem(t *testing.T) {
+	t.Parallel()
+	notWoken := carriedItemAttention("yoyodyne-ep.2", domain.ConversationWith(domain.RoleDevelopmentManager))
+	woken := carriedItemAttention("yoyodyne-ep.1", domain.ConversationWith(domain.RoleArchitect))
+	outsideItem := carriedItemAttention("yoyodyne-out", domain.ConversationWith(domain.RoleArchitect))
+	noStep := operatorActionAttention(OperatorAction{
+		Key: "report:report-00000000000000000000000000000061", Subject: "the meter readers' fix", ReportID: "report-00000000000000000000000000000061",
+		Needs:  "Does the fix for the meter readers belong in the upkeep epic? `yoyo epic add yoyodyne-ep yoyodyne-out` puts it there.",
+		Reason: ownership.OperatorFundamentalIntent, Since: moment.Add(-5 * time.Hour),
+	})
+	noStep.WorkItemID = "yoyodyne-out"
+	brokenOf := func(standing Standing) map[string]Problem {
+		broken := map[string]Problem{}
+		for _, problem := range standing.Problems {
+			if problem.Kind == ProblemBroken {
+				broken[problem.Entry.WorkItemID+"/"+string(problem.Entry.Kind)] = problem
+			}
+		}
+		return broken
+	}
+	key := func(entry Attention) string { return entry.WorkItemID + "/" + string(entry.Kind) }
+
+	// Epic mode off: only the entry naming the operator with no step is broken.
+	standing := blockedStanding(notWoken, woken, outsideItem, noStep)
+	off := brokenOf(standing)
+	if len(off) != 1 || off[key(noStep)].NoStep != BlockedNoStepSays {
+		t.Fatalf("broken with epic mode off = %+v, want only the entry with no step", off)
+	}
+
+	// Epic mode on, the architect woken for yoyodyne-ep.1 and nobody for
+	// yoyodyne-ep.2.
+	scope := wokenScope(t, []EpicWait{{WorkItemID: "yoyodyne-ep.1", Owner: MoverArchitect, Says: "a design owed"}}, nil)
+	standing.GroupUnderEpics(scope)
+	on := brokenOf(standing)
+	if len(on) != 2 {
+		t.Fatalf("broken with epic mode on = %+v, want the member nobody wakes for and the entry with no step", on)
+	}
+	problem := on[key(notWoken)]
+	fault := groupOf(t, standing.BlockedGroups, BlockedHarnessFault)
+	var shown string
+	for _, entry := range fault.Entries {
+		if entry.Identity == "blocked:"+attentionIdentity(notWoken) {
+			shown = entry.NotWoken
+		}
+	}
+	if shown == "" || problem.NotWoken != shown || problem.Identity != "broken:"+attentionIdentity(notWoken) || problem.Entry.Mover != MoverDevelopmentManager {
+		t.Errorf("the broken problem = %+v, want it carrying the sentence its Blocked entry shows, %q", problem, shown)
+	}
+	if on[key(noStep)].NoStep != BlockedNoStepSays {
+		t.Errorf("the entry with no step = %+v, want it still broken with epic mode on", on[key(noStep)])
+	}
+	if _, found := on[key(outsideItem)]; found {
+		t.Errorf("work outside the open epics is broken: %+v", on[key(outsideItem)])
+	}
+	if BlockedCount(standing.BlockedGroups) != 3 {
+		t.Errorf("BlockedCount = %d, want the architect's, and the two faults; the broken problems add nothing to it", BlockedCount(standing.BlockedGroups))
+	}
+	for index := 1; index < len(standing.Problems); index++ {
+		if standing.Problems[index].Kind == ProblemBroken && standing.Problems[index-1].Kind != ProblemBroken {
+			t.Fatalf("problems are not in their order, broken first: %+v", standing.Problems)
+		}
+	}
+	encoded, err := json.Marshal(problem)
+	if err != nil || !strings.Contains(string(encoded), `"not_woken":"`+shown+`"`) {
+		t.Errorf("the problem as the page and yoyo status --json read it = %s (%v), want its sentence", encoded, err)
+	}
+
+	// Grouping again under the same scope lists it once.
+	standing.GroupUnderEpics(scope)
+	if again := brokenOf(standing); len(again) != 2 {
+		t.Errorf("broken after grouping again = %+v, want the same two", again)
+	}
+
+	// Once the development manager is woken for it, it leaves the group, and
+	// the broken problem leaves with it.
+	standing.GroupUnderEpics(wokenScope(t, []EpicWait{
+		{WorkItemID: "yoyodyne-ep.1", Owner: MoverArchitect, Says: "a design owed"},
+		{WorkItemID: "yoyodyne-ep.2", Owner: MoverDevelopmentManager, Says: "a stop to decide"},
+	}, nil))
+	if after := brokenOf(standing); len(after) != 1 || after[key(noStep)].NoStep == "" {
+		t.Errorf("broken once the development manager is woken = %+v, want only the entry with no step", after)
+	}
+
+	// Turning epic mode off leaves no broken problem for want of a pass.
+	standing.GroupUnderEpics(scope)
+	standing.GroupUnderEpics(EpicScope{})
+	if after := brokenOf(standing); len(after) != 1 {
+		t.Errorf("broken with epic mode off again = %+v, want only the entry with no step", after)
 	}
 }
 
