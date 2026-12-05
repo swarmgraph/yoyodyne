@@ -122,7 +122,16 @@
         "test -f repaired.txt"
       ],
       "commit": "\u003ccommit-2\u003e",
-      "content": "\u003ccontent\u003e"
+      "content": "\u003ccontent\u003e",
+      "ran": [
+        {
+          "command": "test -f repaired.txt",
+          "exit_code": 0,
+          "finished_at": "\u003ctime\u003e",
+          "started_at": "\u003ctime\u003e",
+          "status": "succeeded"
+        }
+      ]
     },
     "completed_at": "\u003ctime\u003e",
     "config_revision": "\u003cconfig-revision\u003e",

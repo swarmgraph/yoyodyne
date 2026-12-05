@@ -152,7 +152,7 @@ func TestTheReviewEvidenceBesideTheHighestDiffLimitIsMeasured(t *testing.T) {
 	}
 	fixed := besideChange(gitworktree.ChangeDiff{})
 	t.Logf("the review evidence that does not depend on the change is %d bytes: work item context %d (for %s), contract and persona %d, invariants %d, checks %d, developer summaries %d, MCP share %d",
-		fixed, len(largestContext), largestItem, system, len(request.Invariants), len(renderChecks(results, nil, "")), len(summary)*(1+len(earlier)), MaxMCPCallEvidenceBytes)
+		fixed, len(largestContext), largestItem, system, len(request.Invariants), len(renderChecks(results, nil, "", nil)), len(summary)*(1+len(earlier)), MaxMCPCallEvidenceBytes)
 
 	// measure reports one shape's review against the total.
 	measure := func(shape string, changes gitworktree.ChangeDiff) {

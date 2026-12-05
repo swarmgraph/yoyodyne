@@ -1241,8 +1241,28 @@ type ChecksPassed struct {
 	// place — the entry, the generation, and the commit it checked, which is
 	// the commit that landed — written by the queue when it lands the change.
 	// Empty until then, and for a run that checked its change whole itself.
-	WholeBy string    `json:"whole_by,omitempty"`
-	At      time.Time `json:"at"`
+	WholeBy string `json:"whole_by,omitempty"`
+	// Ran is every check of the stage that earned this evidence, in the order
+	// they ran, as each ended: how it ended and when it started and finished.
+	// It is what the reviewer is shown of the checks where the review is made
+	// by a later process than the one that ran them — a run that waited for the
+	// forge's checks, or was picked back up after a restart — whose own memory
+	// of the stage is gone. What each check printed is not kept here; it stays
+	// in the run's event log, which the reviewer is told. Empty on evidence
+	// recorded before this field existed.
+	Ran []RecordedCheck `json:"ran,omitempty"`
+	At  time.Time       `json:"at"`
+}
+
+// RecordedCheck is one check as it ended, kept on the evidence it helped earn.
+// A check that said it could not run is here too, and why it could not is in
+// the evidence's CouldNotRun under the same command.
+type RecordedCheck struct {
+	Command    string                  `json:"command"`
+	Status     execution.ProcessStatus `json:"status"`
+	ExitCode   int                     `json:"exit_code"`
+	StartedAt  time.Time               `json:"started_at"`
+	FinishedAt time.Time               `json:"finished_at"`
 }
 
 // Validate rejects evidence that cannot describe checks that actually ran.
@@ -1260,6 +1280,11 @@ func (c ChecksPassed) Validate() error {
 	for i, command := range c.Commands {
 		if strings.TrimSpace(command) == "" {
 			problems = append(problems, fmt.Errorf("commands[%d] is blank", i))
+		}
+	}
+	for i, check := range c.Ran {
+		if strings.TrimSpace(check.Command) == "" {
+			problems = append(problems, fmt.Errorf("ran[%d]: command is blank", i))
 		}
 	}
 	return errors.Join(problems...)

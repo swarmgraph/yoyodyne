@@ -8045,7 +8045,10 @@ func (a *activeRun) verify(ctx context.Context) error {
 		Commands:    commands,
 		CouldNotRun: stage.CouldNotRun,
 		Narrowed:    evidenceNarrowed,
-		At:          p.clock().Now().UTC(),
+		// Each check as it ended, for a review made by a later process than
+		// this one (reviewedchecks.go).
+		Ran: recordChecks(checkResults),
+		At:  p.clock().Now().UTC(),
 	}
 	if a.state.Document != nil {
 		// The list is what documentCheckSet reads it back as at the promotion.
@@ -11000,6 +11003,9 @@ func (a *activeRun) attemptReview(ctx context.Context, reask *review.Reask) (rev
 		ProjectCode:                      projectCode,
 		ProjectCodeCommit:                projectCodeCommit,
 		Checks:                           a.outcome.Checks,
+		// Where this process ran none of the checks, the run's record of those
+		// that passed over this change before review (reviewedchecks.go).
+		RecordedChecks: a.reviewedRecordedChecks(),
 		// The harness's record of the MCP calls the developer asked for, labelled
 		// as outside data. It sits apart from the checks, and is evidence for none
 		// of them.
