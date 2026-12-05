@@ -8,7 +8,7 @@ covers:
     - internal/maincheck
     - internal/runstate/maincheck.go
     - internal/readmodel/maincheck.go
-checked_at: b4985cfb69c2df5d6520276bcd2c0366c39e4d16
+checked_at: a588e79669e992e6a21e2f94eadccac5a7d480ad
 status: active
 revisions:
     - action: created
@@ -23,6 +23,10 @@ revisions:
       by: architect
       at: 2026-12-04T19:24:59.146129Z
       reason: 'yoyodyne-ifd.429.306: applies the developer''s approved proposal (amendment-7a350711). A commit''s final forge result counts as that source''s latest run for the commit, over a ''could not run'' recorded for the same commit because the forge could not be read, whatever order the two were stored in. The warning already filed for that stretch stays in the record and does not stand as the branch''s standing. Written from main b4985cfb; nothing else in the section changes.'
+    - action: amended
+      by: architect
+      at: 2026-12-05T18:45:07.994341Z
+      reason: 'Upkeep: the code in internal/maincheck/forge.go records a commit as failed, not could not run, when the wait limit passes and a check that did finish failed; and it settles for good a commit whose forge stayed unreadable past the wait limit, instead of reading it again. Steps 2, 5 and 6 now say so.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -39,6 +43,11 @@ approvals:
       by: harness
       at: 2026-12-04T19:24:59.146129Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5149, for document-5149.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 3
+      by: harness
+      at: 2026-12-05T18:45:07.994341Z
+      reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 7, for document-7.1 under the automatic approval policy
 ---
 # Main's checks from the forge
 
@@ -71,11 +80,11 @@ A project with no forge, or whose forge runs no checks on pushes to its target b
 The forge reading is a second source inside the existing check of main in `internal/maincheck`. It does not get a service of its own. Every 10 minutes, a fixed time held in code, it:
 
 1. Reads the head of the target branch from the remote and fetches it, as the local run already does, falling back to the local branch and saying so where the remote cannot be read.
-2. Stops there if the record already holds a final forge result for that commit. A result is final when every named check ended passed or failed, or when the wait limit passed and the commit was recorded as could not run. A commit recorded as could not run earlier, because the forge could not be read (step 6), has no final result, and the next look reads it again.
+2. Stops there if the record already holds a final forge result for that commit. A result is final when every named check ended passed or failed, or when it was recorded once the wait limit had passed, as failed or as could not run (steps 5 and 6). A commit recorded as could not run before the wait limit passed, because the forge could not be read (step 6), has no final result, and the next look reads it again.
 3. Otherwise asks the forge, in one call, for the named checks on that exact commit, matched by its full identifier.
 4. Records the commit when every named check has ended passed or failed. While any is queued or running and the wait limit has not passed, it records nothing and looks again in 10 minutes.
-5. Acts as follows on a check that ended cancelled, skipped, or in any other state that judges nothing. On the current head, it asks the forge once to run that check again, as the merge queue already does. A check the forge has not started at all is asked to run again the same way, but only once 30 minutes have passed since the head's commit time. That time is held in code and equals the shortest wait limit allowed. Until then the forge may simply not have queued the check yet, and asking earlier would cancel work it was about to start. Once the wait limit passes without every named check passing or failing, it records the commit as could not run, saying which checks and why, and that result is final.
-6. Records the commit as could not run, with the forge's error, when the forge cannot be read. That result is not final: the next look tries again. One warning report is filed for each stretch of such results on one commit, as for a local run that could not run.
+5. Acts as follows on a check that ended cancelled, skipped, or in any other state that judges nothing. On the current head, it asks the forge once to run that check again, as the merge queue already does. A check the forge has not started at all is asked to run again the same way, but only once 30 minutes have passed since the head's commit time. That time is held in code and equals the shortest wait limit allowed. Until then the forge may simply not have queued the check yet, and asking earlier would cancel work it was about to start. Once the wait limit passes without every named check passing or failing, it records the commit, saying which checks and why, and that result is final. It is recorded as failed if any check that did finish failed, with the critical report a failure files (see A failure). Otherwise it is recorded as could not run, with one warning report saying the commit is not taken as passed and will not be read again.
+6. Records the commit as could not run, with the forge's error, when the forge cannot be read. Before the wait limit has passed, that result is not final: the next look tries again, and one warning report is filed for each stretch of such results on one commit, as for a local run that could not run. Once the wait limit has passed and the forge still cannot be read, the result is final instead. The commit is settled, is not read again, and the warning says so.
 
 A head that moves on before its checks finish is passed over. Its checks are not waited for, because the newer head holds everything it held. GitHub cancels a queued run on main when a newer push arrives, so a cancelled check on a commit that is no longer the head says nothing and is not recorded.
 
