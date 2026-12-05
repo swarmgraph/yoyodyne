@@ -1635,6 +1635,9 @@ var standingWarningAgeSeconds = 5 * 60;
     if (problem.no_step) {
       row.appendChild(el("p", "held-reason", problem.no_step + "."));
     }
+    if (problem.not_woken) {
+      row.appendChild(el("p", "held-reason", problem.not_woken + "."));
+    }
     if (named(problem.next_try)) {
       row.appendChild(el("p", "held-reason", "Next tried after " + moment(problem.next_try) + ", unless its run or item changes first."));
     }

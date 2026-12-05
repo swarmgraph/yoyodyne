@@ -1923,10 +1923,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	standing.SetProblems(fixing)
 	// SetProblems groups the Blocked list as if epic mode were off; the reading
 	// knows the epics, so it groups the list again under them.
-	scope := epicScopeOf(standing.Epics, sources.Epics, reports, handlings)
-	standing.BlockedGroups = GroupBlocked(standing.Problems, scope)
-	standing.ReportGroups = GroupReports(standing.Problems, scope)
-	standing.MarkOutsideEpics()
+	standing.GroupUnderEpics(epicScopeOf(standing.Epics, sources.Epics, reports, handlings))
 	for index := range standing.NeedsHuman {
 		standing.NeedsHuman[index].titles = standing.Titles
 	}
