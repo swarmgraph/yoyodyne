@@ -11,7 +11,7 @@ covers:
     - internal/cli/dashboardaccess.go
     - internal/cli/dashboardacts.go
     - internal/cli/dashboardchild.go
-checked_at: 8d433c083e3644f303c65f825284ec85c56670f7
+checked_at: b5a7b5c1853b38aed722b96236159a1d6affa53d
 status: active
 revisions:
     - action: created
@@ -114,6 +114,10 @@ revisions:
       by: architect
       at: 2026-12-04T04:09:58.233663Z
       reason: 'yoyodyne-9515.2: the dashboard page design pass landed on main at 81cc0faf and replaces three things this section said: the list of eight sections, the top status band of tiles, and the summary as the first thing on the page. This section now points to that design, maps each page section to the read model answer it draws on under the pass''s names, puts the summary second on the page under Waiting on you while yoyo status still opens with it, says where readings other sections place in the band now sit, and adds the Design Documents page to the further pages. The subsection on what the spend accomplished is copied unchanged. Written from main at 8d433c08.'
+    - action: amended
+      by: architect
+      at: 2026-12-05T04:34:57.79341Z
+      reason: 'reviewer''s report 2bdb02a7 on yoyodyne-jkn5: the sentence saying the page still shows the band and the older order until the page design pass''s four fixes land becomes false once the last of them lands; it now says the page as built follows that design. Nothing else in the section changes.'
 approvals:
     - policy: approvals.designs
       revision: 7
@@ -205,6 +209,11 @@ approvals:
       by: harness
       at: 2026-12-04T04:09:58.233663Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5066, for document-5066.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 25
+      by: harness
+      at: 2026-12-05T04:34:57.79341Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5163, for document-5163.1 under the automatic approval policy
 ---
 # One observability read model, and the local dashboard that projects it and takes the operator's own decisions
 
@@ -293,7 +302,7 @@ An item whose title runs past 200 bytes is shown with its first 200 bytes, endin
 
 ## The dashboard *(the sections yoyodyne-ifd.141 builds)*
 
-**The main page's layout is set by another design.** Since December 3, 2026, the main page's sections and their order, how its lists fold and how many rows each shows on load, its labels, and its one time format are set by [the dashboard page design pass](dashboard-page-design-pass.md), written for the dashboard epic's design pass over the whole page (yoyodyne-9515.2). That design replaces three things this section said until then: a list of eight sections, a top status band of tiles, and the summary as the first thing on the page. Everything else here stands: the read model builds every list and figure, the page only presents them, and the page keeps no work state. Until the four fixes that design names have landed, the page as built still shows the band and the older order, and this section describes where the page is going rather than what it shows today.
+**The main page's layout is set by another design.** Since December 3, 2026, the main page's sections and their order, how its lists fold and how many rows each shows on load, its labels, and its one time format are set by [the dashboard page design pass](dashboard-page-design-pass.md), written for the dashboard epic's design pass over the whole page (yoyodyne-9515.2). That design replaces three things this section said until then: a list of eight sections, a top status band of tiles, and the summary as the first thing on the page. Everything else here stands: the read model builds every list and figure, the page only presents them, and the page keeps no work state. The four fixes that design names have all landed, so the page as built follows it: there is no top status band, and the sections stand in the order and under the names that design gives them.
 
 Where another section of this design speaks of the top status band or its top line, the main page shows that reading where the page design pass puts it: the usage reading in the Spend section, beside each account's reading, and the links to the further pages in the page header. `yoyo status` is not changed by this: it still opens with the summary and prints the usage top line as the usage limits section below describes.
 
