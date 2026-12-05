@@ -51,6 +51,9 @@ type stateBench struct {
 	sources  Sources
 	// followUps is the follow-ups the epics' records answer with.
 	followUps []followup.FollowUp
+	// documents is the document runs the run store lists by what they answer
+	// (epicdocuments_test.go); with none, the store cannot list them.
+	documents []runstate.State
 }
 
 type budgetedRecords struct {
@@ -223,6 +226,9 @@ func (b *stateBench) standing() Standing {
 	}
 	b.sources.Tracker = tracker
 	b.sources.Runs = runsOfItems{fakeRuns{incomplete: b.inFlight, recorded: slices.Concat(b.inFlight)}, b.runs}
+	if len(b.documents) > 0 {
+		b.sources.Runs = answeringRuns{b.sources.Runs.(runsOfItems), b.documents}
+	}
 	b.sources.Epics = budgetedRecords{NewEpicRecords(b.root, "yoyodyne"), b.budget, b.followUps}
 	return ReadStanding(context.Background(), b.sources)
 }
