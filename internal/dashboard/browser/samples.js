@@ -1,7 +1,7 @@
 // How a test opens the dashboard on one of the samples setup.js serves.
 "use strict";
 
-const { expect } = require("@playwright/test");
+const { expect, test } = require("@playwright/test");
 
 // The key the page keeps its token under in local storage
 // (internal/dashboard/assets/dashboard.js).
@@ -10,8 +10,13 @@ const tokenKey = "yoyo-dashboard-token";
 // openSample stores the sample's token in the page's local storage before the
 // page loads, as a person who entered it once would have it, and opens the
 // page at path. So no test goes through the token form except one about the
-// form.
+// form. The test is marked with the sample it opened, so count.js can say how
+// many tests ran on each sample.
 async function openSample(page, name, path) {
+  const annotations = test.info().annotations;
+  if (!annotations.some((annotation) => annotation.type === "sample" && annotation.description === name)) {
+    annotations.push({ type: "sample", description: name });
+  }
   const served = JSON.parse(process.env.YOYO_DASHBOARD_SAMPLES || "{}");
   const sample = served[name];
   if (!sample) {

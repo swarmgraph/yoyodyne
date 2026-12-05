@@ -47,8 +47,10 @@ func TestTheDashboardBrowserCheckRunsOnlyForTheDashboard(t *testing.T) {
 // the recipes and the runner's reading of them are what these cases hold to
 // account. Node, the packages, or Chromium missing is a check that could not
 // run, naming what to install; with all three there, the tests are run, and
-// their result is the check's. The one-process target alone starts them with
-// DASHBOARD_BROWSER_ONE_PROCESS set to 1.
+// their result is the check's, except that tests which exit zero having run
+// none, or without saying how many ran, fail with a line naming why. The
+// one-process target alone starts them with DASHBOARD_BROWSER_ONE_PROCESS set
+// to 1.
 func TestTheDashboardBrowserTargetsSayWhenTheyCouldNotRun(t *testing.T) {
 	t.Parallel()
 
@@ -59,13 +61,18 @@ func TestTheDashboardBrowserTargetsSayWhenTheyCouldNotRun(t *testing.T) {
 	}
 	const install = "npm install --no-package-lock --ignore-scripts && npx playwright install chromium"
 	for _, scenario := range []struct {
-		name        string
-		noNode      bool
-		packages    bool
-		chromium    bool
-		testsExit   string
+		name      string
+		noNode    bool
+		packages  bool
+		chromium  bool
+		testsExit string
+		// ran is what the stand-in for the tests writes to the file the
+		// Makefile names in DASHBOARD_BROWSER_COUNT; "-" writes nothing.
+		ran         string
 		passed      bool
 		couldNotRun string
+		// failed is a line the check's output must hold, naming why it failed.
+		failed string
 	}{
 		{
 			name:        "no node",
@@ -86,6 +93,7 @@ func TestTheDashboardBrowserTargetsSayWhenTheyCouldNotRun(t *testing.T) {
 			packages:  true,
 			chromium:  true,
 			testsExit: "0",
+			ran:       "2",
 			passed:    true,
 		},
 		{
@@ -93,6 +101,23 @@ func TestTheDashboardBrowserTargetsSayWhenTheyCouldNotRun(t *testing.T) {
 			packages:  true,
 			chromium:  true,
 			testsExit: "1",
+			ran:       "2",
+		},
+		{
+			name:      "no test ran",
+			packages:  true,
+			chromium:  true,
+			testsExit: "0",
+			ran:       "0",
+			failed:    "the dashboard browser check failed: no browser test ran, so nothing was checked",
+		},
+		{
+			name:      "the tests never said how many ran",
+			packages:  true,
+			chromium:  true,
+			testsExit: "0",
+			ran:       "-",
+			failed:    "the dashboard browser check failed: the browser tests ended without saying how many of them ran, so nothing shows a browser test ran",
 		},
 	} {
 		for _, target := range []struct {
@@ -128,10 +153,15 @@ func TestTheDashboardBrowserTargetsSayWhenTheyCouldNotRun(t *testing.T) {
 					chromium = "exit 0"
 				}
 				node := filepath.Join(root, "node")
+				count := ""
+				if scenario.ran != "-" {
+					count = "printf '%s\\n' '" + scenario.ran + "' > \"$DASHBOARD_BROWSER_COUNT\"\n"
+				}
 				stand := "#!/bin/sh\n" +
 					"if [ \"$1\" = -e ]; then " + chromium + "; fi\n" +
 					"printf '%s\\n' \"$*\" > '" + ran + "'\n" +
 					"printf '%s' \"$DASHBOARD_BROWSER_ONE_PROCESS\" > '" + oneProcess + "'\n" +
+					count +
 					"if [ '" + scenario.testsExit + "' != 0 ]; then echo '  1 failed'; echo '    [desktop] › tests/ready.spec.js:9:1 › the page loads with its token'; fi\n" +
 					"exit " + scenario.testsExit + "\n"
 				if err := os.WriteFile(node, []byte(stand), 0o700); err != nil {
@@ -164,6 +194,9 @@ func TestTheDashboardBrowserTargetsSayWhenTheyCouldNotRun(t *testing.T) {
 				result := results[0]
 				if result.Passed != scenario.passed || result.CouldNotRun != scenario.couldNotRun {
 					t.Fatalf("result passed = %v, could not run = %q; want %v, %q\noutput:\n%s", result.Passed, result.CouldNotRun, scenario.passed, scenario.couldNotRun, checks.FailureOutput(result))
+				}
+				if scenario.failed != "" && !strings.Contains(checks.FailureOutput(result), scenario.failed) {
+					t.Fatalf("the check's output does not say %q:\n%s", scenario.failed, checks.FailureOutput(result))
 				}
 				said, err := os.ReadFile(ran)
 				switch {

@@ -587,11 +587,30 @@ codex-resume: cachecheck
 # a change. Node, the packages, or Chromium missing is a fact about the machine
 # rather than the change, so each target then prints the line that tells the
 # harness the check could not run, naming the install command, and spends no
-# repair attempt. docs/developing-yoyo.md says how to run them by hand.
+# repair attempt. A run in which no browser test ran, or the browser did not
+# start, checked nothing, so it fails with a line starting `the dashboard
+# browser check failed:` that names the cause: the tests' own reporter
+# (count.js) fails it and writes how many tests ran to the file named in
+# DASHBOARD_BROWSER_COUNT, and a run that exits zero without writing a number
+# above zero there fails here. The reporter's last lines say how many tests ran
+# and how they ended, in all and on each sample, and every line is kept in the
+# run's event log as any check's output is. docs/developing-yoyo.md says how to
+# run them by hand.
 DASHBOARD_BROWSER ?= internal/dashboard/browser
 NODE ?= node
 DASHBOARD_BROWSER_INSTALL = npm install --no-package-lock --ignore-scripts && npx playwright install chromium
-DASHBOARD_BROWSER_RUN = cd '$(DASHBOARD_BROWSER)' && $(DASHBOARD_BROWSER_ENV) YOYODYNE_GO='$(GO)' '$(NODE)' node_modules/@playwright/test/cli.js test
+DASHBOARD_BROWSER_COMMAND = cd '$(DASHBOARD_BROWSER)' && $(DASHBOARD_BROWSER_ENV) YOYODYNE_GO='$(GO)' '$(NODE)' node_modules/@playwright/test/cli.js test $(DASHBOARD_BROWSER_ARGS)
+DASHBOARD_BROWSER_RUN = count=$$(mktemp "$${TMPDIR:-/tmp}/dashboard-browser-count.XXXXXX") || exit 1; \
+	trap 'rm -f "$$count"' EXIT; \
+	echo "$(DASHBOARD_BROWSER_COMMAND)"; \
+	(export DASHBOARD_BROWSER_COUNT="$$count"; $(DASHBOARD_BROWSER_COMMAND)); \
+	tested=$$?; \
+	if [ $$tested -ne 0 ]; then exit $$tested; fi; \
+	ran=$$(cat "$$count"); \
+	case "$$ran" in \
+	''|*[!0-9]*) echo "the dashboard browser check failed: the browser tests ended without saying how many of them ran, so nothing shows a browser test ran" >&2; exit 1 ;; \
+	0) echo "the dashboard browser check failed: no browser test ran, so nothing was checked" >&2; exit 1 ;; \
+	esac
 
 dashboard-browser-tools:
 	@if ! command -v '$(NODE)' >/dev/null 2>&1; then \
@@ -607,15 +626,16 @@ dashboard-browser-tools:
 		exit 1; \
 	fi
 
+dashboard-browser-ready: DASHBOARD_BROWSER_ARGS = --project desktop --grep @ready
 dashboard-browser-ready: dashboard-browser-tools cachecheck
-	$(DASHBOARD_BROWSER_RUN) --project desktop --grep @ready
+	@$(DASHBOARD_BROWSER_RUN)
 
 dashboard-browser: dashboard-browser-tools cachecheck
-	$(DASHBOARD_BROWSER_RUN)
+	@$(DASHBOARD_BROWSER_RUN)
 
 dashboard-browser-one-process: DASHBOARD_BROWSER_ENV = DASHBOARD_BROWSER_ONE_PROCESS=1
 dashboard-browser-one-process: dashboard-browser-tools cachecheck
-	$(DASHBOARD_BROWSER_RUN)
+	@$(DASHBOARD_BROWSER_RUN)
 
 clean-dist:
 	rm -rf $(DIST)
