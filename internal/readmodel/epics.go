@@ -315,6 +315,7 @@ func readEpics(ctx context.Context, sources Sources, standing Standing, needs []
 			}
 			epics.Problems = append(epics.Problems, problem)
 		}
+		epics.markStepsNotTaken(raised)
 	}
 	refusedSince := map[string]time.Time{}
 	for _, refused := range refusals.Items {

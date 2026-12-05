@@ -59,6 +59,9 @@ type EpicWait struct {
 	// CheckUnderway one begun and not finished. The harness makes both.
 	CheckOwed     bool `json:"check_owed,omitempty"`
 	CheckUnderway bool `json:"check_underway,omitempty"`
+	// NotTaken is set where the role owing the step was woken for it until its
+	// passes ran out, and no pass starts for it again (epicstepnottaken.go).
+	NotTaken *EpicStepNotTaken `json:"not_taken,omitempty"`
 	// step is what is owed, where two records can ask for the same one: a question
 	// and a hold of the same step are one wait.
 	step string

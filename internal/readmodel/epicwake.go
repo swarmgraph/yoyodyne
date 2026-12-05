@@ -71,14 +71,8 @@ func EpicWakeEvents(epics *Epics, record epicscope.Record, view epicprogress.Vie
 			if !owes {
 				continue
 			}
-			// A step that keeps its own name is the same event however its words
-			// change, so its count of passes is kept.
-			says := wait.Says
-			if wait.step != "" {
-				says = wait.step
-			}
 			step := epicwake.Event{
-				Key:  "step:" + namingKey(naming) + ":" + digest(string(role), wait.WorkItemID, says),
+				Key:  stepEventKey(naming, role, wait),
 				Role: role, Namings: []epicprogress.Naming{naming},
 				Says: fmt.Sprintf("epic %s: %s", epic.WorkItemID, wait.Says),
 			}
@@ -130,6 +124,17 @@ func EpicWakeEvents(epics *Epics, record epicscope.Record, view epicprogress.Vie
 		events = append(events, event)
 	}
 	return events
+}
+
+// stepEventKey is the key of the event a step an open epic waits on is. A
+// step that keeps its own name is the same event however its words change, so
+// its count of passes is kept.
+func stepEventKey(naming epicprogress.Naming, role domain.AgentRole, wait EpicWait) string {
+	says := wait.Says
+	if wait.step != "" {
+		says = wait.step
+	}
+	return "step:" + namingKey(naming) + ":" + digest(string(role), wait.WorkItemID, says)
 }
 
 // wakesRole is the role a step's owner is, where an event of it starts a pass.

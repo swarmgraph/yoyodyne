@@ -207,6 +207,14 @@ func attentionOfEveryKind(t *testing.T) map[AttentionKind]struct {
 			Since: moment.Add(-time.Hour), ResetsAt: &capacity.ResetsAt, Remedy: waitingRunRemedy,
 		}}}.Attention()[0],
 			"the run run-parked for yoyodyne-ifd.150 is waiting on an exhausted usage limit, since " + saidAt("2026-08-30T11:00:00Z") + "; it resets at " + saidAt("2026-08-30T13:00:00Z") + ""},
+		AttentionEpicStepNotTaken: {epicStepNotTakenAttention(EpicStepNotTaken{
+			Key: "step:yoyodyne-fh@x:k", Epic: "yoyodyne-fh", WorkItemID: "yoyodyne-fh.3", Role: domain.RoleProductManager,
+			Step: "closed without its change having landed", Passes: 2, Since: moment.Add(-3 * time.Hour), Raised: moment.Add(-time.Hour),
+		}),
+			"yoyodyne-fh.3, a member of the epic yoyodyne-fh, waits on the " + domain.RoleProductManager.Title() +
+				" for a step it was woken for and did not take: closed without its change having landed. It has waited on the " +
+				domain.RoleProductManager.Title() + " since " + saidAt("2026-08-30T09:00:00Z") + ", 2 passes of the " + domain.RoleProductManager.Title() +
+				" ended without taking it, and no pass has started for it since " + saidAt("2026-08-30T11:00:00Z") + ", so this is a problem"},
 		AttentionMergeQueueOverdue: {queueOverdueAttention(QueueEntryOverdue{
 			TargetBranch: "main", EntryID: "mqe-17", Order: 17, Place: 1, WorkItemID: "yoyodyne-ifd.428.126.6.5", Title: "Stop the local race check",
 			Step: "waiting for GitHub to merge pull request 1697", Since: moment.Add(-3 * time.Hour), BoundSeconds: 7200,

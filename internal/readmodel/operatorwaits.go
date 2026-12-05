@@ -123,6 +123,10 @@ func (a Attention) Since() time.Time {
 		if a.QueueOverdue != nil {
 			return a.QueueOverdue.Since
 		}
+	case AttentionEpicStepNotTaken:
+		if a.EpicStep != nil {
+			return a.EpicStep.Since
+		}
 	case AttentionDocumentApproval:
 		if a.DocumentApproval != nil {
 			return a.DocumentApproval.waitedSince()

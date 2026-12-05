@@ -251,6 +251,7 @@ var registry = map[Kind]Rule{
 	KindCapacityBlocked:   capacityBlockedRule,
 	KindMergeQueueOverdue: mergeQueueOverdueRule,
 	KindConcern:           concernRule,
+	KindEpicStepNotTaken:  epicStepNotTakenRule,
 	KindStoppage:          stoppageRule,
 	KindFollowUp:          followUpRule,
 	KindEmptySlot:         emptySlotRule,
@@ -833,6 +834,15 @@ const concernAnswerCommand = `yoyo agent chat <agent> --message "answer <concern
 
 func concernRule(Record) (Answer, bool) {
 	return operator(OperatorFundamentalIntent, "answer the concern in the conversation that raised it", concernAnswerCommand)
+}
+
+// epicStepNotTakenRule is the role a step of an open epic is with after its
+// passes ran out without taking it. The step is still that role's: nothing
+// moved it to anybody else, and no pass starts for it on its own any more, so
+// the role takes it when asked in its conversation, or it is sent back to the
+// role it moved up from, which is woken for it again.
+func epicStepNotTakenRule(r Record) (Answer, bool) {
+	return roleOwned(r.Role, "take the step the epic waits on, or send it back to the role it moved up from; no pass starts for it on its own", "yoyo epic send-back")
 }
 
 // followUpRule is the owner the follow-up recorded. The operator is that owner
