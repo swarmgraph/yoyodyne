@@ -10,7 +10,7 @@ covers:
     - internal/readmodel/amendments.go
     - internal/runstate/amendment.go
     - internal/chat/amendmentdecision.go
-checked_at: 16d93ff4e7eafd5300b11de1c2a8689d2547ade8
+checked_at: a588e79669e992e6a21e2f94eadccac5a7d480ad
 status: active
 revisions:
     - action: created
@@ -93,6 +93,10 @@ revisions:
       by: architect
       at: 2026-12-04T01:52:42.690278Z
       reason: 'yoyodyne-ihd7.8: the design now names the code it describes, checked against main at 16d93ff4: the ownership package, the operator''s waiting list in the read model, and the record, decision and display of proposed changes. The section text is unchanged; only the list of code is added. internal/amendment is left to the decision record on who approves a change to intent, which already names it.'
+    - action: amended
+      by: architect
+      at: 2026-12-05T18:37:55.27981Z
+      reason: 'Upkeep: the registry gained the kind epic-step-not-taken (owned by the role the step is with, remedy yoyo epic send-back), and the table, which is the complete list of kinds, had no row for it. One row added; nothing else changes.'
 approvals:
     - policy: approvals.designs
       revision: 1
@@ -189,6 +193,11 @@ approvals:
       by: harness
       at: 2026-12-04T01:52:42.690278Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5031, for document-5031.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 20
+      by: harness
+      at: 2026-12-05T18:37:55.27981Z
+      reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 6, for document-6.1 under the automatic approval policy
 ---
 # Who owns what, and when it reaches the operator
 
@@ -259,6 +268,7 @@ her pass, and she files it against the registry.
 | amendment | the role that owns the target document, which decides it as described under *Who decides a proposed change*; the operator only for an amendment to the brief or the goals recorded as `intent: fundamental` or recorded with no intent, reason `fundamental-intent` |
 | waiting document | for a brief, goals, non-goals or operating rules document waiting on approval, the operator, reason `fundamental-intent`, because a document filed under `docs/product` waits on him only when it changes what the goals admit or refuse, or does not say whether it does; for any other document waiting on approval, the role that owns it, with the operator's approval as the act that ends it, carried as `hand` while its kind's approval policy needs him (yoyodyne-ifd.433.21), and never with the operator as its owner; a document the harness confirms itself because its kind's approval policy is automatic is the harness's while its reviewed run lands it, and the writing role's once that run hands it back |
 | concern | a question a role stopped to ask about work it would not propose because of what the goals admit: the operator, reason `fundamental-intent`, whichever role asked, because each answer decides what the goals admit or refuse (yoyodyne-o4gg) |
+| epic step not taken (`epic-step-not-taken`) | a step a member of an open epic waits on, owed by a role that was woken for it until its passes ran out without taking it, so no pass starts for it again: the role the step is with, to take it when asked in its conversation, or to send it back to the role it moved up from with `yoyo epic send-back`; the Lead Product Manager where the record names no role, to classify it; never the operator |
 | directive | the Lead Product Manager, who ends it or carries it into a document or item; where settling it would change what the goals admit, what reaches the operator is her drafted change to the goals, as an amendment, not the directive |
 | report | the Lead Product Manager, who handles it; a report addressed to a role, whatever its severity, that role, and a critical report whose remedy is a role's, that role; the operator only when her handling names a reason from the closed list; a handling recorded before such handlings were refused, which names the operator without a reason from the closed list, goes back to the role that recorded it, to handle again (yoyodyne-ifd.432.25.9), and never to the operator |
 | operator action | a finding a report's handling or the development manager's escalation put to the operator: the operator, with the reason from the closed list it records, while its step passes the checks under *Checking the step behind a reason*; the role that recorded it, with why, once its step fails one of those checks; where it records a role's decision that needs his hand, the role that decided, with the `hand`; where it records neither, the role that recorded it, to decide again |
