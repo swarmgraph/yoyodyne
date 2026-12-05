@@ -1308,6 +1308,8 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			`<span class="held-state">critical report not yet handled</span>`,
 			"Outside the open epics: 1. These start no pass while epic mode is on: each names no work in an open epic and is not critical.",
 			"This waits on the architect, but nothing will start the architect's pass for it; the harness has to be fixed",
+			// The same entry is on the list of what is broken, with its sentence.
+			`<p class="held-reason">This waits on the architect, but nothing will start the architect's pass for it; the harness has to be fixed.</p>`,
 		},
 	} {
 		body := page(scenario)

@@ -418,6 +418,21 @@ outsideReports.blocked_groups = outsideReports.blocked_groups.filter((group) => 
   }
   return group.key === "yours" || group.entries.length > 0;
 });
+// The same entry is a problem of kind broken on the list of what is broken,
+// carrying the sentence its Blocked entry shows.
+outsideReports.blocked_groups.filter((group) => group.key === "harness-fault").forEach((group) => {
+  group.entries.forEach((entry) => {
+    const blocked = outsideReports.problems.filter((problem) => problem.identity === entry.identity)[0];
+    if (!blocked || !entry.not_woken) {
+      return;
+    }
+    const broken = JSON.parse(JSON.stringify(blocked));
+    broken.kind = "broken";
+    broken.identity = "broken:" + blocked.identity.slice("blocked:".length);
+    broken.not_woken = entry.not_woken;
+    outsideReports.problems.unshift(broken);
+  });
+});
 
 // What the operator's interventions read in a week with some recorded, from
 // the one fixture that records any, which the long sample borrows too.

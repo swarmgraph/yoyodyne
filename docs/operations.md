@@ -8230,7 +8230,11 @@ each entry is in exactly one:
    counted. It is also listed among the **broken** problems, carrying that
    sentence as `no_step`, and it is never counted as waiting on you: the "Needs
    a human" line prints it under `Waiting on a fault in the harness`, and the
-   summary lists it under "Blocked" as waiting on a fault in the harness.
+   summary lists it under "Blocked" as waiting on a fault in the harness. An
+   entry here that nothing will wake its role for is likewise listed among the
+   **broken** problems on the dashboard and in `yoyo status --json`, carrying
+   its sentence as `not_woken`; it leaves that list on the first reading after
+   it leaves this group, and with epic mode off it is never listed there.
 5. **Outside the open epics**, only while epic mode is on: every entry for
    work in no open epic, and every entry naming no work item that no role's
    pass will start for, except one in your group, with the sentence `Nothing

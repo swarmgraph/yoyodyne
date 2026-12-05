@@ -123,6 +123,12 @@ type Problem struct {
 	// entry stays on the Blocked list too, in its group for faults in the
 	// harness. It is empty on every other problem.
 	NoStep string `json:"no_step,omitempty"`
+	// NotWoken says why a ProblemBroken is one: while epic mode is on, its
+	// entry is work inside an open epic that its owner names a role for, and
+	// nothing will start that role's pass for it (NotWokenSays). The same entry
+	// stays on the Blocked list too, in its group for faults in the harness,
+	// with the same sentence. It is empty on every other problem.
+	NotWoken string `json:"not_woken,omitempty"`
 }
 
 // OperatorsMove reports a problem whose owner is the operator.
@@ -405,6 +411,13 @@ func DeriveProblems(s Standing, items []beads.WorkItem) []Problem {
 			problem.FixedBySays = s.Titles.Name(problem.FixedBy)
 		}
 	}
+	sortProblems(problems)
+	return problems
+}
+
+// sortProblems puts the problems in the list's order: by kind, broken first,
+// then the longest standing first.
+func sortProblems(problems []Problem) {
 	order := map[ProblemKind]int{}
 	for index, kind := range ProblemKinds() {
 		order[kind] = index
@@ -422,7 +435,6 @@ func DeriveProblems(s Standing, items []beads.WorkItem) []Problem {
 		}
 		return a.Identity < b.Identity
 	})
-	return problems
 }
 
 // sameRecordFacts reports two entries that say the same thing of the same
@@ -481,9 +493,61 @@ func (s *Standing) SetProblems(items []beads.WorkItem) {
 	s.reconcileOperatorSlice()
 	// Without the epic records in hand the list is grouped as with epic mode
 	// off; ReadStanding groups it again under the epics it read.
-	s.BlockedGroups = GroupBlocked(s.Problems, EpicScope{})
-	s.ReportGroups = GroupReports(s.Problems, EpicScope{})
+	s.GroupUnderEpics(EpicScope{})
+}
+
+// GroupUnderEpics groups the Blocked list and the list of reports not yet
+// handled under the epic scope, marks the needs-a-human line's entries outside
+// the open epics, and lists as a broken problem every Blocked entry that work
+// inside an open epic waits on a role nothing will start a pass of
+// (docs/designs/blocked-list-groups.md). Those broken problems are worked out
+// from this grouping alone: any an earlier grouping listed are dropped first,
+// so a problem leaves the list on the first reading after its entry leaves the
+// group for faults in the harness.
+func (s *Standing) GroupUnderEpics(scope EpicScope) {
+	kept := s.Problems[:0:0]
+	for _, problem := range s.Problems {
+		if problem.NotWoken == "" {
+			kept = append(kept, problem)
+		}
+	}
+	s.Problems = kept
+	s.BlockedGroups = GroupBlocked(s.Problems, scope)
+	s.ReportGroups = GroupReports(s.Problems, scope)
 	s.MarkOutsideEpics()
+	s.Problems = append(s.Problems, notWokenProblems(s.Problems, s.BlockedGroups)...)
+	sortProblems(s.Problems)
+}
+
+// notWokenProblems is one broken problem for each entry the Blocked list's
+// group for faults in the harness holds because nothing will start its role's
+// pass for it, carrying the sentence that entry shows. Each keeps everything
+// its blocked problem says of when it began, what it has cost, and the item
+// fixing it, because it is the same wait seen as the harness's fault.
+func notWokenProblems(problems []Problem, groups []BlockedGroup) []Problem {
+	byIdentity := map[string]Problem{}
+	for _, problem := range problems {
+		byIdentity[problem.Identity] = problem
+	}
+	var broken []Problem
+	for _, group := range groups {
+		if group.Key != BlockedHarnessFault {
+			continue
+		}
+		for _, entry := range group.Entries {
+			blocked, found := byIdentity[entry.Identity]
+			if entry.NotWoken == "" || !found {
+				continue
+			}
+			problem := blocked
+			problem.Kind = ProblemBroken
+			problem.Identity = string(ProblemBroken) + ":" + attentionIdentity(blocked.Entry)
+			problem.NotWoken = entry.NotWoken
+			problem.Sources = slices.Clone(blocked.Sources)
+			broken = append(broken, problem)
+		}
+	}
+	return broken
 }
 
 // reconcileOperatorSlice puts on the needs-a-human line every problem whose
