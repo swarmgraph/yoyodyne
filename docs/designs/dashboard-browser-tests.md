@@ -7,7 +7,7 @@ supports:
 covers:
     - internal/dashboard/fixtureserver
     - internal/dashboard/testdata
-checked_at: f4ef0b50a5f8e3c5d360a672e751fe91791a49d6
+checked_at: b5a7b5c1853b38aed722b96236159a1d6affa53d
 status: active
 revisions:
     - action: created
@@ -18,6 +18,10 @@ revisions:
       by: architect
       at: 2026-12-04T06:53:59.859183Z
       reason: 'yoyodyne-9515: rules on the developer''s report from the first browser checks piece (yoyodyne-le39) that Chromium starts inside the developer sandbox as one process. A developer may run the tests that way before submitting, as its own evidence; the harness''s normal run outside the sandbox stays the only check that decides a change. Resent after the word check refused one hyphenated compound.'
+    - action: amended
+      by: architect
+      at: 2026-12-05T04:38:35.497724Z
+      reason: 'yoyodyne-edwk, from the developer''s report d802c696: the one-process run now keeps one page per worker through Playwright''s undocumented option _optionContextReuseMode, so this section no longer says nothing else in the configuration changes; it records the option, why it is accepted for the developer''s own run only, and that a Playwright upgrade reruns the one-process target.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -29,6 +33,11 @@ approvals:
       by: harness
       at: 2026-12-04T06:53:59.859183Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5083, for document-5083.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 2
+      by: harness
+      at: 2026-12-05T04:38:35.497724Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5168, for document-5168.1 under the automatic approval policy
 ---
 # Browser tests for the dashboard
 
@@ -83,9 +92,13 @@ Added December 4, 2026, from the developer's report on the first checks piece (y
 
 **Decided.** A developer may run the same tests inside its own run, with Chromium as one process, to see their result before it submits:
 
-- `playwright.config.js` adds `--single-process` to Chromium's launch arguments when the environment variable `DASHBOARD_BROWSER_ONE_PROCESS` is `1`, and only then. Nothing else in the configuration changes with it.
+- `playwright.config.js` adds `--single-process` to Chromium's launch arguments when the environment variable `DASHBOARD_BROWSER_ONE_PROCESS` is `1`, and only then. With the same variable, and only then, it also keeps one page for each test worker, as the next paragraph says. Nothing else in the configuration changes with it.
 - A Makefile target `dashboard-browser-one-process` runs every test in both windows with that variable set, after the same check of the packages and Chromium that `dashboard-browser` makes, printing the same `yoyo check could not run:` line when either is missing.
 - A developer whose change touches `internal/dashboard` runs `make dashboard-browser-one-process` before it submits and records the result as its own evidence, as it records any other check it ran.
+
+**One page for each worker.** Added December 4, 2026, from the developer's report on the fix for the false failures of this run (yoyodyne-edwk). Chromium run as one process closes whenever a second page opens in the same browser, which failed about half the tests whatever the change did. In this mode the configuration sets Playwright's option `_optionContextReuseMode`, so each worker keeps one page and reuses it from test to test. The option is not in Playwright's documentation; it works on the pinned 1.56.1. It is accepted because it touches only the developer's own run, which decides nothing: the harness's run never sets the variable, so it never uses the option. The run's summary says how many tests ran, and lists apart any test that failed because Chromium closed, so such a failure is never read as the change's.
+
+**Moving to a newer Playwright.** The change that moves `package.json` to a newer Playwright also runs `make dashboard-browser-one-process` and records the result. If the newer release has dropped the option, the failures from Chromium closing come back, listed apart as above; that is not a failure of that change, and mending the developer's run is ordinary dashboard work admitted on its own.
 
 **What that result is not.** It is the developer's evidence, never the check. Chromium describes running as one process as unsupported and meant for debugging: memory is shared between what are normally separate processes, and parts of the browser's own security work differently. A change passes or fails the browser tests only on `make dashboard-browser` run by the harness outside the sandbox, as above. Neither the path check nor the environment ever sets `DASHBOARD_BROWSER_ONE_PROCESS`. A reviewer reads the developer's result as a sign the change was tried, and judges the browser tests by the harness's run.
 
@@ -95,8 +108,9 @@ Added December 4, 2026, from the developer's report on the first checks piece (y
 
 - **Leaving it unsupported.** Every fix piece of the dashboard epic would learn its browser result only after it submits, and each miss would cost a repair round. The one-process run costs nothing to the harness and catches most layout mistakes earlier.
 - **Running the harness's check as one process too.** That would make the check that decides a change run in a mode Chromium itself does not support, to save nothing: the harness's own checks already run outside the sandbox, where Chromium starts normally.
+- **Keeping one page for each worker through a test fixture of our own instead of the undocumented option.** It would rely only on documented Playwright, but every test file would have to use the project's own fixture rather than Playwright's, for both runs, to serve a run that decides nothing. If the option goes away in a later release, that fixture is the way to mend it.
 
-**Build.** About 100 changed lines: the variable in `playwright.config.js`, the Makefile target, a paragraph in `docs/developing-yoyo.md` replacing its statement that a developer run cannot run the tests, the Makefile comment above the browser targets corrected the same way, and a test in `internal/composition` holding the new target, like the other two, to printing the line saying the check could not run when the packages or Chromium are missing. Under the work-item size rule it is too small to stand alone, so it is combined with the next piece that changes `internal/dashboard/browser`, not with the first checks piece already being worked.
+**Build.** About 100 changed lines: the variable in `playwright.config.js`, the Makefile target, a paragraph in `docs/developing-yoyo.md` replacing its statement that a developer run cannot run the tests, the Makefile comment above the browser targets corrected the same way, and a test in `internal/composition` holding the new target, like the other two, to printing the line saying the check could not run when the packages or Chromium are missing. Under the work-item size rule it is too small to stand alone, so it is combined with the next piece that changes `internal/dashboard/browser`, not with the first checks piece already being worked. Keeping one page for each worker is built by the fix for the false failures (yoyodyne-edwk).
 
 ### How a test reaches the page: the sample data server
 
