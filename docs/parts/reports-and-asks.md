@@ -5,19 +5,28 @@ title: 'Reports and asks: how a role says what it noticed, and how one role asks
 covers:
     - internal/report
     - internal/exchange
-checked_at: e106835d5c882fbc888fae11b885bbcc387eb584
+checked_at: 7c833408b8b8d973214de6b2d279a2c5c9e63dc3
 status: active
 revisions:
     - action: created
       by: architect
       at: 2026-12-03T20:50:32.595625Z
       reason: 'Second submission of the part description for reports and asks between roles (yoyodyne-ufy5). The first, document-4883.1, was refused before review because three section headings used the wrong words. This one uses the six required headings, and adds what reading the remaining report and exchange code at main e106835d5c88 showed: refused reports, the digest, build counting, the survey, rendering and attached records. Only the amendment attachment, the stores and the callers stay unread, and it says so.'
+    - action: amended
+      by: architect
+      at: 2026-12-05T19:05:23.323902Z
+      reason: findings.go's fold key also requires the same factory, so filings copied from different factories stay separate entries; the document did not say so.
 approvals:
     - policy: approvals.designs
       revision: 0
       by: harness
       at: 2026-12-03T20:50:32.595625Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4887, for document-4887.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 1
+      by: harness
+      at: 2026-12-05T19:05:23.323902Z
+      reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 8, for document-8.1 under the automatic approval policy
 ---
 # Reports and asks between roles
 
@@ -27,7 +36,7 @@ This describes two parts as main e106835d5c88 holds them: how a role reports som
 
 Reports. A report is something a role noticed while its own work went on: a risk it worked around, an assumption that may not hold, a defect outside its work. It is kept beside the work and never on it. Nothing waits on a report, and the run or turn that filed it ends exactly as it would have. The role writes a severity, a message, and optionally the role the report is for and the standing report it repeats. The harness adds everything else: the reporting role and agent, the run or conversation, the work item, the epic the item was in, the harness build that ran, the project, the time, and the work items the message names. Once filed, a report is never changed. What became of it is a separate record, a handling, written later by whoever dealt with it. A program manager files one report per pass in a fixed shape, its digest, carrying everything it has to say outside its lane.
 
-The harness files some reports itself, each time a check it runs on a schedule finds the same thing again; maintenance's warning that the tracker is past its limits is filed hourly while it lasts. Such a report names its finding. Wherever the waiting reports are read, the harness's undecided filings of one finding, for the same role, at the same severity, about the same work item, are one entry: the latest filing, with its figures, saying how many times it was filed and when the first and latest were. Status, the dashboard and the count of what waits on each role count that entry once. Handling it records the same handling against every filing in it, each copy naming the report that was handled, and a filing after that starts a new entry. Warnings from the limits step filed before reports named their finding are named from their words. The full listing of reports still shows every filing.
+The harness files some reports itself, each time a check it runs on a schedule finds the same thing again; maintenance's warning that the tracker is past its limits is filed hourly while it lasts. Such a report names its finding. Wherever the waiting reports are read, the harness's undecided filings of one finding, for the same role, at the same severity, about the same work item, and from the same factory, are one entry: the latest filing, with its figures, saying how many times it was filed and when the first and latest were. Filings copied from different factories stay separate entries. Status, the dashboard and the count of what waits on each role count that entry once. Handling it records the same handling against every filing in it, each copy naming the report that was handled, and a filing after that starts a new entry. Warnings from the limits step filed before reports named their finding are named from their words. The full listing of reports still shows every filing.
 
 Asks. An ask is one role putting a question to another through the harness, and the whole thread, called an exchange, is kept where the operator can read it. The asking role writes one block. The harness records the round, reads any records the question names, invokes the answering role in a session of its own, checks what came back, records it, and hands it to the asker inside the reply it was writing. The asker then asks again in the same thread or closes it with what it took from it.
 
