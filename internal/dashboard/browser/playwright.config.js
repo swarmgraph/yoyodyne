@@ -29,7 +29,19 @@ const readiness = /@ready/;
 // DASHBOARD_BROWSER_ONE_PROCESS to 1 and Chromium is launched that way. That
 // run is the developer's own evidence only: the harness's run outside the
 // sandbox, which never sets it, decides a change.
-const launchOptions = process.env.DASHBOARD_BROWSER_ONE_PROCESS === "1" ? { args: ["--single-process"] } : {};
+//
+// Chromium as one process closes as soon as a second page opens in the same
+// browser, and Playwright opens a new page for every test, so without more
+// than the option every other test would fail on the closed browser. In that
+// run each worker therefore keeps one page for all its tests: Playwright's
+// context reuse, the mode its own editor integration uses, sends the page to
+// about:blank and clears its cookies and storage between tests rather than
+// opening another. A test that fails still ends its worker, and the next test
+// gets a new browser. The one-process reporter says at the end how many tests
+// ran and that the page was kept, and names any test that still met a closed
+// browser, which would mean this setting stopped doing its job.
+const oneProcess = process.env.DASHBOARD_BROWSER_ONE_PROCESS === "1";
+const launchOptions = oneProcess ? { args: ["--single-process"] } : {};
 
 module.exports = defineConfig({
   testDir: "./tests",
@@ -37,13 +49,15 @@ module.exports = defineConfig({
   globalSetup: require.resolve("./setup.js"),
   forbidOnly: true,
   retries: 0,
-  reporter: [["list"]],
+  reporter: oneProcess ? [["list"], [require.resolve("./oneprocess.js")]] : [["list"]],
   use: {
     browserName: "chromium",
     headless: true,
     screenshot: "only-on-failure",
     trace: "off",
     launchOptions,
+    // Playwright's own name for the setting, which it does not document.
+    ...(oneProcess ? { _optionContextReuseMode: "when-possible" } : {}),
   },
   projects: [
     {

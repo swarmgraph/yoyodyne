@@ -526,18 +526,18 @@ started with its `--single-process` option it does.
 `playwright.config.js` add that option. A developer whose change touches
 `internal/dashboard` runs it before submitting and records the result as its
 own evidence. Chromium as one process closes when a second page is opened in
-the same browser, so roughly every other test ends with `Target page, context
-or browser has been closed`; that says nothing about the change and spends no
-repair attempt
+the same browser, and Playwright opens a new page for every test, so in this
+run alone `playwright.config.js` has each worker keep one page for all its
+tests: Playwright's context reuse sends the page to `about:blank` and clears
+its cookies and storage between tests instead of opening another. A test that
+fails still ends its worker, and the next test starts a new browser. So every
+test that fails here is one the change is answerable for, and the target
+fails, naming it. At the end, `oneprocess.js` prints how many tests ran and
+how many failed, says that the page was kept, and names apart any test that
+still ended with `Target page, context or browser has been closed`. Such a
+test means keeping one page stopped working, most likely after a Playwright
+upgrade, and says nothing about the change; it spends no repair attempt
 ([the ruling](designs/dashboard-browser-tests.md#where-the-tests-run-outside-the-developers-sandbox-in-two-ways)).
-Running Playwright directly with `--retries` gives each crashed test a fresh
-browser, so the tests that still fail are the ones the change is answerable
-for:
-
-```sh
-cd internal/dashboard/browser
-DASHBOARD_BROWSER_ONE_PROCESS=1 YOYODYNE_GO=go node node_modules/@playwright/test/cli.js test --retries 3
-```
 
 The run that decides a
 change is the harness's, where it runs its own checks outside that sandbox,
