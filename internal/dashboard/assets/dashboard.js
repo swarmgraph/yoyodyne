@@ -1003,14 +1003,20 @@ var standingWarningAgeSeconds = 5 * 60;
     foldShownList("slots-idle", "Developer slots standing idle (" + idle.length + ")");
     // In epic mode, free slots with nothing in the named epics ready to start
     // are said as that, in the read model's words, with what each epic waits
-    // on: it is not a problem, and nobody is asked to move it.
+    // on. The read model says whether that is a problem: it is where a member
+    // waits on a step the role owing it was woken for until its passes ran
+    // out, and that wait carries the sentence saying so.
     var forEpics = document.getElementById("slots-for-epics");
     clear(forEpics);
     var epicSlots = standing.running_problem ? null : standing.empty_slots_for_epics;
     if (epicSlots) {
       forEpics.appendChild(el("li", "slot-idle", epicSlots.says.charAt(0).toUpperCase() + epicSlots.says.slice(1)));
       (epicSlots.waits || []).forEach(function (wait) {
-        forEpics.appendChild(el("li", "slot-idle", "In " + wait.epic + ": " + wait.says));
+        var said = "In " + wait.epic + ": " + wait.says;
+        if (wait.not_taken) {
+          said = said.replace(/\.$/, "") + ". " + wait.not_taken.line;
+        }
+        forEpics.appendChild(el("li", "slot-idle", said));
       });
     }
     foldShownList("slots-for-epics", "Why the free developer slots take nothing in epic mode");
