@@ -7,7 +7,7 @@ supports:
 covers:
     - internal/review/reviewer.go
     - internal/orchestrator/reviewbound.go
-checked_at: e2cd76fd692e750ca012eef874abe2354e30e0d2
+checked_at: 17e21f51471695b577a4d4fb381de88f3eee80ea
 status: active
 revisions:
     - action: created
@@ -26,6 +26,10 @@ revisions:
       by: architect
       at: 2026-12-04T18:33:47.623243Z
       reason: 'Design corrections item (yoyodyne-jaxl), point 6: the decision names the size check file but its list of covered code left it out; added at main e2cd76fd692e, where the file exists. The section is resent word for word; nothing the decision says changes.'
+    - action: amended
+      by: architect
+      at: 2026-12-05T19:14:10.879933Z
+      reason: 'Upkeep: the reviewer''s copy gained a part for the checks the run''s record shows passed, with the closing lines of each stream capped at runstate.MaxRecordedCheckOutputBytes (2 KiB). The decision''s list of parts left it out and did not say what bounds check output today. What exists now names the part and its caps and says the 64 KiB hold of decision 4 is not built; decision 4 names the part among those held to the 64 KiB. Nothing decided changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -47,6 +51,11 @@ approvals:
       by: harness
       at: 2026-12-04T18:33:47.623243Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5107, for document-5107.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 4
+      by: harness
+      at: 2026-12-05T19:14:10.879933Z
+      reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 14, for document-14.1 under the automatic approval policy
 ---
 # The limits on how large a change the reviewer is shown
 
@@ -54,7 +63,7 @@ It serves the goal "Every change is reviewed against the intent it claims to ser
 
 ## What exists
 
-Read at main 4e6572cd9d0c.
+Read at main 58e919672240.
 
 The reviewer is shown a copy of the change with three limits: 256 KiB of diff in all, 64 KiB for one new file, and 200 new files. Source files are placed first, then tests, then test data and generated files. A source or test file the limits keep out refuses an approval; test data kept out does not, where it is listed with its size and digest. Everything the reviewer is shown together is held to 768 KiB.
 
@@ -67,7 +76,10 @@ The size check measures only the change's files. The reviewer's copy (`internal/
 - the records of the developer's tool calls, held to 64 KiB;
 - the status listing, the diff stat, the list of new files, the list of files in the change, the files kept out, the files removed, and the commits;
 - the repository listing and the copies of project files;
-- the results of the forge's checks and of this machine's checks, and the tests that failed and then passed.
+- the results of the forge's checks and of this machine's checks, and the tests that failed and then passed;
+- where the review is made by a later part of the run than the one that ran the checks, the checks the run's record shows passed, each with the closing lines of its output.
+
+The output of checks is bounded one stream at a time and not in all. A check run for this review has at most the last 4 KiB of each of its two streams quoted, and a run's record keeps at most the last 2 KiB of each stream (`runstate.MaxRecordedCheckOutputBytes`), which is what the recorded checks quote. Both are cut at a line and say so. The number of checks is the project's, so the checks together have no limit of their own: the 64 KiB hold on them in decision 4 is not built yet.
 
 The status listing and the diff stat have no limit. The developer of the configurable limits (yoyodyne-ifd.429.116) measured that at today's 256 KiB default the copy can pass 768 KiB: about 877 KiB for a change of about 1,100 small files, and about 791 KiB for a change of one file at the full diff limit. Such a run passes its size check and its checks and is then stopped before review.
 
@@ -107,9 +119,9 @@ The limits are the project's, not the run's. Neither the development manager nor
 
 ### 4. The size check measures the whole copy before any check runs
 
-The size check builds the reviewer's copy with the same code that builds it for the reviewer, and compares it with 768 KiB less 64 KiB kept for the parts that do not exist yet. Those are the forge's check results, this machine's check results, and the tests that failed and then passed. Any other part not yet recorded when the size check runs comes out of the same 64 KiB.
+The size check builds the reviewer's copy with the same code that builds it for the reviewer, and compares it with 768 KiB less 64 KiB kept for the parts that do not exist yet. Those are the forge's check results, this machine's check results, the checks the run's record shows passed, and the tests that failed and then passed. Any other part not yet recorded when the size check runs comes out of the same 64 KiB.
 
-Once checks have run, the parts kept for are held to that 64 KiB together. Past it, quoted check output is cut first, oldest check first; each check's command and result is always shown, and each cut says how much was left out and where the whole is. They never make a copy too large.
+Once checks have run, the parts kept for are held to that 64 KiB together. Past it, quoted check output is cut first, oldest check first; each check's command and result is always shown, and each cut says how much was left out and where the whole is. They never make a copy too large. The per-stream limits that exist today stay as they are.
 
 The repository listing and the copies of project files are not counted. They take whatever room is left, as they do today, and are cut to it, saying so.
 
