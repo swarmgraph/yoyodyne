@@ -180,7 +180,12 @@ field holds X" questions are answered in `internal/runstate/state.go`.
     (`followUpRound`), and otherwise until a probe run. Which checks a stage runs after a restart
     onto a new build stopped the run at its checks is `keepChecks` in
     `keptchecks.go`: checks that already passed on the same change keep their
-    results, and `keepPassed` records each check as it passes. The merge
+    results, and `keepPassed` records each check as it passes. The evidence a
+    passing stage writes keeps each check as it ended (`recordChecks` in
+    `reviewedchecks.go`, onto `runstate.ChecksPassed.Ran`), and a review made
+    by a later process than the one that ran the checks, such as after the
+    wait for the forge's checks, is handed that record
+    (`reviewedRecordedChecks`, same file) rather than told no check ran. The merge
     queue does the same for a candidate's checks: each passed check is written
     onto the generation as it passes, `setAside` keeps them on the
     interruption, and `keptQueueChecks` (`mergequeueworker.go`) has the next

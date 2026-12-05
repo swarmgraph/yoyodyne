@@ -132,7 +132,16 @@
         "test -f feature.txt"
       ],
       "commit": "\u003ccommit-3\u003e",
-      "content": "\u003ccontent\u003e"
+      "content": "\u003ccontent\u003e",
+      "ran": [
+        {
+          "command": "test -f feature.txt",
+          "exit_code": 0,
+          "finished_at": "\u003ctime\u003e",
+          "started_at": "\u003ctime\u003e",
+          "status": "succeeded"
+        }
+      ]
     },
     "clean_replays": 1,
     "completed_at": "\u003ctime\u003e",
