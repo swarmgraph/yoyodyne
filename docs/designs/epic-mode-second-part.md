@@ -20,7 +20,7 @@ covers:
     - internal/cli/epicmerged.go
     - internal/cli/epicwake.go
     - internal/cli/epicdocuments.go
-checked_at: a61960c48779b86085777fad35cde8921a260a3e
+checked_at: 1317ee6d604753df31708ae6c58d4654578c67d2
 status: active
 revisions:
     - action: created
@@ -115,6 +115,10 @@ revisions:
       by: architect
       at: 2026-12-05T17:54:19.798557Z
       reason: 'yoyodyne-ifd.428.240: a closed ruling or design member counts as done when a document answering it has landed, under the first way to be done; the tie is the publishing run''s record of what it answers and the commit it landed as, or the conversation''s record of a document landed another way; the run index gains the items each document run answers so documents already landed are found. Also replaces the sentence saying the read model''s code was not read.'
+    - action: amended
+      by: architect
+      at: 2026-12-05T19:59:41.858084Z
+      reason: 'yoyodyne-ifd.428.240: approves the developer''s proposed change (amendment-2e99e654) so the section says what epic status does once the fix lands, and rules on the developer''s report about reading every conversation log: a follow-up piece keeps a short list of documents landed with no run on each conversation''s own record.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -231,6 +235,11 @@ approvals:
       by: harness
       at: 2026-12-05T17:54:19.798557Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5181, for document-5181.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 23
+      by: harness
+      at: 2026-12-05T19:59:41.858084Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5183, for document-5183.1 under the automatic approval policy
 ---
 # Epic mode, second part
 
@@ -325,18 +334,25 @@ A member closed with none of these is not done, and status names it, with any ch
 
 An item the operator took out is no longer a member and is not waited for. A member cancelled or given up by a role, or with an unanswered question, leaves the epic open and is named. It is never shown as delivered.
 
-**What the read model does today.** Read on December 5, 2026, at commit a61960c48779. Epic status (internal/readmodel/epicstate.go) counts a closed member finished by its own runs: a landing the tracker or a run recorded, a summary the reviewer approved, or a commit recorded for any of its runs that is on its target branch however it got there; and through children as the third way says. It finds runs by the member's own identifier. A document's publishing run is filed under its own run identifier, so no document has counted for any member until the fix below.
+**What the read model does.** The fix for ruling and design members (yoyodyne-ifd.428.240) is built. The run index keeps, for each document run, the items it answers, and its format moved on so the index was rebuilt from every run record; documents that landed before the fix, such as the ruling on grouping the Blocked list (yoyodyne-sg5o), are found that way. The run store lists the document runs that answer one item. Epic status (internal/readmodel/epicstate.go and internal/readmodel/epicdocuments.go) counts a closed member finished by its own runs first, then through those document runs, then through the conversations' records of documents landed with no run, and names the document and the commit that counted it.
 
-**How the fix is built,** as one piece under yoyodyne-ifd.428.240, sized at about 400 to 600 changed lines with its tests:
+For the last of those, status today reads every conversation's event log, once per status reading and only when some closed member is not counted done another way. The reader passes over lines of other kinds without decoding them, but it still reads every byte, and the busiest logs are tens of megabytes while the dashboard reads status often. The answer is right; the cost is the problem. The piece below replaces it.
 
-- The run index gains, for each document run, the items it answers, taken from the run record in the same way the run itself lists them. Its format moves on, so the index is rebuilt from every record and documents that landed before the fix are found. Publishing runs have recorded what they answer since November 24, 2026, so the ruling on grouping the Blocked list (yoyodyne-sg5o) is found this way with nothing filled in by hand. A document published before then whose revision reason does not name its item is not found, and its member stays named for the Lead Product Manager as now.
-- The run store answers which document runs answer one item, from the index.
-- In epic status, a closed member not finished by its own runs is checked against those document runs, and then against the conversations' records of documents landed with no run. The commit that counted it and the document are kept, beside the run, for status to name.
-- Tests cover: a ruling member whose document landed through its publishing run; one whose document landed with no run of its own; one whose document is written and not landed; one with no document; one whose document only lists it as code it covers; and an index in the earlier format rebuilt so that a document landed before the fix is found. make test passes.
+**Keeping the documents landed with no run,** one follow-up piece after yoyodyne-ifd.428.240, sized at about 250 to 400 changed lines with its tests:
+
+- Each conversation's record (internal/runstate/conversation.go) gains a list of the documents that conversation recorded as landed with no run of its own. Each entry holds the write, the document, the branch, the commit, when it was recorded, and the items the write answers: the items its owner named as answered, the item its revision reason names by its first word, the items its publication record answers, and the items tied to it since. At most ten items per entry, as a write may answer at most ten. The record keeps the latest 64 entries. A member whose landing has fallen off that list is put to the Lead Product Manager as now.
+- The conversation's session adds the entry where it records the landing today (settleLanded and MarkLanded in internal/chat/documentlanded.go), and the entry is saved in the same save that marks the write decided. It is the record's own writer through its own way of saving, so there is no second writer. If the process stops after the landing event is written and before that save, the write is still undecided when the session next opens, the landing is found again, and the entry is added then.
+- A record written before this piece has no list and no mark saying it was filled. The session that opens such a record reads its own conversation's log once for the landings, drafts and ties the reader uses today, fills the list, sets the mark, and saves. Nothing else fills it.
+- Epic status reads the list from the conversation records it already reads for waiting documents, and reads no event log to find a landing. A conversation whose record has not been filled yet contributes no landings until it next opens; a member that needed one stays named for the Lead Product Manager until then.
+- Tests cover: a landing recorded by the harness and one recorded by the operator, each found by status from the record alone; a record written before this piece filled once from its log and not read again; the list kept to its latest 64; and status making no event log read for a member that is not done. make test passes.
+
+This needs no ruling under [the rule on new records of waiting work](../decisions/invariants/new-waiting-records-need-a-ruling.md): it is a field added to an existing record, written only through that record's existing way of saving, and it holds no waiting work, only what already landed.
+
+Rejected for the follow-up: keeping the log reading, because its cost grows with every log and falls on every status reading; a separate file of landings, because it would be a new record with a writer of its own beside each conversation's; a cache inside the reading process, because each process starts cold and the dashboard, the command line and the roles read status in different processes; and reading the landings from the documents' text on the branch, because only an answering record the harness wrote may finish a member.
 
 A builder who finds that a conversation's record of a document landed with no run does not keep what the write answered stops and asks the architect, rather than reading it from the document's text.
 
-Rejected: a fourth way to be done, because a document is a ruling member's change and one test for a change on the branch is easier to check than two; reading the close reason or the document's text, because anyone who writes either could then finish a member; requiring a run of the member's own, because work done in a role's conversation never has one; and a mark a role sets on the item when it closes it, because that is a second record a role writes and can get wrong, where the harness already records what a document answers.
+Rejected for the fix itself: a fourth way to be done, because a document is a ruling member's change and one test for a change on the branch is easier to check than two; reading the close reason or the document's text, because anyone who writes either could then finish a member; requiring a run of the member's own, because work done in a role's conversation never has one; and a mark a role sets on the item when it closes it, because that is a second record a role writes and can get wrong, where the harness already records what a document answers.
 
 **A cancelled or given up member is the Lead Product Manager's to decide**, and so is one whose pull request a person closed. That role admits the item again, or has the development manager write a piece in its place, which joins by the joining rule as a split of that member. Such a member counts as done when that piece is. Where the epic should be delivered without the item, only the operator can take it out, because the operator named the epic and it holds everything else back until it ends. The operator is then asked, for the reason of lifting a hold the operator placed, with the command that does it.
 
