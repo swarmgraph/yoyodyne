@@ -6,7 +6,7 @@ supports:
     - v1-goals
 covers:
     - internal/report
-checked_at: ff67eb230966c0e653fd5545736764b25a1378d1
+checked_at: 58e919672240359c92ad93456fd3f057d1d2b1d0
 status: active
 revisions:
     - action: created
@@ -21,6 +21,10 @@ revisions:
       by: architect
       at: 2026-12-03T14:41:03.67064Z
       reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers, internal/report, which holds the repeat record, the addressee count and the refused report handling it describes; listed at main ff67eb230966. The Build pieces section is resent word for word; nothing the design says changes.'
+    - action: amended
+      by: architect
+      at: 2026-12-05T19:08:19.036456Z
+      reason: 'Document upkeep: internal/report now folds the harness''s own repeated filings of one finding into one entry, so the unhandled count and the oldest age count entries, not every standing report. Decision 1 said the figures match what was filed; this says what they count and that reports filed by roles are still counted one each. Nothing else changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -37,6 +41,11 @@ approvals:
       by: harness
       at: 2026-12-03T14:41:03.67064Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4567, for document-4567.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 3
+      by: harness
+      at: 2026-12-05T19:08:19.036456Z
+      reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 9, for document-9.1 under the automatic approval policy
 ---
 # Reports in a project no role pass reads
 
@@ -82,7 +91,8 @@ Whenever any report stands unhandled, `yoyo status` prints one line, and the das
 reports: 34 unhandled (development manager 27, Lead Product Manager 4, no role named 3); no pass reads them; read them with yoyo reports
 ```
 
-- **Addressees.** Each is named in words. A report naming no role is counted under "no role named", not added to the Lead Product Manager's count, so the figures match what the runs filed.
+- **What is counted.** The count is of entries, as the code reads the waiting reports. The harness's own filings of one finding, such as a warning a scheduled check files again each time, are folded into one entry: the same finding, for the same role, at the same severity, on the same work item and from the same factory. That entry is as old as the first of them, and handling it handles every filing in it. A report a role files is never folded: each one counts once, and a role's repeat of a standing report is counted on that report, as Decision 2 says. The 34 reports in the game server project were all filed by runs, so they are counted as filed. The number of every filing ever collected is kept apart from this count.
+- **Addressees.** Each is named in words. A report naming no role is counted under "no role named", not added to the Lead Product Manager's count, so the figures match the addressees the runs filed.
 - **Which reports no pass reads.** A pass reads an addressee's reports when an enabled recurring task in the project's configuration belongs to the agent that handles them. The Lead Product Manager handles reports naming no role and reports for a program manager. Where every addressee lacks such a task, the line says "no pass reads them". Where only some do, it names those, such as "no pass reads those for the development manager". Where every addressee has one, the clause is left out.
 - **Critical reports.** Critical reports are counted in the line, as the `yoyo reports` line counts them.
 - **When nothing stands.** The line is not shown.
