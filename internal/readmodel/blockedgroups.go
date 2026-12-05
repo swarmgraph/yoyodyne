@@ -170,20 +170,37 @@ type EpicScope struct {
 	// Events is the list of epic events owed now (EpicWakeEvents): while epic
 	// mode is on, a role's pass starts only for one of these.
 	Events []epicwake.Event
+	// Paced is the harness's record of pacing those events (internal/epicwake),
+	// by event key: which role each event is with now and whether its passes
+	// have run out. An event the record does not hold yet is with the role it
+	// is owed to.
+	Paced map[string]epicwake.Kept
 }
 
 // Wakes reports whether, while epic mode is on, the role's pass will start for
 // an entry: the list of epic events holds an event for that role about the
-// entry's work item, or about its report. A document kept waiting for the
-// epics wakes its writer about the document, not about the members its event
-// lists for the pass to read, so it wakes no role for an entry. With epic mode
-// off every role's pass runs on its schedule, so every role is woken.
+// entry's work item, or about its report. An event is for the role the pacing
+// record has it with now: once the passes of the role it is owed to end
+// without settling it, it moves up to the Lead Product Manager, and once hers
+// do too it is put on status and wakes nobody (epicwake.PassesBeforeMoving),
+// so a role whose passes for it have run out is not woken for it. A document
+// kept waiting for the epics wakes its writer about the document, not about the
+// members its event lists for the pass to read, so it wakes no role for an
+// entry. With epic mode off every role's pass runs on its schedule, so every
+// role is woken.
 func (s EpicScope) Wakes(role Mover, workItemID, reportID string) bool {
 	if !s.On {
 		return true
 	}
 	for _, event := range s.Events {
-		if MoverOf(event.Role) != role {
+		with := event.Role
+		if paced, kept := s.Paced[event.Key]; kept {
+			if paced.Raised != nil {
+				continue
+			}
+			with = paced.Role
+		}
+		if MoverOf(with) != role {
 			continue
 		}
 		if reportID != "" && event.Report == reportID {
@@ -227,6 +244,17 @@ func epicScopeOf(epics *Epics, records EpicRecords, reports []report.Report, han
 	scope := EpicScope{On: true}
 	if epics.read {
 		scope.Events = EpicWakeEvents(epics, epics.record, epics.view, reports, handlings)
+	}
+	if paced, readable := records.(EpicWakesPaced); readable {
+		// Where the pacing record cannot be read, each event is taken to be with
+		// the role it is owed to; the epics' problems already say it could not be
+		// read (EpicWakesRaised).
+		if kept, err := paced.Paced(); err == nil {
+			scope.Paced = make(map[string]epicwake.Kept, len(kept))
+			for _, event := range kept {
+				scope.Paced[event.Key] = event
+			}
+		}
 	}
 	for _, epic := range epics.Open {
 		scope.OpenEpics = append(scope.OpenEpics, epic.WorkItemID)

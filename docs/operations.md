@@ -8245,7 +8245,11 @@ each entry is in exactly one:
    is on, an entry is under one of these roles only where the list of epic
    events starts that role's pass for it; a program manager is woken for
    nothing then, so its entry is under the Lead Product Manager where she is
-   woken for it. An entry no role's pass will start for is under **Outside the
+   woken for it. Once two passes of a role end without settling an event, no
+   more passes of that role start for it: the event moves to the Lead Product
+   Manager, and after two of hers it is shown on status and wakes nobody. From
+   then on an entry about it is no longer under the role whose passes ran out.
+   An entry no role's pass will start for is under **Outside the
    open epics** when it names no member of an open epic, and under **Waiting on
    a fault in the harness** when it does.
 3. **Waiting on other work**: one entry for each item whose stopped run the

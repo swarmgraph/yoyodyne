@@ -100,6 +100,20 @@ func (e epicRecords) Raised() ([]epicwake.Kept, error) {
 	return record.Raised(), err
 }
 
+// EpicWakesPaced is every event of a named epic the harness is pacing, with the
+// role it is with now and whether it was put on status, so the Blocked list
+// can tell a role whose passes for an event have run out from one that will
+// still be woken (EpicScope.Wakes). It is an optional capability of
+// EpicRecords.
+type EpicWakesPaced interface {
+	Paced() ([]epicwake.Kept, error)
+}
+
+func (e epicRecords) Paced() ([]epicwake.Kept, error) {
+	record, err := epicwake.Read(e.stateRoot, e.product)
+	return record.Events, err
+}
+
 // Epics is the mode and the named epics as of one reading.
 type Epics struct {
 	// Mode is empty where the record of named epics could not be read.
