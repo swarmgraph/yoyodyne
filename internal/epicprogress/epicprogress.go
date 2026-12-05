@@ -790,6 +790,15 @@ type Result struct {
 	Report  string    `json:"report,omitempty"`
 }
 
+// Refusal is why the answer a call gave was refused and nothing of it kept, where
+// that is why its result cannot be known (Store.Refused).
+func (r Result) Refusal() (string, bool) {
+	if !r.Unknown {
+		return "", false
+	}
+	return strings.CutPrefix(r.Says, RefusedSays)
+}
+
 // UnknownReportFor is the role the report about a reservation's unknown result
 // is for: the development manager the first time, the Lead Product Manager
 // after.
@@ -1108,8 +1117,32 @@ func (e Entry) CheckCommits(check string) []string {
 // CheckUnderway is the identifier of the check of the whole epic last begun that
 // is still under way: its declared checks or its call are reserved, nothing is
 // kept of it, and its call has no result. A call answered and not kept was
-// refused, so the check is owed again under a new identifier.
+// refused before refusals were kept (CheckWaiting), so the check is owed again
+// under a new identifier.
 func (e Entry) CheckUnderway() (string, bool) {
+	id, call, called := e.lastCheckBegun()
+	if id == "" || slices.ContainsFunc(e.Checks, func(check Check) bool { return check.ID == id }) || called && call.Result != nil {
+		return "", false
+	}
+	return id, true
+}
+
+// CheckWaiting is the call of the check of the whole epic last begun, where
+// nothing is kept of the check and the call's result cannot be known: its answer
+// was refused (Store.Refused), or nothing can tell what it answered. It is not
+// made again, under this identifier or a new one, until the report that result
+// owes is handled.
+func (e Entry) CheckWaiting() (Reservation, bool) {
+	id, call, called := e.lastCheckBegun()
+	if id == "" || !called || call.Result == nil || !call.Result.Unknown || slices.ContainsFunc(e.Checks, func(check Check) bool { return check.ID == id }) {
+		return Reservation{}, false
+	}
+	return call, true
+}
+
+// lastCheckBegun is the identifier of the check of the whole epic last begun,
+// by its declared checks or its call, and its call where that is reserved.
+func (e Entry) lastCheckBegun() (string, Reservation, bool) {
 	for _, reserved := range slices.Backward(e.Reservations) {
 		id := ""
 		switch {
@@ -1121,12 +1154,9 @@ func (e Entry) CheckUnderway() (string, bool) {
 			continue
 		}
 		call, called := e.Reservation(id)
-		if slices.ContainsFunc(e.Checks, func(check Check) bool { return check.ID == id }) || called && call.Result != nil {
-			return "", false
-		}
-		return id, true
+		return id, call, called
 	}
-	return "", false
+	return "", Reservation{}, false
 }
 
 // RunSharedBy is how many namings a run's start was reserved for: a document

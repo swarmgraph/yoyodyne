@@ -573,7 +573,12 @@ func (s *epicStandings) stateOf(epic epicscope.Epic, cost *epiccost.Standing, co
 			standing.TakenOut = takenOut(epic)
 			return standing
 		}
-		standing.Waits = append(standing.Waits, waits...)
+		for _, wait := range waits {
+			// A step recordedSteps already names is said once.
+			if wait.step == "" || !slices.ContainsFunc(standing.Waits, func(other EpicWait) bool { return other.step == wait.step && other.Owner == wait.Owner }) {
+				standing.Waits = append(standing.Waits, wait)
+			}
+		}
 	}
 	// The members wait only for each other where one is held by another through
 	// a blocking link. A member waiting on GitHub's checks, the merge queue or a
@@ -920,6 +925,13 @@ func (s *epicStandings) checkOwed(epic epicscope.Epic, entry epicprogress.Entry,
 		done, again := "every member is done and", ""
 		if repaired {
 			done, again = "a change handed over was repaired after the check of the whole epic passed, so", " again, on the new approved heads, before the epic is delivered again"
+		}
+		if reserved, waiting := entry.CheckWaiting(); waiting {
+			// Its answer was refused, or nothing can tell what it answered: the role
+			// the report about it is for decides, as recordedSteps names under the
+			// same step, and the check is neither owed afresh nor under way.
+			owner, said := unknownStep(reserved)
+			return []EpicWait{{Owner: owner, step: "unknown:" + reserved.ID, Says: fmt.Sprintf("%s the check of the whole epic %s has no answer that could be kept: %s", done, reserved.ID, said)}}
 		}
 		if id, underway := entry.CheckUnderway(); underway {
 			return []EpicWait{{Owner: MoverOf(domain.RoleReviewer), Says: fmt.Sprintf("%s the check of the whole epic is under way%s, as %s", done, again, id), CheckUnderway: true}}
