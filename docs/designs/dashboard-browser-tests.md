@@ -7,7 +7,7 @@ supports:
 covers:
     - internal/dashboard/fixtureserver
     - internal/dashboard/testdata
-checked_at: 045f22b67990bf46184e4fc98989e0384bf1013e
+checked_at: d33343df3300f12daa38f5f54d44bffddabfdbe0
 status: active
 revisions:
     - action: created
@@ -26,6 +26,10 @@ revisions:
       by: architect
       at: 2026-12-05T04:59:26.103455Z
       reason: 'Approves amendment-4ea38d39 from the fix for the browser check that could pass without running a browser (yoyodyne-6bvw): a run where no test ran or Chromium did not start fails with its own line, and every run ends with counts in total and for each sample. It governs the harness''s run only; the developer''s one-process run keeps its rule that Chromium not starting says nothing against the change.'
+    - action: amended
+      by: architect
+      at: 2026-12-06T12:37:10.597653Z
+      reason: 'yoyodyne-9515.4, from reviewer report 1e56b0d9: the dashboard check piece adds a Go test that fails make test while any browser test is marked as expected to fail. This section still described marking a check today''s page fails as the normal way to add one. It now rules that no mark may stay on main: a new check the page fails lands with the fix that makes it pass, or its problem is admitted as work of its own. It also says why a mark tied to an open item was rejected. Resent after the word check refused one hyphenated compound.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -47,6 +51,11 @@ approvals:
       by: harness
       at: 2026-12-05T04:59:26.103455Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5172, for document-5172.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 4
+      by: harness
+      at: 2026-12-06T12:37:10.597653Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5201, for document-5201.1 under the automatic approval policy
 ---
 # Browser tests for the dashboard
 
@@ -165,7 +174,19 @@ Each check is one Playwright test per section, or per list, so a failure names t
 
 The phone window runs checks 2 to 5 as well, so the phone check is those four checks at that size.
 
-**Checks the page fails today.** Several of these checks fail on today's page; the operator's list says so. Each such test is marked as expected to fail, using Playwright's `test.fail`, with a reason naming the problem and the dashboard design pass (yoyodyne-9515.2). A marked test passes while the page still has the problem, and fails as soon as the page no longer does, which forces the fix that cured it to remove the mark. No check is skipped or deleted to make the suite pass. The list of marks is the plain record of what the page still gets wrong.
+**Checks the page failed when they were written.** When the first checks were written, several failed on the page as it then was. Each such test was marked as expected to fail, using Playwright's `test.fail`, with a reason naming the problem and the dashboard design pass (yoyodyne-9515.2). A marked test passed while the page still had the problem and failed as soon as the page no longer did, which forced the fix that cured it to remove the mark. The fixes the design pass named have removed every mark.
+
+**No mark stays on main.** Ruled December 5, 2026, from the reviewer's report on the dashboard check piece (yoyodyne-9515.4). A Go test, `internal/dashboard/browsermarks_test.go`, runs in `make test` and fails, naming the file and line, on any mark saying a test under `internal/dashboard/browser/tests` is expected to fail: an entry in a spec's `marks` object, or a direct call to `test.fail` on a test or a group. So a browser test is never marked as expected to fail on main. A developer who writes a new check that today's page fails does one of two things:
+
+- lands the check in the same change as the fix that makes the page pass it; or
+- if the fix is more than that change should carry, leaves the check out and reports the problem, with the check it would add, so it is admitted as work of its own that adds both together.
+
+A check is still never skipped or deleted to make the suite pass. The `marks` object and the helper that applies it may stay in each spec, empty, so a mark can be used on a developer's own branch while it works, as long as none is left when the change is submitted.
+
+Rejected:
+
+- **Allowing a mark while an open work item names the problem.** A mark on main hides a known fault from every later run, and the Go test would have to read the tracker to tell a covered mark from a forgotten one, which no test in `make test` does.
+- **Marking the check as skipped instead.** A skipped check records nothing about the page at all, which is worse than a mark, and this design already forbids it.
 
 ## What the operator does, once
 
