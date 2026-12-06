@@ -117,5 +117,5 @@ func (s Store) Identify(role domain.AgentRole, id, body, reason string, now time
 	if err := s.write(identified.Path, identified, "\n"+strings.TrimSpace(body)+"\n"); err != nil {
 		return Artifact{}, err
 	}
-	return identified, nil
+	return identified.Short(), nil
 }

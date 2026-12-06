@@ -249,6 +249,12 @@
   function entry(each) {
     var item = make("li", "document-entry document-" + each.state.replace(" ", "-"));
     var title = make("p");
+    // Built is shown first, in square brackets so it reads as words on a
+    // screen that shows no style.
+    if (each.built) {
+      title.appendChild(make("span", "document-built", "[" + each.built + "]"));
+      title.appendChild(document.createTextNode(" "));
+    }
     title.appendChild(make("span", "document-state", each.state));
     title.appendChild(make("strong", "", each.title));
     title.appendChild(document.createTextNode(" (" + each.kind + ") "));

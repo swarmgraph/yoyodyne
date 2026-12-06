@@ -58,11 +58,12 @@ func TestApprovalIsRecordedAgainstTheRevisionItWasGivenFor(t *testing.T) {
 	if !found || len(set.Problems) != 0 {
 		t.Fatalf("reloaded = %#v, problems = %v", reloaded, set.Problems)
 	}
-	if reloaded.ApprovalState() != ApprovalApproved || len(reloaded.Approvals) != 1 {
+	latest, recorded = reloaded.LatestApproval()
+	if reloaded.ApprovalState() != ApprovalApproved || !recorded {
 		t.Fatalf("reloaded = %#v", reloaded)
 	}
-	if reloaded.Approvals[0].Reason != "approved by the operator in conversation on 2026-08-17" {
-		t.Fatalf("approval = %#v", reloaded.Approvals[0])
+	if latest.Reason != "approved by the operator in conversation on 2026-08-17" {
+		t.Fatalf("approval = %#v", latest)
 	}
 
 	// The whole point: a document amended after it was approved is not the
@@ -88,7 +89,7 @@ func TestApprovalIsRecordedAgainstTheRevisionItWasGivenFor(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Approve() error = %v", err)
 	}
-	if reapproved.ApprovalState() != ApprovalApproved || len(reapproved.Approvals) != 2 {
+	if reapproved.ApprovalState() != ApprovalApproved || reapproved.Base == nil || reapproved.Base.Approved == nil {
 		t.Fatalf("reapproved = %#v", reapproved)
 	}
 	if latest, _ := reapproved.LatestApproval(); latest.Revision != 1 {

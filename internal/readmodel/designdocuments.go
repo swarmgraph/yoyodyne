@@ -99,10 +99,14 @@ type DesignDocuments struct {
 
 // DesignDocument is one document on the page.
 type DesignDocument struct {
-	ID    string            `json:"id"`
-	Title string            `json:"title"`
-	Kind  string            `json:"kind"`
-	Path  string            `json:"path"`
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	Kind  string `json:"kind"`
+	Path  string `json:"path"`
+	// Built is the document's built value, "built not stated" where its
+	// header should say and does not, or empty for a kind that carries none.
+	// The page shows it first.
+	Built string            `json:"built,omitempty"`
 	State doccoverage.State `json:"state"`
 	// LateDays is how many whole days it has been behind the code.
 	LateDays int `json:"late_days"`
@@ -190,6 +194,7 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 			Title:    standing.Document.Title,
 			Kind:     standing.Document.Kind,
 			Path:     standing.Document.Path,
+			Built:    standing.Document.BuiltLabel(),
 			State:    standing.State,
 			LateDays: standing.LateDays(reading.ObservedAt),
 			DueSince: standing.DueSince,

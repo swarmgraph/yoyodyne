@@ -414,3 +414,47 @@ func documentsByID(report Report) map[string]Document {
 	}
 	return indexed
 }
+
+// A short header keeps the latest amendment and the latest revision that said
+// something, so the report reads it exactly as it read the whole log: an
+// identity revision after an amendment does not hide the amendment upstream,
+// and a document whose latest revision only gave goals identifiers is not read
+// as never revised. Where an upstream change is read from a short header, the
+// report says where its earlier revisions are.
+func TestAShortHeaderReportsTheAmendmentBeforeAnIdentityRevision(t *testing.T) {
+	t.Parallel()
+
+	artifacts := set(
+		document("brief", artifact.KindBrief, nil,
+			created("2026-08-01T00:00:00Z"),
+			amended("2026-08-03T00:00:00Z", "an earlier amendment"),
+			amended("2026-08-04T00:00:00Z", "who the product is for"),
+			identified("2026-08-06T00:00:00Z", "yoyodyne-ifd.344 - goal identifiers recorded")).Short(),
+		document("v1-goals", artifact.KindGoals, []string{"brief"},
+			created("2026-08-02T00:00:00Z"),
+			identified("2026-08-10T00:00:00Z", "yoyodyne-ifd.344 - goal identifiers recorded")).Short(),
+		document("v1-harness", artifact.KindDesign, []string{"v1-goals"}, created("2026-08-05T00:00:00Z")).Short(),
+	)
+	for _, recorded := range artifacts.Artifacts {
+		if recorded.Base == nil || len(recorded.Revisions) != 0 {
+			t.Fatalf("%s is not read as a short header: %#v", recorded.ID, recorded)
+		}
+	}
+	report := Survey(artifacts, statedGoals("Maintain a traceable chain."), nil)
+	stale := documentsByID(report)
+	goals, reported := stale["v1-goals"]
+	if !reported || len(goals.Changes) != 1 || !goals.RevisedAt.Equal(moment("2026-08-02T00:00:00Z")) {
+		t.Fatalf("v1-goals = %#v, want it revised when created and the brief's amendment unanswered", goals)
+	}
+	change := goals.Changes[0]
+	if change.ArtifactID != "brief" || change.Action != artifact.ActionAmended || change.Reason != "who the product is for" ||
+		change.Revisions != 4 || change.History != "git log -p docs/brief.md" {
+		t.Fatalf("change = %#v, want the brief's latest amendment and where the earlier one is", change)
+	}
+	// The design was written after the brief's amendment and nothing it
+	// supports has changed since, so the identity revision upstream of it
+	// moves nothing.
+	if _, reported := stale["v1-harness"]; reported {
+		t.Fatalf("the design was reported stale over an identity revision: %#v", stale["v1-harness"])
+	}
+}

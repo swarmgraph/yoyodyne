@@ -226,6 +226,11 @@ type Draft struct {
 	// Covers names the code the document describes, empty for one that
 	// describes none.
 	Covers []string
+	// Built is how much of it is built, empty where the owner does not say.
+	Built Built
+	// Parent is the id of the document it sits under, empty for one not
+	// placed yet.
+	Parent string
 	// Directory is the repository-relative directory the document lands in: one
 	// of the homes, or a directory beneath one, because the product files its
 	// goals below its brief. An artifact written outside every home is a document
@@ -259,6 +264,10 @@ type Amendment struct {
 	// Covers replaces the code the document covers; an empty list removes it,
 	// and with it the commit it was last checked against.
 	Covers *[]string
+	// Built and Parent replace the document's built value and parent; left
+	// unset, the revision keeps them.
+	Built  *Built
+	Parent *string
 	// Body replaces the document below the frontmatter. Leaving it unset amends
 	// the metadata and carries the prose through untouched.
 	Body *string
@@ -287,7 +296,7 @@ func (s Store) Create(role domain.AgentRole, draft Draft, now time.Time) (Artifa
 	if err := s.write(recorded.Path, recorded, body); err != nil {
 		return Artifact{}, err
 	}
-	return recorded, nil
+	return recorded.Short(), nil
 }
 
 func (s Store) prepareCreate(role domain.AgentRole, draft Draft, now time.Time) (Artifact, string, error) {
@@ -300,6 +309,8 @@ func (s Store) prepareCreate(role domain.AgentRole, draft Draft, now time.Time) 
 		Title:    strings.TrimSpace(draft.Title),
 		Supports: trimmedList(draft.Supports),
 		Covers:   trimmedList(draft.Covers),
+		Built:    draft.Built,
+		Parent:   strings.TrimSpace(draft.Parent),
 		Status:   StatusActive,
 		Revisions: []Revision{{
 			Action: ActionCreated,
@@ -368,7 +379,7 @@ func (s Store) Amend(role domain.AgentRole, id string, amendment Amendment, now 
 	if err := s.write(recorded.Path, recorded, body); err != nil {
 		return Artifact{}, err
 	}
-	return recorded, nil
+	return recorded.Short(), nil
 }
 
 func (s Store) prepareAmend(role domain.AgentRole, id string, amendment Amendment, now time.Time) (Artifact, string, error) {
@@ -401,6 +412,12 @@ func (s Store) prepareAmend(role domain.AgentRole, id string, amendment Amendmen
 		if len(amended.Covers) == 0 {
 			amended.Covers, amended.CheckedAt = nil, ""
 		}
+	}
+	if amendment.Built != nil {
+		amended.Built = *amendment.Built
+	}
+	if amendment.Parent != nil {
+		amended.Parent = strings.TrimSpace(*amendment.Parent)
 	}
 	if amendment.Body != nil {
 		replacement := strings.TrimSpace(*amendment.Body)
@@ -436,7 +453,7 @@ func (s Store) prepareAmend(role domain.AgentRole, id string, amendment Amendmen
 // changesNothing reports an amendment that names no change at all, which is a
 // recorded revision with nothing to record.
 func (a Amendment) changesNothing() bool {
-	return a.Title == nil && a.Supports == nil && a.Covers == nil && a.Body == nil
+	return a.Title == nil && a.Supports == nil && a.Covers == nil && a.Built == nil && a.Parent == nil && a.Body == nil
 }
 
 // Supersede records that a later artifact replaced this one, and Retire that it
@@ -478,7 +495,7 @@ func (s Store) end(role domain.AgentRole, id string, action Action, status Statu
 	if err := s.write(existing.Path, existing, body); err != nil {
 		return Artifact{}, err
 	}
-	return existing, nil
+	return existing.Short(), nil
 }
 
 // loadOne reads the single artifact a mutation names, with the document below
@@ -606,6 +623,10 @@ func (s Store) write(relative string, recorded Artifact, body string) error {
 	if err != nil {
 		return err
 	}
+	body, err = s.withPartOf(recorded, body)
+	if err != nil {
+		return err
+	}
 	rendered, err := render(recorded, body)
 	if err != nil {
 		return err
@@ -621,22 +642,34 @@ func (s Store) write(relative string, recorded Artifact, body string) error {
 
 // render writes an artifact back out in the shape parse reads, so a mutation
 // produces a file the next load accepts and a hand-written document and a
-// generated one are the same thing. The body is written exactly as it was read,
-// because it is the document and this package identifies documents rather than
-// rewriting them.
+// generated one are the same thing. It always writes the short header, from
+// the document's revisions and approvals folded together (Artifact.Short and
+// header.go), whatever form the document was read in.
+// The body is written exactly as it was given, because it is the document and
+// this package identifies documents rather than rewriting them; the one line
+// the harness owns in it is put there before this (partof.go).
 func render(recorded Artifact, body string) (string, error) {
-	metadata, err := yaml.Marshal(frontmatter{
-		ID:        recorded.ID,
-		Kind:      recorded.Kind,
-		Title:     recorded.Title,
-		Supports:  recorded.Supports,
-		Covers:    recorded.Covers,
-		CheckedAt: recorded.CheckedAt,
-		Built:     recorded.Built,
-		Status:    recorded.Status,
-		Revisions: recorded.Revisions,
-		Approvals: recorded.Approvals,
-	})
+	short := recorded.Short()
+	header := frontmatter{
+		ID:        short.ID,
+		Kind:      short.Kind,
+		Title:     short.Title,
+		Supports:  short.Supports,
+		Covers:    short.Covers,
+		CheckedAt: short.CheckedAt,
+		Built:     short.Built,
+		Parent:    short.Parent,
+		Status:    short.Status,
+	}
+	if summary := short.Base; summary != nil {
+		number, changed := summary.Revision, summary.Changed
+		header.Revision, header.Changed, header.Amended, header.Approved = &number, &changed, summary.Amended, summary.Approved
+		if summary.Approved != nil && summary.Since > 0 {
+			since := summary.Since
+			header.Since = &since
+		}
+	}
+	metadata, err := yaml.Marshal(header)
 	if err != nil {
 		return "", fmt.Errorf("render artifact %q frontmatter: %w", recorded.ID, err)
 	}
@@ -798,16 +831,32 @@ func (s Store) read(path, relative string) (Artifact, error) {
 // frontmatter is the machine-readable half of an artifact file. It is a
 // separate type from Artifact so the fields the store derives — the file the
 // artifact was read from — cannot be asserted by the document itself.
+//
+// It is read in two forms and written in one. The short form, which every
+// write produces, keeps the latest revision's number, the latest revision as
+// the changed line, and the latest approval; earlier entries are in the
+// file's Git history. The long form lists every revision and approval, and is
+// how documents written before the short form read until their owners write
+// them again. A header carrying both is refused, because the two could
+// disagree about what the latest revision is.
 type frontmatter struct {
-	ID        string     `yaml:"id"`
-	Kind      Kind       `yaml:"kind"`
-	Title     string     `yaml:"title"`
-	Supports  []string   `yaml:"supports,omitempty"`
-	Covers    []string   `yaml:"covers,omitempty"`
-	CheckedAt string     `yaml:"checked_at,omitempty"`
-	Built     Built      `yaml:"built,omitempty"`
-	Status    Status     `yaml:"status"`
-	Revisions []Revision `yaml:"revisions"`
+	ID        string   `yaml:"id"`
+	Kind      Kind     `yaml:"kind"`
+	Title     string   `yaml:"title"`
+	Supports  []string `yaml:"supports,omitempty"`
+	Covers    []string `yaml:"covers,omitempty"`
+	CheckedAt string   `yaml:"checked_at,omitempty"`
+	Built     Built    `yaml:"built,omitempty"`
+	Parent    string   `yaml:"parent,omitempty"`
+	Status    Status   `yaml:"status"`
+	// The short form.
+	Revision *int      `yaml:"revision,omitempty"`
+	Changed  *Revision `yaml:"changed,omitempty"`
+	Amended  *Revision `yaml:"amended,omitempty"`
+	Approved *Approval `yaml:"approved,omitempty"`
+	Since    *int      `yaml:"since,omitempty"`
+	// The long form.
+	Revisions []Revision `yaml:"revisions,omitempty"`
 	Approvals []Approval `yaml:"approvals,omitempty"`
 }
 
@@ -825,7 +874,7 @@ func parse(content string) (Artifact, error) {
 	if err := decoder.Decode(&decoded); err != nil {
 		return Artifact{}, fmt.Errorf("its frontmatter could not be read: %w", err)
 	}
-	return Artifact{
+	parsed := Artifact{
 		ID:        strings.TrimSpace(decoded.ID),
 		Kind:      decoded.Kind,
 		Title:     strings.TrimSpace(decoded.Title),
@@ -833,10 +882,25 @@ func parse(content string) (Artifact, error) {
 		Covers:    trimmedList(decoded.Covers),
 		CheckedAt: strings.TrimSpace(decoded.CheckedAt),
 		Built:     Built(strings.TrimSpace(string(decoded.Built))),
+		Parent:    strings.TrimSpace(decoded.Parent),
 		Status:    decoded.Status,
 		Revisions: decoded.Revisions,
 		Approvals: decoded.Approvals,
-	}, nil
+	}
+	short := decoded.Revision != nil || decoded.Changed != nil || decoded.Amended != nil || decoded.Approved != nil || decoded.Since != nil
+	switch {
+	case short && (len(decoded.Revisions) > 0 || len(decoded.Approvals) > 0):
+		return Artifact{}, errors.New("its frontmatter carries both the short form (revision, changed, amended, approved, since) and the long one (revisions, approvals); keep one")
+	case short && (decoded.Revision == nil || decoded.Changed == nil):
+		return Artifact{}, errors.New("its frontmatter's short form needs both revision, the latest revision's number, and changed, the latest revision that said something")
+	case short:
+		base := Summary{Revision: *decoded.Revision, Changed: *decoded.Changed, Amended: decoded.Amended, Approved: decoded.Approved}
+		if decoded.Since != nil {
+			base.Since = *decoded.Since
+		}
+		parsed.Base, parsed.Revisions, parsed.Approvals = &base, nil, nil
+	}
+	return parsed, nil
 }
 
 // ParseDocument reads one artifact's identity and revision record from a copy
@@ -916,7 +980,8 @@ func trimmedList(values []string) []string {
 
 // RevisionCount is how many revisions the document with this identifier has in
 // the repository, counting from the creation, and whether there is such a
-// document. A revision's number is its position in the log, counting from zero,
+// document. A short header's revision line says it, though it holds only the
+// latest revision. A revision's number is its position in the log, counting from zero,
 // as an approval names one.
 func (s Store) RevisionCount(id string) (int, bool, error) {
 	set, err := s.Load()
@@ -927,5 +992,5 @@ func (s Store) RevisionCount(id string) (int, bool, error) {
 	if !found {
 		return 0, false, nil
 	}
-	return len(recorded.Revisions), true, nil
+	return recorded.RevisionNumber() + 1, true, nil
 }

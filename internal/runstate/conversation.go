@@ -542,9 +542,14 @@ type PendingWrite struct {
 	// list (artifact.Write.Covers). A document kept until there is room is sent
 	// from this record, so a write recorded without it would be sent without the
 	// covers list it was written with.
-	Covers    *[]string `json:"covers,omitempty"`
-	Directory string    `json:"directory,omitempty"`
-	Body      string    `json:"body"`
+	Covers *[]string `json:"covers,omitempty"`
+	// Built and Parent are the document's built value and the id of the
+	// document it sits under, as the role wrote them; empty where it gave
+	// none, which a revision reads as keeping what the header has.
+	Built     string `json:"built,omitempty"`
+	Parent    string `json:"parent,omitempty"`
+	Directory string `json:"directory,omitempty"`
+	Body      string `json:"body"`
 	// Section is the heading whose section Body replaces on a revision, the rest
 	// of the document kept as it was; empty, Body is the whole document. A record
 	// written before it was kept has none, which is what it meant then.

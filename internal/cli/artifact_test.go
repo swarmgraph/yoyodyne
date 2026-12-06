@@ -270,9 +270,9 @@ func TestApprovalIsRecordedAgainstTheDocumentAndSurvivesReadingItBack(t *testing
 		t.Fatalf("approve code = %d, stderr = %q", code, stderr)
 	}
 	stdout, _, _ = runCLI(t, "artifact", "show", "--config", configPath, "brief")
-	// Both approvals are printed, each under the revision it was given for: the
-	// record of how the document came to be approved is the point of keeping it.
-	if !strings.Contains(stdout, "approved as it stands") || strings.Count(stdout, "\n  approved by the operator ") != 2 {
+	// The header keeps the latest approval, printed under the revision it was
+	// given for; the earlier one is in the file's Git history.
+	if !strings.Contains(stdout, "approved as it stands") || strings.Count(stdout, "\n  approved by the operator ") != 1 || !strings.Contains(stdout, "for revision 1") {
 		t.Fatalf("show stdout = %q", stdout)
 	}
 }
@@ -575,7 +575,9 @@ func TestIdentifyingGoalsLeavesTheApprovalStandingAndRefusesAnyOtherChange(t *te
 			t.Fatalf("identify stdout = %q, want it to contain %q", stdout, want)
 		}
 	}
-	if after, _ := os.ReadFile(document); !strings.Contains(string(after), "action: identified") ||
+	// An identity revision raises the revision number and leaves the changed
+	// line naming the revision that last said something.
+	if after, _ := os.ReadFile(document); !strings.Contains(string(after), "revision: 1\n") || !strings.Contains(string(after), "action: created") ||
 		!strings.Contains(string(after), "- [traceable-chain] Maintain a traceable chain.") {
 		t.Fatalf("document = %q", after)
 	}

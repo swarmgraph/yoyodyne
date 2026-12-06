@@ -200,7 +200,24 @@ func showArtifact(args []string, stdout, stderr io.Writer) int {
 	fmt.Fprintf(stdout, "file: %s\n", found.Path)
 	fmt.Fprintf(stdout, "supports: %s\n", artifactSupports(found))
 	fmt.Fprintf(stdout, "approval: %s\n\n", renderArtifactApproval(found, policy))
+	// A short header holds the latest revision that said something, the
+	// latest amendment where that is another one, and the latest approval;
+	// the earlier ones are in the file's Git history.
+	if base := found.Base; base != nil {
+		fmt.Fprintf(stdout, "revision %d; earlier revisions and approvals are in `git log -p %s`\n", base.Revision, found.Path)
+		if base.Amended != nil {
+			fmt.Fprintf(stdout, "%s %s by the %s: %s\n", base.Amended.At.UTC().Format(time.RFC3339), base.Amended.Action, base.Amended.By, base.Amended.Reason)
+		}
+		fmt.Fprintf(stdout, "%s %s by the %s: %s\n", base.Changed.At.UTC().Format(time.RFC3339), base.Changed.Action, base.Changed.By, base.Changed.Reason)
+		if approval := base.Approved; approval != nil {
+			fmt.Fprintf(stdout, "  approved by the %s %s, for revision %d: %s\n",
+				approval.By, approval.At.UTC().Format(time.RFC3339), approval.Revision, approval.Reason)
+		}
+	}
 	for index, revision := range found.Revisions {
+		if found.Base != nil {
+			index += found.Base.Revision + 1
+		}
 		fmt.Fprintf(stdout, "%s %s by the %s: %s\n",
 			revision.At.UTC().Format(time.RFC3339), revision.Action, revision.By, revision.Reason)
 		// Each approval is printed under the revision it was given for, because
@@ -538,9 +555,9 @@ func rewordedSince(recorded artifact.Artifact) string {
 // is what the label failed to prevent, said after the revision it labels.
 func undelegated(recorded artifact.Artifact, approvedRevision int, consequence string) string {
 	var missing []string
-	for index := approvedRevision + 1; index < len(recorded.Revisions); index++ {
-		revision := recorded.Revisions[index]
-		if revision.Intent != artifact.IntentConsistent {
+	for index := approvedRevision + 1; index <= recorded.RevisionNumber(); index++ {
+		revision, held := recorded.RevisionAt(index)
+		if !held || revision.Intent != artifact.IntentConsistent {
 			continue
 		}
 		if delegated, why := recorded.DelegatedAt(index); !delegated {
