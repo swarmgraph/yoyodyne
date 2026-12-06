@@ -13,7 +13,8 @@ covers:
     - internal/cli/document.go
     - internal/readmodel
     - internal/dashboard
-checked_at: 1246e701803c5c85c727fa5560c3b31071b2242c
+    - internal/orchestrator/headerlanding.go
+checked_at: 624cd43928b3e1c61064bdc98a87b6a4b726460a
 status: active
 revisions:
     - action: created
@@ -32,6 +33,10 @@ revisions:
       by: architect
       at: 2026-12-06T20:06:52.191325Z
       reason: 'yoyodyne-8qsr: answers who approves the overview, the question the overview-and-history piece was held for (reviewer report 103db294). The operator approves its first version once; later revisions follow the design approval setting because the overview adds no intent; a disagreement with the brief or goals marks the overview, never the product document.'
+    - action: amended
+      by: architect
+      at: 2026-12-06T21:20:05.580572Z
+      reason: 'yoyodyne-qrsk: the developer reported (report d2f6abab) that about a hundred existing documents become due for review at once when built is added, and today''s ordering puts them ahead of documents whose code changed. This revision puts them last within needs review and carries their built values in the weekly header landing instead of one reviewed run each. Nothing else in the design changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -53,6 +58,11 @@ approvals:
       by: harness
       at: 2026-12-06T20:06:52.191325Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5241, for document-5241.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 4
+      by: harness
+      at: 2026-12-06T21:20:05.580572Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5249, for document-5249.1 under the automatic approval policy
 ---
 # One pass over the whole document set
 
@@ -103,6 +113,15 @@ Every design, specification, decision, part description and guide carries `built
 - **built**: the code does what it says.
 
 The owner sets it as a field of the document write, as with `covers`; a revision that leaves it out keeps it. A document missing it is put on the list of documents due as needs review, so the upkeep run fills it in. The Design Documents page and `yoyo document` show `built` first.
+
+**The documents that have no built value yet.** When the piece that shortens headers lands, about a hundred existing documents have no `built` value and all become due at once. Two rules keep them from taking the upkeep budget away from documents that may have stopped being true:
+
+- **They come last.** Within needs review, a document due only because `built` is missing comes after every document due for any other reason, such as commits to its covered code or a check that found it wrong. Among themselves they go oldest last change first. Today the upkeep run counts a document due since no known moment as waiting longest (`DueInOrder` in `internal/doccheck/upkeep.go`), which would put all of them at the front; that rule stays for every other reason a document is due.
+- **The value goes in the weekly header landing.** When the upkeep turn on such a document finds nothing to change but the missing value, it records the value with the check, as it records a document found still true, and writes no revision. The weekly header landing (`internal/orchestrator/headerlanding.go`) then writes `built` into that header beside moving `checked_at`. That landing may now change exactly those two lines in each file it names: `checked_at`, to the commit named for that file, and `built`, from absent to the recorded value. The check before the landing's own checks, and the instruction to its reviewer, refuse anything else, including a `built` line that was already present. Where the turn finds anything else to change, it writes a revision as before, carrying `built` in it.
+
+This turns about a hundred reviewed runs into one landing a week, and costs one upkeep turn per document within the weekly budget, as any other review does. It is about 150 to 250 lines with tests, in the ordering of documents due, the check record, the header landing and its review instruction. It follows the piece that shortens headers, or is combined with it if that piece has not yet landed; the development manager decides which.
+
+Rejected: the architect setting the values for all of them in one landing, because she would be stating whether code is built without reading it, which is the judgment the upkeep turn exists to make. Rejected: the harness guessing the value from whether covered paths exist, because a path existing says nothing about whether the code does what the document says.
 
 A document that is no longer a guide to the code is not given a fourth value: it is retired into the history folder (decision 13). The two decisions that are history now, [claude-only-v1-execution](../decisions/claude-only-v1-execution.md) and [self-hosting-threshold](../decisions/self-hosting-threshold.md), are retired once the history folder is built.
 
