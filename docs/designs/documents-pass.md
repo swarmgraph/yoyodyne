@@ -10,71 +10,85 @@ covers:
     - internal/doccheck
     - internal/artifact
     - internal/contextbundle/product.go
-checked_at: 63c349084e40de40d7ecbf4eaa67a39b58b269a3
+    - internal/cli/document.go
+    - internal/readmodel
+    - internal/dashboard
+checked_at: a521c54d6917a6b3e46b90fc56a24ada9bc6acf6
 status: active
 revisions:
     - action: created
       by: architect
       at: 2026-12-06T18:02:13.776277Z
       reason: 'yoyodyne-lssw.1: the design pass the operator''s documents epic asks for, checked against main at bd27c9c554. Guides become a governed kind in docs/guides with covers and the last check, developers still edit them; a check of paths in code formatting adds to the link check that already runs in make test; headers keep only the latest change and approval; a built field beside status; one design per subject; ten build pieces in order, the guide check and path check first. Resent with two phrases reworded after the word check refused the first copy.'
+    - action: amended
+      by: architect
+      at: 2026-12-06T19:15:09.203209Z
+      reason: 'yoyodyne-l5ek: adds the document tree the operator decided on December 6 (one parent per document, docs/overview.md as the top, size limits by level, a history folder outside the tree that is never edited, contradictions counted and never refused, the tree page with the held label he added at 11:00 PST); reshapes the docs README piece (yoyodyne-ouh4) and the piece that shortens headers (yoyodyne-qrsk); replaces the history value of the built field and the deletion of uncited failure accounts with the history folder; and sizes the moving pieces by the operator''s rule as it stands, counting lines added plus deleted, after the reviewer refused the work item size revision that departed from it. Resent with one compound word reworded after the word check refused the first copy.'
 approvals:
     - policy: approvals.designs
       revision: 0
       by: harness
       at: 2026-12-06T18:02:13.776277Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5222, for document-5222.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 1
+      by: harness
+      at: 2026-12-06T19:15:09.203209Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5232, for document-5232.1 under the automatic approval policy
 ---
 # One pass over the whole document set
 
 ## What this is for
 
-On December 6, 2026, at about 09:40 PST, the operator named the documents epic (yoyodyne-lssw), after his assistant reviewed all 301 documents on main and found ten things wrong, most important first. This design is that epic's first piece (yoyodyne-lssw.1). It settles each question the epic asks and names the build pieces in order, the guide check and the link check first.
+On December 6, 2026, at about 09:40 PST, the operator named the documents epic (yoyodyne-lssw) after his assistant reviewed all 301 documents on main and found ten things wrong. At about 10:45 PST the same day he added a document tree: one overview at the top, every other document under exactly one parent, so that a person can find the document for any subject by walking down from the top. At about 11:00 PST he asked that a document needing work that no open epic covers be labelled as held. This design settles each question the epic and the tree ask and names the build pieces in order, the guide check and the path check first.
 
-It serves the plain-language goal in [the v1 goals](../product/goals/v1-goals.md): a reader finds the one document that answers their question, short enough to read, and true of the code. It serves the measure of useful work per hour of the owner's attention, because a guide that is wrong or twice as long as it needs to be costs him time on every look. It must not break the traceable chain: every change here keeps each document's link to what it supports and keeps every past revision readable.
+It serves the plain-language goal in [the v1 goals](../product/goals/v1-goals.md): a reader finds the one document that answers their question, short enough to read, and true of the code. It serves the measure of useful work per hour of the owner's attention, because a guide that is wrong, or a subject spread over five documents, costs him time on every look. It must not break the traceable chain: every change here keeps each document's link to what it supports and keeps every past revision readable.
 
-It builds on [design document upkeep](design-document-upkeep.md), whose headers, map, check after each landing, list of documents due and weekly budget all stand. This design widens what they reach, and changes the header they read.
+It builds on [design document upkeep](design-document-upkeep.md), whose map, check after each landing, quick check, list of documents due and weekly budget all stand. This design widens what they reach, adds the tree, and changes the header they read.
 
 ## What the code holds today
 
-Read at commit bd27c9c554 on main:
+Read at commit 2d065b38ee on main:
 
-1. **A link check over every Markdown file already runs.** `internal/doclink` resolves every inline link and heading anchor in every Markdown file in the repository, and every heading a Go, YAML or shell file cites, and `TestThisRepositoryOwnDocumentationLinksResolve` runs it under `make test`. The review's finding that no link check runs over docs/ is wrong. What it does not check is a path written in code formatting, such as `docs/configuration.md` in backticks, and that is the likely source of the broken links the review counted in docs/docs-map.md.
-2. **The upkeep map reads only governed documents.** `doccoverage.Documents` lists the active artifact set and the active invariants. A guide carries no header, so the map never lists one, the check after each landing never asks about one, and no run is handed one.
-3. **A header holds every revision and every approval.** The artifact loader reads the whole list. The revision count is what an agreement note and an approval name, the time of the last entry is what the upkeep map compares against, and the first word of the last reason is what the map reads as the item the document answers.
-4. **Status says nothing about whether a design is built.** Every design and decision says `status: active`.
-5. **`docs/configuration.md` is cited from code.** `internal/config/scaffold.go` writes `docs/configuration.md#checks` into every configuration `yoyo init` generates, and those files sit on disks this repository cannot rewrite.
+1. **A link check over every Markdown file already runs.** `internal/doclink` resolves every inline link and heading anchor in every Markdown file in the repository, and every heading a Go, YAML or shell file cites, under `make test`. What it does not check is a path written in code formatting.
+2. **The upkeep map reads only governed documents.** `doccoverage.Documents` lists the active artifact set and the active invariants. A guide carries no header, so the map never lists one.
+3. **Each document stands in one of three states:** needs update, needs review, or current (`internal/doccoverage/due.go`). A quick check on the lightest model already runs after a landing.
+4. **A header holds every revision and every approval.** The revision count is what an agreement note and an approval name.
+5. **Status says nothing about whether a design is built.**
+6. **`yoyo document due` already marks a due document outside the open epics** (`internal/cli/document.go`), and `yoyo document update <name>` already lets the operator have one worked. The Design Documents page has no epic input, and status gives no count.
+7. **There are 17 part descriptions**, from 7 KB to 17 KB with their headers. No part description covers 739 of the 1,436 Go files under internal/ that are not tests.
+8. **`docs/configuration.md` is cited from code.** `internal/config/scaffold.go` writes `docs/configuration.md#checks` into every configuration `yoyo init` generates.
 
 ## Decisions
 
 ### 1. Guides come under the document check
 
-A **guide** is a document written for a person using or running the product: what the README links to for setup, running, recovery, configuration and reading status. It becomes a governed kind, `guide`, filed in `docs/guides`, with subfolders allowed. Its header carries `id`, `kind`, `title`, `covers`, `checked_at`, `built` and the short change line of decision 4, and nothing else. It supports nothing, because a guide describes the product as built rather than serving a goal.
+A **guide** is a document written for a person using or running the product: setup, running, recovery, configuration and reading status. It becomes a governed kind, `guide`, filed in `docs/guides`, with subfolders allowed. Its header carries `id`, `kind`, `title`, `parent`, `covers`, `checked_at`, `built` and the short change line of decision 4. It supports nothing, because a guide describes the product as built rather than serving a goal.
 
-- **Who writes one.** A developer whose change makes a guide untrue corrects it in the same change, as for a part description, and may change any section, because a guide records no design decision. The reviewer is handed the guides covering the paths the change touches, beside the part descriptions, and judges the correction with the rest of the change. A guide that is due is written by the architect's scheduled upkeep run, through the same route as any document it writes. The architect is the owner, so a role that is neither the developer of a change nor the architect proposes an amendment.
+- **Who writes one.** A developer whose change makes a guide untrue corrects it in the same change, as for a part description. The reviewer is handed the guides covering the paths the change touches. A guide that is due is written by the architect's scheduled upkeep run. The architect is the owner, so any other role proposes an amendment.
 - **What runs are handed.** The guides covering the code an item touches, after the part descriptions and before designs, under the same limit.
-- **What stays outside.** `README.md` stays at the repository root with no header, because the forge shows it first and renders a header as a table. Its links are checked, and every guide it sends a reader to is checked against the code, which is where its claims are kept. `docs/configuration.md` stays where it is as a short index with no header, for the reason in decision 6. `docs/README.md`, the table that replaces docs-map.md, stays without a header. Release notes, experiments, the accounts of past failures in `docs/diagnoses`, examples and the Slack setup files are not guides; release notes and those accounts record what was true at a time, and keeping them true of later code would rewrite history.
-- **When a guide comes under the check.** On the landing that moves it into `docs/guides` with its header. Until then it is checked for links only, as today.
+- **What stays outside.** `README.md` stays at the repository root with no header, because the forge shows it first; its links are checked. `docs/configuration.md` and `docs/operations.md` stay as short indexes with no header, for the reason in decision 6. Examples and the Slack setup files are not guides.
+- **When a guide comes under the check.** On the landing that moves it into `docs/guides` with its header. Until then it is checked for links only.
 
-Rejected: giving the guides a header where they stand, because a kind has one home and the docs folder also holds the governed homes, so the loader would have to tell a guide from a design by its path. Also rejected: one index file listing each guide's covered code beside the guides, because it is a second place to go out of date and nothing would make a developer change it with the guide.
+Rejected: giving the guides a header where they stand, because a kind has one home. Also rejected: one index file listing each guide's covered code, because it is a second place to go out of date.
 
 ### 2. Paths in code formatting are checked
 
-The link check gains one more rule. In a guide, a part description, `README.md` or `docs/README.md`, a span in code formatting that is a repository path is checked: it must name a file or folder that exists at the commit being checked. A span counts as a path only when it contains a slash, its first segment is a folder at the repository root, and it contains no space, `<`, `*` or `$`, so a placeholder or a pattern is passed over. Designs, decisions, release notes and accounts of past failures are not held to this, because they rightly name paths that have since moved. Broken paths fail `make test` like a broken link.
+In a guide, a part description, the overview or `README.md`, a span in code formatting that is a repository path must name a file or folder that exists. A span counts as a path only when it contains a slash, its first segment is a folder at the repository root, and it contains no space, `<`, `*` or `$`, so a placeholder or a pattern is passed over. Designs, decisions and everything under `docs/history` are not held to this, because they rightly name paths that have since moved. A broken path fails `make test` like a broken link.
 
 ### 3. A built field beside status
 
-Every design, specification, decision, part description and guide carries `built`, with one of four values:
+Every design, specification, decision, part description and guide carries `built`, with one of three values:
 
 - **proposed**: nothing it describes is built yet;
 - **partly built**: some of it is built, and the document says which part is not;
-- **built**: the code does what it says;
-- **history**: kept as a record of what was decided at a time, and no longer a guide to the code.
+- **built**: the code does what it says.
 
-The owner sets it as a field of the document write, as with `covers`; a revision that leaves it out keeps it. A document missing it is listed as built not stated and is put on the list of documents due as needs review, so the upkeep run fills it in. A document marked history has its `covers` removed in the same write, is not handed to runs and is not checked after landings. Its `status` stays active, because history is about the code, not about whether the decision still binds. The Design Documents page, the designs index and `yoyo document` show `built` first.
+The owner sets it as a field of the document write, as with `covers`; a revision that leaves it out keeps it. A document missing it is put on the list of documents due as needs review, so the upkeep run fills it in. The Design Documents page and `yoyo document` show `built` first.
 
-The two decisions that are history now are [claude-only-v1-execution](../decisions/claude-only-v1-execution.md) and [self-hosting-threshold](../decisions/self-hosting-threshold.md); the architect marks them when the field is built.
+A document that is no longer a guide to the code is not given a fourth value: it is retired into the history folder (decision 13). The two decisions that are history now, [claude-only-v1-execution](../decisions/claude-only-v1-execution.md) and [self-hosting-threshold](../decisions/self-hosting-threshold.md), are retired once the history folder is built.
 
-Rejected: reading built from the check after each landing, because that check says whether a document is true, and a design that says, truthfully, that it is not built is true.
+Rejected: reading built from the check after each landing, because that check says whether a document is true, and a design that truthfully says it is not built is true.
 
 ### 4. Revision histories leave headers
 
@@ -82,17 +96,17 @@ The header keeps:
 
 - `revision`: how many revisions the document has had, counting from zero, so agreement notes and approvals still name a revision by number;
 - `changed`: the latest revision only, with who made it, when, the reason and, for the brief and goals, the intent;
-- `approved`: the latest approval only, with its revision number, so a reader and the loader can tell whether the current text is approved.
+- `approved`: the latest approval only, with its revision number.
 
-The earlier entries stay in git: each landing that recorded a revision changed this line, so `git log -p` on the file shows every revision and approval with its reason. The loader's report of a revision recorded by a role that does not own the document checks the `changed` line. The upkeep map reads the time and the first word of its reason, as it reads the last revision today. An approval that names a revision older than the current one is reported as today.
+The earlier entries stay in git: each landing that recorded a revision changed this line, so `git log -p` on the file shows every revision and approval with its reason. The loader's report of a revision recorded by a role that does not own the document checks the `changed` line. The upkeep map reads the time and the first word of its reason, as it reads the last revision today.
 
-Every write from the landing of this piece writes the short header. Existing documents are moved over by their owners through the ordinary route, the text below the header unchanged and the reason saying so: the architect's upkeep run takes the architect's documents as documents due, one per turn within the weekly budget, and the Lead Product Manager moves her own. The reviewer can tell from the diff that only the header changed.
+Every write from the landing of this piece writes the short header. Existing documents are moved over by their owners through the ordinary route, the text below the header unchanged: the architect's upkeep run takes her documents one per turn within the weekly budget, and the Lead Product Manager moves her own. The same write gives the document its parent (decision 11).
 
-Rejected: one change that rewrites every header at once, because no developer change may write inside a governed folder and a document landing carries one file. Also rejected: keeping the history in a second file beside each document, which doubles the files for a record git already keeps.
+Rejected: one change rewriting every header at once, because a document landing carries one file. Also rejected: keeping the history in a second file beside each document, which doubles the files for a record git already keeps.
 
 ### 5. One design per subject
 
-Where several designs cover one subject, the architect writes one design for it that states the decisions that still apply and what is built, pointing to the part description for how the code works. The older designs are marked history and say which design replaced them. Rejected options that no longer bear on anything are left in git. The new design aims at under 60 KB and must stay within what the check after a landing can cover, four parts of 64 KiB. The subjects, in order, with the designs each merges as the first reading suggests; the architect confirms the list when she writes each one:
+Where several designs cover one subject, the architect writes one design for it that states the decisions that still apply and what is built, pointing to the part description for how the code works. The older designs are retired into the history folder, each naming the design that replaced it. The new design is under 60 KB. The subjects, in order, with the designs each merges as a first reading suggests; the architect confirms the list when she writes each one:
 
 1. Epic mode: epic-mode-first-part, epic-mode-second-part, managing-work-as-epics, naming-an-epic-again.
 2. Stopped runs: stopped-run-recovery, fresh-factory-health-and-preserved-run-recovery, recoverable-and-terminal-failures, stopping-what-a-run-started, clearing-leftovers-of-finished-work.
@@ -101,62 +115,159 @@ Where several designs cover one subject, the architect writes one design for it 
 5. The dashboard: observability-and-dashboard, dashboard-page-design-pass, dashboard-browser-tests, blocked-list-groups.
 6. Ownership: ownership-and-the-operator, one-owner-for-each-guarantee.
 
-`docs/designs/README.md` becomes an index: one line per subject naming the design to read first, then the designs that stand alone, then those marked history. Each merge waits until no revision of its designs is waiting in the merge queue.
+Each merged design takes the part it is about as its parent. Each merge waits until no revision of its designs is waiting in the merge queue.
 
 ### 6. The guides are split by reader
 
-No guide is over about 60 KB. Each opens with one paragraph saying who it is for and what it answers.
+No guide is over 60 KB, the level 2 limit of decision 12. Each opens with one paragraph saying who it is for and what it answers.
 
-- **Configuration.** The seven files under `docs/configuration/` move to `docs/guides/configuration/`. `docs/configuration.md` becomes an index under 8 KB: one line per file saying what it configures, and every heading that a file in this repository cites, such as Checks, kept as a heading whose text is a link to the section that now holds it. The link check already fails a citation of a heading that is gone, so no heading that generated configurations cite can be lost. The README and every link to the single file are repointed.
-- **operations.md** is split by what the reader is doing. A first reading of its headings gives: starting, stopping and setting up; choosing what the factory works on (pausing, epics, holding landing); steps only the operator can take and counting them; waiting out a provider or a network; recovering interrupted runs; reading where things stand (the summary, the four lines, why the scheduler has not started an item); and the dashboard and following a run. Any of those still over 60 KB is split again by section. `docs/operations.md` becomes a short index like the configuration one.
+- **Configuration.** The seven files under `docs/configuration/` move to `docs/guides/configuration/`. `docs/configuration.md` becomes an index under 8 KB: one line per file saying what it configures, and every heading a file in this repository cites, such as Checks, kept as a heading whose text links to the section that now holds it. The link check already fails a citation of a heading that is gone, so no heading that generated configurations cite can be lost.
+- **operations.md** is split by what the reader is doing: starting, stopping and setting up; choosing what the factory works on; steps only the operator can take; waiting out a provider or a network; recovering interrupted runs; reading where things stand; the dashboard and following a run. Any of those still over 60 KB is split again by section. `docs/operations.md` becomes a short index like the configuration one.
 - **conversation, work, reporting, run-stops, developing-yoyo and slack/setup** each move to `docs/guides` and are trimmed or split to under 60 KB, keeping epic-mode.md, mcp.md and multi-account-quickstart.md as the models: one reader, the task first, the background after.
 
-### 7. docs-map.md is replaced
+### 7. docs-map.md is deleted
 
-`docs/docs-map.md` is deleted and `docs/README.md` takes its place: one table, one row per folder and per guide, saying who reads it and what it answers, linked from the README. The comment in `internal/contextbundle/product.go` that names docs-map.md names the new file.
+`docs/docs-map.md` is deleted. The overview (decision 11) does its job, and `README.md` links to the overview first. The comment in `internal/contextbundle/product.go` that names docs-map.md names the overview.
 
 ### 8. Running text in guides
 
-In a guide, running text names no work item identifier, no date and no time in UTC. A section is headed by its subject, not by the item or date that added it. Sample output uses Pacific time with the zone named and placeholders for identifiers. Designs and decisions keep identifiers, because they are the chain from work to intent, but name each item by what it is first, as every role already must. This is checked by the reviewer, not by a test: a test cannot tell an identifier a reader needs from one they do not.
+In a guide or the overview, running text names no work item identifier, no date and no time in UTC. A section is headed by its subject, not by the item or date that added it. Sample output uses Pacific time with the zone named and placeholders for identifiers. Designs and decisions keep identifiers, because they are the chain from work to intent, but name each item by what it is first. This is checked by the reviewer, not by a test: a test cannot tell an identifier a reader needs from one they do not.
 
-### 9. Accounts of past failures
+### 9. Accounts of past failures and old release notes
 
-An account in `docs/diagnoses` that no other file names is deleted from main. `docs/diagnoses/README.md` lists each deleted one by its title and the commit it can be read at, so nothing is lost. The design review's findings files stay until the revisions they seed are worked. A Go comment that cites an account keeps citing it; nothing is renamed.
+Every account in `docs/diagnoses` moves to `docs/history/diagnoses`, and every release note in `docs/releases` moves to `docs/history/releases`; the release cut writes new notes there directly, because a release note is a record of a time the moment it is written. The Go comments that cite an account are repointed in the same change. Nothing is deleted. Release notes from now on open with a summary under 20 KB, with the full list after it.
+
+This replaces the earlier decision to delete the accounts that nothing names: the history folder keeps them, outside the tree, where they cost a reader nothing.
 
 ### 10. The small things
 
-Experiments are renamed by subject, links repointed. The team-mode coordination stub is folded into the team-mode scope guide. Release notes from now on open with a summary under 20 KB, with the full list after it; existing notes stay as they are. The product README's missing goals documents and the overlapping slot rules in the operating rules are in the product home, which is the Lead Product Manager's to change.
+Experiments are renamed by subject, links repointed. The team-mode coordination stub is folded into the team-mode scope guide. The product README's missing goals documents are in the product home, which is the Lead Product Manager's to change.
+
+### 11. The document tree
+
+The documents form one tree. Every document in it but the top names exactly one parent, in a `parent` line in its header beside `supports`, `covers` and `built`, giving the parent's id.
+
+- **Level 0, the overview.** `docs/overview.md`, a new kind, `overview`, with exactly one document of it. It says what Yoyodyne is, who it serves, its main goals, and every part in a paragraph or two, each linking down. The architect writes it; its approval is the operator's, because it is the first page anyone reads about the product. `README.md` links to it first.
+- **Level 1.** The 17 part descriptions, each with the overview as parent, and the product home: the brief with the overview as parent, and every other product document with the brief as parent. The product home stays the Lead Product Manager's, and she adds its parent lines.
+- **Level 2.** Designs, decisions and guides, each under the part description it is about. A design that spans two parts takes the one holding most of its covered code and links sideways to the other.
+- **Level 3 and below.** Detail split out of a level 2 document that outgrew its size, with that document as parent.
+- **Outside the tree.** Invariants, because each binds the whole repository by the paths it names rather than one part; the overview links to their index. Directory indexes, `README.md`, the two guide indexes of decision 6, and everything under `docs/history`.
+
+A parent links to each child with one line saying what the child covers. Under each title the harness writes a line, `Part of: overview > merge-queue`, naming the chain of parents by id, and rewrites it on every write of that document. Sideways links carry no rule.
+
+**Covered code follows the tree.** Every file Git tracks outside `docs/`, except tests and anything in a folder named testdata, is covered by exactly one part description. A child covers only code inside its parent's covers, or none. Until the parts take on the code no part covers today, the uncovered count is reported. `yoyo document covers <file>` also prints the chain from the covering document up to the overview.
+
+Rejected: letting a document have several parents, because the operator decided one, and because a reader walking down would meet the same document under two branches. Also rejected: writing the parent chain in the line by title, because a title can change and the id cannot.
+
+### 12. Size limits by level, told up front
+
+| Level | Limit |
+| --- | --- |
+| 0, the overview | 12 KB |
+| 1, part descriptions and the product home | 16 KB |
+| 2 and below | 60 KB |
+
+Size is the text below the header, so the move to short headers is not needed before the limit means something.
+
+Every document handed to anyone about to edit it, whether a role's conversation, a developer run, the upkeep run or a reviewer, comes with its level, its size against its limit, the room left, the chain above it, and, when less than a tenth of the limit is left, the words: split rather than add.
+
+### 13. History sits outside the tree and is never edited
+
+`docs/history/` holds what was true at a time: accounts of past failures, release notes, retired decisions and replaced designs. A change may add a file there and never edit or delete one; a correction is a new file naming the one it corrects.
+
+- **Retiring a document.** The owner retires a governed document with a retire action of the document write, which moves the file to `docs/history/` under the folder of its kind, clears its `covers` and `parent`, and records the reason in its `changed` line. Its id still resolves, so agreement notes, approvals and items that name it still find it; it is never handed to a run, checked after a landing or revised again. A retire is refused while any file outside `docs/history` links to the document, and the refusal lists those files, so the owner points them at the replacement first.
+- **Links.** Links inside `docs/history` are not checked, because a frozen file cannot be mended and rightly points at what was there.
+- **What enforces it.** The tree check lists the commits since the one that created the folder; any that changed, renamed or deleted a file under it fails the check, as does an uncommitted change to one. On a shallow clone that lacks the starting commit, the check says it could not tell and passes over this rule; the merge queue's checks always run in the harness's own repository with the whole history, so they enforce it on every landing.
+
+Rejected: an index file inside the folder, because adding to it is editing it; the folder listing is the index.
+
+### 14. The tree check
+
+A new check runs in `make test` and calls no model. It checks:
+
+- every document in the tree but the overview names one parent that exists and is in the tree;
+- no loops, and every document reachable from the overview;
+- each parent links to each of its children;
+- each document within its level's limit;
+- each child's covers inside its parent's covers;
+- no file covered by two part descriptions;
+- nothing under `docs/history` edited or deleted (decision 13);
+- every link in `docs/` outside `docs/history` resolves, as the link check already does;
+- each `Part of` line matches its parent chain.
+
+**When it refuses.** While any document in the tree has no parent, the check reports what it found and fails nothing new, so placing documents can go on one landing at a time. From the landing that places the last one, every rule above fails `make test`, with two exceptions that stay reported only. A `Part of` line that no longer matches is reported and put on the list of documents due as needs update, because moving a document that has children leaves its descendants' lines wrong for a few landings and a landing carries one file. Code no part covers stays a reported count until the parts reach it. The history rule and the link rule refuse from the start, as links do today.
+
+`yoyo document tree [id]` prints the tree from any document down, each with its level, size against its limit, built value and state.
+
+### 15. Contradictions are counted, never refused
+
+After a document lands, the quick check that already runs then asks one more question on the lightest model: does this document contradict any of its ancestors, and does any direct child contradict it? It is handed the document, its chain of ancestors and its direct children. This costs a few cents for a design and about 15 to 20 cents for the overview, whose children are the 17 parts and the brief.
+
+A contradiction marks the lower of the two documents as needs update on its existing upkeep record, with both passages and the commit they were read at. It is not a new kind of waiting record: it is a finding on the record that already says where a document stands. Nothing refuses a change or a landing for a contradiction, so code can move first and the documents follow.
+
+The count is shown:
+
+- at the top of every role's turn, naming those that cover code in the role's current item, with how many are held (decision 16);
+- in a developer run that touches code a contradicted document covers, quoting the two passages;
+- on `yoyo status` and the dashboard summary;
+- on the Design Documents page, beside each document.
+
+The fixes are worked by the upkeep run out of the weekly document budget and land through the document landing route, never through developer slots.
+
+### 16. Held until epic mode ends
+
+While epic mode is on, a document that needs review or needs update and that no open epic covers, by the same inside test the upkeep pass applies (it neither answers an epic's work nor covers code an epic member touches), is labelled `held until epic mode ends` beside its state, everywhere it is shown: the tree page, `yoyo document due`, status and the count of contradictions in each turn. The label says how it is released: the operator runs `yoyo document update <name>`, or an epic covering its code is named or extended. `yoyo document due` uses the same words instead of its present ones.
+
+Held documents are counted apart: the page summary says how many need work, how many of those can be worked now and how many are held, with their sizes; each branch's count says how many of its documents are held.
+
+### 17. The tree page
+
+The Design Documents page shows the tree. Every branch opens and closes with a caret, closed below level 1 at first. A summary at the top says at a glance how much needs work, split as in decision 16. Filters show only documents needing review, only those needing update, or either, and a switch beside them shows only what can be worked now. Each line shows the document's built value first, then its state, its size against its limit and its contradictions. The page reads the open epics' scope for the inside test of decision 16 from the same read model status uses.
 
 ## Size of the moving pieces
 
-The work item size rule counts lines added plus lines deleted. Pieces 3, 4 and 5 below delete or move thousands of lines of text that already stands elsewhere or is moved word for word, which no split makes easier to review. Each is held to about 600 lines of new writing, links and code, and its moved and deleted text is named as such in the item so the reviewer is shown it as a move. A revision of [the work item size decision](../decisions/work-item-size.md) saying how moved text counts is owed and follows this design.
+The operator's rule counts a work item's size as lines added plus lines deleted, and splits anything expected over about 1,200. The moving pieces are sized by that rule as it stands, counted as Git counts a change: a file moved whole counts only the lines changed in it, while text moved within a file or from one file to another counts once added and once deleted.
+
+- **Configuration.** One piece per configuration file: it moves the file into `docs/guides/configuration` with its header and deletes its copy from `docs/configuration.md`. Where that deletion would bring the piece over about 1,200 changed lines, the piece is split by section. The last leaves the index.
+- **operations.md.** One piece per new guide, each moving at most about 600 lines out of `operations.md`, so each counts about 1,200. This makes about 19 items.
+- **The other long guides.** Each move of a whole file counts only its trims; a trim or split over about 1,200 changed lines is split by section.
+
+Whether text that is only moved or deleted should count the same as new writing is a question for the operating rule, which is the Lead Product Manager's; this design does not decide it.
 
 ## Build pieces
 
-1. **Guides under the document check (about 550 lines, Go).** The `guide` kind and its home; the loader and the upkeep map reading guides; the check after each landing and the upkeep run including them; a developer's change allowed to edit a guide; the reviewer and runs handed covering guides; tests. It moves no guide; the empty home is allowed.
-2. **Checking paths written in code formatting (about 300 lines, Go).** Decision 2 in `internal/doclink`, run under `make test`, with the broken paths it finds on main mended in the same change.
-3. **Finish the configuration split.** Move the seven files into `docs/guides/configuration` with headers and covered code, turn `docs/configuration.md` into the index, repoint every link. Needs piece 1.
-4. **Split operations.md** into the guides decision 6 names, with headers, and the index. Needs piece 1; may be two items if the writing passes 600 lines.
-5. **Move and trim the other long guides,** one item per guide over 100 KB. Needs piece 1.
-6. **Short headers and the built field (about 500 lines, Go).** Decisions 3 and 4 in the artifact loader, the write action, the upkeep map, the page and `yoyo document`, with tests. A revision of [the artifact contract](artifact-contract.md) follows it.
-7. **Moving existing headers over.** No code: the upkeep run and the Lead Product Manager work through decision 4's migration under the weekly budget. Needs piece 6.
-8. **docs/README.md replaces docs-map.md (about 200 lines),** combined with piece 10's renames and stub.
-9. **Accounts of past failures (about 150 lines of new text),** combined with piece 8 if both are small.
-10. **The small things,** decision 10, combined as piece 8 says.
+1. **Guides under the document check (about 550 lines, Go).** The `guide` kind and its home; the loader and the upkeep map reading guides; the check after each landing and the upkeep run including them; a developer's change allowed to edit a guide; the reviewer and runs handed covering guides; tests. It moves no guide.
+2. **Checking paths written in code formatting (about 300 lines, Go).** Decision 2 in `internal/doclink`, under `make test`, with the broken paths it finds on main mended in the same change.
+3. **Short headers, the built field and the parent line (about 600 lines, Go; the piece that shortens headers, yoyodyne-qrsk, reshaped).** Decisions 3 and 4, the `parent` field of the document write and the `Part of` line the harness writes under each title, in the artifact loader, the write action, the upkeep map, the page and `yoyo document`, with tests. A revision of [the artifact contract](artifact-contract.md) follows it.
+4. **The overview kind, the history folder and retiring (about 450 lines, Go).** The `overview` kind at `docs/overview.md`, owned by the architect with the operator's approval; the loader reading `docs/history` so retired ids resolve; the retire action of the document write with its refusal while links remain; tests. Needs piece 3.
+5. **The tree check and yoyo document tree (about 600 lines, Go).** Decision 14 under `make test`, reporting until every document is placed, the history rule and the chain printed by `yoyo document covers`. Needs piece 4.
+6. **Moving history (about 350 lines; the docs README piece, yoyodyne-ouh4, reshaped).** Decisions 7 and 9: delete `docs/docs-map.md`, link the overview first from `README.md`, move `docs/diagnoses` and `docs/releases` under `docs/history`, repoint the Go comments and the release cut, name the overview in `internal/contextbundle/product.go`. The moved files count only their changed lines. Needs piece 5.
+7. **Size told up front (about 300 lines, Go).** Decision 12's line handed with every document to every editor, with a test for each kind of editor. Needs piece 3.
+8. **Contradictions counted (about 600 lines, Go).** Decision 15: the added question in the quick check, the finding on the upkeep record, and the count in every turn, developer runs, status, the dashboard summary and the page. Needs piece 5.
+9. **The tree page (about 550 lines, Go and the page).** Decision 17 with its browser tests. Needs piece 5.
+10. **Held until epic mode ends (about 300 lines, Go).** Decision 16 on the tree page, `yoyo document due`, status and the turn's count, with the page's switch and the held counts. Needs pieces 8 and 9.
+11. **The configuration moves,** one item per file, split further as the section on size says. Needs piece 1.
+12. **The operations.md split,** about 19 items as the section on size says. Needs piece 1.
+13. **The other long guides,** one item per guide over 100 KB, split further where a trim passes about 1,200 changed lines. Needs piece 1.
+14. **The small things (about 200 lines),** decision 10.
 
-The architect's own items, not build pieces: the six merged designs of decision 5, in order, and marking the two decisions as history once piece 6 lands.
+The architect's own items, not build pieces: writing the overview once piece 4 lands, for the operator's approval; the part descriptions taking on the code no part covers, one part per write; giving each of her documents its parent as she moves its header; the six merged designs of decision 5, in order; and retiring the two ended decisions once piece 4 lands. The Lead Product Manager gives the product home its parent lines.
 
 ## Who owns it, restarts, and what anyone can see
 
-Each piece is a developer run or an architect write through the ordinary route, so a restart leaves it where the route leaves any run or write. Once piece 1 lands, a guide that is behind shows on the list of documents due and on the Design Documents page like any other document. Once piece 6 lands, the page shows each document's built value first.
+Each piece is a developer run or a document write through the ordinary route, so a restart leaves it where the route leaves any run or write. Once piece 5 lands, `yoyo document tree` shows what is placed and what is not. Once pieces 8 to 10 land, every role, status, the dashboard and the page show the count of contradictions and of held documents.
 
 ## What is enforced in code, and what is left to roles
 
-Enforced in code: the guide kind and its home, the checks of links, anchors and paths in code formatting, the short header, the built values and that history clears `covers`. Left to roles: whether a guide is true (the check after each landing asks; the reviewer judges), the split by reader, the merged designs, and the plain running text of decision 8.
+Enforced in code: the guide and overview kinds and their homes; links, anchors and paths in code formatting; the short header, the parent line and the built values; the tree rules of decision 14 once every document is placed; that nothing in the history folder is edited or deleted; and the size line handed to every editor. Left to roles: whether a document is true and whether two contradict (the checks ask; the reviewer and the upkeep run judge), where in the tree a document belongs, the split by reader, the merged designs, and the plain running text of decision 8.
 
 ## What a reviewer can check
 
-- After piece 1, `yoyo document` lists a guide moved into `docs/guides` with its covered code, and a change to covered code puts it through the check after the landing.
+- After piece 1, `yoyo document` lists a guide moved into `docs/guides` with its covered code.
 - After piece 2, a guide naming a path in code formatting that does not exist fails `make test`.
-- After pieces 3 to 5, no file in `docs/guides` is over about 60 KB, and `docs/configuration.md` is under 8 KB and still carries every heading a source file cites.
-- After piece 6, a new write produces a header with `revision`, `changed` and `approved` and no list of revisions, and `built` shows first on the Design Documents page.
+- After piece 3, a new write produces a header with `revision`, `changed`, `approved`, `built` and `parent`, no list of revisions, and a `Part of` line under the title.
+- After piece 5, a document with two parents, a loop, or an edit under `docs/history` fails `make test` once every document is placed, and `yoyo document tree` prints the tree.
+- After piece 6, `docs/docs-map.md` is gone, `README.md` links the overview first, and no file under `docs/diagnoses` remains.
+- After piece 8, a document contradicting its parent is marked needs update with both passages, and nothing is refused.
+- After piece 10, a document needing work outside every open epic shows `held until epic mode ends` on the page, in `yoyo document due` and in status.
+- After pieces 11 to 13, no file in `docs/guides` is over 60 KB, and `docs/configuration.md` is under 8 KB and still carries every heading a source file cites.
