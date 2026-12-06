@@ -200,7 +200,7 @@ func (r *Record) Latest() (map[string]doccoverage.CheckResult, error) {
 func Latest(checks []Check) map[string]doccoverage.CheckResult {
 	latest := make(map[string]doccoverage.CheckResult, len(checks))
 	for _, check := range checks {
-		latest[check.DocumentID] = doccoverage.CheckResult{Commit: check.Commit, At: check.At, Answer: check.Answer, Reason: check.Reason, Scheduled: check.Scheduled, ByPerson: check.ByPerson}
+		latest[check.DocumentID] = doccoverage.CheckResult{Commit: check.Commit, At: check.At, Answer: check.Answer, Reason: check.Reason, Scheduled: check.Scheduled, ByPerson: check.ByPerson, Written: check.Written}
 	}
 	return latest
 }
