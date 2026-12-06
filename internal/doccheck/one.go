@@ -26,8 +26,9 @@ var ErrBudgetSpent = errors.New("the week's budget for document upkeep is spent"
 // CheckOne makes the quick check of the document named id against the target
 // branch now, and returns what it recorded. The document is handed the change
 // to the code it covers since its last check, or that code whole where it was
-// never checked; a document or change too large to send is recorded as cannot
-// tell, and nothing is spent.
+// never checked. A document larger than one check is sent is checked section
+// by section (sections.go); one too large even for that, or a change too large
+// to send, is recorded as cannot tell, and nothing is spent.
 func (c Checker) CheckOne(ctx context.Context, id string) (Check, error) {
 	documents, _, err := c.Documents()
 	if err != nil {
@@ -86,8 +87,9 @@ func (c Checker) CheckOne(ctx context.Context, id string) (Check, error) {
 	if err != nil {
 		return Check{}, fmt.Errorf("read %s as %s holds it: %w", document.Path, short(head), err)
 	}
-	if len(text) > MaxDocumentBytes {
-		return cannotTell(fmt.Sprintf("the document is %d KiB, more than the %d KiB a quick check is sent, so nothing was sent", len(text)>>10, MaxDocumentBytes>>10))
+	parts, tooLarge := splitDocument(string(text), MaxDocumentBytes)
+	if tooLarge != "" {
+		return cannotTell(tooLarge)
 	}
 	change, err := evidence(ctx, c.Git, head, standing, MaxChangeBytes)
 	if err != nil {
@@ -96,19 +98,16 @@ func (c Checker) CheckOne(ctx context.Context, id string) (Check, error) {
 	if len(change) > MaxChangeBytes {
 		return cannotTell(fmt.Sprintf("the code it covers, or the change to it since its last check, is %d KiB, more than the %d KiB a quick check is sent, so nothing was sent", len(change)>>10, MaxChangeBytes>>10))
 	}
-	decision := budget.Decide(budget.Spent{}, budget.Limits{Turns: 1})
-	reply, err := c.Asker.Ask(ctx, decision.Permission, Request{ID: checkID, System: passSystemPrompt, Prompt: passPrompt(standing, head, string(text), change)})
-	check.Spent, check.Model, check.CostUSD, check.CostKnown = true, reply.Model, reply.CostUSD, reply.CostKnown
+	// A person's check is one document, so it may take one call for each of
+	// its parts and no more.
+	permit := func(calls int) (budget.Permission, bool) {
+		decision := budget.Decide(budget.Spent{Turns: calls}, budget.Limits{Turns: len(parts)})
+		return decision.Permission, decision.Permission.Granted()
+	}
+	message := func(part documentPart) string { return passPrompt(standing, head, part, change) }
+	got := askDocument(ctx, c.Asker, checkID, passSystemPrompt, parts, message, permit, "the check could not be made: ")
+	check.Spent, check.Model, check.CostUSD, check.CostKnown = true, got.Model, got.CostUSD, got.CostKnown
 	check.At = c.now()
-	if err != nil {
-		check.Answer, check.Reason = doccoverage.AnswerCannotTell, "the check could not be made: "+oneLine(err.Error())
-		return record()
-	}
-	answer, reason, err := readReply(reply.Text)
-	if err != nil {
-		check.Answer, check.Reason = doccoverage.AnswerCannotTell, err.Error()
-		return record()
-	}
-	check.Answer, check.Reason = answer, reason
+	check.Answer, check.Reason = got.Answer, got.Reason
 	return record()
 }
