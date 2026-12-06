@@ -198,3 +198,19 @@ func TestALandedMergeQueueCandidateGivesItsCheckResults(t *testing.T) {
 		t.Fatalf("with a problem it gives %+v", got)
 	}
 }
+
+// An environment's test covers what the path check running the same command
+// lists, which is how the check of the whole epic tells whether a pass on an
+// earlier commit stands for the one it reads; one no path check runs covers
+// nothing it can name.
+func TestAnEnvironmentsTestCoversWhatThePathCheckRunningItLists(t *testing.T) {
+	t.Parallel()
+	cfg := config.Config{
+		Environments: []config.Environment{{Name: "dashboard browser", Test: "make dashboard-browser"}, {Name: "phone", Test: "make phone"}},
+		PathChecks:   []config.PathCheck{{Command: "make adoption", Paths: "scripts/walk-adoption.paths"}, {Command: "make dashboard-browser", Paths: "scripts/dashboard-browser.paths"}},
+	}
+	got := environmentTestPaths(cfg)
+	if len(got) != 1 || got["dashboard browser"] != "scripts/dashboard-browser.paths" {
+		t.Errorf("the tests cover %v", got)
+	}
+}

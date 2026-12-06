@@ -26,6 +26,12 @@ func ReadPathPatterns(root, file string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	return ParsePathPatterns(file, content)
+}
+
+// ParsePathPatterns reads the patterns in content, the paths file named file as
+// some commit holds it, by the rules ReadPathPatterns gives.
+func ParsePathPatterns(file string, content []byte) ([]string, error) {
 	var patterns []string
 	scanner := bufio.NewScanner(bytes.NewReader(content))
 	for line := 1; scanner.Scan(); line++ {
