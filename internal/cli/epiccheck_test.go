@@ -14,6 +14,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/epiccheck"
 	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
+	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
@@ -137,6 +138,52 @@ func TestTheChildrenOfAMemberAreGivenAfterIt(t *testing.T) {
 	children := map[string][]string{"ep.2": {"ep.2.2", "ep.2.1"}, "ep.2.1": {"ep.2.1.1", "ep.2"}}
 	if got := strings.Join(descendants("ep.2", children, map[string]bool{}), ","); got != "ep.2.1,ep.2.1.1,ep.2.2" {
 		t.Fatalf("descendants = %s", got)
+	}
+}
+
+// An environment that passed where the harness runs the declared checks, in a run
+// of an item the operator took out of the epic or of a child it holds, is still
+// given as proof of a person's step, naming the item taken out; an item put back
+// is a member and is not read again here, and an item with no such pass gives
+// nothing.
+func TestAPassRecordedByAnItemTakenOutOfTheEpicIsStillGiven(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	store, err := runstate.NewStore(root, "yoyodyne")
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := time.Date(2026, 12, 6, 7, 10, 0, 0, time.UTC)
+	browser := runstate.EnvironmentCheck{Name: "dashboard browser", Result: runstate.EnvironmentPassed, Where: "harness", Machine: true, StartedAt: at, DurationMilliseconds: 1000}
+	ranWith := func(item string, checks ...runstate.EnvironmentCheck) string {
+		run := recordedRun(t, store, runstate.StatusSucceeded, item, at)
+		run.Environments = checks
+		saveRun(t, store, run)
+		return run.RunID
+	}
+	removed := ranWith("ep.5", browser)
+	child := ranWith("ep.5.1", browser)
+	ranWith("ep.3", runstate.EnvironmentCheck{Name: "dashboard browser", Result: runstate.EnvironmentFailed, Where: "harness", StartedAt: at})
+	ranWith("ep.2", browser)
+	epic := epicscope.Epic{
+		Members: []epicscope.Member{{WorkItemID: "ep.2"}},
+		Removed: []epicscope.Removal{{WorkItemID: "ep.5"}, {WorkItemID: "ep.3"}, {WorkItemID: "ep.2"}, {WorkItemID: "ep.5"}},
+	}
+	checks := epicChecks{components{store: store}, nil}
+	var given epiccheck.Given
+	if err := checks.takenOutEnvironments(epic, map[string][]string{"ep.5": {"ep.5.1"}}, &given); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, passed := range given.Environments {
+		got = append(got, passed.Run+" "+passed.WorkItemID+" "+passed.TakenOut)
+	}
+	if want := []string{removed + " ep.5 ep.5", child + " ep.5.1 ep.5"}; !slices.Equal(got, want) {
+		t.Fatalf("the passes given are %q, want %q", got, want)
+	}
+	var none epiccheck.Given
+	if err := checks.takenOutEnvironments(epicscope.Epic{Removed: []epicscope.Removal{{WorkItemID: "ep.3"}}}, nil, &none); err != nil || len(none.Environments) != 0 {
+		t.Fatalf("an item taken out with no pass gives %+v, %v", none.Environments, err)
 	}
 }
 

@@ -56,9 +56,9 @@ type Member struct {
 // names the items the operator took out. Again is a check made again on new
 // approved heads after a change handed over was repaired (Entry.Repaired), which
 // is not a round of correction. Environments is every environment's check and
-// test that passed where the harness runs them in the members' runs
-// (EnvironmentsPassed), which is what shows a step a person takes to set one up
-// was taken.
+// test that passed where the harness runs them, in the runs of the members and of
+// the items taken out (EnvironmentsPassed), which is what shows a step a person
+// takes to set one up was taken.
 type Given struct {
 	Epic         epicscope.Epic
 	Entry        epicprogress.Entry

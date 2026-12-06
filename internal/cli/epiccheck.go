@@ -305,6 +305,9 @@ func (e epicChecks) given(ctx context.Context, epic epicscope.Epic) (epiccheck.G
 			}
 		}
 	}
+	if err := e.takenOutEnvironments(epic, children, &given); err != nil {
+		return epiccheck.Given{}, "", err
+	}
 	// The heads handed over now, before a check under way puts back the ones it read.
 	given.Again = given.HandedOver && entry.Repaired(epic, given.Commits)
 	id, underway := entry.CheckUnderway()
@@ -324,6 +327,33 @@ func (e epicChecks) given(ctx context.Context, epic epicscope.Epic) (epiccheck.G
 		given.Commits = []string{head}
 	}
 	return given, id, nil
+}
+
+// takenOutEnvironments adds the environments that passed where the harness runs
+// the declared checks in runs of each item the operator took out of the epic, and
+// of every child it holds. Such an item is not a member and its change is not
+// read, but a step a person took on this machine stays taken when the item that
+// recorded the proof leaves the epic (epiccheck.Environment).
+func (e epicChecks) takenOutEnvironments(epic epicscope.Epic, children map[string][]string, given *epiccheck.Given) error {
+	read := map[string]bool{}
+	for _, removal := range epic.Removed {
+		id := removal.WorkItemID
+		if read[id] || !epic.TakenOut(id) {
+			continue
+		}
+		read[id] = true
+		for _, part := range slices.Concat([]string{id}, descendants(id, children, map[string]bool{})) {
+			runs, err := e.parts.store.Runs(part)
+			if err != nil {
+				return fmt.Errorf("read the runs of %s, taken out of the epic: %w", part, err)
+			}
+			for _, passed := range epiccheck.EnvironmentsPassed(part, runs) {
+				passed.TakenOut = id
+				given.Environments = append(given.Environments, passed)
+			}
+		}
+	}
+	return nil
 }
 
 // descendants is every child an item holds in the tracker, at any depth, in order.
