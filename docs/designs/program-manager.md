@@ -18,7 +18,7 @@ covers:
     - internal/runstate/stopcause.go
     - internal/orchestrator/stopcauses.go
     - internal/factoryflow
-checked_at: d7b37999fed3cbd2d06b384cce12d32f1599ba69
+checked_at: f7dc4219b97fcaad5d735cf5c9fd3c5bd54d071e
 status: active
 revisions:
     - action: created
@@ -101,6 +101,10 @@ revisions:
       by: architect
       at: 2026-12-03T23:54:08.824381Z
       reason: 'yoyodyne-ihd7.8: the program manager design names the code it describes: the lane settings, the conversation''s lane check, the lane report as written, stored and opened, the instances and their status, the passes, the requests batched to the Lead Product Manager, repeated stop causes, and what the factory-flow instance reads. All exist on main at 496a57a02c. The section''s words are unchanged.'
+    - action: amended
+      by: architect
+      at: 2026-12-06T04:56:22.071616Z
+      reason: 'Checked against main at f7dc4219 for the item on checking large designs one section at a time (yoyodyne-48oo). Two paragraphs had gone false: a trigger can now name its own model (yoyodyne-ifd.434.55, landed November 22), and the supervisor''s maintenance pass has acted on restart requests since yoyodyne-ifd.413 landed on September 30. This also carries out the approved change to the models wording (amendment a2d01a0c). The rest of the section is unchanged.'
 approvals:
     - policy: approvals.designs
       revision: 6
@@ -172,6 +176,11 @@ approvals:
       by: harness
       at: 2026-12-03T23:54:08.824381Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4995, for document-4995.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 20
+      by: harness
+      at: 2026-12-06T04:56:22.071616Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5205, for document-5205.1 under the automatic approval policy
 ---
 # The program manager: one role type, one lane per instance, requests batched to the Lead Product Manager
 
@@ -289,9 +298,9 @@ A pass is one firing of a recurring task, and every rule the design for recurrin
 
 Another role that wants a pass asks the Lead Product Manager for one. The scheduler takes an open request at its next pull as it takes a due recurring task, under every rule above: the intake hold does not stop it, the spending pause does, and it waits while a turn is in flight on the instance's conversation. At most one request per instance is open; a request made while one is open is appended as joined to it, and its focus is added to the open one's. A pass taken from a request records the request it answers, and that pass's record closes the request, completed or failed; whoever asked sees a failure on the request and may ask again. A request that cannot start yet waits, with the reason recorded on it, and is never dropped for age. A request is handed the events past the instance's cursors, if it has any, as a scheduled pass would be. An operator's turn in the instance's conversation is a conversation, not a pass, and asks for nothing.
 
-**Models.** Today every pass asks for the agent's `model`, and so does an operator's turn in the instance's conversation: a trigger carries how often and on what, and names no model. Piece 8 of [the cost design](reducing-what-the-factory-costs.md) adds an optional model to a scheduled trigger, set by the development manager through her configuration route and applying only to the passes that trigger starts; until that build lands, a trigger names no model. A recurring task's own model, which yoyodyne-ifd.420 shipped, is a separate setting and is unchanged by this.
+**Models.** A pass asks for the agent's `model` unless the instance's `triggers` block names one of its own. `triggers.model`, which piece 8 of [the cost design](reducing-what-the-factory-costs.md) called for and the build letting a trigger name its own model (yoyodyne-ifd.434.55) shipped, names either a model or one of the kinds `execution.model_kinds` names for the agent's provider, such as `cheaper`. It applies only to the passes the triggers start: the scheduled pass and a pass its events wake. A pass somebody asked for, an operator's turn in the instance's conversation, and every other turn there ask for the agent's own model. It chooses a model and nothing more: the account, the failover alternate, and what the role may do stay the agent's. A selector that is not one model name, or a kind the agent's provider does not name, is refused when the configuration loads. A recurring task's own model, which yoyodyne-ifd.420 shipped, is a separate setting and is unchanged by this.
 
-**Restarts.** `service.request-restart` writes one durable request naming a part the `services` section declares. The supervisor's periodic pass is the only executor: it treats a requested restart as it treats a death, under its own backoff and its bound of five restarts in two minutes, refuses one while the record of a provider outage stands, and records what it did on the request. At most one open request per part per instance; a second is refused while the first is unanswered. Until yoyodyne-ifd.413 lands, a request is recorded, shown on the instance's report and in the standing, and acted on by nothing, and the pass is told so in the result. No program manager restarts anything itself, kills anything, or invokes anything: noticing surfaces do not restart processes, and the harness is the only invoker.
+**Restarts.** `service.request-restart` writes one durable request naming a part the `services` section declares. The supervisor's maintenance pass is the only thing that acts on one: each pass answers every open request with what the supervisor did and records that answer on the request. A part it restarts is stopped and started again under the supervisor's own backoff, counted against its bound of five restarts in two minutes as a death would be. It restarts nothing while restarts are held, as they are while the record of a provider outage stands, and it declines, with the reason, a part already down and being started again, a part left down after reaching its restart bound, and the scheduler, which a request never stops because stopping it would cancel the runs it hosts. At most one open request per part per instance; a second is refused while the first is unanswered. No program manager restarts anything itself, kills anything, or invokes anything: noticing surfaces do not restart processes, and the harness is the only invoker.
 
 ## The lane report
 
