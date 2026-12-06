@@ -14,6 +14,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/budget"
 	"github.com/mason-bryant/yoyodyne/internal/checks"
+	"github.com/mason-bryant/yoyodyne/internal/config"
+	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/epiccheck"
 	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
@@ -123,6 +125,7 @@ func (e epicChecks) checker() (epiccheck.Checker, error) {
 	if err != nil {
 		return epiccheck.Checker{}, err
 	}
+	git := doccoverage.Git{Process: e.parts.runner, Directory: e.parts.repository}
 	return epiccheck.Checker{
 		Progress:  store,
 		MayStart:  e.parts.wouldStart(),
@@ -131,7 +134,28 @@ func (e epicChecks) checker() (epiccheck.Checker, error) {
 		Queued:    e.queued,
 		Recorded:  runs.List,
 		RunChecks: e.runChecks,
+		TestPaths: environmentTestPaths(cfg),
+		Changed:   git.ChangedBetween,
+		Show:      git.Show,
 	}, nil
+}
+
+// environmentTestPaths is, by environment, the paths file of the path check
+// whose command is that environment's test: the files the test covers, which is
+// what says whether its pass on one commit stands for another. An environment
+// whose test no path check runs has none.
+func environmentTestPaths(cfg config.Config) map[string]string {
+	paths := map[string]string{}
+	for _, environment := range cfg.Environments {
+		test := strings.TrimSpace(environment.Test)
+		for _, check := range cfg.PathChecks {
+			if test != "" && strings.TrimSpace(check.Command) == test {
+				paths[environment.Name] = check.Paths
+				break
+			}
+		}
+	}
+	return paths
 }
 
 // queued is every merge queue candidate that landed as the commit it was checked
