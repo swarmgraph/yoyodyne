@@ -65,7 +65,7 @@
         "work_item_id": "yoyodyne-ifd.230",
         "says": "a locked checkout record names a folder that is gone"
       },
-      "last_pass_label": "stopped on something somebody has to look at"
+      "last_pass_label": "stopped, and the development manager's to act on"
     },
     {
       "repository": "yoyodyne",
@@ -112,9 +112,10 @@
         "outcome": "stopped",
         "entry_id": "mqe-5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d",
         "work_item_id": "yoyodyne-ifd.231",
-        "says": "the forge refused the harness's token access"
+        "says": "the forge refused the harness's token access",
+        "person_only": "credential"
       },
-      "last_pass_label": "stopped on something somebody has to look at"
+      "last_pass_label": "stopped, and the operator's to act on: only a person can, for a credential or account only a person holds"
     },
     {
       "repository": "yoyodyne",

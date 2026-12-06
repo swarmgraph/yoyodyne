@@ -20,6 +20,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/ownership"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -188,10 +189,22 @@ func modeWords(mode runstate.MergeQueueMode) string {
 
 // passLabel is what a pass came to as every surface labels it: a pass waiting
 // because a step could not reach GitHub says so, and when the queue next tries
-// is in what the pass says (runstate.MergeQueueGitHubWait.Says).
+// is in what the pass says (runstate.MergeQueueGitHubWait.Says). A stopped
+// pass names who has to act on it from its first stop, by the ownership
+// registry's answer for a queue entry that is not moving, the same answer the
+// attention line gives once the stop repeats (markRepeatedStops); what the
+// stop is stays in what the pass says.
 func passLabel(pass runstate.MergeQueuePass) string {
 	if pass.Outcome == runstate.MergeQueuePassWaiting && pass.GitHubWait != nil {
 		return "waiting for GitHub to be reachable again"
+	}
+	if pass.Outcome == runstate.MergeQueuePassStopped {
+		answer := ownership.Resolve(ownership.KindMergeQueueOverdue, ownership.Record{Reason: ownership.OperatorReason(pass.PersonOnly)})
+		label := "stopped, and " + answer.Owner.Possessive() + " to act on"
+		if reason := answer.ReasonSays(); reason != "" {
+			label += ": only a person can, for " + reason
+		}
+		return label
 	}
 	return passWords(pass.Outcome)
 }
