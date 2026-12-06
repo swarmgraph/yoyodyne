@@ -33,6 +33,26 @@ const KindInvariant = string(artifact.KindInvariant)
 // a feature was meant to be built rather than how its part works today.
 const kindPart = string(artifact.KindPart)
 
+// kindGuide is the kind of a guide: a document written for a person using or
+// running the product, naming the code it covers. A guide is listed, checked
+// after a landing and handed to runs like any document that covers code, after
+// the part descriptions and before the designs.
+const kindGuide = string(artifact.KindGuide)
+
+// handOrder is where a document of a kind comes in what a run or a reviewer is
+// handed: part descriptions, then guides, then every other document
+// (docs/designs/documents-pass.md, decision 1).
+func handOrder(kind string) int {
+	switch kind {
+	case kindPart:
+		return 0
+	case kindGuide:
+		return 1
+	default:
+		return 2
+	}
+}
+
 // Document is one document that may describe code, as its header states it.
 type Document struct {
 	ID    string `json:"id"`
@@ -203,8 +223,8 @@ func inAny(file string, folders []string) bool {
 }
 
 // ForPaths returns the documents that cover any of paths, in the order a run
-// or a reviewer is handed them: part descriptions first, then every other
-// document, each nearest the paths first and then in id order. A path may be a
+// or a reviewer is handed them: part descriptions first, then guides, then
+// every other document, each nearest the paths first and then in id order. A path may be a
 // file or a folder. A document covers a folder it names, one inside it, or one
 // holding it, so an item that names a whole folder is handed what describes
 // the code inside it. Invariants are left out: every run is handed those
@@ -243,9 +263,9 @@ func ForPaths(documents []Document, paths []string) []Document {
 		}
 	}
 	sort.SliceStable(matches, func(i, j int) bool {
-		partI, partJ := matches[i].document.Kind == kindPart, matches[j].document.Kind == kindPart
-		if partI != partJ {
-			return partI
+		orderI, orderJ := handOrder(matches[i].document.Kind), handOrder(matches[j].document.Kind)
+		if orderI != orderJ {
+			return orderI < orderJ
 		}
 		if matches[i].depth != matches[j].depth {
 			return matches[i].depth > matches[j].depth

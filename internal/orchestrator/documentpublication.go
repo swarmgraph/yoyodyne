@@ -1602,23 +1602,28 @@ func documentRouteRefusal(cfg config.Config, changed []string) error {
 }
 
 // documentRouteDirectories are the folders a document may land from: every
-// artifact home, and the parts folder where part descriptions are filed.
+// artifact home, the parts folder where part descriptions are filed, and the
+// guides folder where guides are filed.
 //
-// The parts folder is added here rather than to artifacthome.Homes because
+// The parts and guides folders are added here rather than to
+// artifacthome.Homes because
 // those homes are also the protected paths a developer's change may not touch,
 // and a developer whose change makes a part description untrue corrects it in
 // that same change (config.DefaultParts). A part description is the
 // architect's document all the same, confirmed under approvals.designs as a
 // design is, so it lands through the same reviewed run rather than being put
-// to the operator.
+// to the operator. A guide is the same: the architect's, corrected by a
+// developer in the change that makes it untrue (config.DefaultGuides).
 func documentRouteDirectories(cfg config.Config) []string {
 	homes := artifacthome.Homes(cfg)
-	directories := make([]string, 0, len(homes)+1)
+	directories := make([]string, 0, len(homes)+2)
 	for _, home := range homes {
 		directories = append(directories, home.Directory)
 	}
-	if parts := cfg.Product.PartsHome(); !slices.Contains(directories, parts) {
-		directories = append(directories, parts)
+	for _, folder := range []string{cfg.Product.PartsHome(), cfg.Product.GuidesHome()} {
+		if !slices.Contains(directories, folder) {
+			directories = append(directories, folder)
+		}
 	}
 	return directories
 }

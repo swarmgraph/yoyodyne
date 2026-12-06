@@ -44,6 +44,9 @@ var artifactOwners = map[artifact.Kind]domain.AgentRole{
 	// A part description arrived after the conversion, and is the architect's
 	// as the design for design document upkeep says.
 	artifact.KindPart: domain.RoleArchitect,
+	// A guide arrived later still, and is the architect's as the documents
+	// pass design says.
+	artifact.KindGuide: domain.RoleArchitect,
 	// An invariant written as a document answers to the owner invariant.Authorize
 	// always named.
 	artifact.KindInvariant: domain.RoleArchitect,

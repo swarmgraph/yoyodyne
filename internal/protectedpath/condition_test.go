@@ -252,6 +252,55 @@ func TestOwnedDocumentsAreTheArtifactStores(t *testing.T) {
 	}
 }
 
+// A guide is a developer's to correct in the change that makes it untrue, so
+// a change touching the guides folder is not refused, and a done-condition
+// naming a guide, by path or by id, is one a developer run can meet. A guide
+// the store refused is left out the same way.
+func TestAGuideIsADevelopersToCorrect(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	write := func(relative, content string) {
+		t.Helper()
+		path := filepath.Join(root, filepath.FromSlash(relative))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("docs/guides/running/starting-the-product.md", "---\nid: starting-the-product\nkind: guide\ntitle: Starting the product\ncovers:\n    - internal/supervisor\nstatus: active\nrevisions:\n    - action: created\n      by: architect\n      at: 2026-12-06T18:00:00Z\n      reason: moved in\n---\n# Starting\n")
+	write("docs/guides/broken-guide.md", "no frontmatter here\n")
+	write("docs/designs/slack-reporting-design.md", "no frontmatter here\n")
+	product := config.Product{
+		Specifications: config.DefaultSpecifications,
+		Designs:        config.DefaultDesigns,
+		Decisions:      config.DefaultDecisions,
+		Invariants:     config.DefaultInvariants,
+	}
+	documents, err := OwnedDocuments(root, product)
+	if err != nil {
+		t.Fatalf("OwnedDocuments() error = %v", err)
+	}
+	if len(documents) != 1 || documents[0].Path != "docs/designs/slack-reporting-design.md" {
+		t.Fatalf("OwnedDocuments() = %v, want only the design", documents)
+	}
+	homes := ArtifactHomes(config.Config{Product: product}, documents...)
+	for _, condition := range []string{
+		"Done means docs/guides/running/starting-the-product.md says the product starts with the machine.",
+		"Done means the starting-the-product document says the product starts with the machine.",
+		"Done means docs/guides/broken-guide.md is mended.",
+	} {
+		if conditions := homes.Ungranted(condition, "", nil); len(conditions) != 0 {
+			t.Errorf("Ungranted(%q) = %#v, want none", condition, conditions)
+		}
+	}
+	if refused := Protect(config.Config{Product: product}).Refused([]string{"docs/guides/running/starting-the-product.md", "internal/supervisor/start.go"}, nil); len(refused) != 0 {
+		t.Fatalf("Refused() = %v, want a change to a guide let through", refused)
+	}
+}
+
 // yoyodyne-ifd.330, as the product manager admitted it at turn 468: the
 // architect's design work by its title and by its done-means, naming no
 // document, and naming no executor. Nothing refused it, it read as ready, and
