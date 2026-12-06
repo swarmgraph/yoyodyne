@@ -214,7 +214,7 @@ func TestTheQueueStandsInOnlyForAWholeCheckItsOwnChecksCovered(t *testing.T) {
 			generation: func() runstate.MergeQueueGeneration { g := all; g.Candidate = "another"; return g }(), want: "no finished check of its own candidate"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			got := mergeQueueStandsIn(test.run, test.mode, test.generation, paths, queueDeclaration{})
+			got := mergeQueueStandsIn(test.run, test.mode, test.generation, paths, queueDeclaration{}, nil)
 			if test.want == "" && got != "" {
 				t.Fatalf("mergeQueueStandsIn() = %q, want it to stand in", got)
 			}
@@ -390,5 +390,102 @@ func TestAChangeLeftToTheHarnessQueueIsNotMovedToTheForgesQueue(t *testing.T) {
 	defer cancel()
 	if pass := r.driver().Pass(ctx, outcome.MergeQueue.Key()); pass.Outcome != runstate.MergeQueuePassLanded {
 		t.Fatalf("Pass() = %#v, want the change landed from the harness's queue", pass)
+	}
+}
+
+// A run whose change is Markdown wholly inside the artifact homes leaves its
+// whole check to the queue like any narrowed run, because it cannot tell which
+// checks the queue will choose. The queue checks that candidate with the
+// project's document checks alone, and those stand in for the whole check, so
+// the change lands on the first pass rather than stopping the queue for want of
+// checks it never runs on a document.
+func TestAMarkdownOnlyChangeLeftToTheQueueLandsOnTheDocumentChecks(t *testing.T) {
+	t.Parallel()
+
+	repository := pipelineRepository(t)
+	goModuleChange(t, repository)
+	develop := func(request backend.RunRequest) error {
+		directory := filepath.Join(request.WorkingDirectory, "docs", "parts")
+		if err := os.MkdirAll(directory, 0o755); err != nil {
+			return err
+		}
+		return os.WriteFile(filepath.Join(directory, "queue.md"), []byte("# The queue\n\nIt lands documents on their own checks.\n"), 0o600)
+	}
+	tracker := &orchestratortest.Tracker{Item: beads.WorkItem{ID: "yoyodyne-task", Title: "Correct a part description", Status: "open"}}
+	provider := orchestratortest.RoleBackend(develop, approveVerdict, approveVerdict, approveVerdict)
+	check, told := toldCheck(t)
+	pipeline, runs := newAutomaticPipeline(t, repository, tracker, provider, []string{check})
+	documentRan := filepath.Join(t.TempDir(), "document-check-ran")
+	pipeline.Config.DocumentChecks = []string{"touch " + documentRan}
+	pipeline.Config.Execution.MergeQueue = true
+	queue, err := runstate.NewMergeQueueStore(t.TempDir(), "yoyodyne")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pipeline.MergeQueue = queue
+	r := &queueRun{repository: repository, tracker: tracker, pipeline: pipeline, runs: runs, queue: queue}
+
+	outcome := r.run(t)
+	if outcome.Status != runstate.StatusSucceeded || outcome.MergeQueue == nil {
+		t.Fatalf("Run() = %#v, want the approved change admitted to the queue", outcome)
+	}
+	state, err := runs.Load(outcome.RunID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if state.ChecksPassed == nil || !state.ChecksPassed.WholeLeftToQueue {
+		t.Fatalf("evidence = %#v, want the narrowed checks left to the queue, as this case is about", state.ChecksPassed)
+	}
+	ranBefore := readTold(t, told)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	if pass := r.driver().Pass(ctx, outcome.MergeQueue.Key()); pass.Outcome != runstate.MergeQueuePassLanded {
+		t.Fatalf("Pass() = %#v, want the Markdown change landed without a stop", pass)
+	}
+	if _, err := os.Stat(documentRan); err != nil {
+		t.Fatalf("the document checks did not run on the candidate: %v", err)
+	}
+	if got := readTold(t, told); !slices.Equal(got, ranBefore) {
+		t.Fatalf("the configured check was told %q, want it not run again by the queue on a document's candidate (it ran %q before review)", got, ranBefore)
+	}
+	settled, err := runs.Load(outcome.RunID)
+	if err != nil || settled.ChecksPassed == nil || !strings.Contains(settled.ChecksPassed.WholeBy, gitLine(t, repository, "rev-parse", "main")) {
+		t.Fatalf("run evidence = %#v, %v; want the queue's check of the landed commit named", settled.ChecksPassed, err)
+	}
+	if !tracker.Closed {
+		t.Fatal("the item was not settled on the queue's landing")
+	}
+}
+
+// For a change wholly inside the artifact homes, the document checks are what
+// the queue owes the run, and they have to have passed on the candidate.
+func TestTheDocumentChecksStandInForADocumentsWholeCheck(t *testing.T) {
+	t.Parallel()
+
+	finished := time.Now()
+	generation := func(results ...runstate.MergeQueueCheckResult) runstate.MergeQueueGeneration {
+		g := runstate.MergeQueueGeneration{Number: 1, EntryID: "entry", TargetBranch: "main", TargetBase: "base", Candidate: "candidate"}
+		g.CheckRun = &runstate.MergeQueueCheckEvidence{Binding: g.Binding(), FinishedAt: &finished, Results: results}
+		return g
+	}
+	run := runstate.State{RunID: "run-1", ChecksPassed: &runstate.ChecksPassed{
+		Commands: []string{"make fmtcheck", "make test", "make vet"}, Narrowed: checks.NoGoPackages + " (the change touches none)", WholeLeftToQueue: true,
+	}}
+	declared := queueDeclaration{Checks: []string{"make fmtcheck", "make test", "make vet"}}
+	documents := []string{"make doccheck"}
+	passed := generation(runstate.MergeQueueCheckResult{Command: "make doccheck", Passed: true})
+
+	if got := mergeQueueStandsIn(run, runstate.MergeQueueHarness, passed, nil, declared, documents); got != "" {
+		t.Fatalf("mergeQueueStandsIn() = %q, want the document checks to stand in", got)
+	}
+	failed := generation(runstate.MergeQueueCheckResult{Command: "make doccheck"})
+	if got := mergeQueueStandsIn(run, runstate.MergeQueueHarness, failed, nil, declared, documents); !strings.Contains(got, "make doccheck did not pass") {
+		t.Fatalf("mergeQueueStandsIn() = %q, want it refused naming the document check that failed", got)
+	}
+	// Read as code, the same candidate is the stop the queue made before: the
+	// checks the run left are not among the ones it ran.
+	if got := mergeQueueStandsIn(run, runstate.MergeQueueHarness, passed, nil, declared, nil); !strings.Contains(got, "make test is not among the queue's checks") {
+		t.Fatalf("mergeQueueStandsIn() = %q, want a code candidate refused for the checks it did not run", got)
 	}
 }

@@ -30,13 +30,27 @@ package orchestrator
 //     stood in: the entry, the generation, and the commit checked, which is
 //     the commit that landed (mergeQueueWholeBy).
 //
+// A change wholly inside the artifact homes, in a project that declares
+// document checks, is checked by the queue with the document checks alone, as
+// a document's own landing is (docs/designs/document-landing-route.md, rule 3).
+// A run cannot tell beforehand which of the two its candidate will be, so it
+// leaves its whole check to the queue either way, and for such a change the
+// document checks passing on the candidate is what stands in for it: they are
+// what the project declares a document change needs, and the narrowed checks
+// the run left cover code the change does not touch. The queue reads which of
+// the two an entry is in one place (Pipeline.entryDocumentChecks), both when it
+// chooses the checks and here, so it never chooses the document checks and then
+// stops for want of the others.
+//
 // mergeQueueStandsIn reads the same conditions at the promotion, once more,
 // from the run's record and the generation the promotion intends to land. With
 // the two above holding, nothing reaches it uncovered; it is there so that a
 // record nothing current writes — an entry moved to the forge's queue before
 // transfers refused it, or a run record that could not be read when the
 // candidate's checks were chosen — lands nothing on a check that did not cover
-// it, and the queue's pass stops naming what was not shown.
+// it, and the queue's pass stops naming what was not shown. The development
+// manager is who acts on that stop: status and the dashboard name her on the
+// queue's last pass (readmodel's passLabel).
 
 import (
 	"fmt"
@@ -49,8 +63,11 @@ import (
 // mergeQueueStandsIn is why the queue's check of generation does not stand in
 // for the whole check run left to it, and empty where it does or the run left
 // it nothing. mode is the entry's mode, and pathChecks the project's path
-// checks, which the queue does not run.
-func mergeQueueStandsIn(run runstate.State, mode runstate.MergeQueueMode, generation runstate.MergeQueueGeneration, pathChecks []config.PathCheck, declaration queueDeclaration) string {
+// checks, which the queue does not run. documentChecks is the document checks
+// where the entry's change is wholly inside the artifact homes
+// (Pipeline.entryDocumentChecks), and nil otherwise: where it is set, those
+// checks passing on the candidate stand in for the whole check.
+func mergeQueueStandsIn(run runstate.State, mode runstate.MergeQueueMode, generation runstate.MergeQueueGeneration, pathChecks []config.PathCheck, declaration queueDeclaration, documentChecks []string) string {
 	passed := run.ChecksPassed
 	if passed == nil || !passed.WholeLeftToQueue {
 		return ""
@@ -73,7 +90,12 @@ func mergeQueueStandsIn(run runstate.State, mode runstate.MergeQueueMode, genera
 		results[result.Command] = result
 	}
 	wanted := leftToQueue(run, nil, pathChecks)
-	if declaration.declared() {
+	switch {
+	case len(documentChecks) > 0:
+		// The queue ran the document checks alone on a change wholly inside the
+		// artifact homes, and those stand in for the whole check.
+		wanted = documentChecks
+	case declaration.declared():
 		// The queue ran the list the project declared for it, so that list, and
 		// the narrowed race check where this change owes one, is what stands in
 		// for the whole check: a check the project took off the list is not owed
@@ -116,7 +138,7 @@ func mergeQueueWholeBy(entry runstate.MergeQueueEntry, completion runstate.Merge
 			order, id = other.EntryOrder, other.EntryID
 		}
 	}
-	return fmt.Sprintf("the merge queue's checks of entry %d (%s), generation %d: every check the queue ran, the ones this run narrowed among them, passed told the whole module on candidate %s, the commit that landed on %s",
+	return fmt.Sprintf("the merge queue's checks of entry %d (%s), generation %d: every check the queue ran passed on candidate %s, the commit that landed on %s; those are the checks told the whole module, the ones this run narrowed among them, or for a change wholly inside the artifact homes the project's document checks",
 		order, id, completion.Generation, completion.Landed, entry.TargetBranch)
 }
 

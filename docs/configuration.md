@@ -3444,7 +3444,15 @@ nothing. Nothing about it can stop the queue:
   does not run it. The item's admission note says the whole pass was left to
   the queue, and once the change lands the run's record names the queue's
   check that stood in, in `checks_passed.whole_by`: the queue entry, the
-  generation, and the commit that landed.
+  generation, and the commit that landed. A change wholly inside the artifact
+  homes or the parts folder, in a project that declares `document_checks`, is
+  the other exception: the queue checks its candidate with the document checks
+  alone, as it checks any document, and those passing on it stand in for the
+  whole pass, because they are what the project declares a document change
+  needs and the checks the run narrowed cover code it does not touch. A run
+  cannot tell beforehand which of the two its candidate will be, so it leaves
+  the whole pass to the queue either way, and the queue never stops such a
+  change for want of checks it does not run on a document.
 - **Such a change goes to the harness's queue or is checked here first.**
   Where admission would choose the forge's own merge queue, which lands a
   commit this harness never checks, nothing is admitted: the run checks the

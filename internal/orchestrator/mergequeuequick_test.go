@@ -200,7 +200,7 @@ func TestWithChecksOnCIACandidateRunsOnlyTheQuickChecksAndLandsOnTheForgesPass(t
 	}
 	// The check the run left whole to the queue is covered by the forge's.
 	if refusal := mergeQueueStandsIn(runstate.State{RunID: "run", ChecksPassed: &runstate.ChecksPassed{WholeLeftToQueue: true, Commands: []string{queueChecks[1]}}},
-		runstate.MergeQueueHarness, generation, nil, queueDeclaration{}); refusal != "" {
+		runstate.MergeQueueHarness, generation, nil, queueDeclaration{}, nil); refusal != "" {
 		t.Fatalf("mergeQueueStandsIn() = %q, want the forge's checks to stand in", refusal)
 	}
 }

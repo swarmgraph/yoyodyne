@@ -170,3 +170,43 @@ func summaryCarries(answer SummaryAnswer, title, waitingOn string) bool {
 	}
 	return false
 }
+
+// A queue's first stop already names who acts and what the stop is, on every
+// surface that prints the queue's last pass: the development manager where no
+// act only a person can take was established, and the operator, with the
+// reason, where one was. The stop that left a run's whole check uncovered is
+// the development manager's.
+func TestAQueuesFirstStopNamesWhoActsAndWhatItIs(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 12, 6, 21, 13, 0, 0, time.UTC)
+	_, head := repeatedStopQueues(nil)
+	uncovered := "run run-11 left checking its change over the whole module to this harness's merge queue, and the queue's check of generation 1's candidate f0a77605d969 does not cover it: make vet is not among the queue's checks"
+	credential := stoppedOn(head, at, "the forge refused the harness's token access")
+	credential.PersonOnly = ownership.PersonCredential
+
+	for _, test := range []struct {
+		name string
+		pass runstate.MergeQueuePass
+		want []string
+	}{
+		{name: "a stop no person has to act on", pass: stoppedOn(head, at, uncovered), want: []string{"stopped, and the development manager's to act on", uncovered}},
+		{name: "a stop on a credential", pass: credential, want: []string{"stopped, and the operator's to act on: only a person can, for ", "the forge refused the harness's token access"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			queues, _ := repeatedStopQueues([]runstate.MergeQueuePass{test.pass})
+			standing := ReadStanding(context.Background(), Sources{MergeQueues: queues, Now: func() time.Time { return at }})
+			if len(standing.MergeQueues) != 1 || !strings.HasPrefix(standing.MergeQueues[0].LastPassLabel, test.want[0]) {
+				t.Fatalf("last pass label = %+v, want it to begin %q", standing.MergeQueues, test.want[0])
+			}
+			rendered := standing.RenderMergeQueues()
+			for _, want := range test.want {
+				if !strings.Contains(rendered, want) {
+					t.Fatalf("status does not say %q:\n%s", want, rendered)
+				}
+			}
+			if strings.Contains(rendered, "somebody has to look at") {
+				t.Fatalf("status still names nobody:\n%s", rendered)
+			}
+		})
+	}
+}

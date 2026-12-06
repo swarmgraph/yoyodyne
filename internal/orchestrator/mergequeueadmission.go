@@ -80,7 +80,11 @@ type MergeQueueAdmissions interface {
 // them to pass on that exact candidate (mergequeuewhole.go). A path check is
 // left out: the queue never runs one, and its result before review is already
 // its whole one. A run record that cannot be read adds nothing here; the
-// promotion reads it again and refuses on what it cannot read.
+// promotion reads it again and refuses on what it cannot read. A change wholly
+// inside the artifact homes is the exception: it runs the document checks
+// alone, and those stand in for the whole check its run left to the queue,
+// because they are what the project declares a document change needs and the
+// narrowed checks cover code such a change does not touch (mergequeuewhole.go).
 //
 // Where checks on CI is on, every other entry runs only the quick local checks
 // and the forge's required checks on its candidate stand in for the rest
@@ -130,8 +134,8 @@ func listedOthers(generation runstate.MergeQueueGeneration) []runstate.MergeQueu
 // entryQueueChecks is the checks entry's candidate runs where it carries that
 // entry alone.
 func (p *Pipeline) entryQueueChecks(ctx context.Context, paths changedPathReader, entry runstate.MergeQueueEntry, generations []runstate.MergeQueueGeneration) runstate.MergeQueueCheckConfiguration {
-	if len(p.Config.DocumentChecks) > 0 && (queueOrder{pipeline: p, paths: paths}).documentKind(ctx, entry) {
-		return runstate.NewMergeQueueCheckConfiguration(p.Config.DocumentChecks)
+	if documents := p.entryDocumentChecks(ctx, paths, entry); len(documents) > 0 {
+		return runstate.NewMergeQueueCheckConfiguration(documents)
 	}
 	if p.forgeChecksStandIn() && forgeChecksFellBack(generations) == "" {
 		return p.quickQueueChecks(entry)
@@ -146,6 +150,19 @@ func (p *Pipeline) entryQueueChecks(ctx context.Context, paths changedPathReader
 		}
 	}
 	return runstate.NewMergeQueueCheckConfiguration(commands)
+}
+
+// entryDocumentChecks is the project's document checks where entry's change is
+// wholly inside the artifact homes and the project declares any, which are
+// then every check the queue runs for that entry alone, and nil otherwise. It
+// is the one place the queue answers that question, both when it chooses the
+// entry's checks and when it reads whether they stood in for the whole check
+// its run left to the queue (mergeQueueStandsIn), so the two never disagree.
+func (p *Pipeline) entryDocumentChecks(ctx context.Context, paths changedPathReader, entry runstate.MergeQueueEntry) []string {
+	if len(p.Config.DocumentChecks) == 0 || !(queueOrder{pipeline: p, paths: paths}).documentKind(ctx, entry) {
+		return nil
+	}
+	return p.Config.DocumentChecks
 }
 
 // changedPathReader lists the paths a change makes against a base, measured
