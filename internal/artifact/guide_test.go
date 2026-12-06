@@ -1,6 +1,8 @@
 package artifact
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -62,6 +64,25 @@ func TestNoGuidesFolderIsNoGuides(t *testing.T) {
 	t.Parallel()
 
 	set, err := guideStore(t).Load()
+	if err != nil || len(set.Artifacts) != 0 || len(set.Problems) != 0 {
+		t.Fatalf("Load() = %+v, %v", set, err)
+	}
+}
+
+// The guides folder's own index, this repository's copy of it included, is a
+// directory index rather than a guide: the loader skips it, so a folder that
+// holds only its index is a set with no guides and nothing refused.
+func TestTheGuidesFolderIndexIsSkipped(t *testing.T) {
+	t.Parallel()
+
+	index, err := os.ReadFile(filepath.Join("..", "..", filepath.FromSlash(guidesHome), "README.md"))
+	if err != nil {
+		t.Fatalf("this repository's guides folder index: %v", err)
+	}
+	store := guideStore(t)
+	write(t, store, guidesHome+"/README.md", string(index))
+	write(t, store, guidesHome+"/running/README.md", "# Running\n")
+	set, err := store.Load()
 	if err != nil || len(set.Artifacts) != 0 || len(set.Problems) != 0 {
 		t.Fatalf("Load() = %+v, %v", set, err)
 	}
