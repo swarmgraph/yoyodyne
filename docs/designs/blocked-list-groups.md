@@ -8,7 +8,7 @@ covers:
     - internal/readmodel/blockedgroups.go
     - internal/maystart/inside.go
     - internal/readmodel/epicwake.go
-checked_at: bfbcdca8918948130ddf9dbd8dc6b87113e0b008
+checked_at: 8a37fa54fb22f9bb3d7d1965a316a4b8126e8d39
 status: active
 revisions:
     - action: created
@@ -43,6 +43,10 @@ revisions:
       by: architect
       at: 2026-12-06T03:15:24.131206Z
       reason: 'Document upkeep against main bfbcdca89189: the check for whether a role is woken now follows the pacing record (yoyodyne-cibd), and the developer''s proposal amendment-3bf6737b says the same. Only this section changes; no grouping rule changes.'
+    - action: amended
+      by: architect
+      at: 2026-12-06T03:24:53.62598Z
+      reason: 'Reviewer report a6103b2e on yoyodyne-cibd: since that fix, whether a role is woken also depends on the harness''s record of pacing epic events in internal/epicwake. A role whose two passes for an event ended without settling it is no longer woken; the event moves to the Lead Product Manager, then onto status where it wakes nobody. Checked against the fix''s change at 98849892df7f. Held until the fix closes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -84,6 +88,11 @@ approvals:
       by: harness
       at: 2026-12-06T03:15:24.131206Z
       reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 16, for document-16.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 8
+      by: harness
+      at: 2026-12-06T03:24:53.62598Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5186, for document-5186.1 under the automatic approval policy
 ---
 # The Blocked list in groups
 
@@ -105,11 +114,13 @@ Everything this design describes is built. The item for grouping the Blocked lis
 
 ## Whether a role will be woken for an entry
 
-While epic mode is on, a role's pass starts only for an event of an open epic. The read model already works out those events, in its code for the events of the named epics: each step an open epic owes the Lead Product Manager, the development manager or the architect; each report not yet handled that names an item of an open epic; each critical report, which starts a pass of the role it is addressed to, or of the Lead Product Manager where it is hers or a program manager's; and a few others that are not Blocked entries. That code is the only answer to whether a role will be woken for an entry. The grouping calls it and keeps no second copy of the rule.
+While epic mode is on, a role's pass starts only for an event of an open epic. The read model already works out those events, in its code for the events of the named epics. They include each step an open epic owes the Lead Product Manager, the development manager or the architect, and each report not yet handled that names an item of an open epic. They also include each critical report: that starts a pass of the role it is addressed to, or of the Lead Product Manager where the report is hers or a program manager's. A few other events are not Blocked entries. That code decides which events are owed. The grouping calls it and keeps no second copy of the rule.
 
-An event counts for the role the harness's record of pacing those events has it with now, not only the role it is owed to. Once two passes of the owed role leave it unsettled, it is the Lead Product Manager's. Once hers leave it unsettled too, it is shown on status and wakes no role. Where that record cannot be read, each event counts for the role it is owed to, and the epics' own problems say the record could not be read. An event the record does not hold yet is with the role it is owed to.
+Which role an owed event wakes now is recorded by the harness's pacing of epic events (`internal/epicwake`). When two passes of the role an event is owed to end without settling it, no more passes of that role start for it. The event moves to the Lead Product Manager, and when two of her passes end without settling it too, it is shown on status as a problem and wakes nobody. The grouping reads that record and keeps no copy of the rule. An event the record does not hold yet is with the role it is owed to. Where the record cannot be read, every event is taken to be with the role it is owed to, and the epics' problems already say the record could not be read.
 
-An entry is woken for a role when the list of epic events holds an event that counts for that role about the entry's work item, or about the entry's report. An entry inside an open epic whose event has run out of passes is therefore woken for no role, and goes to group 7. With epic mode off, every role's pass runs on its schedule, and every entry counts as woken for the role its owner names.
+An entry is woken for a role when the list of events holds an event about the entry's work item, or about the entry's report, and that event is with that role now. An event put on status wakes no role. So an entry for work inside an open epic, whose named role's passes for it have run out, goes to group 7 with its sentence, as any entry its role will not be woken for does. It stays there while the Lead Product Manager holds the event, because the owner the ownership resolver names is still the role whose passes ran out. Her pass for the event starts as the list of events says. With epic mode off, every role's pass runs on its schedule, and every entry counts as woken for the role its owner names.
+
+The pacing check was built by the fix that keeps a member whose role's passes have run out out of that role's group (yoyodyne-cibd). A reviewer can check that an entry whose event has moved up, or been put on status, is not under the role it was first owed to.
 
 ## The groups, in order
 
