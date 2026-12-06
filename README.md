@@ -289,8 +289,8 @@ curl -fsSL https://raw.githubusercontent.com/gastownhall/beads/main/scripts/inst
 ```
 
 `yoyo init` writes `.yoyodyne/config.yaml`, the six personas in
-`.yoyodyne/personas/`, and `.yoyodyne/config.lock`, the template baseline `yoyo
-config drift` compares against; it overwrites nothing without `--force`. It
+`.yoyodyne/personas/`, and `config.lock` beside the configuration, the template baseline
+`yoyo config drift` compares against; it overwrites nothing without `--force`. It
 writes a `README.md` into each artifact home under `docs/` saying what is filed
 there and who owns it, and [points the tracker at your Git
 remote](docs/configuration.md#where-the-tracker-syncs) so the backlog is shared.
