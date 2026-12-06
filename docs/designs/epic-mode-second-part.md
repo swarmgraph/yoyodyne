@@ -20,7 +20,8 @@ covers:
     - internal/cli/epicmerged.go
     - internal/cli/epicwake.go
     - internal/cli/epicdocuments.go
-checked_at: bd27c9c5542be85943fe34b1502d4b4d227a3d90
+    - internal/readmodel/epicstate.go
+checked_at: 63c349084e40de40d7ecbf4eaa67a39b58b269a3
 status: active
 revisions:
     - action: created
@@ -123,6 +124,10 @@ revisions:
       by: architect
       at: 2026-12-06T17:42:53.488456Z
       reason: 'yoyodyne-nmcq: rules that an epic member whose work is only a check is finished by an approved run with no change (way 2), not by a fourth way; the fault was the reviewer''s evidence leaving out the recorded browser result, and the fix and mend are named here.'
+    - action: amended
+      by: architect
+      at: 2026-12-06T18:17:12.539035Z
+      reason: 'yoyodyne-hyax: records the ruling on the developer''s report (report-2bbdb2ff) that status recognises an operator command by matching a reply''s wording. Adds step 8: a role records that it asked the operator to run yoyo epic add or remove as a report addressed to no role, carrying the command in a field of its own, and status reads that instead of the reply text. The rest of the section is unchanged apart from one added rejected alternative and one added reviewer check.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -249,6 +254,11 @@ approvals:
       by: harness
       at: 2026-12-06T17:42:53.488456Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5219, for document-5219.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 25
+      by: harness
+      at: 2026-12-06T18:17:12.539035Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5223, for document-5223.1 under the automatic approval policy
 ---
 # Epic mode, second part
 
@@ -677,10 +687,11 @@ Ruled on November 28, 2026, for yoyodyne-9k1y.15, from the reviewer's report on 
 5. **A change proposed to a design a member needs.** The record is an undecided proposal against a document the architect owns, where a member needs that document. A member needs it where the member carries the needs-design label, or where the member's text names the document's path, found as the harness already finds which open items cite an unpublished document by its file. A path is matched as an identifier is; its meaning is not judged. It is settled when the proposal is decided. A proposal no member needs this way wakes nobody while epic mode is on, and is put to the architect's first pass after it ends.
 6. **A document that answers a member and that a run handed back.** The record is a document write whose list of items it answers named a member when it was written, and whose publishing run handed it back. The record a returned run leaves keeps that list; where it does not today, building this keeps it. It is settled when the architect writes a new revision of the document or withdraws it. A returned document that answers no member wakes nobody while epic mode is on.
 7. **How each is tested.** For each event in the list above, the test starts from the record that causes it, such as a stopped member's run, a due follow-up, an unknown reservation, an empty member, an undecided proposal or a returned document, and shows through the code that works out the steps status names that the right role's pass starts. A test that builds the wait by hand does not show this.
+8. **A step only the operator can take, asked for by a role.** Ruled on December 6, 2026, from the developer's report on how status tells that a role asked the operator to run a command, filed while fixing status naming a role after it had answered (yoyodyne-hyax). Where a role's answer about an epic is that the operator run `yoyo epic add` or `yoyo epic remove`, the record is a report that role files addressed to no role, naming the epic, with the exact command it asks him to run in a field of its own, apart from the message. The harness checks that the field holds one of those two commands naming that epic, and refuses the report otherwise. Status reads the latest such report from that role about that epic and names the step as the operator's, showing the command, and no longer names that role as the one the epic waits on. It is settled when the operator runs the command the report names, when the same role files a newer such report about that epic, or when the Lead Product Manager records what became of the report. A reply that only quotes a command, with no such report, moves nothing to the operator. This uses the report record that already exists, so it adds no new kind of waiting record. Until it is built, the fix for yoyodyne-hyax recognises the command from the reply's wording; the change that builds this step removes that matching, and its test starts from a filed report as point 7 says.
 
-Rejected: reading an item's words to tell whether it is too large or which designs it needs, because the harness decides nothing by reading words; waking the architect for every undecided proposal while epic mode is on, because spend follows the work and a proposal no member needs loses nothing by waiting; sending an unknown paid call again with nobody told, because it may be paid twice; making that call again under a new reservation, as this subsection first said, because the callers find a call's result by its reservation's identifier and a new one would leave the result where none of them looks; leaving a step with no record to be found as a problem on status after a time, because nothing would have woken the role first.
+Rejected: reading an item's words to tell whether it is too large or which designs it needs, because the harness decides nothing by reading words; waking the architect for every undecided proposal while epic mode is on, because spend follows the work and a proposal no member needs loses nothing by waiting; sending an unknown paid call again with nobody told, because it may be paid twice; making that call again under a new reservation, as this subsection first said, because the callers find a call's result by its reservation's identifier and a new one would leave the result where none of them looks; leaving a step with no record to be found as a problem on status after a time, because nothing would have woken the role first; recognising an operator command by matching a reply's wording, because a reply that quotes a command it is not asking for would move the step to the operator by mistake; a new kind of record for an ask of the operator, because a report addressed to no role already reaches him and is already handled by the Lead Product Manager.
 
-A reviewer can check: each of the six records above starts its role's pass and is named on status as that role's step; a member whose run stopped for being too large wakes the development manager as a stopped member; no follow-up due starts no pass; an unknown paid call files one report, is made once more after its handling under the same reservation, which keeps the earlier unknown result and its report, and a second unknown goes to the Lead Product Manager; a restart after the renewal sends nothing before looking the reservation up; a member with an empty description wakes the Lead Product Manager and one with any description does not; an undecided proposal against a document a member names by its path wakes the architect, and one against a document no member needs does not; a returned document that answers a member wakes the architect; every event test begins from its record.
+A reviewer can check: each of the six records above starts its role's pass and is named on status as that role's step; a member whose run stopped for being too large wakes the development manager as a stopped member; no follow-up due starts no pass; an unknown paid call files one report, is made once more after its handling under the same reservation, which keeps the earlier unknown result and its report, and a second unknown goes to the Lead Product Manager; a restart after the renewal sends nothing before looking the reservation up; a member with an empty description wakes the Lead Product Manager and one with any description does not; an undecided proposal against a document a member names by its path wakes the architect, and one against a document no member needs does not; a returned document that answers a member wakes the architect; a report carrying an epic add or remove command moves that epic's step to the operator with the command shown, a reply that only quotes the command moves nothing, and running the command settles the step; every event test begins from its record.
 
 ## What a woken role is sent: piece 14 (yoyodyne-9k1y.16)
 
