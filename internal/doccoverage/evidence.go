@@ -39,6 +39,11 @@ type CheckResult struct {
 	// ByPerson says a person's `yoyo document check` made the check, against
 	// the target branch as it then stood.
 	ByPerson bool `json:"by_person,omitempty"`
+	// Written names the revision a writing turn of the architect's document
+	// upkeep conversation wrote, empty for any other check. Such a check says
+	// the revision waits to land, which stops being true once the document's
+	// own file changes on the target branch after Commit (Stand).
+	Written string `json:"written,omitempty"`
 }
 
 // by says who made the check and against what, as a finding names it.

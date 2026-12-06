@@ -71,7 +71,10 @@ func (s Standing) Behind() bool { return len(s.Changes) > 0 }
 //
 // The last check is the later of the header's checked_at and the latest
 // quick check, where that check's landing is on the target branch and the
-// document has not been revised since it. A check that found the document
+// document has not been revised since it. A writing turn's check, which says
+// the revision it wrote waits to land, also stops counting once the
+// document's own file changes on the target branch after the turn read it,
+// whether by that revision or another. A check that found the document
 // untrue puts it at needs update, and one that could not tell at needs
 // review, until a later check or a revision. Still true, or a header with no
 // check after it, is current unless the covered code changed since, which is
@@ -95,6 +98,19 @@ func Stand(ctx context.Context, git Git, documents []Document, head string, chec
 				return nil, fmt.Errorf("read where %s was last checked: %w", document.ID, err)
 			}
 			checked = onBranch
+		}
+		if checked && check.Written != "" && document.Path != "" {
+			// A writing turn's check is stamped when the turn ends, after the
+			// revision it wrote was recorded, so the revision's time never
+			// makes the check older than the document. What says the revision
+			// waits to land is the document's own file unchanged since the
+			// turn read it; once a later landing changes it, the check is
+			// about text the document no longer holds.
+			changed, err := git.ChangesSince(ctx, check.Commit, head, []string{document.Path})
+			if err != nil {
+				return nil, fmt.Errorf("read whether %s changed since its revision was written: %w", document.ID, err)
+			}
+			checked = len(changed) == 0
 		}
 		if checked && document.CheckedAt != "" && document.CheckedAt != check.Commit {
 			// The header is later where the check's landing lies below it.

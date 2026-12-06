@@ -1056,7 +1056,10 @@ which clears it, or write nothing and say what it found, which leaves it at
 needs update for the architect. What the turn came to is added to the record
 of document checks, so the document is not written again until its revision
 lands or the code it covers changes; a turn that failed or was stopped by a
-restart leaves it due. Its cost is charged under `document-upkeep` to the
+restart leaves it due. The revision counts as landed once a landing changes
+the document's own file after the commit the turn read; from then on the
+document is no longer listed as waiting for it, and stands by its header and
+whatever has changed in its code since. Its cost is charged under `document-upkeep` to the
 upkeep conversation.
 
 The upkeep conversation has its own places for waiting documents, eight as

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/budget"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
@@ -269,5 +270,23 @@ func TestUpdateOneWhileEpicModeIsOnWritesADocumentOutsideTheEpics(t *testing.T) 
 	}
 	if request := write.asked[0]; !request.ForPerson || !request.Inside.Holds() {
 		t.Fatalf("the turn inside an open epic was handed %+v; want it marked and told why it is inside", request)
+	}
+}
+
+// The latest check hands the list of documents due the revision a writing turn
+// wrote, which is how the list tells a revision that has landed from one that
+// still waits (doccoverage.Stand); any other check names none.
+func TestLatestNamesTheRevisionAWritingTurnWrote(t *testing.T) {
+	t.Parallel()
+
+	document := doccoverage.Document{ID: "queue-order", Path: "docs/designs/queue-order.md", Covers: []string{"internal/queue"}}
+	at := time.Date(2026, 12, 5, 18, 37, 0, 0, time.UTC)
+	quick := Check{DocumentID: document.ID, Commit: "c1", At: at, Answer: doccoverage.AnswerUntrue, Reason: "stale"}
+	turn := WritingCheck("check-2", document, "c1", at.Add(time.Minute), true, Written{WriteID: "document-6.1", ConversationID: "chat-upkeep"}, nil)
+	if got := Latest([]Check{quick})[document.ID]; got.Written != "" {
+		t.Fatalf("a quick check names revision %q", got.Written)
+	}
+	if got := Latest([]Check{quick, turn})[document.ID]; got.Written != "document-6.1" || !strings.Contains(got.Reason, "waits to land") {
+		t.Fatalf("latest = %#v", got)
 	}
 }

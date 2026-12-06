@@ -24,8 +24,10 @@ package doccheck
 // document whose latest answer is untrue, with nothing it covers changed since,
 // goes straight to that turn without being checked again. The turn's answer is
 // recorded as a check marked Writing, so the same document is not written
-// again until its revision lands, which makes the check older than the
-// document, or until the code it covers changes. The pass stops for the day
+// again until its revision lands, which changes the document's file after the
+// commit the turn read (doccoverage.Stand), or until the code it covers
+// changes. The check's own time is no guide: it is stamped when the turn ends,
+// after the revision it wrote was recorded. The pass stops for the day
 // when the upkeep conversation has no place left for a waiting document.
 
 import (

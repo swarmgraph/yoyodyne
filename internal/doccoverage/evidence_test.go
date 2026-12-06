@@ -141,3 +141,78 @@ func TestTheDesignReviewSeedsTheFirstList(t *testing.T) {
 		t.Fatalf("with no summary: %#v, %v", none, err)
 	}
 }
+
+// A writing turn of the upkeep conversation records its check when the turn
+// ends, after the revision it wrote was recorded, and the revision moves the
+// header's checked_at to the commit the turn read. Once that revision lands,
+// the document must not still be listed as one whose revision waits to land.
+func TestALandedRevisionNoLongerWaitsToLand(t *testing.T) {
+	t.Parallel()
+
+	repo := newRepository(t)
+	files := map[string]string{"internal/queue/order.go": "one\n", "internal/lease/lease.go": "one\n"}
+	for _, id := range []string{"quiet", "moved-on", "between", "header-later", "revised-later", "waiting"} {
+		files["docs/"+id+".md"] = "first\n"
+	}
+	read := repo.commit(day, files)
+	revisedAt := day.Add(10 * time.Minute)
+	turnEnded := day.Add(12 * time.Minute)
+	written := func(reason string) CheckResult {
+		return CheckResult{Commit: read, At: turnEnded, Answer: AnswerUntrue, Scheduled: true, Written: "document-1.1",
+			Reason: "revision document-1.1 was written in the architect's document upkeep conversation chat-upkeep and waits to land: " + reason}
+	}
+
+	// The revisions land, in their own commits, as the queue lands them; the
+	// header names the commit the turn read, as the upkeep writer leaves it.
+	repo.commit(day.Add(20*time.Minute), map[string]string{"docs/quiet.md": "revised\n", "docs/moved-on.md": "revised\n"})
+	repo.commit(day.Add(25*time.Minute), map[string]string{"internal/queue/order.go": "two\n"})
+	repo.commit(day.Add(30*time.Minute), map[string]string{"docs/between.md": "revised\n"})
+	later := repo.commit(day.Add(35*time.Minute), map[string]string{"docs/header-later.md": "revised\n", "docs/revised-later.md": "revised\n"})
+	head := repo.commit(day.Add(40*time.Minute), map[string]string{"README.md": "unrelated\n"})
+
+	covers := []string{"internal/queue"}
+	documents := []Document{
+		// Landed; the code it covers has not changed since the turn read it.
+		{ID: "quiet", Path: "docs/quiet.md", Covers: []string{"internal/lease"}, CheckedAt: read, Revised: revisedAt},
+		// Landed, and the code it covers changed after the turn read it.
+		{ID: "moved-on", Path: "docs/moved-on.md", Covers: covers, CheckedAt: read, Revised: revisedAt},
+		// Landed after another landing came between.
+		{ID: "between", Path: "docs/between.md", Covers: covers, CheckedAt: read, Revised: revisedAt},
+		// The two that already left the list: a header moved past the turn's
+		// commit, and a revision recorded after the turn ended.
+		{ID: "header-later", Path: "docs/header-later.md", Covers: covers, CheckedAt: later, Revised: revisedAt},
+		{ID: "revised-later", Path: "docs/revised-later.md", Covers: covers, CheckedAt: read, Revised: turnEnded.Add(time.Minute)},
+		// Not landed: the document's file is as the turn read it.
+		{ID: "waiting", Path: "docs/waiting.md", Covers: covers, CheckedAt: read, Revised: revisedAt},
+	}
+	checks := map[string]CheckResult{}
+	for _, document := range documents {
+		checks[document.ID] = written("the order is now by age")
+	}
+	standings, err := Stand(context.Background(), repo.reader(), documents, head, checks)
+	if err != nil {
+		t.Fatalf("Stand() error = %v", err)
+	}
+	got := byID(standings)
+	for _, id := range []string{"quiet", "moved-on", "between", "header-later", "revised-later"} {
+		if s := got[id]; strings.Contains(s.Finding, "waits to land") || s.State == StateNeedsUpdate {
+			t.Fatalf("%s is still listed as waiting to land: %#v", id, s)
+		}
+	}
+	if s := got["quiet"]; s.State != StateCurrent || s.CheckedAt != read {
+		t.Fatalf("quiet = %#v; a landed revision with nothing it covers changed since is current", s)
+	}
+	// Where the document is still due, it says the reason it is: the change
+	// to its code since the commit its revision was written against.
+	for _, id := range []string{"moved-on", "between", "revised-later"} {
+		if s := got[id]; s.State != StateNeedsReview || len(s.Changes) != 1 || !strings.Contains(s.Finding, "1 commit to the code it covers since it was last checked at "+read[:12]) {
+			t.Fatalf("%s = %#v", id, s)
+		}
+	}
+	if s := got["header-later"]; s.State != StateCurrent || s.CheckedAt != later {
+		t.Fatalf("header-later = %#v", s)
+	}
+	if s := got["waiting"]; s.State != StateNeedsUpdate || !strings.Contains(s.Finding, "waits to land") {
+		t.Fatalf("waiting = %#v; a revision not yet landed still waits to land", s)
+	}
+}
