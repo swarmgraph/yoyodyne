@@ -45,10 +45,15 @@ type EnvironmentCheck struct {
 	// change, where its output showed one of the refusals those restrictions
 	// make (checks.DeveloperRestrictionsRefusal); empty otherwise.
 	Refusal string `json:"refusal,omitempty"`
-	// Commit is the commit an environment's test ran on, the developer's
-	// submitted change as the harness committed it. It is empty on a check made
-	// before a developer turn, which judges the machine rather than a change.
+	// Commit is the commit an environment's test ran on, the submitted head
+	// (State.SubmittedHead). It is empty on a check made before a developer
+	// turn, which judges the machine rather than a change.
 	Commit string `json:"commit,omitempty"`
+	// Command is the command the project declared for the environment's test,
+	// as it ran, so the reviewer is shown what was run beside how it ended. It
+	// is empty on a check made before a developer turn, and on a test recorded
+	// before the harness kept it.
+	Command string `json:"command,omitempty"`
 }
 
 // EnvironmentResult is how one run of an environment's check ended.
@@ -326,6 +331,38 @@ func (u EnvironmentsChecked) apply(state *State) (bool, error) {
 	state.Environments = append([]EnvironmentCheck(nil), u.Checks...)
 	state.UpdatedAt = u.At
 	return true, nil
+}
+
+// SubmittedHead is the commit the run's worktree holds for its submitted
+// change: the commit the harness made of it, or, where the change made no
+// commit because it changed nothing, the base commit the worktree still stands
+// at. An environment's test runs on it and the reviewer is shown the results
+// recorded on it, so a run that changed nothing still has its environments'
+// results on the commit under review. It is empty only where the run records
+// neither.
+func (s State) SubmittedHead() string {
+	if head := strings.TrimSpace(s.HarnessCommit); head != "" {
+		return head
+	}
+	return strings.TrimSpace(s.BaseCommit)
+}
+
+// EnvironmentTestsOwed is every environment whose check passed before the
+// developer's turn and that has no result of its test recorded on the
+// submitted head, in the order the item names them. It is empty for a run
+// whose item names no environment.
+func (s State) EnvironmentTestsOwed() []EnvironmentCheck {
+	tested := map[string]bool{}
+	for _, test := range s.EnvironmentTestsAt(s.SubmittedHead()) {
+		tested[test.Name] = true
+	}
+	var owed []EnvironmentCheck
+	for _, check := range s.Environments {
+		if check.Passed() && !tested[check.Name] {
+			owed = append(owed, check)
+		}
+	}
+	return owed
 }
 
 // EnvironmentTestsAt is the results of the environments' tests recorded on

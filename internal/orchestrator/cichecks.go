@@ -103,8 +103,20 @@ func shortLocalChecks(configured, local []string) []string {
 // checkRound is one round's checks before review. Ordinarily it is verify, and
 // with the flow on it is verify over the short check followed by the push and
 // the recorded wait. A run resumed with a wait recorded settles the wait
-// instead of checking again.
+// instead of checking again. Whichever way the checks passed, the round ends
+// only once every environment whose check passed has its test's result
+// recorded on the submitted head, so the review that follows never starts
+// without one (environmentTestsBeforeReview).
 func (a *activeRun) checkRound(ctx context.Context) error {
+	if err := a.checkRoundChecks(ctx); err != nil {
+		return err
+	}
+	return a.environmentTestsBeforeReview(ctx)
+}
+
+// checkRoundChecks is checkRound's checks, before the environments' results
+// are made sure of.
+func (a *activeRun) checkRoundChecks(ctx context.Context) error {
 	if a.state.CIWait != nil {
 		return a.settleCIWait(ctx)
 	}

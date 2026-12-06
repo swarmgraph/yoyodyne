@@ -2,6 +2,7 @@ package orchestrator
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/checks"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
@@ -179,5 +181,151 @@ func TestAnEnvironmentWhoseCheckFailedRunsNoTestAndIsStillToBeChecked(t *testing
 	}
 	if section := environmentsBeforeTurnSection(run.state); !strings.Contains(section, "its test will not run on this run") {
 		t.Fatalf("developer section = %q", section)
+	}
+}
+
+// A run that changed nothing makes no commit of its own, so its environments'
+// tests run on the base commit it still stands at, and the reviewer is shown
+// that result: the command, the commit, and the end of what the test printed,
+// where the project's test runner gives its counts. The review waits for the
+// result: when the reviewer is asked, the run's record already holds it.
+func TestAnUnchangedRunsEnvironmentResultReachesItsReviewer(t *testing.T) {
+	t.Parallel()
+
+	tracker := environmentItem("environment-tests-unchanged", "Environments: web ui (criteria 1, 2)")
+	provider := orchestratortest.RoleBackend(func(backend.RunRequest) error { return nil }, approveVerdict)
+	const counts = "web ui tests: 98 tests ran: 98 passed, 0 marked as expected to fail and still failing, 0 failed"
+	test := "sleep 1; echo '" + counts + "'"
+	pipeline, store, _ := environmentPipeline(t, tracker, provider, []config.Environment{
+		{Name: "web ui", Where: config.EnvironmentInHarness, Check: "true", Test: test, TimeLimit: config.Duration(time.Minute)},
+	})
+	respond := provider.Respond
+	var atReview []runstate.EnvironmentCheck
+	reviewerAsked := false
+	provider.Respond = func(request backend.RunRequest) (backend.RunResult, error) {
+		if request.Role == domain.RoleReviewer && !reviewerAsked {
+			reviewerAsked = true
+			if stored, err := store.Load(request.RunID); err == nil {
+				atReview = stored.EnvironmentTestsAt(stored.SubmittedHead())
+			}
+		}
+		return respond(request)
+	}
+
+	outcome, err := pipeline.Run(context.Background(), tracker.Item.ID)
+	if err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+	state, err := store.Load(outcome.RunID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if state.HarnessCommit != "" || state.BaseCommit == "" {
+		t.Fatalf("harness commit %q, base %q; want a run that made no commit of its own", state.HarnessCommit, state.BaseCommit)
+	}
+	if !reviewerAsked {
+		t.Fatal("the change was never reviewed")
+	}
+	if len(atReview) != 1 || !atReview[0].Passed() || atReview[0].Commit != state.BaseCommit || atReview[0].Command != test {
+		t.Fatalf("results on the run's record when the reviewer was asked = %#v, want the passing test at base %s with its command", atReview, state.BaseCommit)
+	}
+	reviews := provider.RequestsForRole(domain.RoleReviewer)
+	reviewed := reviews[len(reviews)-1].Prompt
+	for _, want := range []string{
+		"## Environments the work item names",
+		`the test of the environment "web ui", for criteria 1, 2, passed at commit ` + state.BaseCommit,
+		"Command: " + test,
+		counts,
+	} {
+		if !strings.Contains(reviewed, want) {
+			t.Errorf("review prompt does not say %q", want)
+		}
+	}
+	if strings.Contains(reviewed, "no result of its test is recorded on the commit under review") {
+		t.Error("the reviewer was told no result is recorded on the commit under review")
+	}
+}
+
+// A review never starts while an environment whose check passed has no result
+// recorded on the submitted head: the result that has not arrived is made
+// before the round ends, and one already recorded there is not made again.
+func TestAReviewWaitsForAnEnvironmentsResultThatHasNotArrived(t *testing.T) {
+	t.Parallel()
+
+	head := strings.Repeat("c", 40)
+	marker := filepath.Join(t.TempDir(), "test-runs")
+	const counts = "3 tests ran: 2 passed, 1 marked as expected to fail and still failing, 0 failed"
+	test := "echo ran >> " + marker + "; echo '" + counts + "'"
+	passed := runstate.EnvironmentCheck{Name: "web ui", Result: runstate.EnvironmentPassed, Where: "harness", Criteria: []int{1}}
+	// The checks passed in another process, and this one finds no result of
+	// the environment's test on the commit about to be reviewed.
+	held := runstate.State{RunID: "run-late-environment", BaseCommit: strings.Repeat("b", 40), HarnessCommit: head, Environments: []runstate.EnvironmentCheck{passed}}
+	store := &rerunStore{held: held}
+	run := &activeRun{
+		pipeline: Pipeline{Store: store, Checks: checks.Runner{Process: execution.OSProcessRunner{}}},
+		state:    held,
+	}
+	run.worktree.Path = t.TempDir()
+	run.pipeline.Config.Environments = []config.Environment{{Name: "web ui", Where: config.EnvironmentInHarness, Check: "true", Test: test, TimeLimit: config.Duration(time.Minute)}}
+	if owed := run.state.EnvironmentTestsOwed(); len(owed) != 1 {
+		t.Fatalf("owed = %#v, want the one environment", owed)
+	}
+
+	if err := run.environmentTestsBeforeReview(context.Background()); err != nil {
+		t.Fatalf("environmentTestsBeforeReview() error = %v", err)
+	}
+	at := run.state.EnvironmentTestsAt(head)
+	if len(at) != 1 || !at[0].Passed() || at[0].Command != test || !strings.Contains(at[0].Output, counts) {
+		t.Fatalf("results at %s = %#v, want the test run before the review", head, at)
+	}
+	if owed := run.state.EnvironmentTestsOwed(); len(owed) != 0 {
+		t.Fatalf("owed after the wait = %#v, want none", owed)
+	}
+	said := describeEnvironmentEvidence(run.state)
+	for _, want := range []string{"passed at commit " + head, "Command: " + test, counts} {
+		if !strings.Contains(said, want) {
+			t.Errorf("reviewer evidence does not say %q:\n%s", want, said)
+		}
+	}
+
+	// Already recorded, it is not run again.
+	if err := run.environmentTestsBeforeReview(context.Background()); err != nil {
+		t.Fatalf("second environmentTestsBeforeReview() error = %v", err)
+	}
+	written, err := os.ReadFile(marker)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runs := strings.Fields(string(written)); len(runs) != 1 {
+		t.Fatalf("the test ran %d times, want once", len(runs))
+	}
+
+	// A result that arrives failing is handed back as a failed check, so the
+	// review does not start on it either.
+	failing := &activeRun{pipeline: run.pipeline, state: held}
+	failing.pipeline.Store = &rerunStore{held: held}
+	failing.worktree.Path = t.TempDir()
+	failing.pipeline.Config.Environments = []config.Environment{{Name: "web ui", Where: config.EnvironmentInHarness, Check: "true", Test: "echo 'the page never loaded'; exit 4", TimeLimit: config.Duration(time.Minute)}}
+	var handedBack checkFailure
+	if err := failing.environmentTestsBeforeReview(context.Background()); !errors.As(err, &handedBack) || handedBack.environment == nil {
+		t.Fatalf("error = %v, want the failing test handed back as a failed check", err)
+	}
+}
+
+// A run whose item names no environment owes no result and runs nothing before
+// its review.
+func TestAReviewOfAnItemNamingNoEnvironmentWaitsForNothing(t *testing.T) {
+	t.Parallel()
+
+	run := &activeRun{state: runstate.State{HarnessCommit: strings.Repeat("c", 40)}}
+	run.pipeline.Config.Environments = []config.Environment{{Name: "web ui", Where: config.EnvironmentInHarness, Check: "true", Test: "exit 1"}}
+	if owed := run.state.EnvironmentTestsOwed(); len(owed) != 0 {
+		t.Fatalf("owed = %#v, want none", owed)
+	}
+	if err := run.environmentTestsBeforeReview(context.Background()); err != nil || len(run.state.EnvironmentTests) != 0 {
+		t.Fatalf("error %v, tests %#v; want nothing run", err, run.state.EnvironmentTests)
+	}
+	if said := describeEnvironmentEvidence(run.state); said != "" {
+		t.Fatalf("reviewer evidence = %q, want none", said)
 	}
 }
