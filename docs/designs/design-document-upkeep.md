@@ -6,8 +6,9 @@ supports:
     - v1-goals
     - operations-goals
 covers:
+    - internal/doccoverage
     - internal/doccheck
-checked_at: 12def26ff72c759fa119ebbd61a42bcfa7903a75
+checked_at: d33343df3300f12daa38f5f54d44bffddabfdbe0
 status: active
 revisions:
     - action: created
@@ -66,6 +67,10 @@ revisions:
       by: architect
       at: 2026-12-06T11:27:36.335372Z
       reason: 'A person''s check at 12def26ff72c could not tell: the covered code since the last check was 41 KiB. Reading internal/doccheck showed section 4 said every check is handed only the change to the covered paths. That holds for the check after a landing. A person''s check and the scheduled run are handed the change since the document''s last check, or the covered files whole when it was never checked. The rest of the section is unchanged.'
+    - action: amended
+      by: architect
+      at: 2026-12-06T12:39:06.234596Z
+      reason: 'yoyodyne-at2r: puts internal/doccoverage back in this design''s covered code. The landing of December 5 at 20:49 PST (commit ed225b5200) dropped it and kept only internal/doccheck. That folder holds the headers, the map and the list of documents due, which this design describes, so leaving it out meant changes there were never checked against this design. Section 2, the map, is resent word for word; nothing else changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -137,6 +142,11 @@ approvals:
       by: harness
       at: 2026-12-06T11:27:36.335372Z
       reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 23, for document-23.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 14
+      by: harness
+      at: 2026-12-06T12:39:06.234596Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5210, for document-5210.1 under the automatic approval policy
 ---
 # Design document upkeep
 
