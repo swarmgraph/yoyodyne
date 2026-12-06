@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -391,7 +392,7 @@ func TestAPersonsStepWithNoPassingRunIsStillNotTaken(t *testing.T) {
 	}
 	check, _, err := c.Check(context.Background(), naming, "check-1", givenAt(t, root))
 	must(t, err)
-	if !strings.Contains((*requests)[0].Prompt, "# The environments the harness checked\n\nEach environment's latest check and test that passed where the harness runs the project's checks, outside the developer's restrictions, in a run of a member or of a child it holds.\n\nNone are recorded.\n") {
+	if !strings.Contains((*requests)[0].Prompt, "# The environments the harness checked\n\nEach environment's latest check and test that passed where the harness runs the project's checks, outside the developer's restrictions, in a run of a member, of an item taken out of the epic, or of a child either holds.\n\nNone are recorded.\n") {
 		t.Errorf("the session is not told none is recorded:\n%s", (*requests)[0].Prompt)
 	}
 	if check.Found != epicprogress.FoundPersonsStep || len(epicprogress.PersonsSteps(check)) != 1 {
@@ -519,5 +520,42 @@ func TestABrowserPassStandsOnlyWhereItCanBeShown(t *testing.T) {
 	}
 	if got := broken.stands(context.Background(), test, "aaaaaaa"); got != "commit aaaaaaa is the commit you read" {
 		t.Errorf("on the commit read: %q", got)
+	}
+}
+
+// A pass recorded in a run of an item the operator took out of the epic, or of a
+// child it holds, is given beside a member's and says which item was taken out,
+// and the session is told it counts the same: taking the item out does not undo
+// a step taken on the machine.
+func TestAPassFromAnItemTakenOutOfTheEpicStillShowsAPersonsStepTaken(t *testing.T) {
+	t.Parallel()
+	at := namedAt.Add(time.Hour)
+	removed := EnvironmentsPassed("yoyodyne-ep.5", []runstate.State{{RunID: "run-9659dc82", EnvironmentTests: []runstate.EnvironmentCheck{browser("harness", runstate.EnvironmentPassed, at)}}})
+	child := EnvironmentsPassed("yoyodyne-ep.6.1", []runstate.State{{RunID: "run-child", Environments: []runstate.EnvironmentCheck{browser("harness", runstate.EnvironmentPassed, at)}}})
+	for i := range removed {
+		removed[i].TakenOut = "yoyodyne-ep.5"
+	}
+	for i := range child {
+		child[i].TakenOut = "yoyodyne-ep.6"
+	}
+	root := t.TempDir()
+	naming := named(t, root)
+	c, requests, _ := withChecks(t, root, nil, passed)
+	given := givenAt(t, root)
+	given.Environments = slices.Concat(removed, child)
+	_, _, err := c.Check(context.Background(), naming, "check-1", given)
+	must(t, err)
+	prompt := (*requests)[0].Prompt
+	for _, want := range []string{
+		"in a run of a member, of an item taken out of the epic, or of a child either holds.",
+		"- run run-9659dc82 of yoyodyne-ep.5, an item taken out of the epic, at " + runstate.LocalStamp(at) + `: the test of the environment "dashboard browser"`,
+		"- run run-child of yoyodyne-ep.6.1, part of yoyodyne-ep.6, an item taken out of the epic, at " + runstate.LocalStamp(at) + `: the check of the environment "dashboard browser"`,
+	} {
+		if !strings.Contains(prompt, want) {
+			t.Errorf("the prompt does not give %q:\n%s", want, prompt)
+		}
+	}
+	if !strings.Contains(system, "A pass in a run of an item taken out of the epic counts the same") {
+		t.Errorf("the session is not told a taken-out item's pass counts:\n%s", system)
 	}
 }
