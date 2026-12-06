@@ -9,7 +9,8 @@ covers:
     - internal/orchestrator/environmentsleft.go
     - internal/orchestrator/environmenttests.go
     - internal/config/environments.go
-checked_at: eba0f22103255b649cd5cdb5d35ea5b1260c064e
+    - internal/runstate/environment.go
+checked_at: 1246e701803c5c85c727fa5560c3b31071b2242c
 status: active
 revisions:
     - action: created
@@ -28,6 +29,10 @@ revisions:
       by: architect
       at: 2026-12-03T15:46:25.175253Z
       reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers: the environment check before the first turn, the environments still to be checked, the tests at the submitted head, and the environments setting, each listed this morning. The section is resent word for word; nothing the design says changes.'
+    - action: amended
+      by: architect
+      at: 2026-12-06T20:09:22.304176Z
+      reason: 'Approves the developer''s proposal from yoyodyne-nmcq: section 6 spoke only of the submitted head, which a run with no change does not have. It now says such a run''s environment tests run and are recorded on the commit it started from, as the code on main at 63e5cbd does, and the code list gains internal/runstate/environment.go, where that is decided.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -49,6 +54,11 @@ approvals:
       by: harness
       at: 2026-12-03T15:46:25.175253Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4635, for document-4635.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 4
+      by: harness
+      at: 2026-12-06T20:09:22.304176Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5242, for document-5242.1 under the automatic approval policy
 ---
 # Checking a run's environment before implementation starts
 
@@ -183,10 +193,12 @@ A resumed or continued run runs the checks again before its next developer turn,
 
 ### 6. Each available environment's test is recorded against the commit it tested
 
-After the developer submits, and before review, the harness runs each passing environment's `test` at the submitted head, in the place section 3 gives it. Each result is recorded with the commit it ran on.
+After the developer submits, and before review, the harness runs each passing environment's `test` on the commit under review, in the place section 3 gives it. Each result is recorded with the commit it ran on.
+
+The commit under review is the one the harness made of the developer's change. Where the developer changed no file, so the harness made no commit, it is the commit the run started from, which the worktree still stands at. A run that changes nothing, such as an item whose work is only a passing check, therefore still has each environment's result recorded on the commit its reviewer judges. Only a run that records neither commit has none.
 
 - A failure goes back to the developer as a failed check, with the test's output, and spends one repair round, as any failed check does. For a `harness` environment this is the only way the developer learns the result.
-- The reviewer is given each environment's result with its commit and where it ran, and the list of environments still to be checked. The reviewer judges the change on that evidence.
+- The reviewer is given each environment's result on the commit under review, with where it ran, and the list of environments still to be checked. The reviewer judges the change on that evidence.
 - A result on a commit other than the one that lands is never shown as evidence for the landed one, as [integration requires revision bound evidence](../decisions/invariants/integration-requires-revision-bound-evidence.md) already holds.
 
 Each run of `check` or `test` is given an empty folder of its own under the run's scratch space, as [developer run scratch outside Git](../decisions/developer-run-scratch-outside-git.md) places it, through `YOYODYNE_TEST_SCRATCH`. The folder is removed afterwards, so a test that changes state works on data that is thrown away.

@@ -13,7 +13,7 @@ covers:
     - internal/cli/document.go
     - internal/readmodel
     - internal/dashboard
-checked_at: 3c8b2763fd30ab8078446a13a00c868ba6b078a7
+checked_at: 1246e701803c5c85c727fa5560c3b31071b2242c
 status: active
 revisions:
     - action: created
@@ -28,6 +28,10 @@ revisions:
       by: architect
       at: 2026-12-06T19:36:45.91527Z
       reason: 'yoyodyne-lssw.1: puts back the name of the test that runs the existing link check, TestThisRepositoryOwnDocumentationLinksResolve, which the tree revision dropped while the item for this design still quotes it; nothing else in the section changes.'
+    - action: amended
+      by: architect
+      at: 2026-12-06T20:06:52.191325Z
+      reason: 'yoyodyne-8qsr: answers who approves the overview, the question the overview-and-history piece was held for (reviewer report 103db294). The operator approves its first version once; later revisions follow the design approval setting because the overview adds no intent; a disagreement with the brief or goals marks the overview, never the product document.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -44,6 +48,11 @@ approvals:
       by: harness
       at: 2026-12-06T19:36:45.91527Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5233, for document-5233.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 3
+      by: harness
+      at: 2026-12-06T20:06:52.191325Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5241, for document-5241.1 under the automatic approval policy
 ---
 # One pass over the whole document set
 
@@ -156,13 +165,23 @@ Experiments are renamed by subject, links repointed. The team-mode coordination 
 
 The documents form one tree. Every document in it but the top names exactly one parent, in a `parent` line in its header beside `supports`, `covers` and `built`, giving the parent's id.
 
-- **Level 0, the overview.** `docs/overview.md`, a new kind, `overview`, with exactly one document of it. It says what Yoyodyne is, who it serves, its main goals, and every part in a paragraph or two, each linking down. The architect writes it; its approval is the operator's, because it is the first page anyone reads about the product. `README.md` links to it first.
+- **Level 0, the overview.** `docs/overview.md`, a new kind, `overview`, with exactly one document of it. It says what Yoyodyne is, who it serves, its main goals, and every part in a paragraph or two, each linking down. The architect writes it and owns it. `README.md` links to it first.
 - **Level 1.** The 17 part descriptions, each with the overview as parent, and the product home: the brief with the overview as parent, and every other product document with the brief as parent. The product home stays the Lead Product Manager's, and she adds its parent lines.
 - **Level 2.** Designs, decisions and guides, each under the part description it is about. A design that spans two parts takes the one holding most of its covered code and links sideways to the other.
 - **Level 3 and below.** Detail split out of a level 2 document that outgrew its size, with that document as parent.
 - **Outside the tree.** Invariants, because each binds the whole repository by the paths it names rather than one part; the overview links to their index. Directory indexes, `README.md`, the two guide indexes of decision 6, and everything under `docs/history`.
 
 A parent links to each child with one line saying what the child covers. Under each title the harness writes a line, `Part of: overview > merge-queue`, naming the chain of parents by id, and rewrites it on every write of that document. Sideways links carry no rule.
+
+**Who approves the overview.** The overview states no intent of its own: it restates the brief and the goals and describes the parts. So:
+
+- Its first version waits on the operator's approval, once, because it is the first page anyone reads about the product and he decided the tree it heads.
+- Every later revision follows the approval setting for designs, like any document the architect owns. A revision cannot change what the product is for, because the overview holds no intent to change; sending each one to the operator would put routine approval in front of him, which the autonomy standing goal rules out.
+- Where the overview and the brief or a goals document disagree, the overview is wrong. The contradiction check of decision 15 marks the overview as needs update in that case, never the product document, although the product home sits below it in the tree.
+
+In code: the `overview` kind is owned by the architect, and its approval follows the design kind's setting, except that a write creating `docs/overview.md` when none exists waits on the operator whatever that setting says.
+
+Rejected: the operator approving every revision, as this decision first said, because it routes routine approval to him for a page that adds no intent. Also rejected: no operator approval at all, because the first version sets how the whole product is described to every reader, and he has asked to see that shape.
 
 **Covered code follows the tree.** Every file Git tracks outside `docs/`, except tests and anything in a folder named testdata, is covered by exactly one part description. A child covers only code inside its parent's covers, or none. Until the parts take on the code no part covers today, the uncovered count is reported. `yoyo document covers <file>` also prints the chain from the covering document up to the overview.
 
