@@ -393,7 +393,7 @@ func (g GitHub) Availability(ctx context.Context) (Availability, error) {
 		return Availability{Installed: false}, nil
 	}
 	availability := Availability{Installed: true, Version: firstLine(version.Stdout)}
-	status, err := g.exec(ctx, "auth", "status")
+	status, err := g.exec(ctx, g.authStatusArgs(ctx)...)
 	if err != nil {
 		return availability, fmt.Errorf("%w: `gh auth status` could not be run: %w", ErrLoginUnanswered, err)
 	}
@@ -408,6 +408,25 @@ func (g GitHub) Availability(ctx context.Context) (Availability, error) {
 	}
 	return availability, fmt.Errorf("%w: `gh auth status` ended with exit code %d without saying the tool is not logged in: %s",
 		ErrLoginUnanswered, status.ExitCode, nonEmptyWords(said))
+}
+
+// authStatusArgs asks gh about the login for the host the configured remote
+// names, and only that host. A plain `gh auth status` fails when any host gh
+// knows has a broken login, so a second GitHub host with a bad token would
+// read as the remote's own login missing. A remote whose URL cannot be read
+// here is asked about the plain way: what that fails on is reported by the
+// commands that need the remote, not by the login check.
+func (g GitHub) authStatusArgs(ctx context.Context) []string {
+	args := []string{"auth", "status"}
+	url, err := g.remoteURL(ctx, g.remoteName())
+	if err != nil {
+		return args
+	}
+	host, _, _, err := parseRemoteURL(url)
+	if err != nil || validateArgument("host", host) != nil {
+		return args
+	}
+	return append(args, "--hostname", host)
 }
 
 // maxLoginWordsBytes bounds what `gh auth status` printed as it is quoted in

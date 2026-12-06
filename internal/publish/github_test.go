@@ -747,6 +747,47 @@ func TestGitHubAvailabilityTellsAnAnswerAboutTheLoginFromAFailureToAsk(t *testin
 	}
 }
 
+// The login check asks gh about the host the configured remote names and no
+// other, so a broken login for some other GitHub host gh knows cannot read as
+// the remote's login missing. A remote that cannot be read is asked about the
+// plain way.
+func TestGitHubAvailabilityAsksOnlyAboutTheRemotesHost(t *testing.T) {
+	t.Parallel()
+
+	for name, test := range map[string]struct {
+		url, host string
+	}{
+		"an HTTPS remote on github.com":       {url: "https://github.com/acme/thing.git\n", host: "github.com"},
+		"an SSH remote on an enterprise host": {url: "git@ghe.example.com:acme/thing.git\n", host: "ghe.example.com"},
+		"a remote that cannot be read":        {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			runner := &scriptedRunner{}
+			runner.reply("--version", execution.ProcessResult{Status: execution.ProcessSucceeded, Stdout: "gh version 2.63.0\n"})
+			if test.url != "" {
+				runner.reply("remote get-url", execution.ProcessResult{Status: execution.ProcessSucceeded, Stdout: test.url})
+			}
+			runner.reply("auth status", execution.ProcessResult{Status: execution.ProcessSucceeded})
+			availability, err := (GitHub{Runner: runner, Remote: "origin"}).Availability(context.Background())
+			if err != nil || !availability.Authenticated {
+				t.Fatalf("Availability() = %#v, %v; want it logged in", availability, err)
+			}
+			asked := runner.matching("auth status")
+			if len(asked) != 1 {
+				t.Fatalf("gh auth status asked %d times, want once: %v", len(asked), runner.commands)
+			}
+			want := []string{"auth", "status"}
+			if test.host != "" {
+				want = append(want, "--hostname", test.host)
+			}
+			if strings.Join(asked[0], " ") != strings.Join(want, " ") {
+				t.Fatalf("gh was asked %v, want %v", asked[0], want)
+			}
+		})
+	}
+}
+
 // Branch names reach a command line, so anything that could read as an option
 // is refused before it gets there.
 func TestGitHubRefusesArgumentsThatCouldReadAsOptions(t *testing.T) {
