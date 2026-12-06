@@ -342,7 +342,7 @@ several times slower.
 | --- | --- | --- |
 | `internal/terms` | all | the governed documents and the guides, held to [the register](terms.md) of coined terms |
 | `scripts/vocabulary` | all | the vocabulary inventory the terms check reads, beside the register |
-| `internal/doclink` | all | every Markdown link and `#fragment` in the repository, the governed documents' among them, and the selection rules three guides list |
+| `internal/doclink` | all | every Markdown link and `#fragment` in the repository, the governed documents' among them; every repository path written in code formatting in the README, `docs/README.md`, the part descriptions and the guides in `docs/guides`; and the selection rules three guides list |
 | `internal/artifact` | all | the artifact loader, and this repository's homes through it |
 | `internal/conformance` | all | the release-readiness assessment, which reads the artifacts, invariants, and goals |
 | `internal/cli` | `TestThisRepositoryOwnArtifacts…`, `TestThisRepositoryOwnInvariantsAreAllReadByTheLoader`, `TestThisRepositoryOwnOperatingRulesLoadAsAnArtifact`, `TestThisRepositoryOwnGoals…`, `TestEveryWrappedGoal…`, `TestEveryDuplicatedGoalIdentity…`, `TestTheSetupSkillIsReachableFromTheReadme`, `TestTheOperatorQuestionsSkillIsReachableFromTheReadme`, `TestTheEpicModeSkillIsReachableFromTheReadme` | every artifact and invariant in the homes as the loader reads them, their chain and owners, and the goals; and the README |
