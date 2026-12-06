@@ -1001,8 +1001,16 @@ change to the code it covers, with no tools, and the session answers **still
 true**, **untrue**, or **cannot tell**, with at most three sentences saying
 why. The check runs after the landing and nothing waits on it. A landing that
 changes only documents is not checked, nor is a document against the landing
-that revised it. A document over 64 KiB, or a change to its code over 32 KiB,
-is recorded as cannot tell and nothing is sent. Once the week's budget for
+that revised it. A document over 64 KiB is checked section by section: it is
+cut at its headings into at most four parts of at most 64 KiB each, and each
+part is one session handed that part and the same change, told which part it
+holds. The document is still true only where every part is; one untrue part
+makes it untrue, naming the part, and the parts after it are not asked; any
+other part that cannot tell, or was not asked, makes it cannot tell. Each part
+counts as one check against the limits below, and a document whose parts the
+landing's remaining checks cannot all cover is not begun. A document with one
+section over 64 KiB, one that needs more than four parts, or a change to its
+code over 32 KiB, is recorded as cannot tell and nothing is sent. Once the week's budget for
 document upkeep is spent no check is made. One landing makes at most 12
 checks, and the supervisor checks at most the last five landings it finds at
 one look; a provider with no lightest model makes none. While epic mode is on,
@@ -1036,16 +1044,21 @@ It answers like the quick check: **still true** clears the document from the
 list, **untrue** leaves it at needs update with what is wrong, and **cannot
 tell** leaves it at needs review. The answer is added to the record of
 document checks, marked as the scheduled pass's, and its cost to the cost log
-under `document-upkeep`. A document that covers no code, one whose evidence is
-over 64 KiB, and one already settled by the pass with nothing it covers changed
-since, are left for the architect and not asked again.
+under `document-upkeep`. A document over 64 KiB is settled section by section,
+as the quick check does it, each part one of the pass's sessions; `yoyo
+document check` does the same. A document that covers no code, one whose
+change since its last check is over 64 KiB, one too large to cut into four
+parts of 64 KiB, and one already settled by the pass with nothing it covers
+changed since, are left for the architect and not asked again.
 
 A document found untrue is then revised in a conversation of the architect's
 own kept for document upkeep, beside her ordinary one. A document whose latest
 answer is untrue, with nothing it covers changed since, goes straight there
 with no further quick check. Each document is one turn of that conversation,
 started in a fresh provider session, on the same cheaper model, handed the
-document whole, what was found wrong, and the change to its code. It has no
+document whole, what was found wrong, and the change to its code; a document
+over 64 KiB is not handed to a turn, and stays at needs update for the
+architect. It has no
 tools; it may ask to read repository paths, as the architect's conversation
 does. It writes through the ordinary document block, so the revision gets the
 same word and link checks, confirmation under `approvals.designs`, and
