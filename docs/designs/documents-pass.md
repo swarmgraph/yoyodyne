@@ -13,7 +13,7 @@ covers:
     - internal/cli/document.go
     - internal/readmodel
     - internal/dashboard
-checked_at: a521c54d6917a6b3e46b90fc56a24ada9bc6acf6
+checked_at: 3c8b2763fd30ab8078446a13a00c868ba6b078a7
 status: active
 revisions:
     - action: created
@@ -24,6 +24,10 @@ revisions:
       by: architect
       at: 2026-12-06T19:15:09.203209Z
       reason: 'yoyodyne-l5ek: adds the document tree the operator decided on December 6 (one parent per document, docs/overview.md as the top, size limits by level, a history folder outside the tree that is never edited, contradictions counted and never refused, the tree page with the held label he added at 11:00 PST); reshapes the docs README piece (yoyodyne-ouh4) and the piece that shortens headers (yoyodyne-qrsk); replaces the history value of the built field and the deletion of uncited failure accounts with the history folder; and sizes the moving pieces by the operator''s rule as it stands, counting lines added plus deleted, after the reviewer refused the work item size revision that departed from it. Resent with one compound word reworded after the word check refused the first copy.'
+    - action: amended
+      by: architect
+      at: 2026-12-06T19:36:45.91527Z
+      reason: 'yoyodyne-lssw.1: puts back the name of the test that runs the existing link check, TestThisRepositoryOwnDocumentationLinksResolve, which the tree revision dropped while the item for this design still quotes it; nothing else in the section changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -35,6 +39,11 @@ approvals:
       by: harness
       at: 2026-12-06T19:15:09.203209Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5232, for document-5232.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 2
+      by: harness
+      at: 2026-12-06T19:36:45.91527Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5233, for document-5233.1 under the automatic approval policy
 ---
 # One pass over the whole document set
 
@@ -50,7 +59,7 @@ It builds on [design document upkeep](design-document-upkeep.md), whose map, che
 
 Read at commit 2d065b38ee on main:
 
-1. **A link check over every Markdown file already runs.** `internal/doclink` resolves every inline link and heading anchor in every Markdown file in the repository, and every heading a Go, YAML or shell file cites, under `make test`. What it does not check is a path written in code formatting.
+1. **A link check over every Markdown file already runs.** `internal/doclink` resolves every inline link and heading anchor in every Markdown file in the repository, and every heading a Go, YAML or shell file cites, and `TestThisRepositoryOwnDocumentationLinksResolve` runs it under `make test`. What it does not check is a path written in code formatting.
 2. **The upkeep map reads only governed documents.** `doccoverage.Documents` lists the active artifact set and the active invariants. A guide carries no header, so the map never lists one.
 3. **Each document stands in one of three states:** needs update, needs review, or current (`internal/doccoverage/due.go`). A quick check on the lightest model already runs after a landing.
 4. **A header holds every revision and every approval.** The revision count is what an agreement note and an approval name.
