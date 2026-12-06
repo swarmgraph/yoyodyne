@@ -665,16 +665,149 @@ func TestGitHubAvailabilityReportsMissingAndUnauthenticatedCLIs(t *testing.T) {
 
 	unauthenticated := &scriptedRunner{}
 	unauthenticated.reply("--version", execution.ProcessResult{Status: execution.ProcessSucceeded, Stdout: "gh version 2.0.0\nhttps://example.invalid\n"})
-	unauthenticated.reply("auth", execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: 1})
+	unauthenticated.reply("auth", execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: 1, Stderr: "You are not logged into any GitHub hosts. To log in, run: gh auth login\n"})
 	availability, err = (GitHub{Runner: unauthenticated}).Availability(context.Background())
 	if err != nil {
 		t.Fatalf("Availability() unauthenticated error = %v", err)
 	}
-	if !availability.Installed || availability.Authenticated {
+	if !availability.Installed || availability.Authenticated || !strings.Contains(availability.NotLoggedIn, "not logged into any GitHub hosts") {
 		t.Fatalf("Availability() unauthenticated = %#v", availability)
 	}
 	if availability.Version != "gh version 2.0.0" {
 		t.Errorf("Availability() version = %q", availability.Version)
+	}
+}
+
+// Only gh's own answer that it is not logged in reads as one. A check that
+// failed any other way — a timeout reaching GitHub, nothing printed, a command
+// that could not be run — is an error saying the login could not be checked,
+// carrying what gh printed, and never a missing login.
+func TestGitHubAvailabilityTellsAnAnswerAboutTheLoginFromAFailureToAsk(t *testing.T) {
+	t.Parallel()
+
+	version := execution.ProcessResult{Status: execution.ProcessSucceeded, Stdout: "gh version 2.63.0\n"}
+	for name, test := range map[string]struct {
+		status      execution.ProcessResult
+		runErr      error
+		notLoggedIn string
+		unanswered  string
+	}{
+		"logged in": {
+			status: execution.ProcessResult{Status: execution.ProcessSucceeded, Stdout: "github.com\n  ✓ Logged in to github.com account octo (keyring)\n"},
+		},
+		"no login on any host": {
+			status:      execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: 1, Stderr: "You are not logged into any GitHub hosts. To log in, run: gh auth login\n"},
+			notLoggedIn: "You are not logged into any GitHub hosts",
+		},
+		"no login for the host asked about, while another host has one": {
+			status:      execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: 1, Stderr: "You are not logged into any accounts on github.com\n"},
+			notLoggedIn: "You are not logged into any accounts on github.com",
+		},
+		"a stored login gh found invalid": {
+			status:      execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: 1, Stdout: "github.com\n  X Failed to log in to github.com account octo (keyring)\n  - Active account: true\n  - The token in keyring is invalid.\n"},
+			notLoggedIn: "The token in keyring is invalid.",
+		},
+		"a timeout reaching GitHub": {
+			status:     execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: 1, Stdout: "github.com\n  X Timeout trying to log in to github.com account octo (keyring)\n  - Active account: true\n"},
+			unanswered: "Timeout trying to log in to github.com account octo (keyring)",
+		},
+		"a failure that printed nothing": {
+			status:     execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: 1},
+			unanswered: "it printed nothing",
+		},
+		"a command that could not be run": {
+			runErr:     errors.New("context deadline exceeded"),
+			unanswered: "context deadline exceeded",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			runner := &scriptedRunner{}
+			runner.reply("--version", version)
+			if test.runErr != nil {
+				runner.fail("auth", test.runErr)
+			} else {
+				runner.reply("auth", test.status)
+			}
+			availability, err := (GitHub{Runner: runner}).Availability(context.Background())
+			switch {
+			case test.unanswered != "":
+				if !errors.Is(err, ErrLoginUnanswered) || !strings.Contains(err.Error(), test.unanswered) || availability.NotLoggedIn != "" {
+					t.Fatalf("Availability() = %#v, %v; want an error wrapping ErrLoginUnanswered carrying %q", availability, err, test.unanswered)
+				}
+				if strings.Contains(err.Error(), "gh auth login") {
+					t.Fatalf("Availability() error = %q, want it not to ask for a login", err)
+				}
+			case test.notLoggedIn != "":
+				if err != nil || availability.Authenticated || !strings.Contains(availability.NotLoggedIn, test.notLoggedIn) {
+					t.Fatalf("Availability() = %#v, %v; want gh's answer that it is not logged in, %q", availability, err, test.notLoggedIn)
+				}
+			default:
+				if err != nil || !availability.Authenticated || availability.NotLoggedIn != "" {
+					t.Fatalf("Availability() = %#v, %v; want it logged in", availability, err)
+				}
+			}
+		})
+	}
+}
+
+// The login check asks gh about the host the configured remote names and no
+// other, so a broken login for some other GitHub host gh knows cannot read as
+// the remote's login missing. A remote that cannot be read is asked about the
+// plain way.
+func TestGitHubAvailabilityAsksOnlyAboutTheRemotesHost(t *testing.T) {
+	t.Parallel()
+
+	for name, test := range map[string]struct {
+		url, host string
+	}{
+		"an HTTPS remote on github.com":       {url: "https://github.com/acme/thing.git\n", host: "github.com"},
+		"an SSH remote on an enterprise host": {url: "git@ghe.example.com:acme/thing.git\n", host: "ghe.example.com"},
+		"a remote that cannot be read":        {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			runner := &scriptedRunner{}
+			runner.reply("--version", execution.ProcessResult{Status: execution.ProcessSucceeded, Stdout: "gh version 2.63.0\n"})
+			if test.url != "" {
+				runner.reply("remote get-url", execution.ProcessResult{Status: execution.ProcessSucceeded, Stdout: test.url})
+			}
+			runner.reply("auth status", execution.ProcessResult{Status: execution.ProcessSucceeded})
+			availability, err := (GitHub{Runner: runner, Remote: "origin"}).Availability(context.Background())
+			if err != nil || !availability.Authenticated {
+				t.Fatalf("Availability() = %#v, %v; want it logged in", availability, err)
+			}
+			asked := runner.matching("auth status")
+			if len(asked) != 1 {
+				t.Fatalf("gh auth status asked %d times, want once: %v", len(asked), runner.commands)
+			}
+			want := []string{"auth", "status"}
+			if test.host != "" {
+				want = append(want, "--hostname", test.host)
+			}
+			if strings.Join(asked[0], " ") != strings.Join(want, " ") {
+				t.Fatalf("gh was asked %v, want %v", asked[0], want)
+			}
+		})
+	}
+}
+
+// A remote whose host has no login, on a machine logged in to some other
+// host, is gh answering that the tool is not logged in for that host: it is
+// read as that answer, never as GitHub not answering.
+func TestGitHubAvailabilityReadsNoLoginForTheRemotesHostAsNotLoggedIn(t *testing.T) {
+	t.Parallel()
+
+	runner := &scriptedRunner{}
+	runner.reply("--version", execution.ProcessResult{Status: execution.ProcessSucceeded, Stdout: "gh version 2.63.0\n"})
+	runner.reply("remote get-url", execution.ProcessResult{Status: execution.ProcessSucceeded, Stdout: "https://github.com/acme/thing.git\n"})
+	runner.reply("auth status", execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: 1, Stderr: "You are not logged into any accounts on github.com\n"})
+	availability, err := (GitHub{Runner: runner, Remote: "origin"}).Availability(context.Background())
+	if err != nil || availability.Authenticated || !strings.Contains(availability.NotLoggedIn, "not logged into any accounts on github.com") {
+		t.Fatalf("Availability() = %#v, %v; want gh's answer that github.com has no login", availability, err)
+	}
+	if asked := runner.matching("auth status"); len(asked) != 1 || !contains(asked[0], "--hostname") || !contains(asked[0], "github.com") {
+		t.Fatalf("gh was asked %v, want it asked about github.com alone", asked)
 	}
 }
 
