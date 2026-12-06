@@ -239,7 +239,7 @@ func TestTheQueueStandsInForADeclaredListOnlyWhereItsRaceCheckIsCovered(t *testi
 		{name: "a declared check did not pass", run: run(true), generation: generation(pass("make test"), runstate.MergeQueueCheckResult{Command: "make vet"}), want: "make vet did not pass"},
 		{name: "a declared check was not run", run: run(true), generation: generation(pass("make test")), want: "make vet is not among the queue's checks"},
 	} {
-		got := mergeQueueStandsIn(test.run, runstate.MergeQueueHarness, test.generation, nil, declaration)
+		got := mergeQueueStandsIn(test.run, runstate.MergeQueueHarness, test.generation, nil, declaration, nil)
 		if test.want == "" && got != "" || test.want != "" && !strings.Contains(got, test.want) {
 			t.Errorf("%s: mergeQueueStandsIn() = %q, want %q", test.name, got, test.want)
 		}

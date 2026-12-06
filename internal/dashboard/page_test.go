@@ -952,6 +952,9 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			"Problem, the development manager's to move: stopped the queue the same way on 3 passes in a row since 13:57 UTC; it stops because a locked checkout record names a folder that is gone; waiting on somebody finding and clearing",
 			"Problem, the operator's to move, because it takes a credential or account only a person holds: stopped the queue the same way on 4 passes in a row since 13:56 UTC; it stops because the forge refused the harness's token access; waiting on the step only a person can take",
 			"Problem, the development manager's to move: waiting on the queue's worker beginning to land it",
+			// The queue's last pass names who acts on its stop and what the stop is.
+			"Last pass: stopped, and the development manager's to act on — a locked checkout record names a folder that is gone",
+			"Last pass: stopped, and the operator's to act on: only a person can, for a credential or account only a person holds — the forge refused the harness's token access",
 		},
 		// What waits on the operator is the first section, open on load, its
 		// count in its heading and in the header's one link to it; the
