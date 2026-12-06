@@ -138,8 +138,14 @@ func (a documentAsker) Ask(ctx context.Context, permit budget.Permission, reques
 		},
 	}
 	redactor := execution.NewRedactor(parts.redactValues...)
+	// The parts of a document checked section by section share the check's
+	// name, which their cost lines carry; each call is told apart by its part.
+	runID := request.ID
+	if request.Part > 0 {
+		runID = fmt.Sprintf("%s-part-%d", request.ID, request.Part)
+	}
 	result, err := provider.Run(ctx, backend.RunRequest{
-		RunID:            request.ID,
+		RunID:            runID,
 		Role:             domain.RoleArchitect,
 		WorkingDirectory: parts.repository,
 		RepositoryRoot:   parts.repository,
