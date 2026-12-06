@@ -10859,7 +10859,8 @@ func (a *activeRun) reviewedContext(ctx context.Context, baseCommit string) (str
 		return "", fmt.Errorf("assemble reviewed work item context at %s: %w", baseCommit, err)
 	}
 	// The reviewer is handed the documents covering what the change touches,
-	// part descriptions first, read at the base like every other reference
+	// part descriptions first and guides next, read at the base like every other
+	// reference
 	// (coveringdocuments.go).
 	bundle, err := contextbundle.Assemble(contextbundle.Request{RepositoryRoot: a.worktree.Path, WorkItem: a.item, Revision: revision, Specifications: p.Config.Product.Specifications, IntentRoot: p.Config.Product.IntentRoot(a.worktree.Path), IntentRevision: intentRevision, Withheld: p.Config.Intake.RulesPaths(), Covering: a.changeCovering(ctx)})
 	if err != nil {
@@ -11817,6 +11818,8 @@ Your worktree is yours alone, and so is the scratch directory the harness cut fo
 Documentation that describes behavior you change is part of the assigned work, not a follow-up: leave no document asserting what your change has made false. Update the ones you may edit in this same change, and for a stale upstream artifact you may not edit, propose the correction it needs.
 
 A part description, filed under ` + "`" + config.DefaultParts + "`" + `, says how one part of the product works now, and the ones covering the code your item touches are handed to you with it. If your change makes one untrue, correct it in this same change: what the part does, what it connects to, where its code is, how to test it, and its known traps are yours to correct. Its section "` + artifact.RulesSection + `" records design decisions and is not: leave it as it stands, and propose the correction to the architect. Leave its header as it stands too, except to drop from its covers a path your change removes.
+
+A guide, filed under ` + "`" + config.DefaultGuides + "`" + `, is written for a person using or running the product, and the ones covering the code your item touches are handed to you after the part descriptions. If your change makes one untrue, correct it in this same change; every section of it is yours to correct, because a guide records no design decision. Leave its header as it stands, except to drop from its covers a path your change removes.
 
 A change that adds a configuration key — to the configuration's schema, and so to what the shipped template or a project's file may carry — says so in its summary, naming the key. Every part of the product still running a build from before the key goes on without it until it moves onto a newer build, and a part whose build predates leaving out newer settings refuses the whole file, so whoever lands the change needs to know a restart follows; ` + "`yoyo config validate`" + ` and ` + "`yoyo doctor`" + ` name each running part that cannot read it.
 

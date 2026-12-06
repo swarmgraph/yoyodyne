@@ -8,8 +8,9 @@ package orchestrator
 // covered by the documents it names, which is how a document answering an item
 // is found: the harness's note on the item names it. Once a run has a change,
 // it is the paths the change touches, which is what the reviewer is handed
-// documents for. doccoverage.ForPaths orders them, part descriptions first, and
-// contextbundle carries them within the budget, naming any left out.
+// documents for. doccoverage.ForPaths orders them, part descriptions first,
+// then guides, and contextbundle carries them within the budget, naming any
+// left out.
 //
 // Nothing waits on this. A set of documents that cannot be read hands no
 // covering documents rather than stopping the run: the document check reports

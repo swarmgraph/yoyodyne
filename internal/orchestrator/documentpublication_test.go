@@ -1255,8 +1255,9 @@ func TestAPartDescriptionAlreadyWaitingForTheOperatorLandsAtTheNextTurn(t *testi
 	}
 }
 
-// Only a change wholly inside the artifact homes or the parts folder takes the
-// document landing route, a home's directory index included.
+// Only a change wholly inside the artifact homes, the parts folder or the
+// guides folder takes the document landing route, a home's directory index
+// included.
 func TestTheDocumentRouteTakesOnlyChangesInsideTheArtifactHomes(t *testing.T) {
 	t.Parallel()
 
@@ -1268,6 +1269,7 @@ func TestTheDocumentRouteTakesOnlyChangesInsideTheArtifactHomes(t *testing.T) {
 		{"docs/decisions/a-decision.md", "docs/decisions/invariants/an-invariant.md"},
 		{"docs/parts/the-tracker.md"},
 		{"docs/parts/the-tracker.md", "docs/designs/recovery-design.md"},
+		{"docs/guides/running/starting.md"},
 	} {
 		if err := documentRouteRefusal(cfg, inside); err != nil {
 			t.Errorf("documentRouteRefusal(%v) = %v, want it on the route", inside, err)
@@ -1280,6 +1282,7 @@ func TestTheDocumentRouteTakesOnlyChangesInsideTheArtifactHomes(t *testing.T) {
 		{"docs/designs-old/recovery-design.md"},
 		{"docs/parts-old/the-tracker.md"},
 		{"docs/parts/the-tracker.md", "internal/beads/client.go"},
+		{"docs/guides/running/starting.md", "internal/supervisor/start.go"},
 		{},
 	} {
 		if err := documentRouteRefusal(cfg, outside); err == nil {

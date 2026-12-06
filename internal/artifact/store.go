@@ -632,6 +632,7 @@ func render(recorded Artifact, body string) (string, error) {
 		Supports:  recorded.Supports,
 		Covers:    recorded.Covers,
 		CheckedAt: recorded.CheckedAt,
+		Built:     recorded.Built,
 		Status:    recorded.Status,
 		Revisions: recorded.Revisions,
 		Approvals: recorded.Approvals,
@@ -804,6 +805,7 @@ type frontmatter struct {
 	Supports  []string   `yaml:"supports,omitempty"`
 	Covers    []string   `yaml:"covers,omitempty"`
 	CheckedAt string     `yaml:"checked_at,omitempty"`
+	Built     Built      `yaml:"built,omitempty"`
 	Status    Status     `yaml:"status"`
 	Revisions []Revision `yaml:"revisions"`
 	Approvals []Approval `yaml:"approvals,omitempty"`
@@ -830,6 +832,7 @@ func parse(content string) (Artifact, error) {
 		Supports:  trimmedList(decoded.Supports),
 		Covers:    trimmedList(decoded.Covers),
 		CheckedAt: strings.TrimSpace(decoded.CheckedAt),
+		Built:     Built(strings.TrimSpace(string(decoded.Built))),
 		Status:    decoded.Status,
 		Revisions: decoded.Revisions,
 		Approvals: decoded.Approvals,
