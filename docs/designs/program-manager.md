@@ -18,7 +18,7 @@ covers:
     - internal/runstate/stopcause.go
     - internal/orchestrator/stopcauses.go
     - internal/factoryflow
-checked_at: d7b37999fed3cbd2d06b384cce12d32f1599ba69
+checked_at: 50e69d3e865fde7fe61e8f5f3b57dc66923c7fbd
 status: active
 revisions:
     - action: created
@@ -101,6 +101,10 @@ revisions:
       by: architect
       at: 2026-12-03T23:54:08.824381Z
       reason: 'yoyodyne-ihd7.8: the program manager design names the code it describes: the lane settings, the conversation''s lane check, the lane report as written, stored and opened, the instances and their status, the passes, the requests batched to the Lead Product Manager, repeated stop causes, and what the factory-flow instance reads. All exist on main at 496a57a02c. The section''s words are unchanged.'
+    - action: amended
+      by: architect
+      at: 2026-12-06T21:02:16.546426Z
+      reason: 'yoyodyne-7jw2: checked against main at bd27c9c554 and replaces the held revision. Seven places now agree: the Models and Restarts paragraphs under Triggers and passes (a trigger may name its own model for scheduled and event-woken passes only, yoyodyne-ifd.434.55; the supervisor''s maintenance pass answers every restart request, declining the scheduler, a part down, moving or left down, and everything while restarts are held); the closing paragraph of Status and the staleness line under Deferred (nothing acts on staleness and the supervisor reads none); and questions 4, 6 and 8 of The ten questions, ruled, which still said a restart request was inert until yoyodyne-ifd.413, that the supervisor reads staleness, and that a trigger names no model. Every other question was re-read against these paragraphs and still agrees; nothing else changes.'
 approvals:
     - policy: approvals.designs
       revision: 6
@@ -172,6 +176,11 @@ approvals:
       by: harness
       at: 2026-12-03T23:54:08.824381Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4995, for document-4995.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 20
+      by: harness
+      at: 2026-12-06T21:02:16.546426Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5214, for document-5214.1 under the automatic approval policy
 ---
 # The program manager: one role type, one lane per instance, requests batched to the Lead Product Manager
 
@@ -289,9 +298,9 @@ A pass is one firing of a recurring task, and every rule the design for recurrin
 
 Another role that wants a pass asks the Lead Product Manager for one. The scheduler takes an open request at its next pull as it takes a due recurring task, under every rule above: the intake hold does not stop it, the spending pause does, and it waits while a turn is in flight on the instance's conversation. At most one request per instance is open; a request made while one is open is appended as joined to it, and its focus is added to the open one's. A pass taken from a request records the request it answers, and that pass's record closes the request, completed or failed; whoever asked sees a failure on the request and may ask again. A request that cannot start yet waits, with the reason recorded on it, and is never dropped for age. A request is handed the events past the instance's cursors, if it has any, as a scheduled pass would be. An operator's turn in the instance's conversation is a conversation, not a pass, and asks for nothing.
 
-**Models.** Today every pass asks for the agent's `model`, and so does an operator's turn in the instance's conversation: a trigger carries how often and on what, and names no model. Piece 8 of [the cost design](reducing-what-the-factory-costs.md) adds an optional model to a scheduled trigger, set by the development manager through her configuration route and applying only to the passes that trigger starts; until that build lands, a trigger names no model. A recurring task's own model, which yoyodyne-ifd.420 shipped, is a separate setting and is unchanged by this.
+**Models.** A pass asks for the agent's `model` unless the instance's `triggers` block names one of its own. `triggers.model`, which piece 8 of [the cost design](reducing-what-the-factory-costs.md) called for and the build letting a trigger name its own model (yoyodyne-ifd.434.55) shipped, names either a model or one of the kinds `execution.model_kinds` names for the agent's provider, such as `cheaper`. It applies only to the passes the triggers start: the scheduled pass and a pass its events wake. A pass somebody asked for, an operator's turn in the instance's conversation, and every other turn there ask for the agent's own model. It chooses a model and nothing more: the account, the failover alternate, and what the role may do stay the agent's. A selector that is not one model name, or a kind the agent's provider does not name, is refused when the configuration loads. A recurring task's own model, which yoyodyne-ifd.420 shipped, is a separate setting and is unchanged by this.
 
-**Restarts.** `service.request-restart` writes one durable request naming a part the `services` section declares. The supervisor's periodic pass is the only executor: it treats a requested restart as it treats a death, under its own backoff and its bound of five restarts in two minutes, refuses one while the record of a provider outage stands, and records what it did on the request. At most one open request per part per instance; a second is refused while the first is unanswered. Until yoyodyne-ifd.413 lands, a request is recorded, shown on the instance's report and in the standing, and acted on by nothing, and the pass is told so in the result. No program manager restarts anything itself, kills anything, or invokes anything: noticing surfaces do not restart processes, and the harness is the only invoker.
+**Restarts.** `service.request-restart` writes one durable request naming a part the `services` section declares. The supervisor's maintenance pass is the only thing that acts on one: each pass answers every open request with what the supervisor did and records that answer on the request. A part it restarts is stopped and started again under the supervisor's own backoff, counted against its bound of five restarts in two minutes as a death would be. It restarts nothing while restarts are held, as they are while the record of a provider outage stands, and it declines, with the reason, a part already down and being started again, a part already being moved onto a newer build, a part left down after reaching its restart bound, and the scheduler, which a request never stops because stopping it would cancel the runs it hosts. At most one open request per part per instance; a second is refused while the first is unanswered. No program manager restarts anything itself, kills anything, or invokes anything: noticing surfaces do not restart processes, and the harness is the only invoker.
 
 ## The lane report
 
@@ -315,7 +324,7 @@ Status is **derived by the read model**, computed once on the server and project
 - **Stale** — no pass has completed within twice the instance's schedule, measured from the last completed pass record by plain Go with no provider call on the path, per the liveness constraint in [management-and-supervision](management-and-supervision.md). A pass the provider refused, a turn the size backstop rejected, and a scheduler that died all look the same here, and that is the point: it is the signal, from outside the passes themselves, that the watcher is not watching, visible without anybody being pushed. An instance with no completed pass at all is stale from twice its schedule after activation. An instance with no schedule has no time by which a pass is due, so it is stale only when a request has gone two hours from being made without a completed pass, not counting time the request spent recorded as waiting for provider capacity or a spend bound; an instance with no open request is never stale.
 - **Working** — otherwise.
 
-Stale outranks blocked in the one word shown, and the card shows both. Neither is a direct message: the operator reviews when he chooses. A stale instance is counted on the channel's hourly line only where that line already posts for another reason, and the supervisor's pass, once 413 lands, reads staleness beside the scheduler's health and restarts the scheduler if the scheduler is what died — never the instance, which is a conversation and not a process.
+Stale outranks blocked in the one word shown, and the card shows both. Neither is a direct message: the operator reviews when he chooses. A stale instance is counted on the channel's hourly line only where that line already posts for another reason. Nothing acts on staleness: the supervisor reads none, and a stale instance is a conversation and not a process, so there is nothing of it to restart. A scheduler that has died is started again by the supervisor's own watch over the parts it runs, as any part that dies is, whatever any instance's status says.
 
 ## Instances see each other
 
@@ -404,7 +413,7 @@ A section listing the active program managers: each row its name in full, its la
 - A standing goal lane auditing work closed before the instance was first activated; its first turn starts from its activation time, and earlier work stays with the Lead Product Manager's sweep.
 - A program manager reaching the forge, the network, or research sources: its evidence is the durable record and the repository at a recorded commit.
 - A push of any status change: the operator asked for a pulled report and gets one.
-- The supervisor acting on an instance's staleness beyond restarting a dead scheduler; what else it might do waits for the first stale instance to teach it.
+- Anything acting on an instance's staleness: the supervisor reads none today, and what might act on it waits for the first stale instance to teach it.
 - Any record kind `log.read` does not yet read: the list, and how a kind is added, are in [tool-interface](tool-interface.md).
 - Asking for a pass from the dashboard: it arrives as one of the operator's own acts there, added feature by feature under the dashboard design.
 
@@ -413,10 +422,10 @@ A section listing the active program managers: each row its name in full, its la
 1. The capability set is the bundle above; the read surface is the tracker, the repository at a recorded commit, read and searched, the read model, the other instances' reports, and the records `log.read` reaches as [tool-interface](tool-interface.md) states them, and never Slack.
 2. The lane is a scope on the tracker actions in the conversation's authority table: the label applied on every creation, every other action refused unless the item already carries it, the label never removed by its owner, and admission under `approvals.work_items` as the Lead Product Manager's is. A standing goal lane is scoped to the corrections it admitted, as ruled above.
 3. A check run is not a capability; the instance admits an item that diagnoses the cause, in its lane.
-4. A restart is one bounded durable request the supervisor's pass executes; recorded and inert until yoyodyne-ifd.413 lands.
+4. A restart is one bounded durable request that the supervisor's maintenance pass answers, restarting the part or declining with the reason; nothing is restarted while restarts are held, and the scheduler is never restarted on request.
 5. Event triggers collapse through a cursor per instance and two minutes of quiet into one pass carrying everything since the last. A pass may also be asked for, by the operator or the Lead Product Manager only, and an instance with no triggers runs only when asked.
-6. The backstop is the stale status, derived by machinery that calls no model and served by the read model; the supervisor reads it once it exists.
+6. The backstop is the stale status, derived by machinery that calls no model and served by the read model; it is shown, and nothing acts on it.
 7. Instances see each other's status, open requests, and reports, mutate nothing of each other's, and may ask each other.
-8. Today every pass, and every operator's turn in the instance's conversation, runs on the agent's model; a trigger names none. An optional model on a scheduled trigger, set by the development manager, comes from piece 8 of the cost design and applies only to that trigger's passes. A recurring task's model (yoyodyne-ifd.420) is a separate setting.
+8. A pass runs on the agent's model unless the instance's `triggers` block names one of its own (yoyodyne-ifd.434.55), which applies only to the scheduled pass and the passes its events wake; a pass somebody asked for and every operator's turn in the instance's conversation run on the agent's model. A recurring task's model (yoyodyne-ifd.420) is a separate setting.
 9. The lane report is a rewritten bounded document under the state root with a bounded history, written by one typed action, never in the repository or the memory store, and it opens with Completed, Handed off, and Blocked on a human.
 10. Blocked is an open, citable request of the instance's own to a named mover that the read model finds undecided, or an open Blocked on a human entry; stale is no completed pass within twice the schedule, or, for an instance with no schedule, a request two hours old without a completed pass, waits excepted; working is neither.
