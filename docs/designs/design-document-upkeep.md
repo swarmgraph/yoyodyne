@@ -7,7 +7,7 @@ supports:
     - operations-goals
 covers:
     - internal/doccheck
-checked_at: f7dc4219b97fcaad5d735cf5c9fd3c5bd54d071e
+checked_at: 12def26ff72c759fa119ebbd61a42bcfa7903a75
 status: active
 revisions:
     - action: created
@@ -62,6 +62,10 @@ revisions:
       by: architect
       at: 2026-12-06T04:48:32.021059Z
       reason: 'yoyodyne-ejvv: section 4 said a document over 64 KiB is never sent to the quick check. The large-documents fix checks such a document section by section in up to four parts (reviewer''s report aa7b6aaf), so the section now states that rule and why. Held until the fix lands.'
+    - action: amended
+      by: architect
+      at: 2026-12-06T11:27:36.335372Z
+      reason: 'A person''s check at 12def26ff72c could not tell: the covered code since the last check was 41 KiB. Reading internal/doccheck showed section 4 said every check is handed only the change to the covered paths. That holds for the check after a landing. A person''s check and the scheduled run are handed the change since the document''s last check, or the covered files whole when it was never checked. The rest of the section is unchanged.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -128,6 +132,11 @@ approvals:
       by: harness
       at: 2026-12-06T04:48:32.021059Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5197, for document-5197.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 13
+      by: harness
+      at: 2026-12-06T11:27:36.335372Z
+      reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 23, for document-23.1 under the automatic approval policy
 ---
 # Design document upkeep
 
@@ -233,10 +242,11 @@ The first descriptions are not drafted by hand. Once piece 2 lands, each missing
 
 ## 4. The quick check after each landing, and one list of documents due
 
-When a change lands on the target branch, the harness takes each document covering a path it touched and asks one question of the lightest configured model: given this document and this change, is the document still true, untrue, or can it not tell? The check is handed the document whole and the change to the covered paths only. It answers with one of the three words and at most three sentences saying why. It has no tools.
+When a change lands on the target branch, the harness takes each document covering a path it touched and asks one question of the lightest configured model: given this document and this change, is the document still true, untrue, or can it not tell? The check after a landing is handed the document whole and the change that landing made to the covered paths only. It answers with one of the three words and at most three sentences saying why. It has no tools.
 
 - A document over 64 KiB is checked section by section (yoyodyne-ejvv). It is cut at its headings, outside code blocks and the frontmatter, into as few parts as fit, each made of whole sections and at most 64 KiB, and at most four parts. Each part is one call, handed that part, the same change, and a line saying which part of how many it holds. One untrue part makes the document untrue, naming the part, and the parts after it are not asked. Otherwise, any part that cannot tell, or that was not asked, makes it cannot tell. Only every part found still true makes it still true. Each part counts as one check against the limits on checks and against the budget, and a document is not begun unless what remains can cover all of its parts.
 - A document with one section over 64 KiB, a document that would need more than four parts, or a change to its covered paths over 32 KiB, is not sent. It is recorded as cannot tell, with that reason, and nothing is spent.
+- A person's check (section 8) and the scheduled run (section 5) are handed what the document's last check has not seen, not one landing's change. That is the change to the covered paths since the last check, starting from the commit before it when the document is untrue or not behind, or the covered files whole when it was never checked. A person's check holds this to 32 KiB, as the check after a landing does, and the scheduled run holds it to 64 KiB. Past its limit nothing is sent and the check is recorded as cannot tell.
 - A change that only touches documents, or that is itself the document's own revision, is not checked against that document.
 - A **still true** answer is recorded against that commit, and nothing more is spent on the document.
 - An **untrue** answer puts the document on the list as needs update, with the check's reason.
