@@ -19,6 +19,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/factory"
+	"github.com/mason-bryant/yoyodyne/internal/oneline"
 )
 
 const (
@@ -46,6 +47,11 @@ type Availability struct {
 	Installed     bool   `json:"installed"`
 	Authenticated bool   `json:"authenticated"`
 	Version       string `json:"version,omitempty"`
+	// NotLoggedIn is what `gh auth status` said where it answered that the
+	// tool is not logged in, on one line. Authenticated is false and
+	// Availability returns no error with it. A check that failed without that
+	// answer is an error wrapping ErrLoginUnanswered instead.
+	NotLoggedIn string `json:"not_logged_in,omitempty"`
 }
 
 // PullRequest is one pull request as the forge reports it.
@@ -389,10 +395,53 @@ func (g GitHub) Availability(ctx context.Context) (Availability, error) {
 	availability := Availability{Installed: true, Version: firstLine(version.Stdout)}
 	status, err := g.exec(ctx, "auth", "status")
 	if err != nil {
-		return availability, fmt.Errorf("check GitHub CLI authentication: %w", err)
+		return availability, fmt.Errorf("%w: `gh auth status` could not be run: %w", ErrLoginUnanswered, err)
 	}
-	availability.Authenticated = status.Status == execution.ProcessSucceeded
-	return availability, nil
+	if status.Status == execution.ProcessSucceeded {
+		availability.Authenticated = true
+		return availability, nil
+	}
+	said := g.redact(oneline.Fold(status.Stderr+"\n"+status.Stdout, maxLoginWordsBytes))
+	if notLoggedIn(said) {
+		availability.NotLoggedIn = said
+		return availability, nil
+	}
+	return availability, fmt.Errorf("%w: `gh auth status` ended with exit code %d without saying the tool is not logged in: %s",
+		ErrLoginUnanswered, status.ExitCode, nonEmptyWords(said))
+}
+
+// maxLoginWordsBytes bounds what `gh auth status` printed as it is quoted in
+// a sentence about the login.
+const maxLoginWordsBytes = 400
+
+// ErrLoginUnanswered is `gh auth status` failing without saying the tool is
+// not logged in: it timed out, could not be run, or printed something that is
+// not one of its answers about the login. That is a failure to reach GitHub
+// or to ask it, not a missing login, so a caller asks again rather than
+// telling a person to log in (the merge queue waits for GitHub on it,
+// mergequeuegithubwait.go).
+var ErrLoginUnanswered = errors.New("the GitHub command line tool could not say whether it is logged in")
+
+// notLoggedIn reads the words `gh auth status` prints when it answers about
+// the login rather than failing to ask: no login stored for any host ("You
+// are not logged into any GitHub hosts"), or a stored login it found invalid
+// ("The token in keyring is invalid"). gh prints the second for any request
+// about the token that failed on its way, a reset connection or an error page
+// from GitHub included, and not only for a token GitHub refused, which is why
+// the merge queue stops on this answer only when it repeats
+// (MergeQueueLoginAnswers in internal/orchestrator).
+func notLoggedIn(said string) bool {
+	lowered := strings.ToLower(said)
+	return strings.Contains(lowered, "not logged into any github hosts") ||
+		strings.Contains(lowered, "not logged in to any github hosts") ||
+		(strings.Contains(lowered, "token") && strings.Contains(lowered, "is invalid"))
+}
+
+func nonEmptyWords(said string) string {
+	if said == "" {
+		return "it printed nothing"
+	}
+	return said
 }
 
 // Ensure returns the pull request for a published branch, opening one if the

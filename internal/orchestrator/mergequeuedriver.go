@@ -75,6 +75,11 @@ type MergeQueueDriver struct {
 	// as it stands, so a pass merges again only what could answer differently.
 	// Nil remembers within one pass.
 	MergeTests *MergeQueueMergeTests
+	// Logins remembers which queues' last pass ended on GitHub's command line
+	// tool answering that it is not logged in, so a pass stops on that answer
+	// only when the pass before it had it too. Nil remembers nothing between
+	// passes, and a pass stops on the first such answer.
+	Logins *MergeQueueLoginAnswers
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
 }
@@ -229,6 +234,54 @@ func (d MergeQueueDriver) Pass(ctx context.Context, key runstate.MergeQueueKey) 
 	return pass
 }
 
+// MergeQueueLoginAnswers remembers, for each queue, whether its last pass
+// ended on the GitHub command line tool answering that it is not logged in.
+//
+// gh gives that answer for a login nobody has, and also for a request about
+// the token that failed on its way to GitHub (publish.notLoggedIn), so one
+// such answer alone is asked again on the next pass, about a minute later,
+// rather than stopping the queue and asking the operator to log in. The same
+// answer on two passes in a row stops it. A pass that ends any other way
+// forgets the answer. A login check that failed without answering at all is
+// never counted here: the queue waits for GitHub on it
+// (queuePromotion.path).
+//
+// It is kept in memory only, like MergeQueueMergeTests: a new process asks
+// once more before it stops. It is safe for concurrent use.
+type MergeQueueLoginAnswers struct {
+	mu          sync.Mutex
+	notLoggedIn map[runstate.MergeQueueKey]bool
+}
+
+// answeredBefore reports whether the queue's last pass ended on the
+// not-logged-in answer. With no memory it reports true, so the first answer
+// stops the pass.
+func (l *MergeQueueLoginAnswers) answeredBefore(key runstate.MergeQueueKey) bool {
+	if l == nil {
+		return true
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.notLoggedIn[key]
+}
+
+// remember records how the queue's pass ended.
+func (l *MergeQueueLoginAnswers) remember(key runstate.MergeQueueKey, notLoggedIn bool) {
+	if l == nil {
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if !notLoggedIn {
+		delete(l.notLoggedIn, key)
+		return
+	}
+	if l.notLoggedIn == nil {
+		l.notLoggedIn = map[runstate.MergeQueueKey]bool{}
+	}
+	l.notLoggedIn[key] = true
+}
+
 // stopPersonOnly is the act only a person can take that an error a pass
 // stopped on establishes by its type, and empty for any other error. A forge
 // that refused the harness's token, or a Git remote that refused its key or
@@ -240,6 +293,12 @@ func stopPersonOnly(err error) ownership.PersonOnlyReason {
 		return ownership.PersonCredential
 	}
 	if errors.Is(err, publish.ErrForgeAccessRefused) {
+		return ownership.PersonCredential
+	}
+	// The pass stops on this answer only once it has repeated
+	// (MergeQueueLoginAnswers), and logging in is the operator's.
+	var notLoggedIn gitHubNotLoggedIn
+	if errors.As(err, &notLoggedIn) {
 		return ownership.PersonCredential
 	}
 	return ""
@@ -260,7 +319,11 @@ func (d MergeQueueDriver) pass(ctx context.Context, key runstate.MergeQueueKey) 
 	// gitHubWait is the queue's wait for GitHub where a step of this pass could
 	// not reach it (mergequeuegithubwait.go); the pass ends waiting with it.
 	var gitHubWait *runstate.MergeQueueGitHubWait
+	// notLoggedIn is the pass ending on the GitHub command line tool answering
+	// that it is not logged in, which the next pass is told (Logins).
+	notLoggedIn := false
 	done := func(outcome runstate.MergeQueuePassOutcome, entry runstate.MergeQueueEntry, says string) runstate.MergeQueuePass {
+		d.Logins.remember(key, notLoggedIn)
 		if outcome == runstate.MergeQueuePassStopped && ctx.Err() != nil {
 			outcome, says = runstate.MergeQueuePassWaiting, cutShortSays(ctx, says)
 		}
@@ -306,6 +369,13 @@ func (d MergeQueueDriver) pass(ctx context.Context, key runstate.MergeQueueKey) 
 	stopped := func(entry runstate.MergeQueueEntry, err error) runstate.MergeQueuePass {
 		if errors.Is(err, ErrMergeQueueWorkerBusy) {
 			return done(runstate.MergeQueuePassWaiting, entry, "another process is working this queue")
+		}
+		var refused gitHubNotLoggedIn
+		if errors.As(err, &refused) {
+			notLoggedIn = true
+			if !d.Logins.answeredBefore(key) {
+				return done(runstate.MergeQueuePassWaiting, entry, notLoggedInOnce(refused))
+			}
 		}
 		return stoppedOn(entry, err.Error(), err)
 	}
@@ -604,6 +674,18 @@ func (p *queueProgress) moved() (time.Time, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.first, !p.first.IsZero()
+}
+
+// notLoggedInOnce is what a pass says that ended on the GitHub command line
+// tool answering, for the first time in a row, that it is not logged in. It
+// asks nobody to do anything: the answer may be a request that failed on its
+// way, and the next pass asks again.
+func notLoggedInOnce(refused gitHubNotLoggedIn) string {
+	said := ""
+	if refused.said != "" {
+		said = fmt.Sprintf(" (`gh auth status` said: %s)", refused.said)
+	}
+	return fmt.Sprintf("the GitHub command line tool answered that it is not logged in%s; gh says the same when a request to GitHub fails on its way, so the queue asks again on its next pass and stops only if the answer is the same", said)
 }
 
 // cutShortSays is what a pass says that its own session stopped part-way

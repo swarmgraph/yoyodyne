@@ -677,6 +677,12 @@ func (q *queuePromotion) verified(ctx context.Context, target string) (runstate.
 // path is how the target lands as the project and the forge stand now.
 func (q *queuePromotion) path(ctx context.Context) (runstate.MergeQueueLandingPath, error) {
 	publishing, _, err := q.p.Pipeline.resolvePublishing(ctx)
+	if errors.Is(err, publish.ErrLoginUnanswered) {
+		// A login check that failed without saying the tool is not logged in is
+		// GitHub, or the way to it, not answering: the queue waits for it like
+		// any step that could not reach GitHub, and nobody is asked to log in.
+		return "", queueGitHubAway{step: "checking that the GitHub command line tool is logged in", cause: err}
+	}
 	if err != nil {
 		return "", fmt.Errorf("resolve whether the project publishes: %w", err)
 	}
