@@ -6,9 +6,8 @@ supports:
     - v1-goals
     - operations-goals
 covers:
-    - internal/doccoverage
     - internal/doccheck
-checked_at: 7398b1fe7a0919e990ea37c828e91fe563601648
+checked_at: f7dc4219b97fcaad5d735cf5c9fd3c5bd54d071e
 status: active
 revisions:
     - action: created
@@ -59,6 +58,10 @@ revisions:
       by: architect
       at: 2026-12-04T19:08:29.12706Z
       reason: 'Point 10 of the design corrections item (yoyodyne-jaxl): the last paragraph of section 5 said this design had not been checked against the decision on documents and code in one merge queue and asked piece 4 to check it first. It has been checked: the decision, the queue''s order code and its tests at main 7398b1fe all hold that a document never starts ahead of code already waiting. The paragraph now says so and points to the merge queue design''s section on queue order, the one place the order is stated. The rest of the section is copied unchanged.'
+    - action: amended
+      by: architect
+      at: 2026-12-06T04:48:32.021059Z
+      reason: 'yoyodyne-ejvv: section 4 said a document over 64 KiB is never sent to the quick check. The large-documents fix checks such a document section by section in up to four parts (reviewer''s report aa7b6aaf), so the section now states that rule and why. Held until the fix lands.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -120,6 +123,11 @@ approvals:
       by: harness
       at: 2026-12-04T19:08:29.12706Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5137, for document-5137.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 12
+      by: harness
+      at: 2026-12-06T04:48:32.021059Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5197, for document-5197.1 under the automatic approval policy
 ---
 # Design document upkeep
 
@@ -227,11 +235,14 @@ The first descriptions are not drafted by hand. Once piece 2 lands, each missing
 
 When a change lands on the target branch, the harness takes each document covering a path it touched and asks one question of the lightest configured model: given this document and this change, is the document still true, untrue, or can it not tell? The check is handed the document whole and the change to the covered paths only. It answers with one of the three words and at most three sentences saying why. It has no tools.
 
-- A document over 64 KiB, or a change to its covered paths over 32 KiB, is not sent; it is recorded as cannot tell, with that reason, and nothing is spent.
+- A document over 64 KiB is checked section by section (yoyodyne-ejvv). It is cut at its headings, outside code blocks and the frontmatter, into as few parts as fit, each made of whole sections and at most 64 KiB, and at most four parts. Each part is one call, handed that part, the same change, and a line saying which part of how many it holds. One untrue part makes the document untrue, naming the part, and the parts after it are not asked. Otherwise, any part that cannot tell, or that was not asked, makes it cannot tell. Only every part found still true makes it still true. Each part counts as one check against the limits on checks and against the budget, and a document is not begun unless what remains can cover all of its parts.
+- A document with one section over 64 KiB, a document that would need more than four parts, or a change to its covered paths over 32 KiB, is not sent. It is recorded as cannot tell, with that reason, and nothing is spent.
 - A change that only touches documents, or that is itself the document's own revision, is not checked against that document.
 - A **still true** answer is recorded against that commit, and nothing more is spent on the document.
 - An **untrue** answer puts the document on the list as needs update, with the check's reason.
 - A **cannot tell** answer puts it on the list as needs review, with the reason.
+
+**Why section by section.** Without it, a large design found true could never leave the list: the check refused it, and nothing else could record it as checked at a commit. The other way considered was to record a role's own finding that a document is still true as a check. It was rejected because it would add a second way to clear a document, apart from the one record of checks, and its finding would not say what was compared. Four parts is the limit because it caps a large document at four calls; a document needing more is too large to keep true this way, and splitting it is the architect's to do.
 
 The check runs after the landing, never before it, and nothing waits on it. Its cost is recorded under the kind document upkeep, per document and per landing, and counts against the weekly budget (section 5). When the budget is spent, no quick check is made: covered documents are left behind, and the list says the budget is spent.
 
