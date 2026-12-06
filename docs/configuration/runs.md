@@ -1094,7 +1094,11 @@ submits; a `developer` environment's test it can run itself.
 After the developer submits and its configured checks pass, and before review,
 the harness runs the `test` of each environment whose check passed, at the
 commit it made of the submitted change, in the same place and under the same
-limits as that environment's check. Each result is recorded on the run under
+limits as that environment's check. Where the developer changed no file, the
+harness makes no commit, and the tests run at, and are recorded on, the commit
+the run started from, which is then the commit under review. So a work item
+whose whole work is a check, such as a browser suite passing on main, is
+reviewed with that check's result. Each result is recorded on the run under
 `environment_tests`, with the same fields as a check's and the commit it ran
 on, and each round replaces the last. A test that fails, or does not finish
 within its `time_limit`, goes back to the developer as a failed check with the
