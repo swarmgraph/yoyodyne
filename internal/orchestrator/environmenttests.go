@@ -15,9 +15,19 @@ package orchestrator
 // it is told the environment exists before its turn, and is given no result
 // until it has submitted.
 //
+// The tests run on the submitted head (runstate.State.SubmittedHead): the
+// commit the harness made of the change, or the base commit where the change
+// changed nothing and so made no commit. A review does not start while an
+// environment whose check passed has no result recorded there: checkRound asks
+// environmentTestsBeforeReview last, which runs the tests still owed and hands
+// a failure back as verify does.
+//
 // The reviewer is given each result recorded on the commit under review, with
-// that commit and where the test ran, and the environments still to be checked.
-// A result recorded on any other commit is never shown to it
+// that commit, the command that ran, and where the test ran, and the end of
+// what the test printed, which is where a project's test runner says how many
+// tests passed, failed or were marked as expected to fail; the harness reads no
+// test runner's format itself. It is also given the environments still to be
+// checked. A result recorded on any other commit is never shown to it
 // (runstate.State.EnvironmentTestsAt).
 
 import (
@@ -34,6 +44,25 @@ import (
 // first failure as a checkFailure for the repair loop to hand back. A run with
 // no environment whose check passed runs nothing and records nothing.
 func (a *activeRun) testEnvironmentsAtSubmittedHead(ctx context.Context, changed []string) error {
+	return a.testEnvironments(ctx, changed, true)
+}
+
+// environmentTestsBeforeReview runs, before a review starts, the test of every
+// environment whose check passed and that has no result recorded on the
+// submitted head (runstate.State.EnvironmentTestsOwed), so the review waits for
+// those results rather than starting without them. Ordinarily verify has
+// already recorded them and it runs nothing. A failure is handed back as
+// verify's would be, outside the stage that lists the changed paths.
+func (a *activeRun) environmentTestsBeforeReview(ctx context.Context) error {
+	if len(a.pipeline.Config.Environments) == 0 || len(a.state.EnvironmentTestsOwed()) == 0 {
+		return nil
+	}
+	return a.testEnvironments(ctx, nil, false)
+}
+
+// testEnvironments is testEnvironmentsAtSubmittedHead, with changedListed
+// saying whether changed is the list the check stage made of the change.
+func (a *activeRun) testEnvironments(ctx context.Context, changed []string, changedListed bool) error {
 	p := a.pipeline
 	if len(p.Config.Environments) == 0 || len(a.state.Environments) == 0 {
 		return nil
@@ -42,7 +71,7 @@ func (a *activeRun) testEnvironmentsAtSubmittedHead(ctx context.Context, changed
 	for _, environment := range p.Config.Environments {
 		declared[strings.TrimSpace(environment.Name)] = environment
 	}
-	commit := a.state.HarnessCommit
+	commit := a.state.SubmittedHead()
 	var (
 		results []runstate.EnvironmentCheck
 		failing *checkFailure
@@ -63,10 +92,11 @@ func (a *activeRun) testEnvironmentsAtSubmittedHead(ctx context.Context, changed
 			return err
 		}
 		record.Commit = commit
+		record.Command = environment.Test
 		results = append(results, record)
 		if !record.Passed() && failing == nil {
 			tested := record
-			failing = &checkFailure{result: result, changed: changed, changedListed: true, environment: &tested}
+			failing = &checkFailure{result: result, changed: changed, changedListed: changedListed, environment: &tested}
 		}
 	}
 	if len(results) == 0 {
@@ -152,18 +182,22 @@ func environmentsBeforeTurnSection(state runstate.State) string {
 
 // describeEnvironmentEvidence is what the reviewer is given about the
 // environments the item names: each test result recorded on the commit under
-// review, with that commit and where it ran, and each environment still to be
-// checked. A result recorded on any other commit is left out. It is empty for
-// a run whose item names none.
+// review, the submitted head, with that commit, the command that ran, where it
+// ran, and the end of its output, and each environment still to be checked. A
+// result recorded on any other commit is left out. It is empty for a run whose
+// item names none.
 func describeEnvironmentEvidence(state runstate.State) string {
 	if len(state.Environments) == 0 && len(state.EnvironmentTests) == 0 {
 		return ""
 	}
 	var said strings.Builder
 	tested := map[string]bool{}
-	for _, test := range state.EnvironmentTestsAt(state.HarnessCommit) {
+	for _, test := range state.EnvironmentTestsAt(state.SubmittedHead()) {
 		tested[test.Name] = true
 		said.WriteString("- " + test.DescribeTest() + ".\n")
+		if command := strings.TrimSpace(test.Command); command != "" {
+			said.WriteString("  Command: " + command + "\n")
+		}
 		if output := strings.TrimSpace(test.Output); output != "" {
 			said.WriteString("  It ended on:\n")
 			for _, line := range strings.Split(lastLines(output, 20), "\n") {
