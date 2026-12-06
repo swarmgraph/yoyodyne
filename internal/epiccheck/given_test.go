@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
@@ -312,5 +313,89 @@ func TestACheckThatIsOwedIsMadePastTheBudget(t *testing.T) {
 	}
 	if got := strings.Join(*order, ", "); got != "run "+commit+", judge" {
 		t.Fatalf("past its budget it did %q", got)
+	}
+}
+
+// browser is a machine environment's check as a run records it, passing or not,
+// where it ran, and when.
+func browser(where string, result runstate.EnvironmentResult, at time.Time) runstate.EnvironmentCheck {
+	return runstate.EnvironmentCheck{Name: "dashboard browser", Result: result, Where: where, Criteria: []int{1, 2}, Machine: true,
+		HowToInstall: "run make dashboard-browser-install once", StartedAt: at, DurationMilliseconds: 2000}
+}
+
+// A step a person takes to set up an environment is shown taken by that
+// environment's check or test passing where the harness runs it, in a member's
+// run: the session is given the latest such pass, naming the run, and told to
+// count the step met on it. A pass under the developer's restrictions, and a
+// check that failed, show nothing.
+func TestAPersonsStepIsShownTakenByAPassingRunTheHarnessRecorded(t *testing.T) {
+	t.Parallel()
+	earlier, later := namedAt.Add(time.Hour), namedAt.Add(2*time.Hour)
+	test := browser("harness", runstate.EnvironmentPassed, later.Add(time.Minute))
+	test.Commit = commit
+	runs := []runstate.State{
+		{RunID: "run-earlier", Environments: []runstate.EnvironmentCheck{browser("harness", runstate.EnvironmentPassed, earlier)}},
+		{RunID: "run-b56209bc", Environments: []runstate.EnvironmentCheck{browser("harness", runstate.EnvironmentPassed, later)}, EnvironmentTests: []runstate.EnvironmentCheck{test}},
+		{RunID: "run-sandboxed", Environments: []runstate.EnvironmentCheck{browser("developer", runstate.EnvironmentPassed, later.Add(time.Hour))}},
+		{RunID: "run-failed", Environments: []runstate.EnvironmentCheck{browser("harness", runstate.EnvironmentFailed, later.Add(time.Hour))}},
+	}
+	passes := EnvironmentsPassed(member, runs)
+	if len(passes) != 3 {
+		t.Fatalf("the passes where the harness runs checks are %+v", passes)
+	}
+	root := t.TempDir()
+	naming := named(t, root)
+	c, requests, _ := withChecks(t, root, nil, passed)
+	given := givenAt(t, root)
+	given.Environments = passes
+	_, _, err := c.Check(context.Background(), naming, "check-1", given)
+	must(t, err)
+	prompt := (*requests)[0].Prompt
+	for _, want := range []string{
+		"# The environments the harness checked",
+		"- run run-b56209bc of " + member + ", at " + runstate.LocalStamp(later) + `: the check of the environment "dashboard browser", for criteria 1, 2, passed where the declared checks run in 2s; this environment needs something installed for the whole machine, which a person installs by following "run make dashboard-browser-install once"`,
+		"- run run-b56209bc of " + member + ", at " + runstate.LocalStamp(later.Add(time.Minute)) + `: the test of the environment "dashboard browser", for criteria 1, 2, passed at commit ` + commit + " where the declared checks run in 2s",
+	} {
+		if !strings.Contains(prompt, want) {
+			t.Errorf("the prompt does not give %q:\n%s", want, prompt)
+		}
+	}
+	for _, unwanted := range []string{"run-earlier", "run-sandboxed", "run-failed", "None are recorded."} {
+		if strings.Contains(prompt, unwanted) {
+			t.Errorf("the prompt gives %q:\n%s", unwanted, prompt)
+		}
+	}
+	if !strings.Contains(system, `the step was taken, because it could not pass otherwise: answer "met", naming the run in "says"`) {
+		t.Errorf("the session is not told to count a step met on a passing run:\n%s", system)
+	}
+}
+
+// With no environment's check passed where the harness runs it, the session is
+// told none is recorded, a step for a person is still found not taken, and the
+// session is told to say what would settle it.
+func TestAPersonsStepWithNoPassingRunIsStillNotTaken(t *testing.T) {
+	t.Parallel()
+	if passes := EnvironmentsPassed(member, []runstate.State{{RunID: "run-sandboxed", Environments: []runstate.EnvironmentCheck{browser("developer", runstate.EnvironmentPassed, namedAt)}}}); len(passes) != 0 {
+		t.Fatalf("a pass under the developer's restrictions is given as %+v", passes)
+	}
+	root := t.TempDir()
+	naming := named(t, root)
+	c, requests, _ := withChecks(t, root, nil, passed)
+	waiting := epicprogress.Finding{Asks: "install the browser once", Answer: epicprogress.CannotBeTold, ForAPerson: true,
+		Says: `no run the harness recorded shows the check of the environment "dashboard browser" passing; that passing would settle it`}
+	c.Judge = func(_ context.Context, request Request) (string, error) {
+		*requests = append(*requests, request)
+		return answering(met, waiting), nil
+	}
+	check, _, err := c.Check(context.Background(), naming, "check-1", givenAt(t, root))
+	must(t, err)
+	if !strings.Contains((*requests)[0].Prompt, "# The environments the harness checked\n\nEach environment's latest check and test that passed where the harness runs the project's checks, outside the developer's restrictions, in a run of a member or of a child it holds.\n\nNone are recorded.\n") {
+		t.Errorf("the session is not told none is recorded:\n%s", (*requests)[0].Prompt)
+	}
+	if check.Found != epicprogress.FoundPersonsStep || len(epicprogress.PersonsSteps(check)) != 1 {
+		t.Errorf("the check found %q with steps %+v", check.Found, epicprogress.PersonsSteps(check))
+	}
+	if !strings.Contains(system, `answer "cannot be told" with "for_a_person" true, and say in "says" what would settle it`) {
+		t.Errorf("the session is not told to say what would settle a step not taken:\n%s", system)
 	}
 }
