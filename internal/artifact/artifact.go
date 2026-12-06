@@ -74,6 +74,14 @@ const (
 	// the architect's, filed in config.DefaultParts, and is held to six sections
 	// and a size limit that no other kind carries; see part.go.
 	KindPart Kind = "part"
+	// KindGuide is a guide: a document written for a person using or running
+	// the product, such as what the README sends a reader to for setup,
+	// running, recovery, or reading status. It is the architect's, filed in
+	// config.DefaultGuides with subfolders allowed, names the code it covers,
+	// and supports nothing, because it describes the product as built rather
+	// than serving a goal. A developer whose change makes one untrue corrects
+	// it in the same change (docs/designs/documents-pass.md, decision 1).
+	KindGuide Kind = "guide"
 	// KindInvariant is an architectural invariant. It is a kind a role writes
 	// rather than one an artifact file carries: an invariant keeps the scheme of
 	// its own directory (internal/invariant), where the file name is the id and
@@ -86,7 +94,7 @@ const (
 
 func (k Kind) Valid() bool {
 	switch k {
-	case KindBrief, KindGoals, KindNonGoals, KindRules, KindDesign, KindSpecification, KindDecision, KindPart, KindInvariant:
+	case KindBrief, KindGoals, KindNonGoals, KindRules, KindDesign, KindSpecification, KindDecision, KindPart, KindGuide, KindInvariant:
 		return true
 	default:
 		return false
@@ -96,7 +104,7 @@ func (k Kind) Valid() bool {
 // Kinds lists every artifact kind, so a message that has to name them stays
 // equal to what is accepted.
 func Kinds() []Kind {
-	return []Kind{KindBrief, KindGoals, KindNonGoals, KindRules, KindDesign, KindSpecification, KindDecision, KindPart, KindInvariant}
+	return []Kind{KindBrief, KindGoals, KindNonGoals, KindRules, KindDesign, KindSpecification, KindDecision, KindPart, KindGuide, KindInvariant}
 }
 
 // Status is where an artifact is in its lifecycle. It is explicit for the same
@@ -131,6 +139,34 @@ func (s Status) Valid() bool {
 // Statuses lists every lifecycle status in lifecycle order.
 func Statuses() []Status {
 	return []Status{StatusDraft, StatusActive, StatusSuperseded, StatusRetired}
+}
+
+// Built says how much of what a document describes is built. It is stated by
+// the document's owner rather than inferred, because a design that says,
+// truthfully, that it is not built yet is still true of the code
+// (docs/designs/documents-pass.md, decision 3). A header may leave it out.
+type Built string
+
+const (
+	// BuiltProposed is a document nothing of which is built yet.
+	BuiltProposed Built = "proposed"
+	// BuiltPartly is a document some of which is built; the document says which
+	// part is not.
+	BuiltPartly Built = "partly built"
+	// BuiltBuilt is a document the code does what it says.
+	BuiltBuilt Built = "built"
+	// BuiltHistory is a document kept as a record of what was decided at a
+	// time, and no longer a guide to the code.
+	BuiltHistory Built = "history"
+)
+
+func (b Built) Valid() bool {
+	switch b {
+	case BuiltProposed, BuiltPartly, BuiltBuilt, BuiltHistory:
+		return true
+	default:
+		return false
+	}
 }
 
 // Action is what one recorded revision did.
@@ -216,7 +252,10 @@ type Artifact struct {
 	// branch needs the repository, and doccoverage.CheckHeaders answers it.
 	Covers    []string `yaml:"covers,omitempty" json:"covers,omitempty"`
 	CheckedAt string   `yaml:"checked_at,omitempty" json:"checked_at,omitempty"`
-	Status    Status   `yaml:"status" json:"status"`
+	// Built is how much of what the document describes is built, empty where
+	// its header does not say. See Built.
+	Built  Built  `yaml:"built,omitempty" json:"built,omitempty"`
+	Status Status `yaml:"status" json:"status"`
 	// Revisions is the append-only record of what changed and why. It carries at
 	// least the creation, so an artifact always says where it came from.
 	Revisions []Revision `yaml:"revisions" json:"revisions"`
@@ -272,6 +311,12 @@ func (a Artifact) Validate() error {
 	}
 	problems = append(problems, a.supportsProblems()...)
 	problems = append(problems, a.coversProblems()...)
+	switch {
+	case a.Built != "" && !a.Built.Valid():
+		problems = append(problems, fmt.Errorf("built %q must be %q, %q, %q, or %q, or left out", a.Built, BuiltProposed, BuiltPartly, BuiltBuilt, BuiltHistory))
+	case a.Built != "" && describesNoCode(a.Kind):
+		problems = append(problems, fmt.Errorf("built says how much of a document's code is built, and a %s describes no code; leave built out", a.Kind))
+	}
 	if len(a.Revisions) == 0 {
 		problems = append(problems, errors.New("revisions must record at least the creation of this artifact"))
 	}
@@ -308,6 +353,9 @@ func (a Artifact) Validate() error {
 // needs the whole set rather than one document.
 func (a Artifact) supportsProblems() []error {
 	var problems []error
+	if len(a.Supports) > 0 && a.Kind == KindGuide {
+		problems = append(problems, errors.New("supports names upstream documents, and a guide supports nothing: it describes the product as built, so leave supports out"))
+	}
 	if len(a.Supports) > MaxSupportsCount {
 		problems = append(problems, fmt.Errorf("supports names %d artifacts, limit is %d", len(a.Supports), MaxSupportsCount))
 	}
