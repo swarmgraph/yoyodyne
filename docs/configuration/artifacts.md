@@ -1,36 +1,27 @@
 <!--
-Landed by yoyodyne-ifd.117.2, tranche 2 of the configuration.md split, with
-docs/configuration.md left intact. The links below into ../configuration.md
-resolve today and point at sections a later tranche moves; the tranche that
-moves a section retargets the link:
-
-  #reading-the-repository-from-a-conversation (two uses)
-                                      -> no row in docs/docs-map.md; it stays
-                                         in configuration.md until the map
-                                         gives it a home
-
-No link here points at a tranche 3 guide (runs.md, publishing.md,
-recovery.md).
-
-"The configuration index ... lists the other guides" below is a forward claim:
-configuration.md becomes the index in 117.4.
+Landed by yoyodyne-ifd.117.2, tranche 2 of the configuration.md split, and
+brought up to date with docs/configuration.md by yoyodyne-ifd.117.9, which left
+that file unchanged. 117.9 carried across the old file's current wording for
+every section here and added the two sections written under Product
+specifications since the split: Where the code is, and
+documents.upkeep_weekly_budget. Where this guide had been edited after the
+split and the old file had not, the newer wording here was kept.
 
 "What Yoyodyne itself carries" names ../configuration.md rather than this
 guide: HarnessShippedDocumentation in internal/contextbundle/product.go still
-lists docs/configuration.md and none of the guides, and docs/docs-map.md has
-the run that lands the last split document grow the list.
+lists docs/configuration.md and none of the guides.
 
-Scope against docs/docs-map.md: every section the map's disposition table
-assigns this guide — Product specifications (+ What the Lead Product Manager
-sees…), Artifact identity and metadata, Approving a document, Who may change
-an artifact, Protected paths in a developer's change, and Proposing a change
-to a document you do not own. Size: 794 lines against the map's 549-line
-budget; the sections themselves grew after the map's counts were taken.
+"The configuration index ... lists the other guides" below is a forward claim:
+configuration.md becomes the index in a later piece of the split.
+
+Links: a relative path out of docs/configuration/ gains a ../ prefix, and a
+link into a section a guide now holds points at that guide.
 -->
 # Configuring artifact homes, identity, and ownership
 
-Where every role reads the product's intent from, what identifies a document, how an
-approval is recorded, who may change which document, and what a developer's
+Where every role reads the product's intent from, which files count as code,
+what keeping documents true may spend in a week, what identifies a document, how
+an approval is recorded, who may change which document, and what a developer's
 change is refused from touching.
 
 [The configuration index](../configuration.md) lists the other guides.
@@ -154,7 +145,7 @@ and the help every command prints. It is carried in a section of its own,
 labeled as description of the implementation as built and never as authority
 about intent. That is the whole of what is delivered in its context: no source
 and no design document arrives there, and nothing runs a command. What it may
-additionally do is [read one named path at a recorded commit](../configuration.md#reading-the-repository-from-a-conversation)
+additionally do is [read one named path at a recorded commit](agents.md#reading-the-repository-from-a-conversation)
 — a source file or a design among them — which arrives under the same
 description-not-intent label, one path at a time, and only when it asks.
 
@@ -255,7 +246,7 @@ half of `docs/` that made description reachable as intent in the first place.
 Reconciling accumulated documentation against the code belongs to a role that
 reads the code, and the harness still does not have one. What it has since
 gained is narrower: a management role can [read one named path at a recorded
-commit](../configuration.md#reading-the-repository-from-a-conversation), which lets the Lead Product
+commit](agents.md#reading-the-repository-from-a-conversation), which lets the Lead Product
 Manager check a document before it advises about it rather than sweep the tree
 for contradictions. Point `specifications` at a wider directory if you would
 rather have the breadth than the authority; the confinement rule is the only
@@ -268,7 +259,43 @@ none of the documentation it named is told so rather than getting a section that
 quietly carries less than it says it does — and a project that named none is
 told *that*, in different words, because a setting nobody wrote and a document
 nobody wrote are two different things to go and do something about.
+### Where the code is
 
+**`product.code_folders`** lists the repository paths, each a folder or a file,
+whose tracked files count as code when the harness says which code no part
+description covers (`yoyo document uncovered`):
+
+```yaml
+product:
+  id: example
+  repository: .
+  code_folders:
+    - cmd
+    - internal
+```
+
+Left out, every tracked file outside the document homes counts as code. Each
+entry has to be a path inside the repository, written relative to its root. The
+setting is read each time the question is asked, so a change needs no restart.
+### documents.upkeep_weekly_budget
+
+**`documents.upkeep_weekly_budget`** is the most, in dollars, the harness
+spends on keeping documents true of the code in one week: the quick check after
+each landing, the scheduled document pass and the revisions it writes, and
+`yoyo document update`, together, by provider reported cost ([the scheduled document pass and the weekly budget](../artifacts.md#the-scheduled-document-pass-and-the-weekly-budget)):
+
+```yaml
+documents:
+  upkeep_weekly_budget: 25
+```
+
+Left out, it is a tenth of the previous week's known provider spend, and no
+limit in a project's first recorded week. Zero spends nothing on upkeep; a
+negative figure is refused. The week runs Monday to Sunday in Pacific time, as
+the weekly cost figures count it. Once it is spent, no quick check, scheduled
+pass or revision spends until the next week begins, and `yoyo status` says so. The setting
+is read each time a check or pass starts, so a change needs no restart of the
+harness once it runs a build that knows the key.
 ## Artifact identity and metadata
 
 The canonical documents upstream of a work item — the brief, the goals, the
@@ -339,7 +366,7 @@ The document itself, unchanged by any of the above.
 | Field | Meaning |
 | --- | --- |
 | `id` | The stable identity, and the file's own name: `v1-goals` lives in `v1-goals.md`. Lower-case letters, digits, and hyphens. |
-| `kind` | `brief`, `goals`, `non-goals`, `rules`, `design`, `specification`, or `decision`. A `rules` document records the standing rules the operator gave as directives, so every role reads them as product intent. |
+| `kind` | `brief`, `goals`, `non-goals`, `rules`, `design`, `specification`, `decision`, or `part`. A `rules` document records the standing rules the operator gave as directives, so every role reads them as product intent. A `part` is a part description, filed in `docs/parts` ([part descriptions](../artifacts.md#part-descriptions)). |
 | `title` | One line naming what the document is. |
 | `supports` | The artifacts upstream of this one, by id: the goal a design serves, the brief a goal serves. Optional — the brief is the root and supports nothing. |
 | `status` | `draft` (written, not yet active), `active` (what the product currently intends), `superseded` (replaced by a later artifact), or `retired` (stopped applying, not replaced). |
@@ -348,7 +375,8 @@ The document itself, unchanged by any of the above.
 
 Everything below the frontmatter is the document, and nothing about it is
 prescribed here: a brief, a goals document, and a decision record have nothing in
-common structurally. A specification's own prose contract is the
+common structurally. The one exception is a part description, which has six
+sections and a size limit ([part descriptions](../artifacts.md#part-descriptions)). A specification's own prose contract is the
 [introduction-then-goals shape](#product-specifications), which is checked
 separately.
 
@@ -404,6 +432,21 @@ approvals:
       reason: approved in conversation, with the adoption goal added
 ```
 
+A document written from a conversation whose policy is automatic records
+`by: harness` and `policy: approvals.designs` (or the applicable brief or goals
+policy). That confirmation opens an isolated run for the exact saved document,
+with configured checks and independent review before normal integration;
+it does not leave a file for you to commit. It needs `approvals.integration:
+automatic` as well; where integration is `human`, the document is put to you to
+confirm instead. A document governed by `approvals.brief` or `approvals.goals`
+— the non-goals, the operating rules, and anything filed in the specifications
+directory included — is never confirmed by the harness, whatever those settings
+say: it is approved by the Lead Product Manager where she records the creation
+or revision as consistent with intent with its directing work item, and is yours
+to approve otherwise, as below — a new goals document or brief, and a revision
+of either that adds or removes a goal or was not approved as it stood before it, among them however it is marked. [Writing a document from a conversation](../artifacts.md#writing-a-document-from-a-conversation)
+describes restart recovery and failures returned to the owner.
+
 `at` is when the approval was **recorded**, which is not always when it was given
 — an approval given in conversation is written down afterwards — so say when and
 how you gave it in `--reason`, which is the half only you can attest to.
@@ -422,7 +465,8 @@ takes the first of them rather than a commit the harness makes.
 
 **Where no run can carry it, the write lands in your checkout and stops
 there, and the command says so.** That is a project with no independent reviewer
-configured, and one that keeps its intent in a companion intent repository:
+configured. A project that keeps its intent in a companion intent repository
+lands the approval through a run cut from that repository instead:
 
 ```
 docs/product/brief.md is now an uncommitted change in /home/you/src/example, and
@@ -521,7 +565,11 @@ is not the product's intent, or with no item named. The last of
 those is said on `show` with what it is missing, so the label does not read as
 ignored. What is checked is the shape of the identifier the reason opens with and
 not that the tracker holds it; the reason is the record you follow to the
-decision.
+decision. An identifier with a digit in it, such as `yoyodyne-ifd.437.11`, counts
+however the reason goes on. One with none, such as `yoyodyne-utbi`, counts where
+its second part is three to eight lower-case letters and it is followed by a
+colon, a spaced dash, or a closing bracket, so that a reason opening with an
+ordinary hyphenated word, such as "re-worded for clarity", names no item.
 
 Two changes are yours however they are marked, because they always change what
 the goals admit: creating a goals document or the brief, and a revision of
@@ -577,7 +625,7 @@ weaken.
 | Kind | Owner | Every other role |
 | --- | --- | --- |
 | `brief`, `goals`, `non-goals`, `rules` | Lead Product Manager | Asks questions and [proposes amendments](#proposing-a-change-to-a-document-you-do-not-own) |
-| `design`, `specification`, `decision` | Architect | Identifies risks, asks questions, and [proposes amendments](#proposing-a-change-to-a-document-you-do-not-own) |
+| `design`, `specification`, `decision`, `part` | Architect | Identifies risks, asks questions, and [proposes amendments](#proposing-a-change-to-a-document-you-do-not-own); a developer whose change makes a part description untrue corrects it in that change, all but its rules ([part descriptions](../artifacts.md#part-descriptions)) |
 
 The development manager appears in neither row, because it owns no repository
 document: its decomposition is Beads work rather than Markdown. Nothing here
@@ -935,31 +983,43 @@ yoyo amendment approve <id> --reason ...  # record the change as authorized
 yoyo amendment decline <id> --reason ...  # turn it down, keeping why
 ```
 
-**The role that owns the document decides it.** Proposals against the designs,
-the specifications, and the decision records are carried into the architect's
-conversation, and proposals against the documents in the product home into the
-Lead Product Manager's, and each decides the ones against its own documents with
-the `amendment` action in its tracker block — `approve` or `decline`, with the
-reason. The harness writes that decision onto the proposal exactly as `yoyo
-amendment approve` or `decline` would, under the owner's authority, naming the
-owner as the one who decided and the conversation it decided in, and refuses a
-decision on a document the role does not own. You are told afterwards and are
-not asked. An owner may write its own documents, which is how an approved change
-is made: it writes the revision as a typed action, confirmation follows the
-document's policy, and the harness performs the write — see [writing a document
-from a conversation](../artifacts.md#writing-a-document-from-a-conversation).
+**The role that owns the document decides it.** Proposals against the
+designs, the specifications, and the decision records are carried into the
+architect's conversation, and proposals against the documents in the product
+home into the Lead Product Manager's, and each decides the ones against its own
+documents with the `amendment` action in its tracker block — `approve` or
+`decline`, with the reason. The harness writes that decision onto the proposal
+exactly as `yoyo amendment approve` or `decline` would, under the owner's
+authority, with the owner named as the one who decided and the conversation it
+decided in; it refuses a decision on a document the role does not own. You are
+told afterwards — the decision is said in the thread of the work that raised
+the proposal — and are not asked. An owner may write its own documents, which
+is how an approved change is made: it writes the revision as a typed action,
+confirmation follows the document's policy, and the harness performs the write
+— see [writing a document from a
+conversation](../artifacts.md#writing-a-document-from-a-conversation).
 
 **What stays yours is a change of fundamental intent.** A proposal against the
-brief or the goals is yours to decide unless it says it is
-consistent with what they intend — the proposer marks it `"intent":
-"consistent"` or `"fundamental"`, and one that says nothing stays yours. The Lead
-Product Manager is refused a decision on one of those and argues it for you
-instead. `yoyo amendment` records your decisions, and decides any other proposal
-nobody has decided yet when you want to override the owner; the record says you
-exercised the owner's authority rather than that the owner answered — the same
-override path `yoyo invariant` documents. A decline keeps the reason it was
-turned down with, because a proposal refused silently is one the same argument
-arrives to make again.
+brief or the goals is the operator's to decide unless it says
+it is consistent with what they intend — the proposer marks it with `"intent":
+"consistent"` or `"fundamental"`, and one that says nothing stays yours, because
+the default is the operator's and it takes a recorded claim to move off it. The
+Lead Product Manager is refused a decision on one of those and argues it for you
+instead. Every proposal says, wherever it is listed, whether its owner or you
+decide it. `yoyo amendment` still decides any proposal nobody has decided yet,
+which is how you override an owner — the same override path `yoyo invariant`
+documents — and the record says you exercised the owner's authority rather
+than that the owner answered. A decline keeps the reason it was turned down
+with, because a proposal refused silently is one the same argument arrives to
+make again.
+
+The argument is made on a cadence as well as when you open the conversation: a
+[recurring task](agents.md#working-the-amendment-queue-on-a-cadence) wakes the owner
+with the undecided proposals, oldest first and bounded. It decides the ones
+that are its own, and records what it recommends on the ones you decide —
+approve, decline, or merge with another, with the reason — as one batch on the
+firing's report, which is sent to you once as one decision list and named on
+`yoyo status` until you have decided it.
 
 The reviewer is deliberately not given this block. What it finds wrong with a
 change is a finding, which decides whether the change is repaired; a reviewer
