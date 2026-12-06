@@ -24,7 +24,7 @@ approvals:
 
 ## What the part does
 
-The product's governed documents are Markdown files in the folders the project configures: the brief, the goals and the documents saying where the goals stop, the operating rules, the designs, specifications, decision records and part descriptions. Each opens with a header in YAML naming its id, kind, title, the documents upstream of it, the code it covers, the commit it was last checked against, its status, its revision log and its approvals. This part is the only code that reads that header and the only code that writes a document under a role's authority.
+The product's governed documents are Markdown files in the folders the project configures: the brief, the goals and the documents saying where the goals stop, the operating rules, the designs, specifications, decision records and part descriptions, and the guides in `docs/guides`, written for a person using or running the product. Each opens with a header in YAML naming its id, kind, title, the documents upstream of it, the code it covers, the commit it was last checked against, optionally how much of it is built, its status, its revision log and its approvals. This part is the only code that reads that header and the only code that writes a document under a role's authority.
 
 It does five things:
 
@@ -69,7 +69,8 @@ All of it is in the documents folder, `internal/artifact`. The parts described h
 - publication: preparing the confirmed file, setting the checked commit, and comparing what landed;
 - replacing one section of a document;
 - the checks of what documents name upstream;
-- the shape of a part description.
+- the shape of a part description;
+- the guide kind: filed in the guides folder or a folder inside it, owned by the architect, confirmed under the designs approval setting, supporting nothing, and kept out of the documents a work item's done-condition may not name for a developer run (that last part is in `internal/protectedpath`).
 
 The same folder also holds code this description does not yet cover: revisions that only give goals identifiers, rewordings marked consistent with intent, writing an invariant, and linked revisions. A developer changing any of those reads the code first, and adds what it does here in the same change.
 
@@ -85,6 +86,7 @@ Run the project's Go tests for the documents folder. A change to ownership, appr
 - **A part description's limit leaves the header out**, because the revision log grows with every amendment.
 - **A revision recorded under the wrong role keeps loading.** It is reported every time the set loads rather than refused, because the log only grows and refusing would drop the document and everything that names it.
 - **One unreadable file never hides the rest.** A file that is not a usable document is reported beside a set that still loads; a failure to read the folder at all stops the load, because an empty set would look like a repository with nothing written.
+- **A guide that names something it supports is refused**, and so is a `built` value other than the three (`proposed`, `partly built`, `built`; `history` is not one), or `built` on the brief, goals, non-goals or rules. Guides are not one of the protected folders, so a developer's change may touch them, and the landing route takes a change wholly inside the guides folder as a document landing.
 - **Unknown header keys are refused**, so a mistyped field fails visibly. A byte order mark before the header is allowed.
 - **The checked commit is the commit the publishing run started from.** A landing between that start and the merge makes the document look behind the code, which is the safe way to be wrong. Emptying the covered paths clears the checked commit too.
 - **An approval written into the checkout leaves it dirty**, and every run over that checkout refuses to start until the operator commits it, which is why the harness says so when it writes one.

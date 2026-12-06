@@ -314,7 +314,7 @@ development work and no development run waits on a design. Only a change whose
 every path lies inside the artifact homes — the product specifications with
 their goals, the designs, the decisions and their invariants, each home's
 `README.md` included — or inside `docs/parts`, where part descriptions are
-filed, lands this way; anything else is refused from it before
+filed, or `docs/guides`, where guides are filed, lands this way; anything else is refused from it before
 any check runs. Its checks are the project's `document_checks` where it declares
 any, the tests that read the governed documents rather than the whole suite,
 and the full `checks` where it declares none; see
@@ -928,6 +928,12 @@ code, such as a decision about process, leaves both out. The brief, the goals, t
 code, and one that names `covers` is refused. An invariant keeps its own header,
 and the paths under its `scope` are read as what it covers.
 
+A document that describes code may also say how much of it is built, in a
+`built` field: `proposed`, `partly built`, or `built`. It may be left out, and
+a value other than those three, or `built` on one of the documents that
+describe no code, is refused. A document that is only history carries no value
+saying so: it moves to the history folder instead.
+
 Nobody types either field into a document the harness writes. A role writing
 a document gives `covers` with the write, beside `title` and `supports`:
 `"covers":["internal/publish"]`. A revision that leaves `covers` out keeps
@@ -1190,14 +1196,41 @@ may touch, a part description the change leaves broken fails that change's
 `make test` rather than being sent to the architect.
 
 Every run is handed the documents covering the code its item touches, and no
-others, part descriptions first and then the designs nearest that code, under
-a heading saying what they are; any that does not fit is named as left out.
+others, part descriptions first, then guides, and then the designs nearest
+that code, under a heading saying what they are; any that does not fit is
+named as left out.
 Before a run has a change, the code its item touches is the paths its text
 names and the code covered by the documents it names, by path or by an id of
 more than one word, which is how the document answering an item is found. The
 reviewer is handed the documents covering the paths the change touches, read
 at the change's base. Invariants are not among them, because every run is
 handed those already.
+
+## Guides
+
+A guide is a document written for a person using or running the product: what
+the README sends a reader to for setup, running, recovery, configuration and
+reading status. It is a document of the kind `guide`, filed in `docs/guides`
+or a folder inside it, and owned by the architect. Its header names the code
+it covers, the commit it was last checked against and, optionally, how much of
+it is built; it supports nothing, because it describes the product as built
+rather than serving a goal, and one that names `supports` is refused.
+
+A guide is read with the other documents: `yoyo document covers` names it for
+the code it covers, `yoyo document behind` and `yoyo document due` list it when
+it is behind, and the check after each landing asks about one whose covered
+code the landing changed. A developer whose
+change makes a guide untrue corrects it in that same change, any section of
+it, and the reviewer judges the correction with the rest of the change; the
+header is left as it stands, except to drop from `covers` a path the change
+removes. Runs and the reviewer are handed the guides covering the code a
+change touches after the part descriptions and before the designs.
+
+`README.md`, `docs/configuration.md` and `docs/README.md` are not guides and
+carry no header. Neither are release notes, experiments, the accounts of past
+failures in `docs/diagnoses`, examples, or the Slack setup files. A guide
+still filed elsewhere is checked for its links only, until it moves into
+`docs/guides` with its header.
 
 ## What a change upstream leaves stale
 

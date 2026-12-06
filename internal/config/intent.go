@@ -73,6 +73,10 @@ func (p Product) IntentRoot(projectRepository string) string {
 // root IntentRoot names. It is DefaultParts for every project; see there.
 func (p Product) PartsHome() string { return DefaultParts }
 
+// GuidesHome is the folder guides are filed in, relative to the root
+// IntentRoot names. It is DefaultGuides for every project; see there.
+func (p Product) GuidesHome() string { return DefaultGuides }
+
 // HasIntentRepository reports whether the governed documents are kept outside
 // the project's repository.
 func (p Product) HasIntentRepository() bool { return p.IntentRepository != "" }
