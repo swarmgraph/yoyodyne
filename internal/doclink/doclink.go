@@ -47,6 +47,12 @@
 // ones nothing here resolved, so a documentation split that moved a heading
 // could pass every check and break them. yoyodyne-ifd.121 moved twenty-two
 // README sections at once, which is the size of that exposure.
+//
+// A path a document writes in code formatting, `internal/doclink`, is a
+// reference too, though no link syntax marks it. In the documents that say how
+// the product is built now — the part descriptions, the guides, the README and
+// docs/README.md — one that names nothing is reported the same as a broken
+// link; codePathProblems says which spans count as paths.
 package doclink
 
 import (
@@ -59,6 +65,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/mason-bryant/yoyodyne/internal/config"
 )
 
 // MaxFileBytes bounds one document read. It is generous — this repository's
@@ -291,6 +299,96 @@ func problemsIn(root, home, document, content string, headings map[string]map[st
 			if reason := resolve(root, document, directory, target, written, headings); reason != "" {
 				problems = append(problems, Problem{Path: document, Line: index + 1, Target: written, Reason: reason})
 			}
+		}
+		if checksCodePaths(document) {
+			problems = append(problems, codePathProblems(root, document, index+1, raw, headings)...)
+		}
+	}
+	return problems
+}
+
+// codePathHomes are the folders whose documents are held to the rule for paths
+// written in code formatting, beside the two indexes codePathDocuments names.
+// They are the documents that describe the product as it is built now — part
+// descriptions and guides — so a path they name that has moved is a sentence
+// that is no longer true. Designs, decisions, release notes and the accounts of
+// past failures are left out on purpose: they record what was true when they
+// were written, and rightly name paths that have since moved
+// (docs/designs/documents-pass.md, decision 2).
+var codePathHomes = []string{config.DefaultParts, "docs/guides"}
+
+// codePathDocuments are the single files held to the same rule: the README a
+// newcomer reads first, and the table of the documentation beside it.
+var codePathDocuments = map[string]bool{"README.md": true, "docs/README.md": true}
+
+// checksCodePaths reports whether a document's paths in code formatting are
+// checked, as well as its links.
+func checksCodePaths(document string) bool {
+	if codePathDocuments[document] {
+		return true
+	}
+	for _, home := range codePathHomes {
+		if strings.HasPrefix(document, home+"/") {
+			return true
+		}
+	}
+	return false
+}
+
+// notAPathPattern matches what makes a span in code formatting something other
+// than a path: a space, which makes it a command or a sentence, and the
+// characters a placeholder or a pattern is written with — `<id>`, `docs/*.md`,
+// `$TMPDIR/run.log`.
+var notAPathPattern = regexp.MustCompile(`[\s<*$]`)
+
+// codePathProblems reports the spans in code formatting on one line that are
+// repository paths naming nothing. A span counts as a path only when it
+// contains a slash, its first segment is a folder at the repository root, and
+// it holds none of what notAPathPattern matches; anything else in backticks is
+// a command, an identifier or an example and is passed over. A Markdown path
+// carrying a fragment, `docs/configuration.md#checks`, has the fragment
+// resolved too, the same as a link's.
+//
+// The path is written from the repository root, which is how a document names
+// code: `internal/doclink` in a part description means the same folder wherever
+// the description is filed.
+func codePathProblems(root, document string, line int, raw string, headings map[string]map[string]bool) []Problem {
+	var problems []Problem
+	for _, span := range codeSpanPattern.FindAllString(raw, -1) {
+		written := strings.Trim(span, "`")
+		if !strings.Contains(written, "/") || notAPathPattern.MatchString(written) {
+			continue
+		}
+		reference, fragment, _ := strings.Cut(written, "#")
+		first, _, _ := strings.Cut(reference, "/")
+		if first == "" || first == "." || first == ".." {
+			continue
+		}
+		if info, err := os.Stat(filepath.Join(root, first)); err != nil || !info.IsDir() {
+			continue
+		}
+		named := path.Clean(reference)
+		if named == document {
+			if reason := resolveFragment(named, fragment, written, headings); reason != "" {
+				problems = append(problems, Problem{Path: document, Line: line, Target: written, Reason: reason})
+			}
+			continue
+		}
+		info, err := os.Stat(filepath.Join(root, filepath.FromSlash(named)))
+		if err != nil {
+			problems = append(problems, Problem{
+				Path:   document,
+				Line:   line,
+				Target: written,
+				Reason: fmt.Sprintf("it names the path %q in code formatting, and %s is not in the repository", written, named),
+			})
+			continue
+		}
+		if info.IsDir() {
+			continue
+		}
+		if reason := resolveFragment(named, fragment, written, headings); reason != "" {
+			problems = append(problems, Problem{Path: document, Line: line, Target: written, Reason: reason})
 		}
 	}
 	return problems

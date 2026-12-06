@@ -321,6 +321,11 @@ func readEpics(ctx context.Context, sources Sources, standing Standing, needs []
 			epics.Problems = append(epics.Problems, fmt.Sprintf("Which events of the named epics no pass settled could not be read (%s).", singleLine(err.Error(), maxEpicReasonBytes)))
 		}
 		for _, event := range raised {
+			if standings.answered[event.Key] {
+				// Its role answered it by asking the operator for a command, so the
+				// epic's line names him instead (epicaskedofoperator.go).
+				continue
+			}
 			problem := fmt.Sprintf("Since %s nothing more starts for this, because %d passes of the Lead Product Manager ended without settling it: %s",
 				localMoment(*event.Raised), epicwake.PassesBeforeMoving, singleLine(event.Says, maxEpicReasonBytes))
 			if item := event.Item(); event.From != "" && item != "" {
