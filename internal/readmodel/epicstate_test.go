@@ -407,6 +407,50 @@ func TestAMemberIsJudgedByItsSummaryOnlyOnACompleteApprovedRunWithNoChange(t *te
 	}
 }
 
+// A member whose whole work is a check that changes no file is done by its
+// approved run, with no change and the check's result recorded on the commit it
+// started from (docs/designs/epic-mode-second-part.md, "When a member is done",
+// way 2). A run the reviewer escalated does not finish it, though the item was
+// closed and its check passed, and a member closed with no run, change or
+// document is still named as closed without its change.
+func TestAMemberWhoseWorkIsACheckIsDoneOnlyByItsApprovedRun(t *testing.T) {
+	t.Parallel()
+	checkOnly := func(decision string) func(*runstate.State) {
+		return func(run *runstate.State) {
+			run.TargetBranch, run.BaseCommit, run.ReviewBaseCommit, run.ReviewHeadCommit = "main", cutFrom, cutFrom, cutFrom
+			run.ReviewDecision, run.ApprovedWithNoChanges = decision, decision == runstate.ReviewApprove
+			if decision == runstate.ReviewEscalate {
+				run.ReviewSummary = "the browser result was not shown"
+			}
+			passed := runstate.EnvironmentCheck{Name: "dashboard browser", Result: runstate.EnvironmentPassed, Where: "harness", Criteria: []int{1, 2}}
+			tested := passed
+			tested.Commit = cutFrom
+			run.Environments, run.EnvironmentTests = []runstate.EnvironmentCheck{passed}, []runstate.EnvironmentCheck{tested}
+		}
+	}
+	closedWithout := "Waiting on the Lead Product Manager: Title " + stateTwo + " (" + stateTwo + ") was closed without its change having landed"
+
+	approved := newStateBench(t)
+	approved.landed(stateOne)
+	approved.status(stateTwo, "closed")
+	approved.run(stateTwo, 1, checkOnly(runstate.ReviewApprove))
+	approved.check(epicprogress.FoundAllMet, hours(2))
+	approved.wants(EpicIntegrated)
+
+	escalated := newStateBench(t)
+	escalated.landed(stateOne)
+	escalated.status(stateTwo, "closed")
+	escalated.run(stateTwo, 1, checkOnly(runstate.ReviewEscalate))
+	escalated.check(epicprogress.FoundAllMet, hours(2))
+	escalated.wants(EpicWorking, closedWithout)
+
+	none := newStateBench(t)
+	none.landed(stateOne)
+	none.status(stateTwo, "closed")
+	none.check(epicprogress.FoundAllMet, hours(2))
+	none.wants(EpicWorking, closedWithout)
+}
+
 // targetBranch is the local target branch as the repository answers for it: the
 // commits it holds.
 type targetBranch map[string]bool
