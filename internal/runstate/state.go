@@ -2508,12 +2508,14 @@ func (s *State) recordedTexts() []recordedText {
 		unstated("environments[].name", at("environments", index, "name"), &s.Environments[index].Name, MaxRecordedTextBytes)
 		unstated("environments[].how_to_install", at("environments", index, "how_to_install"), &s.Environments[index].HowToInstall, MaxRecordedTextBytes)
 		unstated("environments[].refusal", at("environments", index, "refusal"), &s.Environments[index].Refusal, MaxRecordedTextBytes)
+		unstated("environments[].command", at("environments", index, "command"), &s.Environments[index].Command, MaxRecordedTextBytes)
 		nested("environments[].output", at("environments", index, "output"), &s.Environments[index].Output, MaxInstallOutputBytes)
 	}
 	for index := range s.EnvironmentTests {
 		unstated("environment_tests[].name", at("environment_tests", index, "name"), &s.EnvironmentTests[index].Name, MaxRecordedTextBytes)
 		unstated("environment_tests[].how_to_install", at("environment_tests", index, "how_to_install"), &s.EnvironmentTests[index].HowToInstall, MaxRecordedTextBytes)
 		unstated("environment_tests[].refusal", at("environment_tests", index, "refusal"), &s.EnvironmentTests[index].Refusal, MaxRecordedTextBytes)
+		unstated("environment_tests[].command", at("environment_tests", index, "command"), &s.EnvironmentTests[index].Command, MaxRecordedTextBytes)
 		nested("environment_tests[].output", at("environment_tests", index, "output"), &s.EnvironmentTests[index].Output, MaxInstallOutputBytes)
 	}
 	if s.DocumentRetry != nil {

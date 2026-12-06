@@ -156,8 +156,11 @@ field holds X" questions are answered in `internal/runstate/state.go`.
     and `blockOnReviewBound` in `reviewbound.go` — self-verification gate,
     configured checks, then `testEnvironmentsAtSubmittedHead` in
     `environmenttests.go`: each passing environment's test at the submitted
-    commit, a failure handed back as a `checkFailure`, and the reviewer's
-    account of each result, `describeEnvironmentEvidence`; the checks before
+    head (`runstate.State.SubmittedHead`, the base commit for a change that
+    changed nothing), a failure handed back as a `checkFailure`,
+    `environmentTestsBeforeReview`, which `checkRound` asks last so no review
+    starts while a result is owed, and the reviewer's account of each result
+    with its command, `describeEnvironmentEvidence`; the checks before
     the developer's turn and `runEnvironmentCommand`, which both run through,
     are `environments.go`), `integrationEarned` (reads the record, compares
     `ContentIdentity`), `closeCheckStage`, `scaleCheckStage`,
