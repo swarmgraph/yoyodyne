@@ -8,7 +8,7 @@ covers:
     - internal/readmodel/blockedgroups.go
     - internal/maystart/inside.go
     - internal/readmodel/epicwake.go
-checked_at: b55b9e67a4057d9beefd73c4e454586692fb69e0
+checked_at: bfbcdca8918948130ddf9dbd8dc6b87113e0b008
 status: active
 revisions:
     - action: created
@@ -39,6 +39,10 @@ revisions:
       by: architect
       at: 2026-12-05T06:45:34.667247Z
       reason: 'yoyodyne-o4zx: writes the change the developer proposed (amendment-c50e161a), approved this pass: the Build pieces section names the count of the entries Waiting on a fault in the harness as broken factory problems, built by that item. Each problem shows its entry''s own sentence. The kind that names the operator with no step counts whether or not epic mode is on; the kind whose role is never woken arises only with epic mode on. No grouping or counting rule changes. Checked against main b5a7b5c1853b.'
+    - action: amended
+      by: architect
+      at: 2026-12-06T03:15:24.131206Z
+      reason: 'Document upkeep against main bfbcdca89189: the check for whether a role is woken now follows the pacing record (yoyodyne-cibd), and the developer''s proposal amendment-3bf6737b says the same. Only this section changes; no grouping rule changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -75,6 +79,11 @@ approvals:
       by: harness
       at: 2026-12-05T06:45:34.667247Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5169, for document-5169.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 7
+      by: harness
+      at: 2026-12-06T03:15:24.131206Z
+      reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 16, for document-16.1 under the automatic approval policy
 ---
 # The Blocked list in groups
 
@@ -98,7 +107,9 @@ Everything this design describes is built. The item for grouping the Blocked lis
 
 While epic mode is on, a role's pass starts only for an event of an open epic. The read model already works out those events, in its code for the events of the named epics: each step an open epic owes the Lead Product Manager, the development manager or the architect; each report not yet handled that names an item of an open epic; each critical report, which starts a pass of the role it is addressed to, or of the Lead Product Manager where it is hers or a program manager's; and a few others that are not Blocked entries. That code is the only answer to whether a role will be woken for an entry. The grouping calls it and keeps no second copy of the rule.
 
-An entry is woken for a role when that list holds an event for that role about the entry's work item, or about the entry's report. With epic mode off, every role's pass runs on its schedule, and every entry counts as woken for the role its owner names.
+An event counts for the role the harness's record of pacing those events has it with now, not only the role it is owed to. Once two passes of the owed role leave it unsettled, it is the Lead Product Manager's. Once hers leave it unsettled too, it is shown on status and wakes no role. Where that record cannot be read, each event counts for the role it is owed to, and the epics' own problems say the record could not be read. An event the record does not hold yet is with the role it is owed to.
+
+An entry is woken for a role when the list of epic events holds an event that counts for that role about the entry's work item, or about the entry's report. An entry inside an open epic whose event has run out of passes is therefore woken for no role, and goes to group 7. With epic mode off, every role's pass runs on its schedule, and every entry counts as woken for the role its owner names.
 
 ## The groups, in order
 
