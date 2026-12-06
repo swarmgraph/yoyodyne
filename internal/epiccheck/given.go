@@ -38,16 +38,20 @@ type Queued struct {
 }
 
 // Environment is one check or test of an environment a work item names that
-// passed where the harness runs the declared checks, in a run of a member or of a
-// child it holds: the run, the item, and what the run recorded. It is how the
-// check of the whole epic learns that a step a person takes to set up an
-// environment, such as installing something for the whole machine, was taken,
-// because the environment's check can pass there only where it was.
+// passed where the harness runs the declared checks, in a run of a member, of an
+// item the operator took out of the epic, or of a child either holds: the run,
+// the item, and what the run recorded. It is how the check of the whole epic
+// learns that a step a person takes to set up an environment, such as installing
+// something for the whole machine, was taken, because the environment's check can
+// pass there only where it was. Taking the item out later does not undo the step,
+// so its pass still counts. TakenOut names the item taken out whose run, or whose
+// child's run, recorded it, and is empty for a member's.
 type Environment struct {
 	Run        string
 	WorkItemID string
 	Test       bool
 	Check      runstate.EnvironmentCheck
+	TakenOut   string
 }
 
 // EnvironmentsPassed is every environment's check and test that passed where the
@@ -108,7 +112,14 @@ func (e Environment) says() string {
 	if e.Test {
 		said = e.Check.DescribeTest()
 	}
-	said = fmt.Sprintf("- run %s of %s, at %s: %s", e.Run, e.WorkItemID, runstate.LocalStamp(e.Check.StartedAt), said)
+	of := e.WorkItemID
+	switch {
+	case e.TakenOut == e.WorkItemID:
+		of += ", an item taken out of the epic"
+	case e.TakenOut != "":
+		of += fmt.Sprintf(", part of %s, an item taken out of the epic", e.TakenOut)
+	}
+	said = fmt.Sprintf("- run %s of %s, at %s: %s", e.Run, of, runstate.LocalStamp(e.Check.StartedAt), said)
 	if e.Check.Machine {
 		said += "; this environment needs something installed for the whole machine, which a person installs"
 		if instruction := strings.TrimSpace(e.Check.HowToInstall); instruction != "" {
@@ -297,7 +308,7 @@ For each thing the description asks, give one answer:
 
 The results of the project's checks are given for the commit you read. A check that failed is a result to weigh. Anything that rests on a check that could not run cannot be told.
 
-A step the description reserves for a person can be shown taken by the environments the harness checked. Where the step installs or sets up what an environment listed under that heading needs, and that environment's check or test passed there, the step was taken, because it could not pass otherwise: answer "met", naming the run in "says". Where nothing listed shows the step taken, answer "cannot be told" with "for_a_person" true, and say in "says" what would settle it: the check of the environment the step sets up passing in a run the harness records, naming that environment where one is listed or the description names one.
+A step the description reserves for a person can be shown taken by the environments the harness checked. Where the step installs or sets up what an environment listed under that heading needs, and that environment's check or test passed there, the step was taken, because it could not pass otherwise: answer "met", naming the run in "says". A pass in a run of an item taken out of the epic counts the same: the step was taken on the machine whatever became of the item. Where nothing listed shows the step taken, answer "cannot be told" with "for_a_person" true, and say in "says" what would settle it: the check of the environment the step sets up passing in a run the harness records, naming that environment where one is listed or the description names one.
 
 A test of an environment names the commit it ran on, and its line says whether that pass stands for the commit you read. Where it says the pass stands, nothing the test covers differs between the two commits, so count the test as passed on the commit you read, and do not ask for it to be run again on that commit or a later one. Where it says the pass does not stand, or that this cannot be told, what would settle it is the test passing on the commit you read, or on a commit whose pass stands for it.
 
@@ -357,7 +368,7 @@ func prompt(given Given, results []Results, environments []givenEnvironment) str
 			said.WriteString("None are given.\n")
 		}
 	}
-	said.WriteString("\n# The environments the harness checked\n\nEach environment's latest check and test that passed where the harness runs the project's checks, outside the developer's restrictions, in a run of a member or of a child it holds.\n\n")
+	said.WriteString("\n# The environments the harness checked\n\nEach environment's latest check and test that passed where the harness runs the project's checks, outside the developer's restrictions, in a run of a member, of an item taken out of the epic, or of a child either holds.\n\n")
 	for _, environment := range environments {
 		said.WriteString(environment.says())
 		for _, stands := range environment.Stands {
