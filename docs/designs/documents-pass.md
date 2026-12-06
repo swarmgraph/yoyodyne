@@ -14,7 +14,8 @@ covers:
     - internal/readmodel
     - internal/dashboard
     - internal/orchestrator/headerlanding.go
-checked_at: 624cd43928b3e1c61064bdc98a87b6a4b726460a
+    - internal/staleness
+checked_at: b99149498ede6a02b94593b1d400da6871cae029
 status: active
 revisions:
     - action: created
@@ -37,6 +38,10 @@ revisions:
       by: architect
       at: 2026-12-06T21:20:05.580572Z
       reason: 'yoyodyne-qrsk: the developer reported (report d2f6abab) that about a hundred existing documents become due for review at once when built is added, and today''s ordering puts them ahead of documents whose code changed. This revision puts them last within needs review and carries their built values in the weekly header landing instead of one reviewed run each. Nothing else in the design changes.'
+    - action: amended
+      by: architect
+      at: 2026-12-06T21:53:48.643668Z
+      reason: 'yoyodyne-qrsk: the reviewer reported (report 11ea53f8) that with short headers the stale report would see only each document''s latest change, so a revision that only gave goals identifiers would hide the amendment before it and make the document read as never revised. The same loss reaches the approval state, which counts revisions since the approval. This revision keeps in the header the latest amendment and the count since approval, so both read as they do today, rejects reading git history, and says what the stale report shows only in git. Checked against main at b99149498e.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -63,6 +68,11 @@ approvals:
       by: harness
       at: 2026-12-06T21:20:05.580572Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5249, for document-5249.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 5
+      by: harness
+      at: 2026-12-06T21:53:48.643668Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5251, for document-5251.1 under the automatic approval policy
 ---
 # One pass over the whole document set
 
@@ -132,12 +142,28 @@ Rejected: reading built from the check after each landing, because that check sa
 The header keeps:
 
 - `revision`: how many revisions the document has had, counting from zero, so agreement notes and approvals still name a revision by number;
-- `changed`: the latest revision only, with who made it, when, the reason and, for the brief and goals, the intent;
-- `approved`: the latest approval only, with its revision number.
+- `changed`: the latest revision that said something, with who made it, when, the reason and, for the brief and goals, the intent. A revision that only gives a goals document's goals their identifiers raises `revision` but does not replace `changed`, because it is not the record that somebody read what changed upstream;
+- `amended`: the latest amendment, supersession or retirement, with who, when, the reason and the intent, written only when it is not the revision `changed` names and left out when the document has never had one;
+- `approved`: the latest approval only, with its revision number, and `since`: how many revisions after that one changed what the document says without being delegated to the Lead Product Manager, counted as `RevisionsSinceApproval` counts them today.
 
-The earlier entries stay in git: each landing that recorded a revision changed this line, so `git log -p` on the file shows every revision and approval with its reason. The loader's report of a revision recorded by a role that does not own the document checks the `changed` line. The upkeep map reads the time and the first word of its reason, as it reads the last revision today.
+The store works these out when it records a revision, from the header it replaces and the new revision, as it writes the header today. Nothing else computes them.
 
-Every write from the landing of this piece writes the short header. Existing documents are moved over by their owners through the ordinary route, the text below the header unchanged: the architect's upkeep run takes her documents one per turn within the weekly budget, and the Lead Product Manager moves her own. The same write gives the document its parent (decision 11).
+The earlier entries stay in git: each landing that recorded a revision changed these lines, so `git log -p` on the file shows every revision and approval with its reason. The loader's report of a revision recorded by a role that does not own the document checks the `changed` line. The upkeep map reads the time and the first word of its reason, as it reads the last revision today.
+
+**What `yoyo stale` reads.** It compares the same two moments it compares today, now read from the header:
+
+- when a document last said something is the time on its `changed` line;
+- what changed upstream is, for each document upstream, its `amended` line, or its `changed` line where that is an amendment, a supersession or a retirement.
+
+So a document is reported stale exactly when it would be today. What is lost is the reason for an older amendment: where an upstream document changed more than once since a downstream document last said something, the report gives the latest change with its reason, says how many revisions the upstream document has had since, and names `git log -p` on its path as where the earlier ones are. The work item report reads the same lines against each item's admission time and says the same.
+
+The approval state reads `approved` and `since`: approved when `since` is zero, amended when it is not. Whether a document stood approved before a rewording is read the same way.
+
+Rejected: having `yoyo stale` and the approval state read git history. Documents are loaded from files in places where the full history is not there, such as a shallow clone of someone else's project, or not yet there, such as a document edited by hand. Reading it would also put a git call behind every load of the document set. The stale report's own rule is that it compares what the documents record, and these lines keep that rule true. Also rejected: saying nothing and letting the report go quiet, because a document missing from the stale report reads exactly like one nothing upstream has moved.
+
+Every write from the landing of this piece writes the short header. Existing documents are moved over by their owners through the ordinary route, the text below the header unchanged: the architect's upkeep run takes her documents one per turn within the weekly budget, and the Lead Product Manager moves her own. The move writes `amended` and `since` from the history it replaces, so nothing the stale report or the approval state shows changes on the day a document moves. The same write gives the document its parent (decision 11).
+
+The reading of these lines in `internal/staleness` and in the approval state is part of the piece that shortens headers, about 100 to 150 lines more with tests. A test there shows that a document whose latest revision only gave goals identifiers still reports the amendment before it, and is not read as never revised.
 
 Rejected: one change rewriting every header at once, because a document landing carries one file. Also rejected: keeping the history in a second file beside each document, which doubles the files for a record git already keeps.
 
