@@ -6,19 +6,28 @@ supports:
     - design-document-upkeep
 covers:
     - internal/backend
-checked_at: e106835d5c882fbc888fae11b885bbcc387eb584
+checked_at: 8a37fa54fb22f9bb3d7d1965a316a4b8126e8d39
 status: active
 revisions:
     - action: created
       by: architect
       at: 2026-12-03T20:40:13.242153Z
       reason: 'Eleventh part description for the part descriptions work: provider adapters, next in section 3 of the design document upkeep design. Written from the provider contract and the function that picks an adapter, read at main e106835d5c88. Covers the backend folder and lists what in it was not read, including both adapters, as not yet covered. The model failover folder is left out until its code is read. The design''s three unbuilt rules are named but not checked.'
+    - action: amended
+      by: architect
+      at: 2026-12-06T03:29:36.548853Z
+      reason: 'yoyodyne-48oo: checked against main 8a37fa54. Rule 19 and the matching known trap said an empty list of allowed tools turns tools off on Claude Code and is refused on Codex. Neither is true now: a session that reads a checkout gets the reviewer''s reading tools whatever the list says, and Codex refuses only a list that names tools. Adds rules for the architect''s checkout and for tool calls named after the harness''s blocks, both added to the backend folder since the last check.'
 approvals:
     - policy: approvals.designs
       revision: 0
       by: harness
       at: 2026-12-03T20:40:13.242153Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4870, for document-4870.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 1
+      by: harness
+      at: 2026-12-06T03:29:36.548853Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5190, for document-5190.1 under the automatic approval policy
 ---
 # Provider adapters: how the harness asks a provider for one invocation, and what it reads back
 
@@ -60,8 +69,10 @@ One function builds the adapter for a provider description, and every caller ask
 16. A failure is described as the provider's own reason and its own message, folded to one line of at most 512 bytes.
 17. A move to another model, or a fall back from a pinned version, keeps the effort level the agent asked for. The exception is a move onto a provider that accepts no level, which is asked with none.
 18. An adapter whose provider cannot start helper agents refuses a request for them rather than dropping it.
-19. An empty list of allowed tools turns tools off on Claude Code. Codex holds a session to the sandbox for its role instead, and refuses a list that names tools.
+19. On Claude Code, a request's list of allowed tools is used only by a session that writes its worktree, and a role held to reading only is refused if the request gives it any tool. A request that leaves the list out gets its role's own: the developer's tools for a session that writes, none for one that reads. A session that reads a directory, which is the reviewer's and the architect's reading her checkout, is given the reviewer's reading tools whatever the list says: Read, Glob, Grep, and a shell its settings hold to Git commands that only read. Every other session with an empty list is launched with no tools. Codex holds a session to the sandbox for its role instead, and refuses a list that names tools; an empty list runs under that sandbox.
 20. Which adapter runs a provider, and which environment variable names a provider's home, are each answered in one place and nowhere else. The variable is read from the adapter's own constant, so the variable a login command names and the variable an invocation sets cannot differ.
+21. Only the architect's conversation turn may name a clean checkout to read, only while held to reading only, and only by an absolute path. Every adapter refuses any other request that names one, so no caller and no configuration can hand reading tools to another management role. Claude Code runs the turn in that checkout with the reviewer's reading tools and the hook that guards them. Codex gives the turn no reads, because no Codex profile keeps reads inside one folder, and the turn runs as an architect turn on Codex always has. Whether an adapter gives those reads is something the adapter states, and the architect is offered only the tools her turn will actually have.
+22. What a tool call was handed is never kept, with two exceptions. In a session reading a checkout, what each call read (the file, the search and where it looked, or the command) is kept so that a ruling can cite what it rests on. A call to a tool whose name opens with `yoyodyne-` is not a tool at all but one of the harness's own blocks sent the wrong way. It is classed as a block, never allowed by any role's tool access, and kept with what it carried, masked and cut at 64 KiB, so that a caller able to resume the session can hand it back for the role to write as a block. A provider that turns the hyphens into underscores is read the same way. The event log keeps which block it was and how many bytes it carried, never the content, and a helper agent's call of this kind is not the role's and is not handed back.
 
 ## What it connects to
 
@@ -72,19 +83,20 @@ One function builds the adapter for a provider description, and every caller ask
 - Spend and usage metering, which settle what each invocation used and cost.
 - The waits a run takes on a usage limit, an overload or an outage, and the budget for asking again after a transient failure. Those are decided by the callers, not by the adapters.
 - Moving to another model or provider endpoint, decided in the model failover folder.
+- The architect's conversation, which names the checkout it reads, and the code that watches which tools a session calls, which hands back and reports calls named after blocks (`internal/tooluse`).
 
 ## Where its code is
 
-The contract, its request, its result and the answers above are in the backend folder, `internal/backend`. The one function that builds an adapter, and the one that names a provider's home variable, are in that folder's adapters subfolder.
+The contract, its request, its result and the answers above are in the backend folder, `internal/backend`. The one function that builds an adapter, and the one that names a provider's home variable, are in that folder's adapters subfolder. The checkout an architect reads is decided in `internal/backend/readcheckout.go`, and the record of tool calls, including calls named after blocks, is `internal/backend/toolcalls.go`. Which tools a Claude Code session is launched with is decided in `internal/backend/claudecode/backend.go`.
 
 The backend folder also holds code this description does not yet cover:
 
-- the Claude Code adapter and its reading of the provider's output;
-- the Codex adapter and its reading of the provider's output;
+- the rest of the Claude Code adapter and its reading of the provider's output;
+- the rest of the Codex adapter and its reading of the provider's output;
 - the record of which adapter a provider names, and providers a project declares itself;
 - the identity of a provider endpoint a record keeps;
 - effort levels;
-- helper agents, tool calls the stream shows, and compaction of a session;
+- helper agents, the kinds of tool call the stream shows, and compaction of a session;
 - the size of a request, the services folder, launch settings, and files loaded beside a prompt;
 - tracking of usage limits;
 - finding the provider's program;
@@ -95,7 +107,7 @@ The model failover folder, `internal/modelfailover`, is not yet covered either. 
 
 ## How to test it
 
-Run the project's Go tests for the backend folder and every folder under it. A change to the answers an invocation can end in needs a test that the answers which must never be set together are not. A change to an adapter must still pass the shared tests every adapter is held to.
+Run the project's Go tests for the backend folder and every folder under it. A change to the answers an invocation can end in needs a test that the answers which must never be set together are not. A change to an adapter must still pass the shared tests every adapter is held to. A change to the tools a session is launched with needs the tests that ask which tools the reviewer, and an architect reading her checkout, hold (`reviewerreads_test.go`, `checkoutreads_test.go`).
 
 ## Known traps
 
@@ -104,5 +116,5 @@ Run the project's Go tests for the backend folder and every folder under it. A c
 - **A cost of zero is not a missing cost.** Adding up costs without the flag saying whether the provider named one counts every unpriced invocation as free.
 - **An overload is not a usage limit with no reset.** A limit with no reset is checked again on the interval an exhausted limit deserves. An overload wants a wait about a hundred times shorter.
 - **An outage must spend nothing.** On September 17, 2026 an expired login made every run fail on an unreachable server. The runs spent their relaunch budgets and were recorded as blocked, the brake on new work tripped, and the maintenance job restarted the watch 158 times. Nobody was told until the operator asked three days later. That is why an outage is a wait that charges no budget.
-- **An empty list of allowed tools is not a portable request for a session with no tools.** It means no tools on Claude Code and is refused on Codex.
-- **Claude Code's allow rules are not the whole of what its shell runs, and `--safe-mode` turns off hooks.** The CLI runs commands it counts as read-only, such as `ls`, `grep`, `head` and `sed`, with no allow rule, and checks their paths by rules of its own. A reviewer's shell was seen running them beside Git on December 3, 2026. So the reviewer and the architect reading its checkout carry a hook that runs `yoyo reads guard` before every tool call (`internal/backend/claudecode/readguard.go`), and they run without `--safe-mode`, which would silently switch that hook off. `TestTheInstalledCLIRunsOnlyGitAndReadsNothingOutsideTheCheckout` asks the installed CLI that the hook is in force and that no instruction file from the checkout reaches the model. Before every such session starts, the adapter also asks the installed CLI, with the session's own launch, which hooks it will run, and refuses to start the session, naming the CLI's version, unless the guard is listed and not turned off (`internal/backend/claudecode/readingcheck.go`), so a CLI upgrade that ignored the hook stops reviews rather than letting them run unguarded. The refusal is recognised without importing the adapter (`backend.ReadingGuardRefused`), and a run's review, the merge queue and the architect's conversation put one hold on that provider for reading sessions and file one critical report rather than failing each review (`internal/orchestrator/readingguard.go`, `internal/chat/readingguard.go`, `runstate.NewReadingGuardHoldStore`). A check that could not be made at all names nothing and holds nothing.
+- **An empty list of allowed tools is not a portable request for a session with no tools.** On Claude Code it means no tools only for a session that reads no folder: the reviewer, and the architect reading her checkout, get their reading tools whatever the list says. A list left out is not the same as an empty one either: left out, it gives the role its own tools. On Codex an empty list is accepted and the role's sandbox decides.
+- **Claude Code's allow rules are not the whole of what its shell runs, and `--safe-mode` turns off hooks.** The CLI runs commands it counts as read-only, such as `ls`, `grep`, `head` and `sed`, with no allow rule, and checks their paths by rules of its own. A reviewer's shell was seen running them beside Git on December 3, 2026. So the reviewer and the architect reading its checkout carry a hook that runs `yoyo reads guard` before every tool call (`internal/backend/claudecode/readguard.go`), and they run without `--safe-mode`, which would silently switch that hook off. `TestTheInstalledCLIRunsOnlyGitAndReadsNothingOutsideTheCheckout` asks the installed CLI that the hook is still active and that no instruction file from the checkout reaches the model. Before every such session starts, the adapter also asks the installed CLI, with the session's own launch, which hooks it will run, and refuses to start the session, naming the CLI's version, unless the guard is listed and not turned off (`internal/backend/claudecode/readingcheck.go`), so a CLI upgrade that ignored the hook stops reviews rather than letting them run unguarded. The refusal is recognised without importing the adapter (`backend.ReadingGuardRefused`), and a run's review, the merge queue and the architect's conversation put one hold on that provider for reading sessions and file one critical report rather than failing each review (`internal/orchestrator/readingguard.go`, `internal/chat/readingguard.go`, `runstate.NewReadingGuardHoldStore`). A check that could not be made at all names nothing and holds nothing.
