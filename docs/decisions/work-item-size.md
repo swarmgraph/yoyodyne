@@ -10,12 +10,21 @@ revisions:
       by: architect
       at: 2026-11-22T18:08:40.15378Z
       reason: 'yoyodyne-ifd.437.86: rules the operator''s November 22 direction on work item size: 300 to 600 changed lines by default, combine under 150, split over 1,200; four project settings inside bounds held in Go; the range reaches the three management roles from configuration, with how to use it in their Markdown instructions; no check refuses a change for its size, and landed sizes are recorded and counted weekly. Three build pieces.'
+    - action: amended
+      by: architect
+      at: 2026-12-06T18:33:11.9147Z
+      reason: 'yoyodyne-lssw.1: the documents design says a revision on how moved text counts follows it. Pieces that move or delete text word for word are sized by their new writing, with the moved text named on the item; the recorded size and the review size limits are unchanged, so a move too large for review is split by file.'
 approvals:
     - policy: approvals.designs
       revision: 0
       by: harness
       at: 2026-11-22T18:08:40.15378Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3496, for document-3496.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 1
+      by: harness
+      at: 2026-12-06T18:33:11.9147Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5226, for document-5226.1 under the automatic approval policy
 ---
 # How large a work item should be
 
@@ -32,6 +41,17 @@ The operator's assistant measured 243 items landed from November 1 to 22. Each i
 A change's size is the lines added plus the lines deleted, as Git reports them for the change against its base, across every file it touches: code, tests, configuration and documents together. A binary file counts no lines. Nothing about a language is assumed, so this works for any project.
 
 The range applies to work items a developer runs. A document published from a conversation, and an item carried in a role's conversation, are outside it.
+
+#### Text a change only moves or deletes
+
+Some changes move text that already stands, word for word, into other files, or delete text that already stands elsewhere, such as splitting a long guide by reader in [the documents design](../designs/documents-pass.md#size-of-the-moving-pieces). Splitting such a change does not make it easier to review, because the moved text was written and reviewed once already. So a planner sizes these pieces by their new writing, links and code only, held to the range as usual. The item names the files and the number of lines it moves or deletes word for word, so the reviewer is told which part of the change is a move.
+
+Two things do not change:
+
+- What landed is recorded as Git reports it, moved lines included, as decision 5 says. No count tells moved lines apart from others.
+- [The limits on how large a change the reviewer is shown](review-size-limits.md) apply to the whole change, moved and deleted text included, and no run is given larger limits. A move whose change would be over those limits is split by file into items that each fit them. That split follows the review limits, not this range.
+
+Rejected: leaving moved lines out of the recorded size. Telling a move from new writing would need code that compares text across files, for a figure used only to see whether planning hits the range.
 
 ### 2. The default range
 
