@@ -274,6 +274,7 @@ func (e epicChecks) given(ctx context.Context, epic epicscope.Epic) (epiccheck.G
 			}
 			member, handed := memberOf(part, title, runs)
 			given.Members = append(given.Members, member)
+			given.Environments = append(given.Environments, epiccheck.EnvironmentsPassed(part, runs)...)
 			if handed {
 				given.HandedOver = true
 				given.Commits = append(given.Commits, member.Change)
