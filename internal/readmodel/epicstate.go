@@ -20,6 +20,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/epiccost"
 	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
+	"github.com/mason-bryant/yoyodyne/internal/epicwake"
 	"github.com/mason-bryant/yoyodyne/internal/exchange"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
@@ -62,6 +63,10 @@ type EpicWait struct {
 	// NotTaken is set where the role owing the step was woken for it until its
 	// passes ran out, and no pass starts for it again (epicstepnottaken.go).
 	NotTaken *EpicStepNotTaken `json:"not_taken,omitempty"`
+	// AskedOfOperator is set where the role owing the step answered it by asking
+	// the operator to run an epic add or remove, which makes the wait his
+	// (epicaskedofoperator.go).
+	AskedOfOperator *EpicAskedOfOperator `json:"asked_of_operator,omitempty"`
 	// step is what is owed, where two records can ask for the same one: a question
 	// and a hold of the same step are one wait.
 	step string
@@ -343,6 +348,13 @@ type epicStandings struct {
 	// run, read once and only when a member needs it (epicdocuments.go).
 	landings     []documentLanding
 	landingsRead bool
+	// passes is every pass an event of a named epic started, replies each
+	// role's replies, read once and only where a wait needs them, and answered
+	// the key of each step event a role answered by asking the operator for a
+	// command (epicaskedofoperator.go).
+	passes   []epicwake.Pass
+	replies  map[domain.AgentRole][]roleReply
+	answered map[string]bool
 }
 
 func newEpicStandings(ctx context.Context, facts epicFacts, sources Sources, standing Standing, needs []Attention, needsProblem, problem string, progressErr error) *epicStandings {
@@ -353,6 +365,12 @@ func newEpicStandings(ctx context.Context, facts epicFacts, sources Sources, sta
 	s.runs, _ = sources.Runs.(itemRuns)
 	s.budgets, _ = sources.Epics.(EpicBudgets)
 	s.costs, _ = sources.Epics.(EpicCosts)
+	s.replies, s.answered = map[domain.AgentRole][]roleReply{}, map[string]bool{}
+	if wakes, readable := sources.Epics.(EpicWakePasses); readable {
+		// A record that cannot be read leaves each step with its role; the epics'
+		// problems already say it could not be read (EpicWakesRaised).
+		s.passes, _ = wakes.Passes()
+	}
 	s.steps = readStepRecords(sources)
 	if s.steps.problem != "" {
 		s.problem = joinProblems(s.problem, s.steps.problem)
@@ -589,6 +607,11 @@ func (s *epicStandings) stateOf(epic epicscope.Epic, cost *epiccost.Standing, co
 		standing.Waits = append(standing.Waits, EpicWait{Owner: MoverDevelopmentManager, Says: "its members wait only for each other, so none can start: decide what to change"})
 	default:
 		standing.Waits = append(standing.Waits, EpicWait{Owner: MoverDevelopmentManager, Says: "no member is running, ready or waiting on anything this reading can name: find out why"})
+	}
+	// A step its role answered by asking the operator for an epic add or remove
+	// is his, and the epic waits on him for it.
+	for at, wait := range standing.Waits {
+		standing.Waits[at], _ = s.askedOfOperator(epic, wait)
 	}
 	working := underway || slices.ContainsFunc(standing.Waits, func(wait EpicWait) bool { return !wait.outside() && !wait.Owner.IsOperator() })
 	switch {
