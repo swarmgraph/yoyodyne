@@ -14,8 +14,9 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
 )
 
-// coveringRepository holds a part description and a design covering the
-// queue, and a part description covering Slack.
+// coveringRepository holds a part description, a guide and a design covering
+// the queue, and a part description and a guide covering Slack. The queue's
+// guide is in a subfolder of the guides folder.
 func coveringRepository(t *testing.T) string {
 	t.Helper()
 	root, err := filepath.EvalSymlinks(t.TempDir())
@@ -27,12 +28,14 @@ func coveringRepository(t *testing.T) string {
 		sections.WriteString("\n## " + section + "\n\nText.\n")
 	}
 	files := map[string]string{
-		"internal/queue/queue.go":      "package queue\n",
-		"internal/slack/slack.go":      "package slack\n",
-		"docs/parts/queue-part.md":     coveringHeader("queue-part", "part", "internal/queue") + sections.String(),
-		"docs/parts/slack-part.md":     coveringHeader("slack-part", "part", "internal/slack") + sections.String(),
-		"docs/designs/queue-design.md": coveringHeader("queue-design", "design", "internal/queue/queue.go") + "\nWhy.\n",
-		"docs/product/brief.md":        "---\nid: brief\nkind: brief\ntitle: Brief\nstatus: active\nrevisions:\n    - action: created\n      by: product-manager\n      at: 2026-08-17T12:00:00Z\n      reason: test\n---\n\nThe brief.\n",
+		"internal/queue/queue.go":            "package queue\n",
+		"internal/slack/slack.go":            "package slack\n",
+		"docs/parts/queue-part.md":           coveringHeader("queue-part", "part", "internal/queue") + sections.String(),
+		"docs/parts/slack-part.md":           coveringHeader("slack-part", "part", "internal/slack") + sections.String(),
+		"docs/designs/queue-design.md":       coveringHeader("queue-design", "design", "internal/queue/queue.go") + "\nWhy.\n",
+		"docs/guides/running/queue-guide.md": strings.Replace(coveringHeader("queue-guide", "guide", "internal/queue"), "supports:\n    - brief\n", "", 1) + "\nHow to run it.\n",
+		"docs/guides/slack-guide.md":         strings.Replace(coveringHeader("slack-guide", "guide", "internal/slack"), "supports:\n    - brief\n", "", 1) + "\nHow to set it up.\n",
+		"docs/product/brief.md":              "---\nid: brief\nkind: brief\ntitle: Brief\nstatus: active\nrevisions:\n    - action: created\n      by: product-manager\n      at: 2026-08-17T12:00:00Z\n      reason: test\n---\n\nThe brief.\n",
 	}
 	for relative, content := range files {
 		path := filepath.Join(root, filepath.FromSlash(relative))
@@ -57,14 +60,15 @@ func coveringPipeline() Pipeline {
 }
 
 // A run is handed the documents covering the code its item names, part
-// descriptions first, and none covering code it does not name.
+// descriptions first, then guides, then designs, and none covering code it
+// does not name.
 func TestARunIsHandedTheDocumentsCoveringTheCodeItsItemNames(t *testing.T) {
 	t.Parallel()
 
 	root := coveringRepository(t)
 	item := beads.WorkItem{ID: "yoyodyne-1", Description: "Change internal/queue/queue.go so it waits less."}
 	got := strings.Join(coveringPipeline().itemCovering(root, item), ",")
-	if got != "docs/parts/queue-part.md,docs/designs/queue-design.md" {
+	if got != "docs/parts/queue-part.md,docs/guides/running/queue-guide.md,docs/designs/queue-design.md" {
 		t.Fatalf("itemCovering() = %s", got)
 	}
 	if got := coveringPipeline().itemCovering(root, beads.WorkItem{ID: "yoyodyne-2", Description: "Change cmd/yoyo."}); len(got) != 0 {
@@ -72,7 +76,8 @@ func TestARunIsHandedTheDocumentsCoveringTheCodeItsItemNames(t *testing.T) {
 	}
 }
 
-// The reviewer is handed the documents covering the paths the change touches.
+// The reviewer is handed the documents covering the paths the change touches,
+// the guides beside the part descriptions.
 func TestTheReviewerIsHandedThePartDescriptionsCoveringTheChange(t *testing.T) {
 	t.Parallel()
 
@@ -80,7 +85,7 @@ func TestTheReviewerIsHandedThePartDescriptionsCoveringTheChange(t *testing.T) {
 	pipeline := coveringPipeline()
 	pipeline.Worktrees = slackChange{}
 	run := &activeRun{pipeline: pipeline, worktree: gitworktree.Worktree{Path: root}}
-	if got := strings.Join(run.changeCovering(context.Background()), ","); got != "docs/parts/slack-part.md" {
+	if got := strings.Join(run.changeCovering(context.Background()), ","); got != "docs/parts/slack-part.md,docs/guides/slack-guide.md" {
 		t.Fatalf("changeCovering() = %s", got)
 	}
 }

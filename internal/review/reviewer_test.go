@@ -402,6 +402,9 @@ func TestReviewAsksForDocumentationTheChangeContradicts(t *testing.T) {
 		// never the section recording design decisions.
 		"The part descriptions covering the code the change touches are in the",
 		`but not its section "Rules that must hold", which records design decisions`,
+		// And corrects a guide the change makes untrue, any section of it.
+		"The guides covering the code the change touches are under the same heading, after the part descriptions",
+		"A developer may correct any section of a guide in the same change",
 	} {
 		if !strings.Contains(provider.request.SystemPrompt, want) {
 			t.Errorf("review contract is missing %q: %q", want, provider.request.SystemPrompt)

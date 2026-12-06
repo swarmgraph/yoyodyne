@@ -71,10 +71,11 @@ func (p ReferenceProblem) String() string {
 // check arrived, over a relationship nobody has been asked to record.
 //
 // A part description is the third: it says how a part of the code works now,
-// and the code it covers is what it answers to, not a goal.
+// and the code it covers is what it answers to, not a goal. A guide is the
+// fourth, for the same reason, and supports nothing at all.
 func mustTraceToTheBrief(kind Kind) bool {
 	switch kind {
-	case KindBrief, KindDecision, KindPart:
+	case KindBrief, KindDecision, KindPart, KindGuide:
 		return false
 	default:
 		return true

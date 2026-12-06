@@ -852,6 +852,11 @@ var sessionQueueReadings = &orchestrator.QueueReadings{}
 // the target, kept once for the process for the same reason.
 var sessionMergeTests = &orchestrator.MergeQueueMergeTests{}
 
+// sessionLoginAnswers is which merge queues' last pass ended on GitHub's
+// command line tool answering that it is not logged in, kept once for the
+// process so the pass after it can tell the answer repeated.
+var sessionLoginAnswers = &orchestrator.MergeQueueLoginAnswers{}
+
 func pipelineFrom(parts components) orchestrator.Pipeline {
 	cfg := parts.config
 	processRunner := parts.runner
@@ -2009,6 +2014,7 @@ func mergeQueueDriverFrom(parts components) orchestrator.MergeQueueDriver {
 		Promoter:   promoter,
 		Queues:     parts.mergeQueues,
 		MergeTests: sessionMergeTests,
+		Logins:     sessionLoginAnswers,
 	}
 }
 

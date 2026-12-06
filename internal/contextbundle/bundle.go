@@ -384,7 +384,7 @@ func renderCoveringIntro(plans []plannedReference) string {
 	}
 	var intro strings.Builder
 	intro.WriteString("\n## Documents covering the code this work touches\n\n")
-	intro.WriteString("These documents say how the code this work touches is built and how it works now, part descriptions first. Each follows as a referenced file, or is named as left out where it did not fit. A change that makes one of them untrue corrects a part description in the same change, except its section on rules that must hold, and proposes the correction any other document needs.\n\n")
+	intro.WriteString("These documents say how the code this work touches is built and how it works now, part descriptions first, then guides. Each follows as a referenced file, or is named as left out where it did not fit. A change that makes one of them untrue corrects a part description in the same change, except its section on rules that must hold, corrects a guide in the same change, and proposes the correction any other document needs.\n\n")
 	for _, plan := range plans {
 		fmt.Fprintf(&intro, "- %s\n", plan.path)
 	}

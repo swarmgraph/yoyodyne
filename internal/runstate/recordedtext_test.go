@@ -44,6 +44,7 @@ var structuredStrings = map[string]string{
 	"document.candidate.artifact.supports[]":         "validated publication identity, policy, or author attribution",
 	"document.candidate.artifact.covers[]":           "validated covered path, bounded in length and count by artifact.Validate",
 	"document.candidate.artifact.checked_at":         "validated full commit id, checked by artifact.Validate",
+	"document.candidate.artifact.built":              "one of three fixed values, or left out, checked by artifact.Validate",
 	"document.candidate.artifact.status":             "validated publication identity, policy, or author attribution",
 	"document.candidate.artifact.revisions[].action": "validated publication identity, policy, or author attribution",
 	"document.candidate.artifact.revisions[].by":     "validated publication identity, policy, or author attribution",

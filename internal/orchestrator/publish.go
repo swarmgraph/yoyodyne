@@ -96,9 +96,26 @@ func (p Pipeline) resolvePublishing(ctx context.Context) (bool, string, error) {
 		return false, "", errors.New("automatic publishing requires the GitHub CLI; install `gh` or set approvals.publishing to human")
 	}
 	if !availability.Authenticated {
-		return false, "", errors.New("the GitHub CLI is not authenticated; run `gh auth login` before handing published work to Yoyodyne")
+		return false, "", gitHubNotLoggedIn{said: availability.NotLoggedIn}
 	}
 	return true, "", nil
+}
+
+// gitHubNotLoggedIn is the GitHub command line tool answering that it is not
+// logged in, with its own words where it gave any. A login check that failed
+// without that answer is not this: it is an error wrapping
+// publish.ErrLoginUnanswered, and the merge queue waits for GitHub on it
+// rather than asking anybody to log in (queuePromotion.path).
+type gitHubNotLoggedIn struct {
+	said string
+}
+
+func (e gitHubNotLoggedIn) Error() string {
+	const ask = "the GitHub CLI is not authenticated; run `gh auth login` before handing published work to Yoyodyne"
+	if e.said == "" {
+		return ask
+	}
+	return fmt.Sprintf("%s (`gh auth status` said: %s)", ask, e.said)
 }
 
 // commitAttempt records what one developer invocation left in the worktree, as

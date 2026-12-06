@@ -1335,12 +1335,18 @@ func (d *diagnosis) checkForge(ctx context.Context, resolved config.Resolved, re
 	}
 	availability, err := (publish.GitHub{Runner: d.env.Runner, Dir: repository, Remote: remote, PushRemote: pushRemote}).Availability(ctx)
 	if err != nil {
+		// gh failing without saying it is not logged in is GitHub, or the way
+		// to it, not answering, and logging in again would not change that.
+		remedy := "gh auth login"
+		if errors.Is(err, publish.ErrLoginUnanswered) {
+			remedy = "check this machine can reach github.com, then run `gh auth status` again"
+		}
 		return Finding{
 			Check:   "forge",
 			Status:  StatusProblem,
 			Summary: "gh would not say whether it is authenticated",
 			Detail:  err.Error(),
-			Remedy:  "gh auth login",
+			Remedy:  remedy,
 		}
 	}
 	switch {
