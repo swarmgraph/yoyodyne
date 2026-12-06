@@ -699,6 +699,10 @@ func TestGitHubAvailabilityTellsAnAnswerAboutTheLoginFromAFailureToAsk(t *testin
 			status:      execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: 1, Stderr: "You are not logged into any GitHub hosts. To log in, run: gh auth login\n"},
 			notLoggedIn: "You are not logged into any GitHub hosts",
 		},
+		"no login for the host asked about, while another host has one": {
+			status:      execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: 1, Stderr: "You are not logged into any accounts on github.com\n"},
+			notLoggedIn: "You are not logged into any accounts on github.com",
+		},
 		"a stored login gh found invalid": {
 			status:      execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: 1, Stdout: "github.com\n  X Failed to log in to github.com account octo (keyring)\n  - Active account: true\n  - The token in keyring is invalid.\n"},
 			notLoggedIn: "The token in keyring is invalid.",
@@ -785,6 +789,25 @@ func TestGitHubAvailabilityAsksOnlyAboutTheRemotesHost(t *testing.T) {
 				t.Fatalf("gh was asked %v, want %v", asked[0], want)
 			}
 		})
+	}
+}
+
+// A remote whose host has no login, on a machine logged in to some other
+// host, is gh answering that the tool is not logged in for that host: it is
+// read as that answer, never as GitHub not answering.
+func TestGitHubAvailabilityReadsNoLoginForTheRemotesHostAsNotLoggedIn(t *testing.T) {
+	t.Parallel()
+
+	runner := &scriptedRunner{}
+	runner.reply("--version", execution.ProcessResult{Status: execution.ProcessSucceeded, Stdout: "gh version 2.63.0\n"})
+	runner.reply("remote get-url", execution.ProcessResult{Status: execution.ProcessSucceeded, Stdout: "https://github.com/acme/thing.git\n"})
+	runner.reply("auth status", execution.ProcessResult{Status: execution.ProcessFailed, ExitCode: 1, Stderr: "You are not logged into any accounts on github.com\n"})
+	availability, err := (GitHub{Runner: runner, Remote: "origin"}).Availability(context.Background())
+	if err != nil || availability.Authenticated || !strings.Contains(availability.NotLoggedIn, "not logged into any accounts on github.com") {
+		t.Fatalf("Availability() = %#v, %v; want gh's answer that github.com has no login", availability, err)
+	}
+	if asked := runner.matching("auth status"); len(asked) != 1 || !contains(asked[0], "--hostname") || !contains(asked[0], "github.com") {
+		t.Fatalf("gh was asked %v, want it asked about github.com alone", asked)
 	}
 }
 

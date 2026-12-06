@@ -443,7 +443,9 @@ var ErrLoginUnanswered = errors.New("the GitHub command line tool could not say 
 
 // notLoggedIn reads the words `gh auth status` prints when it answers about
 // the login rather than failing to ask: no login stored for any host ("You
-// are not logged into any GitHub hosts"), or a stored login it found invalid
+// are not logged into any GitHub hosts"), none for the host it was asked
+// about with --hostname while other hosts have one ("You are not logged into
+// any accounts on github.com"), or a stored login it found invalid
 // ("The token in keyring is invalid"). gh prints the second for any request
 // about the token that failed on its way, a reset connection or an error page
 // from GitHub included, and not only for a token GitHub refused, which is why
@@ -453,6 +455,8 @@ func notLoggedIn(said string) bool {
 	lowered := strings.ToLower(said)
 	return strings.Contains(lowered, "not logged into any github hosts") ||
 		strings.Contains(lowered, "not logged in to any github hosts") ||
+		strings.Contains(lowered, "not logged into any accounts on") ||
+		strings.Contains(lowered, "not logged in to any accounts on") ||
 		(strings.Contains(lowered, "token") && strings.Contains(lowered, "is invalid"))
 }
 
