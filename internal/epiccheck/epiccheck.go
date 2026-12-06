@@ -91,6 +91,14 @@ type Checker struct {
 	Queued    func() ([]Queued, error)
 	Recorded  func() ([]runstate.MainCheckRun, error)
 	RunChecks func(ctx context.Context, commit string, commands []string) ([]runstate.MainCheckResult, error)
+	// TestPaths, Changed and Show say whether an environment's test that passed on
+	// one commit stands for the commit the check reads (stands): TestPaths names,
+	// by environment, the paths file of the path check that runs the same command
+	// as its test, which is what that test covers; Changed is every file that
+	// differs between two commits; and Show is a file as a commit holds it.
+	TestPaths map[string]string
+	Changed   func(ctx context.Context, from, to string) ([]string, error)
+	Show      func(ctx context.Context, commit, file string) ([]byte, error)
 }
 
 // recorded is a session's answer, as it is kept with the reservation, and the
@@ -143,11 +151,12 @@ func (c Checker) Check(ctx context.Context, naming epicprogress.Naming, id strin
 		}
 		results = append(results, found)
 	}
+	environments := c.standing(ctx, latestEnvironments(given.Environments), given.Commits)
 	commit := strings.Join(given.Commits, " ")
 	says, err := c.Progress.CallWhileOpen(naming, id, fmt.Sprintf("%s %s at commit %s", epicprogress.CheckFor, naming.WorkItemID, commit),
 		func() (string, epicprogress.Looked, error) { return c.LookUp(id) },
 		func() (string, error) {
-			return c.Judge(ctx, Request{ID: id, Naming: naming, Commit: commit, System: system, Prompt: prompt(given, results)})
+			return c.Judge(ctx, Request{ID: id, Naming: naming, Commit: commit, System: system, Prompt: prompt(given, results, environments)})
 		})
 	if err != nil {
 		return epicprogress.Check{}, decision, err

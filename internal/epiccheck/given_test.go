@@ -5,10 +5,12 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
@@ -397,5 +399,125 @@ func TestAPersonsStepWithNoPassingRunIsStillNotTaken(t *testing.T) {
 	}
 	if !strings.Contains(system, `answer "cannot be told" with "for_a_person" true, and say in "says" what would settle it`) {
 		t.Errorf("the session is not told to say what would settle a step not taken:\n%s", system)
+	}
+}
+
+// repositoryWith is a Git repository whose first commit holds a dashboard file
+// and the list of what its browser test covers, and whose second commit, the one
+// after it, changes the file named: what a whole-epic check reads one landing
+// after the test passed. It answers both commits.
+func repositoryWith(t *testing.T, changing string) (string, string, string) {
+	t.Helper()
+	dir := t.TempDir()
+	git := func(args ...string) string {
+		t.Helper()
+		command := exec.Command("git", append([]string{"-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false"}, args...)...)
+		command.Dir = dir
+		out, err := command.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	write := func(name, content string) {
+		t.Helper()
+		must(t, os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755))
+		must(t, os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644))
+	}
+	git("init", "-q")
+	write("scripts/dashboard-browser.paths", "# what the browser tests cover\n/internal/dashboard/\n/scripts/dashboard-browser.paths\n")
+	write("internal/dashboard/page.go", "package dashboard\n")
+	write("internal/other/other.go", "package other\n")
+	git("add", "-A")
+	git("commit", "-q", "-m", "first")
+	ran := git("rev-parse", "HEAD")
+	write(changing, "package changed\n")
+	git("add", "-A")
+	git("commit", "-q", "-m", "second")
+	return dir, ran, git("rev-parse", "HEAD")
+}
+
+// promptForBrowserPass is the prompt a whole-epic check reading read gives, where
+// the browser test passed on ran in a member's run, with the commits compared in
+// the repository at dir.
+func promptForBrowserPass(t *testing.T, dir, ran, read string) string {
+	t.Helper()
+	root := t.TempDir()
+	naming := named(t, root)
+	c, requests, _ := withChecks(t, root, nil, passed)
+	git := doccoverage.Git{Process: execution.OSProcessRunner{}, Directory: dir}
+	c.TestPaths = map[string]string{"dashboard browser": "scripts/dashboard-browser.paths"}
+	c.Changed, c.Show = git.ChangedBetween, git.Show
+	test := browser("harness", runstate.EnvironmentPassed, namedAt.Add(time.Hour))
+	test.Commit = ran
+	given := givenAt(t, root)
+	given.Commits = []string{read}
+	given.Environments = EnvironmentsPassed(member, []runstate.State{{RunID: "run-08b34d05", EnvironmentTests: []runstate.EnvironmentCheck{test}}})
+	_, _, err := c.Check(context.Background(), naming, "check-1", given)
+	must(t, err)
+	return (*requests)[0].Prompt
+}
+
+// A browser test that passed one commit before the commit the check reads stands
+// for it where nothing the test covers changed between the two, so the session is
+// told to count it passed there rather than ask for it again on the newer landing.
+func TestABrowserPassOneCommitEarlierStandsWhereNothingItCoversChanged(t *testing.T) {
+	t.Parallel()
+	dir, ran, read := repositoryWith(t, "internal/other/other.go")
+	prompt := promptForBrowserPass(t, dir, ran, read)
+	want := `the test of the environment "dashboard browser", for criteria 1, 2, passed at commit ` + ran + " where the declared checks run in 2s" +
+		"; this environment needs something installed for the whole machine, which a person installs by following \"run make dashboard-browser-install once\"" +
+		"; nothing scripts/dashboard-browser.paths lists as covered by this test differs between commit " + ran + " and commit " + read + ", the commit you read, so this pass stands for commit " + read + " as if it had run there\n"
+	if !strings.Contains(prompt, want) {
+		t.Errorf("the prompt does not say the pass stands:\nwant %q\n%s", want, prompt)
+	}
+	if !strings.Contains(system, "count the test as passed on the commit you read, and do not ask for it to be run again on that commit or a later one") {
+		t.Errorf("the session is not told to count a pass that stands:\n%s", system)
+	}
+}
+
+// A browser test that passed one commit before the commit the check reads does
+// not stand for it where a file the test covers changed between the two, or the
+// list of what it covers did, and the session is told which file.
+func TestABrowserPassOneCommitEarlierDoesNotStandWhereWhatItCoversChanged(t *testing.T) {
+	t.Parallel()
+	for name, changing := range map[string]string{
+		"a covered file": "internal/dashboard/page.go",
+		"the list":       "scripts/dashboard-browser.paths",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir, ran, read := repositoryWith(t, changing)
+			prompt := promptForBrowserPass(t, dir, ran, read)
+			want := "differs between commit " + ran + " and commit " + read + ", the commit you read, so this pass does not stand for commit " + read + "\n"
+			if !strings.Contains(prompt, changing) || !strings.Contains(prompt, want) {
+				t.Errorf("the prompt does not say %s changed so the pass does not stand:\nwant %q\n%s", changing, want, prompt)
+			}
+			if strings.Contains(prompt, "so this pass stands for") {
+				t.Errorf("the prompt says the pass stands:\n%s", prompt)
+			}
+		})
+	}
+}
+
+// A pass stands only for its own commit where nothing says what the test covers,
+// and where the commits cannot be compared the session is told it cannot be told;
+// a pass on the commit read is said to be on it.
+func TestABrowserPassStandsOnlyWhereItCanBeShown(t *testing.T) {
+	t.Parallel()
+	test := browser("harness", runstate.EnvironmentPassed, namedAt)
+	test.Commit = "aaaaaaa"
+	unlisted := Checker{}
+	if got := unlisted.stands(context.Background(), test, "bbbbbbb"); !strings.Contains(got, "so this pass stands only for commit aaaaaaa and not for commit bbbbbbb") {
+		t.Errorf("with nothing saying what the test covers: %q", got)
+	}
+	broken := Checker{TestPaths: map[string]string{"dashboard browser": "scripts/dashboard-browser.paths"},
+		Changed: func(context.Context, string, string) ([]string, error) { return nil, errors.New("bad object aaaaaaa") },
+		Show:    func(context.Context, string, string) ([]byte, error) { return nil, nil }}
+	if got := broken.stands(context.Background(), test, "bbbbbbb"); got != "whether this pass stands for commit bbbbbbb, the commit you read, cannot be told: bad object aaaaaaa" {
+		t.Errorf("with the commits not comparable: %q", got)
+	}
+	if got := broken.stands(context.Background(), test, "aaaaaaa"); got != "commit aaaaaaa is the commit you read" {
+		t.Errorf("on the commit read: %q", got)
 	}
 }
