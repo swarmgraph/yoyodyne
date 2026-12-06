@@ -20,7 +20,7 @@ covers:
     - internal/cli/epicmerged.go
     - internal/cli/epicwake.go
     - internal/cli/epicdocuments.go
-checked_at: 1317ee6d604753df31708ae6c58d4654578c67d2
+checked_at: bd27c9c5542be85943fe34b1502d4b4d227a3d90
 status: active
 revisions:
     - action: created
@@ -119,6 +119,10 @@ revisions:
       by: architect
       at: 2026-12-05T19:59:41.858084Z
       reason: 'yoyodyne-ifd.428.240: approves the developer''s proposed change (amendment-2e99e654) so the section says what epic status does once the fix lands, and rules on the developer''s report about reading every conversation log: a follow-up piece keeps a short list of documents landed with no run on each conversation''s own record.'
+    - action: amended
+      by: architect
+      at: 2026-12-06T17:42:53.488456Z
+      reason: 'yoyodyne-nmcq: rules that an epic member whose work is only a check is finished by an approved run with no change (way 2), not by a fourth way; the fault was the reviewer''s evidence leaving out the recorded browser result, and the fix and mend are named here.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -240,6 +244,11 @@ approvals:
       by: harness
       at: 2026-12-05T19:59:41.858084Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5183, for document-5183.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 24
+      by: harness
+      at: 2026-12-06T17:42:53.488456Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5219, for document-5219.1 under the automatic approval policy
 ---
 # Epic mode, second part
 
@@ -328,13 +337,17 @@ Ruled on November 26, 2026, for yoyodyne-9k1y.22, and widened on December 5, 202
 
    Only answering counts. A document that names only the epic, or lists the member only as code it covers, does not finish the member. Neither does a revision written and not yet landed, and nothing is read from a document's text or an item's close reason. A closed member whose only document is written and not landed is put to the Lead Product Manager as any closed member without a landed change is, and status names the waiting document beside it, so she can see it is on its way.
 2. **Its item is judged by its summary and the reviewer approved it.** Nothing in the tracker marks such an item. It is read from the item's run: the run ended complete, the reviewer approved it as that item's work, and it recorded no change and no pull request.
+
+   **A member whose whole work is a check that changes no file is done this way and no other.** Ruled on December 6, 2026, for the bug that counted such a member as closed without a landed change (yoyodyne-nmcq). An example is the dashboard epic's piece that records a passing browser check on main (yoyodyne-9515.5): its run changed nothing and the harness recorded the browser suite passing 98 of 98. Such a member is done when its run ended complete with no change and the reviewer approved it, having been shown every environment test result the harness recorded for that run on the commit under review. A passing check is not a fourth way to be done. Checks passing says the commands passed, not that the item asked for nothing more, and only the reviewer judges that. A run the reviewer escalated does not count, even where a role later closed the item on that run's record, because nothing is read from a close reason.
+
+   Where the reviewer was not shown a result the harness had recorded, the fault is in the reviewer's evidence and is mended there: the evidence for a run with no change shows each environment test result recorded on the commit the review is of, which for an empty change is the commit the run started from. Until it is mended, such a member is put to the Lead Product Manager as closed without a landed change, as any is. She admits it again, and the next run, approved, finishes it. A run that changes nothing costs a few minutes, and the operator is not asked.
 3. **It is closed and every child it holds is done.** A member with child items in the tracker counts as done where it is closed, holds at least one child, and every child counts as done by these same three ways, at any depth. The children are not members because of this. They start nothing, join nothing, do not count toward the twelve, and membership is still never worked out from parent links: this rule says only when a member's own work is finished, never what may start. The check of the whole epic is given each child's landed change as part of that member's.
 
 A member closed with none of these is not done, and status names it, with any child that is not done, as closed without a landed change. A member still open whose child is open is not done either. That child is outside the members and does not start, so status names it as the wait, as for a prerequisite outside the members, and the operator may add it.
 
 An item the operator took out is no longer a member and is not waited for. A member cancelled or given up by a role, or with an unanswered question, leaves the epic open and is named. It is never shown as delivered.
 
-**What the read model does.** The fix for ruling and design members (yoyodyne-ifd.428.240) is built. The run index keeps, for each document run, the items it answers, and its format moved on so the index was rebuilt from every run record; documents that landed before the fix, such as the ruling on grouping the Blocked list (yoyodyne-sg5o), are found that way. The run store lists the document runs that answer one item. Epic status (internal/readmodel/epicstate.go and internal/readmodel/epicdocuments.go) counts a closed member finished by its own runs first, then through those document runs, then through the conversations' records of documents landed with no run, and names the document and the commit that counted it.
+**What the read model does.** The fix for ruling and design members (yoyodyne-ifd.428.240) is built. The run index keeps, for each document run, the items it answers, and its format moved on so the index was rebuilt from every run record; documents that landed before the fix, such as the ruling on grouping the Blocked list (yoyodyne-sg5o), are found that way. The run store lists the document runs that answer one item. Epic status (internal/readmodel/epicstate.go and internal/readmodel/epicdocuments.go) counts a closed member finished by its own runs first, then through those document runs, then through the conversations' records of documents landed with no run, and names the document and the commit that counted it. A member whose work is only a check needs nothing new in the read model: approvedSummary in internal/readmodel/epicstate.go already counts its approved run.
 
 For the last of those, status today reads every conversation's event log, once per status reading and only when some closed member is not counted done another way. The reader passes over lines of other kinds without decoding them, but it still reads every byte, and the busiest logs are tens of megabytes while the dashboard reads status often. The answer is right; the cost is the problem. The piece below replaces it.
 
@@ -351,6 +364,10 @@ This needs no ruling under [the rule on new records of waiting work](../decision
 Rejected for the follow-up: keeping the log reading, because its cost grows with every log and falls on every status reading; a separate file of landings, because it would be a new record with a writer of its own beside each conversation's; a cache inside the reading process, because each process starts cold and the dashboard, the command line and the roles read status in different processes; and reading the landings from the documents' text on the branch, because only an answering record the harness wrote may finish a member.
 
 A builder who finds that a conversation's record of a document landed with no run does not keep what the write answered stops and asks the architect, rather than reading it from the document's text.
+
+**The fix for members whose work is only a check** (yoyodyne-nmcq) is one piece in the reviewer's evidence, not in epic status. The account of environment results given to the reviewer (describeEnvironmentEvidence in internal/orchestrator/environmenttests.go) shows only results recorded at the run's submitted commit. The piece makes a run with no change show the results recorded on the commit it started from, which is the commit under review, and shows a result recorded before the review began even where it arrived after the evidence was first gathered. Tests cover: a run with no change and a passing environment test shows that result to the reviewer; an approved such run counts its member done in epic status; a run with no change the reviewer escalated does not; and a member closed with no run, change or document is still named. make test passes. It is sized at about 150 to 300 changed lines with its tests. A builder who finds the result missing for another reason than the commit it was recorded on stops and asks the architect.
+
+Rejected for members whose work is only a check: counting any run with passing checks and no change, because that finishes work nobody reviewed and the brief says nothing lands unreviewed; counting a run the reviewer escalated once a role closes the item on its record, because that reads the close reason or needs a mark a role sets; and a new record of such work, because the run already records everything needed and the rule on new records of waiting work would apply.
 
 Rejected for the fix itself: a fourth way to be done, because a document is a ruling member's change and one test for a change on the branch is easier to check than two; reading the close reason or the document's text, because anyone who writes either could then finish a member; requiring a run of the member's own, because work done in a role's conversation never has one; and a mark a role sets on the item when it closes it, because that is a second record a role writes and can get wrong, where the harness already records what a document answers.
 
