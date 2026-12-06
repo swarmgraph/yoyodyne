@@ -39,6 +39,24 @@ func TestForPathsHandsPartDescriptionsFirstAndNothingElse(t *testing.T) {
 	}
 }
 
+// A guide covering what a run touches is handed after the part descriptions
+// and before the designs, whatever its nearness to the code, so the limit on
+// what a run is handed leaves designs out before guides.
+func TestForPathsHandsGuidesAfterPartDescriptionsAndBeforeDesigns(t *testing.T) {
+	t.Parallel()
+
+	documents := []Document{
+		{ID: "queue-design", Kind: "design", Covers: []string{"internal/queue/queue.go"}},
+		{ID: "running-guide", Kind: kindGuide, Covers: []string{"internal"}},
+		{ID: "queue-guide", Kind: kindGuide, Covers: []string{"internal/queue"}},
+		{ID: "queue-part", Kind: kindPart, Covers: []string{"internal"}},
+		{ID: "slack-guide", Kind: kindGuide, Covers: []string{"internal/slack"}},
+	}
+	if got := ids(ForPaths(documents, []string{"internal/queue/queue.go"})); got != "queue-part,queue-guide,running-guide,queue-design" {
+		t.Fatalf("ForPaths() = %s", got)
+	}
+}
+
 // The code an item touches before it has a change is the paths its text names
 // that exist, and the code covered by a document it names by path or by an id
 // of more than one word.

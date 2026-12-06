@@ -294,16 +294,28 @@ func (h Homes) Empty() bool {
 // could not read as an artifact is still a document the home owns — a
 // done-condition naming it is no more satisfiable for its frontmatter being
 // wrong — so the store's problems are read for their paths as well.
+//
+// Guides are left out. A developer whose change makes a guide untrue corrects
+// it in the same change (config.DefaultGuides), so a done-condition naming one
+// is a condition a developer run can meet, and refusing it would refuse the
+// work that keeps the guides true.
 func OwnedDocuments(repositoryRoot string, product config.Product) ([]Document, error) {
 	set, err := artifact.StoreFor(repositoryRoot, product).Load()
 	if err != nil {
 		return nil, err
 	}
+	guides, _ := normalize(product.GuidesHome())
 	var documents []Document
 	for _, recorded := range set.Artifacts {
+		if recorded.Kind == artifact.KindGuide {
+			continue
+		}
 		documents = append(documents, Document{ID: recorded.ID, Path: recorded.Path})
 	}
 	for _, problem := range set.Problems {
+		if clean, ok := normalize(problem.Path); ok && guides != "" && within(clean, []string{guides}) {
+			continue
+		}
 		documents = append(documents, Document{ID: idForPath(problem.Path), Path: problem.Path})
 	}
 	return documents, nil

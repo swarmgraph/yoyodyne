@@ -69,6 +69,15 @@ const (
 // change may touch it. Product.PartsHome is how a reader names it.
 const DefaultParts = "docs/parts"
 
+// DefaultGuides is where guides are filed: documents written for a person
+// using or running the product, each naming the code it covers, with
+// subfolders allowed (docs/designs/documents-pass.md, decision 1). Like the
+// parts folder it is one fixed folder rather than a setting, and it is
+// deliberately not among the protected homes: a developer whose change makes a
+// guide untrue corrects it in the same change. Product.GuidesHome is how a
+// reader names it.
+const DefaultGuides = "docs/guides"
+
 type Config struct {
 	Version int `yaml:"version" json:"version"`
 	// Extends names the built-in bundle this configuration inherits from, and
