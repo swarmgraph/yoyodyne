@@ -65,6 +65,11 @@ revisions:
       at: 2026-11-22T20:46:07.676838Z
       reason: 'yoyodyne-ifd.434.53: records the operator''s change of November 22, 2026 at 09:53 PST (pull request 2619) that ended the dedicated reliability seat, leaving one seat with no preference and one dedicated to cost. Four rules still described that seat on main after the earlier revision (document-6675.1) failed to land as written; this drops it from them and changes nothing else. It is a rule he gave; no goal is added, removed or changed, so the goals admit and refuse exactly the work they did before.'
       intent: consistent
+    - action: amended
+      by: product-manager
+      at: 2026-12-06T18:35:12.49563Z
+      reason: 'yoyodyne-kkf3: intent: consistent. The documents pass design (decision 10) found three overlapping rules on developer seats. They now read as one rule saying the same thing: a seat may be dedicated to one kind of work or prefer certain labels; it takes that work first, ahead of priority 0 work carrying none of them, with no exception after a wait; it falls back to the ordinary order when none of its own work is ready; and the Lead Product Manager says when a priority 0 item that should move is not moving. Every source is kept on the merged rule. No rule''s meaning changes and no goal is added, removed or changed, so the goals admit and refuse exactly the work they did before.'
+      intent: consistent
 approvals:
     - revision: 1
       by: product-manager
@@ -110,6 +115,10 @@ approvals:
       by: product-manager
       at: 2026-11-22T20:46:07.676838Z
       reason: yoyodyne-ifd.434.53 - approved by the Lead Product Manager, who recorded this amendment as consistent with intent; a change consistent with the goals is hers to approve under the operator's ruling of 2026-09-26, so he was not asked
+    - revision: 12
+      by: product-manager
+      at: 2026-12-06T18:35:12.49563Z
+      reason: yoyodyne-kkf3 - approved by the Lead Product Manager, who recorded this amendment as consistent with intent; a change consistent with the goals is hers to approve under the operator's ruling of 2026-09-26, so he was not asked
 ---
 
 # Operating rules
@@ -131,9 +140,7 @@ Lead Product Manager.
 - A work item targets about 300 to 600 changed lines, counting code and its tests together, lines added plus lines deleted. A piece expected under about 150 lines is combined with a neighbour that touches the same code, and anything expected over about 1,200 lines is split. The Lead Product Manager sizes the work she admits to this range, the development manager sizes the pieces she splits, and the architect sizes the build pieces she names; work already in flight is not split again. (the operator, 2026-11-22, recorded on yoyodyne-ifd.437.86)
 - A run is never killed for a flaky network or a sleeping laptop: a transport that drops or a machine that sleeps is waited out, and only a person or a bound on the work itself ends a run. (fb5a74a9)
 - Slack, the dashboard, the scheduler, and maintenance are parts of one product: started, stopped, restarted, and moved onto a new build together, by the product and not by a person. (6de828a8)
-- Developer seats are tagged, and a seat may be dedicated to one kind of work. (a43f7677, d83b6391; the dedicated reliability seat was ended by the operator on 2026-11-22)
-- A developer seat dedicated to one kind of work takes that work first; when that kind of work has nothing ready, the seat takes the ordinary order, so it never sits idle while other ready work waits. (the Lead Product Manager, 2026-10-28, on the operator's direction that day; recorded on yoyodyne-ifd.428.130)
-- A developer seat that prefers labels takes ready work carrying any of its labels ahead of priority 0 work carrying none of them, with no exception after a wait. A priority 0 item that no seat's labels cover starts when some seat has none of its own labelled work ready. When a ready priority 0 item is not moving and the Lead Product Manager thinks it should, she tells the operator, in her reply to him or his assistant and in her recurring pass's account, naming the item, how long it has waited, and why it should move. (the operator, 2026-11-21, recorded on yoyodyne-ifd.428.189; it replaces the one-hour exception the architect's ruling proposed)
+- Developer seats are tagged, and a seat may be dedicated to one kind of work, named by the labels it prefers. Such a seat takes ready work of its own kind, carrying any of its labels, first, ahead of priority 0 work carrying none of them, with no exception after a wait. When its own kind of work has nothing ready, it takes the ordinary order, so it never sits idle while other ready work waits; a priority 0 item that no seat's labels cover therefore starts when some seat has none of its own work ready. When a ready priority 0 item is not moving and the Lead Product Manager thinks it should, she tells the operator, in her reply to him or his assistant and in her recurring pass's account, naming the item, how long it has waited, and why it should move. (a43f7677, d83b6391; the Lead Product Manager, 2026-10-28, on the operator's direction that day, recorded on yoyodyne-ifd.428.130; the operator, 2026-11-21, recorded on yoyodyne-ifd.428.189, replacing the one-hour exception the architect's ruling proposed; the dedicated reliability seat was ended by the operator on 2026-11-22; merged from three rules on yoyodyne-kkf3)
 - Work on a change a run has already written and kept, such as a decided repair or continuation, or a merge being tried again, is taken first by any freed developer seat, any dedicated seat included, ahead of fresh work of any priority. (the operator, 2026-10-25, recorded on yoyodyne-ifd.428.126.2.1)
 - When the intake brake trips, it summons the development manager to decide, never the operator; the operator is told and may release it. (789c052c)
 - A developer run never runs the tracker's command directly; the harness reads and writes the tracker on its behalf. (from CLAUDE.md, moved here by the item beside this one)
