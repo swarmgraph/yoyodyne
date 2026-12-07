@@ -1,0 +1,86 @@
+---
+id: writing-and-publishing-documents
+kind: part
+title: Writing, approving and publishing documents
+supports:
+    - design-document-upkeep
+covers:
+    - internal/artifact/write.go
+    - internal/artifact/ownership.go
+    - internal/artifact/approval.go
+    - internal/artifact/publication.go
+    - internal/artifact/section.go
+    - internal/orchestrator/documentpublication.go
+checked_at: 64ca3838303fe224cc036f7ff8ac6417d1e304ca
+built: built
+status: active
+revision: 0
+changed:
+    action: created
+    by: architect
+    at: 2026-12-07T10:10:55.172652Z
+    reason: 'First half of splitting docs/parts/documents.md, which is 3 bytes under its 16 KiB limit: a new part takes writing, ownership, approval, section replacement and publishing, moved from the Documents part as it reads at c08fa110 with code names checked there. The Documents part is shortened in the next revision.'
+approved:
+    policy: approvals.designs
+    revision: 0
+    by: harness
+    at: 2026-12-07T10:10:55.172652Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5341, for document-5341.1 under the automatic approval policy
+---
+# Writing, approving and publishing documents
+
+## What the part does
+
+A role writes a governed document by ending its reply with a document block. This part turns that block into a checked write, decides who owns each kind of document and who may approve a write, replaces one section of a document when a write names a heading, and prepares a confirmed document as the exact file a reviewed run lands. Reading the set of documents and keeping each document's header is [the Documents part](documents.md); this part stands in front of that store for writing, and behind it for publishing.
+
+It does four things:
+
+- Turns the document block a role writes in a conversation into a checked write: a creation, a revision, or a retire. It refuses what the role may not write, builds the header itself, and records confirmation under the project's approval settings. The overview's first version waits on the operator whatever the designs setting says; its later revisions follow that setting.
+- Decides who owns each kind of document, and records approvals: the operator's approval of a document as it stands, the harness's confirmation under a named approval setting, and the Lead Product Manager's approval of her own change marked consistent with intent.
+- Replaces one section of a document: the new text goes under a heading the document has exactly once, subsections included, and the rest of the document is kept as the checkout holds it.
+- Prepares a confirmed or approved document as the exact file a reviewed run lands, without writing into the main checkout, and lands it. A retire is prepared as the file in the history folder, bound to the file it moves from, which the run removes in the same change.
+
+## Rules that must hold
+
+1. Who may write a kind is decided in code. The brief, the goals, the documents bounding the goals and the operating rules belong to the Lead Product Manager's capability; designs, specifications, decision records, part descriptions and guides to the architect's; invariants to the capability for invariants. The owner is read from the registry of which role holds which capability, and a kind whose capability is held by no role or by more than one has no owner. Every create, revision and ending goes through the one authorization check. Recording the operator's approval does not, because the operator is not one of the roles.
+2. A document is unapproved, approved as it stands, or amended since it was approved, and this is read from `approved` and `since`: no `approved` line is unapproved, `since` at zero is approved as it stands, and anything else is amended. The store works out `since` as it records each revision, in one place. Revisions that only gave goals identifiers, and rewordings the Lead Product Manager recorded as consistent with intent, do not raise it; for a document stating goals, a rewording is left out of the count only where the document stood approved before it.
+3. Three approvers exist: the operator; the harness, only under a named approval setting for designs, goals or the brief; and the Lead Product Manager, only for her own change marked consistent with intent whose reason opens with the work item that directed it. A document of the product's intent, meaning any of those four kinds or anything filed in the specification folder, is never confirmed by an automatic setting. Creating the goals or the brief, adding or removing a goal, and revising a goals document that was not approved as it stood are the operator's however they are marked.
+4. A write is refused before anybody is asked about it wherever the answer cannot change: its shape, the role's authority, a new document filed anywhere but its own kind's folder (being inside some document folder is not enough, and a store not told where kinds are filed refuses), an id already taken, reviving a superseded or retired document, and a section heading the document lacks or has twice. The store repeats these checks when it writes.
+5. A confirmed document never becomes an uncommitted change in the main checkout. It is prepared as the file a reviewed run lands, carrying a digest of the file it replaces, so a file changed underneath it is caught. The run sets the checked commit, only for a document that covers code, and the landed copy is compared with the confirmed one allowing that difference alone. Approval from the command line writes into the checkout only where no reviewed run can carry it: no reviewer configured, or intent kept in a companion repository.
+6. Every write goes through the confined repository writer, and the limits on a write are the ones the Documents part states.
+
+## What it connects to
+
+- Role conversations and passes, whose document block is decoded and checked here, and whose answered work items receive the document in their notes.
+- The registry of which role holds which capability, which decides ownership.
+- The project's approval settings, which say for designs, goals and the brief whether the harness confirms a write or the operator is asked.
+- The register of terms, whose check reads a document's body for coined words before it is recorded.
+- The store described in [the Documents part](documents.md), which records each write, keeps the header, and reports a revision recorded under a role that does not own the document.
+- The publishing runs, the configured checks and the reviewer, which land a prepared document.
+- The confined repository writer.
+
+## Where its code is
+
+In the documents folder, `internal/artifact`, and one file of the orchestrator:
+
+- the write action a role sends from a conversation, decoding the document block, and the checks run on it before anybody is asked (`write.go`: `DecodeDocumentBlock`, `Write.Authorize`, `Store.CheckWrite`);
+- ownership: which capability each kind needs, and its owner (`ownership.go`);
+- approval, the approval state, and the approval settings (`approval.go`: `Policy`, `Store.Approve`, `Store.PrepareStandingApproval`);
+- publication: preparing the confirmed file, setting the checked commit, comparing what landed, and the overview's approval (`publication.go`: `Store.PrepareConfirmation`, `Store.PrepareApproval`, `ConfirmedDocument.CheckedAgainst`, `LandedAsConfirmed`);
+- replacing one section of a document (`section.go`: `ReplaceSection`, `Store.SectionDocument`);
+- landing a prepared document through a reviewed run, and landing a retire, which removes the file it moves from and writes the history copy in one change: `moveDocument`, and the check of what a publishing run changed beside it, in `internal/orchestrator/documentpublication.go`.
+
+The same folder holds code this description does not cover, which the Documents part describes or names as not yet covered: revisions that only give goals identifiers, rewordings marked consistent with intent, writing an invariant, and linked revisions. A developer changing any of those reads the code first, and adds what it does to the part that covers it in the same change.
+
+## How to test it
+
+Run the project's Go tests for the documents folder, and for the orchestrator folder where a change touches landing. A change to ownership, approval or publication needs a test that a role without the capability is refused before anything is written, and that a document of the product's intent is never confirmed by an automatic setting. A retire landing through a reviewed run is tested in the orchestrator folder (`TestARetireFromConversationMovesTheDocumentIntoTheHistoryFolderThroughIndependentReview`).
+
+## Known traps
+
+- **A creation that was already copied in by hand.** It is confirmed only where the file on disk has the same kind, title, folder, upstream documents and body, and is then recorded as a revision of that copy; anything different goes back to its owner.
+- **A section revision depends on the file it was cut into.** The rest of the document is read as the checkout holds it, and the digest of that file binds the result, so a document changed underneath is caught like any other.
+- **Headings inside code fences are not headings.** A section replacement may not carry a heading at its own level or above, because it would end the section partway through.
+- **A retire changes two files.** Its confirmed copy carries `From`, the file it moves from; `Before` is that file's digest, `Source` names it, and `Changes` lists both paths, which the protected-path grant and the publishing run's check of what changed both use. A retire follows the approval setting of the home it moves from, so ending a goals document is the operator's.
+- **The checked commit is the commit the publishing run started from.** A landing between that start and the merge makes the document look behind the code, which is the safe way to be wrong. Emptying the covered paths clears the checked commit too.
+- **An approval written into the checkout leaves it dirty**, and every run over that checkout refuses to start until the operator commits it, which is why the harness says so when it writes one.
