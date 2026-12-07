@@ -285,7 +285,7 @@ downstream is what `yoyo stale` reports. An index states no intent, so the Lead
 Product Manager reads it under a heading of its own and never counts it as a
 specification. An index that is already there is left exactly as it is,
 `--force` included, because it is your prose rather than something `init`
-generated. [`yoyo doctor`](operations.md#checking-the-installation) reports one
+generated. [`yoyo doctor`](guides/setting-up.md#checking-the-installation) reports one
 that is missing or has stopped answering, and `yoyo setup` offers to write it,
 which is how a project configured before these existed gets them.
 

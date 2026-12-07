@@ -262,7 +262,7 @@ Off by default has a price, and it was paid once: between 2026-09-08 and 09-13
 every agent of this project ran on one model, that model's seven-day window
 closed with a reset five days off, no agent had turned this on, and nothing
 moved for five days. So a project whose every agent runs on one model with no
-alternate named is a [`yoyo doctor`](../../operations.md#checking-the-installation)
+alternate named is a [`yoyo doctor`](../setting-up.md#checking-the-installation)
 warning under `failover`, before any window closes; and while a window is
 holding every role, the channel and `yoyo status`
 [say so](../../reporting.md#the-provider-holding-every-role), naming the reset and

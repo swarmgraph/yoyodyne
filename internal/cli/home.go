@@ -36,7 +36,7 @@ func runHome(args []string, stdout, stderr io.Writer) int {
 // migrateHome moves a home laid out the way earlier builds kept it into the
 // machine home, once nothing in it is in flight, and says what it moved and what
 // it left behind. docs/designs/machine-home.md is the design, and
-// docs/operations.md#moving-into-the-machine-home is the operator's account.
+// docs/guides/setting-up.md#moving-into-the-machine-home is the operator's account.
 func migrateHome(args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("home migrate", flag.ContinueOnError)
 	flags.SetOutput(stderr)

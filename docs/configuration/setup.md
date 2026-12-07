@@ -213,7 +213,7 @@ a committed `.yoyodyne/` is read where it is. `repository.json` is the
 [binding](#a-product-id-names-one-repository-on-the-machine). A home the earlier
 builds laid out keeps each product's records under `products/<product id>/` and
 its worktrees under `worktrees/<product id>/` instead, and is read that way
-until [`yoyo home migrate`](../operations.md#moving-into-the-machine-home) moves
+until [`yoyo home migrate`](../guides/setting-up.md#moving-into-the-machine-home) moves
 it; the harness never moves it on its own. Nothing of the harness's is kept
 anywhere else on the machine once that has run: the configurations home earlier
 builds kept at `~/.config/yoyodyne` is read only for a `machine.yaml` still left
@@ -917,7 +917,7 @@ writing one on a machine still running from the earlier builds' home moves
 nothing by itself. A `machine.yaml` left in `~/.config/yoyodyne`, where earlier
 builds read it, is read in its place while `~/.yoyodyne/machine.yaml` does not
 exist, so a machine whose `state_root` is set there keeps its home until
-[`yoyo home migrate`](../operations.md#moving-into-the-machine-home) moves the file;
+[`yoyo home migrate`](../guides/setting-up.md#moving-into-the-machine-home) moves the file;
 once `~/.yoyodyne/machine.yaml` exists it is the one read. `state_root` is its only key; it must be
 an absolute path, and a key it does not have is refused rather than ignored. A
 missing file, an empty one, and an empty `state_root` all leave the root where
@@ -962,7 +962,7 @@ in the marker's place. It does so only because the old root is gone by then: a
 marker naming a root still on disk is refused by rebind as by every other
 command. The same command clears a marker left naming a root somebody deleted,
 which is what the refusal and `yoyo doctor` name as the remedy
-([operations](../operations.md#where-the-state-is-and-moving-it)).
+([setting up](../guides/setting-up.md#where-the-state-is-and-moving-it)).
 
 **Two products on one machine share the root unless one of them is moved.** Each
 product keeps its records under `projects/<product id>/state/` inside it — under
@@ -981,7 +981,7 @@ and `--json` carries both under `state_root`. The origin is
 `environment:YOYODYNE_STATE_HOME`, `machine:<path of machine.yaml>`,
 `environment:XDG_STATE_HOME`, `default` for `~/.yoyodyne`, or `earlier-default`
 for the earlier builds' home. [`yoyo
-doctor`](../operations.md#checking-the-installation) reports the same two, and
+doctor`](../guides/setting-up.md#checking-the-installation) reports the same two, and
 whether the checkout's marker agrees. Neither of them records a marker.
 
 ### A product id names one repository on the machine

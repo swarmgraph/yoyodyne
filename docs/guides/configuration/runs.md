@@ -595,7 +595,7 @@ the Slack tokens. An installation that had been authenticating that way does not
 degrade: the provider refuses its next run.
 
 Three things say so before that run happens, and none of them stops a run.
-[`yoyo doctor`](../../operations.md#which-provider-authentication-is-supported) reports
+[`yoyo doctor`](../setting-up.md#which-provider-authentication-is-supported) reports
 it under `provider-authentication`, as a warning, with the login for this
 project's own provider as the remedy; `yoyo config validate` says it beside the
 validity answer, on standard error, and carries the variable names under
