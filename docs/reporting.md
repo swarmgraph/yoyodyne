@@ -448,7 +448,7 @@ The one message about a brake hold the operators are told of directly. On a
 machine that stays broken the brake's loop goes round — each blocked probe
 summons her again and restarts the cooldown — and nothing about it got louder
 unless she escalated it. After
-[`execution.brake_escalation_cycles`](configuration.md#watching-instead-of-draining)
+[`execution.brake_escalation_cycles`](guides/configuration/runs.md#watching-instead-of-draining)
 of those cycles with no escalation of hers, the harness escalates the hold
 itself. An escalated hold is the Lead Product Manager's to decide, never the
 operator's — the ownership registry's rule for the hold, under the operating

@@ -172,7 +172,7 @@ does not, and only a hold she escalated
 leads `/status` with its own banner saying when it was placed, who placed it,
 and why, beneath the PAUSED banner if both are active. Who placed it is on the
 record rather than assumed: the harness's own failure-storm brake
-([`blocked_runs_before_intake_hold`](../../configuration.md#watching-instead-of-draining))
+([`blocked_runs_before_intake_hold`](../configuration/runs.md#watching-instead-of-draining))
 places the same hold, and a banner that called that one yours would send you
 looking for a decision you never made. Who lifted a hold is recorded too, so the
 channel can say so when it announces the release. It is recorded per product, unlike

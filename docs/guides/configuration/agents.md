@@ -1411,7 +1411,7 @@ recurring_tasks:
 ```
 
 It is the operator's direction of 2026-09-19, off the same seven-day reading as
-[the developer mapping](../../configuration.md#a-developer-model-chosen-by-the-items-label): the
+[the developer mapping](runs.md#a-developer-model-chosen-by-the-items-label): the
 management roles on their own model were $317 of $1,431, and most of it was
 routine sweep passes. The lines are the operator's to paste into the project's
 own configuration by hand, because `.yoyodyne/` is a
