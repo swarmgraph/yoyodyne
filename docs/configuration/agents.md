@@ -48,7 +48,7 @@ with. A cap a crash could reset is not a cap.
 **Reaching it is not a silent cutoff.** The exchange closes as
 `unresolved-after-rounds`, and it is escalated to you as a report at warning
 severity naming the two roles, the question, the rounds, and what the exchange
-cost — so it reaches [the pile you read](../reporting.md#what-agents-report-and-where-it-reaches-you)
+cost — so it reaches [the pile you read](../guides/reporting/what-agents-report.md#what-agents-report-and-where-it-reaches-you)
 rather than ending in a record nobody opens. The failure this bounds is two
 judgement models deferring to each other politely for ever, which is rare,
 expensive, and invisible without the number.
@@ -1737,7 +1737,7 @@ outlive the session that produced them and are written once and never revised.
 ### Working the report pile on a cadence
 
 The other standing loop worth configuring is the one that drains the
-[collected reports](../reporting.md#who-reads-them-and-what-became-of-each-one).
+[collected reports](../guides/reporting/what-agents-report.md#who-reads-them-and-what-became-of-each-one).
 Every role files what it noticed into one pile, and the Lead Product Manager is the only
 role that can record what became of any report; the architect and the
 development manager record it only for reports addressed to that role by name.
@@ -1782,7 +1782,7 @@ Nothing about that turn is special, which is the point: the same persona, the
 same authority, and the same bounded delivery a conversation you open yourself
 gets. What makes the loop converge is the delivery being a walk with a durable
 position rather than a listing — see
-[the walk](../reporting.md#who-reads-them-and-what-became-of-each-one) — so each
+[the walk](../guides/reporting/what-agents-report.md#who-reads-them-and-what-became-of-each-one) — so each
 firing takes the next slice of the pile instead of the same worst one. Whether
 it is keeping up is answered by the count and the oldest undecided report's age
 that every listing of the pile now leads with.
@@ -1794,7 +1794,7 @@ cadence on the pull after a critical is filed, with that report in the message
 role that fell due before it; its passes are refused as complete while a critical they were shown stands
 unhandled; and they name a program manager's warnings and notes left unhandled
 through two passes as overdue. What each of those does is in
-[the reporting guide](../reporting.md#who-reads-them-and-what-became-of-each-one).
+[the reporting guide](../guides/reporting/what-agents-report.md#who-reads-them-and-what-became-of-each-one).
 A project with no such task has none of the three.
 
 ### Working the amendment queue on a cadence

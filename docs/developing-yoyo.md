@@ -1050,7 +1050,7 @@ reasoning, not the escape codes.
 What an operator is told they will see is written where they read it — [the
 conversation on a terminal](guides/conversation/slack-and-the-terminal.md#what-the-conversation-looks-like-on-a-terminal),
 [the goals listing](artifacts.md#goals-and-what-work-serves-them), [what a
-report looks like](reporting.md#what-agents-report-and-where-it-reaches-you), and
+report looks like](guides/reporting/what-agents-report.md#what-agents-report-and-where-it-reaches-you), and
 [severity in Slack](slack/setup.md#what-it-posts). Those describe what
 one surface does; this section is the rule they are each an instance of, and it
 is the one a new surface has to satisfy.

@@ -2723,7 +2723,7 @@ the starts refused. It is never taken for no record.
 Some of what the roles find can be acted on only by a person: a hook that has to
 go into `.claude/settings.json`, a credential to renew, a setting in a workspace,
 a change to a file the harness may not write. Until 2026-09-19 such a finding
-went where every other report went — into [the collected pile](reporting.md#what-agents-report-and-where-it-reaches-you),
+went where every other report went — into [the collected pile](guides/reporting/what-agents-report.md#what-agents-report-and-where-it-reaches-you),
 worked through on the Lead Product Manager's cadence, and from there onto a checklist
 in her conversation that you saw when you asked. Six developer reports of that
 class sat in the pile from 2026-08-17 until the sweep of 2026-09-14 reached
@@ -2886,7 +2886,7 @@ has handled is the role's it was addressed to, or the Lead Product Manager's
 where it names none: it is listed under that role, reaches the channel saying
 whose it is, and becomes yours only if a handling — the Lead Product
 Manager's, or the architect's or the development manager's of a report addressed
-to it — records that a person must act, for a reason on your closed list. See [whom a report is for](reporting.md#whom-a-report-is-for).
+to it — records that a person must act, for a reason on your closed list. See [whom a report is for](guides/reporting/what-agents-report.md#whom-a-report-is-for).
 
 Two stops a run makes on its own are named to you elsewhere and are not
 findings of this class: a run the provider refused and the harness would not
@@ -5791,7 +5791,7 @@ docket, and the next sweep tells the item from the run's record without asking
 the forge again. The moment the drop is found out is recorded on the run as well,
 so it is announced in the item's thread as a `warning` rather than waiting for
 the next person who runs a status command — and until the publication is
-settled, it is counted in the [heartbeat](reporting.md) as a promotion awaiting
+settled, it is counted in the [heartbeat](guides/reporting/README.md) as a promotion awaiting
 the forge. Where the forge removed the request from its merge queue, the drop
 also names the checks GitHub's merge queue ran. The queue does not check the
 pull request's own head: it merges the head onto the target, as a commit of
@@ -7074,7 +7074,7 @@ as the tracker holds them when the lines are read: an item a line lists is named
 `(P1, reliability) Title (id)`, and an id inside a reason or a directive is
 followed by the item's state. One the tracker does not hold says so, and when
 the tracker cannot be read each is marked as unreadable.
-[Reporting](reporting.md#every-work-item-with-its-priority-labels-and-title)
+[Reporting](guides/reporting/names-and-wording.md#every-work-item-with-its-priority-labels-and-title)
 has the rule.
 
 - **Running** is the developer runs in flight, each with its item, the phase it
@@ -7521,7 +7521,7 @@ has the rule.
   brings the part onto a build that reads the file — a
   [recurring task whose firings keep failing before their first turn](#reading-what-the-recurring-tasks-found),
   with the failure and how many in a row, and a
-  [pile of collected reports](reporting.md#whether-the-pile-is-draining) whose
+  [pile of collected reports](guides/reporting/what-agents-report.md#whether-the-pile-is-draining) whose
   oldest undecided entry has been waiting more than a week, and its sibling: a
   queue of proposed changes whose oldest undecided one has been waiting more
   than a week, said as a count and an age — `44 of 51 proposed change(s) are
@@ -8147,7 +8147,7 @@ stored, so a record and the line about it cannot disagree; a document whose
 its vocabulary, or whose `mover` or `ownership` is not the registry's answer for
 its record, is refused when the model reads it back. `said_what` and
 `said_whose` are the same two sentences as the terminal prints them, with
-[every work item with its priority, labels, and title](reporting.md#every-work-item-with-its-priority-labels-and-title),
+[every work item with its priority, labels, and title](guides/reporting/names-and-wording.md#every-work-item-with-its-priority-labels-and-title),
 and are present only where that changes something; the dashboard shows those.
 
 One thing is carried there that the four lines do not print: what is parked or
@@ -9121,7 +9121,7 @@ The listing folds each reason onto one line and bounds it at 160 bytes with
 an ellipsis, never cutting mid-character, so a reviewer's whole verdict does not become the listing;
 `--json` carries what the record holds in full, along with the same figures.
 
-Cost comes from the same recorded evidence [`yoyo cost`](reporting.md#what-the-work-cost)
+Cost comes from the same recorded evidence [`yoyo cost`](guides/reporting/what-the-work-cost.md#what-the-work-cost)
 prices from, so a run still going reports what it has spent so far, and one
 whose event log no longer survives reads as `cost unknown` rather than as free.
 
@@ -9298,7 +9298,7 @@ At `/api/accomplishment` it serves what the spend of the current week and the
 three before it accomplished — each role's passes by what they led to, each
 review by whether it prevented a defect, and each completed item's full cost —
 read exactly as `yoyo status --spend --from` reads it for any days
-([what the spend accomplished](reporting.md#what-the-spend-accomplished)). It
+([what the spend accomplished](guides/reporting/what-the-work-cost.md#what-the-spend-accomplished)). It
 reads the whole spend log and the tracker actions in every conversation's log,
 so it is rebuilt every fifteen minutes rather than every minute, and the page
 asks for it only when **What the spend accomplished, by role and by week** is
@@ -10678,7 +10678,7 @@ record keeps what the provider charged and not what it used, so its rows say
 nothing in the token columns rather than saying none. An exchange record that
 cannot be read is counted and named under the report rather than dropped: every
 exchange beside it is still priced, and the total it is missing from is marked
-`≥`. [`yoyo cost`](reporting.md#what-the-work-cost) answers the same way for the
+`≥`. [`yoyo cost`](guides/reporting/what-the-work-cost.md#what-the-work-cost) answers the same way for the
 same record — it counts it in the ask row's `unpriced` column, prices the rest,
 and marks its own total — because two surfaces disagreeing about what an unknown
 figure is would be a disagreement only you could settle.
@@ -10716,7 +10716,7 @@ its total. `--json` carries the same split on every row, under `roles`.
 [`docs/diagnoses/yoyodyne-ifd-424-one-shot-cache-reads.md`](diagnoses/yoyodyne-ifd-424-one-shot-cache-reads.md)
 is the measurement the table was built for.
 
-[`yoyo cost`](reporting.md#what-the-work-cost) is the same run spending grouped by the work
+[`yoyo cost`](guides/reporting/what-the-work-cost.md#what-the-work-cost) is the same run spending grouped by the work
 item the runs were for, which is what answers "what did that piece of work
 cost"; it leaves conversations and branch reviews out of the *items*, deliberately
 and for the same reason — a conversation that discussed five items, and a review
@@ -10957,7 +10957,7 @@ message and asked to leave the trace then; until that pass the untraced pass is
 an `untraced-pass` entry on [the "Needs a human"
 line](#where-the-harness-stands-the-four-lines), under the head for the role
 whose pass it was, and never among the operator's.
-[What comes back to you](reporting.md#whether-the-pile-is-draining) says why.
+[What comes back to you](guides/reporting/what-agents-report.md#whether-the-pile-is-draining) says why.
 
 **Some findings on a development manager's pass are the harness's own.** Beside
 what the role reported, the harness lists the forge's open pull requests on every
