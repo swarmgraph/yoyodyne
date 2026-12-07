@@ -1139,7 +1139,7 @@ everything it distinguishes is already distinguished by the name beside it and
 the voice below it, so a reader whose client renders no picture loses nothing.
 
 **Every name says which product it speaks for**, from
-[`product.id`](../../configuration/setup.md#layout): `Development Manager (yoyodyne)`,
+[`product.id`](setup.md#layout): `Development Manager (yoyodyne)`,
 `Yoyodyne (yoyodyne)`, and a project that configured a second agent for a role
 reads `Developer (opus) (yoyodyne)` — the product is last on every name, in the
 same shape, for every speaker including the harness. It is applied by the voice
@@ -1901,7 +1901,7 @@ task is not keeping up, or is not enabled.
 
 ### A program manager instance's passes
 
-A [program manager instance](../../configuration.md#a-program-manager-instance) is woken the way a
+A [program manager instance](setup.md#a-program-manager-instance) is woken the way a
 recurring task is, by its own `triggers` block rather than by an entry here, and
 its pass **is** a recurring-task firing: everything above holds of it unchanged.
 The pause stops a pass and the intake hold does not; the claim is taken before
@@ -2082,7 +2082,7 @@ Persona rules:
   a Markdown file inside it. Absolute paths, `..` traversal, and symlinks that
   escape the directory are rejected. For the ordinary project that is the
   `.yoyodyne` directory, and for a configuration
-  [kept outside the repository](../../configuration.md#keeping-the-configuration-outside-the-repository)
+  [kept outside the repository](setup.md#keeping-the-configuration-outside-the-repository)
   it is the directory `init --external` wrote, which is what lets that directory
   be moved as one. A `.yoyodyne.yaml` uses the `.yoyodyne` directory beside it,
   which is where migrating it would put the personas; and a `config.yaml` placed
@@ -2098,7 +2098,7 @@ The template ships six personas, one per role: `product-manager.md`,
 so a role added without its persona fails there rather than in a project. `init`
 copies all six, although it configures only five agents: the program manager's
 persona is there for the project that later
-[configures an instance](../../configuration.md#a-program-manager-instance), which binds
+[configures an instance](setup.md#a-program-manager-instance), which binds
 `personas/program-manager.md` rather than writing its own. Like the rest of the
 persona, it says how the role works and grants nothing — the role's contract and
 the lane decide what an instance may do.

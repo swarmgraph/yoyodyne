@@ -2363,7 +2363,7 @@ acted on by whatever pause that run took next.
 ## Activating a role definition, and reading its history
 
 A role definition is a file a person writes beside the configuration, under
-`roles/`; [the configuration guide](configuration.md#protected-role-definitions)
+`roles/`; [the configuration guide](guides/configuration/setup.md#protected-role-definitions)
 states its format and the tools it may compose. Loading validates the file.
 Activation records a person's decision about its exact content:
 
@@ -2398,7 +2398,7 @@ existing marker is refused.
 definition as its `role:`, and until the definition is activated as it stands
 every other command that reads or runs agents refuses the configuration, naming
 the agent, the definition, and the `yoyo role activate` that would make it
-effective; [the configuration guide](configuration.md#protected-role-definitions)
+effective; [the configuration guide](guides/configuration/setup.md#protected-role-definitions)
 says what the agent then holds. Activating again after an edit or a move is how a
 person makes the file as it now stands effective. The `yoyo role` commands
 themselves still load, so they are always there to do it.
@@ -4327,7 +4327,7 @@ worktree of a checkout outside it, and that refusal says what to do: run
 `execution.worktree_root` outside the repository.
 `TestVerbsRunFromInsideAManagedWorktree` in `internal/cli` drives the verbs
 from a worktree it creates, and [the configuration
-guide](configuration.md#discovery) says how the resolution is made.
+guide](guides/configuration/setup.md#discovery) says how the resolution is made.
 
 It compares the recorded run against the repository and Beads, and then finishes
 the run's own remaining step or records what still needs doing on that item.
@@ -8200,7 +8200,7 @@ landed — to a browser on this machine, as one page of nine sections opening
 with what waits on you and then the summary, with the reports not yet handled,
 the merge queues, your interventions, and the MCP calls shown in their places
 only where there are any, and keeps serving it until you stop it. With
-[`services.dashboard.hide_summary`](configuration.md#services) set, the page
+[`services.dashboard.hide_summary`](guides/configuration/setup.md#services) set, the page
 leaves the summary out:
 
 ```sh
@@ -8208,7 +8208,7 @@ leaves the summary out:
 ./bin/yoyo dashboard --port 8765  # one you can bookmark
 ```
 
-The configuration's [`services.dashboard`](configuration.md#services) entry
+The configuration's [`services.dashboard`](guides/configuration/setup.md#services) entry
 declares the dashboard as a part of the product — its port, the address it
 binds, the hosts a request may name, and where a supplied token comes from.
 With the entry enabled, [`yoyo start`](guides/starting-and-stopping.md)
