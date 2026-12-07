@@ -451,7 +451,7 @@ execution:
     # required: [test]
     wait_limit: 1h
   # The harness's own batch pull request into the team's branch
-  # (docs/configuration.md#the-batch-pull-request). Off, and with upstream_branch
+  # (docs/guides/configuration/runs.md#the-batch-pull-request). Off, and with upstream_branch
   # above unset, nothing of it runs. On, the harness gathers the work landed on
   # the target branch into one pull request, opens it when min_items items are
   # waiting or the oldest has waited max_wait (15 minutes to 14 days), and has

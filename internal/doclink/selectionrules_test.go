@@ -20,7 +20,6 @@ import (
 // one the others are compared against.
 var selectionRuleGuides = []string{
 	"docs/guides/work/choosing-the-work.md",
-	"docs/configuration.md",
 	"docs/guides/configuration/runs.md",
 }
 

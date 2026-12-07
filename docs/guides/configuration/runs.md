@@ -19,11 +19,10 @@ revisions:
       reason: "Moved from docs/guides/configuration/runs.md into the guides folder (configuration move, first half of the runs guide, yoyodyne-fxc0.3). The text is moved, with an opening paragraph added, links corrected for the new folder, and each use of a retired word reworded in plain words."
 ---
 <!--
-The sections from Naming a failed check's failing tests to the end of this
-guide are still also in docs/configuration.md, word for word apart from their
-links and some rewording, until the second half of this move deletes them
-there; until then a change to one of them is made in both places. The sections
-before Naming a failed check's failing tests are held here alone.
+Every section of this guide is held here alone, apart from A developer slot
+that prefers a label, which docs/configuration.md also carries because
+internal/orchestrator/scheduleslots_test.go reads its example from there; until
+that test reads this guide, a change to that section is made in both places.
 -->
 # Configuring checks, scheduling, and what a run may spend
 
@@ -2559,7 +2558,7 @@ about any one item.
 [Letting the harness choose the work](../work/choosing-the-work.md#what-keeps-an-item-out-of-a-pass) lists the same
 thirteen in the same order, and a test fails when the two lists differ:
 
-<!-- selection-rules: the same names, in the same order, as docs/guides/work/choosing-the-work.md and docs/configuration.md; internal/doclink/selectionrules_test.go holds them together -->
+<!-- selection-rules: the same names, in the same order, as docs/guides/work/choosing-the-work.md; internal/doclink/selectionrules_test.go holds them together -->
 1. **An unresolved directive** withholds the item until a person resolves the
    directive, and is named in the directive's own words.
 2. **Unfinished children that carry its execution** withhold a container while
@@ -2799,9 +2798,9 @@ configuration, and drives the scheduler over it, so the example is held to doing
 what these three points say rather than described as doing it. The copy it reads
 is the one in
 [`docs/configuration.md`](../../configuration.md#a-developer-slot-that-prefers-a-label)
-and not the one above, because the split has not reduced that document to an
-index yet and both still carry the section; the two blocks are identical, and
-the tranche that makes it an index points the test here.
+and not the one above, because that document still carries this section for the
+test alone; the two blocks are identical, and the change that reduces that
+document to an index points the test here.
 
 A run's record can name the slot it occupies. Where it does, that is the run's
 slot and no other: a change of labels, a different start order, a restart, or a

@@ -551,7 +551,7 @@ dead before they started, and then a session was found forty-three changes old.
 So when the `yoyo` it is running is written over, the session moves onto it as
 soon as it is installed, together with the other parts of the product, and onto
 the newest build installed when it restarts
-([watching instead of draining](../../configuration.md#watching-instead-of-draining)).
+([watching instead of draining](../configuration/runs.md#watching-instead-of-draining)).
 When it moves, the session drains: it
 restarts into what you deployed the moment it hosts no run and no recurring
 pass is taking its turns, and until then it carries on — polling, pulling into
@@ -559,7 +559,7 @@ free seats, and, while it still hosts a run, firing its recurring tasks —
 because the drain is about the runs it hosts and not about the scheduler's
 other duties. Once it hosts no run it starts no new pass; the session that
 comes back takes it. The wait is bounded, by
-[`execution.redeploy_drain_limit`](../../configuration.md#watching-instead-of-draining),
+[`execution.redeploy_drain_limit`](../configuration/runs.md#watching-instead-of-draining),
 fifteen minutes by default: past it the session restarts anyway, and at once,
 stopping each run it still hosts at a developer attempt, its checks, or a review
 where it is and preserving it whole for the session that comes back to re-adopt,
