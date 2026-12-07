@@ -6,19 +6,28 @@ supports:
     - design-document-upkeep
 covers:
     - internal/artifact
-checked_at: fab3fc4afdfc363fea7c38178a44d054fb577e20
+checked_at: 23c9ddfb85aaddea1240ff6c42d897d469f1aec6
 status: active
 revisions:
     - action: created
       by: architect
       at: 2026-12-03T18:31:00.737652Z
       reason: 'For the part descriptions work under the design document upkeep epic. Creates the documents part description from main fab3fc4afdfc, covering the documents folder: the store, the write action, approval, ownership, publication, section replacement, the checks of what documents name upstream, and the part shape. Code in that folder not yet read is named in words for the next correction.'
+    - action: amended
+      by: architect
+      at: 2026-12-07T01:06:30.986828Z
+      reason: 'yoyodyne-r67g: the developer''s proposal to list guides among the architect''s kinds in rule 1, approved; the documents design on main gives guides to the architect. Only rule 1 changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
       by: harness
       at: 2026-12-03T18:31:00.737652Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4745, for document-4745.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 1
+      by: harness
+      at: 2026-12-07T01:06:30.986828Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5237, for document-5237.1 under the automatic approval policy
 ---
 # Documents: how the harness keeps, checks, approves and publishes them
 
@@ -36,7 +45,7 @@ It does five things:
 
 ## Rules that must hold
 
-1. Who may write a kind is decided in code. The brief, the goals, the documents bounding the goals and the operating rules belong to the Lead Product Manager's capability; designs, specifications, decision records and part descriptions to the architect's; invariants to the capability for invariants. The owner is read from the registry of which role holds which capability, and a kind whose capability is held by no role or by more than one has no owner. Every create, revision and ending goes through the one authorization check. Recording the operator's approval does not, because the operator is not one of the roles.
+1. Who may write a kind is decided in code. The brief, the goals, the documents bounding the goals and the operating rules belong to the Lead Product Manager's capability; designs, specifications, decision records, part descriptions and guides to the architect's; invariants to the capability for invariants. The owner is read from the registry of which role holds which capability, and a kind whose capability is held by no role or by more than one has no owner. Every create, revision and ending goes through the one authorization check. Recording the operator's approval does not, because the operator is not one of the roles.
 2. One id names one document. The file name is the id; a file whose header names another id is not read; two files claiming one id are both left out of the set; a creation over an id that already answers is refused.
 3. The revision log only grows. An approval names the position of the revision it was given for, each approval names a later revision than the one before, and one revision is approved once. An approval that names a revision the log does not have is a problem with the document, not an approval.
 4. A document is unapproved, approved as it stands, or amended since it was approved. Revisions that only gave goals identifiers, and rewordings the Lead Product Manager recorded as consistent with intent, do not count against an approval; for a document stating goals, only where it stood approved before that rewording.

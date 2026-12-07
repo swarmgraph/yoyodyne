@@ -7,19 +7,28 @@ supports:
 covers:
     - internal/chat
     - internal/contextbundle
-checked_at: e106835d5c882fbc888fae11b885bbcc387eb584
+checked_at: 23c9ddfb85aaddea1240ff6c42d897d469f1aec6
 status: active
 revisions:
     - action: created
       by: architect
       at: 2026-12-03T20:44:20.993754Z
       reason: 'Next part description for the part descriptions work, after provider adapters: conversations. Written from the chats folder''s own map, the briefing assembly and the briefing fitting code, read at main e106835d5c88. Covers the chats and context bundle folders. Rules taken only from the folder''s map are marked as such, and the conversation code not yet read is listed as not yet covered.'
+    - action: amended
+      by: architect
+      at: 2026-12-07T01:07:46.279822Z
+      reason: 'Approves the developer''s proposal from yoyodyne-r67g (amendment-8b166f6f): rule 11 now says a work item''s briefing gives covering part descriptions first, then guides, then every other covering document, as decision 1 of the documents pass design asks and the ordering code in that item does. No other rule changes.'
 approvals:
     - policy: approvals.designs
       revision: 0
       by: harness
       at: 2026-12-03T20:44:20.993754Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4877, for document-4877.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 1
+      by: harness
+      at: 2026-12-07T01:07:46.279822Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5243, for document-5243.1 under the automatic approval policy
 ---
 # Conversations: how a management role is spoken to, turn by turn, and what each turn is briefed with
 
@@ -50,7 +59,7 @@ Rules 1 to 6 are stated as the chats folder's own map states them; the conversat
 8. Briefing sections give way in this order: shipped documentation, command help, decision records, designs, architectural invariants, directory indexes, then product intent; within one kind the longest goes first. The header and its rules, the section saying whether a brief and goals are recorded, the work items, the docket, the lists of what was left out or malformed, and any document carrying the standing goals never give way.
 9. A section that gives way keeps its heading, says in place what became of it, and is listed at the end of the briefing with how to read it in full. Part of a section is kept only where at least 4 KiB of it would survive; otherwise it is left out whole.
 10. A recurring pass keeps the product intent and the directory indexes whole and leaves every other document out, listed. A pass an event of a named epic started also leaves out the work items, the docket and what the product ships, and closes with a note saying how to read any of them by name.
-11. A work item's briefing carries the item first, then the product intent up to its share of the budget, then the documents covering the code it touches with part descriptions first, then what the item names. What it costs to say a reference was left out is reserved before any reference is read, so the briefing is never silent about one.
+11. A work item's briefing carries the item first, then the product intent up to its share of the budget, then the documents covering the code it touches, with part descriptions first, then guides, then every other covering document, then what the item names. What it costs to say a reference was left out is reserved before any reference is read, so the briefing is never silent about one.
 12. A reference the work item's own text names never fails the briefing: one that does not resolve, or does not fit, is stated as left out. Only a reference the caller requires fails it. A reference too large to carry whole is carried as whole sections, chosen by how much of the item's vocabulary they hold, kept in the document's order, with a marker at every gap. A document with no headings is left out rather than cut mid sentence.
 13. Where a work item's notes do not fit, the oldest notes are dropped and a marker says how many and how much. The description and the acceptance criteria are never cut. An item that does not fit with none of its notes is refused, and the run stops as over its context bound.
 14. A reviewer's briefing reads every reference at the change's recorded base commit. Intent kept in a companion repository is read at that repository's recorded commit where one is given, never from its checkout. The line naming what an item waits on always says nothing waits when nothing does.
