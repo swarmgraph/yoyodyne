@@ -15,22 +15,22 @@ covers:
     - internal/dashboard
     - internal/orchestrator/headerlanding.go
     - internal/staleness
-checked_at: aaf5dfe5f6f10e0fc54479f83f9a3d8b4272e852
+checked_at: ea373da8d7e4a73318865b68f60b49f1b187f1f0
 built: partly built
 parent: documents
 status: active
-revision: 16
+revision: 17
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T19:18:23.641613Z
-    reason: 'Decides what a tree-page line''s name links to (yoyodyne-e749): the dashboard''s own page for that document, read from the target branch at the tree reading''s commit, because it works with no GitHub remote and on local-branch projects and needs no network. Records the rejected alternatives and what a reviewer checks. Covers list repeated whole so no path is lost. Resent with two phrases reworded after the word check refused them.'
+    at: 2026-12-07T20:31:41.638986Z
+    reason: 'Three things owed under the documents epic. Decision 9: release notes stay in docs/releases and only the accounts of past failures move to docs/history, because a version''s alphas share one notes file that is written into again as each alpha is cut (alpha releases design), and nothing under docs/history may be edited; decisions 11 and 13, piece 6, the guide placement paragraph and the reviewer''s check after piece 6 follow. Decision 10''s last sentence is dropped, because decision 4 and piece 17 already agree with it (yoyodyne-n3wv). The two links to the ended decision records in decision 3 become plain names, which removes the last links to them so they can be retired (yoyodyne-rmud). Covers list repeated whole; checked against main ea373da8.'
 approved:
     policy: approvals.designs
-    revision: 16
+    revision: 17
     by: harness
-    at: 2026-12-07T19:18:23.641613Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5443, for document-5443.1 under the automatic approval policy
+    at: 2026-12-07T20:31:41.638986Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5468, for document-5468.1 under the automatic approval policy
 ---
 # One pass over the whole document set
 
@@ -97,7 +97,7 @@ This turns about a hundred reviewed runs into one landing a week, and costs one 
 
 Rejected: the architect setting the values for all of them in one landing, because she would be stating whether code is built without reading it, which is the judgment the upkeep turn exists to make. Rejected: the harness guessing the value from whether covered paths exist, because a path existing says nothing about whether the code does what the document says.
 
-A document that is no longer a guide to the code is not given a fourth value: it is retired into the history folder (decision 13). The two decisions that are history now, [claude-only-v1-execution](../decisions/claude-only-v1-execution.md) and [self-hosting-threshold](../decisions/self-hosting-threshold.md), are retired once the history folder is built.
+A document that is no longer a guide to the code is not given a fourth value: it is retired into the history folder (decision 13). Two decision records are history now and are retired by the architect now that the history folder is built: the one recording that v1 runs only on Claude (claude-only-v1-execution), and the one recording the self-hosting milestone that was reached (self-hosting-threshold).
 
 Rejected: reading built from the check after each landing, because that check says whether a document is true, and a design that truthfully says it is not built is true.
 
@@ -157,7 +157,7 @@ Each placement is its own write and its own reviewed landing, because a document
 
 **Guides.** A guide that a developer change moves into `docs/guides` takes its parent in that change where the change can name one: pieces 11 to 13 for the long guides, with piece 13 taking every guide over 60 KB, not only those over 100 KB, because 60 KB is the level 2 limit; and piece 17 for the guides already within the limit, each with every link to it repointed. Most guides moved so far carry no parent: on main at db8b0f6508, seven of the guides in `docs/guides` name one. The architect owns the guides, so she places those without one in this pass, after the designs, as step 1 says; a placement of a guide is recorded like any other placement. A guide moved later without a parent is placed by her in the same way.
 
-What is not a guide is not placed. Experiments move to `docs/history/experiments` under piece 14, as decision 10 says, and everything under `docs/history` sits outside the tree. `docs/examples` and `docs/slack` stay where they are, outside the tree and checked for links only, as decisions 1 and 10 say. The register of terms (`docs/terms.md`) and `docs/vocabulary-inventory.md`, which the word check's code reads by path, stay where they are and sit outside the tree like the directory indexes.
+What is not a guide is not placed. Experiments move to `docs/history/experiments` under piece 14, as decision 10 says, and everything under `docs/history` sits outside the tree. The release notes stay in `docs/releases`, outside the tree, as decision 9 says. `docs/examples` and `docs/slack` stay where they are, outside the tree and checked for links only, as decisions 1 and 10 say. The register of terms (`docs/terms.md`) and `docs/vocabulary-inventory.md`, which the word check's code reads by path, stay where they are and sit outside the tree like the directory indexes.
 
 Rejected: one developer change rewriting every header, because a role would be writing documents it does not own, and a document landing carries one file. Rejected: placing the documents as ordinary revisions, because each would read as an amendment, for the reason above. Rejected for now: the weekly header landing writing every `parent` line from a list the architect keeps, which would cost one review instead of one per document. It moves the owner's choice of parent into a new record that the harness keeps and reads, which needs its own ruling and a larger build before the pass could start. It is the change to make if the pass's spending limit stops it before the documents that stay are placed.
 
@@ -190,9 +190,13 @@ No guide is over 60 KB, the level 2 limit of decision 12. Each opens with one pa
 
 In a guide or the overview, running text names no work item identifier, no date and no time in UTC. A section is headed by its subject, not by the item or date that added it. Sample output uses Pacific time with the zone named and placeholders for identifiers. Designs and decisions keep identifiers, because they are the chain from work to intent, but name each item by what it is first. This is checked by the reviewer, not by a test: a test cannot tell an identifier a reader needs from one they do not.
 
-### 9. Accounts of past failures and old release notes
+### 9. Accounts of past failures, and where release notes stay
 
-Every account in `docs/diagnoses` moves to `docs/history/diagnoses`, and every release note in `docs/releases` moves to `docs/history/releases`; the release cut writes new notes there directly, because a release note is a record of a time the moment it is written. The Go comments that cite an account are repointed in the same change. Nothing is deleted. Release notes from now on open with a summary under 20 KB, with the full list after it.
+Every account in `docs/diagnoses` moves to `docs/history/diagnoses`. The Go comments that cite an account are repointed in the same change. Nothing is deleted.
+
+Release notes stay in `docs/releases`, outside the tree, checked for links only. Under [the alpha releases design](alpha-releases.md) a version's alphas share one notes file, named for the final version, which is written into again as each alpha is cut, so a note is still being written until its final version is tagged; nothing under `docs/history` may be edited (decision 13), so the history folder cannot hold it. The release scripts, the release cut and the releases guide all read the notes in `docs/releases`, and they stay as they are. Release notes from now on open with a summary under 20 KB, with the full list after it.
+
+Rejected: moving the release notes under `docs/history`, as this decision first said, because the shared alpha notes file would then have to be edited inside a folder whose files are never edited. Also rejected: moving each note into the history folder once its final version is tagged, because it costs a change on every release and a reader gains nothing from it.
 
 This replaces the earlier decision to delete the accounts that nothing names: the history folder keeps them, outside the tree, where they cost a reader nothing.
 
@@ -200,7 +204,7 @@ This replaces the earlier decision to delete the accounts that nothing names: th
 
 Experiments are records of what was found at one time, not guides: the word check's code already treats `docs/experiments` as not a guide, and decision 8 keeps dates and item identifiers out of guides. They move to `docs/history/experiments`, each renamed by its subject in the same change, because nothing under `docs/history` is renamed or edited afterwards. Every link and Go comment that names one is repointed in that change, including the comment in `internal/backend/claudecode/backend.go`, and the word check's list of folders that are not guides, in `internal/terms/terms.go`, names the new folder. This is piece 14's work, and it needs piece 5, which makes the history folder and its rule.
 
-`docs/examples` and `docs/slack` stay where they are, outside the tree, checked for links only, as decision 1 already says. The examples are configuration files that cannot carry a header. The Slack pictures are loaded by web address from `.yoyodyne/config.yaml` on main, so moving them would break the picture Slack shows for each role. Piece 17 moves neither folder and no experiment. Where decision 4 or piece 17 still lists them, this decision governs until those sections are revised.
+`docs/examples` and `docs/slack` stay where they are, outside the tree, checked for links only, as decision 1 already says. The examples are configuration files that cannot carry a header. The Slack pictures are loaded by web address from `.yoyodyne/config.yaml` on main, so moving them would break the picture Slack shows for each role. Piece 17 moves neither folder and no experiment.
 
 The team-mode coordination stub is folded into the team-mode scope guide. The product README's missing goals documents are in the product home, which is the Lead Product Manager's to change.
 
@@ -214,7 +218,7 @@ The documents form one tree. Every document in it but the top names exactly one 
 - **Level 1.** The 17 part descriptions, each with the overview as parent, and the product home: the brief with the overview as parent, and every other product document with the brief as parent. The product home stays the Lead Product Manager's, and she adds its parent lines.
 - **Level 2.** Designs, decisions and guides, each under the part description it is about. A design that spans two parts takes the one holding most of its covered code and links sideways to the other.
 - **Level 3 and below.** Detail split out of a level 2 document that outgrew its size, with that document as parent.
-- **Outside the tree.** Invariants, because each binds the whole repository by the paths it names rather than one part; the overview links to their index. Directory indexes, `README.md`, the two guide indexes of decision 6, and everything under `docs/history`.
+- **Outside the tree.** Invariants, because each binds the whole repository by the paths it names rather than one part; the overview links to their index. Directory indexes, `README.md`, the two guide indexes of decision 6, the release notes in `docs/releases` (decision 9), and everything under `docs/history`.
 
 A parent links to each child with one line saying what the child covers. Under each title the harness writes a line, `Part of: overview > merge-queue`, naming the chain of parents by id, and rewrites it on every write of that document. Sideways links carry no rule.
 
@@ -246,7 +250,7 @@ Every document handed to anyone about to edit it, whether a role's conversation,
 
 ### 13. History sits outside the tree and is never edited
 
-`docs/history/` holds what was true at a time: accounts of past failures, release notes, retired decisions and replaced designs. A change may add a file there and never edit or delete one; a correction is a new file naming the one it corrects.
+`docs/history/` holds what was true at a time: accounts of past failures, experiments, retired decisions and replaced designs. A change may add a file there and never edit or delete one; a correction is a new file naming the one it corrects. Release notes are not kept there, for the reason in decision 9.
 
 - **Retiring a document.** The owner retires a governed document with a retire action of the document write, which moves the file to `docs/history/` under the folder of its kind, clears its `covers` and `parent`, and records the reason in its `changed` line. Its id still resolves, so agreement notes, approvals and items that name it still find it; it is never handed to a run, checked after a landing or revised again. A retire is refused while any file outside `docs/history` links to the document, and the refusal lists those files, so the owner points them at the replacement first.
 - **Links.** Links inside `docs/history` are not checked, because a frozen file cannot be mended and rightly points at what was there.
@@ -343,7 +347,7 @@ Pieces 1, 2, 3, 4, 15, 16 and 17 are on main, read at db8b0f6508. Pieces 5 to 14
 3. **Short headers, the built field and the parent line (about 600 lines, Go; the piece that shortens headers, yoyodyne-qrsk, reshaped).** Decisions 3 and 4, the `parent` field of the document write and the `Part of` line the harness writes under each title, in the artifact loader, the write action, the upkeep map, the page and `yoyo document`, with tests. A revision of [the artifact contract](artifact-contract.md) follows it. On main.
 4. **The overview kind, the history folder and retiring (about 450 lines, Go).** The `overview` kind at `docs/overview.md`, owned by the architect with the operator's approval; the loader reading `docs/history` so retired ids resolve; the retire action of the document write with its refusal while links remain; tests. On main.
 5. **The tree check and yoyo document tree (about 600 lines, Go).** Decision 14 under `make test`, reporting until every document is placed, the history rule and the chain printed by `yoyo document covers`. Needs piece 4.
-6. **Moving history (about 350 lines; the docs README piece, yoyodyne-ouh4, reshaped).** Decisions 7 and 9: delete `docs/docs-map.md`, link the overview first from `README.md`, move `docs/diagnoses` and `docs/releases` under `docs/history`, repoint the Go comments and the release cut, name the overview in `internal/contextbundle/product.go`. The moved files count only their changed lines. Needs piece 5.
+6. **Moving history (about 300 lines; the docs README piece, yoyodyne-ouh4, reshaped).** Decisions 7 and 9: delete `docs/docs-map.md`, link the overview first from `README.md`, move `docs/diagnoses` under `docs/history`, repoint the Go comments that cite an account, name the overview in `internal/contextbundle/product.go`. `docs/releases`, the release scripts and the release cut are not changed. The moved files count only their changed lines. Needs piece 5.
 7. **Size told up front (about 300 lines, Go).** Decision 12's line handed with every document to every editor, with a test for each kind of editor. Needs piece 3.
 8. **Contradictions counted (about 600 lines, Go).** Decision 15: the added question in the quick check, the finding on the upkeep record, and the count in every turn, developer runs, status, the dashboard summary and the page. Needs piece 5.
 9. **The tree page (about 550 lines, Go and the page).** Decision 17 with its browser tests. Needs piece 5.
@@ -356,7 +360,7 @@ Pieces 1, 2, 3, 4, 15, 16 and 17 are on main, read at db8b0f6508. Pieces 5 to 14
 16. **The weekly header landing writes built and the Part of line (about 250 to 350 lines, Go).** Decision 3's carrying of a recorded `built` value into a header that has none, the ordering that puts documents due only for a missing `built` last within needs review, and decision 4's rewriting of a `Part of` line that no longer matches the chain of parents, in `internal/orchestrator/headerlanding.go`, the check record, `internal/doccheck` and the landing's check and review instruction, which refuse any other change to the file. On main.
 17. **The guides already within the limit (about 300 lines).** Moved into `docs/guides` every guide not moved by pieces 11 to 13, such as `epic-mode.md`, `mcp.md`, `multi-account-quickstart.md`, `team-mode-scope.md` and `delivery-pipeline-baseline.md`, each with its header and parent, and repointed every link to them. `docs/examples` and `docs/slack` stay where they are, as decision 10 says, and the experiments move under piece 14. `docs/terms.md` and `docs/vocabulary-inventory.md` stay where they are. On main.
 
-The architect's own items, not build pieces: the placement pass of decision 4, under way since piece 15 landed; writing the overview, which piece 4 now allows, for the operator's approval; placing the part descriptions under it once it is approved; the part descriptions taking on the code no part covers, one part per write; the six merged designs of decision 5, in order; and retiring the two ended decisions, under way now that piece 4 is on main, once the links to them are removed. The Lead Product Manager places the product home.
+The architect's own items, not build pieces: the placement pass of decision 4, under way since piece 15 landed; writing the overview, which piece 4 now allows, for the operator's approval; placing the part descriptions under it once it is approved; the part descriptions taking on the code no part covers, one part per write; the six merged designs of decision 5, in order; and retiring the two ended decisions of decision 3, one per write, now that piece 4 is on main and no link to either remains. The Lead Product Manager places the product home.
 
 ## Who owns it, restarts, and what anyone can see
 
@@ -372,7 +376,7 @@ Enforced in code: the guide and overview kinds and their homes; links, anchors a
 - After piece 2, a guide naming a path in code formatting that does not exist fails `make test`.
 - After piece 3, a new write produces a header with `revision`, `changed`, `approved`, `built` and `parent`, no list of revisions, and a `Part of` line under the title.
 - After piece 5, a document with two parents, a loop, or an edit under `docs/history` fails `make test` once every document is placed, and `yoyo document tree` prints the tree.
-- After piece 6, `docs/docs-map.md` is gone, `README.md` links the overview first, and no file under `docs/diagnoses` remains.
+- After piece 6, `docs/docs-map.md` is gone, `README.md` links the overview first, no file under `docs/diagnoses` remains, and `docs/releases` and the release scripts are unchanged.
 - After piece 8, a document contradicting its parent is marked needs update with both passages, and nothing is refused.
 - After piece 10, a document needing work outside every open epic shows `held until epic mode ends` on the page, in `yoyo document due` and in status.
 - After pieces 11 to 13, no file in `docs/guides` is over 60 KB, and `docs/configuration.md` is under 8 KB and still carries every heading a source file cites.
