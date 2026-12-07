@@ -234,38 +234,41 @@ func (d MergeQueueDriver) Pass(ctx context.Context, key runstate.MergeQueueKey) 
 	return pass
 }
 
-// MergeQueueLoginAnswers remembers, for each queue, whether its last pass
-// ended on the GitHub command line tool answering that it is not logged in.
+// MergeQueueLoginAnswers remembers, for each queue, how many of its passes in
+// a row ended on the GitHub command line tool answering that it is not logged
+// in.
 //
 // gh gives that answer for a login nobody has, and also for a request about
 // the token that failed on its way to GitHub (publish.notLoggedIn), so one
 // such answer alone is asked again on the next pass, about a minute later,
-// rather than stopping the queue and asking the operator to log in. The same
-// answer on two passes in a row stops it. A pass that ends any other way
-// forgets the answer. A login check that failed without answering at all is
-// never counted here: the queue waits for GitHub on it
+// rather than stopping the queue and asking the operator to log in. Only
+// notLoggedInAnswersToStop such answers on passes in a row stop it, the same
+// count a run's start reads (resolvePublishingAtStart). A pass that ends any
+// other way forgets the answers. A login check that failed without answering
+// at all is never counted here: the queue waits for GitHub on it
 // (queuePromotion.path).
 //
 // It is kept in memory only, like MergeQueueMergeTests: a new process asks
-// once more before it stops. It is safe for concurrent use.
+// again before it stops. It is safe for concurrent use.
 type MergeQueueLoginAnswers struct {
 	mu          sync.Mutex
-	notLoggedIn map[runstate.MergeQueueKey]bool
+	notLoggedIn map[runstate.MergeQueueKey]int
 }
 
-// answeredBefore reports whether the queue's last pass ended on the
-// not-logged-in answer. With no memory it reports true, so the first answer
-// stops the pass.
-func (l *MergeQueueLoginAnswers) answeredBefore(key runstate.MergeQueueKey) bool {
+// stopsOn reports whether one more not-logged-in answer, on top of those the
+// queue's passes in a row already ended on, reaches notLoggedInAnswersToStop.
+// With no memory it reports true, so the first answer stops the pass.
+func (l *MergeQueueLoginAnswers) stopsOn(key runstate.MergeQueueKey) bool {
 	if l == nil {
 		return true
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return l.notLoggedIn[key]
+	return l.notLoggedIn[key]+1 >= notLoggedInAnswersToStop
 }
 
-// remember records how the queue's pass ended.
+// remember records how the queue's pass ended: one more not-logged-in answer
+// in a row, or any other ending, which forgets them.
 func (l *MergeQueueLoginAnswers) remember(key runstate.MergeQueueKey, notLoggedIn bool) {
 	if l == nil {
 		return
@@ -277,9 +280,9 @@ func (l *MergeQueueLoginAnswers) remember(key runstate.MergeQueueKey, notLoggedI
 		return
 	}
 	if l.notLoggedIn == nil {
-		l.notLoggedIn = map[runstate.MergeQueueKey]bool{}
+		l.notLoggedIn = map[runstate.MergeQueueKey]int{}
 	}
-	l.notLoggedIn[key] = true
+	l.notLoggedIn[key]++
 }
 
 // stopPersonOnly is the act only a person can take that an error a pass
@@ -373,7 +376,7 @@ func (d MergeQueueDriver) pass(ctx context.Context, key runstate.MergeQueueKey) 
 		var refused gitHubNotLoggedIn
 		if errors.As(err, &refused) {
 			notLoggedIn = true
-			if !d.Logins.answeredBefore(key) {
+			if !d.Logins.stopsOn(key) {
 				return done(runstate.MergeQueuePassWaiting, entry, notLoggedInOnce(refused))
 			}
 		}
