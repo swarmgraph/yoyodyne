@@ -7,30 +7,26 @@ supports:
 covers:
     - internal/config/reviewthreads.go
     - internal/mcpcall
-checked_at: 74c02cae947c0ae459d34e65e7944668a9a05cff
+checked_at: a4111753db00cb41e571916c963e237ff5c5a679
+built: partly built
+parent: slack
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-11-16T00:58:52.330225Z
-      reason: 'yoyodyne-ifd.429.134: Mason asked on November 9 that the harness post team review requests to Slack and check the threads while the pull request is open, and set the first step as telling someone, with no repair started. Settles a design of its own: the harness posts through internal/mcpcall as the review-threads caller, in four messages fixed in code with links only and a marker; the thread kept on the run''s publication record; reads at an interval the operator sets; listed reviewers by Slack id; one report per read to the Lead Product Manager with links, who and when, never the text; a final read and a closing line on merge or close; a Slack approval is information only. Narrows the item''s first point by posting no title. Names five build pieces, the fifth waiting on yoyodyne-ifd.429.120. Written from a whole read of the MCP design at main a6a3666d, after its Slack route landed.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T01:15:54.015609Z
-      reason: 'yoyodyne-ihd7.8: gives the design the list of code it describes, the review-threads configuration and the package that makes the Slack calls, both checked to exist at main d7b37999. The section is sent back unchanged; no wording changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-11-16T00:58:52.330225Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2847, for document-2847.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-12-04T01:15:54.015609Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5007, for document-5007.1 under the automatic approval policy
+revision: 2
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-04T01:15:54.015609Z
+    reason: 'yoyodyne-ihd7.8: gives the design the list of code it describes, the review-threads configuration and the package that makes the Slack calls, both checked to exist at main d7b37999. The section is sent back unchanged; no wording changes.'
+approved:
+    policy: approvals.designs
+    revision: 2
+    by: harness
+    at: 2026-12-07T21:09:27.161639Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5479, for document-5479.1 under the automatic approval policy
 ---
 # Slack review threads for pull requests a person merges
+
+Part of: slack
 
 ## What this is for
 
