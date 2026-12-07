@@ -5,30 +5,26 @@ title: The shared Go build cache lives in the state directory, outside the repos
 covers:
     - internal/execution/gocache.go
     - internal/execution/scratch.go
-checked_at: e169b43271a517ed29a62e734d143ca58b766ccc
+checked_at: 3331b9faec6fee865e9be38e6315d18def2415a3
+built: proposed
+parent: developer-runs
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-11-19T05:06:45.86936Z
-      reason: 'yoyodyne-ifd.435.77: records the ruling of November 18 that the shared Go build cache moves out of the repository''s .git directory into cache/go-build/ under the state directory, so the declared git server''s check of .git on every call no longer reads it; names the two build pieces to admit.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T12:11:58.505071Z
-      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this decision covers, the file that names the shared Go build cache folder and the file that creates and grants it, both named in the record''s own Context and confirmed present on main at e169b43271a5. The Rejected section is resent word for word; nothing in the decision changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-11-19T05:06:45.86936Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3038, for document-3038.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-12-03T12:11:58.505071Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4524, for document-4524.1 under the automatic approval policy
+revision: 2
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-07T12:32:14.241569Z
+    reason: 'Placement pass (yoyodyne-okuj): places this decision under the developer runs part, beside the scratch folder decision it follows, and marks it proposed, because main at 3331b9faec6f still keeps the shared Go build cache inside .git (internal/execution/gocache.go, internal/execution/scratch.go). Consequences now says neither build piece is built; the decision itself and its code list are unchanged.'
+approved:
+    policy: approvals.designs
+    revision: 2
+    by: harness
+    at: 2026-12-07T12:32:14.241569Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5377, for document-5377.1 under the automatic approval policy
 ---
 # The shared Go build cache lives in the state directory, outside the repository's .git directory
+
+Part of: developer-runs
 
 **Status:** Accepted.
 
@@ -61,6 +57,8 @@ The build pieces to admit are these:
 
 1. **The move.** `WithGoBuildCache` and `PrepareDeveloperDirectories` name `cache/go-build/` under the state directory instead of the folder under `.git`, for developer runs and for every check the harness runs, the merge queue's candidate checks included. Each provider's sandbox grants that folder. Tests show that after a run the repository's `.git` directory holds no build cache, that each shipped provider's run can write the cache and its own scratch folder and nowhere else in the state directory, and that two runs started one after the other reuse the first run's compiled packages. This piece rests on the sandbox narrowing the scratch move (yoyodyne-ifd.435.75) builds, so it comes after that or with it.
 2. **Clearing the old folder.** The removal in decision 5. It belongs beside the one maintenance pass that clears old scratch folders under `.git` (yoyodyne-ifd.435.76), and can be the same pass if that one has not started.
+
+Neither piece is built. On main at commit 3331b9faec6f, `goBuildCache` in `internal/execution/gocache.go` still names the folder `yoyodyne/go-build` inside the repository's `.git` directory, and `internal/execution/scratch.go` still creates and grants that folder; nothing names `cache/go-build/` under the state directory. Until the move lands, the cost this record describes is still paid on every call to a declared git server.
 
 One exposure is unchanged by this record and is stated so nobody reads the move as having settled it: every run can write the cache that the harness's own checks read, as it can today under `.git`. Go keys the cache by what was compiled, and the investigation of crossed results between runs (yoyodyne-ifd.238) found no crossing. A change that gave the harness's own checks a cache no run can write is a separate decision.
 
