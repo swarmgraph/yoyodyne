@@ -13,7 +13,9 @@ package composition
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"os"
 	"os/exec"
@@ -58,10 +60,17 @@ func ShellSyntax(root string, paths []string) []Problem {
 // that the file is the thing it claims to be: a configuration nothing can parse
 // is broken whoever owns its schema, and it is broken in a way no reviewer
 // reading a diff reliably sees.
+//
+// A file that is gone by the time it is read is passed over, as Classify passes
+// it over: the paths come from a listing of the checkout, and a file removed
+// after the listing was taken is not one the repository carries.
 func StructuredData(root string, paths []string) []Problem {
 	var problems []Problem
 	for _, path := range paths {
 		content, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(path)))
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
 		if err != nil {
 			problems = append(problems, Problem{Path: path, Reason: fmt.Sprintf("it could not be read: %v", err)})
 			continue
