@@ -2666,7 +2666,7 @@ func (r Reconciler) saveTerminalFailure(state runstate.State, reason string) (ru
 // `abandoned` terminal before the sweep looked, which is the observation having
 // finished rather than this path having been skipped.
 // TestASweepRecordsNoDivergenceWhereTheObservationReachedATerminal measures
-// that half, and docs/guides/work/delivery-pipeline-baseline.md discloses it beside the
+// that half, and docs/guides/work/delivery-pipeline-outcomes.md discloses it beside the
 // trace.
 func (r Reconciler) noteUnfinishedObservation(state *runstate.State) {
 	if divergence := unfinishedObservation(r.Store, *state); divergence != "" {
