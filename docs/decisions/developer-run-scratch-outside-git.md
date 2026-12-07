@@ -4,39 +4,27 @@ kind: decision
 title: Developer run scratch folders live in the state directory, outside the repository's .git directory
 covers:
     - internal/execution/scratch.go
-checked_at: 7201b1c30d8a54de9bfb30f03b84b35def4ccb9c
+    - internal/maintain/oldscratch.go
+checked_at: 3331b9faec6fee865e9be38e6315d18def2415a3
+built: built
+parent: developer-runs
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-11-16T21:34:31.331575Z
-      reason: 'yoyodyne-ifd.435.70: records the ruling of November 16 that developer run scratch folders move out of the repository''s .git directory into the state directory, one for each run, so that no run''s leftover links can make a declared git server refuse every call; names the two build pieces to admit.'
-    - action: amended
-      by: architect
-      at: 2026-11-19T11:34:43.751255Z
-      reason: 'yoyodyne-ifd.435.77: decision 3 now names the shared build cache folder as the one place in the state directory a run may write beside its own scratch folder, so this record agrees with the build cache decision of November 18; the rejected option on the git server names both reasons its check of .git hurt, and Consequences points to the build cache decision. No new build work: the build cache pieces already admitted carry it.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T12:14:01.961687Z
-      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this decision covers, internal/execution/scratch.go, where each run''s scratch folder in the state directory is chosen, created and granted. The Rejected section is resent word for word; nothing the record says changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-11-16T21:34:31.331575Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2911, for document-2911.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-11-19T11:34:43.751255Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3072, for document-3072.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-12-03T12:14:01.961687Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4526, for document-4526.1 under the automatic approval policy
+revision: 3
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-07T12:30:01.442074Z
+    reason: 'Placing documents in the document tree (yoyodyne-okuj): places this decision under the developer runs part and marks it built after checking both build pieces against main 3331b9faec6f. Adds the maintenance file that clears old scratch folders to the code it covers. The Consequences section gains an opening paragraph saying what is built and that the clearing runs on every maintenance pass rather than once; the decision itself is unchanged.'
+approved:
+    policy: approvals.designs
+    revision: 3
+    by: harness
+    at: 2026-12-07T12:30:01.442074Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5376, for document-5376.1 under the automatic approval policy
 ---
 # Developer run scratch folders live in the state directory, outside the repository's .git directory
+
+Part of: developer-runs
 
 **Status:** Accepted.
 
@@ -64,7 +52,9 @@ The fix for that trial (yoyodyne-ifd.435.68) clears only the current run's own s
 
 ## Consequences
 
-The build pieces to admit are these:
+What is built, checked against the code at main 3331b9faec6f: both pieces below. Each run's scratch folder is `scratch/<run id>/` under the state directory, created, checked and removed in `internal/execution/scratch.go`. Old scratch folders left under `.git` are cleared by `ClearOldScratchFolders` in the same file, which the maintenance pass calls from `internal/maintain/oldscratch.go`. One difference from the second piece as written: the clearing runs as a step of every maintenance pass rather than once on the first build that carried the move. That does no harm, because a later pass finds nothing left to clear, and it reports what it removed and what it left each time.
+
+The build pieces to admit were these:
 
 1. **The move.** Developer runs are given `scratch/<run id>/` under the state directory instead of a folder under `.git`. The harness creates it before the run starts and removes it at clean-up, both through the shared write primitive with the state directory as root. Each provider's sandbox grants write access to that folder and the shared build cache folder alone. A test shows that a symbolic link a run leaves in its scratch folder does not appear anywhere under the repository, and that the declared git server still answers after that run ends. A test for each shipped provider shows the run cannot write elsewhere in the state directory.
 2. **Clearing what is already there.** One maintenance pass, run once on the first build that carries the move, removes scratch folders left under `.git` by runs that have ended. It removes links as links. It never touches a folder whose run still holds a developer slot, and it says what it removed and what it left.
