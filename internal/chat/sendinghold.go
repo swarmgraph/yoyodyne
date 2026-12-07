@@ -23,6 +23,8 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/documentcheck"
+	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -187,8 +189,10 @@ func (s *Session) liftedHold(ctx context.Context, record *writeRecord) (bool, er
 	} else if item, err := s.options.Tracker.Show(ctx, until); err != nil {
 		waiting = fmt.Sprintf("Document %s (%s) is finished and kept, ready to send. It is held until %s closes, and the tracker could not say whether it has: %v. It is read again at the next message; the document does not need writing again.\n", record.pending.ID, title, until, err)
 	} else if strings.TrimSpace(item.Status) == "closed" {
+		// What the owning role is told of the lifted hold waits for its links to
+		// be checked again (checkHeldLinks), which decides whether it goes on.
 		record.holdLifted = true
-		return true, s.carryResults(fmt.Sprintf("Document %s (%s) was held until %s closed. %s has closed, so the hold is lifted and the document goes on from the text the harness kept, as any other document does; it does not need writing again.\n", record.pending.ID, title, until, until))
+		return true, nil
 	} else {
 		waiting = fmt.Sprintf("Document %s (%s) is finished and kept, ready to send. It is held until %s closes, because: %s. The harness sends it at the first message after that; it does not need writing again, and the items it answers are held for sending, not ruled.\n", record.pending.ID, title, until, strings.TrimSpace(hold.Reason))
 	}
@@ -197,6 +201,101 @@ func (s *Session) liftedHold(ctx context.Context, record *writeRecord) (bool, er
 	}
 	record.failure = waiting
 	return false, s.carryResults(waiting)
+}
+
+// documentTarget is the part of the publisher that names the commit a held
+// document's links are checked against when its hold lifts: the target branch
+// as it stands (orchestrator.Pipeline.DocumentTargetCommit). A publisher without
+// it leaves the check unmade, with a notice.
+type documentTarget interface {
+	DocumentTargetCommit(ctx context.Context, heldUntil string) (commit string, ready bool, err error)
+}
+
+// checkHeldLinks checks the links of a document whose hold has just lifted
+// against the target branch as it stands now, the commit the held item's
+// change landed on or a later one, before it is confirmed or any run is opened
+// for it (docs/designs/document-landing-route.md, rule 8). It reports whether
+// the document goes on.
+//
+// Where every link resolves, it goes on from the text the harness kept. Where
+// one does not, it is handed back to its owner naming each such link and its
+// line: no run was opened, so this is none of the returns that stop automatic
+// publication, and its place among the held documents is given back. A check
+// that cannot be run lets it go on with a notice, because the run landing it
+// still runs every check. Only a failure to record the conversation is
+// returned.
+func (s *Session) checkHeldLinks(ctx context.Context, record *writeRecord, publisher DocumentPublisher) (bool, error) {
+	write := record.pending.Write
+	until := strings.TrimSpace(write.Hold.UntilClosed)
+	title := writeTitle(record)
+	goesOn := fmt.Sprintf("Document %s (%s) was held until %s closed. %s has closed, so the hold is lifted", record.pending.ID, title, until, until)
+	if write.Action == artifact.WriteRetire {
+		return true, s.carryResults(goesOn + ", and the document goes on as any other document does; it does not need writing again.\n")
+	}
+	commit, ready, err := heldLinksTarget(ctx, publisher, until)
+	if err == nil && !ready {
+		// The item has closed, and no copy of the target branch here holds the
+		// commit its change landed on yet. Checking against one that is behind
+		// would hand back a correct document, so it stays held, keeping its
+		// place, and is checked again at a later message.
+		record.holdLifted = false
+		waiting := fmt.Sprintf("Document %s (%s) was held until %s closed. %s has closed, but the target branch here does not yet hold the commit its change landed on, so the document's links cannot be checked against it yet. It stays held and is checked again at a later message; it does not need writing again.\n", record.pending.ID, title, until, until)
+		if waiting == record.failure {
+			return false, nil
+		}
+		record.failure = waiting
+		return false, s.carryResults(waiting)
+	}
+	if err == nil {
+		var documentPath string
+		if documentPath, err = s.options.Documents.WritePath(write); err == nil {
+			root := s.options.Documents.Checkout()
+			err = s.checkText(documentPath, write, func(body string) error {
+				return documentcheck.CheckLinksAtCommit(ctx, root, commit, documentPath, body)
+			})
+		}
+	}
+	var refused *documentcheck.Refusal
+	if errors.As(err, &refused) {
+		return false, s.returnHeldLinks(record, until, commit, refused)
+	}
+	if err != nil {
+		s.notice("the links of document %s (%s) could not be checked against the target branch when its hold lifted, so it goes on, and the run landing it checks them: %v",
+			record.pending.ID, strings.TrimSpace(write.ID), err)
+		return true, s.carryResults(goesOn + ", and the document goes on from the text the harness kept, as any other document does; it does not need writing again.\n")
+	}
+	return true, s.carryResults(fmt.Sprintf("%s. Its links were checked against the target branch at commit %s and every one leads somewhere, so the document goes on from the text the harness kept, as any other document does; it does not need writing again.\n", goesOn, shortCommit(commit)))
+}
+
+// heldLinksTarget is the commit a held document's links are checked against,
+// and whether the target branch here has caught up with the held item's
+// landing so that there is one.
+func heldLinksTarget(ctx context.Context, publisher DocumentPublisher, until string) (string, bool, error) {
+	target, ok := publisher.(documentTarget)
+	if !ok {
+		return "", false, errors.New("this conversation's publisher cannot name the target branch's commit")
+	}
+	return target.DocumentTargetCommit(ctx, until)
+}
+
+// returnHeldLinks hands a document whose hold lifted back to its owner, because
+// links in it still lead nowhere on the target branch. Its draft is kept in the
+// durable event account before its place is given back, as for any document
+// handed back without a run.
+func (s *Session) returnHeldLinks(record *writeRecord, until, commit string, refused *documentcheck.Refusal) error {
+	var told strings.Builder
+	fmt.Fprintf(&told, "Document %s (%s) was held until %s closed. %s has closed, and the document was not sent and no run was opened for it: checked against the target branch at commit %s, these links in it still lead nowhere; lines are counted in the body it wrote:", record.pending.ID, strings.TrimSpace(record.pending.Write.ID), until, until, shortCommit(commit))
+	for _, problem := range refused.Problems {
+		fmt.Fprintf(&told, "\n- line %d: %s", problem.Line, problem.Reason)
+	}
+	fmt.Fprintf(&told, "\nIts place among the held documents is given back. The %s must mend each link and write document %s again; this counts as none of the three returned runs that stop automatic publication.\n", s.state.Role.Title(), strings.TrimSpace(record.pending.Write.ID))
+	if saved := s.emit(execution.EventDocumentDrafted, record.pending); saved != nil {
+		return saved
+	}
+	record.decided = true
+	s.keepHandedBack(record, runstate.DocumentDelivery{Detail: told.String()})
+	s.documentEnded(record)
+	return s.carryResults(told.String())
 }
 
 // tellHeldForRoom tells the owning role once that a held document stays held

@@ -11,7 +11,6 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
-	"github.com/mason-bryant/yoyodyne/internal/documentcheck"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/oneline"
@@ -120,6 +119,16 @@ func (s *Session) PublishDocuments(ctx context.Context) error {
 				return err
 			}
 			if !lifted {
+				continue
+			}
+			// Its links are checked again now, against the target branch the
+			// item's change landed on, and one that still leads nowhere hands it
+			// back before anything is confirmed or any run is opened.
+			goes, err := s.checkHeldLinks(ctx, record, publisher)
+			if err != nil {
+				return err
+			}
+			if !goes {
 				continue
 			}
 		}
@@ -374,8 +383,7 @@ func (s *Session) confirmDocument(record *writeRecord, publishes, landsDecided b
 	// from before the repository it lands in changed, and a run landing it would
 	// then fail on what they find there. So they are applied again here, and a
 	// document they refuse goes back to its owner rather than to a run.
-	var refused *documentcheck.Refusal
-	if err := s.checkDocument(record.pending.Write); errors.As(err, &refused) {
+	if refused := s.checkBeforeConfirming(record.pending.Write); refused != nil {
 		var told strings.Builder
 		fmt.Fprintf(&told, "Document %s (%s) was not confirmed and no run was opened for it: it fails the checks the run landing it would run, which were not applied when it was written. The %s must correct each line below and write it again; lines are counted in the body it wrote:", record.pending.ID, record.pending.Write.ID, s.state.Role.Title())
 		for _, problem := range refused.Problems {
