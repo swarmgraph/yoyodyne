@@ -7,30 +7,26 @@ supports:
     - operations-goals
 covers:
     - internal/pricing
-checked_at: d7b37999fed3cbd2d06b384cce12d32f1599ba69
+checked_at: 1bc80bed07b2f05c767e831555808743f4dfd6a2
+built: proposed
+parent: cost
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-10-28T02:39:06.183006Z
-      reason: 'yoyodyne-ifd.435.34: rules how the harness reads the providers'' published prices and fills the price list. It reuses the pinned outside files fetching limits, keeps dated page copies out of the repository, hands them to the developer who writes the reading, and lands every price change through a reviewed run. It also corrects the item''s third done condition: a subscription call is shown for comparison only, never as an estimate.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T23:55:13.32949Z
-      reason: 'Giving every design a list of the code it describes (yoyodyne-ihd7.8): this design changes the price list package, internal/pricing, which exists on main at c1585097f65b. Nothing the design adds is built yet: there is no list of pages and no code that reads them. The section''s words are unchanged.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-10-28T02:39:06.183006Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1878, for document-1878.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-12-03T23:55:13.32949Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4996, for document-4996.1 under the automatic approval policy
+revision: 2
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-07T12:10:46.096101Z
+    reason: 'Placing existing documents in the document tree (yoyodyne-okuj): this design goes under the cost part, whose description already names pricing as code it holds. It is marked as not yet built, because at main 1bc80bed nothing it adds exists and the price list still has no entries. Only the Evidence and limits section changes, to record that check; the list of code it covers is kept whole.'
+approved:
+    policy: approvals.designs
+    revision: 2
+    by: harness
+    at: 2026-12-07T12:10:46.096101Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5365, for document-5365.1 under the automatic approval policy
 ---
 # Reading the providers' published prices
+
+Part of: cost
 
 ## What this is for
 
@@ -160,4 +156,6 @@ Turning this into work items, and their order, is the development manager's. The
 
 ## Evidence and limits
 
-Read at main 18b3d3d5: the pinned outside files design, the provider usage and cost design, and the price list's README. No code was read: not the pinned files fetcher, not the sandbox, and not `internal/pricing/pricing.go`. Whether the pinned files fetcher is on main was not checked; the first build item checks it.
+Read at main 18b3d3d5 when the design was written: the pinned outside files design, the provider usage and cost design, and the price list's README. No code was read then: not the pinned files fetcher, not the sandbox, and not `internal/pricing/pricing.go`. Whether the pinned files fetcher is on main was not checked; the first build item checks it.
+
+Checked again at main 1bc80bed on December 7, when the design was placed under the cost part. Nothing this design adds is built. `internal/pricing` holds the README, the price list code and its tests, and `rates.json`, which still has no entries. There is no `sources.json`, no code that fetches or keeps a page, no reading of a page, and no run that reads prices. The folder has not changed since the cost reporting work that created it.
