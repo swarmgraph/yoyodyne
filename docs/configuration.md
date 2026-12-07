@@ -413,7 +413,7 @@ is the architect's conversation, which on Claude Code is given the reviewer's
 reads of its own clean checkout of the target branch
 ([the architect's clean checkout](guides/conversation/the-other-agents.md#the-architects-clean-checkout));
 no configuration gives them to any other role.
-[Provider plugins](provider-plugins.md#capability-validation) describes the boundary
+[What a provider session is held to](guides/providers/what-a-provider-session-is-held-to.md#capability-validation) describes the boundary
 and its limits. A project running a fork, a proxy, or
 a variant of a provider yoyo already speaks can describe it under a top-level `providers:` key and name it here: which
 compiled adapter launches it, which executable that adapter runs, which roles it
@@ -421,7 +421,7 @@ serves, which kinds of tool access it can hold them to, and how to read what it 
 about rate limits, retries, and reset times. A declared provider describes and
 decides nothing: whether to wait, how long, and against which budget stay the
 harness's, because those are what the `execution.usage_limit_*` settings below
-mean. [Provider plugins](provider-plugins.md) is the format and its limits — in
+mean. [Provider plugins](guides/providers/provider-plugins.md) is the format and its limits — in
 particular that a provider speaking a protocol no compiled adapter speaks needs
 an adapter rather than a declaration.
 
@@ -504,7 +504,7 @@ plus the definition's additions, minus its removals.
 - The tool access the provider holds the agent to is the role's own, except
   that a definition removing `worktree.mutate` from a developer holds it
   read-only: no tools on Claude Code, the read-only sandbox on Codex.
-  [Capability validation](provider-plugins.md#capability-validation) asks the
+  [Capability validation](guides/providers/what-a-provider-session-is-held-to.md#capability-validation) asks the
   agent's provider and its failover alternate about that narrower access.
 - A project that integrates without asking a person refuses a reviewer agent
   whose definition removed `review.verdict`.
@@ -7055,7 +7055,7 @@ These are all errors, reported before any work is claimed:
 - a provider asked to hold tool access it did not declare, such as a developer on
   a provider that declared only `read-only`, or a reviewer on one that declared
   only `worktree-write`. Both built-ins declare both kinds of access.
-  [Provider plugins](provider-plugins.md#capability-validation) describes how
+  [What a provider session is held to](guides/providers/what-a-provider-session-is-held-to.md#capability-validation) describes how
   their adapters enforce read-only roles;
 - a `providers:` entry that names no adapter or one this build ships none for,
   serves no role, holds no tool access, names a role or kind of tool access the harness does

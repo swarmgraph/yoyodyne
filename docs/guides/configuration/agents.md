@@ -803,7 +803,7 @@ account has a home of its own:
   `provider: codex` on them.
 
 Two providers reached by one adapter — Claude Code and a [declared
-provider](../../provider-plugins.md) whose `adapter` is `claude-code` — authenticate in
+provider](../providers/provider-plugins.md) whose `adapter` is `claude-code` — authenticate in
 the same shape of home, so an account holding either serves both.
 
 **An account that cannot sign an agent's provider in is refused before anything

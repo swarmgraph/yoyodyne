@@ -26,7 +26,7 @@ package backend
 // than fatal, and a reset time that is not in the future is malformed and must
 // not be trusted. ReadReset is the single place either is decided.
 //
-// See docs/provider-plugins.md for how a dialect is delivered and what a
+// See docs/guides/providers/provider-plugins.md for how a dialect is delivered and what a
 // user-supplied one may and may not do.
 
 import (

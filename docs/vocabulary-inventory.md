@@ -185,7 +185,7 @@ which is a key or an identifier rather than words anybody reads.
 
 - **Means:** The output of the AI session running a role; `went silent` is that output stopping.
 - **Decided:** replace it. Write instead: the AI session's output; for `went silent`, produced no output.
-- **Where:** 12 in all, in 7 places: `internal/terms/inventory` 5, `docs/operations.md` 2, `internal/cli` 1, `docs/configuration.md` 1, `docs/configuration/publishing.md` 1, `docs/provider-plugins.md` 1, and 1 more.
+- **Where:** 12 in all, in 7 places: `internal/terms/inventory` 5, `docs/operations.md` 2, `internal/cli` 1, `docs/configuration.md` 1, `docs/configuration/publishing.md` 1, `docs/guides/providers/what-a-provider-session-is-held-to.md` 1, and 1 more.
 
 ### stall
 

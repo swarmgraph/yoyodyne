@@ -2538,7 +2538,7 @@ limit-reached, unavailable, interrupted, model-unavailable, unauthenticated,
 unreachable, refused — and every wait below is driven
 by those and by nothing provider-specific. A project that declares a provider of
 its own gets exactly this behaviour, including the two reset-time rules, without
-restating any of it: see [provider plugins](provider-plugins.md).
+restating any of it: see [provider plugins](guides/providers/provider-plugins.md).
 
 When the provider reports that a usage limit is exhausted, the run pauses
 instead of failing — for either provider invocation a run makes, the developer
@@ -3287,7 +3287,7 @@ it, and they are told apart only by what you do about them:
 - **Program missing** — the provider's program is found nowhere: not where
   `providers.<name>.binary` names it, not on the harness's search path, and not
   in the usual install folders (`~/.local/bin`, `/opt/homebrew/bin`,
-  `/usr/local/bin`; see [executable setup](provider-plugins.md#executable-setup-and-precedence)).
+  `/usr/local/bin`; see [executable setup](guides/providers/provider-plugins.md#executable-setup-and-precedence)).
   Nothing was started, so it is never recorded as a sandbox that could not be
   entered. The remedy is installing the program again, or setting
   `providers.<name>.binary` to its full path. The harness looks for it again at
@@ -3299,7 +3299,7 @@ it, and they are told apart only by what you do about them:
   turn — files one critical report for the outage, not one per attempt, and an
   attempt another provider served does not end it. Only work that would start
   on that provider is held back: a developer slot whose run starts on another
-  provider is still filled, as with [the hold on a provider whose developer settings did not take effect](provider-plugins.md#checking-that-a-developers-settings-took-effect).
+  provider is still filled, as with [the hold on a provider whose developer settings did not take effect](guides/providers/what-a-provider-session-is-held-to.md#checking-that-a-developers-settings-took-effect).
 
 The first two are read off the terminal the provider ends its stream with, and off the
 process's prose when there is no terminal — its stderr, or plain text on stdout
