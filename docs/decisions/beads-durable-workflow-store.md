@@ -6,47 +6,27 @@ covers:
     - internal/beads
     - internal/teamclaim
     - internal/teamrecords
-checked_at: c347c205b5305d97c96f075a7f14d484d9c28ab6
+    - internal/orchestrator/trackershare.go
+checked_at: 3331b9faec6fee865e9be38e6315d18def2415a3
+built: partly built
+parent: tracker
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-08-17T00:00:00Z
-      reason: identity added with the artifact metadata schema; the record itself is unchanged
-    - action: amended
-      by: architect
-      at: 2026-08-19T00:00:00Z
-      reason: drafting residue removed — a stray code fence and trailing rule, and the offer of ratification the architect has since given; the decision itself is unchanged
-    - action: amended
-      by: architect
-      at: 2026-10-15T14:38:02.554689Z
-      reason: 'Follows the landed design for working alongside other contributors, which names this record as gaining a consequence once it landed: who may work an item is decided across machines by the claim reference on the shared remote, while the tracker still records the holder; reports, their handling, directives and spends travel in the records reference beside the tracker, not in it; and neither reference is a repository file, so the record''s rule against workflow state in repository files still holds.'
-    - action: amended
-      by: architect
-      at: 2026-11-07T08:54:36.553212Z
-      reason: Follows the design for working alongside other contributors as revised on November 7, 2026. The export travels through refs/yoyodyne/tracker rather than a commit on the target branch, and the harness merges it item by item. Written again because the reviewer of the first writing found that it claimed the merge keeps nothing but what it needs to compare versions, while section 7 of that design keeps a hold on a conflicting item in the machine's own state. This revision names both as kept outside Beads and narrows the decision's statement about blockers to match; no other part of the decision changes.
-    - action: amended
-      by: architect
-      at: 2026-12-03T14:53:53.492209Z
-      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this decision covers: the tracker adapter, the claim on the shared remote, and the records carried between machines, each listed at main c347c205b530. The section is resent word for word; nothing the decision says changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-10-15T14:38:02.554689Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1019, for document-1019.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-11-07T08:54:36.553212Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2426, for document-2426.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-12-03T14:53:53.492209Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4577, for document-4577.1 under the automatic approval policy
+revision: 5
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-07T12:45:21.288645Z
+    reason: 'Placement work in the documents pass design (yoyodyne-okuj): places this record under the tracker part and marks it partly built. Corrected after the reviewer refused the first sending: on main at 3331b9fa the merge of the export one item at a time, the kept versions and the holds on clashing items are all built; only the reference refs/yoyodyne/tracker is missing, and the merge still reads the export from the target branch. Adds the orchestrator''s tracker sharing file to the code covered, since it carries out the merge and the holds. The decision itself is unchanged.'
+approved:
+    policy: approvals.designs
+    revision: 5
+    by: harness
+    at: 2026-12-07T12:45:21.288645Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5388, for document-5388.1 under the automatic approval policy
 ---
 # Beads is the durable workflow store
+
+Part of: tracker
 
 **Status:** Accepted. This decision was made and acted on during the v1 design;
 it was stated in [the v1 goals](../product/goals/v1-goals.md) until it was
@@ -159,3 +139,14 @@ files still holds.
 - Yoyodyne inherits Beads' data model. Where the product needs something Beads
   does not express, the answer is a design question, not a reason to fork the
   store.
+
+As of December 7, 2026 (main at 3331b9fa), this decision is partly built. The
+claim reference and the records reference are in the code. So is the merge of
+the tracker's export one item at a time (`MergeExports` in
+`internal/beads/exportmerge.go`), the versions this machine has published,
+kept to compare against (`internal/beads/exportversions.go`), and the recording
+and ending of a hold on an item whose versions clash
+(`internal/orchestrator/trackershare.go`). What is not built yet is the
+tracker's own reference, `refs/yoyodyne/tracker`: the merge still reads the
+export as it is committed on the shared target branch, so a protected target
+can still stop the export from reaching other machines.
