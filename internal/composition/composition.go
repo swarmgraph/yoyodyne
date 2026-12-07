@@ -30,6 +30,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -258,11 +259,19 @@ func Extension(path string) string {
 // a name or a suffix; it is here because the shell this repository carries in
 // `bin` and under `.beads/hooks` says what it is in its first line and nowhere
 // in its name.
+//
+// A file that is gone by the time its first line is read is left out rather
+// than failing the census, for the reason Files leaves out one staged and since
+// deleted: a short-lived file some other process wrote into the checkout and
+// removed again after Files listed it is not content the repository carries.
 func Classify(root string, ledger []Class, files []string) (map[string][]string, []string, error) {
 	members := make(map[string][]string, len(ledger))
 	var unclassified []string
 	for _, path := range files {
 		id, err := classOf(root, ledger, path)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
 		if err != nil {
 			return nil, nil, err
 		}

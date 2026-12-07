@@ -174,16 +174,28 @@ func runAccountScript(t *testing.T, userHome, tools string) (string, string, err
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	script := exec.CommandContext(ctx, "bash", filepath.Join("..", "..", "bin", "yoyo-account"), "--alias", "second", "--pool", "reserved")
+	path, err := filepath.Abs(filepath.Join("..", "..", "bin", "yoyo-account"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := exec.CommandContext(ctx, "bash", path, "--alias", "second", "--pool", "reserved")
+	// The script's here-documents are written by bash to a scratch file in
+	// TMPDIR, or failing that /tmp, or failing that the working directory. In a
+	// sandbox where /tmp is not writable that was this package's directory, and
+	// the scratch file, there for an instant, was read by the census of what the
+	// repository carries (internal/composition). Both are temporary directories
+	// of the test's own, so nothing the script writes lands in the checkout.
+	script.Dir = t.TempDir()
 	script.Env = []string{
 		"HOME=" + userHome,
 		"PATH=" + tools + string(os.PathListSeparator) + "/usr/bin" + string(os.PathListSeparator) + "/bin",
+		"TMPDIR=" + t.TempDir(),
 		productHelperVariable + "=1",
 	}
 	// No budget, and yes to the login.
 	script.Stdin = strings.NewReader("\nyes\n")
 	var stdout, stderr bytes.Buffer
 	script.Stdout, script.Stderr = &stdout, &stderr
-	err := script.Run()
+	err = script.Run()
 	return stdout.String(), stderr.String(), err
 }

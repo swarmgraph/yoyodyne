@@ -189,6 +189,43 @@ func TestStructuredDataReportsWhatDoesNotDecode(t *testing.T) {
 	})
 }
 
+// TestStructuredDataPassesOverAFileRemovedAfterTheListing holds the decode
+// check to a listing taken a moment before it reads: a file another process
+// removed in between is not a file that fails to decode.
+func TestStructuredDataPassesOverAFileRemovedAfterTheListing(t *testing.T) {
+	t.Parallel()
+
+	root := writeFixture(t, map[string]string{
+		"good.json": `{"hooks": {}}`,
+		"bad.yaml":  "version: 1\nchecks: [make test\n",
+	})
+	assertProblems(t, StructuredData(root, []string{"bad.yaml", "gone.json", "gone.yaml", "good.json"}), []string{
+		"bad.yaml: it does not decode",
+	})
+}
+
+// TestClassifyLeavesOutAFileRemovedAfterTheListing is the race the census met
+// in a whole-module test run: a short-lived file with no suffix, listed by
+// Files and removed before its first line could be read for a shebang.
+func TestClassifyLeavesOutAFileRemovedAfterTheListing(t *testing.T) {
+	t.Parallel()
+
+	root := writeFixture(t, map[string]string{
+		"main.go":  "package main\n",
+		"bin/tool": "#!/usr/bin/env bash\ntrue\n",
+	})
+	members, unclassified, err := Classify(root, fixtureLedger, []string{"bin/tool", "internal/cli/sh-thd-gone", "main.go"})
+	if err != nil {
+		t.Fatalf("Classify() error = %v, want the removed file left out", err)
+	}
+	if len(unclassified) != 0 {
+		t.Errorf("unclassified = %v, want nothing", unclassified)
+	}
+	if want := []string{"bin/tool"}; !slices.Equal(members[ShellClass], want) {
+		t.Errorf("members[%q] = %v, want %v", ShellClass, members[ShellClass], want)
+	}
+}
+
 func TestWorkflowsAreTheOnesUnderTheWorkflowDirectory(t *testing.T) {
 	t.Parallel()
 
