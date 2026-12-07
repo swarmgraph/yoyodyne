@@ -1074,10 +1074,11 @@ func (e Entry) RunsReserved() []string {
 
 // CallsReserved is each paid call reserved for a naming that is not a run's
 // start: a joining judgment or a check of the whole epic. A run of the declared
-// checks calls no provider and is not one (ChecksRunsReserved).
+// checks, or of an environment's test, calls no provider and is not one
+// (ChecksRunsReserved).
 func (e Entry) CallsReserved() []Reservation {
 	return slices.DeleteFunc(slices.Clone(e.Reservations), func(reserved Reservation) bool {
-		return strings.HasPrefix(reserved.ID, runReservation("")) && reserved.HeldBy != "" || strings.HasPrefix(reserved.ID, checksRunPrefix)
+		return strings.HasPrefix(reserved.ID, runReservation("")) && reserved.HeldBy != "" || checksRunReservation(reserved.ID)
 	})
 }
 
@@ -1094,11 +1095,29 @@ const checksRunPrefix = "checks:"
 // commit for the check of the whole epic with the identifier check.
 func ChecksRun(check, commit string) string { return checksRunPrefix + check + ":" + commit }
 
-// ChecksRunsReserved is each run of the declared checks reserved for a check of
-// the whole epic. It is charged to the epic and calls no provider.
+const environmentTestPrefix = "environment-test:"
+
+// EnvironmentTestRun is the reservation of one environment's test, run by the
+// harness on one commit for the check of the whole epic with the identifier
+// check, where no member's pass of that test stands for the commit
+// (docs/designs/epic-mode-second-part.md, "An environment's test, such as the
+// browser test").
+func EnvironmentTestRun(check, commit, environment string) string {
+	return environmentTestPrefix + check + ":" + commit + ":" + environment
+}
+
+// checksRunReservation is whether id reserves a run of the declared checks or
+// of an environment's test for a check of the whole epic.
+func checksRunReservation(id string) bool {
+	return strings.HasPrefix(id, checksRunPrefix) || strings.HasPrefix(id, environmentTestPrefix)
+}
+
+// ChecksRunsReserved is each run of the declared checks, and of an environment's
+// test, reserved for a check of the whole epic. Each is charged to the epic and
+// calls no provider.
 func (e Entry) ChecksRunsReserved() []Reservation {
 	return slices.DeleteFunc(slices.Clone(e.Reservations), func(reserved Reservation) bool {
-		return !strings.HasPrefix(reserved.ID, checksRunPrefix)
+		return !checksRunReservation(reserved.ID)
 	})
 }
 
@@ -1150,6 +1169,8 @@ func (e Entry) lastCheckBegun() (string, Reservation, bool) {
 			id = reserved.ID
 		case strings.HasPrefix(reserved.ID, checksRunPrefix):
 			id, _, _ = strings.Cut(strings.TrimPrefix(reserved.ID, checksRunPrefix), ":")
+		case strings.HasPrefix(reserved.ID, environmentTestPrefix):
+			id, _, _ = strings.Cut(strings.TrimPrefix(reserved.ID, environmentTestPrefix), ":")
 		default:
 			continue
 		}

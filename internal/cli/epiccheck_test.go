@@ -261,3 +261,15 @@ func TestAnEnvironmentsTestCoversWhatThePathCheckRunningItLists(t *testing.T) {
 		t.Errorf("the tests cover %v", got)
 	}
 }
+
+// The check of the whole epic runs an environment's test by its declared name; an
+// environment the project no longer declares could not run, and nothing is
+// started for it.
+func TestAnEnvironmentNoLongerDeclaredCouldNotRunForTheCheck(t *testing.T) {
+	t.Parallel()
+	checks := epicChecks{components{config: config.Config{Environments: []config.Environment{{Name: "dashboard browser", Test: "make dashboard-browser"}}}}, nil}
+	ended, output, err := checks.testEnvironment(context.Background(), "abc1234", "phone")
+	if err != nil || ended.Outcome != runstate.MainCheckCouldNotRun || ended.Detail != "the project no longer declares this environment, so there is no test to run" || output != "" {
+		t.Fatalf("an undeclared environment's test ended %+v, %q, %v", ended, output, err)
+	}
+}

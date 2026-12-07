@@ -25,6 +25,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/maincheck"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
+	"github.com/mason-bryant/yoyodyne/internal/repowrite"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/spend"
 )
@@ -127,17 +128,52 @@ func (e epicChecks) checker() (epiccheck.Checker, error) {
 	}
 	git := doccoverage.Git{Process: e.parts.runner, Directory: e.parts.repository}
 	return epiccheck.Checker{
-		Progress:  store,
-		MayStart:  e.parts.wouldStart(),
-		LookUp:    e.lookUp,
-		Commands:  commands,
-		Queued:    e.queued,
-		Recorded:  runs.List,
-		RunChecks: e.runChecks,
-		TestPaths: environmentTestPaths(cfg),
-		Changed:   git.ChangedBetween,
-		Show:      git.Show,
+		Progress:        store,
+		MayStart:        e.parts.wouldStart(),
+		LookUp:          e.lookUp,
+		Commands:        commands,
+		Queued:          e.queued,
+		Recorded:        runs.List,
+		RunChecks:       e.runChecks,
+		TestPaths:       environmentTestPaths(cfg),
+		Changed:         git.ChangedBetween,
+		Show:            git.Show,
+		TestEnvironment: e.testEnvironment,
 	}, nil
+}
+
+// testEnvironment runs the declared environment named name's test on commit for
+// the check of the whole epic, in a worktree of its own: the install steps the
+// environment needs first, in the order the project declares them, told the
+// project's package cache folder as a run's are, and then the test under its
+// own time limit. The checks runner holds both to the machine's limit on how
+// many of the same heavy command run at once. An environment the project no
+// longer declares, or declares with no test, could not run.
+func (e epicChecks) testEnvironment(ctx context.Context, commit, name string) (runstate.MainCheckResult, string, error) {
+	cfg := e.parts.config
+	at := slices.IndexFunc(cfg.Environments, func(environment config.Environment) bool {
+		return strings.TrimSpace(environment.Name) == name
+	})
+	if at < 0 {
+		return runstate.MainCheckResult{Outcome: runstate.MainCheckCouldNotRun, Detail: "the project no longer declares this environment, so there is no test to run"}, "", nil
+	}
+	environment := cfg.Environments[at]
+	test := maincheck.EnvironmentTest{Command: strings.TrimSpace(environment.Test), TimeLimit: environment.Limit()}
+	for _, step := range cfg.Install {
+		if slices.Contains(environment.Needs, step.Name) {
+			test.Installs = append(test.Installs, maincheck.InstallStep{Name: step.Name, Command: step.Run, TimeLimit: step.Limit()})
+		}
+	}
+	if len(test.Installs) > 0 {
+		root, err := repowrite.NewRoot(e.parts.stateRoot)
+		if err == nil {
+			test.Cache, err = root.MakeDirectory(home.InstallCacheDirectoryWithin(root.Path(), string(cfg.Product.ID)), 0o700)
+		}
+		if err != nil {
+			return runstate.MainCheckResult{Command: test.Command, Outcome: runstate.MainCheckCouldNotRun, Detail: "the package cache folder the install steps are told could not be made: " + err.Error()}, "", nil
+		}
+	}
+	return e.checkout().TestOn(ctx, commit, "test-"+commit, test)
 }
 
 // environmentTestPaths is, by environment, the paths file of the path check
