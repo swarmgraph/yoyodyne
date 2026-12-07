@@ -1400,7 +1400,7 @@ func renderScaffoldAccounts(builder *strings.Builder, effective Config) {
 # an entry whose home is not a Claude Code login says whose it is with
 # provider: -- an agent is only ever served by an account that can sign its
 # provider in. bin/yoyo-account signs a second account in and prints the entry
-# for it; docs/configuration.md#provider-accounts has the rest.
+# for it; docs/guides/configuration/agents.md#provider-accounts has the rest.
 accounts:
 `)
 	for _, alias := range effective.AccountAliases() {
