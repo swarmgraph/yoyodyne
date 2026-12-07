@@ -6,21 +6,21 @@ supports:
     - design-document-upkeep
 covers:
     - internal/artifact
-checked_at: d04f66e57504ebf6c8c3cc71a6eff96fd7a6dd35
+checked_at: 48e797b13c72bf0e1aca06b9fb536b27cf602369
 built: built
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T10:27:56.76643Z
-    reason: 'Second half of splitting the Documents part, which was 3 bytes under its 16 KiB limit (developer''s report d93f6cdf on yoyodyne-qrsk.1). Writing, ownership, approval, section replacement and publishing moved to the new part ''Writing, approving and publishing documents'' (document-5341.1, pull request #4054); this drops them here, renumbers the remaining rules, names the new part by title until it lands, and states built as built.'
+    at: 2026-12-07T11:30:56.477331Z
+    reason: The new part 'Writing, approving and publishing documents' has landed on main (48e797b1), so the Documents part now links to it instead of naming it by title, as its previous revision said it would. The rest of the section is unchanged from main.
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-07T10:27:56.76643Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5343, for document-5343.1 under the automatic approval policy
+    at: 2026-12-07T11:30:56.477331Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5346, for document-5346.1 under the automatic approval policy
 ---
 # Documents: how the harness keeps, checks, approves and publishes them
 
@@ -28,7 +28,7 @@ approved:
 
 The product's governed documents are Markdown files in the folders the project configures: the brief, the goals and the documents saying where the goals stop, the operating rules, the designs, specifications, decision records and part descriptions, the guides in `docs/guides`, written for a person using or running the product, and the overview, the one document at docs/overview.md at the top of the document tree. A document that stopped applying is retired into docs/history, under the folder named after the home it was filed in, where it is kept and never edited. Each opens with a header in YAML naming its id, kind, title, the documents upstream of it, the code it covers, the commit it was last checked against, how much of it is built, the document it sits under, its status, and its revisions and approvals. Every write produces the short header: `revision`, the latest revision's number counting from zero; `changed`, the latest revision that said something, with who made it, when, why and, for the brief and goals, the intent (a revision that only gives goals their identifiers never replaces it, and nor does a placement); `amended`, the latest amendment, supersession or retirement where that is not the changed one; `approved`, the latest approval with the revision it names; and `since`, how many revisions after that approval changed what was approved without being delegated. The stale report reads `changed` and `amended`, and says where an older amendment's reason is; the approval state reads `approved` and `since`. A header written before the short form, listing every revision and approval, still reads, and the next write of that document shortens it. A design, specification, decision, part description or guide carries `built`, one of proposed, partly built or built, and any other value is refused; a revision that leaves it out keeps it. `parent` names the one existing document this one sits under; a revision that leaves it out keeps it, and every write puts a `Part of:` line under the title naming the chain of parent ids from the top. A revision whose text below the header is what it was apart from the `Part of:` line, and whose header differs only in `parent`, `built` and its form, is recorded as a placement: it raises `revision`, leaves `changed` and `amended` as they were and does not count in `since`, so placing a document never makes what names it read as out of date. The store decides this itself, whatever the write was called. This part is the only code that reads that header and keeps it.
 
-Writing a document under a role's authority, deciding who owns each kind, approval, replacing one section, and preparing and landing a confirmed document are described in the part description titled "Writing, approving and publishing documents", filed beside this one. That part checks each write and then records it through the store described here.
+Writing a document under a role's authority, deciding who owns each kind, approval, replacing one section, and preparing and landing a confirmed document are described in [Writing, approving and publishing documents](writing-and-publishing-documents.md), the part description filed beside this one. That part checks each write and then records it through the store described here.
 
 This part does three things:
 
