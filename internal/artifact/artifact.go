@@ -442,8 +442,8 @@ func (a Artifact) coversProblems() []error {
 }
 
 // coverPathProblems reports what makes a list of covered paths unusable: too
-// many, or one that is empty, too long, outside the repository, or not in its
-// plainest spelling.
+// many, or one that is empty, too long, outside the repository, not in its
+// plainest spelling, or a pattern that cannot be read (covers.go).
 func coverPathProblems(covers []string) []error {
 	var problems []error
 	if len(covers) > MaxCoversCount {
@@ -461,6 +461,10 @@ func coverPathProblems(covers []string) []error {
 			problems = append(problems, fmt.Errorf("covers[%d] %q must be a path inside the repository, written relative to its root", index, entry))
 		case clean != trimmed:
 			problems = append(problems, fmt.Errorf("covers[%d] %q must be written as %q", index, entry, clean))
+		default:
+			if problem := coverPatternProblem(index, clean); problem != nil {
+				problems = append(problems, problem)
+			}
 		}
 	}
 	return problems

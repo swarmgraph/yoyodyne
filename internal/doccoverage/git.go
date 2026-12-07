@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 )
 
@@ -100,13 +101,41 @@ func (g Git) TrackedFiles(ctx context.Context, commit string) ([]string, error) 
 	return files, nil
 }
 
-// Exists reports whether the commit holds a file or folder at path.
+// Exists reports whether the commit holds a file or folder at path. For a
+// covers pattern it reports whether the commit holds a file directly in the
+// pattern's folder that the pattern matches (artifact.CoverSpecificity).
 func (g Git) Exists(ctx context.Context, commit, path string) (bool, error) {
+	if artifact.CoverIsPattern(path) {
+		return g.patternExists(ctx, commit, path)
+	}
 	out, err := g.run(ctx, "ls-tree", commit, "--", path)
 	if err != nil {
 		return false, err
 	}
 	return strings.TrimSpace(out) != "", nil
+}
+
+// patternExists lists what the commit holds directly in the pattern's folder
+// and reports whether a file there matches the pattern.
+func (g Git) patternExists(ctx context.Context, commit, pattern string) (bool, error) {
+	slash := strings.LastIndex(pattern, "/")
+	if slash <= 0 {
+		return false, nil
+	}
+	out, err := g.run(ctx, "ls-tree", "-z", commit, "--", pattern[:slash+1])
+	if err != nil {
+		return false, err
+	}
+	for _, line := range strings.Split(out, "\x00") {
+		meta, name, found := strings.Cut(line, "\t")
+		if !found || len(strings.Fields(meta)) < 2 || strings.Fields(meta)[1] != "blob" {
+			continue
+		}
+		if artifact.CoverSpecificity(pattern, name) >= 0 {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // OnBranch reports whether commit is a commit this repository holds that head
@@ -137,9 +166,10 @@ func (g Git) Shallow(ctx context.Context) (bool, error) {
 }
 
 // ChangesSince lists the commits after from, up to and including to, that
-// changed any of paths, newest first.
+// changed any of paths, newest first. A path may be a covers pattern
+// (pathspecs).
 func (g Git) ChangesSince(ctx context.Context, from, to string, paths []string) ([]Commit, error) {
-	args := append([]string{"log", "--format=%H %ct", from + ".." + to, "--"}, paths...)
+	args := append([]string{"log", "--format=%H %ct", from + ".." + to, "--"}, pathspecs(paths)...)
 	out, err := g.run(ctx, args...)
 	if err != nil {
 		return nil, err
@@ -227,17 +257,32 @@ func (g Git) ChangedFiles(ctx context.Context, commit string) ([]string, error) 
 }
 
 // Diff is the change commit made to paths against its first parent, as Git
-// shows a patch.
+// shows a patch. A path may be a covers pattern (pathspecs).
 func (g Git) Diff(ctx context.Context, commit string, paths []string) (string, error) {
-	args := append([]string{"diff", "--no-color", "--no-ext-diff", commit + "^1", commit, "--"}, paths...)
+	args := append([]string{"diff", "--no-color", "--no-ext-diff", commit + "^1", commit, "--"}, pathspecs(paths)...)
 	return g.run(ctx, args...)
 }
 
 // DiffBetween is the change from from to to made to paths, as Git shows a
-// patch.
+// patch. A path may be a covers pattern (pathspecs).
 func (g Git) DiffBetween(ctx context.Context, from, to string, paths []string) (string, error) {
-	args := append([]string{"diff", "--no-color", "--no-ext-diff", from, to, "--"}, paths...)
+	args := append([]string{"diff", "--no-color", "--no-ext-diff", from, to, "--"}, pathspecs(paths)...)
 	return g.run(ctx, args...)
+}
+
+// pathspecs is paths as Git reads them. A covers pattern is given Git's glob
+// form, in which * stops at a slash, so it matches the files directly in its
+// folder as path.Match does and nothing in the folders below; Git's ordinary
+// form would let it reach into them.
+func pathspecs(paths []string) []string {
+	out := make([]string, 0, len(paths))
+	for _, each := range paths {
+		if artifact.CoverIsPattern(each) {
+			each = ":(glob)" + each
+		}
+		out = append(out, each)
+	}
+	return out
 }
 
 // FolderEdit is one change to a file under a folder that is not adding it: a

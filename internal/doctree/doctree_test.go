@@ -175,7 +175,8 @@ func TestOnceEveryDocumentIsPlacedEachTreeRuleFails(t *testing.T) {
 			f.put("docs/designs/queue.md", "queue", "design", "merge-queue", []string{"internal/other"}, "Words.\n")
 		},
 		RuleCoveredTwice: func(f *fixture) {
-			f.put("docs/parts/other.md", "other", "part", "overview", []string{"internal/queue/order.go"}, partBody(""))
+			// Two equally specific entries: the same folder in both.
+			f.put("docs/parts/other.md", "other", "part", "overview", []string{"internal/queue"}, partBody(""))
 			f.put("docs/overview.md", "overview", "overview", "", nil, "[q](parts/merge-queue.md) [o](parts/other.md)\n")
 		},
 	}
@@ -337,5 +338,58 @@ func TestAFolderNeverCreatedHasNothingToCheck(t *testing.T) {
 	history, err := CheckHistory(context.Background(), doccoverage.Git{Process: execution.OSProcessRunner{}, Directory: root}, "docs/elsewhere")
 	if err != nil || len(history.Edits) != 0 || history.CannotTell != "" {
 		t.Fatalf("history = %+v, err = %v", history, err)
+	}
+}
+
+// Where two part descriptions both cover a file, the more specific entry
+// decides which one covers it: a file beats a pattern, a pattern beats a
+// folder, and a deeper folder beats a shallower one. Only two equally specific
+// entries break the rule that no file is covered twice.
+func TestTheMostSpecificCoversEntryDecidesWhichPartCoversAFile(t *testing.T) {
+	t.Parallel()
+
+	files := []string{"internal/queue/order.go", "internal/queue/order_more.go", "internal/queue/deep/order.go", "internal/queue/other.go"}
+	cases := []struct {
+		name         string
+		first, other []string
+		twice        bool
+	}{
+		{"a pattern beats a folder", []string{"internal/queue"}, []string{"internal/queue/order*.go"}, false},
+		{"a file beats a pattern", []string{"internal/queue/order*.go"}, []string{"internal/queue/order.go"}, false},
+		{"a deeper folder beats a shallower one", []string{"internal"}, []string{"internal/queue"}, false},
+		{"two equal patterns share a file", []string{"internal/queue/order*.go"}, []string{"internal/queue/*.go"}, true},
+		{"the same file twice", []string{"internal/queue/order.go"}, []string{"internal/queue/order.go"}, true},
+	}
+	for _, each := range cases {
+		t.Run(each.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t)
+			f.put("docs/parts/merge-queue.md", "merge-queue", "part", "overview", each.first, partBody("[The queue design](../designs/queue.md) says why.\n"))
+			f.put("docs/designs/queue.md", "queue", "design", "merge-queue", nil, "What was decided.\n")
+			f.put("docs/parts/other.md", "other", "part", "overview", each.other, partBody(""))
+			f.put("docs/overview.md", "overview", "overview", "", nil, "[q](parts/merge-queue.md) [o](parts/other.md)\n")
+			report := Check(f.tree(t), files, History{})
+			if got := hasRule(report.Findings, RuleCoveredTwice); got != each.twice {
+				t.Fatalf("findings = %v, want covered twice %v", report.Findings, each.twice)
+			}
+		})
+	}
+}
+
+// A pattern covers only the files directly in its folder that it matches, so
+// a file in a folder below, or one it does not match, is still uncovered.
+func TestAPatternCoversOnlyTheFilesDirectlyInItsFolderThatItMatches(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	f.put("docs/parts/merge-queue.md", "merge-queue", "part", "overview", []string{"internal/queue/order*.go"}, partBody("[The queue design](../designs/queue.md) says why.\n"))
+	f.put("docs/designs/queue.md", "queue", "design", "merge-queue", []string{"internal/queue/order.go"}, "What was decided.\n")
+	files := []string{"internal/queue/order.go", "internal/queue/order_more.go", "internal/queue/deep/order_x.go", "internal/queue/other.go"}
+	report := Check(f.tree(t), files, History{})
+	if report.Uncovered != 2 {
+		t.Fatalf("uncovered = %d, want 2 (the file below and the one not matched)", report.Uncovered)
+	}
+	if hasRule(report.Findings, RuleCovers) {
+		t.Fatalf("findings = %v; a file the parent's pattern matches is inside what the parent covers", report.Findings)
 	}
 }

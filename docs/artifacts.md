@@ -960,9 +960,19 @@ covers:
 checked_at: 105530dcb8a4c1e1f0e2b3c4d5e6f708192a3b4c
 ```
 
-`covers` lists repository paths, each a file or a folder, written relative to
-the repository's root with no trailing slash; a folder covers everything under
-it, and at most 50 paths of at most 512 bytes each are recorded. `checked_at`
+`covers` lists repository paths, each a file, a folder, or a pattern, written
+relative to the repository's root with no trailing slash; a folder covers
+everything under it, and at most 50 paths of at most 512 bytes each are
+recorded. A pattern is a folder followed by a file name holding `*`, such as
+`internal/orchestrator/mergequeue*.go`, and covers the files directly in that
+folder whose names match it, as Go's `path.Match` matches, and nothing in the
+folders below. Only the file name may hold pattern characters, and a write
+naming a pattern that matches no file is refused. Where two part descriptions
+both cover a file, the more specific entry decides which one covers it: a file
+beats a pattern, a pattern beats a folder, and a deeper folder beats a
+shallower one. The same reading decides it in `yoyo document covers`, in the
+check made after a landing, and in the documents handed to a run, so each names
+the same part. `checked_at`
 is the full id of the commit on the target branch the document was last checked
 against, and is recorded only beside `covers`. A document that describes no
 code, such as a decision about process, leaves both out. The brief, the goals, the non-goals, and the operating rules describe no
@@ -1002,7 +1012,10 @@ None asks a provider anything or changes anything (`yoyo document update`
 writes a revision, and is described with the scheduled pass below):
 
 - `yoyo document covers <path>` lists the documents covering a file or folder,
-  the nearest first: one naming the file itself before one naming its folder.
+  the most specific first: one naming the file itself, then one whose pattern
+  matches it, then one naming its folder. Of the part descriptions it lists
+  only the one whose entry is most specific, since that is the part that covers
+  the file.
   Under each it names the document's parents up to the overview, nearest first,
   or says the document is not placed in the tree yet
   ([the document tree check](#the-document-tree-check)).
@@ -1366,7 +1379,9 @@ history folder sit outside it. It checks that:
   everything else;
 - a child covers only code inside what its parent covers (the overview's
   children excepted, since it covers nothing);
-- no code file is covered by two part descriptions;
+- no code file is covered by two part descriptions, read by the most specific
+  entry: a part naming the file, or a pattern matching it, takes it from a part
+  naming its folder, so only two equally specific entries break the rule;
 - nothing under `docs/history` was edited or deleted, by any commit since the
   one that created the folder or uncommitted in the checkout;
 - each `Part of` line matches its chain of parents.
