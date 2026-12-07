@@ -519,7 +519,7 @@ instead of rendering it as one nothing has moved under.
 
 Every check above answers for one thing, and `yoyo conformance` asks the whole
 set together — which is what [cutting a
-release](../developing-yoyo.md#cutting-a-release) gates on.
+release](../guides/developing-yoyo/cutting-a-release.md#cutting-a-release) gates on.
 
 ```sh
 yoyo conformance          # what a release is tagged behind

@@ -28,5 +28,5 @@
 
 # The dashboard browser tests' packages, which the project's install step and
 # a person's own npm install put beside their package.json
-# (docs/developing-yoyo.md, under running the dashboard's browser tests).
+# (docs/guides/developing-yoyo/running-the-checks.md, under running the dashboard's browser tests).
 /internal/dashboard/browser/node_modules/

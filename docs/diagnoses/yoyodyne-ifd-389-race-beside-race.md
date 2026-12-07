@@ -85,7 +85,7 @@ the two added afterwards, ran twenty-one times under that and reached its
 signal every time.
 
 It does not show that no wall-clock bound is left anywhere in the suite. The
-rule in [`docs/developing-yoyo.md`](../developing-yoyo.md#a-test-never-bounds-a-wait-in-wall-clock-time)
+rule in [`docs/developing-yoyo.md`](../guides/developing-yoyo/what-the-checks-hold.md#a-test-never-bounds-a-wait-in-wall-clock-time)
 is what holds that going forward, and the bounds that remain are named there:
 the code's own timer where it is the thing under test, and a helper child
 bounding its own life. One test outside the item's list still races its own

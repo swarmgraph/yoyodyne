@@ -11,7 +11,7 @@ import (
 // other stamp it writes, the item's own `created_at` among them, is real UTC.
 // So a link added on a machine in Pacific daylight time reads seven hours
 // before the moment it was made, and one added in Tokyo nine hours after it.
-// docs/developing-yoyo.md says which records carry the offset and why they
+// docs/guides/developing-yoyo/the-tracker-ci-pins.md says which records carry the offset and why they
 // are left as they are.
 //
 // The harness holds the zone of every bd it runs to UTC (inUTC), which makes

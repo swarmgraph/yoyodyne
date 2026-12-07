@@ -400,7 +400,7 @@ func TestTheSweepContinuesTwoExitedRunsAtOnce(t *testing.T) {
 	// sweep working — 110s and 51s on two loaded runs of `make race`, against
 	// 1.6s idle — and failed changes that never touched this package. That is
 	// the bound-that-fails-on-load this repository has ruled out; see "A test
-	// never bounds a wait in wall-clock time" in docs/developing-yoyo.md.
+	// never bounds a wait in wall-clock time" in docs/guides/developing-yoyo/what-the-checks-hold.md.
 	//
 	// What the bound bought was a failure instead of a hang, and `go test` buys
 	// that already: a serialized sweep waits here until the binary's own

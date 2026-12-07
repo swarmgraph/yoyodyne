@@ -35,7 +35,7 @@ which stops charge nothing and why the harness refuses to carry out a recorded
 repair or re-run; [where the code ends a run](run-ending-sites.md) and
 [sites that do not end a run, and the source of every bound](sites-and-bound-values.md)
 hold the tables a test checks against the code. All four are part of
-[working on yoyo itself](../../developing-yoyo.md).
+[working on yoyo itself](../developing-yoyo/running-the-checks.md).
 
 The figures below are harness defaults, not this project's overrides; use
 `yoyo config show --effective` to read a project's configured figures.

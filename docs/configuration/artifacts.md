@@ -187,8 +187,11 @@ project is shown what it names and nothing else.
 operator documents the README split put beside it — [the conversation guide](../guides/conversation/the-conversation.md), every file of it, [how work flows](../work.md) with the guides moved out of it under
 `docs/guides/work`, [what comes back to
 you](../guides/reporting/README.md), every file of it and what is still in `docs/reporting.md`, [artifacts, goals, and invariants](../artifacts.md),
-[operations and recovery](../operations.md), and [working on yoyo
-itself](../developing-yoyo.md) — and [the configuration reference](../configuration.md). It lives in
+[operations and recovery](../operations.md), and the four guides to [working on yoyo
+itself](../guides/developing-yoyo/running-the-checks.md): running the checks,
+[what the checks hold](../guides/developing-yoyo/what-the-checks-hold.md), [cutting a
+release](../guides/developing-yoyo/cutting-a-release.md) and [the tracker version CI
+pins](../guides/developing-yoyo/the-tracker-ci-pins.md) — and [the configuration reference](../configuration.md). It lives in
 `HarnessShippedDocumentation` in `internal/contextbundle/product.go`, and it is
 deliberately narrower than the README's [further-reading
 index](../../README.md#further-reading): the provider-plugin format, the

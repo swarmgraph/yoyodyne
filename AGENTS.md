@@ -16,7 +16,7 @@ reads the first and Codex the second. A change goes into both, byte for byte;
 
 `make check` runs the four checks this project declares — `make fmtcheck`,
 `make test`, `make race`, and `make vet` — and is what CI runs.
-[Working on yoyo itself](docs/developing-yoyo.md) is the rest: what a checkout
+[Working on yoyo itself](docs/guides/developing-yoyo/running-the-checks.md) is the rest: what a checkout
 needs, where the build cache goes, how tests wait, and what `make test` checks
 besides the Go code.
 
@@ -25,7 +25,7 @@ one directly, such as a focused `go test`, add `-trimpath` to it
 (`go test -trimpath ./internal/beads -run TestA`): without it every package is
 compiled again for your worktree's own folder rather than read from the build
 cache every worktree shares
-([where the build cache goes](docs/developing-yoyo.md#where-the-build-cache-goes)).
+([where the build cache goes](docs/guides/developing-yoyo/running-the-checks.md#where-the-build-cache-goes)).
 
 A package with very large files carries a `README.md` code map
 (`internal/orchestrator`, `internal/chat`): read it before paging through

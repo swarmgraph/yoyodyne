@@ -1,7 +1,7 @@
 {
   "name": "yoyodyne-dashboard-browser-tests",
   "private": true,
-  "description": "The dashboard's browser tests: Playwright Test driving Chromium against the sample data server. docs/developing-yoyo.md says how to run them.",
+  "description": "The dashboard's browser tests: Playwright Test driving Chromium against the sample data server. docs/guides/developing-yoyo/running-the-checks.md says how to run them.",
   "devDependencies": {
     "@playwright/test": "1.56.1"
   }
