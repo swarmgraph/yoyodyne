@@ -4,7 +4,7 @@ package cli
 // there and asking before each step.
 //
 // Everything setup does exists already: `bd init`, `yoyo init`, the Slack
-// recipe in docs/slack/setup.md. What did not exist is anything that puts them
+// recipe in docs/guides/slack/slack-setup.md. What did not exist is anything that puts them
 // in order, so a newcomer between a binary on PATH and a working installation
 // had to read four documents and know which parts of them applied to them. This
 // is that path as a command, and it is deliberately a wrapper: every step is
@@ -837,7 +837,7 @@ func resolvedPaths(repository string, statuses []artifacthome.Status) []string {
 // project worse off than not being asked would have.
 //
 // What it does not do is repeat the recipe. The app is created from the
-// manifest checked into this repository and the steps in docs/slack/setup.md,
+// manifest checked into this repository and the steps in docs/guides/slack/slack-setup.md,
 // which are one document consumed by every path to a working sink; a copy of
 // them here would be a second document to keep in step with Slack's own screens.
 func (s *setup) ensureSlackReporting(resolved config.Resolved) setupStep {
@@ -916,8 +916,8 @@ func (s *setup) ensureSlackReporting(resolved config.Resolved) setupStep {
 // this document are what both paths to a working sink read, and a second
 // telling of them here is one that goes stale the first time Slack moves a
 // button.
-const setupSlackRecipe = "docs/slack/setup.md, or " +
-	"https://github.com/mason-bryant/yoyodyne/blob/main/docs/slack/setup.md"
+const setupSlackRecipe = "docs/guides/slack/slack-setup.md, or " +
+	"https://github.com/mason-bryant/yoyodyne/blob/main/docs/guides/slack/slack-setup.md"
 
 // ensureSlackSecrets stores this project's own token pair, under the names that
 // carry the product.
@@ -1535,7 +1535,7 @@ func writeSlackSection(lines []string, channel string) string {
 		`# Reporting into Slack, written by "yoyo setup". One thread per work item and`,
 		`# one message per milestone, posted by a separate "yoyo slack" process that`,
 		`# holds this project's two tokens; nothing about a run waits on it. The recipe`,
-		`# is docs/slack/setup.md in the yoyodyne repository.`,
+		`# is docs/guides/slack/slack-setup.md in the yoyodyne repository.`,
 		"slack:",
 		"  enabled: true",
 		"  channel: " + channel,

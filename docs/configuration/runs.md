@@ -312,7 +312,7 @@ And whatever that list admits, a name that reads as a credential — anything
 `yoyo` would redact from a process's output: `*TOKEN*`, `*PASSWORD*`,
 `*API_KEY*`, `*_SECRET`, and the rest — is dropped. The list exists so that no
 run's subprocess tree ever holds a Slack token, which
-[`docs/slack/setup.md`](../slack/setup.md#where-the-tokens-go-and-what-the-harness-guarantees-about-where-they-do-not)
+[`docs/guides/slack/slack-setup.md`](../guides/slack/slack-setup.md#where-the-tokens-go-and-what-the-harness-guarantees-about-where-they-do-not)
 states as the guarantee it is; a check is a process the harness launches for a
 run, so it is held to the same rule. A check whose tooling reads a variable not
 on the list does not see it, and the place to set one is the command itself —

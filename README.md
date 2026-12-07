@@ -465,7 +465,7 @@ is dropped.
   works on it alone, and following it to delivery.
 - [Provider plugins](docs/provider-plugins.md) — declaring a provider variant.
 - [The v1 harness design](docs/designs/v1-harness-design.md) — the architecture.
-- [Reporting into Slack](docs/slack/setup.md) and [release
+- [Reporting into Slack](docs/guides/slack/slack-setup.md) and [release
   notes](docs/releases/README.md).
 - [`docs/product/`](docs/product) — this project's own brief, goals, and
   everything else filed there, which every role reads as product intent.
