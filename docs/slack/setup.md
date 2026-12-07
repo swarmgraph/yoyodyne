@@ -142,7 +142,7 @@ repeated, and at
 most one improvement message goes per reading however many the reading found;
 a session left on an older build is said in the channel and sent to nobody
 directly, because the ownership registry gives none of its causes to you
-([the reporting guide](../reporting.md) says when it is said at all);
+([the reporting guide](../guides/reporting/README.md) says when it is said at all);
 the provider holding every role is sent when it is first seen, so you are told,
 and its repetitions stay in the channel — critical once it has stood past six
 hours — because the ownership registry gives it to the harness rather than to

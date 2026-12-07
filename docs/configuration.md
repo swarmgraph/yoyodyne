@@ -1272,8 +1272,9 @@ found. The list is replaced wholesale rather than merged, as `checks` is.
 **There is no default, and that is the point.** A project that names none is
 shown none, and the section says so — that what the product ships is not
 written down here, rather than that the repository holds no documentation.
-Yoyodyne's own documentation layout is sixteen generic paths (`docs/work.md`,
-`docs/reporting.md`, `docs/operations.md`, and thirteen more), and a repository
+Yoyodyne's own documentation layout is nineteen generic paths (`docs/work.md`,
+`docs/guides/reporting/what-the-work-cost.md`, `docs/operations.md`, and sixteen
+more), and a repository
 that happens to hold a file at one of them means something else by it. Handing
 those to an adopting project's Lead Product Manager labeled "what the product
 ships" is a stranger's prose arriving as description of your product, so the
@@ -1283,7 +1284,7 @@ project is shown what it names and nothing else.
 
 **What Yoyodyne itself carries**, from that set, is `README.md`; the six
 operator documents the README split put beside it — [the conversation guide](guides/conversation/the-conversation.md), every file of it, [how work flows](work.md), [what comes back to
-you](reporting.md), [artifacts, goals, and invariants](artifacts.md),
+you](guides/reporting/README.md), every file of it and what is still in `docs/reporting.md`, [artifacts, goals, and invariants](artifacts.md),
 [operations and recovery](operations.md), and [working on yoyo
 itself](developing-yoyo.md) — and this file. It lives in
 `HarnessShippedDocumentation` in `internal/contextbundle/product.go`, and it is
@@ -5337,7 +5338,7 @@ lands is the stronger reviewer's verdict alone, and a second review that fails
 is recorded as reaching no verdict without stopping the run. What it costs is
 recorded in the cost log against the run and its item as a review, on a line
 marked as a comparison. It is not counted as one of the run's review rounds, and
-[what the spend accomplished](reporting.md#what-the-spend-accomplished) does not
+[what the spend accomplished](guides/reporting/what-the-work-cost.md#what-the-spend-accomplished) does not
 count it as a review. It is in the run's price, which `yoyo cost` reads, as
 review spend. It is not made while you have paused the harness, or once a stop
 of the run was requested: it is skipped, recorded as reaching no verdict with
@@ -5368,7 +5369,7 @@ send it back or hold it, is the counting review's verdict alone, and a shadow
 that fails is recorded as reaching no verdict. What it costs is recorded in the
 cost log against the run and its item as a review, on a line marked as a
 comparison, so it is in the reviewer's spend and the run's, and
-[what the spend accomplished](reporting.md#what-the-spend-accomplished) does not
+[what the spend accomplished](guides/reporting/what-the-work-cost.md#what-the-spend-accomplished) does not
 count it as a review. A candidate gets at most one shadow verdict; a counting
 review that ends with no verdict stops its shadow, and both are asked again
 together. The queue waits for the slower of the two, which is usually the
@@ -8632,7 +8633,7 @@ with. A cap a crash could reset is not a cap.
 **Reaching it is not a silent cutoff.** The exchange closes as
 `unresolved-after-rounds`, and it is escalated to you as a report at warning
 severity naming the two roles, the question, the rounds, and what the exchange
-cost — so it reaches [the pile you read](reporting.md#what-agents-report-and-where-it-reaches-you)
+cost — so it reaches [the pile you read](guides/reporting/what-agents-report.md#what-agents-report-and-where-it-reaches-you)
 rather than ending in a record nobody opens. The failure this bounds is two
 judgement models deferring to each other politely for ever, which is rare,
 expensive, and invisible without the number.
@@ -11732,7 +11733,7 @@ outlive the session that produced them and are written once and never revised.
 ### Working the report pile on a cadence
 
 The other standing loop worth configuring is the one that drains the
-[collected reports](reporting.md#who-reads-them-and-what-became-of-each-one).
+[collected reports](guides/reporting/what-agents-report.md#who-reads-them-and-what-became-of-each-one).
 Every role files what it noticed into one pile, and the Lead Product Manager is the only
 role that can record what became of any report; the architect and the
 development manager record it only for reports addressed to that role by name.
@@ -11777,7 +11778,7 @@ Nothing about that turn is special, which is the point: the same persona, the
 same authority, and the same bounded delivery a conversation you open yourself
 gets. What makes the loop converge is the delivery being a walk with a durable
 position rather than a listing — see
-[the walk](reporting.md#who-reads-them-and-what-became-of-each-one) — so each
+[the walk](guides/reporting/what-agents-report.md#who-reads-them-and-what-became-of-each-one) — so each
 firing takes the next slice of the pile instead of the same worst one. Whether
 it is keeping up is answered by the count and the oldest undecided report's age
 that every listing of the pile now leads with.
@@ -11789,7 +11790,7 @@ cadence on the pull after a critical is filed, with that report in the message
 role that fell due before it; its passes are refused as complete while a critical they were shown stands
 unhandled; and they name a program manager's warnings and notes left unhandled
 through two passes as overdue. What each of those does is in
-[the reporting guide](reporting.md#who-reads-them-and-what-became-of-each-one).
+[the reporting guide](guides/reporting/what-agents-report.md#who-reads-them-and-what-became-of-each-one).
 A project with no such task has none of the three.
 
 ### Working the amendment queue on a cadence

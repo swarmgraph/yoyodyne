@@ -3339,7 +3339,7 @@ lands is the stronger reviewer's verdict alone, and a second review that fails
 is recorded as reaching no verdict without stopping the run. What it costs is
 recorded in the cost log against the run and its item as a review, on a line
 marked as a comparison. It is not counted as one of the run's review rounds, and
-[what the spend accomplished](../reporting.md#what-the-spend-accomplished) does not
+[what the spend accomplished](../guides/reporting/what-the-work-cost.md#what-the-spend-accomplished) does not
 count it as a review. It is in the run's price, which `yoyo cost` reads, as
 review spend. It is not made while you have paused the harness, or once a stop
 of the run was requested: it is skipped, recorded as reaching no verdict with
@@ -3370,7 +3370,7 @@ send it back or hold it, is the counting review's verdict alone, and a shadow
 that fails is recorded as reaching no verdict. What it costs is recorded in the
 cost log against the run and its item as a review, on a line marked as a
 comparison, so it is in the reviewer's spend and the run's, and
-[what the spend accomplished](../reporting.md#what-the-spend-accomplished) does not
+[what the spend accomplished](../guides/reporting/what-the-work-cost.md#what-the-spend-accomplished) does not
 count it as a review. A candidate gets at most one shadow verdict; a counting
 review that ends with no verdict stops its shadow, and both are asked again
 together. The queue waits for the slower of the two, which is usually the

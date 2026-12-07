@@ -138,8 +138,8 @@ func TestADeveloperAttemptAfterTheFirstIsChargedToRepair(t *testing.T) {
 // or after it invokes the developer. It increments before, in activeRun.repair,
 // and nothing in that function mentions the cost log — so an edit that moved the
 // increment after the invocation would write every first repair as development,
-// would make docs/reporting.md's new section false, and would pass every other
-// test in this file.
+// would make the cost guide (docs/guides/reporting/what-the-work-cost.md)
+// false, and would pass every other test in this file.
 func TestARepairAttemptIsChargedToRepairThroughAWholeRun(t *testing.T) {
 	t.Parallel()
 

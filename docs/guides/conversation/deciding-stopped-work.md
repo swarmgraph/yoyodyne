@@ -192,7 +192,7 @@ not among the decisions listed as needing your hand.
 report at `warning` severity or above**, in the same reply, addressed with
 `"for"` to the role it goes to, which puts it on that role's list and in front
 of its next pass; one to you reaches [the pile you
-read](../../reporting.md#what-agents-report-and-where-it-reaches-you). Prose alone is
+read](../reporting/what-agents-report.md#what-agents-report-and-where-it-reaches-you). Prose alone is
 not an escalation, and the harness refuses one carrying no such report rather
 than blocking an item nobody was told about. An escalation to you is
 [a finding that needs your hand](../../operations.md#where-a-finding-that-needs-your-hand-goes):

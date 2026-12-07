@@ -1083,8 +1083,8 @@ func TestShippedDocumentationStanding(t *testing.T) {
 	}
 }
 
-// The harness's own set is eight generic paths — docs/work.md, docs/reporting.md,
-// docs/operations.md and five more — and an adopting project can hold a file at
+// The harness's own set is nineteen generic paths — docs/work.md, the reporting
+// guides, docs/operations.md and the rest — and an adopting project can hold a file at
 // any of them meaning something else entirely. Applied there it would put a
 // stranger's prose in front of that project's product manager labeled "what the
 // product ships", which is description arriving as gospel about a product it is
@@ -1097,7 +1097,7 @@ func TestAnAdoptingProjectIsNotShownTheHarnessOwnDocumentation(t *testing.T) {
 	root := t.TempDir()
 	writeProductFile(t, root, "go.mod", "module github.com/someone/ledger\n\ngo 1.24.0\n")
 	writeProductFile(t, root, "docs/product/brief.md", wellFormed)
-	// Every one of the eight, holding this project's own unrelated prose.
+	// Every one of the nineteen, holding this project's own unrelated prose.
 	for _, documentPath := range HarnessShippedDocumentation {
 		writeProductFile(t, root, documentPath, "# Ledger\n\nThis is the ledger project's own "+documentPath+".\n")
 	}
@@ -1127,7 +1127,7 @@ func TestAnAdoptingProjectIsNotShownTheHarnessOwnDocumentation(t *testing.T) {
 
 // The scoping turns on one string, and a fixture that writes its own go.mod
 // passes whatever that string says -- so a typo in it, or a module renamed
-// later, would drop all eight documents from this repository's own product
+// later, would drop all nineteen documents from this repository's own product
 // manager with a green suite. That is the ifd.20 narrowing again, reached by a
 // spelling mistake, and it is the same failure the neighbouring test guards
 // against for paths. So the constant is checked against the repository it is a
