@@ -6,9 +6,11 @@ supports:
     - v1-goals
 covers:
     - internal/report
-checked_at: 9cbba6d8bedfd7d437ed8d45261630e5b3a90867
+checked_at: c52a45caa1cb4dd0446a1a4c59a22caa40287a48
+built: built
+parent: reports-and-asks
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
@@ -16,12 +18,14 @@ changed:
     reason: 'Reporting guide move (yoyodyne-85pi): this section linked to docs/reporting.md, which the move cuts down to a pointer. The design quotes the guide as it stood at commit 75cfaf65cdf9, so it now names the guide and that commit in plain words with no link, and stays right wherever the guide moves. Nothing the design says changes.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-07T02:19:02.269637Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5271, for document-5271.1 under the automatic approval policy
+    at: 2026-12-07T13:23:15.603224Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5397, for document-5397.1 under the automatic approval policy
 ---
 # Reports in a project no role pass reads
+
+Part of: reports-and-asks
 
 ## What this is for
 
