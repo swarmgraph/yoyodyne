@@ -4,76 +4,24 @@ kind: goals
 title: V1 goals
 supports:
     - brief
+parent: brief
 status: active
-revisions:
-    - action: created
-      by: product-manager
-      at: 2026-08-17T00:00:00Z
-      reason: identity added with the artifact metadata schema; the prose is unchanged
-    - action: amended
-      by: product-manager
-      at: 2026-08-18T00:00:00Z
-      reason: added the legibility goal, drafted by the product manager and approved by the operator verbatim; its statement was rejoined onto one line so the goal is recorded whole
-    - action: amended
-      by: product-manager
-      at: 2026-08-18T00:00:00Z
-      reason: added the adoption goal, drafted by the product manager and approved by the operator with one amendment - the readme alone, not the documentation, is what a newcomer needs; the intro now dates each new goal honestly
-    - action: amended
-      by: product-manager
-      at: 2026-08-18T00:00:00Z
-      reason: the introduction claimed nothing checks the link to the brief; milestone 2 delivered that checking, and the introduction now says so
-    - action: amended
-      by: product-manager
-      at: 2026-08-19T04:19:30Z
-      reason: added the team goal, drafted by the product manager when the operator admitted the team-mode epic and approved by the operator verbatim; the non-goals were amended in the same decision
-    - action: amended
-      by: product-manager
-      at: 2026-08-31T01:36:05Z
-      reason: the legibility goal gains the plain-language clause the operator directed on 2026-08-31 - user-facing language chooses the ordinary, literal word over metaphor, coinage, or term of art; drafted by the product manager, approved by the operator as drafted
-    - action: amended
-      by: product-manager
-      at: 2026-09-07T18:00:00Z
-      reason: the configurability goal gains the multi-provider clause the operator directed on 2026-09-07 - the harness supports multiple providers behind one adapter contract, with the safety-invariants qualifier unchanged and capability validation as how a new provider is admitted safely; drafted by the product manager, approved by the operator as drafted
-    - action: amended
-      by: product-manager
-      at: 2026-10-05T00:29:53.016326Z
-      reason: 'yoyodyne-ifd.433.11: intent: fundamental. Mason directed on 2026-09-27 that a standing set of goals apply to every item and to every role''s output and decisions. This revision adds one section naming the plain-language and autonomy goals as that set; no goal is added, removed or reworded, so existing attributions are untouched. It changes what the goals govern, because a reviewer will refuse a change that breaks a standing goal even where the item''s own goal is met, so it is the operator''s to approve. The two goals are named by their opening words because the goal identifiers (yoyodyne-ifd.344) are not yet recorded.'
-    - action: amended
-      by: product-manager
-      at: 2026-10-25T07:11:35.503032Z
-      reason: 'yoyodyne-ifd.437.60: intent: consistent. Each of the thirteen V1 goals gains a stable identifier in square brackets, assigned now and never reused; no goal is added, removed or reworded, and the standing-goals section is unchanged, so the goals admit and refuse exactly the work they did before. These identifiers replace the October 11 set, whose only copy is on pull request #1413, which never landed and which no role can read; nothing on main cites that set. Under the artifact contract an attribution recorded by a statement''s words still resolves by those words.'
-      intent: consistent
-approvals:
-    - revision: 2
-      by: operator
-      at: 2026-08-19T00:43:34.381311Z
-      reason: 'Approved by the operator in conversation: the v1 goals on 2026-08-17, and the legibility and adoption goals added on 2026-08-18, each approved as the revisions above record. Written down here by yoyodyne-ifd.1.8.'
-    - revision: 3
-      by: operator
-      at: 2026-08-19T03:28:43Z
-      reason: 'Approved by the operator in conversation on 2026-08-18: the introduction now states that milestone 2 delivered the goal-to-brief link checking, wording drafted by the product manager.'
-    - revision: 4
-      by: operator
-      at: 2026-08-19T04:19:30Z
-      reason: 'Approved by the operator in conversation on 2026-08-18, "Both Approved": the team goal, drafted by the product manager for the team-mode epic (yoyodyne-ifd.82).'
-    - revision: 5
-      by: operator
-      at: 2026-08-31T01:36:12.363441Z
-      reason: 'Approved by the operator on 2026-08-31 - ''I''ll approve that'': the legibility goal''s plain-language clause as the product manager drafted it, one added clause, nothing else changed.'
-    - revision: 6
-      by: operator
-      at: 2026-09-07T13:02:41.413629Z
-      reason: 'Operator approved the multi-provider clause as the product manager drafted it, 2026-09-07: the harness supports multiple providers behind one adapter contract, safety-invariants qualifier unchanged'
-    - revision: 7
-      by: operator
-      at: 2026-10-05T00:29:53.016326Z
-      reason: approved by the operator in conversation chat-91253e0e070c17b0663651cc48602122, turn 1587, for the document the product-manager wrote there (document-1587.1)
-    - revision: 8
-      by: product-manager
-      at: 2026-10-25T07:11:35.503032Z
-      reason: yoyodyne-ifd.437.60 - approved by the Lead Product Manager, who recorded this amendment as consistent with intent; a change consistent with the goals is hers to approve under the operator's ruling of 2026-09-26, so he was not asked
+revision: 9
+changed:
+    action: amended
+    by: product-manager
+    at: 2026-10-25T07:11:35.503032Z
+    reason: 'yoyodyne-ifd.437.60: intent: consistent. Each of the thirteen V1 goals gains a stable identifier in square brackets, assigned now and never reused; no goal is added, removed or reworded, and the standing-goals section is unchanged, so the goals admit and refuse exactly the work they did before. These identifiers replace the October 11 set, whose only copy is on pull request #1413, which never landed and which no role can read; nothing on main cites that set. Under the artifact contract an attribution recorded by a statement''s words still resolves by those words.'
+    intent: consistent
+approved:
+    revision: 9
+    by: product-manager
+    at: 2026-12-07T11:40:34.002997Z
+    reason: yoyodyne-q75i - approved by the Lead Product Manager, who recorded this placement as consistent with intent; a change consistent with the goals is hers to approve under the operator's ruling of 2026-09-26, so he was not asked
 ---
 # V1 goals
+
+Part of: brief
 
 These are the outcomes Yoyodyne's first version is built to reach: what has to
 become true for a harness to carry a product brief through goals, designs, work,

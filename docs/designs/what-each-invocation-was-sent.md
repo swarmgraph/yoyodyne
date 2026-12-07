@@ -8,39 +8,28 @@ covers:
     - internal/orchestrator/invocations.go
     - internal/review/invocations.go
     - internal/backend/invocation.go
-checked_at: eba0f22103255b649cd5cdb5d35ea5b1260c064e
+    - internal/runstate/invocations.go
+    - internal/cli/invocations.go
+checked_at: 1bc80bed07b2f05c767e831555808743f4dfd6a2
+built: built
+parent: developer-runs
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-10-28T02:43:36.362467Z
-      reason: 'yoyodyne-ifd.428.126.1.2: the operator asked on October 27 that each run keep exactly what each invocation was sent. Rules whole text over a rebuild record, each distinct part stored once by digest, written by the run store before the provider starts, and read back exactly by a command. Written from reads at main 18b3d3d5.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T18:52:10.167083Z
-      reason: 'amendment-6e188caa, approved Nov 22: an adapter is handed a recorder with each request and starts the provider only after the record succeeds, sending exactly the bytes recorded, in place of a start that takes a recorded invocation as its argument, which cannot exist because both adapters compose the final text themselves. The check list, the invariant section and the rejected alternatives follow. Written from main a767be20b.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T15:53:24.186964Z
-      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers: where developer and reviewer invocations are recorded and the request the adapter is handed, each listed this morning. The section is resent word for word; nothing the design says changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-10-28T02:43:36.362467Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1880, for document-1880.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-11-22T18:52:10.167083Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3517, for document-3517.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-12-03T15:53:24.186964Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4642, for document-4642.1 under the automatic approval policy
+revision: 3
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-07T12:02:15.767994Z
+    reason: 'Placing existing documents in the document tree (yoyodyne-okuj): places this design under the developer-runs part and marks it built. Checked at main 1bc80bed: the recorder handed with each request, the run store that keeps each part once by digest, and the command that reads a run''s invocations back all exist. Adds the store and the command to its code list. The Invariant section is resent word for word; nothing the design says changes.'
+approved:
+    policy: approvals.designs
+    revision: 3
+    by: harness
+    at: 2026-12-07T12:02:15.767994Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5359, for document-5359.1 under the automatic approval policy
 ---
 # What each invocation was sent
+
+Part of: developer-runs
 
 ## What this is for
 

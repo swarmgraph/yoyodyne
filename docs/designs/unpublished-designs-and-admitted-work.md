@@ -8,30 +8,26 @@ covers:
     - internal/orchestrator/documentoverlap.go
     - internal/designagreement
     - internal/chat/agreement.go
-checked_at: 06b04e05c617be8b9d15928b469ce9787daa068d
+checked_at: 1bc80bed07b2f05c767e831555808743f4dfd6a2
+built: built
+parent: writing-and-publishing-documents
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-11-20T19:30:37.522534Z
-      reason: 'yoyodyne-ifd.78.8: the ruling on how a design not yet published is checked against admitted work. Overlap is found by the harness, listed in the architect''s and the Lead Product Manager''s passes until answered, and judged by the architect, who revises, records agreement, or reports the conflict to the Lead Product Manager. Names four build pieces.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T01:39:43.123038Z
-      reason: 'yoyodyne-ihd7.8: records the code this design describes, checked against main at 06b04e05: the overlap list in internal/orchestrator/documentoverlap.go, the agreement note''s wording in internal/designagreement, and the architect''s agree action in internal/chat/agreement.go. The section''s text is unchanged.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-11-20T19:30:37.522534Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3211, for document-3211.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-12-04T01:39:43.123038Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5019, for document-5019.1 under the automatic approval policy
+revision: 2
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-07T12:00:15.675395Z
+    reason: 'yoyodyne-okuj: places this design in the document tree under the part for writing, approving and publishing documents, which the overlap check sits beside, and marks it built after checking the code and its tests at main 1bc80bed. The build pieces section drops the sentence saying the architect cannot write on items, which stopped being true once the agree action was built; the rest of the document is unchanged.'
+approved:
+    policy: approvals.designs
+    revision: 2
+    by: harness
+    at: 2026-12-07T12:00:15.675395Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5357, for document-5357.1 under the automatic approval policy
 ---
 # A design not yet published is checked against the admitted work it touches
+
+Part of: writing-and-publishing-documents
 
 Serves the goal that configurable roles collaborate without a downstream role silently redefining upstream intent, and the goal of a traceable chain from goals through designs to work. It answers the item asking how a design or ruling waiting to be copied into a companion intent repository is checked against admitted work, and who is told when they disagree (yoyodyne-ifd.78.8).
 
@@ -121,5 +117,7 @@ The list is worked out afresh from the document records and the tracker on every
 
 1. Each written document's record keeps its written time, the work items it names, and the documents it revises, including documents written before this lands.
 2. The overlap list, worked out from the document records and the tracker, put in the architect's and the Lead Product Manager's pass briefings, with the answered test of section 5. It needs piece 1.
-3. An action the architect can take that has the harness write the agreement note of section 5 on an item. Today the architect can read items but write nothing on them.
+3. An action the architect can take that has the harness write the agreement note of section 5 on an item.
 4. A test that replays the November 9 case: a held correction contradicting a decision already on an admitted item is listed in both passes, and leaves the list only once answered.
+
+All four are built, checked against main at 1bc80bed: the overlap list and its tests in `internal/orchestrator/documentoverlap.go`, the agreement note's wording in `internal/designagreement`, and the architect's agree action in `internal/chat/agreement.go`.

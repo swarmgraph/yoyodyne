@@ -7,57 +7,27 @@ supports:
 covers:
     - internal/backlog/backlog.go
     - internal/beads
-checked_at: eba0f22103255b649cd5cdb5d35ea5b1260c064e
+    - internal/chat/placement.go
+checked_at: 1bc80bed07b2f05c767e831555808743f4dfd6a2
+built: built
+parent: backlog-order-and-scheduler
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-10-29T13:53:35.059955Z
-      reason: 'yoyodyne-364h: settles how the Lead Product Manager records that an item comes first among work of its own priority, and how the scheduler reads it. Kept on the item in the tracker, earliest placement first, at most three in one priority, ended by closing, a priority change or her removal, never ahead of higher priority or of work on a change already written, and shown in plain words in every listing. One build piece and the reviewer''s checks are named. Resent with two joined words the word check refused written as ordinary words.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T20:37:22.611111Z
-      reason: 'Adds a section saying which parts of this design are built, checked by reading main at 136bd9734 on November 22: the stored placement, the order, the ending on closing with its note, and the listing line are built; the role check, the refusal of a fourth placement, a note on a priority change, and the dashboard listing are not yet confirmed. The decision itself is unchanged.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T22:03:28.48674Z
-      reason: Marks the yoyo status placement line built, from the read model's placement test read at main f50f9e66 on November 22; the dashboard listing, the role check, the refusal of a fourth placement and the note on a priority change stay unconfirmed. The decision is unchanged. Part of the design review against the code.
-    - action: amended
-      by: architect
-      at: 2026-11-23T10:22:08.0002Z
-      reason: 'Part of the design review against the code: point 4 no longer names the slot kept for reliability work, which the operator ended on November 22, 2026. Work on a change a run already wrote still goes first for every freed slot, any dedicated slot included. Nothing else in the decision changes. Section read at main ad38d3ead81b.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T15:55:59.036286Z
-      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers, the backlog sort that puts placed items first and the tracker adapter that keeps the placement on the item, both listed this morning. The section is resent word for word; nothing the design says changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-10-29T13:53:35.059955Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1951, for document-1951.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-11-22T20:37:22.611111Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3552, for document-3552.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-11-22T22:03:28.48674Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3588, for document-3588.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-11-23T10:22:08.0002Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3654, for document-3654.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-12-03T15:55:59.036286Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4644, for document-4644.1 under the automatic approval policy
+revision: 5
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-07T12:04:36.708443Z
+    reason: 'Placing existing documents in the document tree (yoyodyne-okuj): puts this design under the backlog order and scheduler part and marks it built. Its What is built section is brought up to date from main at 1bc80bed: the Lead Product Manager-only actions, the refusal of a fourth placement, the note on a priority change and the dashboard line, all unconfirmed before, are built. The code list adds internal/chat/placement.go, where the actions live. The decision itself is unchanged.'
+approved:
+    policy: approvals.designs
+    revision: 5
+    by: harness
+    at: 2026-12-07T12:04:36.708443Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5361, for document-5361.1 under the automatic approval policy
 ---
 # Placing an item first among work of its own priority
+
+Part of: backlog-order-and-scheduler
 
 ## What this is for
 
@@ -107,15 +77,14 @@ One piece, covering:
 
 ## What is built
 
-Checked against main at commit 136bd9734 on November 22, 2026, by reading the code, and the `yoyo status` line again at f50f9e66 the same day; nothing was run.
+Checked against main at commit 1bc80bed07b2 on December 7, 2026, by reading the code; nothing was run. Every point of the decision is built.
 
-- **Built: the placement on the item (point 2).** The tracker keeps it in the item's metadata under the key `yoyodyne_placed_first`, as one record of who placed it, when, the priority it was placed among, and the reason, with the reason held to one line. A value the harness could not have written reads as no placement. Placing and removing are one write: removing writes the key empty, and a write the tracker did not keep is reported as a failure.
-- **Built: the order (point 3).** The backlog sorts placed items first within one priority, earliest placement first, then the rest oldest admitted first, and never lifts a placed item above a higher priority. A parked item stays held whatever its placement.
-- **Built: closing ends a placement and records it (point 6, first case).** Closing a placed item clears the placement and appends a note saying the item closed and what the placement had been. Closing an item with no placement makes no second write.
-- **Built in part: a priority change ends a placement (point 6, second case).** A placement counts only while the item is still at the priority it was placed among, so a priority change stops it ordering the item at once. Whether a note recording that ending is written was not confirmed.
-- **Built in part: the limit of three (point 5).** The limit is held in code, and the harness can list the placements already made in one priority, earliest first, which is what the refusal names. The refusal itself was not read.
-- **Built: the line (point 7)** in the briefings, the live survey and `yoyo status`, in the wording above, with the time in the operator's zone and the zone named. The read model that `yoyo status` prints from names a placed item with its placement line and adds nothing for an unplaced one, as its tests show. Seen working on November 22 on the merge queue fix that asks GitHub to merge directly (yoyodyne-ifd.429.242). The dashboard listing was not checked.
-- **Not confirmed: who may place or remove (point 1).** The action that places and removes, and its refusal for every role but the Lead Product Manager, were not read.
+- **The placement on the item (point 2).** The tracker keeps it in the item's metadata under the key `yoyodyne_placed_first`, as one record of who placed it, when, the priority it was placed among, and the reason, with the reason held to one line. A value the harness could not have written reads as no placement. Removing writes the key empty, and a write the tracker did not keep is reported as a failure.
+- **Who may place or remove (point 1).** Placing and removing are the tracker actions `place` and `unplace` in `internal/chat/placement.go`. Only a role holding the authority to order the backlog reaches them, and only the Lead Product Manager holds it. Each records who acted, when, and the reason in the item's notes.
+- **The order (point 3).** The backlog sorts placed items first within one priority, earliest placement first, then the rest oldest admitted first, and never lifts a placed item above a higher priority. A parked item stays held whatever its placement. Placing an item that is already placed is refused, because placing it again would move it behind promises made after its own.
+- **The limit of three (point 5).** A fourth placement in one priority is refused and nothing is written; the refusal names each item already placed among that priority and when it was placed.
+- **The three endings (point 6).** Closing a placed item clears the placement and appends a note saying what it had been. A priority change made through the tracker action ends the placement and appends a note naming the old and new priority; a placement also stops ordering the item as soon as its priority differs from the one it was placed among. Removal by the Lead Product Manager is the `unplace` action.
+- **The line (point 7)** in the briefings, the live survey, `yoyo status` and the dashboard's backlog listing, in the wording above, with the time in the operator's zone and the zone named. An unplaced item reads as it always did.
 
 ## How a reviewer checks an implementation
 
