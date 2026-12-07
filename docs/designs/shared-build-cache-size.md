@@ -7,30 +7,26 @@ supports:
 covers:
     - Makefile
     - internal/execution/gocache.go
-checked_at: e169b43271a517ed29a62e734d143ca58b766ccc
+checked_at: 1bc80bed07b2f05c767e831555808743f4dfd6a2
+built: built
+parent: developer-runs
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-11-23T00:45:46.862248Z
-      reason: 'yoyodyne-ifd.435.92: rules which part of the build cache fix belongs to this project and which to the harness. This project builds with -trimpath in its declared checks; the harness holds the shared cache folder it names under a 40 GiB default limit, trimming hourly, oldest first, never a file changed in the last two hours. Two build pieces.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T12:10:20.528571Z
-      reason: 'yoyodyne-ihd7.8: records the code this design covers, the Makefile its first build piece changes and the file that names the shared cache folder, so the coverage map can show it. The Rejected section is resent word for word; only the header and the revision log change.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-11-23T00:45:46.862248Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3617, for document-3617.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-12-03T12:10:20.528571Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4522, for document-4522.1 under the automatic approval policy
+revision: 2
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-03T12:10:20.528571Z
+    reason: 'yoyodyne-ihd7.8: records the code this design covers, the Makefile its first build piece changes and the file that names the shared cache folder, so the coverage map can show it. The Rejected section is resent word for word; only the header and the revision log change.'
+approved:
+    policy: approvals.designs
+    revision: 2
+    by: harness
+    at: 2026-12-07T11:57:37.959864Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5355, for document-5355.1 under the automatic approval policy
 ---
 # Builds share the Go build cache across worktrees, and the harness holds the shared cache under a size limit
+
+Part of: developer-runs
 
 **Status:** Accepted, November 22, 2026. Serves the goal that spend follows the work: what a run costs in check time and disk is chosen for the work, not paid again for every worktree. It must not break the goals that the harness supports any language, isolates each run in its own worktree, and runs a week with no ready work waiting behind an idle slot.
 
