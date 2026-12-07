@@ -71,7 +71,7 @@ running is asked of this product's lease rather than of the process table, where
 one project's `yoyo slack` answers for every project's. With the Slack service
 enabled in the [`services`](configuration.md#services) section, the product's
 supervisor makes that same start for you:
-[`yoyo start`](operations.md#starting-the-product-and-stopping-it) starts the
+[`yoyo start`](guides/starting-and-stopping.md) starts the
 sink with the rest of the product and starts it again whenever it dies, within
 the supervisor's bounds, so the timer is no longer yours.
 [`docs/guides/slack/slack-setup.md`](guides/slack/slack-setup.md#6-start-the-sink) has the rest of it.

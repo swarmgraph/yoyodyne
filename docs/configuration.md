@@ -369,7 +369,7 @@ chose, written in three keys only that role's agents carry
 ([a program manager instance](#a-program-manager-instance)) — and every tracker
 write the role holds is confined to that lane, read off each item as the action
 runs ([a program manager's lane](guides/conversation/program-managers.md#a-program-managers-lane)). It
-may also record [a request that a part be restarted](operations.md#starting-the-product-and-stopping-it),
+may also record [a request that a part be restarted](guides/starting-and-stopping.md),
 which the supervisor's [maintenance pass](operations.md#the-supervisors-maintenance-pass)
 answers at its next pass.
 [Talking to the other agents](guides/conversation/the-other-agents.md#talking-to-the-other-agents) states
@@ -4174,7 +4174,7 @@ either kind of pass on a pull that assembles and is unusable — a capacity of
 zero, or a `--budget` with nothing to price it — because that is a decision about
 the configuration rather than a reading that failed.
 
-**Beyond the three: a watching session takes up a build deployed over it.** It begins its move as soon as a newer build is installed, with no least time between moves, so the scheduler moves onto a new build together with Slack, the dashboard and the supervisor. It moves onto the newest build installed at the moment it restarts, so builds that land while it winds down are never moved onto one by one. It must be running on the newest build within 15 minutes of when the supervisor first recorded it behind, or within the time limit of a merge queue check it waits out while winding down and 15 minutes past that; a newer build landing meanwhile never starts that count again. A session that has not begun its move by then is restarted by the supervisor, which pauses its runs with their work kept, as the restart below does; one still winding down past it is named on `yoyo status` and by the factory health check with what holds it, and nothing ends a run to meet the limit. A machine that slept has the 15 minutes counted again from its wake ([moving onto a deployed build](operations.md#starting-the-product-and-stopping-it)). The limit is held in code; `execution.build_move_interval`, which once set a least time between moves, is still accepted and does nothing, and `yoyo doctor` says so.
+**Beyond the three: a watching session takes up a build deployed over it.** It begins its move as soon as a newer build is installed, with no least time between moves, so the scheduler moves onto a new build together with Slack, the dashboard and the supervisor. It moves onto the newest build installed at the moment it restarts, so builds that land while it winds down are never moved onto one by one. It must be running on the newest build within 15 minutes of when the supervisor first recorded it behind, or within the time limit of a merge queue check it waits out while winding down and 15 minutes past that; a newer build landing meanwhile never starts that count again. A session that has not begun its move by then is restarted by the supervisor, which pauses its runs with their work kept, as the restart below does; one still winding down past it is named on `yoyo status` and by the factory health check with what holds it, and nothing ends a run to meet the limit. A machine that slept has the 15 minutes counted again from its wake ([moving onto a deployed build](guides/starting-and-stopping.md)). The limit is held in code; `execution.build_move_interval`, which once set a least time between moves, is still accepted and does nothing, and `yoyo doctor` says so.
 When a newer `yoyo` is installed — you rebuild it, you
 install it — the session drains: it restarts into what you deployed the moment it hosts no run
 and no recurring pass is taking its turns — past the bound, a run it has
@@ -6034,7 +6034,7 @@ declares which of them it runs. It is the
 [management-and-supervision design's](designs/management-and-supervision.md)
 supervision tree written down: one supervisor per product, and these are its
 children, started together by
-[`yoyo start`](operations.md#starting-the-product-and-stopping-it) and stopped
+[`yoyo start`](guides/starting-and-stopping.md) and stopped
 together by `yoyo stop`.
 
 ```yaml
@@ -6234,7 +6234,7 @@ tool nobody installed.
 [Working on yoyo itself](guides/developing-yoyo/running-the-checks.md#what-a-checkout-needs-besides-go)
 names Node as the development dependency this is about.
 
-**[`yoyo start`](operations.md#starting-the-product-and-stopping-it) is what
+**[`yoyo start`](guides/starting-and-stopping.md) is what
 acts on this section.** It starts the product's supervisor, which reads the
 section and starts every enabled part: the Slack sink as `yoyo slack ensure`
 starts it, the dashboard as `yoyo dashboard` on this entry's `port`, and the
