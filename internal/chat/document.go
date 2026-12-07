@@ -87,6 +87,13 @@ type Documents interface {
 	PendingCommit(path string) string
 }
 
+// documentRetirer is the documents' retire, which moves a document into the
+// history folder where no reviewed run carries the operator's approval
+// (artifact.Store.Retire).
+type documentRetirer interface {
+	Retire(role domain.AgentRole, id, reason string, now time.Time) (artifact.Artifact, error)
+}
+
 // PendingWrite is one document awaiting confirmation or publication, together with
 // the turn it was written in, so a document that reaches the repository traces
 // back to the conversation that produced it.
@@ -368,6 +375,11 @@ func (s *Session) refuseCopies(writes []artifact.Write) error {
 // still runs every check and refusing for want of one would stop a role
 // writing anything at all.
 func (s *Session) checkDocument(write artifact.Write) error {
+	// A retire carries no text: the document moves as it stands, and what
+	// refuses a retire is CheckWrite's.
+	if write.Action == artifact.WriteRetire {
+		return nil
+	}
 	documentPath, err := s.options.Documents.WritePath(write)
 	if err == nil && strings.TrimSpace(write.Section) != "" {
 		err = s.checkSection(documentPath, write)
@@ -582,6 +594,13 @@ func (s *Session) ApproveWrite(writeID string) (WriteOutcome, error) {
 	case wroteInvariant:
 	case write.Action == artifact.WriteCreate:
 		written, err = s.options.Documents.Create(s.state.Role, write.Draft(), now)
+	case write.Action == artifact.WriteRetire:
+		retirer, ok := s.options.Documents.(documentRetirer)
+		if !ok {
+			err = errors.New("this conversation's documents cannot retire one into the history folder")
+			break
+		}
+		written, err = retirer.Retire(s.state.Role, strings.TrimSpace(write.ID), strings.TrimSpace(write.Reason), now)
 	default:
 		written, err = s.options.Documents.Amend(s.state.Role, strings.TrimSpace(write.ID), write.Amendment(), now)
 	}

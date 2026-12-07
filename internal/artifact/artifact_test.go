@@ -12,6 +12,7 @@ const (
 	designsHome    = "docs/designs"
 	decisionsHome  = "docs/decisions"
 	invariantsHome = "docs/decisions/invariants"
+	historyHome    = "docs/history"
 )
 
 func TestArtifactsLoadWithTheirIdentityAndMetadata(t *testing.T) {
@@ -271,6 +272,7 @@ func newStore(t *testing.T) Store {
 		RepositoryRoot: temporaryRepository(t),
 		Homes:          []string{productHome, designsHome, decisionsHome},
 		Excluded:       []string{invariantsHome},
+		History:        historyHome,
 	}
 }
 

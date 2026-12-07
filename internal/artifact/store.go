@@ -73,6 +73,17 @@ type Store struct {
 	// store assembled without it, and a write is then refused rather than filed
 	// on a guess: see Filing.
 	KindHomes map[Kind]string
+	// Overview is the one file the overview is filed in, relative to the
+	// repository root (config.DefaultOverview). It is read beside the homes, and
+	// it is the only place a document of the overview kind is read from or
+	// written to; empty, the store reads and writes no overview (overview.go).
+	Overview string
+	// History is the folder retired documents are moved into, each under the
+	// folder of its kind (config.DefaultHistory). Only those kind folders are
+	// read, so a retired document's id still resolves, and nothing is ever
+	// created there; empty, the store reads no history and a retire is refused
+	// (history.go).
+	History string
 	// CompanionIntent says RepositoryRoot is the project's companion intent
 	// repository rather than the project's own checkout, which changes what is
 	// true to say about a write landing there: see PendingCommitInCompanion.
@@ -98,6 +109,14 @@ func (s Store) Filing(role domain.AgentRole) ([]KindHome, error) {
 	for _, kind := range owned {
 		home, filed := s.KindHomes[kind]
 		if !filed || strings.TrimSpace(home) == "" {
+			continue
+		}
+		if kind == KindOverview {
+			// The overview is one file rather than a home; a role is told the
+			// folder that holds it, and the write names that file (overview.go).
+			if s.Overview != "" {
+				filing = append(filing, KindHome{Kind: kind, Directory: path.Dir(s.Overview)})
+			}
 			continue
 		}
 		resolve := s.resolveDirectory
@@ -151,31 +170,36 @@ func (s Store) Load() (Set, error) {
 
 	// Homes may overlap — a project that pointed two of them at one directory
 	// gets one artifact per file rather than a set where everything duplicates
-	// itself.
+	// itself. The overview's file and the history folder are read after the
+	// homes (documentFiles).
 	read := map[string]bool{}
 	claims := map[string][]Artifact{}
-	for _, home := range homes {
-		files, err := discover(root, home, excluded)
-		if err != nil {
-			return Set{}, err
+	files, err := s.documentFiles(root, homes, excluded)
+	if err != nil {
+		return Set{}, err
+	}
+	for _, file := range files {
+		relative := file.relative
+		if read[relative] {
+			continue
 		}
-		for _, file := range files {
-			relative := file.relative
-			if read[relative] {
+		read[relative] = true
+		loaded, err := s.read(file.location, relative)
+		if err == nil {
+			// Where a document is filed is part of what it is: the overview
+			// only at its one file, and nothing in the history folder that has
+			// not stopped applying.
+			err = s.placementProblem(loaded)
+		}
+		if err != nil {
+			var unreadable unreadableError
+			if errors.As(err, &unreadable) {
+				set.Problems = append(set.Problems, Problem{Path: relative, Reason: unreadable.reason})
 				continue
 			}
-			read[relative] = true
-			loaded, err := s.read(file.location, relative)
-			if err != nil {
-				var unreadable unreadableError
-				if errors.As(err, &unreadable) {
-					set.Problems = append(set.Problems, Problem{Path: relative, Reason: unreadable.reason})
-					continue
-				}
-				return Set{}, err
-			}
-			claims[loaded.ID] = append(claims[loaded.ID], loaded)
+			return Set{}, err
 		}
+		claims[loaded.ID] = append(claims[loaded.ID], loaded)
 	}
 
 	for id, claimants := range claims {
@@ -334,6 +358,9 @@ func (s Store) prepareCreate(role domain.AgentRole, draft Draft, now time.Time) 
 	if err != nil {
 		return Artifact{}, "", err
 	}
+	if err := s.overviewFiling(created.Kind, relative); err != nil {
+		return Artifact{}, "", err
+	}
 	if err := s.unclaimed(created.ID, path, relative); err != nil {
 		return Artifact{}, "", err
 	}
@@ -397,6 +424,9 @@ func (s Store) prepareAmend(role domain.AgentRole, id string, amendment Amendmen
 		return Artifact{}, "", fmt.Errorf("artifact %q was %s on %s and is not amended back into force: %s",
 			id, ended.Action, ended.At.Format(time.RFC3339), ended.Reason)
 	}
+	if s.InHistory(existing.Path) {
+		return Artifact{}, "", fmt.Errorf("artifact %q is kept in the history folder at %s, which is never edited; a correction is a new document naming it", id, existing.Path)
+	}
 	if amendment.changesNothing() {
 		return Artifact{}, "", fmt.Errorf("amending artifact %q changes nothing; name what is being amended", id)
 	}
@@ -456,21 +486,16 @@ func (a Amendment) changesNothing() bool {
 	return a.Title == nil && a.Supports == nil && a.Covers == nil && a.Built == nil && a.Parent == nil && a.Body == nil
 }
 
-// Supersede records that a later artifact replaced this one, and Retire that it
-// stopped applying and was not replaced. Both leave the file: the record of what
-// was intended is what makes the change that followed traceable, and a document
-// that vanished leaves whoever read it last month with no way to find out which
-// of the two happened.
+// Supersede records that a later artifact replaced this one, leaving the file
+// where it is: the record of what was intended is what makes the change that
+// followed traceable. Retiring a document, which moves it into the history
+// folder, is history.go's.
 func (s Store) Supersede(role domain.AgentRole, id, reason string, now time.Time) (Artifact, error) {
 	return s.end(role, id, ActionSuperseded, StatusSuperseded, reason, now)
 }
 
-func (s Store) Retire(role domain.AgentRole, id, reason string, now time.Time) (Artifact, error) {
-	return s.end(role, id, ActionRetired, StatusRetired, reason, now)
-}
-
-// end is the half Supersede and Retire share: the same authority, the same
-// recorded ending, and a different status and action.
+// end records a supersession in place: the authority, the recorded ending and
+// its status.
 func (s Store) end(role domain.AgentRole, id string, action Action, status Status, reason string, now time.Time) (Artifact, error) {
 	existing, body, err := s.loadOne(id)
 	if err != nil {
@@ -558,9 +583,16 @@ func (s Store) path(id, directory string) (absolute, relative string, err error)
 	if err != nil {
 		return "", "", err
 	}
-	target, err := s.resolveDirectory(directory)
+	// The overview's one file sits outside every home, and is the one file
+	// outside them a document may be written to (overview.go).
+	target, err := s.overviewDirectory(directory, name)
 	if err != nil {
 		return "", "", err
+	}
+	if target == "" {
+		if target, err = s.resolveDirectory(directory); err != nil {
+			return "", "", err
+		}
 	}
 	relative = target + "/" + name
 	// Resolved the way the write that follows will resolve it, so what is

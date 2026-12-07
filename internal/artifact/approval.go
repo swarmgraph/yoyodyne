@@ -430,7 +430,7 @@ func (p Policy) Setting(kind Kind) (name string, mode domain.ApprovalMode, gover
 		// The operating rules are product intent filed beside the goals, so the
 		// setting that governs the product's intent governs them too.
 		return "approvals.goals", p.Goals, true
-	case KindDesign, KindSpecification, KindDecision, KindPart, KindGuide, KindInvariant:
+	case KindDesign, KindSpecification, KindDecision, KindPart, KindGuide, KindOverview, KindInvariant:
 		// A decision record is the architect's account of how something was
 		// decided rather than a statement of what the product should do, so it is
 		// governed as the architect's designs are: one written from a
@@ -481,7 +481,7 @@ func (s Store) PrepareStandingApproval(id, reason string, now time.Time) (Confir
 	if err != nil {
 		return ConfirmedDocument{}, err
 	}
-	return s.renderCandidate(approved, body)
+	return s.renderCandidate(approved, body, "")
 }
 
 // standingApproval is the operator's approval of a document as it now stands,

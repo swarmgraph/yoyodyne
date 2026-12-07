@@ -529,7 +529,7 @@ type PendingWrite struct {
 	// to the operator has waited on him. It is absent on a record written before
 	// it was kept.
 	WrittenAt time.Time `json:"written_at,omitzero"`
-	// Action is "create" or "revise", kept as text because this record says what
+	// Action is "create", "revise" or "retire", kept as text because this record says what
 	// was waiting rather than deciding what is legal; what is legal is the
 	// artifact package's, and it judges this again when the write is carried out.
 	Action   string   `json:"action"`
@@ -1171,7 +1171,9 @@ func (c Conversation) Validate() error {
 		if strings.TrimSpace(write.ID) == "" {
 			problems = append(problems, fmt.Errorf("pending_writes[%d] has no id", i))
 		}
-		if strings.TrimSpace(write.Body) == "" {
+		// A retire carries no text: the document moves into the history folder
+		// as it stands (artifact.WriteRetire).
+		if strings.TrimSpace(write.Body) == "" && write.Action != "retire" {
 			problems = append(problems, fmt.Errorf("pending_writes[%d] carries no document", i))
 		}
 		if len(write.Body) > MaxPendingWriteBytes {

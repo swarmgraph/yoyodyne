@@ -1255,9 +1255,9 @@ func TestAPartDescriptionAlreadyWaitingForTheOperatorLandsAtTheNextTurn(t *testi
 	}
 }
 
-// Only a change wholly inside the artifact homes, the parts folder or the
-// guides folder takes the document landing route, a home's directory index
-// included.
+// Only a change wholly inside the artifact homes, the parts folder, the guides
+// folder or the history folder, or to the overview's one file, takes the
+// document landing route, a home's directory index included.
 func TestTheDocumentRouteTakesOnlyChangesInsideTheArtifactHomes(t *testing.T) {
 	t.Parallel()
 
@@ -1270,6 +1270,8 @@ func TestTheDocumentRouteTakesOnlyChangesInsideTheArtifactHomes(t *testing.T) {
 		{"docs/parts/the-tracker.md"},
 		{"docs/parts/the-tracker.md", "docs/designs/recovery-design.md"},
 		{"docs/guides/running/starting.md"},
+		{"docs/overview.md"},
+		{"docs/designs/recovery-design.md", "docs/history/designs/recovery-design.md"},
 	} {
 		if err := documentRouteRefusal(cfg, inside); err != nil {
 			t.Errorf("documentRouteRefusal(%v) = %v, want it on the route", inside, err)
@@ -1283,6 +1285,8 @@ func TestTheDocumentRouteTakesOnlyChangesInsideTheArtifactHomes(t *testing.T) {
 		{"docs/parts-old/the-tracker.md"},
 		{"docs/parts/the-tracker.md", "internal/beads/client.go"},
 		{"docs/guides/running/starting.md", "internal/supervisor/start.go"},
+		{"docs/overviews.md"},
+		{"docs/history-old/designs/recovery-design.md"},
 		{},
 	} {
 		if err := documentRouteRefusal(cfg, outside); err == nil {
@@ -1754,5 +1758,74 @@ func TestADocumentAlreadyInTheMergeQueueIsNotToldItsRunCouldNotStart(t *testing.
 	}
 	if recorded, err := runs.Recorded(); err != nil || len(recorded) != 1 {
 		t.Fatalf("runs = %d, %v; want no further run started", len(recorded), err)
+	}
+}
+
+// A retire written in a conversation lands through a reviewed run as one
+// change that removes the document from its home and adds it, retired, to the
+// history folder, and the primary checkout is left clean.
+func TestARetireFromConversationMovesTheDocumentIntoTheHistoryFolderThroughIndependentReview(t *testing.T) {
+	t.Parallel()
+
+	repository, _, provider, pipeline, runs := automaticFixture(t)
+	original := provider.Respond
+	turns := 0
+	provider.Respond = func(request backend.RunRequest) (backend.RunResult, error) {
+		if request.Role == domain.RoleArchitect {
+			turns++
+			reply := submittedDesign("recovery-design", "# Recovery\n\nThe owner's exact words.")
+			if turns > 1 {
+				reply = fmt.Sprintf("Retired.\n%s\n{\"documents\":[{\"action\":\"retire\",\"id\":\"recovery-design\",\"reason\":\"the recovery it described was replaced\"}]}\n```", artifact.WriteFence)
+			}
+			return backend.RunResult{Backend: domain.BackendClaudeCode, SessionID: "author-session", FinalText: reply}, nil
+		}
+		return original(request)
+	}
+	options, _ := publicationConversation(t, pipeline, provider)
+	session, err := chat.Open(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := session.Send(context.Background(), "Write the design."); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := session.Send(context.Background(), "Retire it."); err != nil {
+		t.Fatal(err)
+	}
+	if len(session.Writes()) != 0 {
+		t.Fatalf("the retire was put to the operator: %+v", session.Writes())
+	}
+	records := documentRuns(t, runs)
+	if len(records) != 2 {
+		t.Fatalf("document runs = %+v", records)
+	}
+	var retire runstate.State
+	for _, record := range records {
+		if record.Document.Candidate.From != "" {
+			retire = record
+		}
+	}
+	if retire.Status != runstate.StatusSucceeded || retire.Integration == nil || retire.ReviewSessionID == "" {
+		t.Fatalf("retire run = %+v", retire)
+	}
+	if retire.Document.Candidate.From != "docs/designs/recovery-design.md" || retire.Document.Candidate.Artifact.Path != "docs/history/designs/recovery-design.md" {
+		t.Fatalf("retire moved %q to %q", retire.Document.Candidate.From, retire.Document.Candidate.Artifact.Path)
+	}
+	moved := publicationGit(t, repository, "show", "main:docs/history/designs/recovery-design.md")
+	if moved != strings.TrimSpace(retire.Document.Candidate.Content) || !strings.Contains(moved, "status: retired") || !strings.Contains(moved, "The owner's exact words.") {
+		t.Fatalf("the history copy is not the confirmed retire:\n%s", moved)
+	}
+	if listed := publicationGit(t, repository, "ls-tree", "--name-only", "main", "docs/designs/"); strings.Contains(listed, "recovery-design.md") {
+		t.Fatalf("the retired design is still in its home on main: %s", listed)
+	}
+	if status := publicationGit(t, repository, "status", "--porcelain"); status != "" {
+		t.Fatalf("primary checkout left dirty: %s", status)
+	}
+	set, err := artifact.StoreFor(repository, pipeline.Config.Product).Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if found, ok := set.Find("recovery-design"); !ok || found.Status != artifact.StatusRetired {
+		t.Fatalf("the retired id does not resolve on main: %#v, %v", found, ok)
 	}
 }

@@ -53,6 +53,7 @@ var structuredStrings = map[string]string{
 	"document.candidate.artifact.approvals[].by":       "validated publication identity, policy, or author attribution",
 	"document.candidate.artifact.path":                 "validated publication identity, policy, or author attribution",
 	"document.candidate.before":                        "validated publication identity, policy, or author attribution",
+	"document.candidate.from":                          "validated publication identity, policy, or author attribution",
 	"document.conversation_id":                         "validated publication identity, policy, or author attribution",
 	"document.write_id":                                "validated publication identity, policy, or author attribution",
 	"document.owner":                                   "validated publication identity, policy, or author attribution",

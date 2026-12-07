@@ -648,6 +648,10 @@ func writeOf(document artifact.ConfirmedDocument) artifact.Write {
 	if last, ok := a.LatestRevision(); ok {
 		write.Reason, write.Intent = last.Reason, last.Intent
 	}
+	if document.From != "" {
+		// A retire carries the id and its reason and nothing of the document.
+		return artifact.Write{Action: artifact.WriteRetire, ID: a.ID, Reason: write.Reason}
+	}
 	if document.Before == "" {
 		write.Action, write.Intent = artifact.WriteCreate, ""
 		write.Kind, write.Directory = a.Kind, path.Dir(a.Path)

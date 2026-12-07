@@ -465,3 +465,40 @@ func TestCheckDocumentResolvesLinksBeforeTheDocumentIsWritten(t *testing.T) {
 		t.Fatalf("checking a document wrote it: %v", err)
 	}
 }
+
+// A link written in the history folder is never reported: a file there is
+// never edited, so a link that stopped resolving cannot be mended.
+func TestALinkInsideTheHistoryFolderIsNotChecked(t *testing.T) {
+	t.Parallel()
+
+	root := newRepository(t)
+	write(t, root, "docs/history/designs/old.md", "# Old\n\nSee [what was there](../../designs/gone.md).\n")
+	write(t, root, "docs/guide.md", "# Guide\n\nSee [the old design](history/designs/old.md#old) and [nothing](designs/gone.md).\n")
+
+	problems := check(t, root)
+	if len(problems) != 1 || problems[0].Path != "docs/guide.md" || problems[0].Target != "designs/gone.md" {
+		t.Fatalf("problems = %v", problems)
+	}
+}
+
+// The documents linking to a file are found however the link is written —
+// relative, from the root, with a fragment — and not from inside the history
+// folder, from the file itself, or from an example in code formatting.
+func TestLinkingDocumentsNamesEveryDocumentOutsideTheHistoryFolderThatLinksToAFile(t *testing.T) {
+	t.Parallel()
+
+	root := newRepository(t)
+	write(t, root, "docs/designs/old.md", "# Old\n\nSee [myself](old.md#old).\n")
+	write(t, root, "README.md", "# Read me\n\n[old](docs/designs/old.md#old)\n")
+	write(t, root, "docs/guides/run.md", "# Run\n\n[old](/docs/designs/old.md)\n")
+	write(t, root, "docs/designs/other.md", "# Other\n\n`[old](old.md)` and [other](other.md)\n")
+	write(t, root, "docs/history/designs/older.md", "# Older\n\n[old](../../designs/old.md)\n")
+
+	linking, err := LinkingDocuments(root, "docs/designs/old.md")
+	if err != nil {
+		t.Fatalf("LinkingDocuments() error = %v", err)
+	}
+	if strings.Join(linking, ",") != "README.md,docs/guides/run.md" {
+		t.Fatalf("linking = %v", linking)
+	}
+}

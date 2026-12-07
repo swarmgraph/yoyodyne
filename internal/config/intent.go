@@ -77,6 +77,14 @@ func (p Product) PartsHome() string { return DefaultParts }
 // IntentRoot names. It is DefaultGuides for every project; see there.
 func (p Product) GuidesHome() string { return DefaultGuides }
 
+// HistoryHome is the folder retired documents are kept in, relative to the
+// root IntentRoot names. It is DefaultHistory for every project; see there.
+func (p Product) HistoryHome() string { return DefaultHistory }
+
+// OverviewPath is the overview document's file, relative to the root
+// IntentRoot names. It is DefaultOverview for every project; see there.
+func (p Product) OverviewPath() string { return DefaultOverview }
+
 // HasIntentRepository reports whether the governed documents are kept outside
 // the project's repository.
 func (p Product) HasIntentRepository() bool { return p.IntentRepository != "" }

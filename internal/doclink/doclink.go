@@ -124,6 +124,13 @@ func Check(root string) ([]Problem, error) {
 	home := forgeHome(root)
 	var problems []Problem
 	for _, document := range documents {
+		// A file in the history folder is never edited, so a link in it that
+		// has stopped resolving cannot be mended, and rightly points at what was
+		// there when it was written (docs/designs/documents-pass.md, decision
+		// 13). Its headings are still read above, for the links into it.
+		if InHistory(document) {
+			continue
+		}
 		problems = append(problems, problemsIn(root, home, document, contents[document], headings)...)
 	}
 	sources, err := Sources(root)
@@ -693,4 +700,75 @@ func read(path string) (string, error) {
 		return "", err
 	}
 	return string(content), nil
+}
+
+// InHistory reports a repository-relative document kept in the history
+// folder, config.DefaultHistory, whose links are not checked.
+func InHistory(document string) bool {
+	return strings.HasPrefix(document, config.DefaultHistory+"/")
+}
+
+// LinkingDocuments is every Markdown document under the root, outside the
+// history folder and other than target itself, that links to target: a
+// repository-relative file, linked by a relative path, a path from the root,
+// or a URL naming this repository, with or without a fragment. They are in
+// sorted order. It is what a retire is refused over, because a document that
+// moves into the history folder leaves every such link naming nothing.
+func LinkingDocuments(root, target string) ([]string, error) {
+	documents, err := Documents(root)
+	if err != nil {
+		return nil, err
+	}
+	home := forgeHome(root)
+	var linking []string
+	for _, document := range documents {
+		if document == target || InHistory(document) {
+			continue
+		}
+		content, err := read(filepath.Join(root, filepath.FromSlash(document)))
+		if err != nil {
+			return nil, fmt.Errorf("read %s: %w", document, err)
+		}
+		if linksTo(home, document, content, target) {
+			linking = append(linking, document)
+		}
+	}
+	return linking, nil
+}
+
+// linksTo reports whether one document's content links to target, reading its
+// links exactly as problemsIn does.
+func linksTo(home, document, content, target string) bool {
+	directory := path.Dir(document)
+	fenced := false
+	for _, raw := range strings.Split(content, "\n") {
+		if fencePattern.MatchString(strings.TrimSpace(raw)) {
+			fenced = !fenced
+			continue
+		}
+		if fenced {
+			continue
+		}
+		for _, match := range linkPattern.FindAllStringSubmatch(codeSpanPattern.ReplaceAllString(raw, ""), -1) {
+			written := strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(match[1]), "<"), ">")
+			if schemePattern.MatchString(written) || strings.HasPrefix(written, "//") {
+				written = repositoryTarget(home, written)
+			}
+			reference, _, _ := strings.Cut(written, "#")
+			if unescaped, err := url.PathUnescape(reference); err == nil {
+				reference = unescaped
+			}
+			if reference == "" {
+				continue
+			}
+			linked := path.Clean(path.Join(directory, reference))
+			if strings.HasPrefix(reference, "/") {
+				linked = path.Clean(strings.TrimPrefix(reference, "/"))
+			}
+			if linked == target {
+				return true
+			}
+		}
+	}
+	return false
 }
