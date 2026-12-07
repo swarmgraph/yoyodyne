@@ -4,9 +4,9 @@ package artifact
 // it is worked out (docs/designs/documents-pass.md, decision 4).
 //
 // A short header keeps the latest revision's number; the latest revision that
-// said something, as `changed`; the latest amendment, supersession or
-// retirement, as `amended`, where that is not the `changed` one; the latest
-// approval; and `since`, how many revisions after the approved one changed
+// said something, as `changed` (neither an identity revision nor a placement
+// is one); the latest amendment, supersession or retirement, as `amended`,
+// where that is not the `changed` one; the latest approval; and `since`, how many revisions after the approved one changed
 // what the document says without being delegated. The stale report and the
 // approval state read these lines rather than a revision log, so they read
 // as they did when every revision was listed.
@@ -28,7 +28,8 @@ type Summary struct {
 	// Revision is the latest revision's number, counting from zero.
 	Revision int `json:"revision"`
 	// Changed is the latest revision that said something: every revision but
-	// one that only gave a goals document's goals their identifiers.
+	// one that only gave a goals document's goals their identifiers, and one
+	// that only placed the document in the tree (placement.go).
 	Changed Revision `json:"changed"`
 	// Amended is the latest amendment, supersession or retirement, where it is
 	// not Changed; nil where it is, or where the document has never had one.
@@ -53,8 +54,11 @@ func (s Summary) validate() []error {
 	if err := s.Changed.Validate(); err != nil {
 		problems = append(problems, fmt.Errorf("changed: %w", err))
 	}
-	if s.Changed.Action == ActionIdentified {
+	switch s.Changed.Action {
+	case ActionIdentified:
 		problems = append(problems, errors.New("changed records a revision that only gave goals their identifiers; it names the latest revision that said something"))
+	case ActionPlaced:
+		problems = append(problems, errors.New("changed records a revision that only placed the document in the tree; it names the latest revision that said something"))
 	}
 	if s.Amended != nil {
 		if err := s.Amended.Validate(); err != nil {
@@ -179,14 +183,14 @@ func (a Artifact) fold(limit int) (Summary, bool) {
 		}
 		standing := summary.Approved != nil && summary.Since == 0
 		summary.Revision, started = number, true
-		if revision.Action != ActionIdentified {
+		if !saysNothing(revision.Action) {
 			summary.Changed = revision
 		}
 		if amends(revision.Action) {
 			amended := revision
 			summary.Amended = &amended
 		}
-		if summary.Approved != nil && revision.Action != ActionIdentified && !a.delegated(revision, standing) {
+		if summary.Approved != nil && !saysNothing(revision.Action) && !a.delegated(revision, standing) {
 			summary.Since++
 		}
 		approve(number)

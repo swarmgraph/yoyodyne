@@ -430,7 +430,7 @@ func (s Store) prepareAmend(role domain.AgentRole, id string, amendment Amendmen
 	if amendment.changesNothing() {
 		return Artifact{}, "", fmt.Errorf("amending artifact %q changes nothing; name what is being amended", id)
 	}
-	amended := existing
+	amended, before := existing, body
 	if amendment.Title != nil {
 		amended.Title = strings.TrimSpace(*amendment.Title)
 	}
@@ -464,8 +464,14 @@ func (s Store) prepareAmend(role domain.AgentRole, id string, amendment Amendmen
 			body = "\n" + replacement + "\n"
 		}
 	}
+	// A revision that only places the document is recorded as the placement it
+	// is, whatever the write called it (placement.go).
+	action := ActionAmended
+	if isPlacement(existing, before, amended, body) {
+		action = ActionPlaced
+	}
 	amended.Revisions = append(append([]Revision(nil), existing.Revisions...), Revision{
-		Action: ActionAmended,
+		Action: action,
 		By:     role,
 		At:     now.UTC(),
 		Reason: strings.TrimSpace(amendment.Reason),

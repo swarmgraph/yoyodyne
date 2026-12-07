@@ -318,9 +318,11 @@ func (a Artifact) approvalProblems() []error {
 	if a.Base != nil && a.Base.Approved != nil {
 		previous = a.Base.Approved.Revision
 		// Her approval of the revision the header names as its latest is of
-		// its changed line: an identity revision is never approved, so the
-		// latest revision she approved is the latest that said something.
-		if approved := a.Base.Approved; approved.By == ApproverProductManager && approved.Revision == a.Base.Revision {
+		// its changed line where it was recorded with it: an identity revision
+		// is never approved. A placement she approved is recorded after the
+		// changed line, which no longer shows it, and was checked when it was
+		// recorded, as a revision a short header no longer holds is below.
+		if approved := a.Base.Approved; approved.By == ApproverProductManager && approved.Revision == a.Base.Revision && !approved.At.After(a.Base.Changed.At) {
 			if delegated, why := a.Rewording(a.Base.Changed); !delegated {
 				problems = append(problems, fmt.Errorf("approved is the %s's, and revision %d is not hers to approve: %s",
 					domain.RoleProductManager.Title(), approved.Revision, why))

@@ -325,8 +325,11 @@ func (s Store) renderCandidate(recorded Artifact, body, from string) (ConfirmedD
 func DelegatedApprovalReason(revision Revision) string {
 	item, _ := DirectingItem(revision.Reason)
 	change := "amendment"
-	if revision.Action == ActionCreated {
+	switch revision.Action {
+	case ActionCreated:
 		change = "creation"
+	case ActionPlaced:
+		change = "placement"
 	}
 	return fmt.Sprintf("%s - approved by the %s, who recorded this %s as consistent with intent; a change consistent with the goals is hers to approve under the operator's ruling of 2026-09-26, so he was not asked",
 		item, domain.RoleProductManager.Title(), change)
@@ -371,12 +374,12 @@ func IntentKind(kind Kind) bool {
 	return false
 }
 
-// ConsistentIntentClaim reports whether a revision is a creation or an
-// amendment its owner recorded as consistent with intent, directed by a work
+// ConsistentIntentClaim reports whether a revision is a creation, an
+// amendment or a placement its owner recorded as consistent with intent, directed by a work
 // item.
 func ConsistentIntentClaim(revision Revision) bool {
 	_, directed := DirectingItem(revision.Reason)
-	return (revision.Action == ActionAmended || revision.Action == ActionCreated) && revision.Intent == IntentConsistent && directed
+	return carriesIntent(revision.Action) && revision.Intent == IntentConsistent && directed
 }
 
 // Validate checks that the saved bytes and saved identity describe one file.
