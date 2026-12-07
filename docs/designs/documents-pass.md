@@ -15,20 +15,20 @@ covers:
     - internal/dashboard
     - internal/orchestrator/headerlanding.go
     - internal/staleness
-checked_at: 18f95d67367043e143bf63425b25a8c62379d7df
+checked_at: b0525bce40a9bf72ad8e8e5d97cc6dc17acdcdee
 status: active
-revision: 7
+revision: 8
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T02:02:12.218701Z
-    reason: 'yoyodyne-okuj: names the build pieces the placement pass in decision 4 needs (revision 6, in the merge queue as pull request 3980): the placement record (piece 15), one piece for the weekly header landing writing built and the Part of line, combined because each part alone is under about 150 lines (piece 16), and the guides already within the limit (piece 17); piece 13 now takes every guide over 60 KB. Marks pieces 1 and 3 as on main at ff237867fe. Existing numbers are kept so items citing them still resolve.'
+    at: 2026-12-07T03:02:46.846297Z
+    reason: 'yoyodyne-okuj: decision 4 (revision 6) says the weekly header landing rewrites a Part of line that no longer matches the chain of parents, and build piece 16 (revision 7) builds that; decision 14 still said such a line puts the document on the list of documents due. This makes decision 14 agree with decision 4: the mismatch is reported, never refused, and mended by the header landing with no revision. Nothing else in the design changes.'
 approved:
     policy: approvals.designs
-    revision: 7
+    revision: 8
     by: harness
-    at: 2026-12-07T02:02:12.218701Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5261, for document-5261.1 under the automatic approval policy
+    at: 2026-12-07T03:02:46.846297Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5273, for document-5273.1 under the automatic approval policy
 ---
 # One pass over the whole document set
 
@@ -248,7 +248,11 @@ A new check runs in `make test` and calls no model. It checks:
 - every link in `docs/` outside `docs/history` resolves, as the link check already does;
 - each `Part of` line matches its parent chain.
 
-**When it refuses.** While any document in the tree has no parent, the check reports what it found and fails nothing new, so placing documents can go on one landing at a time. From the landing that places the last one, every rule above fails `make test`, with two exceptions that stay reported only. A `Part of` line that no longer matches is reported and put on the list of documents due as needs update, because moving a document that has children leaves its descendants' lines wrong for a few landings and a landing carries one file. Code no part covers stays a reported count until the parts reach it. The history rule and the link rule refuse from the start, as links do today.
+**When it refuses.** While any document in the tree has no parent, the check reports what it found and fails nothing new, so placing documents can go on one landing at a time. From the landing that places the last one, every rule above fails `make test`, with two exceptions that stay reported only. Code no part covers stays a reported count until the parts reach it. The history rule and the link rule refuse from the start, as links do today.
+
+**A `Part of` line that no longer matches.** This is reported, never refused, and the harness mends it: the weekly header landing rewrites the line to the current chain of parents, with no revision, as decision 4 says (build piece 16). The document is not put on the list of documents due for it, because its owner has nothing to decide: the parent is already chosen and recorded, and only the line the harness writes from it is out of date. The rule stays reported only because moving a document that has children leaves its descendants' lines wrong until the next weekly landing, and a document landing carries one file. Until piece 16 lands, the check reports the mismatch and nothing mends it, which costs a reader a wrong line under a title and nothing else.
+
+Rejected: putting such a document on the list of documents due as needs update, as this decision first said, because it would spend one upkeep turn and one reviewed landing per descendant on a line no role chooses.
 
 `yoyo document tree [id]` prints the tree from any document down, each with its level, size against its limit, built value and state.
 
