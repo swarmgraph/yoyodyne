@@ -11,105 +11,26 @@ covers:
     - internal/config/scaffold.go
     - internal/cli/cli.go
     - internal/cli/doctor.go
-checked_at: d7b37999fed3cbd2d06b384cce12d32f1599ba69
+checked_at: d0de392150daf16713b85fba889bd393494a6095
+built: partly built
+parent: configuration
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-09-01T19:35:00Z
-      reason: drafted by the developer under yoyodyne-ifd.36, carried whole to the architect, and ratified with amendments recorded in conversation - the authority paragraph rebound to authority-by-capability and configuration-never-grants-authority with role definitions excluded from materialization, draft scaffolding replaced by the ratification decisions, and conversion output placed under the working-tree publication rule. The four questions the draft asked the architect are answered in its Decided-at-ratification section
-    - action: amended
-      by: architect
-      at: 2026-09-07T00:30:00Z
-      reason: 'yoyodyne-ifd.294 - the config.lock baseline ratified as a contract: bundle name, bundle revision digest, per-value digests and never values, a version field, generated and committed, nothing in the load path reading it, held by a conformance test; recorded in the baseline section, the 2026-09-02 ratification entries confirmed present'
-    - action: amended
-      by: architect
-      at: 2026-09-25T04:00:00Z
-      reason: approved amendment eb9b385e from yoyodyne-ifd.418 - the same retirement; 'already applies' in place of 'in force'
-    - action: amended
-      by: architect
-      at: 2026-10-07T15:09:27.091741Z
-      reason: 'yoyodyne-ifd.434.8: section 6 added. Values the harness recommends (checks, landing checks, developer models and slots, recurring task schedules and models, numeric limits) are decided by the development manager and applied by a typed write refused for anything naming an agent, role, persona, remit, role definition, account, or approval policy; the value reaches the committed file through the reviewed path documents use, bound to the value the role saw, written safely with its baseline in one change, and an uncertain outcome is settled before any retry; drift and doctor say who applied it; race check narrowing is ruled under the operator''s October 3 conditions; the closing question to the operator is decided rather than left open. Resubmitted unchanged after the previous runs judged nothing: one check stopped by its time limit, one push refused by the forge''s own server error.'
-    - action: amended
-      by: architect
-      at: 2026-10-14T06:43:09.156035Z
-      reason: 'yoyodyne-ifd.437.36: section 3 said the conversion commands land ''the way approved artifact writes already do'', meaning by the operator''s own commit; approved documents now land through a reviewed run, as the artifact contract states. The paragraph now says the conversion output stays in the operator''s working tree because the operator ran the command there, that runs still refuse to start over it uncommitted, and that a value a role applies lands through the reviewed run of section 6 instead. Nothing else changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-07T05:37:53.155919Z
-      reason: The MCP tools and scheduled message intake designs both ask this section's refused list to name their settings. It now names mcp, mcp_tools and intake, with the reason each stays the operator's. These keys were already refused, because every key not on the list is, so what a role may apply does not change. Written from a read at main 52f8379d.
-    - action: amended
-      by: architect
-      at: 2026-11-21T23:50:39.067914Z
-      reason: Section 8 of the factory cost design says these seven settings join the values the development manager decides, in a revision of this section. This adds them to the table with their bounds, and says removing the reading helper from one agent stays the operator's. The rest of the subsection is unchanged. Written from a read at main fe2db3d373d6.
-    - action: amended
-      by: architect
-      at: 2026-11-22T02:55:59.582843Z
-      reason: 'Brings the table into line with the key list held in internal/config/roleapply.go (read at a8810f34): adds main_checks, the check intervals and an agent''s time_limits, rules those and the program manager trigger keys as the only keys under a named agent a role may apply, holds full_pass_every to 1 to 12 hours as the factory cost design''s section 8 now says, and states what is built: the list and refusal exist, called only by tests; the typed write is not built.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T03:43:45.260074Z
-      reason: 'Section 3 described yoyo config materialize and extract without saying they are not built. Read at main 3220fd777: internal/cli/drift_test.go exercises yoyo init and yoyo config baseline as the only writers of config.lock, and no test exercises materialize or extract. The section now says so, names the manual steps as the way until they are built, and keeps their design unchanged.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T04:08:52.80704Z
-      reason: 'The baseline file at main 3220fd777 records plain values for settings and digests only for persona text, while this section said digests and never values. Read lock.go and drift.go and ratify what is built: the drift report has to show what a value was, and the file holds only template content. Also names yoyo config baseline, says adopt is not built and how an improvement is taken meanwhile, and states the cost of a baseline recorded late.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T05:33:32.374272Z
-      reason: The closing list still left projects that predate the baseline file open, though yoyo config baseline is built and section 4 describes it and its cost. The bullet leaves the list, a paragraph says what is decided, and rebuilding a baseline by matching current values is rejected. Written from a read at main 62d9a16a5.
-    - action: amended
-      by: architect
-      at: 2026-12-03T23:52:28.371949Z
-      reason: 'yoyodyne-ihd7.8: adds the list of code this design describes, read at main 11140936a4: the baseline file, the comparison with the bundle, the list of values a role may apply, the scaffold that writes the configuration and its baseline, the command that prints the comparison, and the doctor notice. The planned conversion commands are not built, so they are not listed. The section''s words are unchanged.'
-approvals:
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-10-07T15:09:27.091741Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 567, for document-567.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-10-14T06:43:09.156035Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 903, for document-903.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 5
-      by: harness
-      at: 2026-11-07T05:37:53.155919Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2402, for document-2402.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 6
-      by: harness
-      at: 2026-11-21T23:50:39.067914Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3355, for document-3355.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 7
-      by: harness
-      at: 2026-11-22T02:55:59.582843Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3372, for document-3372.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 8
-      by: harness
-      at: 2026-11-22T03:43:45.260074Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3391, for document-3391.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 9
-      by: harness
-      at: 2026-11-22T04:08:52.80704Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3394, for document-3394.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 10
-      by: harness
-      at: 2026-11-22T05:33:32.374272Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3404, for document-3404.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 11
-      by: harness
-      at: 2026-12-03T23:52:28.371949Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4994, for document-4994.1 under the automatic approval policy
+revision: 12
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-03T23:52:28.371949Z
+    reason: 'yoyodyne-ihd7.8: adds the list of code this design describes, read at main 11140936a4: the baseline file, the comparison with the bundle, the list of values a role may apply, the scaffold that writes the configuration and its baseline, the command that prints the comparison, and the doctor notice. The planned conversion commands are not built, so they are not listed. The section''s words are unchanged.'
+approved:
+    policy: approvals.designs
+    revision: 12
+    by: harness
+    at: 2026-12-07T14:02:09.111733Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5414, for document-5414.1 under the automatic approval policy
 ---
 # Portable agent configuration
+
+Part of: configuration
 
 It serves the goal "Keep roles, policies, and provider selection configurable
 without making safety invariants optional."
