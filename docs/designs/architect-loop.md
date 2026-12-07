@@ -7,79 +7,26 @@ supports:
 covers:
     - internal/orchestrator/conversationlanding.go
     - internal/orchestrator/standingrulings.go
-checked_at: 5d6a5397936996b589c0b497f09f2d346fd005f5
+checked_at: d0d095c858c23822ee409c68d0862efb37ebf981
+built: partly built
+parent: conversations
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-09-25T10:00:00Z
-      reason: yoyodyne-ifd.339 - the architect's recurring pass designed on the operator's four shaping constraints; decided-versus-landed reconciliation as the first shipment, the pass windowed to landings since the last, findings naming instances, proposals through existing gates, and the one derivation the harness supplies so the pass reads rather than reconstructs
-    - action: amended
-      by: architect
-      at: 2026-10-14T10:23:39.213147Z
-      reason: 'Part of renaming the product manager role to Lead Product Manager where a person reads it (yoyodyne-ifd.437.10): two places in ''What a pass is'' and the third binding constraint. Nothing else changes; the stale ''daily'' cadence is left to its own item, yoyodyne-ifd.434.18.'
-    - action: amended
-      by: architect
-      at: 2026-10-19T03:54:46.918009Z
-      reason: 'Approved amendments 72766a9d and 2f99afd2: a pass runs in its own conversation beside the scheduler''s pull, one at a time in a conversation and several conversations at once up to a bound, replacing ''at most one firing per scheduler pull''. The schedule is the project''s, no longer ''daily''. Revisions and decisions on proposed changes are the architect''s own, confirmed under the kind''s approval policy, never recorded by the operator, which the autonomy goal requires. Invariant changes are held in the pass record until the architect can submit them. Adds what a pass starts from, as ruled on October 5 for bounded pass context (yoyodyne-ifd.430.47).'
-    - action: amended
-      by: architect
-      at: 2026-11-19T10:05:19.554207Z
-      reason: 'Carries approved amendment-0d2fe158: an architect item counts as landed only when each document it names by path or identifier has a revision opening with its identifier, now that the closing fix (yoyodyne-ifd.437.47) has landed; records that an invariant revision closes no item. Answers reviewer report-e7be3aa6: invariant changes are now sent as typed writes (yoyodyne-0bj landed Nov 5), so the pass no longer holds them. amendment-34e202fb was already carried.'
-    - action: amended
-      by: architect
-      at: 2026-11-19T16:34:42.199687Z
-      reason: 'Replaces the retired word for a required check in four places with ordinary words, under the operator''s November 8 rule, as part of replacing retired words in the architect''s documents (yoyodyne-ifd.437.21): the spending pause holding a pass back, the third constraint now ''Through the usual routes'', a finding going through the route for its kind, and ''a check a change must pass''. Nothing else changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T21:24:30.446026Z
-      reason: 'Design review against the code at main 7120a8560: the list of approved changes not yet written into their documents, and the unlanded field, are not built, so the section now says so and says how the architect covers the gap until they are; the closing of ruled items is built and is described as built. Build work reported to the Lead Product Manager.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T22:45:44.570844Z
-      reason: 'Part of checking every design against the code at main 7120a8560: the window over what landed is not built as this section said. What is built is the check that skips a scheduled pass when nothing it would be handed has moved, plus the bounded start with reads on demand. The section now says which parts are built, keeps the marker as the decided design, and says how a pass takes its window until the marker exists.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T17:32:23.673311Z
-      reason: 'Coverage header and check against the code at main 5d6a53979369, for the coverage headers work (yoyodyne-ihd7.8). The closing of ruled items is built as described; the section now adds what the code also does: a parked item is never closed, an item waiting on unfinished work closes after it, a reopened item stays open, and only the item''s own text is read for document names. It adds that a pass is no longer handed an item whose ruling stands, replacing the sentence saying every open item is handed. The opening''s first sentence is reworded in plain words.'
-approvals:
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-10-14T10:23:39.213147Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 924, for document-924.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-10-19T03:54:46.918009Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1250, for document-1250.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-11-19T10:05:19.554207Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3066, for document-3066.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-11-19T16:34:42.199687Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3100, for document-3100.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 5
-      by: harness
-      at: 2026-11-22T21:24:30.446026Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3575, for document-3575.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 6
-      by: harness
-      at: 2026-11-22T22:45:44.570844Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3577, for document-3577.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 7
-      by: harness
-      at: 2026-12-03T17:32:23.673311Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4690, for document-4690.1 under the automatic approval policy
+revision: 8
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-03T17:32:23.673311Z
+    reason: 'Coverage header and check against the code at main 5d6a53979369, for the coverage headers work (yoyodyne-ihd7.8). The closing of ruled items is built as described; the section now adds what the code also does: a parked item is never closed, an item waiting on unfinished work closes after it, a reopened item stays open, and only the item''s own text is read for document names. It adds that a pass is no longer handed an item whose ruling stands, replacing the sentence saying every open item is handed. The opening''s first sentence is reworded in plain words.'
+approved:
+    policy: approvals.designs
+    revision: 8
+    by: harness
+    at: 2026-12-07T21:11:48.337665Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5481, for document-5481.1 under the automatic approval policy
 ---
 # The architect loop: a windowed pass over what landed, reconciling decisions against documents first
+
+Part of: conversations
 
 ## What this is for
 
