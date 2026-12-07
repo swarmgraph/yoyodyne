@@ -522,8 +522,9 @@ reason it is never long, so a list the page starts drawing cannot stay short
 unnoticed. Run `go run ./internal/dashboard/fixtureserver -scenario long` to
 look at it in your own browser.
 
-Besides the readiness test, four checks run in both windows, each as one test
-for each list or section so a failure names what it found:
+Besides the readiness test, five checks run. The first four run in both
+windows, each as one test for each list or section so a failure names what it
+found:
 
 - `tests/order.spec.js`: on the busy sample, the main page's sections appear
   in the order `sections.json` lists, by each heading's name without the
@@ -537,6 +538,22 @@ for each list or section so a failure names what it found:
 - `tests/fit.spec.js`: on the long sample, the page does not scroll sideways
   and nothing in its header or in any section reaches past the window's right
   edge.
+- `tests/documents.spec.js`: on the `documents` sample, whose reading is
+  `internal/dashboard/testdata/fixtures/documents-tree.json` and whose one
+  document's text is under `testdata/fixtures/documents`, the Design Documents
+  page's tree. It checks the summary of how much needs work; that branches
+  open and close with their caret and start closed below level 1; that each
+  line shows its built value, then its state, then its size against its
+  limit; the filter and the switch for only what can be worked now; that each
+  name links to `/documents/<id>` in a tab of its own, with nothing on the
+  page cancelling a click made with Cmd, Ctrl or the middle button; that the
+  page at that address shows the document's header and text and the commit;
+  and that an id naming no document gets the answer for a path the dashboard
+  does not serve. These run in both windows, except the test that clicks a
+  name with Ctrl or Cmd held and follows the new tab: it runs only in the desktop
+  window, and only in `make dashboard-browser`. In the one-process run it is
+  skipped, because Chromium as one process closes when a second page opens,
+  so it is counted as skipped there and not as run.
 
 `lists.js` says how each test finds a list (the part of the page it sits in,
 its heading, and its rows) and how many entries the long sample gives it, so a
@@ -566,8 +583,9 @@ such line for each sample a test opened, and one for tests that ended before
 opening any sample, such as a test whose browser did not start:
 
 ```
-dashboard browser tests: 98 tests ran: 98 passed, 0 marked as expected to fail and still failing, 0 failed
+dashboard browser tests: 109 tests ran: 109 passed, 0 marked as expected to fail and still failing, 0 failed, 1 skipped
   on the busy sample: 2 tests ran: 2 passed, 0 marked as expected to fail and still failing, 0 failed
+  on the documents sample: 11 tests ran: 11 passed, 0 marked as expected to fail and still failing, 0 failed
   on the long sample: 95 tests ran: 95 passed, 0 marked as expected to fail and still failing, 0 failed
   on the quiet sample: 1 test ran: 1 passed, 0 marked as expected to fail and still failing, 0 failed
 ```

@@ -52,7 +52,9 @@ type stubReader struct {
 	backlog readmodel.Backlog
 	// documents is what DesignDocuments answers.
 	documents readmodel.DesignDocuments
-	failure   error
+	// texts is what DocumentText answers, by "<commit>:<path>".
+	texts   map[string]string
+	failure error
 }
 
 func (r stubReader) Standing(context.Context) (readmodel.Standing, error) {
@@ -103,6 +105,17 @@ func (r stubReader) Backlog(context.Context) (readmodel.Backlog, error) {
 
 func (r stubReader) DesignDocuments(context.Context) (readmodel.DesignDocuments, error) {
 	return r.documents, r.failure
+}
+
+func (r stubReader) DocumentText(_ context.Context, commit, path string) ([]byte, error) {
+	if r.failure != nil {
+		return nil, r.failure
+	}
+	text, found := r.texts[commit+":"+path]
+	if !found {
+		return nil, errors.New("git show: not found")
+	}
+	return []byte(text), nil
 }
 
 // world is one server, bound in name only, and the handler that answers for it.

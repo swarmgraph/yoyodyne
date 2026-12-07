@@ -43,10 +43,23 @@
       <p id="documents-summary"></p>
       <p id="documents-stale" class="banner" role="status" hidden></p>
       <p id="documents-links" class="footnote" hidden></p>
+      <p id="documents-epics" class="footnote" hidden></p>
+      <p class="footnote">Contradictions between documents are not counted yet, so no line says whether a document disagrees with the one above it.</p>
       <form id="documents-controls" class="backlog-controls">
-        <label class="check"><input id="documents-current" type="checkbox"> show the documents that are current</label>
+        <label for="documents-filter">Show
+          <select id="documents-filter">
+            <option value="all">every document</option>
+            <option value="needs review">only documents needing review</option>
+            <option value="needs update">only documents needing an update</option>
+            <option value="either">documents needing review or an update</option>
+          </select>
+        </label>
+        <label class="check"><input id="documents-workable" type="checkbox"> only what can be worked now</label>
       </form>
       <div id="documents-groups"></div>
+      <h3 id="tree-heading">The document tree</h3>
+      <p class="footnote">Each name opens that document in a tab of its own. A caret opens or closes the documents under it.</p>
+      <ul id="documents-tree" class="document-tree" aria-labelledby="tree-heading"></ul>
     </section>
   </div>
 </main>

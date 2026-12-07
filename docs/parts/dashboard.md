@@ -47,11 +47,11 @@ This description was written on December 3, 2026 from six code files in the dash
 
 ## What the part does
 
-The dashboard is a web server on this machine that shows the harness's read model to a browser on this machine and to nothing else. It serves four pages: the main page, a backlog page, a delivery page, and a Design Documents page. Each page is static text compiled into the binary, filled in by the page's own script from answers the server gives as JSON.
+The dashboard is a web server on this machine that shows the harness's read model to a browser on this machine and to nothing else. It serves five pages: the main page, a backlog page, a delivery page, a Design Documents page, which draws the document tree, and a page for one document at `/documents/<id>`, which each name on that tree links to. Each page is static text compiled into the binary, filled in by the page's own script from answers the server gives as JSON.
 
 It reads, and takes exactly three acts besides: approve, decline, and ask about one thing waiting on the operator's decision. Every act is carried out by the same code the command line runs for the same decision, and recorded the same way. The dashboard owns no workflow, conversation, provider, or configuration state. What it holds is its tokens and the latest copy of each reading, in memory, for as long as the process runs; restarting it loses nothing, because the history is in the durable records it reads.
 
-The readings it serves are: the standing (what is running and waiting), the owner summary for today or the last seven days, the throughput, the spend, the delivery measures, what the spend accomplished, every document that covers code and where it stands against the target branch, every work item the tracker holds for the backlog page, one work item whole for the card the page opens, and one program manager instance's lane report.
+The readings it serves are: the standing (what is running and waiting), the owner summary for today or the last seven days, the throughput, the spend, the delivery measures, what the spend accomplished, every document in the document tree and where each that covers code stands against the target branch, one document's header and text as the target branch holds them at the commit that reading names, read from Git rather than the checkout, every work item the tracker holds for the backlog page, one work item whole for the card the page opens, and one program manager instance's lane report.
 
 ## Rules that must hold
 

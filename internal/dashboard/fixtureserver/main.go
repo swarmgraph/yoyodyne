@@ -54,6 +54,9 @@ type scenario struct {
 	// long is the long sample (long.go), built from the busy sample's
 	// fixtures rather than named ones.
 	long bool
+	// documents is the fixture the Design Documents page's reading is served
+	// from, in place of `documents.json`.
+	documents string
 }
 
 // scenarios are the same pairings testdata/render.js renders, so a capture and
@@ -68,7 +71,10 @@ var scenarios = map[string]scenario{
 	"unreadable": {standing: "standing-unreadable", throughput: "throughput-unreadable", spend: "spend-unreadable"},
 	"loading":    {pending: true},
 	"long":       {long: true},
-	"refused":    {refused: "the state root could not be resolved: open /Users/somebody/Library/Application Support/Yoyodyne/state: permission denied"},
+	// documents is the quiet dashboard with a document tree on its Design
+	// Documents page, and the documents its lines link to under documents/.
+	"documents": {standing: "standing-quiet", throughput: "throughput-quiet", spend: "spend-quiet", documents: "documents-tree"},
+	"refused":   {refused: "the state root could not be resolved: open /Users/somebody/Library/Application Support/Yoyodyne/state: permission denied"},
 }
 
 // fixtureReader is a read model that answers from fixtures. A work item is
@@ -83,6 +89,9 @@ type fixtureReader struct {
 	spend      readmodel.Spend
 	pending    bool
 	refused    error
+	// documents names the fixture DesignDocuments answers from, empty for
+	// `documents.json`.
+	documents string
 	// aliases is the original of every identifier and name the long sample
 	// gave a repeat, so the card or report opened on a repeat is the one it
 	// repeats.
@@ -194,13 +203,31 @@ func (r fixtureReader) DesignDocuments(ctx context.Context) (readmodel.DesignDoc
 		return readmodel.DesignDocuments{}, r.refused
 	}
 	var answer readmodel.DesignDocuments
-	if err := load(r.dir, "documents", &answer); err != nil {
+	name := "documents"
+	if r.documents != "" {
+		name = r.documents
+	}
+	if err := load(r.dir, name, &answer); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return readmodel.DesignDocuments{Documents: []readmodel.DesignDocument{}}, nil
 		}
 		return readmodel.DesignDocuments{}, err
 	}
 	return answer, nil
+}
+
+// DocumentText answers one document's file from the fixtures' documents
+// folder by its file name, whatever the commit, and a file with none is Git
+// holding nothing at that path.
+func (r fixtureReader) DocumentText(ctx context.Context, _, path string) ([]byte, error) {
+	if r.pending {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	if r.refused != nil {
+		return nil, r.refused
+	}
+	return os.ReadFile(filepath.Join(r.dir, "documents", filepath.Base(path)))
 }
 
 // Delivery answers no scenario's delivery page yet: that page is drawn by its
@@ -243,7 +270,7 @@ func load(dir, name string, into any) error {
 }
 
 func reader(dir string, s scenario) (dashboard.Reader, error) {
-	r := fixtureReader{dir: dir, pending: s.pending}
+	r := fixtureReader{dir: dir, pending: s.pending, documents: s.documents}
 	if s.refused != "" {
 		r.refused = errors.New(s.refused)
 	}

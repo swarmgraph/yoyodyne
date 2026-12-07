@@ -18,6 +18,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/doccheck"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
+	"github.com/mason-bryant/yoyodyne/internal/maystart"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -51,7 +52,16 @@ type DesignDocumentSources struct {
 	// UpkeepRoom reads how many places for waiting documents the architect's
 	// document upkeep conversation has free. Nil reads none.
 	UpkeepRoom func() (int, error)
-	Now        func() time.Time
+	// Tree asks for the document tree the Design Documents page draws: every
+	// document in it with its level and its size at the reading's commit.
+	// `yoyo status` leaves it off, since it shows none of it.
+	Tree bool
+	// Scope reads the open epics and the code their members touch while epic
+	// mode is on, the same reading `yoyo document due` marks documents by, so
+	// the page can say which documents due can be worked now. Nil, or a scope
+	// that is off, makes every document due one that can.
+	Scope func(context.Context) (maystart.Scope, error)
+	Now   func() time.Time
 }
 
 // DesignDocuments is the reading.
@@ -95,6 +105,20 @@ type DesignDocuments struct {
 	// read.
 	UpkeepFull    bool   `json:"upkeep_full,omitempty"`
 	UpkeepProblem string `json:"upkeep_problem,omitempty"`
+	// Tree is every document in the document tree, for the page's tree, and
+	// Overview the id at its top, empty where none is recorded. Both are empty
+	// where the tree was not asked for.
+	Tree     []TreeDocument `json:"tree,omitempty"`
+	Overview string         `json:"overview,omitempty"`
+	// EpicMode says epic mode is on, so a document due outside the open epics
+	// waits until it ends (decision 16). WorkableNow counts the documents due
+	// that can be worked now and WaitingForEpics those that wait;
+	// ScopeProblem says why the open epics could not be read, in which case
+	// every document due is counted as one that can be worked now.
+	EpicMode        bool   `json:"epic_mode,omitempty"`
+	WorkableNow     int    `json:"workable_now"`
+	WaitingForEpics int    `json:"waiting_for_epics"`
+	ScopeProblem    string `json:"scope_problem,omitempty"`
 }
 
 // DesignDocument is one document on the page.
@@ -123,6 +147,9 @@ type DesignDocument struct {
 	CompareURL string `json:"compare_url,omitempty"`
 	// OpenURL opens the document's reading copy in the configured editor.
 	OpenURL string `json:"open_url,omitempty"`
+	// WorkableNow says a document due can be worked now: epic mode is off, or
+	// the document is inside an open epic. It is false for a current one.
+	WorkableNow bool `json:"workable_now,omitempty"`
 }
 
 // ReadDesignDocuments takes the reading. An error is the documents or the
@@ -184,6 +211,32 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 			reading.LinkProblem = "the reading copy of the documents could not be refreshed: " + err.Error()
 		}
 	}
+	if sources.Tree {
+		readable := copyFolder
+		if reading.LinkProblem != "" {
+			readable = ""
+		}
+		// The tree's sizes are read from the same copy, so each document in it
+		// is copied once for each commit rather than read from Git on every
+		// reading. Each is copied on its own, so one the branch does not hold
+		// costs its own size and not the Open links.
+		if readable != "" {
+			for _, document := range documents {
+				if inTree(document) {
+					_, _ = doccoverage.RefreshReadingCopy(ctx, sources.Git, sources.StateRoot, head, []string{document.Path})
+				}
+			}
+		}
+		reading.Tree, reading.Overview = readTree(ctx, sources.Git, documents, head, readable)
+	}
+	var scope maystart.Scope
+	if sources.Scope != nil {
+		if scope, err = sources.Scope(ctx); err != nil {
+			reading.ScopeProblem = "which documents are inside the open epics could not be read, so every document due is counted as one that can be worked now: " + err.Error()
+			scope = maystart.Scope{}
+		}
+	}
+	reading.EpicMode = scope.On
 	web := ""
 	if sources.Remote != "" {
 		web = doccoverage.WebRepository(sources.Git.RemoteURL(ctx, sources.Remote))
@@ -214,6 +267,15 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 			reading.NeedsReview++
 		default:
 			reading.Current++
+		}
+		if standing.State != doccoverage.StateCurrent {
+			// The inside test of decision 16, as `yoyo document due` applies it.
+			_, document.WorkableNow = scope.Inside(standing.Document.Answers, standing.Document.Covers)
+			if document.WorkableNow {
+				reading.WorkableNow++
+			} else {
+				reading.WaitingForEpics++
+			}
 		}
 		reading.Documents = append(reading.Documents, document)
 	}
