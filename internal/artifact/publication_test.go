@@ -79,7 +79,7 @@ func TestWaitingCreationAlreadyTranscribedOnlyConfirmsMatchingContent(t *testing
 	if err != nil || !automatic {
 		t.Fatalf("confirmation: %v, %v", automatic, err)
 	}
-	if len(candidate.Artifact.Revisions) != 2 || candidate.Before == "" {
+	if candidate.Artifact.RevisionNumber() != 1 || candidate.Before == "" {
 		t.Fatal("existing document was not safely revised")
 	}
 	proposal.Body = "# Different words"
@@ -148,7 +148,7 @@ func TestOperatorApprovalPreparesACandidateForAnyRevisionWithoutWritingPrimary(t
 				t.Fatal(err)
 			}
 			approval, _ := candidate.Artifact.LatestApproval()
-			if !candidate.OperatorApproved() || approval.By != ApproverOperator || approval.Policy != "" || approval.Revision != len(candidate.Artifact.Revisions)-1 {
+			if !candidate.OperatorApproved() || approval.By != ApproverOperator || approval.Policy != "" || approval.Revision != candidate.Artifact.RevisionNumber() {
 				t.Fatalf("approval = %+v", approval)
 			}
 			if candidate.Before != DocumentIdentity(before) || !strings.Contains(candidate.Content, "A wider boundary") {
@@ -209,7 +209,7 @@ func TestARulesDocumentCreatedConsistentIsApprovedByTheLeadProductManager(t *tes
 					t.Fatalf("Load() error = %v, problems = %v", err, set.Problems)
 				}
 				landed, found := set.Find("operating-rules")
-				if !found || landed.ApprovalState() != ApprovalApproved || landed.Revisions[0].Intent != IntentConsistent {
+				if !found || landed.ApprovalState() != ApprovalApproved || latestRevision(landed).Intent != IntentConsistent {
 					t.Fatalf("landed = %+v, state %q", landed, landed.ApprovalState())
 				}
 				if (Policy{Goals: mode, SpecificationsHome: productHome}).RequiresFor(landed) != true {
@@ -265,14 +265,18 @@ func TestTheLeadProductManagersApprovalIsRefusedOffTheChangeDelegatedToHer(t *te
 		t.Fatalf("%v, %v", confirmed, err)
 	}
 	for name, mutate := range map[string]func(*Artifact){
-		"a fundamental revision": func(a *Artifact) { a.Revisions[0].Intent = IntentFundamental },
-		"an unmarked revision":   func(a *Artifact) { a.Revisions[0].Intent = "" },
-		"a policy":               func(a *Artifact) { a.Approvals[0].Policy = "approvals.goals" },
-		"no directing item":      func(a *Artifact) { a.Approvals[0].Reason = "approved by the Lead Product Manager" },
+		"a fundamental revision": func(a *Artifact) { a.Base.Changed.Intent = IntentFundamental },
+		"an unmarked revision":   func(a *Artifact) { a.Base.Changed.Intent = "" },
+		"a policy":               func(a *Artifact) { a.Base.Approved.Policy = "approvals.goals" },
+		"no directing item":      func(a *Artifact) { a.Base.Approved.Reason = "approved by the Lead Product Manager" },
 	} {
+		// The candidate carries the short header it renders, so the record
+		// mutated is its changed and approved lines.
 		changed := candidate.Artifact
-		changed.Revisions = append([]Revision(nil), candidate.Artifact.Revisions...)
-		changed.Approvals = append([]Approval(nil), candidate.Artifact.Approvals...)
+		base := *candidate.Artifact.Base
+		approved := *base.Approved
+		base.Approved = &approved
+		changed.Base = &base
 		mutate(&changed)
 		if err := changed.Validate(); err == nil {
 			t.Fatalf("%s: the Lead Product Manager's approval was accepted", name)

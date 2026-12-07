@@ -83,8 +83,8 @@ func TestTheOwningRoleRecordsTheWholeLifecycle(t *testing.T) {
 	if created.Path != productHome+"/brief.md" || !created.InForce() {
 		t.Fatalf("created = %#v", created)
 	}
-	if len(created.Revisions) != 1 || created.Revisions[0].By != domain.RoleProductManager || created.Revisions[0].Action != ActionCreated {
-		t.Fatalf("revisions = %#v", created.Revisions)
+	if changed, _ := created.ChangedRevision(); created.RevisionNumber() != 0 || changed.By != domain.RoleProductManager || changed.Action != ActionCreated {
+		t.Fatalf("created = %#v", created)
 	}
 	// A second file for one identity would leave whatever refers to that id
 	// holding a document nobody decided on, so creating over one is refused.
@@ -104,7 +104,7 @@ func TestTheOwningRoleRecordsTheWholeLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Amend() error = %v", err)
 	}
-	if amended.Title != title || len(amended.Revisions) != 2 || amended.Revisions[1].Action != ActionAmended {
+	if changed, _ := amended.LatestRevision(); amended.Title != title || amended.RevisionNumber() != 1 || changed.Action != ActionAmended {
 		t.Fatalf("amended = %#v", amended)
 	}
 	// Metadata is what an amendment touched, so the document below it is exactly
@@ -153,7 +153,7 @@ func TestTheOwningRoleRecordsTheWholeLifecycle(t *testing.T) {
 		t.Fatalf("problems = %v", set.Problems)
 	}
 	reloaded, found := set.Find("brief")
-	if !found || reloaded.Status != StatusSuperseded || len(reloaded.Revisions) != 4 {
+	if !found || reloaded.Status != StatusSuperseded || reloaded.RevisionNumber() != 3 {
 		t.Fatalf("reloaded = %#v", reloaded)
 	}
 }
@@ -203,17 +203,18 @@ func TestARevisionByARoleThatDoesNotOwnTheArtifactIsReported(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Amend() error = %v", err)
 	}
-	if len(amended.Revisions) != 3 || amended.Revisions[2].By != domain.RoleArchitect {
+	if changed, _ := amended.LatestRevision(); amended.RevisionNumber() != 2 || changed.By != domain.RoleArchitect {
 		t.Fatalf("amended = %#v", amended)
 	}
-	// And the crossing stays reported afterwards: the log records what happened,
-	// and an amendment by the owner does not unsay it.
+	// The owner's write leaves the short header, whose changed line is the
+	// owner's, so the report clears: the crossing is in the file's Git
+	// history, and the header checks only its changed line.
 	set, err = store.Load()
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
-	if _, reported := problemOfKind(set.ReferenceProblems, ProblemUnauthorizedRevision); !reported {
-		t.Fatalf("reference problems = %#v", set.ReferenceProblems)
+	if problem, reported := problemOfKind(set.ReferenceProblems, ProblemUnauthorizedRevision); reported {
+		t.Fatalf("reported after the owner's revision: %#v", problem)
 	}
 }
 

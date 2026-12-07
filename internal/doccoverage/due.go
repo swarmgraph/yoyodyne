@@ -88,74 +88,108 @@ func Stand(ctx context.Context, git Git, documents []Document, head string, chec
 	}
 	var standings []Standing
 	for _, document := range documents {
-		check, checked := checks[document.ID]
-		if checked && check.At.Before(document.Revised) {
-			checked = false
-		}
-		if checked {
-			onBranch, err := git.OnBranch(ctx, check.Commit, head)
-			if err != nil {
-				return nil, fmt.Errorf("read where %s was last checked: %w", document.ID, err)
-			}
-			checked = onBranch
-		}
-		if checked && check.Written != "" && document.Path != "" {
-			// A writing turn's check is stamped when the turn ends, after the
-			// revision it wrote was recorded, so the revision's time never
-			// makes the check older than the document. What says the revision
-			// waits to land is the document's own file unchanged since the
-			// turn read it; once a later landing changes it, the check is
-			// about text the document no longer holds.
-			changed, err := git.ChangesSince(ctx, check.Commit, head, []string{document.Path})
-			if err != nil {
-				return nil, fmt.Errorf("read whether %s changed since its revision was written: %w", document.ID, err)
-			}
-			checked = len(changed) == 0
-		}
-		if checked && document.CheckedAt != "" && document.CheckedAt != check.Commit {
-			// The header is later where the check's landing lies below it.
-			later, err := git.OnBranch(ctx, check.Commit, document.CheckedAt)
-			if err != nil {
-				return nil, fmt.Errorf("read where %s was last checked: %w", document.ID, err)
-			}
-			checked = !later
-		}
-		standing := Standing{Document: document, CheckedAt: document.CheckedAt}
-		switch {
-		case checked && check.Answer == AnswerUntrue:
-			standing.State, standing.CheckedAt, standing.DueSince = StateNeedsUpdate, check.Commit, check.At
-			standing.Finding = fmt.Sprintf("%s found it untrue: %s", check.by(), check.Reason)
-		case checked && check.Answer == AnswerCannotTell:
-			standing.State, standing.CheckedAt, standing.DueSince = StateNeedsReview, check.Commit, check.At
-			standing.Finding = fmt.Sprintf("%s could not tell: %s", check.by(), check.Reason)
-		case checked:
-			standing.CheckedAt = check.Commit
-		case document.CheckedAt == "":
-			if found, ok := seedFor(seeds, document); ok {
-				standing.State, standing.Finding = found.state, found.finding
-				if found.state != StateCurrent {
-					standing.DueSince = reviewReadBy
-				}
-				standings = append(standings, standing)
-				continue
-			}
-			if !document.DescribesCode() {
-				continue
-			}
-			standing.State = StateNeedsReview
-			standing.Finding = "no check of it against the code is recorded"
-			standings = append(standings, standing)
-			continue
-		}
-		if standing.State == "" && !document.DescribesCode() {
-			continue
-		}
-		if err := standing.measure(ctx, git, head); err != nil {
+		standing, listed, err := standOne(ctx, git, document, head, checks, seeds)
+		if err != nil {
 			return nil, err
 		}
-		standings = append(standings, standing)
+		if document.BuiltMissing() {
+			standing, listed = builtNotStated(standing, listed, document), true
+		}
+		if listed {
+			standings = append(standings, standing)
+		}
 	}
 	return standings, nil
+}
+
+// BuiltNotStated is what the list says of a document whose kind says whether
+// it is built and whose header does not.
+const BuiltNotStated = "built not stated"
+
+// builtNotStated puts a document whose header does not say whether it is
+// built on the list as needs review, so the upkeep run fills it in, and says
+// so beside whatever else was found. It is due from when it was last revised
+// without saying.
+func builtNotStated(standing Standing, listed bool, document Document) Standing {
+	if !listed {
+		standing = Standing{Document: document, CheckedAt: document.CheckedAt}
+	}
+	switch standing.State {
+	case "", StateCurrent:
+		standing.State, standing.DueSince = StateNeedsReview, document.Revised
+		standing.Finding = BuiltNotStated + "; its header does not say whether the code does what it describes"
+	default:
+		standing.Finding += "; " + BuiltNotStated
+	}
+	return standing
+}
+
+// standOne is where one document stands, and false where it is not listed.
+func standOne(ctx context.Context, git Git, document Document, head string, checks map[string]CheckResult, seeds map[string]seed) (Standing, bool, error) {
+	check, checked := checks[document.ID]
+	if checked && check.At.Before(document.Revised) {
+		checked = false
+	}
+	if checked {
+		onBranch, err := git.OnBranch(ctx, check.Commit, head)
+		if err != nil {
+			return Standing{}, false, fmt.Errorf("read where %s was last checked: %w", document.ID, err)
+		}
+		checked = onBranch
+	}
+	if checked && check.Written != "" && document.Path != "" {
+		// A writing turn's check is stamped when the turn ends, after the
+		// revision it wrote was recorded, so the revision's time never
+		// makes the check older than the document. What says the revision
+		// waits to land is the document's own file unchanged since the
+		// turn read it; once a later landing changes it, the check is
+		// about text the document no longer holds.
+		changed, err := git.ChangesSince(ctx, check.Commit, head, []string{document.Path})
+		if err != nil {
+			return Standing{}, false, fmt.Errorf("read whether %s changed since its revision was written: %w", document.ID, err)
+		}
+		checked = len(changed) == 0
+	}
+	if checked && document.CheckedAt != "" && document.CheckedAt != check.Commit {
+		// The header is later where the check's landing lies below it.
+		later, err := git.OnBranch(ctx, check.Commit, document.CheckedAt)
+		if err != nil {
+			return Standing{}, false, fmt.Errorf("read where %s was last checked: %w", document.ID, err)
+		}
+		checked = !later
+	}
+	standing := Standing{Document: document, CheckedAt: document.CheckedAt}
+	switch {
+	case checked && check.Answer == AnswerUntrue:
+		standing.State, standing.CheckedAt, standing.DueSince = StateNeedsUpdate, check.Commit, check.At
+		standing.Finding = fmt.Sprintf("%s found it untrue: %s", check.by(), check.Reason)
+	case checked && check.Answer == AnswerCannotTell:
+		standing.State, standing.CheckedAt, standing.DueSince = StateNeedsReview, check.Commit, check.At
+		standing.Finding = fmt.Sprintf("%s could not tell: %s", check.by(), check.Reason)
+	case checked:
+		standing.CheckedAt = check.Commit
+	case document.CheckedAt == "":
+		if found, ok := seedFor(seeds, document); ok {
+			standing.State, standing.Finding = found.state, found.finding
+			if found.state != StateCurrent {
+				standing.DueSince = reviewReadBy
+			}
+			return standing, true, nil
+		}
+		if !document.DescribesCode() {
+			return standing, false, nil
+		}
+		standing.State = StateNeedsReview
+		standing.Finding = "no check of it against the code is recorded"
+		return standing, true, nil
+	}
+	if standing.State == "" && !document.DescribesCode() {
+		return standing, false, nil
+	}
+	if err := standing.measure(ctx, git, head); err != nil {
+		return Standing{}, false, err
+	}
+	return standing, true, nil
 }
 
 // measure counts the commits to the covered code since the standing's last

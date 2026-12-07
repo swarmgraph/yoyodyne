@@ -246,6 +246,10 @@ func printChanges(stdout io.Writer, changes []staleness.Change) {
 		fmt.Fprintf(stdout, "    %s was %s %s by the %s: %s\n",
 			change.ArtifactID, action, day(change.At), change.By,
 			singleLine(change.Reason))
+		if change.History != "" {
+			fmt.Fprintf(stdout, "      its header keeps only this latest change of %s; any earlier one and its reason are in `%s`\n",
+				plural(change.Revisions, "revision", "revisions"), change.History)
+		}
 	}
 	if remaining := len(changes) - len(listed); remaining > 0 {
 		fmt.Fprintf(stdout, "    and %d earlier change(s) upstream of it\n", remaining)

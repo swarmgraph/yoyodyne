@@ -8,7 +8,8 @@ invariants. Part of [yoyo's documentation](../README.md#further-reading).*
 The documents upstream of a work item — the brief, the goals, the designs and
 specifications under `product.designs`, and the decision records under
 `product.decisions` — each carry a stable identity in frontmatter: an id, a
-kind, a lifecycle status, what they support upstream, and a revision log. It is
+kind, a lifecycle status, what they support upstream, and their latest revision
+and approval, with every earlier one in the file's Git history. It is
 the same model the invariants use rather than a second one beside it. The file
 name is the id, an id that disagrees with its file name is refused, and two
 files claiming one id refuse both, each naming the other.
@@ -61,8 +62,8 @@ recorded against the revision it was given for:
 
 That is what makes an approved goal and a draft one different things to
 everything downstream, instead of two identical documents whose difference lived
-in a chat log. Because the approval names a revision and the revision log is
-append-only, a document amended after you approved it reads as
+in a chat log. Because the approval names a revision by a number that is never
+reused, a document amended after you approved it reads as
 approved-and-amended-since rather than as approved — the approval still stands
 for what you gave it for, and the document as it now reads is not that.
 
@@ -181,10 +182,11 @@ refuse a role that does not own the kind, the way the invariants already do,
 and that is the path a document [written from a
 conversation](#writing-a-document-from-a-conversation) takes. What runs on every
 load is the other half: a document
-whose revision log records a change by a role that does not own it is reported,
-naming the file and the entries that crossed. It is reported rather than refused
-because the log is append-only, so losing the document would leave one that could
-neither load nor be corrected. None of it constrains you: the boundary is between
+whose header records a change by a role that does not own it is reported,
+naming the file and the entries that crossed, until the owner's next write
+records the owner on its `changed` line. It is reported rather than refused
+because losing the document would leave one that could neither load nor be
+corrected. None of it constrains you: the boundary is between
 agent roles, and you direct any of them.
 
 A role that meets that boundary is not left with nothing to say. It proposes the
@@ -1268,9 +1270,13 @@ mean opposite things is a reading for you or the owning role, and is not guessed
 at.
 
 Nothing is stored to make this true and nothing has to be marked. The documents'
-own revision logs and the tracker's record of when each item was admitted
-already say it, so any reading reports the same thing, a document edited by hand
-counts exactly as one amended through the harness, and there is no second
+own headers and the tracker's record of when each item was admitted already say
+it. A short header keeps the latest amendment on its `amended` or `changed` line
+and when the document last said something on its `changed` line, so it reads as
+a header listing every revision did; where an upstream document changed more than
+once since, the report gives the latest change and names `git log -p` on its
+file as where the earlier ones and their reasons are. So any reading reports the
+same thing, a document edited by hand counts exactly as one amended through the harness, and there is no second
 account of staleness that can drift from the documents it describes. What it
 costs is that it clears only where those records say so: an artifact stops being
 reported once its owner records a revision later than the change — the durable

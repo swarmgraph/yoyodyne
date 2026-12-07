@@ -33,7 +33,7 @@ func coveringDesign(id string, covers []string, checkedAt string) string {
 	for _, entry := range covers {
 		header += "    - " + entry + "\n"
 	}
-	header += "checked_at: " + checkedAt + "\n"
+	header += "checked_at: " + checkedAt + "\nbuilt: partly built\n"
 	return strings.Replace(rendered, "status: ", header+"status: ", 1) + "\nProse.\n"
 }
 
@@ -56,7 +56,7 @@ func TestDocumentCommandsAnswerFromHeadersAndHistory(t *testing.T) {
 	gitIn(t, project, "commit", "-q", "-m", "design")
 
 	stdout, stderr, code := runCLI(t, "document", "covers", "internal/queue/order.go", "--config", configPath)
-	if code != 0 || !strings.Contains(stdout, "queue (design): docs/designs/queue.md") {
+	if code != 0 || !strings.Contains(stdout, "  [partly built] queue (design): docs/designs/queue.md") {
 		t.Fatalf("covers code = %d, stdout = %q, stderr = %q", code, stdout, stderr)
 	}
 	stdout, _, code = runCLI(t, "document", "uncovered", "--config", configPath)
@@ -74,7 +74,8 @@ func TestDocumentCommandsAnswerFromHeadersAndHistory(t *testing.T) {
 	writeArtifact(t, project, "internal/queue/order.go", "package queue\n\nfunc Next() {}\n")
 	gitIn(t, project, "commit", "-q", "-am", "change the queue")
 	stdout, _, code = runCLI(t, "document", "behind", "--config", configPath)
-	if code != 0 || !strings.Contains(stdout, "queue: needs review") || !strings.Contains(stdout, "1 commit to the code it covers") {
+	// The built value comes first on the line.
+	if code != 0 || !strings.Contains(stdout, "[partly built] queue: needs review") || !strings.Contains(stdout, "1 commit to the code it covers") {
 		t.Fatalf("behind after a change code = %d, stdout = %q", code, stdout)
 	}
 	// The list of documents due names the same document with what was found of

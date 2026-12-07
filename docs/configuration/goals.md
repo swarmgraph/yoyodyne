@@ -487,8 +487,14 @@ rather than restated here. The counts say how many admitted items were judged
 and how many were not, so what this could not answer for is never silence.
 
 **Nothing is stored.** Staleness is a comparison over records that already
-exist — each artifact's revision log, and the tracker's record of when an item
-was admitted — rather than a mark somebody writes. So a document edited by hand
+exist — each artifact's header, and the tracker's record of when an item
+was admitted — rather than a mark somebody writes. A header in the short form
+keeps its latest amendment on its `amended` or `changed` line, and when the
+document last said something on its `changed` line, so it is reported exactly
+as a header listing every revision was. Where an upstream document changed more
+than once since, the report gives the latest change with its reason, says how
+many revisions the document has had, and names `git log -p` on its file as where
+the earlier ones are. So a document edited by hand
 counts exactly as one amended through the harness, a process that dies between
 the amendment and anything else leaves nothing unmarked, and there is no second
 account of staleness that can disagree with the documents. What it costs is

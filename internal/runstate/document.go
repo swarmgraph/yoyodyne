@@ -345,11 +345,11 @@ func (s State) DocumentItemSays() string {
 // first word, which is how an owning role records the item a revision was
 // written for ("yoyodyne-ifd.433.11: ...").
 func DocumentAnswers(document artifact.ConfirmedDocument) string {
-	revisions := document.Artifact.Revisions
-	if len(revisions) == 0 {
+	latest, ok := document.Artifact.LatestRevision()
+	if !ok {
 		return ""
 	}
-	return ReasonAnswers(revisions[len(revisions)-1].Reason)
+	return ReasonAnswers(latest.Reason)
 }
 
 // ReasonAnswers is the work item a revision reason names by its first word, or
@@ -464,8 +464,8 @@ func (d DocumentPublication) Validate() error {
 	case !strings.HasPrefix(d.ConversationID, "chat-") || !strings.HasPrefix(d.WriteID, "document-") || d.Turn < 1 || !domain.Backend(d.AuthorBackend).Valid() || strings.TrimSpace(d.AuthorModel) == "":
 		return errors.New("document publication must name its owning conversation, write, turn, and author provider")
 	}
-	revision := d.Candidate.Artifact.Revisions[len(d.Candidate.Artifact.Revisions)-1]
-	if revision.By != d.Owner {
+	revision, recorded := d.Candidate.Artifact.LatestRevision()
+	if !recorded || revision.By != d.Owner {
 		return errors.New("document publication names a different role from its last author")
 	}
 	// The setting the harness confirmed under decides, as it did at confirmation;

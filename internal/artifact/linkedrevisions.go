@@ -33,8 +33,8 @@ func (a Artifact) ConfirmedAt() time.Time {
 	if approval, ok := a.LatestApproval(); ok {
 		return approval.At
 	}
-	if len(a.Revisions) > 0 {
-		return a.Revisions[len(a.Revisions)-1].At
+	if last, ok := a.LatestRevision(); ok {
+		return last.At
 	}
 	return time.Time{}
 }
@@ -72,10 +72,11 @@ func (s Store) LinkedRevisionsSince(candidate ConfirmedDocument) ([]LinkedRevisi
 	confirmed := candidate.Artifact.ConfirmedAt()
 	var revised []LinkedRevision
 	for _, other := range set.Artifacts {
-		if other.ID == candidate.Artifact.ID || !linked[other.ID] || len(other.Revisions) == 0 {
+		latest, recorded := other.LatestRevision()
+		if other.ID == candidate.Artifact.ID || !linked[other.ID] || !recorded {
 			continue
 		}
-		if last := other.Revisions[len(other.Revisions)-1].At; last.After(confirmed) {
+		if last := latest.At; last.After(confirmed) {
 			revised = append(revised, LinkedRevision{ID: other.ID, Path: other.Path, Title: other.Title, RevisedAt: last})
 		}
 	}

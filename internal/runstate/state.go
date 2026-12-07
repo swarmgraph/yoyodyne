@@ -2541,6 +2541,15 @@ func (s *State) recordedTexts() []recordedText {
 		for i := range d.Candidate.Artifact.Revisions {
 			nested("document.candidate.artifact.revisions[].reason", at("document.candidate.artifact.revisions", i, "reason"), &d.Candidate.Artifact.Revisions[i].Reason, artifact.MaxReasonBytes)
 		}
+		if base := d.Candidate.Artifact.Base; base != nil {
+			nested("document.candidate.artifact.base.changed.reason", "document.candidate.artifact.base.changed.reason", &base.Changed.Reason, artifact.MaxReasonBytes)
+			if base.Amended != nil {
+				nested("document.candidate.artifact.base.amended.reason", "document.candidate.artifact.base.amended.reason", &base.Amended.Reason, artifact.MaxReasonBytes)
+			}
+			if base.Approved != nil {
+				nested("document.candidate.artifact.base.approved.reason", "document.candidate.artifact.base.approved.reason", &base.Approved.Reason, artifact.MaxReasonBytes)
+			}
+		}
 		for i := range d.Candidate.Artifact.Approvals {
 			nested("document.candidate.artifact.approvals[].reason", at("document.candidate.artifact.approvals", i, "reason"), &d.Candidate.Artifact.Approvals[i].Reason, artifact.MaxReasonBytes)
 		}

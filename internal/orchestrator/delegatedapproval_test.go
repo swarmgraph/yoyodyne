@@ -336,7 +336,7 @@ func TestAConsistentGoalsRevisionDirectedByADigitFreeItemIsNotPutToTheOperator(t
 			if err != nil {
 				t.Fatal(err)
 			}
-			if goals, found := set.Find("milestone-goals"); !found || goals.ApprovalState() != artifact.ApprovalApproved || len(goals.Approvals) != 2 {
+			if goals, found := set.Find("milestone-goals"); !found || goals.ApprovalState() != artifact.ApprovalApproved || goals.Base == nil || goals.Base.Approved == nil || goals.Base.Approved.By != artifact.ApproverProductManager || goals.Base.Approved.Revision != goals.RevisionNumber() {
 				t.Fatalf("goals = %+v, found %v, problems %v", goals, found, set.Problems)
 			}
 		})

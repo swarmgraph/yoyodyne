@@ -67,9 +67,9 @@ func TestReadDesignDocumentsListsTheDueFirstWithTheirLinks(t *testing.T) {
 	head := designDocumentsGit(t, repository, day, "rev-parse", "HEAD")
 
 	documents := []doccoverage.Document{
-		{ID: "lease", Title: "The lease", Kind: "design", Path: "docs/designs/lease.md", Covers: []string{"internal/lease"}, CheckedAt: checked},
-		{ID: "queue", Title: "The queue", Kind: "design", Path: "docs/designs/queue.md", Covers: []string{"internal/queue"}, CheckedAt: checked},
-		{ID: "process", Title: "A process decision", Kind: "decision", Path: "docs/decisions/process.md"},
+		{ID: "lease", Title: "The lease", Kind: "design", Path: "docs/designs/lease.md", Covers: []string{"internal/lease"}, CheckedAt: checked, Built: "built"},
+		{ID: "queue", Title: "The queue", Kind: "design", Path: "docs/designs/queue.md", Covers: []string{"internal/queue"}, CheckedAt: checked, Built: "partly built"},
+		{ID: "process", Title: "A process decision", Kind: "decision", Path: "docs/decisions/process.md", Built: "built"},
 	}
 	reading, err := ReadDesignDocuments(context.Background(), DesignDocumentSources{
 		Documents: func() ([]doccoverage.Document, error) { return documents, nil },
@@ -93,7 +93,7 @@ func TestReadDesignDocumentsListsTheDueFirstWithTheirLinks(t *testing.T) {
 		t.Fatalf("documents = %#v", reading.Documents)
 	}
 	queue := reading.Documents[0]
-	if queue.State != doccoverage.StateNeedsReview || queue.LateDays != 2 || queue.Changes != 1 {
+	if queue.State != doccoverage.StateNeedsReview || queue.LateDays != 2 || queue.Changes != 1 || queue.Built != "partly built" {
 		t.Fatalf("queue = %#v", queue)
 	}
 	if queue.CompareURL != "https://github.com/owner/product/compare/"+checked+"..."+head {

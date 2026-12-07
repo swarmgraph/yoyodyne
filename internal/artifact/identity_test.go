@@ -40,8 +40,11 @@ func TestAnIdentityRevisionLeavesTheApprovalStanding(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Identify() error = %v", err)
 	}
-	if last := identified.Revisions[len(identified.Revisions)-1]; last.Action != ActionIdentified || last.By != domain.RoleProductManager {
-		t.Fatalf("revision = %#v", last)
+	// The identity revision raises the revision number and leaves the changed
+	// line naming the revision before it, which is the last that said
+	// something.
+	if changed, _ := identified.ChangedRevision(); identified.RevisionNumber() != 1 || changed.Action != ActionCreated {
+		t.Fatalf("revision %d, changed = %#v", identified.RevisionNumber(), changed)
 	}
 	if identified.ApprovalState() != ApprovalApproved || identified.RevisionsSinceApproval() != 0 {
 		t.Fatalf("an identity revision moved the approval: state %q, %d since", identified.ApprovalState(), identified.RevisionsSinceApproval())
@@ -62,12 +65,14 @@ func TestAnIdentityRevisionLeavesTheApprovalStanding(t *testing.T) {
 	// The approval stands through the identity revision without being asked for
 	// again, and nothing above approved anything: the one approval still names
 	// the revision the operator was asked about.
-	if len(identified.Approvals) != 1 || identified.Approvals[0].Revision != 0 {
-		t.Fatalf("approvals = %#v, want only the operator's of revision 0", identified.Approvals)
+	if approval, _ := identified.LatestApproval(); approval.Revision != 0 || approval.By != ApproverOperator {
+		t.Fatalf("approval = %#v, want only the operator's of revision 0", approval)
 	}
 
-	// An amendment afterwards is still an amendment, and counts once: the identity
-	// revision between the approval and it is not a second one.
+	// An amendment afterwards is still an amendment, and counts once: the
+	// identity revision between the approval and it is not a second one, short
+	// header or not, because the header's since line counted it as it was
+	// recorded.
 	title := "V1 goals, restated"
 	amended, err := store.Amend(domain.RoleProductManager, "v1-goals", Amendment{Title: &title, Reason: "restated"}, moment().Add(4*time.Hour))
 	if err != nil {

@@ -94,13 +94,13 @@ func TestTheDesignReviewSeedsTheFirstList(t *testing.T) {
 	head := repo.commit(day, map[string]string{ReviewSummaryPath: reviewSummary, "internal/queue/order.go": "one\n"})
 	before := reviewReadBy.Add(-48 * time.Hour)
 	documents := []Document{
-		{ID: "queue-order", Kind: kindDesign, Path: "docs/designs/queue-order.md", Revised: before},
-		{ID: "lease-rules", Kind: kindDesign, Path: "docs/designs/lease-rules.md", Revised: before},
-		{ID: "fresh-design", Kind: kindDesign, Path: "docs/designs/fresh-design.md", Revised: before},
-		{ID: "unread", Kind: kindDesign, Path: "docs/designs/unread.md", Revised: before},
-		{ID: "since", Kind: kindDesign, Path: "docs/designs/since.md", Revised: reviewReadBy.Add(time.Hour)},
-		{ID: "stray-row", Kind: kindDesign, Path: "docs/designs/stray-row.md", Revised: before},
-		{ID: "a-decision", Kind: "decision", Path: "docs/decisions/a-decision.md", Revised: before},
+		{ID: "queue-order", Kind: kindDesign, Built: "built", Path: "docs/designs/queue-order.md", Revised: before},
+		{ID: "lease-rules", Kind: kindDesign, Built: "built", Path: "docs/designs/lease-rules.md", Revised: before},
+		{ID: "fresh-design", Kind: kindDesign, Built: "built", Path: "docs/designs/fresh-design.md", Revised: before},
+		{ID: "unread", Kind: kindDesign, Built: "built", Path: "docs/designs/unread.md", Revised: before},
+		{ID: "since", Kind: kindDesign, Built: "built", Path: "docs/designs/since.md", Revised: reviewReadBy.Add(time.Hour)},
+		{ID: "stray-row", Kind: kindDesign, Built: "built", Path: "docs/designs/stray-row.md", Revised: before},
+		{ID: "a-decision", Kind: "decision", Built: "built", Path: "docs/decisions/a-decision.md", Revised: before},
 	}
 	standings, err := Stand(context.Background(), repo.reader(), documents, head, nil)
 	if err != nil {

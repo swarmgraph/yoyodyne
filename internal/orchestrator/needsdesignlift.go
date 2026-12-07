@@ -88,7 +88,7 @@ func liftDesignHold(ctx context.Context, tracker WorkTracker, lifter NeedsDesign
 func designLandedNote(document runstate.DocumentPublication, landed string) string {
 	artifact := document.Candidate.Artifact
 	// Counted from zero, as the document's approvals count its revisions.
-	revision := fmt.Sprintf("revision %d", max(len(artifact.Revisions)-1, 0))
+	revision := fmt.Sprintf("revision %d", max(artifact.RevisionNumber(), 0))
 	return fmt.Sprintf("The harness took the %s label off: the architect's document %s (%s) at %s, %s, which answers this item, has landed: %s. Unless something else holds it, it can be started at the next pull.",
 		domain.NeedsDesignLabel, artifact.ID, strings.Join(strings.Fields(artifact.Title), " "), artifact.Path, revision, strings.TrimSuffix(strings.TrimSpace(landed), "."))
 }

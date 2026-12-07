@@ -165,11 +165,11 @@ func earlierDocumentCopy(current, other runstate.State) bool {
 // documentWrittenAt is when the text a run publishes was written: its latest
 // revision, or, for a document that records none, when the run started.
 func documentWrittenAt(state runstate.State) time.Time {
-	revisions := state.Document.Candidate.Artifact.Revisions
-	if len(revisions) == 0 {
+	latest, ok := state.Document.Candidate.Artifact.LatestRevision()
+	if !ok {
 		return state.StartedAt
 	}
-	return revisions[len(revisions)-1].At
+	return latest.At
 }
 
 // sameDocumentText reports two runs publishing the same text, which is a

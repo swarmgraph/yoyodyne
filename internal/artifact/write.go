@@ -114,6 +114,15 @@ type Write struct {
 	// is never written here: the run that publishes the document sets it
 	// (ConfirmedDocument.CheckedAgainst).
 	Covers *[]string `json:"covers,omitempty"`
+	// Built is how much of what a design, specification, decision, part
+	// description or guide describes is built: "proposed", "partly built" or
+	// "built".
+	// On a revision, leaving it out keeps the value the header has.
+	Built Built `json:"built,omitempty"`
+	// Parent is the id of the one existing document this one sits under in
+	// the document tree. On a revision, leaving it out keeps the parent the
+	// header names. The harness writes the chain of parents under the title.
+	Parent string `json:"parent,omitempty"`
 	// Directory is the repository-relative directory a new document lands in: an
 	// artifact home, or a directory beneath one. It is required on a creation and
 	// refused on a revision, where the document is already somewhere and a
@@ -209,6 +218,19 @@ func (w Write) Validate() error {
 	}
 	if w.Covers != nil {
 		problems = append(problems, coverPathProblems(*w.Covers)...)
+	}
+	if w.Built != "" && !w.Built.Valid() {
+		problems = append(problems, builtValueProblem(w.Built))
+	}
+	if w.Action == WriteCreate && w.Built != "" && w.Kind.Valid() && !CarriesBuilt(w.Kind) {
+		problems = append(problems, fmt.Errorf("built is recorded on designs, specifications, decisions, part descriptions and guides, and is refused on a %s", w.Kind))
+	}
+	if parent := strings.TrimSpace(w.Parent); parent != "" {
+		if err := domain.ValidateIdentifier("parent", parent); err != nil {
+			problems = append(problems, err)
+		} else if parent == strings.TrimSpace(w.ID) {
+			problems = append(problems, errors.New("parent names this document itself; a document is never its own parent"))
+		}
 	}
 	if len(w.EstablishedBy) > MaxSupportsCount {
 		problems = append(problems, fmt.Errorf("established_by names %d entries, limit is %d", len(w.EstablishedBy), MaxSupportsCount))
@@ -595,6 +617,8 @@ func (w Write) Draft() Draft {
 		Title:     strings.TrimSpace(w.Title),
 		Supports:  trimmedList(w.Supports),
 		Covers:    coveredList(w.Covers),
+		Built:     w.Built,
+		Parent:    strings.TrimSpace(w.Parent),
 		Directory: strings.TrimSpace(w.Directory),
 		Body:      strings.TrimSpace(w.Body),
 		Reason:    strings.TrimSpace(w.Reason),
@@ -618,6 +642,13 @@ func (w Write) Amendment() Amendment {
 	if w.Covers != nil {
 		covers := coveredList(w.Covers)
 		amendment.Covers = &covers
+	}
+	if w.Built != "" {
+		built := w.Built
+		amendment.Built = &built
+	}
+	if parent := strings.TrimSpace(w.Parent); parent != "" {
+		amendment.Parent = &parent
 	}
 	return amendment
 }
@@ -682,7 +713,7 @@ func (s Store) CheckWrite(role domain.AgentRole, write Write) error {
 		} else if isInvariant {
 			return fmt.Errorf("invariant %q already exists at %s, and one id names one document; the %s needs an id of its own", id, recorded.Path, write.Kind)
 		}
-		return nil
+		return checkParent(set, Artifact{ID: id, Parent: write.Parent})
 	}
 	if !exists {
 		return fmt.Errorf("no artifact %q is recorded in %s; a document that does not exist yet is created rather than revised",
@@ -693,6 +724,14 @@ func (s Store) CheckWrite(role domain.AgentRole, write Write) error {
 	}
 	if len(write.EstablishedBy) > 0 || write.Scope != nil {
 		return fmt.Errorf("established_by and scope are an invariant's, and %q is a %s", id, found.Kind)
+	}
+	if write.Built != "" && !CarriesBuilt(found.Kind) {
+		return fmt.Errorf("built is recorded on designs, specifications, decisions, part descriptions and guides, and %q is a %s", id, found.Kind)
+	}
+	if strings.TrimSpace(write.Parent) != "" {
+		if err := checkParent(set, Artifact{ID: id, Parent: write.Parent}); err != nil {
+			return err
+		}
 	}
 	// Reviving replaced intent by editing it is not a decision anybody made, and
 	// the store refuses it too. It is refused here for the same reason the
@@ -883,7 +922,7 @@ To write one, end your reply with exactly one block of this shape:
 {"documents":[{"action":"create","id":"artifact-id","kind":"` + string(filing[0].Kind) + `","title":"one line","supports":["upstream-artifact-id"],"directory":"` + filing[0].Directory + `","body":"the whole document, in Markdown, below the frontmatter","reason":"why you are recording it"}]}
 ` + "```" + `
 
-A revision replaces what an existing document says: ` + "`" + `{"action":"revise","id":"artifact-id","body":"the whole document","reason":"why it is changing"}` + "`" + `.` + intentField + ` It carries the document whole rather than the part that changed, and it takes "title" and "supports" only where those change too. A design, specification or decision that describes code names it in "covers": a list of repository paths, each a file or a folder, such as ` + "`" + `"covers":["internal/publish","cmd/yoyo/main.go"]` + "`" + `. A revision that leaves "covers" out keeps what the document already covers, and "covers":[] removes it. The harness records the commit the document was checked against when it publishes it; never write one. A document longer than you can read whole is revised one section at a time: add "section":"the heading, as the document writes it", and the body is then the new text under that heading, its subsections included, without the heading line itself. The rest of the document is left exactly as it is; a heading the document does not have, or has twice, is refused. "kind" and "directory" are refused on a revision — the kind decides who owns the document, and the file has already been referred to by where it is.
+A revision replaces what an existing document says: ` + "`" + `{"action":"revise","id":"artifact-id","body":"the whole document","reason":"why it is changing"}` + "`" + `.` + intentField + ` It carries the document whole rather than the part that changed, and it takes "title" and "supports" only where those change too. A design, specification or decision that describes code names it in "covers": a list of repository paths, each a file or a folder, such as ` + "`" + `"covers":["internal/publish","cmd/yoyo/main.go"]` + "`" + `. A revision that leaves "covers" out keeps what the document already covers, and "covers":[] removes it. A design, specification, decision, part description or guide says how much of it the code does in "built": "proposed", "partly built" or "built", and no other value; a revision that leaves it out keeps it. "parent" names the id of the one existing document this one sits under; a revision that leaves it out keeps it, and the harness writes the chain of parents under the title as a "Part of" line, so never write that line yourself. The header keeps the latest revision that said something, the latest amendment, the latest approval and the count since it; earlier ones are in the file's Git history. The harness records the commit the document was checked against when it publishes it; never write one. A document longer than you can read whole is revised one section at a time: add "section":"the heading, as the document writes it", and the body is then the new text under that heading, its subsections included, without the heading line itself. The rest of the document is left exactly as it is; a heading the document does not have, or has twice, is refused. "kind" and "directory" are refused on a revision — the kind decides who owns the document, and the file has already been referred to by where it is.
 
 The kinds you may write, and where this project files each of them, are ` + strings.Join(kinds, ", ") + `. Any other kind is refused and nothing is written, and so is a document filed anywhere but the directory its own kind belongs in — being inside one of this project's ` + strings.Join(directories, " or ") + ` is not enough. The id is the file name without its extension, so it also has to be one: an id that already answers to a document is a revision rather than a creation.
 ` + invariants + `

@@ -97,7 +97,7 @@ func TestALargeDocumentFoundTrueLeavesTheListAtTheCommitItWasCheckedAt(t *testin
 	repo := newRepository(t)
 	base := repo.commit(map[string]string{"internal/queue/order.go": "one\n", "docs/designs/queue.md": largeDocument()})
 	landing := repo.commit(map[string]string{"internal/queue/order.go": "two\n"})
-	document := doccoverage.Document{ID: "queue", Kind: "design", Title: "The queue", Path: "docs/designs/queue.md", Covers: []string{"internal/queue"}, CheckedAt: base}
+	document := doccoverage.Document{ID: "queue", Kind: "design", Title: "The queue", Path: "docs/designs/queue.md", Covers: []string{"internal/queue"}, CheckedAt: base, Built: "built"}
 	ask := &partAsker{}
 	record, err := NewRecord(t.TempDir(), "yoyodyne")
 	if err != nil {
@@ -188,8 +188,8 @@ func TestALargeDocumentNotCheckedWholeStaysDueWithTheReason(t *testing.T) {
 	base := repo.commit(map[string]string{"internal/queue/order.go": "one\n", "docs/designs/queue.md": largeDocument(), "docs/designs/big.md": oneSection})
 	landing := repo.commit(map[string]string{"internal/queue/order.go": "two\n"})
 	documents := []doccoverage.Document{
-		{ID: "queue", Kind: "design", Path: "docs/designs/queue.md", Covers: []string{"internal/queue"}, CheckedAt: base},
-		{ID: "big", Kind: "design", Path: "docs/designs/big.md", Covers: []string{"internal/queue"}, CheckedAt: base},
+		{ID: "queue", Kind: "design", Path: "docs/designs/queue.md", Covers: []string{"internal/queue"}, CheckedAt: base, Built: "built"},
+		{ID: "big", Kind: "design", Path: "docs/designs/big.md", Covers: []string{"internal/queue"}, CheckedAt: base, Built: "built"},
 	}
 	ask := &partAsker{replies: map[int]string{2: `{"answer": "cannot tell", "why": "The patch does not show the recovery code."}`}}
 	record, err := NewRecord(t.TempDir(), "yoyodyne")
@@ -241,7 +241,7 @@ func TestThePassAndAPersonsCheckSettleALargeDocument(t *testing.T) {
 	repo := newRepository(t)
 	base := repo.commit(map[string]string{"internal/queue/order.go": "one\n", "docs/designs/queue.md": largeDocument()})
 	head := repo.commit(map[string]string{"internal/queue/order.go": "two\n"})
-	documents := []doccoverage.Document{{ID: "queue", Kind: "design", Path: "docs/designs/queue.md", Covers: []string{"internal/queue"}, CheckedAt: base}}
+	documents := []doccoverage.Document{{ID: "queue", Kind: "design", Path: "docs/designs/queue.md", Covers: []string{"internal/queue"}, CheckedAt: base, Built: "built"}}
 	newRecord := func() *Record {
 		record, err := NewRecord(t.TempDir(), "yoyodyne")
 		if err != nil {
