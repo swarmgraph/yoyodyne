@@ -290,7 +290,7 @@ order above. The reason is the stall this prevents: a local promotion onto a
 protected target the forge would not merge left the local branch ahead of the
 remote, and every later run collided with it until the checkout was reset by
 hand.
-[The configuration guide](../../configuration.md#a-protected-target-lands-through-its-pull-request)
+[The configuration guide](../configuration/publishing.md#a-protected-target-lands-through-its-pull-request)
 has the whole of it.
 
 Merging belongs to `approvals.integration`, so the two settings compose rather
@@ -307,7 +307,7 @@ work kept). While it waits, a target that other people's work moved past the
 request is caught up with: the change is replayed onto it, checked and
 reviewed again, and pushed to the same request, never over a merge a person
 has already started. See the
-[configuration guide](../../configuration.md#publishing-through-pull-requests).
+[configuration guide](../configuration/publishing.md#publishing-through-pull-requests).
 
 ## Merge queues on `yoyo status` and the dashboard
 
@@ -566,5 +566,5 @@ records it as landed at a commit the target branch contains, wherever it stands,
 and the next pass goes on.
 `yoyo status` and the dashboard
 show every queue and where each change in it stands.
-[The configuration guide](../../configuration.md#integrating-through-a-merge-queue)
+[The configuration guide](../configuration/publishing.md#integrating-through-a-merge-queue)
 has the whole of it.

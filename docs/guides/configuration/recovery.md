@@ -1577,7 +1577,7 @@ branch. The intake hold does not apply, because a re-arm chooses no work: it
 repeats a merge request an approving verdict already authorized, for a change
 that already passed every check. On an unprotected target that change is already
 integrated locally; on a protected one it is on its pull request and nowhere
-else ([a protected target lands through its pull request](../../configuration/publishing.md#a-protected-target-lands-through-its-pull-request)), and the re-arm
+else ([a protected target lands through its pull request](publishing.md#a-protected-target-lands-through-its-pull-request)), and the re-arm
 is how it lands — either way, nothing new is selected.
 
 It takes the target branch's promotion lease before it asks the forge for
@@ -1728,7 +1728,7 @@ decision about it are one record rather than three counts of it.
 
 **A round is a reviewer verdict that sent a developer attempt back**, counted
 across every run of the item. A re-review no developer attempt produced is not
-one, so a promotion that [loses its race](../../configuration/publishing.md#losing-a-race-for-the-target-branch)
+one, so a promotion that [loses its race](publishing.md#losing-a-race-for-the-target-branch)
 and gets a fresh verdict on the replayed change is not charged for it — counting
 that would charge an item for losing a race it did not cause. A review re-asked
 for after an interrupted process is the same case and is counted once for the

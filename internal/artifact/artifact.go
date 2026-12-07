@@ -194,9 +194,10 @@ const (
 	// Store.Identify is the only write that records one, and it refuses a body
 	// that differs in anything else. See identity.go.
 	ActionIdentified Action = "identified"
-	// ActionPlaced only placed the document in the document tree: the text
-	// below the header is what it was apart from the "Part of" line, and the
-	// header differs only in parent, built and its form. Like an identity
+	// ActionPlaced only placed the document in the document tree: parent or
+	// built changed, the text below the header is what it was apart from the
+	// "Part of" line, and the header differs in nothing else but its form. A
+	// revision that changes nothing at all is not one. Like an identity
 	// revision it says nothing new, so it raises the revision number and moves
 	// neither the changed nor the amended line nor the count since approval.
 	// The store decides it when it records a revision (placement.go).

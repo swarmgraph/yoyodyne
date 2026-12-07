@@ -1389,7 +1389,7 @@ narrowed to, so the two passes are never read as one. Every configured check
 runs again, not only the ones that read the variable, because the harness
 cannot tell which checks read it.
 
-With [integration through a merge queue](../../configuration.md#integrating-through-a-merge-queue)
+With [integration through a merge queue](publishing.md#integrating-through-a-merge-queue)
 switched on (`execution.merge_queue: true`), the run leaves that whole pass to
 the queue where its change goes to the harness's own queue. The queue builds
 the merge candidate from the target as it then stands, runs every configured
@@ -1589,7 +1589,7 @@ integration `yoyo reconcile` settled afterwards lands without them, and its
 record carries no landing rather than a green one. So does a run whose merge the
 forge queued rather than performed: its change is on no target branch when the
 run ends, and the sweep that settles the merge later runs no landing checks. On a
-[protected target](../../configuration/publishing.md#a-protected-target-lands-through-its-pull-request) whose
+[protected target](publishing.md#a-protected-target-lands-through-its-pull-request) whose
 merge the forge performs at once, the checkout is of the promoted commit the
 pull request carried, which is the tree the merge put on the target. A process that dies inside
 the landing checks leaves a run that is over with a landing the record says is
@@ -2545,7 +2545,7 @@ happens at a time, and a change whose target moved while it was being reviewed i
 replayed onto where the target went and promoted by fast-forward — or, on a
 target the forge protects, replayed the same way and then landed through its
 pull request rather than by a local fast-forward
-([a protected target lands through its pull request](../../configuration/publishing.md#a-protected-target-lands-through-its-pull-request)).
+([a protected target lands through its pull request](publishing.md#a-protected-target-lands-through-its-pull-request)).
 A replay that conflicts is handed back to a developer to reconcile on top of
 the target, and the result is checked and reviewed again. Each of the first
 three conflicts is one of the run's reconciliation attempts, made in a new
