@@ -6,57 +6,26 @@ supports:
     - v1-goals
 covers:
     - internal/outsidefile
-checked_at: 1c06799f44d9cdb989e43d7acbf0921efc86a47c
+checked_at: 7ff98248e224fe0e1e5ea24af6a3fa88ce1dec7d
+built: built
+parent: developer-runs
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-10-22T01:56:39.214836Z
-      reason: 'yoyodyne-9bic: rules how a pinned outside file, first the dashboard''s Chart.js, reaches the repository. The harness fetches only records already on main, from listed hosts under fixed limits, and lands the file through a reviewed run of its own. No developer run gains network reach. Chart.js is kept, as the dashboard design already decided. Resent with one joined word the word check refused written as ordinary words.'
-    - action: amended
-      by: architect
-      at: 2026-10-23T18:20:32.353535Z
-      reason: 'Answers the developer''s proposal on the build of pinned outside files (yoyodyne-ifd.429.90), which I declined: the run that brings a file in goes through the merge queue when it is switched on, and step 8 now says what happens when the queue''s combined change fails, since no developer can take it back.'
-    - action: amended
-      by: architect
-      at: 2026-10-28T21:02:20.101577Z
-      reason: 'Approves the developer''s proposal from the fix for runs that brought in a pinned file and could never land (yoyodyne-e7j8): a pinned file and the pinned license file its record names are brought in by one run; that run''s full checks are never narrowed to the changed paths; and a run the merge step refuses for missing evidence stops the record with one warning report naming the missing check, tried again after the record changes on main or the product runs a new build.'
-    - action: amended
-      by: architect
-      at: 2026-10-29T03:54:09.486703Z
-      reason: 'Approves the developer''s proposal (amendment-de9bda6e) from the fix for pinned-file runs that could never land: a new build starts a record stopped at the merge step again only while it has runs left, six for one content of the record, and a record whose runs are spent stays stopped until it changes on main, as the code already holds.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T15:38:10.292936Z
-      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers, the folder that reads a pinned file''s record, fetches it and compares it with its record, listed at main 694d4abff6cd. The section is resent word for word; nothing the design says changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-10-22T01:56:39.214836Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1457, for document-1457.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-10-23T18:20:32.353535Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1573, for document-1573.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-10-28T21:02:20.101577Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1911, for document-1911.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-10-29T03:54:09.486703Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1934, for document-1934.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-12-03T15:38:10.292936Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4624, for document-4624.1 under the automatic approval policy
+revision: 5
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-07T22:33:56.693704Z
+    reason: 'yoyodyne-okuj: places this design under the developer runs part and marks it built. Checked against main at f5e38dff9c: the pinned-file code, the run that brings a file in, and both Chart.js files and their filled records are on main, and the delivery page has landed. This section said all of that was still to come, so it now says it is done. Nothing the design decides changes.'
+approved:
+    policy: approvals.designs
+    revision: 5
+    by: harness
+    at: 2026-12-07T22:33:56.693704Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5509, for document-5509.1 under the automatic approval policy
 ---
 # Pinned outside files
+
+Part of: developer-runs
 
 ## What this is for
 
@@ -173,11 +142,13 @@ To change a version, a change edits `url` and `version`, clears the harness's fi
 
 ## What this repository needs
 
-- `cdn.jsdelivr.net` in `outside_files.hosts`.
-- The record above for `internal/dashboard/assets/chart.umd.js`, at the exact version the change declares.
-- A second record for `internal/dashboard/assets/chart.js-LICENSE.md`, fetched from `LICENSE.md` in the same package at the same version. The library's record names it as its `license_file`, so one run brings both files in.
+This repository needed three things, and all three are on main:
 
-Once both files are on main, the delivery page (yoyodyne-ifd.432.36) can be taken off its hold.
+- `cdn.jsdelivr.net` in `outside_files.hosts`.
+- The record for `internal/dashboard/assets/chart.umd.js`, at version 4.4.1.
+- A second record for `internal/dashboard/assets/chart.js-LICENSE.md`, fetched from `LICENSE.md` in the same package at the same version. The library's record names it as its `license_file`, so one run brought both files in.
+
+The harness brought both files in on October 29, 2026, and wrote their checksums, sizes and addresses into their records. The delivery page (yoyodyne-ifd.432.36) was then taken off its hold and has landed. Every rule above is built: the folder `internal/outsidefile` reads a record, fetches its file and compares it, and the run that brings a file in lives beside the developer run's code.
 
 ## Alternatives rejected
 
