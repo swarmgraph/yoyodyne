@@ -42,119 +42,40 @@ covers:
     - internal/cli/teamrecords.go
     - internal/cli/teamspends.go
     - internal/cli/forgecheck.go
-checked_at: 06b04e05c617be8b9d15928b469ce9787daa068d
+checked_at: 1d59b149eb5f63a86a580611990e13b8ea8e123f
+built: partly built
+parent: merge-queue
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-10-15T12:26:09.541038Z
-      reason: 'yoyodyne-7o2: the design for working alongside other contributors, people or other copies of the factory, learning about each other only through the forge and Git: a state for waiting on a person''s merge, feedback as repair rounds, fetch before each run, a limit on waiting pull requests, claims as Git references, an answer to each of team mode''s five gaps, polling over web hooks, and the build items that follow.'
-    - action: amended
-      by: architect
-      at: 2026-10-15T13:10:19.311988Z
-      reason: 'Keeps the promises of the operator-approved team-mode scope that the published text broke, as the reviewer of its publishing run found (yoyodyne-ifd.437.52): reports, their handling and directives travel between machines through a records reference on the shared remote; each item''s budgets are counted across every factory, spent only by the factory holding the item''s claim and acted on only after the spend is pushed; the team pause is the shared form of the intake hold; and the old draft docs/team-mode-coordination.md is named as replaced, with a build item to change that file, which lies outside the architect''s folders.'
-    - action: amended
-      by: architect
-      at: 2026-10-29T02:56:39.625831Z
-      reason: 'yoyodyne-ifd.429.111: claims, the team pause, the shared records and shared budgets apply only when the project turns team mode on, so a factory working a repository alone reads no team pause, takes no claim and never holds back new work for an unreachable remote; the forge check runs on its own schedule apart from the maintenance pass, and a change it read but could not finish acting on is acted on again at the next check.'
-    - action: amended
-      by: architect
-      at: 2026-11-05T18:08:29.095053Z
-      reason: 'Two lines of this section were out of date: the decision record on Beads gained its consequence on October 15, and the invariant on one promotion per target branch gained the remote compare and swap on November 5, so neither still waits. The v1 design line now names the fix it waits on.'
-    - action: amended
-      by: architect
-      at: 2026-11-06T19:31:47.681685Z
-      reason: 'yoyodyne-ifd.429.124: feedback on the harness''s pull requests ignores only what a factory wrote, told apart by a hidden mark on everything the harness writes and the run''s list of the forge identifiers of what it wrote, never by the account, so the owner''s own feedback is read on a project that publishes under the owner''s account; a separate publishing account is optional and changes only what the forge lets the owner do. The build piece joins build item 2.'
-    - action: amended
-      by: architect
-      at: 2026-11-07T06:45:59.585889Z
-      reason: 'Approved amendment-c7613717 from the developer building tracker sharing: Beads has no merge of its own for its export, so the harness merges it item by item, and the export travels through a reference of the harness''s own on the shared remote rather than a commit on the target branch, so a protected target cannot stop it. Adds the rules for held items and for a machine''s own earlier versions, and build item 15. Written again from main at c54e563c because the first writing of this revision did not reach main.'
-    - action: amended
-      by: architect
-      at: 2026-11-07T09:40:34.421244Z
-      reason: 'The Beads decision record landed on November 7, 2026 with the line this section said it was still to gain, so the section now says what the record holds: the export travels through the tracker reference, and the merge''s compared versions and holds are kept outside Beads. The other lines are unchanged.'
-    - action: amended
-      by: architect
-      at: 2026-11-19T06:10:06.372718Z
-      reason: 'Records the architect''s ruling of November 18, 2026 on the developer''s report 689768c7: the batched GitHub GraphQL query for the state of waiting pull requests has no conditional form and is answered in full on every forge check, and that cost is accepted because the query is the only read that says GitHub''s merge queue has taken a pull request. Only section 6 changes; the rest of the design is unchanged from main 3396a1a9.'
-    - action: amended
-      by: architect
-      at: 2026-11-19T11:15:00.948433Z
-      reason: 'Records the ruling on report 98a3d4ec, from the developer working on yoyodyne-ifd.437.53: an approval given from the command line stays recorded as the operator''s for whoever ran it, never resolved to a person or checked against a grant, because a terminal carries no identity to check and permissions between users are out of v1; the dashboard keeps tying a tab to a person by token and refusing anyone without the grant to approve the owner''s own intent. The earlier team-mode draft''s wider rule is named as considered and not adopted. Only the last bullet of section 5 changes; the rest of the section is copied unchanged from main at 347843ab.'
-    - action: amended
-      by: architect
-      at: 2026-11-20T19:49:03.838185Z
-      reason: 'Answers the last point of the developer''s report 98a3d4ec: section 2 now points to the local-branch design''s decision for repairing an item whose run has ended or whose checkout is gone, for a pull request the harness opened and a person merges. Only section 2 changes; the rest of it is copied unchanged from main b25a89f9.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T01:45:29.103108Z
-      reason: 'yoyodyne-ihd7.8: names the code this design describes, checked against main at 06b04e05 (claims, team pause, shared records and spends, forge check, fetching the target, merges by a person, waiting pull requests). The section''s text is unchanged.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-10-15T12:26:09.541038Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1010, for document-1010.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-10-15T13:10:19.311988Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1013, for document-1013.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-10-29T02:56:39.625831Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1930, for document-1930.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-11-05T18:08:29.095053Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2298, for document-2298.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-11-06T19:31:47.681685Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2367, for document-2367.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 5
-      by: harness
-      at: 2026-11-07T06:45:59.585889Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2415, for document-2415.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 6
-      by: harness
-      at: 2026-11-07T09:40:34.421244Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2428, for document-2428.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 7
-      by: harness
-      at: 2026-11-19T06:10:06.372718Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3052, for document-3052.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 8
-      by: harness
-      at: 2026-11-19T11:15:00.948433Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3060, for document-3060.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 9
-      by: harness
-      at: 2026-11-20T19:49:03.838185Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3216, for document-3216.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 10
-      by: harness
-      at: 2026-12-04T01:45:29.103108Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5025, for document-5025.1 under the automatic approval policy
+revision: 11
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-07T13:45:19.266635Z
+    reason: 'yoyodyne-okuj: places this design under the merge queue''s part description, beside the team-mode scope guide, with its built state, and carries out the approved proposal amendment-d43acb54 by pointing the team-mode scope link at docs/guides/team-mode/team-mode-scope.md. Adds a short section saying what is built, checked against main at 1d59b149: build items 1 to 13 have code, item 15 (publishing the tracker''s export through its own reference) does not. This is the recheck the reviewer asked for in report-f8d2fdb2. The last two lines of Documents this amends now say those changes were made. Every other line is copied unchanged from main 1d59b149.'
+approved:
+    policy: approvals.designs
+    revision: 11
+    by: harness
+    at: 2026-12-07T13:45:19.266635Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5408, for document-5408.1 under the automatic approval policy
 ---
 # Working alongside other contributors
 
-Serves the team goal: a team can run Yoyodyne against one shared repository, with collaborators each running their own harness without losing work, splitting the tracker, or weakening any safety invariant. It answers the design item for working alongside other contributors (yoyodyne-7o2), from Mason's direction of October 9, and keeps the promises of [the team-mode scope](../team-mode-scope.md), which the operator approved on August 19: one tracker, so that every machine sees the same backlog, attributions and reports, and findings and control travel.
+Part of: merge-queue
+
+Serves the team goal: a team can run Yoyodyne against one shared repository, with collaborators each running their own harness without losing work, splitting the tracker, or weakening any safety invariant. It answers the design item for working alongside other contributors (yoyodyne-7o2), from Mason's direction of October 9, and keeps the promises of [the team-mode scope](../guides/team-mode/team-mode-scope.md), which the operator approved on August 19: one tracker, so that every machine sees the same backlog, attributions and reports, and findings and control travel.
 
 The factory is one contributor among others. The others may be people, or another copy of this factory on a different machine. The design has to work the same way in both cases. So everything one contributor learns about another comes through the forge and Git, and never through shared local state. Every machine keeps its own home, as [the machine home](machine-home.md) rules. What a team shares is the repository, its remote, and the forge.
 
 This design replaces the earlier draft, docs/team-mode-coordination.md, which was never adopted. Where the two disagree, this design is the one that applies.
 
 The standing goals apply throughout. Every state below is shown in ordinary words where the operator reads it. Every decision named here belongs to a role, and none is put to the operator for approval.
+
+## How much of it is built
+
+Checked against main at 1d59b149 on December 7, 2026. Build items 1 to 13 below have code: waiting for a person's merge, feedback on the pull request, fetching before each run, bringing waiting pull requests up to date, the limit on waiting pull requests, team mode and claims, the factory identity, the team pause, merging the tracker item by item with holds, the forge check on its own schedule, the records reference, each item's budgets across machines, and the short note that replaced the earlier draft.
+
+One part is not built: build item 15, publishing the tracker's export through `refs/yoyodyne/tracker`. Nothing writes that reference yet, and the merge, which goes item by item, reads the export from the target branch instead, as build item 9 says. Until item 15 is built, the tracker is not yet one tracker across machines, and the part of section 7 on how the export reaches the other machines describes the design rather than the code. Whether the two-factory validation of build item 14 has been run is not recorded here.
 
 ## 1. A change that waits for a person's merge
 
@@ -408,5 +329,5 @@ No build that lets a second factory run can start before claims (6), because two
 - [Beads is the durable workflow store](../decisions/beads-durable-workflow-store.md) gained its consequence on October 15, 2026. The claim reference is the cross-machine guarantee for who holds an item, while the tracker still records the holder; reports, directives and spends travel in the records reference beside it, not in the tracker. On November 7, 2026 it gained what section 7 rules for the tracker's export: the export travels through the tracker reference rather than a commit on the target branch, the harness merges it item by item, and the versions the merge compares and a hold on an item whose versions clash are kept in the machine's own state, outside Beads.
 - [One promotion per target branch](../decisions/invariants/one-promotion-per-target-branch.md) gained the remote compare and swap as the guarantee across machines on November 5, 2026. The lock stays per machine and covers only the guarded change.
 - The v1 harness design's text on fetching only during reconcile is replaced by section 3. This waits on the fix that lets roles read and revise long files (yoyodyne-t2j).
-- The Lead Product Manager's team-mode scope document should say that working alongside other contributors is designed, name this design, and say that its question on a team-wide pause and its gap on budgets are answered here. That change is hers.
-- The earlier draft docs/team-mode-coordination.md is replaced by this design, through build item 13.
+- [The team-mode scope](../guides/team-mode/team-mode-scope.md), the Lead Product Manager's document, now says that working alongside other contributors is designed, names this design, and links its team pause and its section on each item's budgets across machines.
+- The earlier draft docs/team-mode-coordination.md was replaced by a short note naming this design, through build item 13, on November 1, 2026.
