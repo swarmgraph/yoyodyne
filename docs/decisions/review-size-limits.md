@@ -7,57 +7,28 @@ supports:
 covers:
     - internal/review/reviewer.go
     - internal/orchestrator/reviewbound.go
-checked_at: 17e21f51471695b577a4d4fb381de88f3eee80ea
+    - internal/gitworktree/reviewlimits.go
+    - internal/config/roleapply.go
+checked_at: c52a45caa1cb4dd0446a1a4c59a22caa40287a48
+built: partly built
+parent: independent-review
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-10-31T16:12:14.538209Z
-      reason: 'Rules the work item asking whether the reviewer''s size limits may be configured (yoyodyne-a5vm): set by the development manager inside bounds held in code, the total review limit fixed, an oversized change returned to its developer once before it goes to the development manager, and no larger limit for a single run.'
-    - action: amended
-      by: architect
-      at: 2026-11-23T16:43:56.057861Z
-      reason: 'yoyodyne-ifd.429.291: measures the reviewer''s whole copy before checks with room kept for check results, holds the diff limit and the work item context to 512 KiB together so 256 KiB is left for the rest, bounds the status listing, diff stat and new file list, says which refusals go to the developer and which to the development manager, corrects what exists, and adds build piece 3. The configurable limits land first.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T14:56:43.148424Z
-      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this decision covers, the file that builds the reviewer''s copy, listed at main 4ad2dadc5775. The size check file the decision names is not added because the folder listing was cut before it. The section is resent word for word; nothing the decision says changes.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T18:33:47.623243Z
-      reason: 'Design corrections item (yoyodyne-jaxl), point 6: the decision names the size check file but its list of covered code left it out; added at main e2cd76fd692e, where the file exists. The section is resent word for word; nothing the decision says changes.'
-    - action: amended
-      by: architect
-      at: 2026-12-05T19:14:10.879933Z
-      reason: 'Upkeep: the reviewer''s copy gained a part for the checks the run''s record shows passed, with the closing lines of each stream capped at runstate.MaxRecordedCheckOutputBytes (2 KiB). The decision''s list of parts left it out and did not say what bounds check output today. What exists now names the part and its caps and says the 64 KiB hold of decision 4 is not built; decision 4 names the part among those held to the 64 KiB. Nothing decided changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-10-31T16:12:14.538209Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2048, for document-2048.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-11-23T16:43:56.057861Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3691, for document-3691.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-12-03T14:56:43.148424Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4582, for document-4582.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-12-04T18:33:47.623243Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5107, for document-5107.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-12-05T19:14:10.879933Z
-      reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 14, for document-14.1 under the automatic approval policy
+revision: 5
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-07T13:17:56.963117Z
+    reason: 'Placing every document in the document tree (yoyodyne-okuj): places this decision under the independent review part, marked partly built. At main e0e441e0, piece 1 (the project''s limits inside fixed bounds, with the 512 KiB rule, applied by the development manager) is in code, so it is marked built. Piece 3 (measuring the whole copy before checks) is not built: the size check still measures only the change''s files. The code list gains the file holding the bounds and the file listing what the development manager may apply. Nothing decided changes.'
+approved:
+    policy: approvals.designs
+    revision: 5
+    by: harness
+    at: 2026-12-07T13:17:56.963117Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5393, for document-5393.1 under the automatic approval policy
 ---
 # The limits on how large a change the reviewer is shown
+
+Part of: independent-review
 
 It serves the goal "Every change is reviewed against the intent it claims to serve, by a role that did not write it, before it is integrated", and must not break "Keep roles, policies, and provider selection configurable without making safety invariants optional" or "Run development nearly autonomously".
 
@@ -163,6 +134,6 @@ Until build piece 3 lands, the development manager raises no diff limit above it
 
 ## What has to be built
 
-1. The three limits become configuration with the bounds above held in Go, read by the code that renders the reviewer's copy, by the size check and by the developer's contract; the 768 KiB limit stays fixed; the diff limit and the work item context limit together are refused past 512 KiB, when written and when the configuration loads; the limits join the keys section 6 lets the development manager apply. This is the configurable limits item (yoyodyne-ifd.429.116).
+1. Built: the three limits are the project's settings under `review_limits`, with the bounds above held in Go (`internal/gitworktree/reviewlimits.go`). They are read by the code that renders the reviewer's copy, by the size check and by the developer's contract. The 768 KiB limit stays fixed. The diff limit and the work item context limit together are refused past 512 KiB, when written and when the configuration loads. The development manager may apply the limits under section 6 (`internal/config/roleapply.go`). This was the configurable limits item (yoyodyne-ifd.429.116).
 2. Built: the developer is told the limits at the start of a run; the first refusal by the size check returns the run to its developer with the files kept out and spends one repair attempt; the second stops the run for the development manager.
-3. The size check builds the whole copy and compares it with 768 KiB less 64 KiB; the parts that exist only after checks are held to 64 KiB together as decision 4 says; a refusal goes where decision 4 says; the lists in decision 5 are held to 32 KiB. Tests: a change of about 1,100 small files, and a change of one file at the full diff limit, are each either reviewed or refused before checks, never stopped after them; a run whose item and invariants alone are too large stops for the development manager and spends no repair attempt; check output past 64 KiB is cut with each check's result still shown; each cut list says what it left out; a document run that is too large goes back to its owner. The operations guide says all of this.
+3. Not built: the size check builds the whole copy and compares it with 768 KiB less 64 KiB; the parts that exist only after checks are held to 64 KiB together as decision 4 says; a refusal goes where decision 4 says; the lists in decision 5 are held to 32 KiB. Tests: a change of about 1,100 small files, and a change of one file at the full diff limit, are each either reviewed or refused before checks, never stopped after them; a run whose item and invariants alone are too large stops for the development manager and spends no repair attempt; check output past 64 KiB is cut with each check's result still shown; each cut list says what it left out; a document run that is too large goes back to its owner. The operations guide says all of this.
