@@ -8,22 +8,22 @@ supports:
 covers:
     - internal/doccoverage
     - internal/doccheck
-checked_at: 7ff98248e224fe0e1e5ea24af6a3fa88ce1dec7d
+checked_at: a25a6f7b4e814ac0756836faae5150bc8b9ed534
 built: partly built
 parent: documents
 status: active
-revision: 15
+revision: 16
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T22:57:56.674964Z
-    reason: 'yoyodyne-okuj: reviewer report 1668f3ea on the piece that lets a covers entry name files by a pattern (yoyodyne-0h6f): section 1 said a covers entry is only a file or a folder. It now says an entry may also be a pattern, that the most specific entry decides which part covers a file, and that the document write refuses a pattern that cannot be read or matches no file, as the documents pass design''s decision 14 rules. Places the design under the documents part and marks it partly built, since patterns are not on main at 7ff98248. Covers repeated whole. Section 2''s nearest-first line follows in its own revision.'
+    at: 2026-12-07T23:21:00.764831Z
+    reason: 'yoyodyne-0h6f, from the reviewer''s report on that change: section 2 said a document covers a file only by naming it or a folder above it, nearest first. It now includes a pattern entry and orders matches most specific first, using the rule in decision 14 of the documents pass design (checked at main 7ff98248). That wording holds both before and after the pattern change lands. Covers list repeated whole. Only this section changes.'
 approved:
     policy: approvals.designs
-    revision: 15
+    revision: 16
     by: harness
-    at: 2026-12-07T22:57:56.674964Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5513, for document-5513.1 under the automatic approval policy
+    at: 2026-12-07T23:21:00.764831Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5514, for document-5514.1 under the automatic approval policy
 ---
 # Design document upkeep
 
@@ -84,8 +84,8 @@ Rejected: refusing a commit the check cannot find, because it fails correct head
 
 The harness answers three questions from headers, its record of document checks and the target branch's history alone, with no provider call:
 
-- **Which documents cover a file.** Every document whose `covers` holds the file or a folder above it, nearest first.
-- **Which code no document covers.** Every file Git tracks under the configured code folders that no part description covers. Only part descriptions count here, because a design covering a whole folder says how a feature was meant to be built, not how a part works now. The code folders are a project setting, defaulting to every tracked file outside the document homes.
+- **Which documents cover a file.** Every document whose `covers` names the file, holds a pattern that matches it, or holds a folder above it, most specific first: a file before a pattern, a pattern before a folder, and a deeper folder before a shallower one. The part description that covers the file is the one whose entry is most specific, read by the rule in decision 14 of [the documents pass design](documents-pass.md); the piece of that pass that lets a covers entry name files by a pattern (yoyodyne-0h6f) builds the pattern reading, and until it lands every entry is a file or a folder.
+- **Which code no document covers.** Every file Git tracks under the configured code folders that no part description covers, by a file, a pattern or a folder. Only part descriptions count here, because a design covering a whole folder says how a feature was meant to be built, not how a part works now. The code folders are a project setting, defaulting to every tracked file outside the document homes.
 - **Which documents are behind the code.** A document is behind when a commit after its last check changed a file it covers.
 
 The map is worked out afresh when asked, never stored, so a restart loses nothing. It is offered as a command (section 8), to status, to the dashboard, and to the harness when it chooses what to hand a run (section 3).
