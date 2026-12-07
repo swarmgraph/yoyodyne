@@ -239,3 +239,78 @@ func (g Git) DiffBetween(ctx context.Context, from, to string, paths []string) (
 	args := append([]string{"diff", "--no-color", "--no-ext-diff", from, to, "--"}, paths...)
 	return g.run(ctx, args...)
 }
+
+// FolderEdit is one change to a file under a folder that is not adding it: a
+// change of content or type, or a deletion, made by a commit or, with Commit
+// empty, waiting uncommitted in the checkout.
+type FolderEdit struct {
+	Commit string `json:"commit,omitempty"`
+	// Change is Git's letter for it: M, T or D.
+	Change string `json:"change"`
+	Path   string `json:"path"`
+}
+
+// FolderCreated is the earliest commit that added a file under folder, and
+// whether this checkout holds a parent of it. A shallow checkout shows the
+// oldest commit it holds with no parent and every file in it added, so a
+// creation with no parent may be only where the checkout's history stops. It
+// is empty for a folder no commit this checkout holds ever added to.
+func (g Git) FolderCreated(ctx context.Context, folder string) (string, bool, error) {
+	out, err := g.run(ctx, "log", "--no-renames", "--diff-filter=A", "--format=%H %P", "--reverse", "--", folder)
+	if err != nil {
+		return "", false, err
+	}
+	first, _, _ := strings.Cut(strings.TrimSpace(out), "\n")
+	fields := strings.Fields(first)
+	if len(fields) == 0 {
+		return "", false, nil
+	}
+	return fields[0], len(fields) > 1, nil
+}
+
+// EditsUnder lists, newest first, every change a commit made to a file under
+// folder other than adding it. Renames are read as a deletion and an addition,
+// so a file renamed out of the folder, or within it, is a deletion.
+func (g Git) EditsUnder(ctx context.Context, folder string) ([]FolderEdit, error) {
+	out, err := g.run(ctx, "log", "--no-renames", "--diff-filter=DMT", "--format=commit %H", "--name-status", "--", folder)
+	if err != nil {
+		return nil, err
+	}
+	var edits []FolderEdit
+	commit := ""
+	for _, line := range strings.Split(out, "\n") {
+		if id, found := strings.CutPrefix(line, "commit "); found {
+			commit = strings.TrimSpace(id)
+			continue
+		}
+		change, file, found := strings.Cut(line, "\t")
+		if !found || commit == "" {
+			continue
+		}
+		edits = append(edits, FolderEdit{Commit: commit, Change: strings.TrimSpace(change), Path: file})
+	}
+	return edits, nil
+}
+
+// UncommittedEditsUnder lists the files under folder the checkout has changed
+// or deleted and not committed, staged or not. A file only added is not one.
+func (g Git) UncommittedEditsUnder(ctx context.Context, folder string) ([]FolderEdit, error) {
+	out, err := g.run(ctx, "status", "--porcelain=v1", "--no-renames", "--untracked-files=no", "--", folder)
+	if err != nil {
+		return nil, err
+	}
+	var edits []FolderEdit
+	for _, line := range strings.Split(out, "\n") {
+		if len(line) < 4 {
+			continue
+		}
+		// A file added and not yet committed is new, whatever has happened to
+		// it since, so editing it edits nothing the folder kept.
+		codes := strings.TrimSpace(line[:2])
+		if codes == "" || strings.Contains(line[:2], "A") {
+			continue
+		}
+		edits = append(edits, FolderEdit{Change: codes[:1], Path: line[3:]})
+	}
+	return edits, nil
+}

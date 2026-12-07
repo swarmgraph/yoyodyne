@@ -747,11 +747,32 @@ func LinkingDocuments(root, target string) ([]string, error) {
 	return linking, nil
 }
 
+// LinkTargets is every repository-relative file one document's content links
+// to, read exactly as LinkingDocuments reads links: by a relative path, a path
+// from the root, or a URL naming this repository, with any fragment dropped.
+// The document tree check reads it for whether a parent links to each of its
+// children (internal/doctree).
+func LinkTargets(root, document, content string) []string {
+	return linkTargets(forgeHome(root), document, content)
+}
+
 // linksTo reports whether one document's content links to target, reading its
 // links exactly as problemsIn does.
 func linksTo(home, document, content, target string) bool {
+	for _, linked := range linkTargets(home, document, content) {
+		if linked == target {
+			return true
+		}
+	}
+	return false
+}
+
+// linkTargets is the files one document's content links to, in the order
+// they are written.
+func linkTargets(home, document, content string) []string {
 	directory := path.Dir(document)
 	fenced := false
+	var targets []string
 	for _, raw := range strings.Split(content, "\n") {
 		if fencePattern.MatchString(strings.TrimSpace(raw)) {
 			fenced = !fenced
@@ -776,10 +797,8 @@ func linksTo(home, document, content, target string) bool {
 			if strings.HasPrefix(reference, "/") {
 				linked = path.Clean(strings.TrimPrefix(reference, "/"))
 			}
-			if linked == target {
-				return true
-			}
+			targets = append(targets, linked)
 		}
 	}
-	return false
+	return targets
 }

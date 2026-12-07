@@ -1,0 +1,341 @@
+package doctree
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/mason-bryant/yoyodyne/internal/artifact"
+	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
+	"github.com/mason-bryant/yoyodyne/internal/execution"
+)
+
+// fixture is a repository holding an overview, one part description under it,
+// and a design under the part, every one placed, linked and in its limits.
+type fixture struct {
+	root  string
+	files map[string]string
+}
+
+func newFixture(t *testing.T) *fixture {
+	t.Helper()
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatalf("EvalSymlinks() error = %v", err)
+	}
+	f := &fixture{root: root, files: map[string]string{}}
+	f.put("docs/overview.md", "overview", "overview", "", nil, "[The merge queue](parts/merge-queue.md) lands changes.\n")
+	f.put("docs/parts/merge-queue.md", "merge-queue", "part", "overview", []string{"internal/queue"}, partBody("[The queue design](../designs/queue.md) says why.\n"))
+	f.put("docs/designs/queue.md", "queue", "design", "merge-queue", []string{"internal/queue/order.go"}, "What was decided.\n")
+	return f
+}
+
+func partBody(extra string) string {
+	var body strings.Builder
+	for _, section := range artifact.PartSections() {
+		fmt.Fprintf(&body, "## %s\n\nSome words.\n\n", section)
+	}
+	return body.String() + extra
+}
+
+// put records one document; its Part of line is written from the parents
+// already put, as the harness writes it.
+func (f *fixture) put(relative, id, kind, parent string, covers []string, text string) {
+	f.files[relative] = document(id, kind, parent, covers, f.chain(parent), text)
+}
+
+func (f *fixture) chain(parent string) []string {
+	parents := map[string]string{"overview": "", "merge-queue": "overview", "queue": "merge-queue"}
+	if parent == "" {
+		return nil
+	}
+	return append(Chain(parents, parent), parent)
+}
+
+func document(id, kind, parent string, covers, chain []string, text string) string {
+	var header strings.Builder
+	fmt.Fprintf(&header, "---\nid: %s\nkind: %s\ntitle: %s\n", id, kind, id)
+	if len(covers) > 0 {
+		header.WriteString("covers:\n")
+		for _, cover := range covers {
+			fmt.Fprintf(&header, "    - %s\n", cover)
+		}
+	}
+	if kind == "design" || kind == "part" {
+		header.WriteString("built: built\n")
+	}
+	if parent != "" {
+		fmt.Fprintf(&header, "parent: %s\n", parent)
+	}
+	header.WriteString("status: active\nrevisions:\n    - action: created\n      by: architect\n      at: 2026-12-01T00:00:00Z\n      reason: write it\n---\n")
+	body := artifact.PlacePartOf("# "+id+"\n\n"+text, chain)
+	return header.String() + body
+}
+
+func (f *fixture) tree(t *testing.T) Tree {
+	t.Helper()
+	for relative, content := range f.files {
+		location := filepath.Join(f.root, filepath.FromSlash(relative))
+		if err := os.MkdirAll(filepath.Dir(location), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(location, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set, err := artifact.Store{
+		RepositoryRoot: f.root,
+		Homes:          []string{"docs/designs", "docs/parts"},
+		Overview:       "docs/overview.md",
+		History:        "docs/history",
+	}.Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	tree, err := Read(f.root, set)
+	if err != nil {
+		t.Fatalf("Read() error = %v", err)
+	}
+	return tree
+}
+
+func rules(findings []Finding) []Rule {
+	var named []Rule
+	for _, finding := range findings {
+		named = append(named, finding.Rule)
+	}
+	return named
+}
+
+func hasRule(findings []Finding, rule Rule) bool {
+	for _, finding := range findings {
+		if finding.Rule == rule {
+			return true
+		}
+	}
+	return false
+}
+
+var tracked = []string{"internal/queue/order.go", "internal/queue/order_test.go", "internal/other/x.go", "internal/other/testdata/y.go", "docs/parts/merge-queue.md"}
+
+func TestAPlacedTreeThatHoldsEveryRuleFailsNothing(t *testing.T) {
+	t.Parallel()
+
+	report := Check(newFixture(t).tree(t), tracked, History{})
+	if !report.Placed || len(report.Findings) != 0 {
+		t.Fatalf("report = %+v", report)
+	}
+	if report.Uncovered != 1 {
+		t.Fatalf("uncovered = %d, want 1: internal/other/x.go alone, tests and testdata left out", report.Uncovered)
+	}
+}
+
+func TestWhileADocumentIsUnplacedTheTreeRulesAreReportedAndFailNothing(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	f.put("docs/designs/loose.md", "loose", "design", "", nil, "Not placed yet.\n")
+	f.put("docs/designs/big.md", "big", "design", "merge-queue", nil, strings.Repeat("x", LowerLimit+1))
+	report := Check(f.tree(t), tracked, History{})
+	if report.Placed || strings.Join(report.Unplaced, ",") != "loose" {
+		t.Fatalf("placed = %v, unplaced = %v", report.Placed, report.Unplaced)
+	}
+	if !hasRule(report.Findings, RuleSize) || len(report.Failing()) != 0 {
+		t.Fatalf("findings = %v, failing = %v", report.Findings, report.Failing())
+	}
+}
+
+func TestOnceEveryDocumentIsPlacedEachTreeRuleFails(t *testing.T) {
+	t.Parallel()
+
+	cases := map[Rule]func(f *fixture){
+		RuleParent: func(f *fixture) {
+			f.put("docs/designs/orphan.md", "orphan", "design", "nothing-here", nil, "Words.\n")
+		},
+		RuleLoop: func(f *fixture) {
+			f.put("docs/designs/a.md", "a", "design", "b", nil, "[b](b.md)\n")
+			f.put("docs/designs/b.md", "b", "design", "a", nil, "[a](a.md)\n")
+		},
+		RuleReachable: func(f *fixture) {
+			f.put("docs/designs/a.md", "a", "design", "b", nil, "[c](c.md)\n")
+			f.put("docs/designs/b.md", "b", "design", "a", nil, "[a](a.md)\n")
+			f.put("docs/designs/c.md", "c", "design", "a", nil, "Words.\n")
+		},
+		RuleChildLink: func(f *fixture) {
+			f.put("docs/designs/unlinked.md", "unlinked", "design", "merge-queue", nil, "Words.\n")
+		},
+		RuleSize: func(f *fixture) {
+			f.put("docs/overview.md", "overview", "overview", "", nil, "[The merge queue](parts/merge-queue.md)\n"+strings.Repeat("x", OverviewLimit))
+		},
+		RuleCovers: func(f *fixture) {
+			f.put("docs/designs/queue.md", "queue", "design", "merge-queue", []string{"internal/other"}, "Words.\n")
+		},
+		RuleCoveredTwice: func(f *fixture) {
+			f.put("docs/parts/other.md", "other", "part", "overview", []string{"internal/queue/order.go"}, partBody(""))
+			f.put("docs/overview.md", "overview", "overview", "", nil, "[q](parts/merge-queue.md) [o](parts/other.md)\n")
+		},
+	}
+	for rule, change := range cases {
+		t.Run(string(rule), func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t)
+			change(f)
+			report := Check(f.tree(t), tracked, History{})
+			if !report.Placed {
+				t.Fatalf("unplaced = %v", report.Unplaced)
+			}
+			if !hasRule(report.Failing(), rule) {
+				t.Fatalf("failing = %v, want one for %q", rules(report.Failing()), rule)
+			}
+		})
+	}
+}
+
+func TestAHeaderNamingTwoParentsIsNamed(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	f.files["docs/designs/twice.md"] = strings.Replace(document("twice", "design", "queue", nil, nil, "Words.\n"), "parent: queue\n", "parent: queue\nparent: merge-queue\n", 1)
+	report := Check(f.tree(t), tracked, History{})
+	if !hasRule(report.Failing(), RuleParent) {
+		t.Fatalf("failing = %v", report.Failing())
+	}
+}
+
+func TestAPartOfLineThatNoLongerMatchesIsReportedOnly(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	f.files["docs/designs/queue.md"] = strings.Replace(f.files["docs/designs/queue.md"], "Part of: overview > merge-queue", "Part of: overview", 1)
+	report := Check(f.tree(t), tracked, History{})
+	if !report.Placed || !hasRule(report.Findings, RulePartOf) || len(report.Failing()) != 0 {
+		t.Fatalf("findings = %v, failing = %v", report.Findings, report.Failing())
+	}
+}
+
+func TestTheLevelOfADocumentSetsItsLimit(t *testing.T) {
+	t.Parallel()
+
+	tree := newFixture(t).tree(t)
+	for id, want := range map[string]int{"overview": 0, "merge-queue": 1, "queue": 2} {
+		node, _ := tree.Find(id)
+		if got := tree.Level(node); got != want {
+			t.Errorf("level of %s = %d, want %d", id, got, want)
+		}
+	}
+	if Limit(0) != 12<<10 || Limit(1) != 16<<10 || Limit(3) != 60<<10 {
+		t.Fatal("limits differ from decision 12")
+	}
+}
+
+// gitRepository makes a repository at root with one commit adding
+// docs/history/old.md, and returns a way to run Git in it.
+func gitRepository(t *testing.T, root string) func(args ...string) {
+	t.Helper()
+	run := func(args ...string) {
+		t.Helper()
+		command := exec.Command("git", args...)
+		command.Dir = root
+		command.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_SYSTEM=/dev/null",
+			"GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com")
+		if out, err := command.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	run("init", "-q", "-b", "main")
+	writeFile(t, root, "README.md", "start\n")
+	run("add", ".")
+	run("commit", "-q", "-m", "start")
+	writeFile(t, root, "docs/history/old.md", "what was true\n")
+	run("add", ".")
+	run("commit", "-q", "-m", "create the history folder")
+	return run
+}
+
+func writeFile(t *testing.T, root, relative, content string) {
+	t.Helper()
+	location := filepath.Join(root, filepath.FromSlash(relative))
+	if err := os.MkdirAll(filepath.Dir(location), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(location, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func historyOf(t *testing.T, root string) History {
+	t.Helper()
+	history, err := CheckHistory(context.Background(), doccoverage.Git{Process: execution.OSProcessRunner{}, Directory: root}, "docs/history")
+	if err != nil {
+		t.Fatalf("CheckHistory() error = %v", err)
+	}
+	return history
+}
+
+func TestAddingToTheHistoryFolderPassesAndEditingOrDeletingFailsFromTheStart(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	run := gitRepository(t, root)
+	writeFile(t, root, "docs/history/new.md", "a correction naming old.md\n")
+	run("add", ".")
+	run("commit", "-q", "-m", "add to history")
+	if history := historyOf(t, root); len(history.Edits) != 0 || history.CannotTell != "" {
+		t.Fatalf("an addition was read as an edit: %+v", history)
+	}
+
+	writeFile(t, root, "docs/history/old.md", "rewritten\n")
+	uncommitted := historyOf(t, root)
+	if len(uncommitted.Edits) != 1 || uncommitted.Edits[0].Commit != "" {
+		t.Fatalf("an uncommitted edit = %+v", uncommitted)
+	}
+	run("commit", "-q", "-am", "edit history")
+	run("rm", "-q", "docs/history/new.md")
+	run("commit", "-q", "-m", "delete history")
+	history := historyOf(t, root)
+	if len(history.Edits) != 2 {
+		t.Fatalf("edits = %+v, want the edit and the deletion", history.Edits)
+	}
+	// An unplaced document does not hold the history rule back.
+	f := newFixture(t)
+	f.put("docs/designs/loose.md", "loose", "design", "", nil, "Words.\n")
+	report := Check(f.tree(t), tracked, history)
+	if report.Placed || len(report.Failing()) != 2 || report.Failing()[0].Rule != RuleHistory {
+		t.Fatalf("failing = %v", report.Failing())
+	}
+}
+
+func TestAShallowCloneWithoutTheStartingCommitSaysItCouldNotTell(t *testing.T) {
+	t.Parallel()
+
+	origin := t.TempDir()
+	run := gitRepository(t, origin)
+	writeFile(t, origin, "docs/history/old.md", "rewritten\n")
+	run("commit", "-q", "-am", "edit history")
+	clone := filepath.Join(t.TempDir(), "clone")
+	run("clone", "-q", "--depth", "1", "file://"+origin, clone)
+	history := historyOf(t, clone)
+	if history.CannotTell == "" || len(history.Edits) != 0 {
+		t.Fatalf("history = %+v, want could not tell", history)
+	}
+	if report := Check(newFixture(t).tree(t), tracked, history); report.HistoryCannotTell == "" || len(report.Failing()) != 0 {
+		t.Fatalf("report = %+v", report)
+	}
+}
+
+func TestAFolderNeverCreatedHasNothingToCheck(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	run := gitRepository(t, root)
+	run("rm", "-rq", "docs/history")
+	run("commit", "-q", "-m", "drop it")
+	history, err := CheckHistory(context.Background(), doccoverage.Git{Process: execution.OSProcessRunner{}, Directory: root}, "docs/elsewhere")
+	if err != nil || len(history.Edits) != 0 || history.CannotTell != "" {
+		t.Fatalf("history = %+v, err = %v", history, err)
+	}
+}
