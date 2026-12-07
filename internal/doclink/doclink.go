@@ -348,10 +348,21 @@ func checksCodePaths(document string) bool {
 // `$TMPDIR/run.log`.
 var notAPathPattern = regexp.MustCompile(`[\s<*$]`)
 
+// untrackedHomes are the folders at the repository root whose paths in code
+// formatting are passed over whatever the checkout holds there: the ones the
+// walk skips (skippedDirectories) that Git tracks nothing under. No checkout
+// can show whether such a path names something, and their shape differs from
+// one checkout to the next — `.git` is a file in a worktree and a folder in a
+// fresh clone — so checking them would give one commit two answers
+// (docs/designs/documents-pass.md, decision 2). `testdata` is skipped by the
+// walk but is tracked, so a path under it is still checked.
+var untrackedHomes = map[string]bool{".git": true, ".dolt": true, "dist": true, "node_modules": true}
+
 // codePathProblems reports the spans in code formatting on one line that are
 // repository paths naming nothing. A span counts as a path only when it
-// contains a slash, its first segment is a folder at the repository root, and
-// it holds none of what notAPathPattern matches; anything else in backticks is
+// contains a slash, its first segment is a folder at the repository root other
+// than one untrackedHomes names, and it holds none of what notAPathPattern
+// matches; anything else in backticks is
 // a command, an identifier or an example and is passed over. A Markdown path
 // carrying a fragment, `docs/configuration.md#checks`, has the fragment
 // resolved too, the same as a link's.
@@ -368,7 +379,7 @@ func codePathProblems(root, document string, line int, raw string, headings map[
 		}
 		reference, fragment, _ := strings.Cut(written, "#")
 		first, _, _ := strings.Cut(reference, "/")
-		if first == "" || first == "." || first == ".." {
+		if first == "" || first == "." || first == ".." || untrackedHomes[first] {
 			continue
 		}
 		if info, err := os.Stat(filepath.Join(root, first)); err != nil || !info.IsDir() {

@@ -92,6 +92,44 @@ func TestPlaceholdersPatternsAndOtherSpansAreNotReported(t *testing.T) {
 	}
 }
 
+// A path under .git, .dolt, dist or node_modules is passed over whatever the
+// checkout holds there, so a guide naming one gets the same answer in a
+// worktree, where .git is a file, and in a fresh clone, where it is a folder;
+// a missing path anywhere else on the same line is still reported.
+func TestPathsUnderUntrackedFoldersAreNotReportedWhetherGitIsAFileOrAFolder(t *testing.T) {
+	t.Parallel()
+
+	for _, checkout := range []struct {
+		name string
+		make func(t *testing.T, root string)
+	}{
+		{"git is a folder", func(t *testing.T, root string) {
+			write(t, root, ".git/HEAD", "ref: refs/heads/main\n")
+		}},
+		{"git is a file", func(t *testing.T, root string) {
+			write(t, root, ".git", "gitdir: /elsewhere/.git/worktrees/run\n")
+		}},
+	} {
+		t.Run(checkout.name, func(t *testing.T) {
+			t.Parallel()
+
+			root := codePathRepository(t)
+			checkout.make(t, root)
+			for _, folder := range []string{".dolt", "dist", "node_modules"} {
+				write(t, root, folder+"/present", "\n")
+			}
+			write(t, root, "docs/guides/setup.md", "# Setup\n\n"+
+				"The lock is `.git/index.lock`, the store `.dolt/noms/LOCK`, the build `dist/yoyo_darwin_arm64.tar.gz`,\n"+
+				"and a package `node_modules/playwright/README.md`; the code is in `internal/doclink/gone.go`.\n")
+
+			problems := check(t, root)
+			if len(problems) != 1 || problems[0].Target != "internal/doclink/gone.go" {
+				t.Fatalf("problems = %v", problems)
+			}
+		})
+	}
+}
+
 // A code block is an example rather than a sentence about the repository, so a
 // path inside one is passed over; only spans in running text are checked.
 func TestAPathInsideAFencedBlockIsNotReported(t *testing.T) {
