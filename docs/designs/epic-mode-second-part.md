@@ -21,20 +21,20 @@ covers:
     - internal/cli/epicwake.go
     - internal/cli/epicdocuments.go
     - internal/readmodel/epicstate.go
-checked_at: ce41726cf6cb8b2f954d515218e1bb5c9c6d2bd3
+checked_at: aabd6553cf5b803f20826bb6fae923402635c8f2
 status: active
-revision: 27
+revision: 28
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T14:32:25.116521Z
-    reason: 'yoyodyne-3wks: the check of the whole epic had no browser test result for the commit it reads, because a member''s browser pass counts only where nothing the test covers changed since, and the check could not run the test itself. Ruled: where an environment''s test passed in a member''s run and that pass does not count for the commit read, the harness runs that test once on that commit before the session, under the limits a developer run''s test has, charged to the epic.'
+    at: 2026-12-07T16:35:23.370891Z
+    reason: 'yoyodyne-81c0: the publishing guide moved to docs/guides/configuration/publishing.md (yoyodyne-fxc0.8, landed at 71513e05), so the link in the ''Delivered, handed over'' state led nowhere. Only that link changes; the rest of the section is copied from main at aabd6553. Carries out amendment-f7cd085d and amendment-90881c83.'
 approved:
     policy: approvals.designs
-    revision: 27
+    revision: 28
     by: harness
-    at: 2026-12-07T14:32:25.116521Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5423, for document-5423.1 under the automatic approval policy
+    at: 2026-12-07T16:35:23.370891Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5446, for document-5446.1 under the automatic approval policy
 ---
 # Epic mode, second part
 
@@ -103,7 +103,7 @@ The read model works out one state from the records each time. The first that fi
 
 1. **Cancelled:** the operator ended it before it was delivered.
 2. **Delivered, integrated:** every member's change is on the target branch, and the check of the whole epic passed.
-3. **Delivered, handed over:** the same, for a project where a person merges. Each change is approved and its pull request is open, but at least one is not merged. It becomes integrated when they all are. Where a person closes one unmerged, the epic is open again and Working: the item goes back to the Lead Product Manager, parked, as [the publishing guide](../configuration/publishing.md) says, and that role decides whether to drop it, revise it or admit it again.
+3. **Delivered, handed over:** the same, for a project where a person merges. Each change is approved and its pull request is open, but at least one is not merged. It becomes integrated when they all are. Where a person closes one unmerged, the epic is open again and Working: the item goes back to the Lead Product Manager, parked, as [the publishing guide](../guides/configuration/publishing.md) says, and that role decides whether to drop it, revise it or admit it again.
 4. **Working:** any member is running or ready, the check of the whole epic is owed, or a role owes any step: a decision about a stopped member, a cancelled or given up member, a closed pull request, a question, missing evidence, a third failed check, or a piece to be written or rewritten. A member that is ready only because the budget refuses its start does not count as ready here.
 5. **Out of budget:** nothing under way remains, and the next start is refused by the epic's budget.
 6. **Waiting on the operator:** everything left waits on an answer or a step only the operator can give, for a reason on the closed list.
