@@ -10,30 +10,26 @@ covers:
     - internal/runstate/maintenancetasks.go
     - internal/readmodel/problems.go
     - internal/readmodel/maintenancetasks.go
-checked_at: 401ab4136f96d76ec3ca9986f81893bc2631e028
+checked_at: 74d429591008bf4561f959007a8d2641480490dd
+built: built
+parent: status-and-factory-health
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-02T22:05:53.063735Z
-      reason: Ruling on clearing leftover stall entries (yoyodyne-7750), answering it and its two builds. Kept changes on closed items are cleared by the harness, which closes the pull request and keeps the branch, when the closing names a replacement or a week after closing, or sooner by a development manager decision. A maintenance task failing the same way three passes in a row is reported to the development manager and tried once a day after that. The dashboard's stalled count excludes leftovers, which get their own section.
-    - action: amended
-      by: architect
-      at: 2026-12-03T19:23:23.625251Z
-      reason: 'Names the code this design covers, checked against main 401ab4136f96: section 1 in the orchestrator''s closed items file (from yoyodyne-aau3), section 2 in the orchestrator''s and run state''s maintenance tasks files, section 3 in the read model''s problems and maintenance tasks files. Each matches the design. The section text is unchanged.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-12-02T22:05:53.063735Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4467, for document-4467.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-12-03T19:23:23.625251Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4812, for document-4812.1 under the automatic approval policy
+revision: 2
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-07T12:21:04.699568Z
+    reason: 'Places this design in the document tree under the status and factory health part (yoyodyne-okuj) and marks it built: at main 4da41af5 both build pieces are in the code, including the retire decision and the one-week rule in the orchestrator''s closed items file. Rewrites the one section that still said its reading had not been checked against the code. The rest of the design is unchanged.'
+approved:
+    policy: approvals.designs
+    revision: 2
+    by: harness
+    at: 2026-12-07T12:21:04.699568Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5370, for document-5370.1 under the automatic approval policy
 ---
 # Clearing leftovers of finished work
+
+Part of: status-and-factory-health
 
 ## What this is for
 
@@ -48,15 +44,15 @@ It serves the goal that development runs nearly autonomously: today only a perso
 
 ## What the development manager can do today
 
-The assistant read the situation this way:
+When this was ruled, the operator's assistant read the situation this way:
 
-- none of the development manager's decisions closes a pull request;
+- none of the development manager's decisions closed a pull request;
 - a repair or a fresh run on a closed item is refused by design;
-- an entry clears only when its pull request is closed, merged or replaced on the forge.
+- an entry cleared only when its pull request was closed, merged or replaced on the forge.
 
-This design takes that reading as correct. It was not checked against the code when this was written. The first build piece checks it first, and if a decision that closes the pull request of a kept change already exists, that piece uses it rather than adding a second one.
+The first build piece, clearing kept changes on closed items (yoyodyne-aau3), checked that reading against the code and found it correct. It added the one decision the development manager lacked: retiring a kept change, recorded on the run. The harness carries it out as section 1 says. That piece's code is in the orchestrator's closed items file.
 
-The harness can already close a pull request on the development manager's decision in one case. When she retires a document run held because the target branch's copy changed, the harness closes the run's pull request and lands nothing ([the artifact contract](artifact-contract.md#how-a-document-reaches-the-repository), point 6). The decision below closes a pull request the same way.
+The harness could already close a pull request on the development manager's decision in one case. When she retires a document run held because the target branch's copy changed, the harness closes the run's pull request and lands nothing ([the artifact contract](artifact-contract.md#how-a-document-reaches-the-repository), point 6). The retire decision closes a pull request the same way.
 
 ## 1. Clearing a kept change on a closed item
 
