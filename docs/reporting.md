@@ -21,7 +21,7 @@ milestone too — work admitted with the goal it serves, decomposed, attributed,
 reordered — so the queue changing is as visible as the runs it feeds. What the
 top of the channel carries out of all that is what is important or needs you, and
 nothing else; the rest is in the threads and in the durable records, and
-[`docs/slack/setup.md`](slack/setup.md#what-it-posts) says which is which. Each
+[`docs/guides/slack/slack-channel.md`](guides/slack/slack-channel.md#what-it-posts) says which is which. Each
 role speaks under its own name and in its own voice, and what no persona did — a
 promotion, a merge, your own holds — arrives from the harness itself. It is a process you
 start and leave running, and it needs your project to have opted in:
@@ -74,7 +74,7 @@ supervisor makes that same start for you:
 [`yoyo start`](operations.md#starting-the-product-and-stopping-it) starts the
 sink with the rest of the product and starts it again whenever it dies, within
 the supervisor's bounds, so the timer is no longer yours.
-[`docs/slack/setup.md`](slack/setup.md#6-start-the-sink) has the rest of it.
+[`docs/guides/slack/slack-setup.md`](guides/slack/slack-setup.md#6-start-the-sink) has the rest of it.
 
 **What each severity means in the channel.** `critical` is what reaches you
 wherever you are, so it is kept for what is yours to act on or already costing
@@ -838,7 +838,7 @@ instead, so nobody is sent to decide about a line that is already moving; and
 where the sink could not read which state stands it says so rather than
 claiming either. A message there that @-mentions the app is a question, and is
 answered as one.
-[`docs/slack/setup.md`](slack/setup.md#deciding-a-stopped-line-from-a-direct-message)
+[`docs/guides/slack/slack-steering.md`](guides/slack/slack-steering.md#deciding-a-stopped-line-from-a-direct-message)
 has the whole of it.
 
 The last of those is the comparison
@@ -903,7 +903,7 @@ holds and a thread that guessed would name the wrong person. The close is report
 here and nowhere else, because everywhere else the run that landed the work
 already says it, and this is the work with no run to say anything.
 
-[`docs/slack/setup.md`](slack/setup.md) takes you from an empty workspace to
+[`docs/guides/slack/slack-setup.md`](guides/slack/slack-setup.md) takes you from an empty workspace to
 live reporting, and the app it asks you to create is the checked-in manifest
 beside it rather than a list of checkboxes to work through by hand.
 
@@ -940,7 +940,7 @@ recorded and open or settled; and when the record later says the directive was
 settled, that is said in the same thread, tagged the same way, and the mark on
 the reply moves with it. A project that has granted nobody is steered by nobody.
 What a reply may say is in
-[`docs/slack/setup.md`](slack/setup.md#steering-the-work-from-a-thread).
+[`docs/guides/slack/slack-steering.md`](guides/slack/slack-steering.md#steering-the-work-from-a-thread).
 
 Outside those threads the sink is silent, with two exceptions. The first is a
 direct message it opened to ask you something: a reply in that thread is the

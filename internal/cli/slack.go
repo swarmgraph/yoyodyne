@@ -1140,7 +1140,7 @@ project granted direct-work with a bound Slack member id, is recorded as a
 directive against that item -- the same record `+"`yoyo directive record`"+` writes, with
 the same pause semantics and the same resolution. Every reply is answered in its
 thread with what was recorded or why nothing was, and a project that has granted
-nobody is steered by nobody. What a reply may say is in `+"`docs/slack/setup.md`"+`.
+nobody is steered by nobody. What a reply may say is in `+"`docs/guides/slack/slack-steering.md`"+`.
 
 One thing it says is a state rather than an event. A line that is choosing
 nothing -- intake held, everything held, the watch session idle, or no session
@@ -1179,7 +1179,7 @@ one that is running for this project.
 
 One sink per product. Two of them hold separate thread maps, so the second
 opens its own threads and posts everything twice; the second to start is
-refused. Setting it up from nothing is `+"`docs/slack/setup.md`"+`, and the app
+refused. Setting it up from nothing is `+"`docs/guides/slack/slack-setup.md`"+`, and the app
 manifest it asks for is beside it.
 
 Keeping one running is `+"`yoyo slack ensure`"+`, which is the launcher above done by

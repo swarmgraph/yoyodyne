@@ -683,8 +683,8 @@ const checksGuide = "https://github.com/mason-bryant/yoyodyne/blob/main/docs/con
 // slackGuide points at the whole Slack recipe -- the app, the invitation, and
 // where the two tokens go -- which is the part of it that does not happen in
 // this file. It is a URL for the reason checksGuide is one: a generated project
-// has no checkout of Yoyodyne to read docs/slack/setup.md out of.
-const slackGuide = "https://github.com/mason-bryant/yoyodyne/blob/main/docs/slack/setup.md"
+// has no checkout of Yoyodyne to read docs/guides/slack/slack-setup.md out of.
+const slackGuide = "https://github.com/mason-bryant/yoyodyne/blob/main/docs/guides/slack/slack-setup.md"
 
 // renderScaffoldReporting writes the two optional top-level sections a project
 // is otherwise given no sign of: where it reports, and which humans it
