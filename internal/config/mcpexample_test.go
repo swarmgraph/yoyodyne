@@ -13,7 +13,7 @@ import (
 )
 
 // mcpExample is the worked example the operator guide ships
-// (docs/mcp.md): an example to copy and adapt, which nothing loads as a
+// (docs/guides/configuration/mcp-servers.md): an example to copy and adapt, which nothing loads as a
 // default.
 var mcpExample = filepath.Join("..", "..", "docs", "examples", "mcp.yaml")
 

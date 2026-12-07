@@ -143,7 +143,7 @@ tracks — one repository, one permission model, and nothing to stand up.
 A synced tracker is one operator's backlog surviving their machine, and not yet a
 team sharing one: two people each running their own harness against one
 repository is
-[not supported](team-mode-scope.md#what-v1-supports-meanwhile), because the
+[not supported](guides/team-mode/team-mode-scope.md#what-v1-supports-meanwhile), because the
 coordination around the backlog — claims, reports, directives, and the budgets
 below — stays on the machine that made it.
 
@@ -7895,7 +7895,7 @@ a spend that cannot be pushed to the shared remote is not made and is not charge
 So a cap of one is a cap of one for the team, and a factory that takes over an
 item starts from what the earlier one spent. Each factory still applies its own
 configured caps to that shared count. See
-[`docs/team-mode-scope.md`](team-mode-scope.md#a-recorded-gap-per-item-budgets-are-per-machine)
+[`docs/guides/team-mode/team-mode-scope.md`](guides/team-mode/team-mode-scope.md#a-recorded-gap-per-item-budgets-are-per-machine)
 and section 8 of
 [the design for working alongside other contributors](designs/working-alongside-other-contributors.md#8-each-items-budgets-across-machines).
 

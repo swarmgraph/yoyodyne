@@ -1908,7 +1908,7 @@ announced: [the release is said once, by whom](reporting.md#a-finding-that-needs
 ## Working only on the epics you name
 
 Epic mode is for when you want the factory to work on one or more epics and
-nothing else. [Working on one epic](epic-mode.md) is the short guide from naming
+nothing else. [Working on one epic](guides/epic-mode/working-on-one-epic.md) is the short guide from naming
 one to its delivery; this section and the ones after it are the full rules.
 Naming an epic is your act alone:
 

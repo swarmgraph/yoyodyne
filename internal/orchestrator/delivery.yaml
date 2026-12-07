@@ -4,7 +4,7 @@
 # integration -- claim a work item, develop a change, gate it, promote it, clean
 # up after it -- written down as the states, transitions and terminals the
 # pipeline actually has. What it is held to is
-# docs/delivery-pipeline-baseline.md and the traces beneath it: every recorded
+# docs/guides/work/delivery-pipeline-baseline.md and the traces beneath it: every recorded
 # delivery path is walked through this file by the parity harness in
 # parity_test.go, and a path this file cannot express fails that test by name.
 #

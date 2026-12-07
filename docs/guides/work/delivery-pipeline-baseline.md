@@ -1,12 +1,32 @@
+---
+id: delivery-pipeline-baseline
+kind: guide
+title: 'What the delivery pipeline actually guarantees'
+covers:
+    - internal/orchestrator/pipeline.go
+    - internal/orchestrator/reconcile.go
+    - internal/orchestrator/delivery.yaml
+built: built
+parent: developer-runs
+status: active
+revision: 0
+changed:
+    action: created
+    by: architect
+    at: 2026-12-07T06:00:00Z
+    reason: 'Moved from docs/delivery-pipeline-baseline.md into the guides folder for the documents pass, under the developer-runs part description, with every link to it repointed; the text is otherwise unchanged.'
+---
 # What the delivery pipeline actually guarantees
 
+Part of: developer-runs
+
 *For someone changing the harness's execution path, and for whoever comes to
-re-express it. Part of [yoyo's documentation](../README.md#further-reading).*
+re-express it. Part of [yoyo's documentation](../../../README.md#further-reading).*
 
 The pipeline in `internal/orchestrator` is the only thing that turns an approved
 work item into a promoted change. What it promises has never been written down
 in one place: it is spread across five thousand lines of Go, a few hundred
-assertions, and [what work flows through](guides/work/running-an-item.md), which describes the path an
+assertions, and [what work flows through](running-an-item.md), which describes the path an
 operator sees rather than the boundaries the code actually holds.
 
 This document is that enumeration — the delivery paths, the step boundaries, the
@@ -125,7 +145,7 @@ anything more has been spent.
     readiness for an isolated worktree — which is where a primary checkout
     somebody left uncommitted is refused, by name, file by file.
 11. **Provider availability.** Not installed refuses. Not authenticated is
-    [a wait rather than a refusal](operations.md#waiting-out-a-provider-nobody-can-reach):
+    [a wait rather than a refusal](../../operations.md#waiting-out-a-provider-nobody-can-reach):
     it is recorded on the product so every surface names it, and reported typed
     so the scheduler counts the dispatch toward nothing — not the brake, not the
     docket, not the session's exclusion of the item — and dispatches nothing
@@ -287,7 +307,7 @@ a held run would be the harness overriding the operator.
 
 Beside the deadline, the run's record keeps three things the deadline alone
 cannot say, because a park is read back as a refusal wherever the refusals
-outside a run are read — the [hold over every role](reporting.md#the-provider-holding-every-role)
+outside a run are read — the [hold over every role](../../reporting.md#the-provider-holding-every-role)
 first among them. `usage_limit_paused_since` is when the pause began, which
 every probe after that leaves alone; `usage_limit_reset_unknown` says the
 deadline is the harness's own next probe rather than a reset the provider named,
@@ -417,7 +437,7 @@ record arrived late).
 Beside the status and the outcome a stopped run records **`stop_class`**, the gate
 or bound that stopped it. The closed vocabulary in `runstate` extends the older
 gate names with the specific clocks, budgets, requests, and causes outside the work
-in [the run-stop inventory](guides/run-stops/what-stops-a-run.md). It is written where the run ends,
+in [the run-stop inventory](../run-stops/what-stops-a-run.md). It is written where the run ends,
 including reconciliation and the dead-claim audit. Old records without it read
 as `unknown`, with their prose preserved and no inferred classification.
 The representative traces cover gate and bound endings; the exhaustive terminal

@@ -2002,7 +2002,7 @@ a spend that cannot be pushed to the shared remote is not made and is not charge
 So a cap of one is a cap of one for the team, and a factory that takes over an
 item starts from what the earlier one spent. Each factory still applies its own
 configured caps to that shared count. See
-[`docs/team-mode-scope.md`](../team-mode-scope.md#a-recorded-gap-per-item-budgets-are-per-machine)
+[`docs/guides/team-mode/team-mode-scope.md`](../guides/team-mode/team-mode-scope.md#a-recorded-gap-per-item-budgets-are-per-machine)
 and section 8 of
 [the design for working alongside other contributors](../designs/working-alongside-other-contributors.md#8-each-items-budgets-across-machines).
 

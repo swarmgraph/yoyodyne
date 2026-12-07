@@ -1,10 +1,28 @@
+---
+id: several-claude-accounts
+kind: guide
+title: 'Running on several Claude accounts: quick start'
+covers:
+    - internal/config/accounts.go
+built: built
+parent: configuration
+status: active
+revision: 0
+changed:
+    action: created
+    by: architect
+    at: 2026-12-07T06:00:00Z
+    reason: 'Moved from docs/multi-account-quickstart.md into the guides folder for the documents pass, under the configuration part description, with every link to it repointed; the text is otherwise unchanged.'
+---
 # Running on several Claude accounts: quick start
+
+Part of: configuration
 
 One Claude subscription has usage limits, and a project that runs steadily will
 meet them. Pooling spreads the runs across two or more accounts, one account per
 run, so the work keeps moving when one subscription is spent. This page is the
-shortest path to a working pool; [Provider accounts](guides/configuration/agents.md#provider-accounts)
-and [Pooling work across several accounts](guides/configuration/agents.md#pooling-work-across-several-accounts)
+shortest path to a working pool; [Provider accounts](agents.md#provider-accounts)
+and [Pooling work across several accounts](agents.md#pooling-work-across-several-accounts)
 have the full behavior.
 
 ## 1. Declare the accounts
