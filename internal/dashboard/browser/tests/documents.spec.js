@@ -154,7 +154,10 @@ test("a click with Cmd or Ctrl on a name opens the document in a tab of its own"
   const opened = context.waitForEvent("page");
   await page.getByRole("link", { name: "One pass over the whole document set", exact: true }).click({ modifiers: ["ControlOrMeta"] });
   const tab = await opened;
-  await tab.waitForLoadState();
+  // A tab opened from a link starts at about:blank and then goes to the
+  // link's address, so the test waits for that address rather than the first
+  // page the tab loads.
+  await tab.waitForURL((url) => url.pathname === "/documents/documents-pass");
   expect(new URL(tab.url()).pathname).toBe("/documents/documents-pass");
   expect(new URL(page.url()).pathname, "the tree page stays where it was").toBe("/documents");
   await expect(tab.locator("#document-title")).toHaveText("One pass over the whole document set");
