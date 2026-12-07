@@ -1608,9 +1608,10 @@ once more, and a failing check is given to the session as it is and starts no re
 That run is written down in `epic-progress.json` before it starts, and a harness
 stopped partway runs it once more.
 
-The session is also given the test of each environment a member's run passed, such
-as the dashboard's browser test, where that pass stands for the commit it reads.
-Where no member's pass stands for it, because the test ran on an earlier commit and
+The session is also given the test of each environment that passed in a run of a
+member, or of an item you took out, such as the dashboard's browser test, where that
+pass stands for the commit it reads. Where no such pass stands for it, because the
+test's record names no commit, or because the test ran on an earlier commit and
 something it covers changed since, the harness runs that test itself on the commit,
 in a checkout of its own: the install steps the environment needs first, then the
 test, under the test's own time limit and the machine's limit on how many of it run
@@ -1619,7 +1620,7 @@ charged to the epic and made past its budget. A pass is given as a pass on that
 commit; a failure, including a test its time limit stopped, is given plainly as what
 the epic lacks and starts no repair; a test that could not run, such as one whose
 install step failed, is run once more, and if it still cannot run the session is told
-why. An environment whose test no member's run passed is not run. When a check
+why. An environment whose test passed in none of those runs is not run. When a check
 is made, its entry in `epic-progress.json` keeps the commit it read and, for each
 thing the epic's description asks, one answer: met, with where it looked; taken out
 by you, naming the item you took out; not met, with what is missing; or cannot be

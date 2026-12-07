@@ -123,8 +123,8 @@ states, and what each means, are in
 
 When every member is done, the epic is not yet delivered. A reviewer session that
 did none of the work checks the whole of it against the description, with the
-project's checks run on the result. Where a member's run passed an environment's
-test, such as the dashboard's browser test, and nothing shows that pass still
+project's checks run on the result. Where a run of a member, or of an item you took
+out, passed an environment's test, such as the dashboard's browser test, and nothing shows that pass still
 holds for the result, the harness runs that test on the result too, after its
 install steps, and charges it to the epic. A failing test is named to the
 reviewer session as what the epic lacks. Where the check finds something missing, the
