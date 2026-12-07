@@ -1722,7 +1722,7 @@ The reading is taken beside the role's turns rather than by the role, so it
 happens whether or not the role could be reached, and a forge that could not be
 read is a problem on the record rather than a lost pass. The reading is taken
 under exactly the setting the harness opens requests under:
-[`approvals.publishing: automatic`](../../configuration/publishing.md#publishing-without-automatic-integration), which is
+[`approvals.publishing: automatic`](publishing.md#publishing-without-automatic-integration), which is
 the only value that pushes a branch or opens a pull request. Under `human`, the
 other value, the harness opens no requests and reads no forge, so a request
 somebody opened by hand in such a project is not noticed here.

@@ -1,29 +1,35 @@
-<!--
-Landed by yoyodyne-ifd.117.3, tranche 3 of the configuration.md split, and
-brought up to date with docs/configuration.md by yoyodyne-ifd.117.9, which left
-that file unchanged. 117.9 carried across the old file's current wording for
-every section here, and added the three sections the map's disposition table
-had no row for and that belong to this guide's subject: Working one repository
-from more than one machine (with What the factories share: the records
-reference) and Integrating through a merge queue. Where this guide had been
-edited after the split and the old file had not, the newer wording here was
-kept.
-
-"The configuration index ... lists the other guides" below is a forward claim:
-configuration.md becomes the index in a later piece of the split.
-
-Links: a relative path out of docs/configuration/ gains a ../ prefix, and a
-link into a section a guide now holds points at that guide.
--->
+---
+id: publishing
+kind: guide
+title: Configuring publishing, branches, and promotion
+covers:
+    - internal/config
+    - internal/publish
+    - internal/orchestrator
+    - internal/runstate
+    - internal/forgecheck
+    - internal/teamclaim
+    - internal/teamrecords
+checked_at: 48e797b13c72bf0e1aca06b9fb536b27cf602369
+built: built
+status: active
+revisions:
+    - action: created
+      by: architect
+      at: 2026-12-07T12:00:00Z
+      reason: "Moved from docs/configuration/publishing.md into the guides folder (configuration move, the publishing guide, yoyodyne-fxc0.8). The text is moved, with an opening paragraph added, links corrected for the new folder, and each use of a retired word reworded in plain words; the sections it held are no longer repeated in docs/configuration.md."
+---
 # Configuring publishing, branches, and promotion
 
-How a finished branch reaches the remote, what to do when you cannot push to
-it, which branch is authoritative, what publishing needs from the machine, how
-one repository is worked from more than one machine, what happens when two
-promotions race for the same target, and how a merge queue lands approved
-changes one at a time.
+This guide is for an operator setting up or changing, in
+`.yoyodyne/config.yaml`, how a finished change leaves this machine and lands.
+It answers how a finished branch reaches the remote, what to do when you cannot
+push to it, which branch is authoritative, what publishing needs from the
+machine, how one repository is worked from more than one machine, what happens
+when two promotions race for the same target, and how a merge queue lands
+approved changes one at a time.
 
-[The configuration index](../configuration.md) lists the other guides.
+[The configuration reference](../../configuration.md) holds the settings this guide does not.
 
 ## Publishing through pull requests
 
@@ -33,7 +39,7 @@ published separately, under `approvals.releases`. Under
 its tag. Under `automatic` the supervisor's maintenance pass cuts a release the
 Lead Product Manager decided, once its notes and readiness stamp are on `main`,
 and pushes the tag alone under the harness's identity. It needs neither of the
-settings below. [Cutting a decided release](../operations.md#cutting-a-decided-release)
+settings below. [Cutting a decided release](../../operations.md#cutting-a-decided-release)
 is the whole of it.
 
 By default Yoyodyne is entirely local: it creates a branch and a worktree, runs
@@ -74,12 +80,12 @@ With both on, a run works like this:
    exactly what a reviewer should be able to see.
 2. **The reviewer's verdict merges it.** An approving verdict authorizes the
    merge, and the harness asks the forge to perform it — it never pushes your
-   target branch. Nothing about the gate changes: the same passing checks, the
-   same independent-reviewer evidence, and the same fast-forward rule that gate
-   integration also gate the merge, and the remote target is checked again right
+   target branch. Nothing about what a change must pass changes: the same passing
+   checks, the same independent-reviewer evidence, and the same fast-forward rule
+   that integration requires are required before the merge too, and the remote target is checked again right
    before the call, so a target that moved in the meantime refuses the merge
    rather than having the forge reconcile it. That holds of a merge
-   [reissued after a dropped connection](../guides/configuration/recovery.md#waiting-out-a-network-that-dropped)
+   [reissued after a dropped connection](recovery.md#waiting-out-a-network-that-dropped)
    too: the check is made again on each attempt rather than once in front of
    them, so what authorizes a merge made after a wait is a reading of the target
    taken after that wait.
@@ -320,7 +326,7 @@ why:
   rewrote, or work that reached the remote another way. Which of the two is
   right is your answer rather than the harness's, so it is reported and nothing
   moves. A promotion refused on one records it against the product, and the line
-  [chooses no work](../operations.md#unwedging-a-target-branch-that-diverged-from-the-forge)
+  [chooses no work](../../operations.md#unwedging-a-target-branch-that-diverged-from-the-forge)
   until a `yoyo reconcile` finds the branches converged.
 
 A merge that landed after its run had finished, and any catch-up that was held,
@@ -359,7 +365,7 @@ whoever decides which history is right.
 If a promotion onto an unprotected target cannot be published — the forge is
 unreachable, the remote target moved, or the forge refused the merge — the run
 still succeeds and closes its item, and reports an *outstanding publication*. A forge that could not be reached
-is [waited out and asked again](../guides/configuration/recovery.md#waiting-out-a-network-that-dropped) first, so
+is [waited out and asked again](recovery.md#waiting-out-a-network-that-dropped) first, so
 an outstanding publication over a dropped connection is one that went on being
 dropped rather than one reset the next attempt would have survived. The change is integrated where
 it counts; only its publication is unfinished, and it is reconciled by hand.
@@ -401,7 +407,7 @@ out too.
   manager decides what happens next.
   While the item is in an epic you named, the change request is first judged
   against the epic, and only one judged inside it is repaired; see
-  [a change request on a member's pull request](../operations.md#a-change-request-on-a-members-pull-request).
+  [a change request on a member's pull request](../../operations.md#a-change-request-on-a-members-pull-request).
 - **An ordinary comment on the pull request** goes on the development
   manager's list as a report addressed to her, because a comment is as often a
   question as a request. No repair round starts for it.
@@ -520,7 +526,7 @@ team:
 
 Turning it on is the Lead Product Manager's decision and the development
 manager applies it
-([working alongside other contributors](../designs/working-alongside-other-contributors.md#5-two-factories-and-the-same-work)).
+([working alongside other contributors](../../designs/working-alongside-other-contributors.md#5-two-factories-and-the-same-work)).
 With it off, the harness works the repository alone: it takes no claim on the
 remote, reads no team pause, and no start of new work waits on the remote.
 
@@ -532,7 +538,7 @@ it, so two factories never do the same work:
   (`execution.remote`) in one fetch, and pushes `refs/yoyodyne/claims/<item id>`
   with a lease that fails if the reference already exists. While the team pause
   (`refs/yoyodyne/pause`, set and cleared with
-  [`yoyo pause --team`](../operations.md#pausing-everything-and-resuming-it)) is
+  [`yoyo pause --team`](../../operations.md#pausing-everything-and-resuming-it)) is
   set, no item the harness chose is claimed; one the operator named on this
   machine still is. The tracker is claimed only after that push
   succeeds. An item another factory holds is not started this turn, and the
@@ -671,8 +677,8 @@ the first replay that does ends the run there, and a lost race whose replay
 passes still lands.
 
 Whether a replay whose diff is byte-identical to the one approved may promote
-without a fresh review is a question about the gate and the architect's to
-rule on. Until the architect rules, every replay is reviewed afresh as above.
+without a fresh review is a question about what a change must pass before it
+lands, and the architect's to rule on. Until the architect rules, every replay is reviewed afresh as above.
 
 A merge the forge queued can lose the same race after the run is over: the
 target moves on, the queued head falls behind it, and its checks fail on files
@@ -680,10 +686,11 @@ the change does not touch. `yoyo reconcile` reads a queued merge's checks on
 every sweep and, finding that, withdraws the queued merge and replays the change
 onto the target through the same run — checks again, a fresh review, and the
 merge queued again. The update is a lost race and is never handed back for
-being one; the replay's own gate charges the budget if the replayed change
+being one; the checks and review the replay must
+pass charge the budget if the replayed change
 stops on the change, as above. A run that cannot be replayed at all is handed
 back instead
-([operations](../operations.md#recovering-interrupted-runs)).
+([operations](../../operations.md#recovering-interrupted-runs)).
 
 Before any of that, a queued merge whose checks on GitHub fail only in tests
 the change does not touch is given one more run of the failing job. The sweep
@@ -734,7 +741,7 @@ unless the resolved code would not otherwise build or pass its tests. An
 interrupted attempt resumes the new session once it has reported itself. The
 session that wrote the change and each one that resolved a conflict are all
 recorded as its authors (`author_sessions`), and neither the run nor the merge
-queue lands it on the review of any of them. What the developer produces goes through the whole gate again
+queue lands it on the review of any of them. What the developer produces goes through every check again
 — the protected-path refusal, the checks, and a fresh independent review — before
 it is promoted by the same fast-forward. A replay conflict on an approved change
 therefore costs a developer attempt on the same run rather than a fresh run. The target
@@ -821,11 +828,11 @@ that moved and earning its checks and a fresh review again first, exactly as
 the sections above describe.
 
 **On, a run that earns its approval admits its change to the queue of its
-target branch and ends.** Its gate is the same — the protected-path gate, the
-configured checks, and an independent review of the change — and is read off
+target branch and ends.** What it must pass is the same — the protected-path check,
+the configured checks, and an independent review of the change — and is read off
 the run's record before anything is admitted. What the run no longer does is
 check its approved change whole a second time where the change goes to the
-harness's own queue ([where the whole suite runs](../guides/configuration/runs.md#where-the-whole-suite-runs)),
+harness's own queue ([where the whole suite runs](runs.md#where-the-whole-suite-runs)),
 promote the change, or replay it: the change is committed as it was approved,
 admitted as the queue's next entry, and the run ends succeeded with its item
 still claimed and its branch and worktree kept, because the queue may hand the
@@ -838,15 +845,15 @@ entry, in the order the queue is worked, the harness builds a candidate in a
 checkout of its own: the target branch as it stands, with the approved head
 merged onto it. That candidate is what would land, so it is what is judged:
 
-- the protected-path gate is asked of every path the candidate changes, against
+- the protected-path check is asked of every path the candidate changes, against
   what the entry's work item grants, before anything runs on it, and its answer
-  is recorded on the candidate: a candidate with no such answer, or one the gate
+  is recorded on the candidate: a candidate with no such answer, or one that check
   refused, earns no landing whatever its checks and review say;
 - the configured checks run on it whole, told
   `YOYODYNE_CHANGED_GO_PACKAGES=./...`, so a race check among them is the full
   race check on the change combined with the target; a confirmed document's
   candidate runs `document_checks` instead, where you declare any
-  ([the document checks](../guides/configuration/runs.md#the-document-checks));
+  ([the document checks](runs.md#the-document-checks));
 - an independent reviewer, under the run's account and charged to the run and
   its item as review spend, is asked whether the change combined with what the
   target now carries still does what the item asks. It is given the
@@ -860,7 +867,7 @@ a candidate is checked or reviewed sets that candidate aside and builds a new
 one on the moved target, charged to nobody. The landing itself takes the
 target's promotion lease, reads the operator's pause, the item's directives and
 dependencies, and the integration approval policy again, checks the candidate's
-gate again, and moves the target only from the base the candidate was built on:
+protected paths again, and moves the target only from the base the candidate was built on:
 a local fast-forward on an unprotected target, and the candidate's own pull
 request (on a branch named `yoyodyne/merge-queue/<entry>`) on a protected one,
 which the local target follows once the forge's merge is confirmed. The landing
@@ -937,7 +944,7 @@ head and the resolved head apart, and nothing calls the resolved head approved
 until that review approves the candidate. Any other resolution is reviewed
 before it rejoins, and so is every later one of a run whose resolution the
 candidate's review refused, or whose project has a person approve integration (`merge-queue-behind` in
-[run stops](../guides/run-stops/causes-and-refusals.md)); while every developer slot is taken, the queue
+[run stops](../run-stops/causes-and-refusals.md)); while every developer slot is taken, the queue
 gives it at a later pass. A run that already used all three, or cannot take
 one, is handed back the way a replay conflict is, saying why, so the repair
 continuation moves the change onto the target and asks its developer to
@@ -1034,7 +1041,7 @@ the tests.
 **Which queue an entry is in is chosen when it is admitted.** The harness runs
 the queue itself on any forge. The forge's own merge queue is used only where
 its adapter establishes, and the forge enforces before landing, everything the
-harness's queue gates on — the combined commit it lands, the project's
+harness's queue requires before landing — the combined commit it lands, the project's
 configured checks bound to that commit, and an independent approval of it.
 GitHub's queue does not today: its required checks are named rather than the
 project's, and its required reviews approve a pull request's head rather than
@@ -1246,7 +1253,7 @@ target, verified, landing, waiting for GitHub to be ready to merge it, held by
 the forge, uncertain, landed, handed back, or
 released — and why, and what the queue's last pass found. Only a landing the
 queue confirmed on the target reads as landed: an approval, or a candidate that
-passed its gate, never does, and a merge asked of the target or the forge whose
+passed its checks and review, never does, and a merge asked of the target or the forge whose
 outcome nothing has established reads as uncertain.
 
 Each entry the queue has not finished with also says what the queue is doing
@@ -1272,7 +1279,7 @@ before.
 
 **How many code changes share a candidate.** The queue may put several
 approved code changes in one candidate
-([landing code changes together](../designs/landing-code-changes-together.md)):
+([landing code changes together](../../designs/landing-code-changes-together.md)):
 
 ```yaml
 execution:

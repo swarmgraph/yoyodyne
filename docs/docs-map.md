@@ -66,7 +66,7 @@ document whose reader needs it, not to the one whose subsystem it names.
 | `docs/configuration/artifacts.md` | Someone configuring artifact homes, approval, and ownership | 549 lines |
 | `docs/configuration/goals.md` | Someone configuring admission, attribution, and staleness | 440 lines |
 | `docs/guides/configuration/runs.md` | Someone configuring checks, scheduling, and what a run costs | 343 lines |
-| `docs/configuration/publishing.md` | Someone configuring pull requests, branches, and merges | 226 lines |
+| `docs/guides/configuration/publishing.md` | Someone configuring pull requests, branches, and merges | 226 lines |
 | `docs/guides/configuration/recovery.md` | Someone configuring triage thresholds and provider-refusal waits | 513 lines |
 | `docs/configuration/agents.md` | Someone configuring the agents and the humans: accounts, operators, personas, exchanges, research sources, and Slack | 370 lines |
 
