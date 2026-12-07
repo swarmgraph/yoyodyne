@@ -1124,7 +1124,7 @@ Up to three layers produce the effective configuration, later ones winning:
    that left this door open would be an approval the Lead Product Manager could walk around
    by choosing the other one. An operator who wants the old behavior back sets
    `work_items: automatic`, which admits directly again against goals they have
-   approved. See [what reaches the queue](../../configuration/goals.md#what-reaches-the-queue).
+   approved. See [what reaches the queue](goals.md#what-reaches-the-queue).
 2. **The built-in bundle**, named by `extends`, and present only if a project
    asks for it. Today the only bundle is `builtin:v1`. It supplies `execution`,
    `approvals`, and the five default agents. It deliberately supplies no

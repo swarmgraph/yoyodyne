@@ -1060,7 +1060,7 @@ integrations. A run's change is compared
 against the [protected paths](../../configuration/artifacts.md#protected-paths-in-a-developers-change) before any
 check runs and before any reviewer sees it, so an approval a developer wrote is
 refused with the rest of the diff and never reaches the repository the goals are
-read from. [What reaches the queue](../../configuration/goals.md#what-reaches-the-queue) rests on those two
+read from. [What reaches the queue](goals.md#what-reaches-the-queue) rests on those two
 rather than on who an approval says gave it, which is what
 `internal/chat/admission.go` says in its own words. If either is ever loosened,
 this is what was resting on them.

@@ -61,7 +61,7 @@ the identity and the approval the goals have: one that is neither the brief nor
 the goals is governed by `approvals.goals` rather than by `approvals.designs`,
 because it is product intent by where it is filed. And two documents there that
 contradict each other are reported by
-[`yoyo stale`](goals.md#what-a-change-upstream-leaves-stale), naming both.
+[`yoyo stale`](../guides/configuration/goals.md#what-a-change-upstream-leaves-stale), naming both.
 
 A **specification** is one Markdown file that opens with an introduction saying
 what the thing is and why it exists, and states the goals that serve it after
@@ -321,7 +321,7 @@ Each home is walked to any depth, and every `.md` file inside one is an
 artifact. Two names are not: a `README.md`, which is a directory index rather
 than intent anything refers to, and everything inside the invariants directory,
 which sits inside the decisions home by default and carries
-[its own identity scheme](goals.md#architectural-invariants). A home that does not exist
+[its own identity scheme](../guides/configuration/goals.md#architectural-invariants). A home that does not exist
 is not an error — a project that has not written its designs down yet records no
 design artifacts.
 
@@ -335,7 +335,7 @@ the owner proposes an amendment and waits, per the [ownership table](#who-may-ch
 own edit is never refused, and what it is is reported — a revision recorded under
 a role that does not own the document is an unauthorized revision every load
 names, and what a change leaves stale downstream is
-[`yoyo stale`](goals.md#traceability-references-and-orphans)'s to report. An index that is
+[`yoyo stale`](../guides/configuration/goals.md#traceability-references-and-orphans)'s to report. An index that is
 already there is left alone, `--force` included, because it is the project's own
 prose rather than something `init` generated; `yoyo doctor` reports one that is
 missing or has stopped stating the three things, and `yoyo setup` offers to write
@@ -639,7 +639,7 @@ setting they set aside.
 unapproved document still loads, still governs what is downstream of it, and
 stops nothing that reads it. What your approval of the goals decides is whether
 work serving them is admitted without asking you — see
-[what reaches the queue](goals.md#what-reaches-the-queue). Everywhere else, an
+[what reaches the queue](../guides/configuration/goals.md#what-reaches-the-queue). Everywhere else, an
 amendment after approval changes what is reported about the document rather than
 what is allowed, and what `human` buys you is that the difference is visible — in
 the document, in the listings, and in `--json`, where each artifact's `state` is
@@ -687,7 +687,7 @@ transcription the typed action exists to end.
 
 **Reading.** A document whose header records a change by a role that does
 not own it is **reported every time the artifacts are loaded**, as an
-`unauthorized-revision` beside the [broken relationships](goals.md#traceability-references-and-orphans),
+`unauthorized-revision` beside the [broken relationships](../guides/configuration/goals.md#traceability-references-and-orphans),
 naming the file and which entries crossed: the `changed` line of a short header,
 or every entry of a header in the older long form. It is the half that catches a
 hand-edited header, wherever it came from.

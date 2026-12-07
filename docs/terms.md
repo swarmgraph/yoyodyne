@@ -80,7 +80,7 @@ make the check wrong.
 | `steer`       | direct the work, or change what is being worked on                                                                                         | `yoyo chat` help and the Slack thread replies; `internal/chat`; [the Slack reporting design](designs/slack-reporting-design.md)                                                                                                          |
 | `sweep` | one run of a recurring task and the record it leaves; `yoyo sweeps` reads them | `yoyo sweeps` and its output, and the heading a recurring task's findings are listed under; [operations](operations.md); `internal/runstate` and `internal/orchestrator` |
 | `triage` | the development manager deciding what happens to each stopped run, and `yoyo triage` carrying the decision out | `yoyo triage` and its verbs; [recovery](guides/configuration/recovery.md); `internal/triage` and `internal/orchestrator` |
-| `witness` | the tracker's recorded copy of an item's `Goal served:` line, kept so a destroyed attribution can be found and restored; `yoyo goals witness` records it | `yoyo goals witness` and its help; [goals configuration](configuration/goals.md) and [artifacts](artifacts.md); `internal/cli` |
+| `witness` | the tracker's recorded copy of an item's `Goal served:` line, kept so a destroyed attribution can be found and restored; `yoyo goals witness` records it | `yoyo goals witness` and its help; [goals configuration](guides/configuration/goals.md) and [artifacts](artifacts.md); `internal/cli` |
 
 
 One entry is here because the word is still written somewhere no other role
