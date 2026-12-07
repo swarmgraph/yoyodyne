@@ -25,25 +25,33 @@ func prepareReadCheckout(t *testing.T, manager *Manager) *ReadCheckout {
 // its program, so the lock can outlive the close by a moment and the turn
 // would read beside a turn that has already ended: it reads where the checkout
 // stands, or, where the checkout needs rebuilding, is refused because another
-// turn is reading it. Such a turn is released and asked again, for up to five
-// seconds.
+// turn is reading it. Such a turn is released and asked again until it holds
+// the checkout alone. No deadline bounds the asking, because a loaded machine
+// can keep the copy open for any length of time
+// (docs/guides/developing-yoyo/what-the-checks-hold.md); a lock that is never
+// let go is left to go test's own -timeout. Any other refusal fails the test
+// at once.
 func prepareSoleReadCheckout(t *testing.T, manager *Manager) *ReadCheckout {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
 	for {
 		checkout, err := manager.PrepareReadCheckout(context.Background())
-		if err == nil && (!checkout.Shared || time.Now().After(deadline)) {
+		switch {
+		case err == nil && !checkout.Shared:
 			return checkout
-		}
-		if err != nil && time.Now().After(deadline) {
+		case err == nil:
+			releaseReadCheckout(t, checkout)
+		case !strings.Contains(err.Error(), readBesideAnotherTurn):
 			t.Fatalf("PrepareReadCheckout() error = %v", err)
 		}
-		if err == nil {
-			releaseReadCheckout(t, checkout)
-		}
+		// A pause between asks so the loop does not spin; how long it is
+		// decides nothing.
 		time.Sleep(10 * time.Millisecond)
 	}
 }
+
+// readBesideAnotherTurn is the words shareReadCheckout refuses a checkout with
+// when another turn is reading it.
+const readBesideAnotherTurn = "read the architect's checkout beside another turn"
 
 func releaseReadCheckout(t *testing.T, checkout *ReadCheckout) {
 	t.Helper()
