@@ -176,7 +176,7 @@ uses. An item grants an exception in its own text, on a line beginning
 rather than discovered in a diff. A grant admits the path and decides nothing
 about what goes into it, so the reviewer is told to read the item for the decided
 change behind each grant and to raise a finding when none is named.
-[Configuration](../../configuration.md#protected-paths-in-a-developers-change)
+[Configuration](../configuration/artifacts.md#protected-paths-in-a-developers-change)
 has the details.
 
 **The review bound is measured before the checks.** Straight after that gate,
@@ -444,5 +444,5 @@ of it, and nothing is spent — no worktree, no claim, no attempt. The refusal
 says the same thing admission's does, quoting the clause, so what a run refuses
 and what admission would have refused cannot come apart. Neither check reaches
 .claude/settings.json, .claude/settings.local.json, or .yoyodyne/roles/,
-which stay [beyond any grant](../../configuration.md#protected-paths-in-a-developers-change)
+which stay [beyond any grant](../configuration/artifacts.md#protected-paths-in-a-developers-change)
 whatever an item says.

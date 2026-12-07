@@ -65,7 +65,7 @@ repository only as a [typed write you
 approve](../../artifacts.md#writing-a-document-from-a-conversation). A rewording that
 leaves them admitting and refusing the same work is the Lead Product Manager's
 to record, and your approval stands through it — see [approving a
-document](../../configuration/artifacts.md#approving-a-document).
+document](artifacts.md#approving-a-document).
 
 **Nothing is admitted without asking until a goal is actually approved.** The
 attribution has to resolve to a goal an active document states, and that
@@ -185,7 +185,7 @@ one listing says everything that is wrong with the documents that loaded.
 | --- | --- |
 | `dangling-reference` | A `supports` entry naming an id no artifact answers to. Both ends are named: the file the reference is written in, and the id it names. If that id belongs to a file that is in an artifact home and was refused, the report says so and names it, rather than reading as a document nobody wrote. |
 | `orphan` | An artifact that nothing connects back to the brief. Following `supports` upstream from it — through as many artifacts as the chain runs — arrives at no `brief`. |
-| `unauthorized-revision` | A revision recorded under a role that does not [own the document](../../configuration/artifacts.md#who-may-change-an-artifact). Reported once per document, naming which entries crossed, because opening the file and deciding is one job however many there are. |
+| `unauthorized-revision` | A revision recorded under a role that does not [own the document](artifacts.md#who-may-change-an-artifact). Reported once per document, naming which entries crossed, because opening the file and deciding is one job however many there are. |
 
 Two kinds are never orphans. The **brief** is the root, so nothing is upstream
 of it. A **decision** record says how the product is built rather than what it

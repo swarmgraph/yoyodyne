@@ -79,7 +79,7 @@ Into the work item's thread, as they happen:
 - the checks passing or failing — passing said with what the check stage spent
   of its bound, so a slow stage is visible before the run the bound stops
 - a change refused before its checks for touching a
-  [protected path](../../configuration.md#protected-paths-in-a-developers-change)
+  [protected path](../configuration/artifacts.md#protected-paths-in-a-developers-change)
   the item does not grant, said by the developer as a `warning` for the reason a
   failing check is one — a repair round is being spent. It names the refused
   paths, what the item grants, and the `protected-path grant:` line that would

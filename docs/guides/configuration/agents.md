@@ -728,7 +728,7 @@ provider-facing path is redacted with, and each read is recorded on the
 conversation as the commit, the path, and the time.
 
 **What the Lead Product Manager is handed is labelled as description, never intent**
-— the same label its [shipped documentation](../../configuration/artifacts.md#what-the-lead-product-manager-sees-besides-them-and-what-it-does-not)
+— the same label its [shipped documentation](artifacts.md#what-the-lead-product-manager-sees-besides-them-and-what-it-does-not)
 carries, applied on every delivery, with the same rule: where a file contradicts
 a specification, the conflict is reported rather than resolved. The
 specifications remain the only statement of what the product is for.
@@ -1057,7 +1057,7 @@ not an agent's, and it reaches the queue and never the goals.) A conversation
 runs under adapter-enforced read-only access: Claude Code refuses tools, and
 Codex permits inspection while denying writes, tool network access, and external
 integrations. A run's change is compared
-against the [protected paths](../../configuration/artifacts.md#protected-paths-in-a-developers-change) before any
+against the [protected paths](artifacts.md#protected-paths-in-a-developers-change) before any
 check runs and before any reviewer sees it, so an approval a developer wrote is
 refused with the rest of the diff and never reaches the repository the goals are
 read from. [What reaches the queue](goals.md#what-reaches-the-queue) rests on those two
@@ -1415,7 +1415,7 @@ It is the operator's direction of 2026-09-19, off the same seven-day reading as
 management roles on their own model were $317 of $1,431, and most of it was
 routine sweep passes. The lines are the operator's to paste into the project's
 own configuration by hand, because `.yoyodyne/` is a
-[protected path](../../configuration/artifacts.md#protected-paths-in-a-developers-change) no run may write; a
+[protected path](artifacts.md#protected-paths-in-a-developers-change) no run may write; a
 task whose block does not carry the key runs on the role's model.
 
 **It selects a model for the task's turns and nothing more.** The turn is taken
@@ -1731,7 +1731,7 @@ somebody opened by hand in such a project is not noticed here.
 On every firing of a task whose role owns artifacts — the architect the designs,
 specifications, and decision records; the Lead Product Manager the brief and
 the goals — the harness reads the [proposed
-amendments](../../configuration/artifacts.md#proposing-a-change-to-a-document-you-do-not-own) nobody has
+amendments](artifacts.md#proposing-a-change-to-a-document-you-do-not-own) nobody has
 decided against that role's documents and puts them in the message that wakes
 it, ahead of the task's own prompt: oldest first, at most ten a pass, and never
 one the role already argued on an earlier pass while the operator has not
@@ -1815,7 +1815,7 @@ A project with no such task has none of the three.
 ### Working the amendment queue on a cadence
 
 The third standing loop is the one that decides the [proposed
-amendments](../../configuration/artifacts.md#proposing-a-change-to-a-document-you-do-not-own). A developer that
+amendments](artifacts.md#proposing-a-change-to-a-document-you-do-not-own). A developer that
 finds a design wrong proposes the change and carries on; the proposal waits on
 the architect's decision; and until something woke her for it, that happened
 only when somebody opened her conversation. This
