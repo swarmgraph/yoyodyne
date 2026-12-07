@@ -678,7 +678,7 @@ reads every pull request into the team's branch recorded with
 `yoyo pull-request track`, and closes, gives back, or adds items as that pull
 request merged, closed, or still carries them, and puts what people asked for on
 one still open on the development manager's list without starting anything
-([waiting for the team's branch](configuration.md#waiting-for-the-teams-branch)).
+([waiting for the team's branch](guides/configuration/runs.md#waiting-for-the-teams-branch)).
 `yoyo reconcile` no longer reads these, so a maintenance pass that is slow, or
 keeps failing at one of its steps, never delays the check: a
 check falls due every interval whether a pass is under way or not.
@@ -1874,7 +1874,7 @@ harness does at the bound on its loop, it is the Lead Product Manager's to
 decide, never yours, and you are told so directly once more — once for the hold,
 whichever of the two escalated it and however many times — and may release it.
 Its one line on `yoyo status` names her as the one to move.
-[The configuration guide](configuration.md#watching-instead-of-draining) says
+[The configuration guide](guides/configuration/runs.md#watching-instead-of-draining) says
 what the brake counts, what it does not, and how it is worked.
 
 A report is not one of these, whatever its severity. A critical report nobody

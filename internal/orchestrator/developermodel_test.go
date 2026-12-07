@@ -24,6 +24,10 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
 )
 
+// runsGuide is the operator guide whose developer-model example these replays
+// load.
+const runsGuide = "../../docs/guides/configuration/runs.md"
+
 // configurationGuideModelsHeading opens the section the documented mapping sits
 // in. The helper below reads the first fenced YAML block under it as data, so
 // renaming the heading or moving the block is a change to the test as much as to
@@ -36,21 +40,21 @@ const configurationGuideModelsHeading = "### A developer model chosen by the ite
 // execution section; the rest of a loadable project is wrapped around it.
 func guideDeveloperModels(t *testing.T) []config.DeveloperModelRule {
 	t.Helper()
-	guide, err := os.ReadFile(configurationGuide)
+	guide, err := os.ReadFile(runsGuide)
 	if err != nil {
-		t.Fatalf("ReadFile(%s) error = %v", configurationGuide, err)
+		t.Fatalf("ReadFile(%s) error = %v", runsGuide, err)
 	}
 	_, section, found := strings.Cut(string(guide), configurationGuideModelsHeading+"\n")
 	if !found {
-		t.Fatalf("%s has no %q section", configurationGuide, configurationGuideModelsHeading)
+		t.Fatalf("%s has no %q section", runsGuide, configurationGuideModelsHeading)
 	}
 	_, fenced, found := strings.Cut(section, "```yaml\n")
 	if !found {
-		t.Fatalf("the %q section of %s has no yaml block", configurationGuideModelsHeading, configurationGuide)
+		t.Fatalf("the %q section of %s has no yaml block", configurationGuideModelsHeading, runsGuide)
 	}
 	block, _, found := strings.Cut(fenced, "```")
 	if !found {
-		t.Fatalf("the yaml block under %q in %s is not closed", configurationGuideModelsHeading, configurationGuide)
+		t.Fatalf("the yaml block under %q in %s is not closed", configurationGuideModelsHeading, runsGuide)
 	}
 	if !strings.HasPrefix(block, "execution:\n") {
 		t.Fatalf("the block under %q is not an execution section:\n%s", configurationGuideModelsHeading, block)

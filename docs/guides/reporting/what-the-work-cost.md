@@ -437,7 +437,7 @@ where it asked for a repair and nothing later accepted the change; it
 **escalated** where it sent the item to the development manager; and it has **no
 verdict** where the reviewer was paid and recorded none. A document's second
 review, made only to [compare a cheaper model's
-verdict](../../configuration.md#the-reviewers-model-by-kind-of-change), is not counted
+verdict](../configuration/runs.md#the-reviewers-model-by-kind-of-change), is not counted
 among these, and its cost is in no verdict's. It is listed on its own, under the
 reviews, with what it cost: each of its lines in the cost log is marked as a
 comparison and names the provider session it ran in, and the run's record of
