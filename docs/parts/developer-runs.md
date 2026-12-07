@@ -7,20 +7,20 @@ supports:
 covers:
     - internal/orchestrator
     - internal/execution
-    - internal/developerslot
-checked_at: c7fcdb85e04471f56c44de137a9513ed393b87a6
+checked_at: 0e118ec6b596ed4d961b62d758228a2a1540c75f
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-03T20:03:53.529359Z
-      reason: Part description for the developer runs part (yoyodyne-ufy5), written again from the code at main c7fcdb85e044 after the earlier text was refused for one coined word. Each rule says whether it rests on code read or on the orchestrator's code map, and what was not read is named.
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-12-03T20:03:53.529359Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4849, for document-4849.1 under the automatic approval policy
+revision: 1
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-07T16:28:57.366909Z
+    reason: 'yoyodyne-wmn3, under decision 14 of the documents pass design: internal/developerslot was listed by both this part and the backlog order and scheduler part. It now belongs to the backlog part only, so this part drops it from what it covers and links to that part instead. Nothing else in the description changes.'
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-07T16:28:57.366909Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5445, for document-5445.1 under the automatic approval policy
 ---
 # Developer runs
 
@@ -56,9 +56,10 @@ A developer run takes one work item from claim to closure. It claims the item, c
 ## Where its code is
 
 - `internal/orchestrator`: one run from claim to closure, its continuations, the carrying out of decisions, and the code map that describes them.
-- `internal/developerslot`: the order slots are assigned in.
 - `internal/execution`: by the names its files carry, starting and bounding the provider process, a run's scratch folder, and the folder holding the harness's own service secrets; that code was not read for this description.
 - `internal/runstate`: the run's durable record.
+
+The order developer slots are filled in, `internal/developerslot`, belongs to [the backlog order and scheduler part](backlog-order-and-scheduler.md). This part relies on it for rule 3 and does not describe it.
 
 ## How to test it
 
