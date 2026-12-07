@@ -93,7 +93,7 @@ configuration.
 A compiled adapter may also expose `backend.ContextWindow`, stating how many
 tokens of context the model a request names holds. A recurring turn starts from
 at most a third of it, at about four bytes a token; see
-[what a recurring turn starts from](conversation.md#how-fresh-the-conversations-picture-is-and-how-to-refresh-it).
+[what a recurring turn starts from](guides/conversation/how-fresh-the-picture-is.md#how-fresh-the-conversations-picture-is-and-how-to-refresh-it).
 The Claude Code adapter states 1,000,000 tokens for the opus and sonnet
 families and 200,000 for any other model. The Codex adapter states the 258,000
 tokens Codex compacts against. An adapter that states none is taken to hold

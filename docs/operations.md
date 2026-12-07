@@ -1880,7 +1880,7 @@ remote. On a project with team mode off there is no team pause: `yoyo pause
 
 This is the broad switch, and there is a narrow one beside it. `yoyo pause` stops
 everything including the runs already under way, which park keeping everything
-they have; the conversation's [`/hold`](conversation.md#steering-the-work-from-the-conversation)
+they have; the conversation's [`/hold`](guides/conversation/steering-the-work.md#steering-the-work-from-the-conversation)
 stops only the harness choosing new work and lets what is running finish. Reach
 for the first when the reason is your account or your afternoon, and the second
 when the reason is the queue.
@@ -2796,7 +2796,7 @@ next `yoyo reconcile` or status reading records that.
   her, or the role that recorded it, when you have made the change.
 - **A run stopping on a condition only a person can clear.** The harness does
   not judge a stoppage itself; the development manager does, on
-  [her docket](conversation.md#deciding-what-becomes-of-stopped-work), and her
+  [her docket](guides/conversation/deciding-stopped-work.md#deciding-what-becomes-of-stopped-work), and her
   `escalate` decision to you is the one typed record that says a stopped run
   needs a person rather than a repair, a re-run, a wait, or a role above her. It
   names you only for a reason on your closed list, and is refused otherwise; an
@@ -5336,7 +5336,7 @@ guide](configuration.md#discovery) says how the resolution is made.
 It compares the recorded run against the repository and Beads, and then finishes
 the run's own remaining step or records what still needs doing on that item.
 A run in flight that the development manager has answered through
-[`run.recover`](conversation.md#carrying-out-a-recovery-decision-on-one-run) —
+[`run.recover`](guides/conversation/program-managers.md#carrying-out-a-recovery-decision-on-one-run) —
 one carrying her unresolved hold, or her request to continue it that no session
 has taken up yet — is left alone as resumable however long it has sat still,
 and the claim audit leaves its claim alone too: the hold names who moves next,
@@ -5466,7 +5466,7 @@ closes on integration while its merge can still be dropped or stuck at the
 forge.
 The places that close an item close its entries as they do; this is what
 catches the rest ([an entry closes with its
-item](conversation.md#deciding-what-becomes-of-stopped-work)). A run
+item](guides/conversation/deciding-stopped-work.md#deciding-what-becomes-of-stopped-work)). A run
 whose work reached
 the target branch is completed — its item closed where the run's landing
 discharged it, put back in the backlog parked or waiting where it did not — and
@@ -6113,7 +6113,7 @@ of the two runs this was built on, neither of which turned out to have lost
 anything.
 
 The same sweep recovers the [exchanges the roles have put to each
-other](conversation.md#roles-asking-each-other-things), for the reason it settles
+other](guides/conversation/the-other-agents.md#roles-asking-each-other-things), for the reason it settles
 the runs: a process died holding something, and this is what finds out. Each
 exchange is taken under its own lease, so one a live process is carrying is left
 to that process — the lease is also what says the carrier is gone, since the
@@ -6135,7 +6135,7 @@ for, so a sweep that finds a thread simply waiting its turn leaves it waiting.
 Those three endings are the whole of what it prints, because they are the whole of
 what it changed. Everything else it comes back with is a description of what it
 found rather than something it did — a thread another process is carrying, one
-waiting its turn, one the [in-flight bound](conversation.md#roles-asking-each-other-things)
+waiting its turn, one the [in-flight bound](guides/conversation/the-other-agents.md#roles-asking-each-other-things)
 would hold back, one whose references have moved — and those are in `--json`
 under `supervision`, as the branches and publications it leaves unprinted are.
 That division is worth knowing before you go looking: a product with several open
@@ -6410,7 +6410,7 @@ one a watch session
 [stopped for its own redeploy](#a-session-draining-to-restart-into-a-deployed-build),
 and, for the half hour below, one whose provider the harness stopped on time,
 one paused for an [unresolved
-directive](conversation.md#directives-and-the-work-they-pause), one parked on a
+directive](guides/conversation/steering-the-work.md#directives-and-the-work-they-pause), one parked on a
 tracker that would not answer, one waiting out a provider nobody could reach,
 and one parked on an operator pause since lifted — is left exactly as it is for
 that command to pick up. A run paused for a usage limit whose deadline has
@@ -7330,7 +7330,7 @@ has the rule.
   move that is: the development manager's decision about a stopped run (hers);
   the harness carrying out a decision already recorded (the harness's);
   admitted work the development manager decided to wait for, where her `wait`
-  [named the item it waits on](conversation.md#deciding-what-becomes-of-stopped-work)
+  [named the item it waits on](guides/conversation/deciding-stopped-work.md#deciding-what-becomes-of-stopped-work)
   and that item is unfinished (the harness's: once the work is closed the
   stoppage is counted as awaiting her decision again, and her docket and the
   item's hold say which item closed and when, without waiting for a sweep to
@@ -7338,7 +7338,7 @@ has the rule.
   from the stoppages awaiting her decision; an
   unresolved directive (the Lead Product Manager's: she ends it, or carries it
   into a document or an item and
-  [resolves it into that](conversation.md#directives-and-the-work-they-pause)
+  [resolves it into that](guides/conversation/steering-the-work.md#directives-and-the-work-they-pause)
   from her conversation, which ends it and lifts the pause, and `yoyo directive
   resolve` settles it too); a step
   only a person can take (the operator's, by `yoyo gate record`); ready work
@@ -7531,7 +7531,7 @@ has the rule.
   queue is not listed: it is a state of the machine rather than something waiting
   on you, and neither is a report pile or an amendment queue that is being worked through — what is
   listed is one that is not. It carries, too, each thing a [program
-  manager's lane report](conversation.md#a-program-managers-lane-report) lists
+  manager's lane report](guides/conversation/program-managers.md#a-program-managers-lane-report) lists
   as blocked on a human, once per item, until the operator's act is recorded
   on the record the entry cites. Each head names ten entries and counts the rest,
   except a finding that needs your hand, a Blocked on a human entry, a
@@ -7877,7 +7877,7 @@ Program managers (2):
 ```
 
 Under each instance's line come the three lists its [lane
-report](conversation.md#a-program-managers-lane-report) opens with, one line
+report](guides/conversation/program-managers.md#a-program-managers-lane-report) opens with, one line
 per entry and `none` where a list is empty: what it completed and what it
 handed off in the last 24 hours, which the read model derives from its
 recorded acts, and what its report lists as blocked on a human, carried from
@@ -7891,7 +7891,7 @@ missed, why. The word
 is derived by the read model, and nothing an instance writes sets it:
 
 - **Blocked** is a blocker in the instance's latest
-  [lane report](conversation.md#a-program-managers-lane-report) whose `cites`
+  [lane report](guides/conversation/program-managers.md#a-program-managers-lane-report) whose `cites`
   names a record of the instance's own that is still open: a report the Lead Product
   Manager has not handled, an amendment nobody has decided, an exchange still
   open, or a restart request nothing has answered — or a Blocked on a human
@@ -9098,7 +9098,7 @@ records them.
 
 The lines under it are the budget for what triage can decide about work that did
 not land — another go at the change, a re-run, a re-armed merge — and they move
-when [the development manager decides one](conversation.md#deciding-what-becomes-of-stopped-work).
+when [the development manager decides one](guides/conversation/deciding-stopped-work.md#deciding-what-becomes-of-stopped-work).
 Each is recorded before the action it counts takes effect, so a crash cannot
 double-grant, and each is refused once its budget is spent. A grant and a re-run
 are each once per item and are also refused by the rounds — the grant truncated
@@ -10375,7 +10375,7 @@ activating a role — is still to come to the page, each as an item of its own.
 ### Opening a program manager's report
 
 Each row of the program managers section ends in a button that opens the
-instance's current [lane report](conversation.md#a-program-managers-lane-report)
+instance's current [lane report](guides/conversation/program-managers.md#a-program-managers-lane-report)
 on a card of its own, in a pop-up that closes like the others and puts focus
 back on the button that opened it. The card is read once, when it is opened,
 from `/api/program-managers/<agent>`, and shows, as text under plain labels,
@@ -10388,7 +10388,7 @@ recorded acts; and **Blocked on a human**, each entry naming its item, what the
 operator must do, the reason from the closed list in words, since when, and the
 record whose clearing act ends it — the instance's own list, carried from pass
 to pass until that act is recorded
-([a program manager's lane report](conversation.md#a-program-managers-lane-report)).
+([a program manager's lane report](guides/conversation/program-managers.md#a-program-managers-lane-report)).
 A report written as one paragraph still shows the three as lists, because they
 are fields rather than prose. Then **Status**, the badge with why beside it; **Lane**; the **Missed pass**, where
 the instance has one since its last completed pass — which trigger owed it and
@@ -10624,7 +10624,7 @@ is how a sweep moved onto a cheaper model with
 [`model`](configuration.md#a-tasks-own-model) is told from the decisions beside
 it on the role's own. The JSON carries it as `sweeps`.
 
-An [exchange](conversation.md#roles-asking-each-other-things) is priced beside the
+An [exchange](guides/conversation/the-other-agents.md#roles-asking-each-other-things) is priced beside the
 streams and is the only thing that is never followed: its record is the thread itself,
 revised as it goes, rather than a stream of events, so it appears in the spend
 report and in no other mode. Naming one by id prices it like anything else,
@@ -10973,7 +10973,7 @@ tasks](configuration.md#recurring-tasks) says when the reading is taken.
 **Every development manager pass, and every factory-flow program manager
 pass, opens with a fresh health observation.** Before the pass's first turn the
 harness takes the observation `health.observe` takes ([observing the factory's
-health](conversation.md#observing-the-factorys-health)) and puts it at the top
+health](guides/conversation/program-managers.md#observing-the-factorys-health)) and puts it at the top
 of the message: the runs in flight with no process behind them, the work held
 after a stopped run, the factory problems, each service's running copies with
 their builds, search paths, provider commands and configuration files, the
@@ -11163,7 +11163,7 @@ These outcomes look similar in a listing and are not the same thing:
   window, so a compaction means the turn outgrew that while it worked. A turn
   compacted twice ends its pass as partial, and the rest waits for the next
   firing. See [what a recurring turn starts
-  from](conversation.md#how-fresh-the-conversations-picture-is-and-how-to-refresh-it).
+  from](guides/conversation/how-fresh-the-picture-is.md#how-fresh-the-conversations-picture-is-and-how-to-refresh-it).
 - **A development manager's pass that leaves docket entries unread** records
   how many live entries were never delivered and names the oldest, including
   when a provider refusal ended the pass. Its continuation turns carry each

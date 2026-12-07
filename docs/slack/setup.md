@@ -1018,7 +1018,7 @@ nothing** until you reinstall it from *OAuth & Permissions*.
 ## Steering the work from a thread
 
 An instruction in a work item's thread is a **directive** against that item: the
-same record [`yoyo directive record`](../conversation.md#directives-and-the-work-they-pause)
+same record [`yoyo directive record`](../guides/conversation/steering-the-work.md#directives-and-the-work-they-pause)
 writes, kept where every run of that item reads it before it starts, before it
 resumes, and before it puts a change through the gate. Nothing about the channel
 is a second kind of instruction — it is one more way into the record you already
@@ -1350,7 +1350,7 @@ Slack's composer takes a slash you type at the start of a line, but a mention
 comes first here, so `@yoyodyne /backlog` reaches the app as a command and is
 refused as one rather than read out to the Lead Product Manager as a sentence.
 
-It is the [same conversation](../conversation.md) `yoyo chat` holds, not a second
+It is the [same conversation](../guides/conversation/the-conversation.md) `yoyo chat` holds, not a second
 one this channel keeps. There is one durable conversation per agent and both are
 clients of it, so a question you asked at your terminal is answered from your
 phone and carried back: the provider session is resumed rather than restarted,

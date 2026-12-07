@@ -1,0 +1,226 @@
+---
+id: how-fresh-the-picture-is
+kind: guide
+title: How fresh the conversation's picture is, and how to refresh it
+covers:
+    - internal/chat
+    - internal/contextbundle
+    - internal/backend
+checked_at: 13f2b3178cce64ae49da0fd220e9cc69a8697e31
+built: built
+status: active
+revisions:
+    - action: created
+      by: architect
+      at: 2026-12-06T23:30:00Z
+      reason: moved from docs/conversation.md into the guides folder and split by reader, so no file is over about 60 KB
+---
+
+# How fresh the conversation's picture is, and how to refresh it
+
+For an operator who wonders whether a conversation knows about what landed since
+it opened. It answers how old the picture a role reasons from may be, when the
+harness reads it again, how `/refresh` works, and how a long session is kept
+under the size a provider accepts.
+
+The specifications and tracker the Lead Product Manager reads are gathered once, when
+a conversation opens, and sent on its first turn only. Every later turn resumes a
+provider session that already holds them, so re-sending would pay to restate what
+it was already told. The consequence is worth knowing before it surprises you:
+**a resumed conversation keeps the snapshot it opened with.** Change a
+specification, and a conversation started beforehand will still describe the old
+one, confidently, because that is genuinely the evidence it has.
+
+So the conversation says so itself, on one line, as it opens and as it resumes:
+
+```text
+context gathered 2h ago at 6b069347e3f4; 14 commits and 3 tracker changes since. /refresh reads what moved into this conversation.
+```
+
+Freshness is a comparison rather than a timestamp. The picture records when it
+was assembled and what commit the repository was on, both durably, so the
+process that resumes a conversation can say how old it is without having been the
+one that briefed it. The commit is named on the line because the age alone
+cannot be checked: a line saying the picture is two hours old and fourteen
+landings behind reads the same whether the picture is advancing or stuck, and a
+commit that changes between two of these lines is a refresh having landed. A
+repository that would not say what it was on leaves the clause out rather than
+printing a commit nobody established. What has moved since is two cheap questions: what `HEAD`
+holds that the picture did not, and what the tracker wrote into its own
+interactions log after the picture was taken. Either comparison can fail — an
+unrecorded commit, a repository that will not answer — and a comparison that
+could not be made is reported as unknown rather than counted as nothing, because
+"0 commits" from a broken comparison is the same confident staleness this exists
+to end. The tracker's log is an export rather than its live state, so the count
+is a floor on what has moved; a log a tracker has never exported, and one too
+large to read to the end, are both reported as unknown rather than as unchanged,
+because a truncated comparison that answered "nothing moved" would be the same
+false confidence in a smaller place. A one-shot `--message` says the same line on
+stderr, where it cannot disturb the reply on stdout or the `--json` document.
+Where the commits are past the threshold below, the line says so and what
+follows from it — `That is past the 20 landings this project allows, so the next
+reply re-reads it first; /refresh reads it now.` — so nothing on it is left for
+you to decide that the next reply decides anyway.
+
+`/refresh` re-reads the repository and the tracker into the running
+conversation. It discards nothing: what has been said stays said, and the new
+picture reaches the Lead Product Manager on your next message, framed as evidence
+with an account of what moved, so it reconciles what it believed rather than
+having it swapped underneath. The transcript says the refresh happened, the
+conversation's own log records it, and the durable record moves to the new
+picture as it is read while also saying the picture is still owed, and which
+picture the agent last received, until a turn has actually carried it — a
+refresh nobody was told about never reads as one that landed.
+
+**A refresh carries what moved, not the whole picture.** The agent's session
+already holds the picture it was last given, and it keeps everything it is ever
+sent, so a refresh that sent the whole picture again added the whole picture to
+the session again. So the text of the last delivered picture is kept beside the
+record, and a refresh is delivered as the sections that differ from it: the
+changed lines of a document or listing both pictures carry, with a line or two
+around them to show where they sit, a section that is new in full, and a section
+that is gone by name. Every section not named is as the agent was last given it,
+and the framing tells it so. The turn after a refresh is as large as what moved
+rather than as large as the product. A conversation that has nothing to compare
+against — one begun before the text was kept — gets the whole picture once, and
+changes after that; and a turn rebuilt for a provider holding no session is
+given the whole picture in front of the changes, since changes mean nothing to a
+provider that never held what they changed.
+
+**A session is compacted before it outgrows the request.** Smaller turns slow a
+session's growth without bounding it, and the provider's own compaction triggers
+on its token count rather than on the request ceiling — and sends the whole session to do it, so a session past the ceiling cannot even be compacted. So the harness measures each provider session
+itself, as the bytes of every prompt it sent the session, every reply it got
+back, and every result the session's own tool calls returned, and records the measure on the conversation beside the budget it is held
+to (`provider_session_bytes` and `provider_session_budget_bytes`, and
+`session_bytes` and `session_budget_bytes` in `--json` evidence). The budget is
+8 MiB, a quarter of the 32 MB ceiling, because the provider's request carries
+framing, encoding, and reasoning the harness never sees. Before a turn that would
+take the session past it, a role that keeps memory receives the save turn
+[described above](the-other-agents.md#what-the-management-roles-remember), on the old session.
+After its memory writes are attempted, the waiting turn is sent without the
+session: the conversation is rebuilt
+from its record in front of the turn, exactly as for a provider holding no
+session, and the provider's answer starts a new session the measure starts again
+from. That is recorded as a `session.compacted` event naming the old session,
+its size, and the budget. A rebuild that cannot be made is recorded as
+`session.compaction_failed` and the turn is not sent, and the error says so;
+it is not a provider refusal, so nothing waits and asks again. A session recorded
+before the harness measured sessions is compacted on its next turn, since
+nobody knows how large it is.
+
+**A request too large for the provider is shortened, and refused only as a last
+resort.** Before a turn is sent, the harness measures what it will send against
+the provider's limit and, where a rebuilt session is over it, leaves out the
+oldest earlier messages first, telling the role how many were left out; the
+role's instructions, its memories and the current turn are kept whole. A
+provider that still refuses the request for its size is asked once more with a
+shorter rebuild, and a second refusal for size ends that turn. Where even the
+parts that are never left out are over the limit, the turn is refused before the
+provider is started, naming the size of each part.
+
+**A recurring turn starts a provider session of its own.** Everything above
+is about a turn the operator opens, which resumes the conversation's session
+and is unchanged. A turn a [recurring task](../../configuration.md#recurring-tasks)
+takes does not resume it. Each one starts a fresh provider session, built from
+the role's instructions, persona and remit, its saved memories, the product
+briefing, what the previous recurring turn said, and the turn's own message.
+Nothing else said in the conversation is carried, and the conversation stays
+the record: every turn is still written to its event log. The rounds after the
+first, where the harness hands back what the role asked for, and the one
+request for a missing closing report, continue the session that turn started.
+While the recurring turn runs, the conversation's own session is set aside on
+the record (`session_aside_for_pass`). It is put back when the turn ends, so
+the next turn you open resumes the session it always has. If the process dies
+mid-turn, the next process to open the conversation puts it back. The picture
+the recurring turn carried went to its own session, so a refresh it carried is
+still given to your next turn. What it starts from is held to a
+third of the serving provider's context window, at about four bytes a token,
+so the rest is left for the turn's own work; a start over that is refused before
+the provider is asked, and the error names the size of each part.
+
+**What one recurring turn said reaches the next.** The role's memory holds its
+judgment, and the previous turn's account holds what it did and what it said it
+would do next. The harness keeps that account on the conversation record
+(`pass_carried_forward`, at most 24 KiB, keeping the end of a longer one) and
+gives it to the next recurring turn. It is also given once to the next turn
+you open, since the session that turn resumes never saw it.
+
+**The harness refreshes on its own past a threshold.** A line you have to act on is a line somebody eventually reads past. So before every reply — every one, the first included —
+the harness measures how far the picture has fallen behind the target branch,
+in landings rather than hours, and writes the answer to the conversation's log
+as a `context.measured` event: when the picture was gathered, against which
+commit, how many landings and tracker changes since, the threshold, and what
+was done about it. Past the threshold — `conversation.refresh_after_landings`,
+20 unless [you set it](../../configuration.md#how-far-behind-a-conversations-picture-may-fall)
+— the harness re-reads the repository and the tracker before the turn is
+answered, exactly as `/refresh` does and with the same framing to the role, and
+the transcript and `--json` (`picture`) tell you afterwards:
+
+```text
+[picture] 41 landings behind the target branch, past the 20 this project allows; the harness re-read the repository and the tracker before answering, and nothing said here was discarded. The picture moved from a1a1a1a1a1a1 to b2b2b2b2b2b2.
+```
+
+The pair of commits is the point of that last sentence, and `/refresh` says the
+same pair its own way. A refresh that landed moves the picture from one commit
+to another, and the commit the freshness line carries on the next message is
+the one it moved to; a re-read that changed nothing is a claim you would
+otherwise have to take on trust.
+
+**A re-read outlives the turn it was taken for.** Both kinds — yours and the
+harness's — are written to the conversation's durable record before the turn
+that would carry them is asked: which picture is waiting and the commit it was
+read against, with the text of it kept beside the record. So a turn that fails
+leaves the picture advanced rather than throwing the re-read away, and the next
+process delivers what was already read instead of walking the repository and the
+tracker again from the same old commit. The `context.measured` event says which
+of the two happened — a picture read for this turn, or one carried from a
+refresh a failed turn left — because the two cost different things, and the
+freshness line says so too rather than sending you to spend a second re-read on
+a picture already in hand:
+
+```text
+context gathered 3h ago at a1a1a1a1a1a1; a re-read taken 12m ago at b2b2b2b2b2b2 is waiting, and is delivered with the next thing said to the agent.
+```
+
+Where the re-read cannot be made — the tracker is locked, the repository will
+not answer — the reply is still given, and it says in its own text, ahead of
+whatever the role goes on to say, how many landings old the picture it was
+answered from is and why it could not be brought current. The role is told the
+same thing in its turn and asked to say which of its claims rest on the old
+picture; the sentence in the reply is the harness's, so it is there whatever the
+role chose to say. An age the repository would not give at all — a conversation
+recorded before commits were, a `git` that fails — is stated the same way rather
+than read as current, and a `/refresh` that lands is what clears it.
+
+The threshold is a number about your project's pace and not a switch: it may
+not be zero, it may not be more than 200, and no value turns the measurement,
+the re-read, or the statement off. A picture within it is answered from as it
+stands, with nothing said and the age still on the record.
+
+It is not a cost control, and tuning it as one is a mistake this project has
+already made once. Set the threshold for how old you are willing for the advice
+to be, and look at the recurring-task intervals for the money.
+
+It was never frozen entirely. Every turn carries what you did through the
+harness since the last reply — the runs you started, stopped, and redirected —
+so `/work`, `/stop`, and `/redirect` reach a resumed conversation, and reading an
+item, surveying the open queue, and acting on any item all go to the tracker as it
+stands rather than to that opening snapshot. A management role can also
+[read one repository path](the-other-agents.md#reading-the-repository-at-a-recorded-commit) at the
+commit `HEAD` names now, which is how it checks a document before advising about
+it rather than describing the copy in its briefing. Nothing outside those commands
+arrives on its own — an item something else created or closed reaches the
+conversation when the Lead Product Manager asks, by surveying or by acting on it, and
+not before — and edits under `docs/product` do not reach it that way at all, since
+the tracker does not hold them. That is what `/refresh` is for, and what the
+harness's own refresh does once enough has landed; between the two, `/refresh`
+is how you bring an edit in before the threshold would.
+
+`--new` is a different tool rather than the answer to staleness. A refreshed
+conversation and a new one end up equally current; they differ in what they
+remember, and that difference is the point. Start a new one when the history
+itself is the problem — an unrelated topic where its memory of the last one is
+not worth carrying — and refresh when the ground has moved under a discussion
+worth keeping. `--new` replaces the recorded conversation: there is one per
+product, so the previous discussion is not kept alongside it.

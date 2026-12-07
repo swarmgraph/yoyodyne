@@ -373,11 +373,11 @@ lane. `yoyo init` configures none — an instance is a lane and a remit somebody
 chose, written in three keys only that role's agents carry
 ([a program manager instance](#a-program-manager-instance)) — and every tracker
 write the role holds is confined to that lane, read off each item as the action
-runs ([a program manager's lane](../conversation.md#a-program-managers-lane)). It
+runs ([a program manager's lane](../guides/conversation/program-managers.md#a-program-managers-lane)). It
 may also record [a request that a part be restarted](../operations.md#starting-the-product-and-stopping-it),
 which the supervisor's [maintenance pass](../operations.md#the-supervisors-maintenance-pass)
 answers at its next pass.
-[Talking to the other agents](../conversation.md#talking-to-the-other-agents) states
+[Talking to the other agents](../guides/conversation/the-other-agents.md#talking-to-the-other-agents) states
 the table itself.
 
 **Tools are derived from the agent's capabilities.** A tool is a registered
@@ -400,7 +400,7 @@ under the state root. Reads require a cursor or a time
 window and a byte cap, return redacted untrusted evidence, and are audited on the
 conversation before evidence is delivered. Tokens, memory, other agents'
 conversation records and arbitrary filesystem paths are refused.
-[The conversation guide](../conversation.md#tools-and-the-program-managers-log-reads)
+[The conversation guide](../guides/conversation/program-managers.md#tools-and-the-program-managers-log-reads)
 states the request format and bounds. The supervisor's scheduler output is
 `<state root>/projects/<product id>/state/scheduler.log`, alongside the watch's
 durable transitions; it is read by naming the watch's output rather than a path.
@@ -416,7 +416,7 @@ network — and gives the management roles no tools at all, with attachments off
 so a file their prompt names with an `@` is not read either. The one exception
 is the architect's conversation, which on Claude Code is given the reviewer's
 reads of its own clean checkout of the target branch
-([the architect's clean checkout](../conversation.md#the-architects-clean-checkout));
+([the architect's clean checkout](../guides/conversation/the-other-agents.md#the-architects-clean-checkout));
 no configuration gives them to any other role.
 [Provider plugins](../provider-plugins.md#capability-validation) describes the boundary
 and its limits. For a CLI outside PATH, including a desktop-bundled Codex, set
@@ -501,7 +501,7 @@ plus the definition's additions, minus its removals.
   its digest and file, and records the capabilities' origin as
   `role-definition:<name>`. `yoyo agent list` names the
   definition beside the role it extends.
-- The [conversation authority table](../conversation.md#talking-to-the-other-agents)
+- The [conversation authority table](../guides/conversation/the-other-agents.md#talking-to-the-other-agents)
   derives the agent's row from the set, so a definition that removes
   `exchange.ask` takes the agent off the ask channel and one that removes
   `backlog.admit` from a Lead Product Manager takes away closing and admitting
@@ -611,7 +611,7 @@ validated, are reported by `yoyo agent list` and `yoyo config show`, and the
 remit is delivered. The lane is what confines the instance's tracker writes: a
 creation carries the lane label in the write that admits it, and every other
 write is refused on an item not carrying it at the moment of the act — the rules
-are [a program manager's lane](../conversation.md#a-program-managers-lane). An
+are [a program manager's lane](../guides/conversation/program-managers.md#a-program-managers-lane). An
 instance configured with no `lane` has nothing inside one, so all of its tracker
 writes are refused. A `yoyo work --watch` session reads the triggers and takes
 the instance's passes as recurring-task firings —
