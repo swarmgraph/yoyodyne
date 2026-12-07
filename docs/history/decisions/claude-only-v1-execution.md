@@ -3,24 +3,21 @@ id: claude-only-v1-execution
 kind: decision
 title: V1 first ran every role on Claude Code; that scope ended when the goals admitted more than one provider
 built: built
-parent: provider-adapters
-status: active
-revision: 3
+status: retired
+revision: 4
 changed:
-    action: amended
+    action: retired
     by: architect
-    at: 2026-12-07T11:40:52.324713Z
-    reason: 'yoyodyne-okuj: places this record in the document tree under the provider adapters part, where the question of which provider may serve a role now lives, and marks it built, since what it says holds now is carried out by the existing adapters. Checked against main 580b246d. One sentence was wrong: it said execution routing still refers to this record, which it no longer does; it now names the documents that do link to it (the v1 harness design, the default backend record and the documents pass design). The decision itself is unchanged and it still covers no code.'
+    at: 2026-12-07T20:51:47.151963Z
+    reason: 'yoyodyne-rmud, under the documents epic (yoyodyne-lssw): the decision that v1 runs only on Claude has ended. Codex is a supported backend for all six roles, as the v1 harness design and v1-harness-roles-and-stores say, and the Claude Code default-backend decision records the choice that still holds. Decision 3 of the documents pass design names this record as history. Nothing outside the history folder links to it at main a4111753.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-07T11:40:52.324713Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5352, for document-5352.1 under the automatic approval policy
+    at: 2026-12-07T20:51:47.151963Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5474, for document-5474.1 under the automatic approval policy
 ---
 # V1 first ran every role on Claude Code; that scope ended when the goals admitted more than one provider
-
-Part of: provider-adapters
 
 **Status:** Historical scope. The decision below was the operator's on 2026-08-22 and governed V1 until 2026-09-07. On that date the operator approved the clause in [the v1 goals](../product/goals/v1-goals.md) that the harness supports more than one provider behind one adapter contract, and [provider adapters and execution endpoints](../designs/provider-adapters-and-endpoints.md) took over which roles a provider may serve. This record is kept so the earlier decision stays readable; it no longer says what may run where.
 
