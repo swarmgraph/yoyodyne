@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 )
 
@@ -227,17 +228,32 @@ func (g Git) ChangedFiles(ctx context.Context, commit string) ([]string, error) 
 }
 
 // Diff is the change commit made to paths against its first parent, as Git
-// shows a patch.
+// shows a patch. A path may be a covers pattern (pathspecs).
 func (g Git) Diff(ctx context.Context, commit string, paths []string) (string, error) {
-	args := append([]string{"diff", "--no-color", "--no-ext-diff", commit + "^1", commit, "--"}, paths...)
+	args := append([]string{"diff", "--no-color", "--no-ext-diff", commit + "^1", commit, "--"}, pathspecs(paths)...)
 	return g.run(ctx, args...)
 }
 
 // DiffBetween is the change from from to to made to paths, as Git shows a
-// patch.
+// patch. A path may be a covers pattern (pathspecs).
 func (g Git) DiffBetween(ctx context.Context, from, to string, paths []string) (string, error) {
-	args := append([]string{"diff", "--no-color", "--no-ext-diff", from, to, "--"}, paths...)
+	args := append([]string{"diff", "--no-color", "--no-ext-diff", from, to, "--"}, pathspecs(paths)...)
 	return g.run(ctx, args...)
+}
+
+// pathspecs is paths as Git reads them. A covers pattern is given Git's glob
+// form, in which * stops at a slash, so it matches the files directly in its
+// folder as path.Match does and nothing in the folders below; Git's ordinary
+// form would let it reach into them.
+func pathspecs(paths []string) []string {
+	out := make([]string, 0, len(paths))
+	for _, each := range paths {
+		if artifact.CoverIsPattern(each) {
+			each = ":(glob)" + each
+		}
+		out = append(out, each)
+	}
+	return out
 }
 
 // FolderEdit is one change to a file under a folder that is not adding it: a

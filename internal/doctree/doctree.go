@@ -16,7 +16,6 @@ package doctree
 import (
 	"fmt"
 	"os"
-	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -380,7 +379,8 @@ func (t Tree) chainFindings() []Finding {
 }
 
 // coverage is one finding for each pair of part descriptions covering the
-// same code files, and how many code files none covers. Code is every tracked
+// same code files by equally specific entries, and how many code files none
+// covers. Code is every tracked
 // file outside docs/ but tests and anything in a testdata folder.
 func (t Tree) coverage(tracked []string) ([]Finding, int) {
 	var parts []Node
@@ -397,9 +397,18 @@ func (t Tree) coverage(tracked []string) ([]Finding, int) {
 			strings.HasPrefix(file, "testdata/") || strings.Contains(file, "/testdata/") {
 			continue
 		}
+		// Only the part descriptions holding the file by the most specific
+		// entry cover it (artifact.CoverSpecificity), so two count as sharing
+		// it only where their entries are equally specific.
 		var covering []int
+		best := -1
 		for index, part := range parts {
-			if within(file, part.Covers) {
+			rank := specificity(file, part.Covers)
+			switch {
+			case rank < 0 || rank < best:
+			case rank > best:
+				best, covering = rank, []int{index}
+			default:
 				covering = append(covering, index)
 			}
 		}
@@ -439,16 +448,27 @@ func files(count int) string {
 	return fmt.Sprintf("%d code files", count)
 }
 
-// within reports whether file is one of covers or inside a folder one names.
-func within(file string, covers []string) bool {
-	file = path.Clean(file)
+// within reports whether a covers entry is held by one of covers: the same
+// entry, inside a folder one names, or a file a pattern one names matches.
+func within(entry string, covers []string) bool {
 	for _, cover := range covers {
-		cover = path.Clean(strings.TrimSpace(cover))
-		if file == cover || strings.HasPrefix(file, cover+"/") {
+		if artifact.CoverHolds(cover, entry) {
 			return true
 		}
 	}
 	return false
+}
+
+// specificity is the most specific of covers' entries for file, or -1 where
+// none holds it.
+func specificity(file string, covers []string) int {
+	best := -1
+	for _, cover := range covers {
+		if rank := artifact.CoverSpecificity(cover, file); rank > best {
+			best = rank
+		}
+	}
+	return best
 }
 
 // partOfLine is the "Part of" line directly under the body's title, as the
