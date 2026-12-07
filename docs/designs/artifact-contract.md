@@ -6,21 +6,21 @@ supports:
     - v1-harness-design
 covers:
     - internal/artifact
-checked_at: 9cbba6d8bedfd7d437ed8d45261630e5b3a90867
+checked_at: 1692b5321ec1fd1a238d410a8a6d4a12f443055d
 built: built
 status: active
-revision: 15
+revision: 16
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T02:03:36.445931Z
-    reason: yoyodyne-okuj, approving amendment-1768e439 and amendment-265d13de. Written whole from main at ff237867fe, where the short-header build (yoyodyne-qrsk) and guides under the document check (yoyodyne-r67g) have landed. Adds the short header, the three built values with history refused, parent and the Part of line, and the part, guide and invariant kinds. Removes the guidance kind, which the code never had. Replaces my earlier revision (document-5255.1), which still said the code accepts history.
+    at: 2026-12-07T08:18:25.343074Z
+    reason: 'yoyodyne-okuj: the short-header build (yoyodyne-ill2, c21071ca, Dec 6 22:57 PST) added the placement record, which the contract did not mention. Checked against internal/artifact/placement.go, header.go, store.go, publication.go and internal/staleness at 1692b532. Only this section changes; the enforced list''s ''short header on every write'' already covers it.'
 approved:
     policy: approvals.designs
-    revision: 15
+    revision: 16
     by: harness
-    at: 2026-12-07T02:03:36.445931Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5265, for document-5265.1 under the automatic approval policy
+    at: 2026-12-07T08:18:25.343074Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5308, for document-5308.1 under the automatic approval policy
 ---
 # The artifact contract: specification shape and identity
 
@@ -41,12 +41,14 @@ The file name is the id — lower-case letters, digits, hyphens — and a frontm
 Every write produces the short header. It keeps the latest of each thing a reader needs, and the file's Git history keeps the rest:
 
 - `revision`: the latest revision's number, counting from zero;
-- `changed`: the latest revision that said something, with who made it under which role, when, why and, for the brief and goals, the intent it was marked with; a revision that only gives goals their identifiers never replaces it;
+- `changed`: the latest revision that said something, with who made it under which role, when, why and, for the brief and goals, the intent it was marked with; a revision that only gives goals their identifiers, or only places the document, never replaces it;
 - `amended`: the latest amendment, supersession or retirement, where that is not the changed one;
 - `approved`: the latest approval, naming the revision it was given for;
 - `since`: how many revisions after that approval changed what was approved without being delegated.
 
 Revision numbers only rise, an approval names a revision the document has had, and one revision is approved once. The status agrees with the latest revision. A header written in the older long form, listing every revision and approval, still reads, and the next write of that document shortens it. The design and the reasons are in [the documents pass](documents-pass.md), decision 3.
+
+A revision that only places a document in the document tree is recorded as a placement, not an amendment. The harness decides this itself from what it is about to write, whatever the writer called the write: a revision is a placement when the text below the header is exactly what it was apart from the `Part of:` line, and the header differs only in `parent`, `built` and being shortened, with the kind, title, `supports`, `covers`, `checked_at` and status unchanged. Nothing a role says makes a revision a placement, and nothing it says stops one being one. A placement raises `revision` and moves none of `changed`, `amended` or `since`. The stale report does not count it as a change for anything downstream, and does not count it as the owner having read what changed upstream. On a document the Lead Product Manager owns, a placement carries the intent mark an amendment would, and is confirmed by the same three cases as any of her revisions (point 3 below). A document sent again with nothing changed is recorded as a placement too, until the documents pass's follow-up tells the two apart. Why placements are kept apart from amendments is in the documents pass, decision 4.
 
 ### Fields that name code, and how much of it is built
 
