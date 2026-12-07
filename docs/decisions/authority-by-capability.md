@@ -5,34 +5,26 @@ title: Authority is enforced as capabilities in Go; role names become data only 
 covers:
     - internal/authority
     - internal/capability
-checked_at: 9841c306d906260686833b2d01df36fad646aaed
+checked_at: c08fa11091d598e914aa2f28da460fee4058714a
+built: partly built
+parent: configuration
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-08-31T15:57:48Z
-      reason: recorded while promoting the configurable-workflows brief; refines the fixed-roles ruling the harness design records
-    - action: amended
-      by: architect
-      at: 2026-10-12T08:08:43.803447Z
-      reason: 'amended for the owning role deciding amendments (yoyodyne-ifd.437.14): deciding an amendment is a capability primitive held by the architect and Lead Product Manager bundles over the documents each owns; the person''s dashboard grant is unchanged and nothing becomes configurable'
-    - action: amended
-      by: architect
-      at: 2026-12-03T14:58:16.397979Z
-      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this decision covers, the authority list and the capability primitives, both listed at main 9841c306d906. The decision''s only section is resent word for word; nothing the decision says changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-10-12T08:08:43.803447Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 703, for document-703.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-12-03T14:58:16.397979Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4584, for document-4584.1 under the automatic approval policy
+revision: 3
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-03T14:58:16.397979Z
+    reason: 'Design headers item (yoyodyne-ihd7.8): records the code this decision covers, the authority list and the capability primitives, both listed at main 9841c306d906. The decision''s only section is resent word for word; nothing the decision says changes.'
+approved:
+    policy: approvals.designs
+    revision: 3
+    by: harness
+    at: 2026-12-07T10:02:58.057981Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5328, for document-5328.1 under the automatic approval policy
 ---
 # Authority is enforced as capabilities in Go; role names become data only after parity
+
+Part of: configuration
 
 **Status:** Accepted. Refines the fixed-roles ruling (recorded via amendment e43b8198) rather than reversing it.
 

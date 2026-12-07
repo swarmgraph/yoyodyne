@@ -7,55 +7,20 @@ supports:
 covers:
     - internal/dashboard/fixtureserver
     - internal/dashboard/testdata
-checked_at: d33343df3300f12daa38f5f54d44bffddabfdbe0
+checked_at: 64ca3838303fe224cc036f7ff8ac6417d1e304ca
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-04T03:08:18.569118Z
-      reason: 'yoyodyne-9515.1: the browser test design the operator asked for on December 3, 2026: Playwright 1.56.1 and its Chromium, packages through an install step, tests run outside the developer sandbox as a path check and an environment, a long sample built by the existing sample data server, the first five checks, the exact configuration the operator''s assistant adds, and four build pieces in order. Resent with four hyphenated words reworded after the word check refused the first copy.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T06:53:59.859183Z
-      reason: 'yoyodyne-9515: rules on the developer''s report from the first browser checks piece (yoyodyne-le39) that Chromium starts inside the developer sandbox as one process. A developer may run the tests that way before submitting, as its own evidence; the harness''s normal run outside the sandbox stays the only check that decides a change. Resent after the word check refused one hyphenated compound.'
-    - action: amended
-      by: architect
-      at: 2026-12-05T04:38:35.497724Z
-      reason: 'yoyodyne-edwk, from the developer''s report d802c696: the one-process run now keeps one page per worker through Playwright''s undocumented option _optionContextReuseMode, so this section no longer says nothing else in the configuration changes; it records the option, why it is accepted for the developer''s own run only, and that a Playwright upgrade reruns the one-process target.'
-    - action: amended
-      by: architect
-      at: 2026-12-05T04:59:26.103455Z
-      reason: 'Approves amendment-4ea38d39 from the fix for the browser check that could pass without running a browser (yoyodyne-6bvw): a run where no test ran or Chromium did not start fails with its own line, and every run ends with counts in total and for each sample. It governs the harness''s run only; the developer''s one-process run keeps its rule that Chromium not starting says nothing against the change.'
-    - action: amended
-      by: architect
-      at: 2026-12-06T12:37:10.597653Z
-      reason: 'yoyodyne-9515.4, from reviewer report 1e56b0d9: the dashboard check piece adds a Go test that fails make test while any browser test is marked as expected to fail. This section still described marking a check today''s page fails as the normal way to add one. It now rules that no mark may stay on main: a new check the page fails lands with the fix that makes it pass, or its problem is admitted as work of its own. It also says why a mark tied to an open item was rejected. Resent after the word check refused one hyphenated compound.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-12-04T03:08:18.569118Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5053, for document-5053.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-12-04T06:53:59.859183Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5083, for document-5083.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-12-05T04:38:35.497724Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5168, for document-5168.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-12-05T04:59:26.103455Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5172, for document-5172.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-12-06T12:37:10.597653Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5201, for document-5201.1 under the automatic approval policy
+revision: 5
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-07T10:09:12.853818Z
+    reason: 'Reviewer report 168f2dd8 on moving the recovery configuration guide (yoyodyne-fxc0.5): the link to the runs guide still pointed at docs/configuration/runs.md, which moved to docs/guides/configuration/runs.md. Only the link changes; the section''s text is otherwise as it was.'
+approved:
+    policy: approvals.designs
+    revision: 5
+    by: harness
+    at: 2026-12-07T10:09:12.853818Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5339, for document-5339.1 under the automatic approval policy
 ---
 # Browser tests for the dashboard
 
@@ -81,7 +46,7 @@ The browser version needs no choice of its own: `npx playwright install chromium
 
 ### How the packages reach a run: an install step, with no lock file
 
-A developer run cannot reach the package registry, so the packages come from an install step the project declares, which the harness runs with the network before anything uses them ([the configuration guide for runs](../configuration/runs.md), under installing a project's dependencies).
+A developer run cannot reach the package registry, so the packages come from an install step the project declares, which the harness runs with the network before anything uses them ([the configuration guide for runs](../guides/configuration/runs.md), under installing a project's dependencies).
 
 The packages live in their own folder, `internal/dashboard/browser`, with their own `package.json` and their own `node_modules`, so nothing about Node touches the rest of the repository. `package.json` names `@playwright/test` at an exact version and nothing else.
 
