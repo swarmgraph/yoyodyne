@@ -3,7 +3,7 @@ package backend
 // A dialect delivered as data.
 //
 // This is the answer to how a user-supplied provider plugin arrives, and the
-// trade it makes is stated in docs/provider-plugins.md rather than left to be
+// trade it makes is stated in docs/guides/providers/provider-plugins.md rather than left to be
 // inferred. What it buys: a plugin that is data cannot decide anything. There is
 // no field here in which to write a duration, a retry count, or a budget, and
 // nothing on the other side of this file runs, so the property the design

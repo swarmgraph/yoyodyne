@@ -100,7 +100,7 @@ Size: 9 KB. Last changed: 2026-10-26.
 ### Findings
 - G6-13 [DIFFERS] The Codex per-run home location.
   - Document: line 51: "The home the harness prepares for each Codex run lives under the machine home, at `~/.yoyodyne/accounts/<account>/codex-home/`, never inside `~/.codex`"; line 57: "No file the harness writes for a Codex run is under `~/.codex`."
-  - Code: `internal/backend/codex/context.go:64-83` (`providerHome`: the account's configured dir, else `CODEX_HOME`, else `~/.codex`), `:124-130` and `:150-` (`prepareProviderHome` makes `.yoyodyne-codex-home` inside that home). `docs/provider-plugins.md:525` documents the same. Work item yoyodyne-rmo9 (open, p3) is the build that would move it.
+  - Code: `internal/backend/codex/context.go:64-83` (`providerHome`: the account's configured dir, else `CODEX_HOME`, else `~/.codex`), `:124-130` and `:150-` (`prepareProviderHome` makes `.yoyodyne-codex-home` inside that home). `docs/guides/providers/what-a-provider-session-is-held-to.md`, under "Codex skills, plugins, and instruction files", documents the same. Work item yoyodyne-rmo9 (open, p3) is the build that would move it.
   - What to change in the document: state what the code does and mark the machine-home location as the target, tied to yoyodyne-rmo9.
 - G6-14 [DIFFERS] Which package decodes cost events.
   - Document: line 49: "`internal/cost`, which alone decodes cost events"; line 57 repeats it.

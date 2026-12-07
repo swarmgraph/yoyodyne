@@ -57,7 +57,7 @@ The two questions most likely to be wrong are the two that decide the most. A
 sandbox model is documented by its intent and observed by its holes — the
 governing precedent here is Codex, whose read-only sandbox is documented as
 read-only and still lets the agent read the whole machine, which is why
-`docs/provider-plugins.md` refuses it the `read-only` posture. And a refusal
+`docs/guides/providers/what-a-provider-session-is-held-to.md` refuses it the `read-only` posture. And a refusal
 vocabulary is barely documented by anyone: the exact spelling of an exhausted
 limit, the unit its reset time arrives in, and whether an overload is
 distinguishable from a self-retry are things this project has only ever learned
@@ -203,7 +203,7 @@ distinction is what makes an optional pinned model version safe.
 be provoked, say so and record it as the largest remaining unknown rather than
 inferring it.
 
-**The known trap.** `docs/provider-plugins.md` records that a reset time quoted
+**The known trap.** `docs/guides/providers/provider-plugins.md` records that a reset time quoted
 in human local time — `resets 8:30pm (America/Los_Angeles)` — is not expressible
 by any of the three declarative formats. Google's surfaces are a plausible place
 for exactly that spelling. If it is what Gemini does, that is the clearest case
@@ -222,7 +222,7 @@ because what the posture prevents is injected evidence reading unrelated local
 files and sending them to a provider. Claude Code holds it with `--tools ""`
 (an empty allow-list, `internal/backend/claudecode/backend.go:92`) plus the
 `manual` permission mode standing behind it. Codex is the counter-example already
-settled in `docs/provider-plugins.md`: its read-only sandbox stops writes and
+settled in `docs/guides/providers/what-a-provider-session-is-held-to.md`: its read-only sandbox stops writes and
 network and still lets the agent read the machine, so `codex` is refused for a
 reviewer, and the refusal names the posture rather than the role.
 
