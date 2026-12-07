@@ -123,7 +123,7 @@ One more section sits below those, and it is a different kind of thing: **what
 the product ships today**, which is the README, the six operator documents the
 README split put beside it — this guide, every file of it in this folder,
 [how work flows](../../work.md),
-[what comes back to you](../../reporting.md),
+[what comes back to you](../reporting/README.md),
 [artifacts, goals, and invariants](../../artifacts.md),
 [operations and recovery](../../operations.md), and
 [working on yoyo itself](../../developing-yoyo.md) — the configuration guide, and
@@ -151,7 +151,7 @@ goal, update, label and unlabel, reparent, reprioritize, park and unpark, place
 an item first among its priority and take that back, link and unlink a dependency, repair state the records have made stale, close, and
 retire. Three further operations are about none of that: `handle` records
 what became of a report another role filed, which is how the pile it is shown
-[stops being asked about](../../reporting.md#who-reads-them-and-what-became-of-each-one),
+[stops being asked about](../reporting/what-agents-report.md#who-reads-them-and-what-became-of-each-one),
 `withdraw` takes back a proposal of the Lead Product Manager's own that you
 have not decided yet ([below](proposals-and-the-backlog.md#proposals-and-deciding-them)), and
 `directive` ends a directive you recorded, by resolving it into what now carries

@@ -162,7 +162,8 @@ const maxIntentPathBytes = 80
 // see. docs/docs-map.md is the enumeration this set is kept against.
 //
 // **It describes this repository and is scoped to it.** Every path in it is
-// generic — docs/work.md, docs/reporting.md, docs/operations.md — so applying it
+// generic — docs/work.md, docs/guides/reporting/what-the-work-cost.md,
+// docs/operations.md — so applying it
 // to whatever repository the harness happens to run in feeds an adopting
 // project's unrelated files to its own product manager labeled "what the product
 // ships", which is a stranger's prose arriving as gospel about their product.
@@ -181,6 +182,9 @@ var HarnessShippedDocumentation = []string{
 	"docs/guides/conversation/slack-and-the-terminal.md",
 	"docs/guides/conversation/how-fresh-the-picture-is.md",
 	"docs/work.md",
+	"docs/guides/reporting/what-the-work-cost.md",
+	"docs/guides/reporting/names-and-wording.md",
+	"docs/guides/reporting/what-agents-report.md",
 	"docs/reporting.md",
 	"docs/artifacts.md",
 	"docs/operations.md",

@@ -446,7 +446,7 @@ is dropped.
 - [The conversation](docs/guides/conversation/the-conversation.md) — proposals, steering, directives,
   and the other agents.
 - [How work flows](docs/work.md) — after you approve an item, and publishing.
-- [What comes back to you](docs/reporting.md) — cost, reports, and Slack.
+- [What comes back to you](docs/guides/reporting/README.md) — cost, reports, and Slack.
 - [Artifacts, goals, and invariants](docs/artifacts.md) — the documents work
   traces to.
 - [`skills/yoyo-operator-questions/SKILL.md`](skills/yoyo-operator-questions/SKILL.md)

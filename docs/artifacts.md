@@ -192,7 +192,7 @@ agent roles, and you direct any of them.
 A role that meets that boundary is not left with nothing to say. It proposes the
 change instead, the proposal reaches the owner and you, and only a decision on it
 is ever recorded — see [what agents propose changing, and who
-decides](reporting.md#what-agents-propose-changing-and-who-decides).
+decides](guides/reporting/what-agents-report.md#what-agents-propose-changing-and-who-decides).
 
 A revision's reason is also read back to the tracker, in one narrow way. A work
 item a role's conversation carries — admitted with `executor:

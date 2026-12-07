@@ -173,8 +173,9 @@ found. The list is replaced wholesale rather than merged, as `checks` is.
 **There is no default, and that is the point.** A project that names none is
 shown none, and the section says so — that what the product ships is not
 written down here, rather than that the repository holds no documentation.
-Yoyodyne's own documentation layout is sixteen generic paths (`docs/work.md`,
-`docs/reporting.md`, `docs/operations.md`, and thirteen more), and a repository
+Yoyodyne's own documentation layout is nineteen generic paths (`docs/work.md`,
+`docs/guides/reporting/what-the-work-cost.md`, `docs/operations.md`, and sixteen
+more), and a repository
 that happens to hold a file at one of them means something else by it. Handing
 those to an adopting project's Lead Product Manager labeled "what the product
 ships" is a stranger's prose arriving as description of your product, so the
@@ -184,7 +185,7 @@ project is shown what it names and nothing else.
 
 **What Yoyodyne itself carries**, from that set, is `README.md`; the six
 operator documents the README split put beside it — [the conversation guide](../guides/conversation/the-conversation.md), every file of it, [how work flows](../work.md), [what comes back to
-you](../reporting.md), [artifacts, goals, and invariants](../artifacts.md),
+you](../guides/reporting/README.md), every file of it and what is still in `docs/reporting.md`, [artifacts, goals, and invariants](../artifacts.md),
 [operations and recovery](../operations.md), and [working on yoyo
 itself](../developing-yoyo.md) — and [the configuration reference](../configuration.md). It lives in
 `HarnessShippedDocumentation` in `internal/contextbundle/product.go`, and it is

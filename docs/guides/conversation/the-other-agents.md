@@ -114,8 +114,8 @@ project rewrites any persona it likes and the boundaries do not move:
 | Role | Reads the tracker | Writes to the tracker | Reads the repository by path | Its own documents |
 | --- | --- | --- | --- | --- |
 | Lead Product Manager | yes | admits (governed by [`approvals.work_items`](../../configuration.md#what-reaches-the-queue)), orders, attributes, labels, parks and releases, closes, retires, [repairs stale state](proposals-and-the-backlog.md#backlog-state-that-has-stopped-being-true), [ends a directive](steering-the-work.md#directives-and-the-work-they-pause) | yes, [labelled as description](#reading-the-repository-at-a-recorded-commit) | brief and goals: proposes, never writes |
-| architect | yes | two notes on an item and nothing else: the note recording that a document revision agrees with it (the harness writes it from her `agree` action, and refuses it where the item has changed since the time her reading of it gave), and the note that recording what became of [a report addressed to it](../../reporting.md#whom-a-report-is-for) puts on an item it names as covering one of the report's requests | yes | designs, decisions, invariants: decides, and you record |
-| development manager | yes | creates and links **only underneath admitted work**; updates and labels items; records triage decisions on stopped work; and, recording what became of [a report addressed to it](../../reporting.md#whom-a-report-is-for), puts a note on an item it names as covering one of the report's requests | yes | none |
+| architect | yes | two notes on an item and nothing else: the note recording that a document revision agrees with it (the harness writes it from her `agree` action, and refuses it where the item has changed since the time her reading of it gave), and the note that recording what became of [a report addressed to it](../reporting/what-agents-report.md#whom-a-report-is-for) puts on an item it names as covering one of the report's requests | yes | designs, decisions, invariants: decides, and you record |
+| development manager | yes | creates and links **only underneath admitted work**; updates and labels items; records triage decisions on stopped work; and, recording what became of [a report addressed to it](../reporting/what-agents-report.md#whom-a-report-is-for), puts a note on an item it names as covering one of the report's requests | yes | none |
 | developer, reviewer | yes | nothing | no | none |
 | [program manager](../../designs/program-manager.md) | yes | admits (governed by [`approvals.work_items`](../../configuration.md#what-reaches-the-queue)), attributes, updates, labels, reparents, orders, parks and releases, and links **only inside its own lane** — [the lane label, read off the item as each action runs](program-managers.md#a-program-managers-lane); never closes, retires, or records triage | yes | none; it rewrites [its lane report](program-managers.md#a-program-managers-lane-report), which is kept under the state root rather than in the repository |
 
@@ -348,7 +348,7 @@ reply, addressed to no role, asking it. Under `credential` the ask also names
 the secret or account only you hold, in `"credential"`; one that does not, or
 whose step needs only read access to an outside system, is refused with the
 rung to use instead. That report is what reaches you, in [the
-pile you read](../../reporting.md#what-agents-report-and-where-it-reaches-you) and the
+pile you read](../reporting/what-agents-report.md#what-agents-report-and-where-it-reaches-you) and the
 summaries built from it; the ask opens no exchange, the question is listed with
 the reply as well, and the role carries on without an answer. An ask of you with
 no such report is refused, because nothing would carry it to you. One that names you without

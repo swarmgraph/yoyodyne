@@ -287,7 +287,7 @@ the operator himself. Each entry names the `item` where there is one, `what`
 the operator must do, its `reason` from the ownership registry's closed list —
 `fundamental-intent`, `credential`, `repository-setting`, `protected-file`,
 `human-gate`, `own-hold`, or `diverged-history`, each said in plain words in
-[what comes back to you](../../reporting.md#who-reads-them-and-what-became-of-each-one)
+[what comes back to you](../reporting/what-agents-report.md#who-reads-them-and-what-became-of-each-one)
 — the waiting record his act is recorded on as `cites` (a report, an
 amendment, or a directive), and `since` when. An entry under
 `credential` also names the secret or account only you hold, in `credential`
@@ -406,5 +406,5 @@ Where a count is not enough, the reply may ask for one query in full, with a
 
 What the pass has to say outside its lane goes to the Lead Product Manager as
 one digest, filed in its report block, and she decides it with her `handle`
-action. [What comes back to you](../../reporting.md#a-program-managers-digest) has
+action. [What comes back to you](../reporting/what-agents-report.md#a-program-managers-digest) has
 its shape and what refuses one.
