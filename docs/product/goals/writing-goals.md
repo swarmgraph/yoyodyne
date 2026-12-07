@@ -5,15 +5,23 @@ title: Writing a goal
 supports:
     - v1-goals
     - operations-goals
+parent: brief
 status: active
-revisions:
-    - action: created
-      by: product-manager
-      at: 2026-09-29T19:41:46Z
-      reason: yoyodyne-ifd.262 - the qualities of a good goal move out of the goals directory index, which is ungoverned by design, into a governed companion filed beside the goals; the prose is unchanged from the index it left, and neither approved goals document is touched
+revision: 1
+changed:
+    action: created
+    by: product-manager
+    at: 2026-09-29T19:41:46Z
+    reason: yoyodyne-ifd.262 - the qualities of a good goal move out of the goals directory index, which is ungoverned by design, into a governed companion filed beside the goals; the prose is unchanged from the index it left, and neither approved goals document is touched
+approved:
+    revision: 1
+    by: product-manager
+    at: 2026-12-07T09:08:05.196756Z
+    reason: yoyodyne-q75i - approved by the Lead Product Manager, who recorded this placement as consistent with intent; a change consistent with the goals is hers to approve under the operator's ruling of 2026-09-26, so he was not asked
 ---
-
 # Writing a goal
+
+Part of: brief
 
 What each goal has to be, for whoever is writing one and for whoever is reading
 the goals to see whether one holds up. It is filed beside the goals and states
