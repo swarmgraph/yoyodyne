@@ -11,48 +11,26 @@ covers:
     - internal/pricing
     - internal/backend/claudecode
     - internal/backend/codex
-checked_at: f2768e4fd71c69c1b179579dedb86ba5a570f7ac
+checked_at: 3979ee45b1865c239276c97f803dce93b667a944
+built: partly built
+parent: cost
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-10-21T06:41:42.550824Z
-      reason: 'yoyodyne-y3p: the usage and cost rules, first written on October 13 as a section of the provider adapters design (document-887.1), whose publication was dropped from the forge''s merge queue and never reached main. Filed as a design of its own so the provider adapters design stays small enough to read and revise whole. The rules are unchanged from that confirmed text; this adds the two corrections its reviewer asked for (attribution kept apart from the kind of cost, and the Codex stream item named by what it is), a list of what is reused, and the limits of what was read.'
-    - action: amended
-      by: architect
-      at: 2026-10-23T22:52:53.276366Z
-      reason: 'amendment-63e0d451, approved: the design said every total already comes from the ledger, but `yoyo cost` and `yoyo status --spend` still add up their price columns from the event logs. This says how the two figures are shown side by side until those commands move onto the ledger, and keeps the end state unchanged.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T08:44:38.85751Z
-      reason: 'Brings the provider usage and cost design into line with what is built, from the review of every design against the code: a call is one invocation; a table of built parts; the empty rate data means every estimate is unknown; the Claude Code adapter''s own rule for repeated final events moves to the shared code; the merge queue review joins the paths; two Codex recordings exist; the stale dashboard pointer is dropped; four build pieces.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T15:09:18.982775Z
-      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers, taken from its own table of what is built: the spend ledger, the shared cost code, the pricing service, and the two provider adapters, each confirmed by listing this morning. The section is resent word for word; nothing the design says changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-10-21T06:41:42.550824Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1394, for document-1394.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-10-23T22:52:53.276366Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1583, for document-1583.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-11-22T08:44:38.85751Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3434, for document-3434.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-12-03T15:09:18.982775Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4599, for document-4599.1 under the automatic approval policy
+revision: 4
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-03T15:09:18.982775Z
+    reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers, taken from its own table of what is built: the spend ledger, the shared cost code, the pricing service, and the two provider adapters, each confirmed by listing this morning. The section is resent word for word; nothing the design says changes.'
+approved:
+    policy: approvals.designs
+    revision: 4
+    by: harness
+    at: 2026-12-07T22:04:00.68144Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5501, for document-5501.1 under the automatic approval policy
 ---
 # Provider usage and cost
+
+Part of: cost
 
 **What this is for.** This design serves the goal that the operator can see what the harness spends on their behalf, per work item, per run, and in total, and the goal that spend follows the work. [Provider adapters and execution endpoints](provider-adapters-and-endpoints.md) lists usage and cost reporting as part of the adapter contract; this design says what that reporting means, so that every provider, every compiled adapter, and every way the harness calls a provider report spend the same way into the one spend ledger that already exists. Reading a provider's own events stays in its adapter; everything after that is shared.
 

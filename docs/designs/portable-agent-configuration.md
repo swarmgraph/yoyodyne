@@ -11,22 +11,22 @@ covers:
     - internal/config/scaffold.go
     - internal/cli/cli.go
     - internal/cli/doctor.go
-checked_at: d0de392150daf16713b85fba889bd393494a6095
+checked_at: 3979ee45b1865c239276c97f803dce93b667a944
 built: partly built
 parent: configuration
 status: active
-revision: 12
+revision: 13
 changed:
     action: amended
     by: architect
-    at: 2026-12-03T23:52:28.371949Z
-    reason: 'yoyodyne-ihd7.8: adds the list of code this design describes, read at main 11140936a4: the baseline file, the comparison with the bundle, the list of values a role may apply, the scaffold that writes the configuration and its baseline, the command that prints the comparison, and the doctor notice. The planned conversion commands are not built, so they are not listed. The section''s words are unchanged.'
+    at: 2026-12-07T22:09:14.342473Z
+    reason: 'yoyodyne-lssw: the setup guide moved to docs/guides/configuration/setup.md under yoyodyne-fxc0.10 (landed at 306161386d). The five links that pointed at sections of docs/configuration.md, which now keeps only headings that point on to the new guide, go straight to the same headings in the setup guide, and ''the configuration guide linked above'' becomes ''the setup guide linked above''. Read at main 3979ee45b1. Nothing else changes.'
 approved:
     policy: approvals.designs
-    revision: 12
+    revision: 13
     by: harness
-    at: 2026-12-07T14:02:09.111733Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5414, for document-5414.1 under the automatic approval policy
+    at: 2026-12-07T22:09:14.342473Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5504, for document-5504.1 under the automatic approval policy
 ---
 # Portable agent configuration
 
@@ -48,9 +48,9 @@ effective configuration, later ones winning: harness defaults, a bundle named by
 than concatenated, a `persona` override replaces rather than merges, an agent is
 removed with `disabled: true` rather than by omission, and `version` is never
 inheritable. The rules are stated in
-[Precedence](../configuration.md#precedence) and
-[Merge and removal semantics](../configuration.md#merge-and-removal-semantics);
-[What fails closed](../configuration.md#what-fails-closed) lists what a
+[Precedence](../guides/configuration/setup.md#precedence) and
+[Merge and removal semantics](../guides/configuration/setup.md#merge-and-removal-semantics);
+[What fails closed](../guides/configuration/setup.md#what-fails-closed) lists what a
 configuration is refused for.
 
 `yoyo config show --origins` records, per key, the layer that supplied it. The
@@ -60,7 +60,7 @@ configuration set it up.
 
 Two things are missing rather than broken. There is no way to move a project
 from an explicit configuration to an inheriting one; only
-[the other direction](../configuration.md#converting-an-inheriting-configuration-to-an-explicit-one)
+[the other direction](../guides/configuration/setup.md#converting-an-inheriting-configuration-to-an-explicit-one)
 is documented, and it is a manual re-application. And a project that has
 materialized its defaults has no mechanism at all by which a later bundle
 improvement reaches it — the standing advice is to re-run `init` into a scratch
@@ -160,7 +160,7 @@ one. It resolves the effective configuration, writes it as a complete standalone
 file with no `extends`, copies the personas into `.yoyodyne/personas/`, and
 records the baseline of section 4. It writes what already applies, so it
 cannot lose a project value. This replaces
-[the four manual steps](../configuration.md#converting-an-inheriting-configuration-to-an-explicit-one)
+[the four manual steps](../guides/configuration/setup.md#converting-an-inheriting-configuration-to-an-explicit-one)
 documented today, whose step 3 is "re-apply what was yours" and whose failure
 mode is forgetting one.
 
@@ -193,7 +193,7 @@ project that cannot land a document through a reviewed run. A value a role
 applies never takes this path: it lands through the reviewed run of section 6.
 
 **What is built.** Neither command is built. Until they are, the manual steps
-in the configuration guide linked above are how a project moves from an
+in the setup guide linked above are how a project moves from an
 inheriting configuration to an explicit one, and nothing moves one the other
 way. `yoyo init` still writes a complete explicit file, and it writes the
 baseline of section 4 beside it. The only other command that writes that
