@@ -33,7 +33,7 @@ questions: the tracker, the configuration, the checks read from what the
 repository already declares, the tracker's sync remote, the index at the door of
 each artifact home, the optional offer of
 [reporting into Slack](../reporting.md#reporting-into-slack), and, on macOS, the
-[launch agent](../operations.md#starting-the-product-and-stopping-it) that starts the product
+[launch agent](starting-and-stopping.md) that starts the product
 with the machine, ending with `yoyo doctor`. Everything it does is something you could have typed, and it
 asks before each step.
 
@@ -242,7 +242,7 @@ warning  maintenance-job        the launchd job com.yoyodyne.maintenance is load
 ```
 
 The remedy is the verb because the verb is what retires it
-([starting the product](../operations.md#starting-the-product-and-stopping-it)); the doctor
+([starting the product](starting-and-stopping.md)); the doctor
 itself only asks `launchctl` and reads the files.
 
 **A running part whose build cannot read the configuration is named, under
@@ -266,7 +266,7 @@ previous build's record. Starting another dashboard keeps the first dashboard
 in the comparison while both processes remain running. An instance is live
 only while its process is: one that has exited and not been collected, or a
 later process given the same number, is not the part
-([the copy a deploy replaces](../operations.md#starting-the-product-and-stopping-it) says
+([the copy a deploy replaces](starting-and-stopping.md) says
 why), and the supervisor removes the records of instances that are gone. The
 doctor reads the
 records of every live instance, reads the file each one reads as it stands
@@ -364,11 +364,11 @@ A stopped sink is the one finding here you need not act on by hand. On macOS,
 this product's own keychain items, and does nothing when a sink is already
 running. With the Slack service enabled in the
 [`services`](../configuration.md#services) section, that is what
-[`yoyo start`](../operations.md#starting-the-product-and-stopping-it)'s supervisor does for the
+[`yoyo start`](starting-and-stopping.md)'s supervisor does for the
 sink — the same lease-checked start, made again whenever the sink dies, within
 the supervisor's bounds — so on a product that has been started the finding
 clears itself. The drift above clears itself the same way there: the supervisor
-[moves the sink onto each build deployed over it](../operations.md#starting-the-product-and-stopping-it). The verb is still there for a product nobody has started, and
+[moves the sink onto each build deployed over it](starting-and-stopping.md). The verb is still there for a product nobody has started, and
 for a pass of your own. `yoyo doctor` only diagnoses — it changes nothing, and
 starting the sink is the other command's job.
 

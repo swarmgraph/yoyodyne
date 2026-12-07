@@ -191,6 +191,7 @@ var HarnessShippedDocumentation = []string{
 	"docs/guides/work/choosing-the-work.md",
 	"docs/guides/work/decisions-and-watching.md",
 	"docs/guides/setting-up.md",
+	"docs/guides/starting-and-stopping.md",
 	"docs/reporting.md",
 	"docs/artifacts.md",
 	"docs/operations.md",

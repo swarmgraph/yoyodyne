@@ -207,7 +207,7 @@ Three steps, in this order:
 configuration, the checks, the tracker's sync remote, the artifact-home indexes,
 optionally [reporting into Slack](docs/reporting.md#reporting-into-slack), the
 [dolt the tracker's server mode needs](docs/guides/setting-up.md#the-harnesss-own-dolt), and,
-on macOS, a [launch agent](docs/operations.md#starting-the-product-and-stopping-it)
+on macOS, a [launch agent](docs/guides/starting-and-stopping.md)
 that starts the product with the machine, ending with `yoyo doctor`. It asks before each step, changes nothing already
 there, and is safe to run again: it resumes where an earlier run actually got
 to. `--yes` accepts every proposal; `--json` reports what is done and what is
@@ -226,7 +226,7 @@ launchctl bootout gui/$(id -u)/com.yoyodyne.supervisor.<product>
 rm ~/Library/LaunchAgents/com.yoyodyne.supervisor.<product>.plist
 ```
 
-[Operations](docs/operations.md#starting-the-product-and-stopping-it) has the
+[Operations](docs/guides/starting-and-stopping.md) has the
 rest.
 
 **Or have your own coding agent do it.**
