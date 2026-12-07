@@ -15,20 +15,20 @@ covers:
     - internal/dashboard
     - internal/orchestrator/headerlanding.go
     - internal/staleness
-checked_at: ba79c42f60f883f0e6c6543375111ad8208393d1
+checked_at: c08fa11091d598e914aa2f28da460fee4058714a
 status: active
-revision: 11
+revision: 12
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T07:34:50.894708Z
-    reason: 'Answers the developer''s report fb60bb07 from the tree check (yoyodyne-q18r): four pairs of part descriptions cover the same code and six documents are over 60 KB. Rules that a covers entry may name files by pattern with the most specific entry winning (new build piece 18), names which part covers each shared folder, and says how each over-limit document is brought under its limit before the last placement.'
+    at: 2026-12-07T10:06:17.224912Z
+    reason: 'Approves the developer''s proposed change from the piece moving the guides already within the limit (yoyodyne-61d9): experiments go to the history folder, renamed by subject in the same move, as piece 14''s work; examples and the Slack files stay where they are, because the examples cannot carry a header and the Slack pictures are loaded by web address from the project configuration on main.'
 approved:
     policy: approvals.designs
-    revision: 11
+    revision: 12
     by: harness
-    at: 2026-12-07T07:34:50.894708Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5302, for document-5302.1 under the automatic approval policy
+    at: 2026-12-07T10:06:17.224912Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5333, for document-5333.1 under the automatic approval policy
 ---
 # One pass over the whole document set
 
@@ -192,7 +192,13 @@ This replaces the earlier decision to delete the accounts that nothing names: th
 
 ### 10. The small things
 
-Experiments are renamed by subject, links repointed. The team-mode coordination stub is folded into the team-mode scope guide. The product README's missing goals documents are in the product home, which is the Lead Product Manager's to change.
+Experiments are records of what was found at one time, not guides: the word check's code already treats `docs/experiments` as not a guide, and decision 8 keeps dates and item identifiers out of guides. They move to `docs/history/experiments`, each renamed by its subject in the same change, because nothing under `docs/history` is renamed or edited afterwards. Every link and Go comment that names one is repointed in that change, including the comment in `internal/backend/claudecode/backend.go`, and the word check's list of folders that are not guides, in `internal/terms/terms.go`, names the new folder. This is piece 14's work, and it needs piece 5, which makes the history folder and its rule.
+
+`docs/examples` and `docs/slack` stay where they are, outside the tree, checked for links only, as decision 1 already says. The examples are configuration files that cannot carry a header. The Slack pictures are loaded by web address from `.yoyodyne/config.yaml` on main, so moving them would break the picture Slack shows for each role. Piece 17 moves neither folder and no experiment. Where decision 4 or piece 17 still lists them, this decision governs until those sections are revised.
+
+The team-mode coordination stub is folded into the team-mode scope guide. The product README's missing goals documents are in the product home, which is the Lead Product Manager's to change.
+
+Decided on December 7, 2026, approving the developer's proposed change raised while moving the guides already within the limit (yoyodyne-61d9).
 
 ### 11. The document tree
 
