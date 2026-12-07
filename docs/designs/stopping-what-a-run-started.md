@@ -15,57 +15,26 @@ covers:
     - internal/execution/runprocesses_systemread.go
     - internal/execution/runprocesses_inuse.go
     - internal/execution/startedby.go
-checked_at: ff67eb230966c0e653fd5545736764b25a1378d1
+checked_at: d941adcaa2d91c346f403009860d136c3e5d8314
+built: built
+parent: developer-runs
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-11-27T17:56:47.39387Z
-      reason: 'Answers yoyodyne-ifd.428.218: a run''s processes carry its identifier in their environment and are stopped when it ends, after each session, and on maintenance for a run with nothing going. A process only found inside the run''s folders is named and never stopped, because stopping the wrong one is the worse mistake. Unstoppable ones are named with their port on status. The search lives in internal/execution; the process start code was not read.'
-    - action: amended
-      by: architect
-      at: 2026-11-27T23:57:41.876902Z
-      reason: 'Answers the helper check (yoyodyne-ifd.428.233), reviewer report d485972e: the design never said when a leftover process is still used. A marked process holding an open local connection to a process the same stop would leave alone, or whose other end cannot be found, is left running and shown as in use; a listening port with nothing connected is not use, and connections are read again before every signal. It applies to every stop and needs a build piece of its own, since the scheduler start piece (428.218.1) was approved without it.'
-    - action: amended
-      by: architect
-      at: 2026-11-28T06:44:51.527313Z
-      reason: 'yoyodyne-ifd.428.218.1: answers the developer''s report 9f2df9c3 that macOS gave no environment for a system program. An unreadable environment still never makes a process the run''s; a running parent carrying the run''s identifier now does; a named process says when its environment could not be read; the build records whether the harness outside the sandbox can read it. Only Decision 2 changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-28T10:38:49.932105Z
-      reason: 'Answers reviewer report ebda7f24 on yoyodyne-ifd.428.218.2: Decisions 5 and 6 and ''Where it lives'' now say connections are read with lsof on macOS, and on Linux from /proc and by asking the kernel, as that piece built. Decision 2 again says a process with a sign of the run is stopped unless Decision 6 leaves it running, which the last revision lost. Nothing else changes.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T14:43:21.515346Z
-      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers, the files in internal/execution that find a run''s processes, read their connections, decide when one is still in use, and stop them, as listed at main ff67eb230966. The section is resent word for word; nothing the design says changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-11-27T17:56:47.39387Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4256, for document-4256.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-11-27T23:57:41.876902Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4298, for document-4298.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-11-28T06:44:51.527313Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4326, for document-4326.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-11-28T10:38:49.932105Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4354, for document-4354.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-12-03T14:43:21.515346Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4569, for document-4569.1 under the automatic approval policy
+revision: 5
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-03T14:43:21.515346Z
+    reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers, the files in internal/execution that find a run''s processes, read their connections, decide when one is still in use, and stop them, as listed at main ff67eb230966. The section is resent word for word; nothing the design says changes.'
+approved:
+    policy: approvals.designs
+    revision: 5
+    by: harness
+    at: 2026-12-07T21:21:56.516714Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5484, for document-5484.1 under the automatic approval policy
 ---
 # Stopping every process a run started when the run ends
+
+Part of: developer-runs
 
 This design answers the item on stopping every process a run started (yoyodyne-ifd.428.218). It serves the goal that implementation tasks are isolated in worktrees the harness manages: a run's work must not outlive the run and reach into later runs. Decision 6, on a process that something still alive is using, answers the item on the helper check (yoyodyne-ifd.428.233).
 
