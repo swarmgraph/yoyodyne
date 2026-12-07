@@ -2775,7 +2775,7 @@ mistakes. The admission practice that goes with it, from the same day: every
 item admitted under the reliability directive, every bug, and every stall or
 mistake fix carries the `reliability` label from admission, put on by the
 Lead Product Manager's `labels` field in the same write that admits the item, so the
-item never exists unlabelled. The [conversation guide](../conversation.md#backlog-state-that-has-stopped-being-true)
+item never exists unlabelled. The [conversation guide](../guides/conversation/proposals-and-the-backlog.md#backlog-state-that-has-stopped-being-true)
 states the same practice where it describes the `labels` and `label` actions,
 in the section on an item's tracker state.
 

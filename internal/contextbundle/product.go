@@ -171,7 +171,15 @@ const maxIntentPathBytes = 80
 // ProductRequest.ShippedDocumentation names and nothing else.
 var HarnessShippedDocumentation = []string{
 	"README.md",
-	"docs/conversation.md",
+	"docs/guides/conversation/the-conversation.md",
+	"docs/guides/conversation/proposals-and-the-backlog.md",
+	"docs/guides/conversation/steering-the-work.md",
+	"docs/guides/conversation/the-other-agents.md",
+	"docs/guides/conversation/program-managers.md",
+	"docs/guides/conversation/the-triage-docket.md",
+	"docs/guides/conversation/deciding-stopped-work.md",
+	"docs/guides/conversation/slack-and-the-terminal.md",
+	"docs/guides/conversation/how-fresh-the-picture-is.md",
 	"docs/work.md",
 	"docs/reporting.md",
 	"docs/artifacts.md",

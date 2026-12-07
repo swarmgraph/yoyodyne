@@ -73,19 +73,31 @@ func TestEveryContractNamesTheReasonsTheResolverAccepts(t *testing.T) {
 func TestTheOperatorsGuidesNameTheReasonsTheResolverAccepts(t *testing.T) {
 	t.Parallel()
 
-	for _, guide := range []string{"reporting.md", "conversation.md"} {
-		raw, err := os.ReadFile(filepath.Join("..", "..", "docs", guide))
-		if err != nil {
-			t.Fatalf("read docs/%s: %v", guide, err)
+	// The conversation guide is a folder of files read as one text, because a
+	// reason list in any of them is held to the resolver's list.
+	conversation, err := filepath.Glob(filepath.Join("..", "..", "docs", "guides", "conversation", "*.md"))
+	if err != nil || len(conversation) == 0 {
+		t.Fatalf("the conversation guide's files: %v, %v", conversation, err)
+	}
+	for guide, files := range map[string][]string{
+		"docs/reporting.md":         {filepath.Join("..", "..", "docs", "reporting.md")},
+		"docs/guides/conversation/": conversation,
+	} {
+		var text string
+		for _, file := range files {
+			raw, err := os.ReadFile(file)
+			if err != nil {
+				t.Fatalf("read %s: %v", file, err)
+			}
+			text += string(raw) + "\n"
 		}
-		text := string(raw)
 		for _, reason := range ownership.OperatorReasons() {
 			if !strings.Contains(text, "`"+string(reason)+"`") {
-				t.Errorf("docs/%s does not name %q among the operator's reasons", guide, reason)
+				t.Errorf("%s does not name %q among the operator's reasons", guide, reason)
 			}
 		}
 		for _, short := range ownership.ShortReasonLists(text) {
-			t.Errorf("docs/%s gives a shorter list of the operator's reasons than the resolver accepts:\n%s", guide, short)
+			t.Errorf("%s gives a shorter list of the operator's reasons than the resolver accepts:\n%s", guide, short)
 		}
 	}
 }

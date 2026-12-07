@@ -368,11 +368,11 @@ lane. `yoyo init` configures none — an instance is a lane and a remit somebody
 chose, written in three keys only that role's agents carry
 ([a program manager instance](#a-program-manager-instance)) — and every tracker
 write the role holds is confined to that lane, read off each item as the action
-runs ([a program manager's lane](conversation.md#a-program-managers-lane)). It
+runs ([a program manager's lane](guides/conversation/program-managers.md#a-program-managers-lane)). It
 may also record [a request that a part be restarted](operations.md#starting-the-product-and-stopping-it),
 which the supervisor's [maintenance pass](operations.md#the-supervisors-maintenance-pass)
 answers at its next pass.
-[Talking to the other agents](conversation.md#talking-to-the-other-agents) states
+[Talking to the other agents](guides/conversation/the-other-agents.md#talking-to-the-other-agents) states
 the table itself.
 
 **Tools are derived from the agent's capabilities.** A tool is a registered
@@ -395,7 +395,7 @@ under the state root. Reads require a cursor or a time
 window and a byte cap, return redacted untrusted evidence, and are audited on the
 conversation before evidence is delivered. Tokens, memory, other agents'
 conversation records and arbitrary filesystem paths are refused.
-[The conversation guide](conversation.md#tools-and-the-program-managers-log-reads)
+[The conversation guide](guides/conversation/program-managers.md#tools-and-the-program-managers-log-reads)
 states the request format and bounds. The supervisor's scheduler output is
 `<state root>/projects/<product id>/state/scheduler.log`, alongside the watch's
 durable transitions; it is read by naming the watch's output rather than a path.
@@ -411,7 +411,7 @@ network — and gives the management roles no tools at all, with attachments off
 so a file their prompt names with an `@` is not read either. The one exception
 is the architect's conversation, which on Claude Code is given the reviewer's
 reads of its own clean checkout of the target branch
-([the architect's clean checkout](conversation.md#the-architects-clean-checkout));
+([the architect's clean checkout](guides/conversation/the-other-agents.md#the-architects-clean-checkout));
 no configuration gives them to any other role.
 [Provider plugins](provider-plugins.md#capability-validation) describes the boundary
 and its limits. A project running a fork, a proxy, or
@@ -491,7 +491,7 @@ plus the definition's additions, minus its removals.
   its digest and file, and records the capabilities' origin as
   `role-definition:<name>`. `yoyo agent list` names the
   definition beside the role it extends.
-- The [conversation authority table](conversation.md#talking-to-the-other-agents)
+- The [conversation authority table](guides/conversation/the-other-agents.md#talking-to-the-other-agents)
   derives the agent's row from the set, so a definition that removes
   `exchange.ask` takes the agent off the ask channel and one that removes
   `backlog.admit` from a Lead Product Manager takes away closing and admitting
@@ -601,7 +601,7 @@ validated, are reported by `yoyo agent list` and `yoyo config show`, and the
 remit is delivered. The lane is what confines the instance's tracker writes: a
 creation carries the lane label in the write that admits it, and every other
 write is refused on an item not carrying it at the moment of the act — the rules
-are [a program manager's lane](conversation.md#a-program-managers-lane). An
+are [a program manager's lane](guides/conversation/program-managers.md#a-program-managers-lane). An
 instance configured with no `lane` has nothing inside one, so all of its tracker
 writes are refused. A `yoyo work --watch` session reads the triggers and takes
 the instance's passes as recurring-task firings —
@@ -1272,8 +1272,8 @@ found. The list is replaced wholesale rather than merged, as `checks` is.
 **There is no default, and that is the point.** A project that names none is
 shown none, and the section says so — that what the product ships is not
 written down here, rather than that the repository holds no documentation.
-Yoyodyne's own documentation layout is eight generic paths (`docs/work.md`,
-`docs/reporting.md`, `docs/operations.md`, and five more), and a repository
+Yoyodyne's own documentation layout is sixteen generic paths (`docs/work.md`,
+`docs/reporting.md`, `docs/operations.md`, and thirteen more), and a repository
 that happens to hold a file at one of them means something else by it. Handing
 those to an adopting project's Lead Product Manager labeled "what the product
 ships" is a stranger's prose arriving as description of your product, so the
@@ -1282,8 +1282,7 @@ which it identifies by the Go module that repository declares, and every other
 project is shown what it names and nothing else.
 
 **What Yoyodyne itself carries**, from that set, is `README.md`; the six
-operator documents the README split put beside it — [the
-conversation](conversation.md), [how work flows](work.md), [what comes back to
+operator documents the README split put beside it — [the conversation guide](guides/conversation/the-conversation.md), every file of it, [how work flows](work.md), [what comes back to
 you](reporting.md), [artifacts, goals, and invariants](artifacts.md),
 [operations and recovery](operations.md), and [working on yoyo
 itself](developing-yoyo.md) — and this file. It lives in
@@ -1297,7 +1296,7 @@ Manager — the set has to name it, and a test holds the set to documents this
 repository actually has, because a path that stops resolving is a surface the
 Lead Product Manager silently stops being given.
 
-**The set has a ceiling, and a margin under it that warns.** The eight
+**The set has a ceiling, and a margin under it that warns.** The
 documents are carried in full — that is the Lead Product Manager's decision, taken
 on yoyodyne-ifd.240 and kept on yoyodyne-ifd.403 — and what they add up to is
 measured against `ShippedDocumentationCeiling` in the same file, which is set
@@ -4787,7 +4786,7 @@ mistakes. The admission practice that goes with it, from the same day: every
 item admitted under the reliability directive, every bug, and every stall or
 mistake fix carries the `reliability` label from admission, put on by the
 Lead Product Manager's `labels` field in the same write that admits the item, so the
-item never exists unlabelled. The [conversation guide](conversation.md#backlog-state-that-has-stopped-being-true)
+item never exists unlabelled. The [conversation guide](guides/conversation/proposals-and-the-backlog.md#backlog-state-that-has-stopped-being-true)
 states the same practice where it describes the `labels` and `label` actions,
 in the section on an item's tracker state.
 
@@ -7269,7 +7268,7 @@ documentation first and specifications last, and the role is told which and how
 to read them; the role's instructions, the standing goals, the current work and
 the turn's own evidence never do. These bounds belong to the adapters and add
 no configuration key.
-See [request size protection](conversation.md) for the
+See [request size protection](guides/conversation/how-fresh-the-picture-is.md#how-fresh-the-conversations-picture-is-and-how-to-refresh-it) for the
 compaction and refusal behavior.
 
 ### Pinning an agent to a model version
@@ -8656,7 +8655,7 @@ once, when a conversation opens, and every later turn resumes a session that
 already holds that briefing. Before each reply the harness counts the landings
 on the target branch since the picture was taken and records the count on the
 conversation; past this many it re-reads the repository and the tracker before
-the turn is answered, the way [`/refresh`](conversation.md#how-fresh-the-conversations-picture-is-and-how-to-refresh-it)
+the turn is answered, the way [`/refresh`](guides/conversation/how-fresh-the-picture-is.md#how-fresh-the-conversations-picture-is-and-how-to-refresh-it)
 does when you ask:
 
 ```yaml
@@ -8884,7 +8883,7 @@ gathering, so a message cannot spend itself searching its way around a question.
 What the Lead Product Manager does with the evidence is an evaluation, which is
 advice and nothing else: recording one admits no work, changes no document, and
 approves nothing. That path, and how to read the evaluations back, is described
-in [the conversation guide](conversation.md#bringing-it-an-idea-rather-than-a-work-item).
+in [the conversation guide](guides/conversation/the-conversation.md#bringing-it-an-idea-rather-than-a-work-item).
 
 ## Pinned outside files
 
@@ -9261,7 +9260,7 @@ the same shape and the opposite arrangement: research is evidence from outside
 the repository, run by a command you wrote and off until you name one; this is
 evidence from inside it, run by the harness's own Git, and **there is nothing to
 configure**. No key switches it on, none switches it off, and none moves a
-bound. [The conversation guide](conversation.md#reading-the-repository-at-a-recorded-commit)
+bound. [The conversation guide](guides/conversation/the-other-agents.md#reading-the-repository-at-a-recorded-commit)
 says how a role uses it; what belongs here is why the file you are reading has
 no say in it.
 
@@ -9376,7 +9375,7 @@ merge request the forge dropped. A fourth action carries out no decision:
 `yoyo triage resume` promotes an approved change the environment stopped short
 of the target branch, spending nothing and asking nobody, because nothing about
 such a stop is a verdict —
-[the conversation guide](conversation.md#resuming-an-approved-change-the-environment-stopped)
+[the conversation guide](guides/conversation/the-triage-docket.md#resuming-an-approved-change-the-environment-stopped)
 says what it records and what refuses it.
 
 `yoyo triage rerun <run-id>` starts a fresh run of the item whose stopped run the
@@ -9806,7 +9805,7 @@ it will ever change to bring it back. Until then the development manager's
 docket still lists it, after every entry nobody has decided, saying until when.
 A wait that names the admitted work item it depends on takes no window from this
 age at all: it lasts until that item is closed or retired
-([how a wait names its item](conversation.md#deciding-what-becomes-of-stopped-work)).
+([how a wait names its item](guides/conversation/deciding-stopped-work.md#deciding-what-becomes-of-stopped-work)).
 
 `review_rounds_cap` bounds the review rounds one work item may accumulate in
 total — across repairs, across runs — past which triage may no longer hand it
@@ -11225,7 +11224,7 @@ version of it. The loader is strict about keys, so a `capabilities:` or `tools:`
 written under a task fails the configuration rather than being ignored.
 
 A development manager's task is handed one thing no prompt has to ask for: the
-[triage docket](conversation.md#roles-asking-each-other-things) as it stands,
+[triage docket](guides/conversation/the-other-agents.md#roles-asking-each-other-things) as it stands,
 built for each firing and put in the message that wakes her, ahead of the
 prompt. A pass resumes her conversation rather than opening it, so the docket
 that conversation opened with is not what is waiting on her now.
@@ -11440,7 +11439,7 @@ memories, the product briefing with the product intent whole and the other
 documents left out to be read on demand, what the previous recurring turn said,
 and the pass's message, bounded to a third of the provider's context window. The
 conversation's own session is put back for the turns the operator opens. See
-[what a recurring turn starts from](conversation.md#how-fresh-the-conversations-picture-is-and-how-to-refresh-it).
+[what a recurring turn starts from](guides/conversation/how-fresh-the-picture-is.md#how-fresh-the-conversations-picture-is-and-how-to-refresh-it).
 
 **Firings of different roles do not wait on one another, and none holds the
 pull.** A pull claims the firings that are due and takes their turns beside
@@ -11551,7 +11550,7 @@ its next turn that it wrote more than one, so it writes one next time. A sweep
 block that cannot be read is still refused wherever it sits, and a reply with
 one block is recorded exactly as before. Any other block the harness cannot
 read is refused on its own and named on the pass's record beside what the pass
-decided ([one bad block loses only itself](conversation.md#one-bad-block-loses-only-itself)).
+decided ([one bad block loses only itself](guides/conversation/the-conversation.md#one-bad-block-loses-only-itself)).
 
 **A firing that failed waits for its next cadence.** It is not retried at once:
 the next pass looks at everything this one would have, and retrying immediately

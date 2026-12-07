@@ -71,7 +71,7 @@ once, when a conversation opens, and every later turn resumes a session that
 already holds that briefing. Before each reply the harness counts the landings
 on the target branch since the picture was taken and records the count on the
 conversation; past this many it re-reads the repository and the tracker before
-the turn is answered, the way [`/refresh`](../conversation.md#how-fresh-the-conversations-picture-is-and-how-to-refresh-it)
+the turn is answered, the way [`/refresh`](../guides/conversation/how-fresh-the-picture-is.md#how-fresh-the-conversations-picture-is-and-how-to-refresh-it)
 does when you ask:
 
 ```yaml
@@ -299,7 +299,7 @@ gathering, so a message cannot spend itself searching its way around a question.
 What the Lead Product Manager does with the evidence is an evaluation, which is
 advice and nothing else: recording one admits no work, changes no document, and
 approves nothing. That path, and how to read the evaluations back, is described
-in [the conversation guide](../conversation.md#bringing-it-an-idea-rather-than-a-work-item).
+in [the conversation guide](../guides/conversation/the-conversation.md#bringing-it-an-idea-rather-than-a-work-item).
 
 ## Pinned outside files
 
@@ -676,7 +676,7 @@ the same shape and the opposite arrangement: research is evidence from outside
 the repository, run by a command you wrote and off until you name one; this is
 evidence from inside it, run by the harness's own Git, and **there is nothing to
 configure**. No key switches it on, none switches it off, and none moves a
-bound. [The conversation guide](../conversation.md#reading-the-repository-at-a-recorded-commit)
+bound. [The conversation guide](../guides/conversation/the-other-agents.md#reading-the-repository-at-a-recorded-commit)
 says how a role uses it; what belongs here is why the file you are reading has
 no say in it.
 
@@ -1229,7 +1229,7 @@ version of it. The loader is strict about keys, so a `capabilities:` or `tools:`
 written under a task fails the configuration rather than being ignored.
 
 A development manager's task is handed one thing no prompt has to ask for: the
-[triage docket](../conversation.md#roles-asking-each-other-things) as it stands,
+[triage docket](../guides/conversation/the-other-agents.md#roles-asking-each-other-things) as it stands,
 built for each firing and put in the message that wakes her, ahead of the
 prompt. A pass resumes her conversation rather than opening it, so the docket
 that conversation opened with is not what is waiting on her now.
@@ -1444,7 +1444,7 @@ memories, the product briefing with the product intent whole and the other
 documents left out to be read on demand, what the previous recurring turn said,
 and the pass's message, bounded to a third of the provider's context window. The
 conversation's own session is put back for the turns the operator opens. See
-[what a recurring turn starts from](../conversation.md#how-fresh-the-conversations-picture-is-and-how-to-refresh-it).
+[what a recurring turn starts from](../guides/conversation/how-fresh-the-picture-is.md#how-fresh-the-conversations-picture-is-and-how-to-refresh-it).
 
 **Firings of different roles do not wait on one another, and none holds the
 pull.** A pull claims the firings that are due and takes their turns beside
@@ -1555,7 +1555,7 @@ its next turn that it wrote more than one, so it writes one next time. A sweep
 block that cannot be read is still refused wherever it sits, and a reply with
 one block is recorded exactly as before. Any other block the harness cannot
 read is refused on its own and named on the pass's record beside what the pass
-decided ([one bad block loses only itself](../conversation.md#one-bad-block-loses-only-itself)).
+decided ([one bad block loses only itself](../guides/conversation/the-conversation.md#one-bad-block-loses-only-itself)).
 
 **A firing that failed waits for its next cadence.** It is not retried at once:
 the next pass looks at everything this one would have, and retrying immediately
