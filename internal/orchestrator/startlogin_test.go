@@ -4,7 +4,8 @@ package orchestrator
 // (resolvePublishingAtStart): a check that failed without saying the tool is
 // not logged in is asked again within a short bound, a start that still cannot
 // tell is put back as the machine's refusal with nothing claimed, and only the
-// tool answering that it is not logged in ends the start asking for a login.
+// tool answering that it is not logged in twice in a row, about 30 seconds
+// apart, ends the start asking for a login.
 
 import (
 	"context"
@@ -148,12 +149,14 @@ func TestARunStartThatCannotReachGitHubIsPutBackWithNothingClaimed(t *testing.T)
 	}
 }
 
-// The tool answering that it is not logged in ends the start at once with the
-// instruction to log in, and is not asked again or read as GitHub being away.
-func TestARunStartThatIsNotLoggedInEndsAskingForALogin(t *testing.T) {
+// The tool answering that it is not logged in is asked again once, inside the
+// same start, after startNotLoggedInPause; the same answer again ends the
+// start with the instruction to log in, with nothing claimed, and is not read
+// as GitHub being away.
+func TestARunStartThatIsNotLoggedInTwiceInARowEndsAskingForALogin(t *testing.T) {
 	t.Parallel()
 
-	pipeline, tracker, forge, pauses := startLoginPipeline(t, notLoggedInAnswer)
+	pipeline, tracker, forge, pauses := startLoginPipeline(t, notLoggedInAnswer, notLoggedInAnswer)
 
 	_, err := pipeline.Run(context.Background(), "yoyodyne-task")
 	var notLoggedIn gitHubNotLoggedIn
@@ -168,7 +171,55 @@ func TestARunStartThatIsNotLoggedInEndsAskingForALogin(t *testing.T) {
 	if tracker.Claimed {
 		t.Error("the item was claimed, want nothing claimed")
 	}
-	if forge.timesAsked() != 1 || len(*pauses) != 0 {
-		t.Errorf("asked %d times with pauses %v, want one ask and no pause", forge.timesAsked(), *pauses)
+	if forge.timesAsked() != notLoggedInAnswersToStop || fmt.Sprint(*pauses) != fmt.Sprint([]time.Duration{startNotLoggedInPause}) {
+		t.Errorf("asked %d times with pauses %v, want %d asks and one pause of %s", forge.timesAsked(), *pauses, notLoggedInAnswersToStop, startNotLoggedInPause)
+	}
+}
+
+// One not-logged-in answer followed by a login check that succeeds is not two
+// in a row: the start asks nobody to log in and the run goes on.
+func TestARunStartNotLoggedInOnceThenLoggedInRuns(t *testing.T) {
+	t.Parallel()
+
+	pipeline, tracker, forge, pauses := startLoginPipeline(t, notLoggedInAnswer, loggedIn)
+
+	outcome, err := pipeline.Run(context.Background(), "yoyodyne-task")
+	if err != nil {
+		t.Fatalf("Run() error = %v, want the second login check to let the run go on", err)
+	}
+	if outcome.Status != runstate.StatusSucceeded || !tracker.Claimed {
+		t.Fatalf("outcome = %#v, claimed = %v, want the run claimed and succeeded", outcome, tracker.Claimed)
+	}
+	if forge.timesAsked() < 2 || len(*pauses) == 0 || (*pauses)[0] != startNotLoggedInPause {
+		t.Errorf("asked %d times with pauses %v, want a second ask after %s", forge.timesAsked(), *pauses, startNotLoggedInPause)
+	}
+}
+
+// One not-logged-in answer followed by an ask that gets no answer at all puts
+// the start back as GitHub not being reached, with nothing claimed and nobody
+// asked to log in, and without the further asks an unanswered first check gets.
+func TestARunStartNotLoggedInOnceThenUnansweredIsPutBack(t *testing.T) {
+	t.Parallel()
+
+	pipeline, tracker, forge, pauses := startLoginPipeline(t, notLoggedInAnswer, gitHubTimedOut)
+
+	_, err := pipeline.Run(context.Background(), "yoyodyne-task")
+	var refused EnvironmentRefusedError
+	if !errors.As(err, &refused) || !errors.Is(err, publish.ErrLoginUnanswered) || !strings.Contains(err.Error(), "could not reach GitHub") {
+		t.Fatalf("Run() error = %v, want the start put back as GitHub not being reached", err)
+	}
+	var notLoggedIn gitHubNotLoggedIn
+	if errors.As(err, &notLoggedIn) || strings.Contains(err.Error(), "gh auth login") {
+		t.Fatalf("Run() error = %v, want nobody asked to log in", err)
+	}
+	if tracker.Claimed {
+		t.Error("the item was claimed, want nothing claimed")
+	}
+	if forge.timesAsked() != 2 || fmt.Sprint(*pauses) != fmt.Sprint([]time.Duration{startNotLoggedInPause}) {
+		t.Errorf("asked %d times with pauses %v, want 2 asks and one pause of %s", forge.timesAsked(), *pauses, startNotLoggedInPause)
+	}
+	reason, byTheMachine := refusedByTheMachine(context.Background(), nil, completed{err: err})
+	if !byTheMachine || !strings.Contains(reason, "GitHub could not be reached") {
+		t.Errorf("refusedByTheMachine() = %q, %v, want the start put back saying GitHub could not be reached", reason, byTheMachine)
 	}
 }

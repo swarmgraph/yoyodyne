@@ -101,6 +101,19 @@ func (p Pipeline) resolvePublishing(ctx context.Context) (bool, string, error) {
 	return true, "", nil
 }
 
+// notLoggedInAnswersToStop is how many times in a row the GitHub command line
+// tool has to answer that it is not logged in before anybody is asked to log
+// in. gh gives that answer for a login nobody has, and also for a request about
+// the token that failed on its way to GitHub (publish.notLoggedIn), so one such
+// answer alone is asked again. A run's start (resolvePublishingAtStart) and the
+// merge queue (MergeQueueLoginAnswers) both read this one count.
+const notLoggedInAnswersToStop = 2
+
+// startNotLoggedInPause is how long a run's start waits after a not-logged-in
+// answer before asking again, inside the same start: long enough for a request
+// that failed on its way to GitHub not to fail the same way at once.
+const startNotLoggedInPause = 30 * time.Second
+
 // startLoginRetryPauses are the pauses a run's start takes between asking the
 // GitHub command line tool again whether it is logged in, where it failed
 // without saying it is not (resolvePublishingAtStart). Three more asks over
@@ -110,37 +123,64 @@ func (p Pipeline) resolvePublishing(ctx context.Context) (bool, string, error) {
 var startLoginRetryPauses = []time.Duration{2 * time.Second, 4 * time.Second, 8 * time.Second}
 
 // resolvePublishingAtStart is resolvePublishing for a run's start, fresh or
-// continued, made before anything is claimed. A login check that failed
-// without the tool saying it is not logged in (publish.ErrLoginUnanswered) is
-// asked again after each of startLoginRetryPauses. If it still cannot say, the
-// start is refused as the machine's rather than the item's
-// (EnvironmentRefusedError): nothing has been claimed, so the scheduler puts
-// the item back and tries it again at its next poll, and says that runs cannot
-// start because GitHub could not be reached, with no request to log in. Only
-// the tool answering that it is not logged in ends the start with the
-// instruction to log in (gitHubNotLoggedIn), and every other failure ends it
-// as it did before.
+// continued, made before anything is claimed. It reads the login check two
+// ways.
+//
+// A check that failed without the tool saying it is not logged in
+// (publish.ErrLoginUnanswered) is asked again after each of
+// startLoginRetryPauses. If it still cannot say, the start is refused as the
+// machine's rather than the item's (EnvironmentRefusedError): nothing has been
+// claimed, so the scheduler puts the item back and tries it again at its next
+// poll, and says that runs cannot start because GitHub could not be reached,
+// with no request to log in.
+//
+// The tool answering that it is not logged in (gitHubNotLoggedIn) is asked
+// again after startNotLoggedInPause, and ends the start with the instruction to
+// log in only once it has given that answer notLoggedInAnswersToStop times in
+// a row. An ask after such an answer that gets no answer at all is not asked
+// again: the start is put back as GitHub not being reached. Every other
+// failure ends the start as it did before.
 func (p Pipeline) resolvePublishingAtStart(ctx context.Context) (bool, string, error) {
 	started := p.clock().Now()
-	asked := 1
+	asked, notLoggedIn := 1, 0
+	pauses := startLoginRetryPauses
 	publishing, skipped, err := p.resolvePublishing(ctx)
-	for _, pause := range startLoginRetryPauses {
-		if !errors.Is(err, publish.ErrLoginUnanswered) {
+	for {
+		var refused gitHubNotLoggedIn
+		switch {
+		case errors.As(err, &refused):
+			notLoggedIn++
+			if notLoggedIn >= notLoggedInAnswersToStop {
+				return false, "", err
+			}
+			if waitErr := p.sleep(ctx, startNotLoggedInPause); waitErr != nil {
+				return false, "", fmt.Errorf("the start was stopped while it waited to ask the GitHub command line tool again whether it is logged in, after it answered that it is not: %w", waitErr)
+			}
+			// A not-logged-in answer has already spent the start's time on
+			// GitHub; an ask after it that gets no answer is put back at once.
+			pauses = nil
+		case errors.Is(err, publish.ErrLoginUnanswered) && len(pauses) > 0:
+			if p.sleep(ctx, pauses[0]) != nil {
+				return false, "", unreachableAtStart(asked, p.clock().Now().Sub(started), err)
+			}
+			pauses = pauses[1:]
+		case errors.Is(err, publish.ErrLoginUnanswered):
+			return false, "", unreachableAtStart(asked, p.clock().Now().Sub(started), err)
+		default:
 			return publishing, skipped, err
-		}
-		if p.sleep(ctx, pause) != nil {
-			break
 		}
 		asked++
 		publishing, skipped, err = p.resolvePublishing(ctx)
 	}
-	if !errors.Is(err, publish.ErrLoginUnanswered) {
-		return publishing, skipped, err
-	}
-	waited := p.clock().Now().Sub(started).Round(time.Second)
-	return false, "", fmt.Errorf("could not reach GitHub: %w", refusedByEnvironment(
+}
+
+// unreachableAtStart is a run's start put back because the GitHub command line
+// tool could not say whether it is logged in, marked as the machine's refusal
+// so the scheduler tries the item again at its next poll.
+func unreachableAtStart(asked int, waited time.Duration, err error) error {
+	return fmt.Errorf("could not reach GitHub: %w", refusedByEnvironment(
 		"GitHub could not be reached to check that the GitHub command line tool is logged in, so nothing was claimed and the item is tried again at the next poll",
-		fmt.Errorf("asked %d times over %s, and the last time %w", asked, waited, err)))
+		fmt.Errorf("asked %d times over %s, and the last time %w", asked, waited.Round(time.Second), err)))
 }
 
 // gitHubNotLoggedIn is the GitHub command line tool answering that it is not
@@ -148,7 +188,9 @@ func (p Pipeline) resolvePublishingAtStart(ctx context.Context) (bool, string, e
 // without that answer is not this: it is an error wrapping
 // publish.ErrLoginUnanswered, and the merge queue waits for GitHub on it
 // rather than asking anybody to log in (queuePromotion.path), and a run's
-// start asks again and is then put back (resolvePublishingAtStart).
+// start asks again and is then put back (resolvePublishingAtStart). Both ask
+// somebody to log in only once gh has given this answer
+// notLoggedInAnswersToStop times in a row.
 type gitHubNotLoggedIn struct {
 	said string
 }
