@@ -369,6 +369,15 @@ var expresses = map[string]expression{
 		question: "does the ending role hold the capability the kind belongs to?",
 		asks:     []capability.Capability{capability.ArtifactProductMutate, capability.ArtifactDesignMutate},
 	},
+	"artifact.retire": {
+		question: "does the retiring role hold the capability the document's kind belongs to?",
+		asks:     []capability.Capability{capability.ArtifactProductMutate, capability.ArtifactDesignMutate},
+	},
+	"artifact.prepare-retire": {
+		question: "does the retiring role hold the capability the existing document's kind belongs to?",
+		asks:     []capability.Capability{capability.ArtifactProductMutate, capability.ArtifactDesignMutate},
+		gap:      "whether the document has ended, is already in the history folder, is the overview, or is still linked from files outside the history folder are conditions on the document and the repository rather than role capabilities",
+	},
 	"invariant.authorize": {
 		question: "does the role hold the invariants?",
 		asks:     []capability.Capability{capability.InvariantMutate},
