@@ -11,6 +11,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/mason-bryant/yoyodyne/internal/artifact"
 )
 
 // checkedAtLine is the header line that records checked_at at commit.
@@ -70,11 +72,83 @@ func MoveCheckedAt(content []byte, from, to string) ([]byte, error) {
 	return []byte(strings.Join(lines, "")), nil
 }
 
-// OnlyCheckedAtMoved refuses after unless it is before with the header's
-// checked_at moved from one commit to the other and nothing else changed: no
-// other line, no line added or taken away.
-func OnlyCheckedAtMoved(before, after []byte, from, to string) error {
-	expected, err := MoveCheckedAt(before, from, to)
+func oneLineCut(line string) string {
+	if len(line) > 120 {
+		return line[:120] + "..."
+	}
+	return line
+}
+
+// HeaderEdit is everything the weekly header landing may change in one file
+// (docs/designs/documents-pass.md, decisions 3 and 4): checked_at moved from
+// one commit to another, built written where the header has none, and the
+// "Part of" line under the title rewritten from the chain of parents. Each is
+// left alone where the edit does not ask for it: checked_at where From and To
+// are the same, built where Built is empty, and the "Part of" line where
+// RewritePartOf is false.
+type HeaderEdit struct {
+	From, To      string
+	Built         string
+	PartOf        []string
+	RewritePartOf bool
+}
+
+// builtLine is the header line that records built.
+func builtLine(value string) string { return "built: " + value }
+
+// builtIndex is the header line holding built, and false where there is none.
+func builtIndex(lines []string, end int) (int, bool) {
+	for index := 1; index < end; index++ {
+		if strings.HasPrefix(strings.TrimRight(lines[index], "\r\n"), "built:") {
+			return index, true
+		}
+	}
+	return 0, false
+}
+
+// EditHeader is content with the edit made and nothing else changed. It
+// refuses a header that does not record checked_at at From where the edit
+// moves it, and one that already records built where the edit writes it,
+// because the landing only ever writes built into a header that has none.
+func EditHeader(content []byte, edit HeaderEdit) ([]byte, error) {
+	if edit.From != edit.To {
+		moved, err := MoveCheckedAt(content, edit.From, edit.To)
+		if err != nil {
+			return nil, err
+		}
+		content = moved
+	}
+	lines, end, err := headerLines(content)
+	if err != nil {
+		return nil, err
+	}
+	if edit.Built != "" {
+		if _, found := builtIndex(lines, end); found {
+			return nil, errors.New("the document's header already records built, and the landing writes built only into a header that has none")
+		}
+		// built goes under checked_at where the header has it, as a write
+		// places it, and otherwise at the end of the header.
+		at, ending := end, "\n"
+		if index, _, found := checkedAtIndex(lines, end); found {
+			at = index + 1
+			ending = lines[index][len(strings.TrimRight(lines[index], "\r\n")):]
+		}
+		lines = append(append(append([]string(nil), lines[:at]...), builtLine(edit.Built)+ending), lines[at:]...)
+		end++
+	}
+	if edit.RewritePartOf {
+		header := strings.Join(lines[:end+1], "")
+		body := strings.Join(lines[end+1:], "")
+		return []byte(header + artifact.PlacePartOf(body, edit.PartOf)), nil
+	}
+	return []byte(strings.Join(lines, "")), nil
+}
+
+// OnlyHeaderEdited refuses after unless it is before with exactly the edit
+// made and nothing else changed: no other line, no line added or taken away,
+// and no built line that was already there changed.
+func OnlyHeaderEdited(before, after []byte, edit HeaderEdit) error {
+	expected, err := EditHeader(before, edit)
 	if err != nil {
 		return err
 	}
@@ -84,15 +158,23 @@ func OnlyCheckedAtMoved(before, after []byte, from, to string) error {
 	wanted, got := strings.Split(string(expected), "\n"), strings.Split(string(after), "\n")
 	for index := 0; index < len(wanted) && index < len(got); index++ {
 		if wanted[index] != got[index] {
-			return fmt.Errorf("line %d changed, and only checked_at may: %q", index+1, oneLineCut(got[index]))
+			return fmt.Errorf("line %d changed, and only checked_at, a missing built and the Part of line may: %q", index+1, oneLineCut(got[index]))
 		}
 	}
-	return fmt.Errorf("the file has %d lines where moving checked_at leaves %d, and only checked_at may change", len(got), len(wanted))
+	return fmt.Errorf("the file has %d lines where the landing's edit leaves %d, and only checked_at, a missing built and the Part of line may change", len(got), len(wanted))
 }
 
-func oneLineCut(line string) string {
-	if len(line) > 120 {
-		return line[:120] + "..."
+// PartOfStale reports a document whose "Part of" line under its title is not
+// the one the chain of parents gives: a line naming another chain, a line
+// where the document has no parent, or no line where it has one.
+func PartOfStale(content []byte, chain []string) (bool, error) {
+	lines, end, err := headerLines(content)
+	if err != nil {
+		return false, err
 	}
-	return line
+	current, found := artifact.PartOfLine(strings.Join(lines[end+1:], ""))
+	if len(chain) == 0 {
+		return found, nil
+	}
+	return !found || current != artifact.PartOfText(chain), nil
 }

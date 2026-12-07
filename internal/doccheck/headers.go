@@ -6,7 +6,10 @@ package doccheck
 // check after a landing never makes a document landing of its own. Once a
 // week, the first scheduled pass that has anything to move makes one landing
 // that moves checked_at in the header of every document the record found
-// still true at a later commit than its header names, and nothing else.
+// still true at a later commit than its header names, writes built into a
+// header that has none where the record holds the value an upkeep turn found,
+// and rewrites a "Part of" line that no longer matches the chain of parents
+// (docs/designs/documents-pass.md, decisions 3 and 4), and nothing else.
 //
 // The landing itself is the harness's own run (internal/orchestrator,
 // headerlanding.go). This decides when it is made and what it moves, and keeps
@@ -20,8 +23,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
@@ -126,7 +131,7 @@ type HeaderResult struct {
 // landHeaders is the weekly step of the scheduled pass: it first records what
 // became of any earlier landing that has ended since, then, where this week
 // has no landing yet, works out the moves and starts the landing.
-func (p UpkeepPass) landHeaders(ctx context.Context, week time.Time, head string, documents []doccoverage.Document, latest map[string]doccoverage.CheckResult) (HeaderResult, error) {
+func (p UpkeepPass) landHeaders(ctx context.Context, week time.Time, head string, documents, all []doccoverage.Document, latest map[string]doccoverage.CheckResult) (HeaderResult, error) {
 	var result HeaderResult
 	lines, err := p.Record.Headers()
 	if err != nil {
@@ -140,7 +145,7 @@ func (p UpkeepPass) landHeaders(ctx context.Context, week time.Time, head string
 			return result, nil
 		}
 	}
-	moves, err := HeaderMoves(ctx, p.Git, documents, head, latest)
+	moves, err := HeaderMoves(ctx, p.Git, documents, all, head, latest)
 	if err != nil {
 		return result, err
 	}
@@ -241,34 +246,86 @@ func headerEnding(state runstate.State, week time.Time, runID string, moves []ru
 	return line, true
 }
 
-// HeaderMoves works out the week's moves: each document whose header records
-// checked_at and whose latest check, made after its last revision at a commit
-// on the target branch later than its header's, found it still true. Its
-// checked_at moves to the commit that check was made at. They are in the
-// order of the documents' paths.
-func HeaderMoves(ctx context.Context, git doccoverage.Git, documents []doccoverage.Document, head string, latest map[string]doccoverage.CheckResult) ([]runstate.HeaderMove, error) {
+// HeaderMoves works out the week's moves, in the order of the documents'
+// paths, for each document in documents that has anything to move:
+//
+//   - checked_at, where its header records one and its latest check, made
+//     after its last revision at a commit on the target branch later than its
+//     header's, found it still true: it moves to the commit that check was made
+//     at;
+//   - built, where its header records none and that check, found still true
+//     after its last revision at a commit on the target branch, recorded the
+//     value an upkeep turn gave (docs/designs/documents-pass.md, decision 3);
+//   - its "Part of" line, where it no longer matches the chain of parents all
+//     gives, all being every document in force (decision 4).
+func HeaderMoves(ctx context.Context, git doccoverage.Git, documents, all []doccoverage.Document, head string, latest map[string]doccoverage.CheckResult) ([]runstate.HeaderMove, error) {
 	var moves []runstate.HeaderMove
 	for _, document := range documents {
+		move := runstate.HeaderMove{DocumentID: document.ID, Path: document.Path, From: document.CheckedAt, To: document.CheckedAt}
 		check, checked := latest[document.ID]
-		if document.CheckedAt == "" || !document.DescribesCode() || !checked ||
-			check.Answer != doccoverage.AnswerStillTrue || check.Commit == document.CheckedAt || check.At.Before(document.Revised) {
-			continue
+		trueSince := checked && check.Answer == doccoverage.AnswerStillTrue && !check.At.Before(document.Revised)
+		if trueSince && document.DescribesCode() && (check.Commit != document.CheckedAt || document.BuiltMissing() && check.Built != "") {
+			onBranch, err := git.OnBranch(ctx, check.Commit, head)
+			if err != nil {
+				return nil, fmt.Errorf("read where %s was last checked: %w", document.ID, err)
+			}
+			if onBranch && document.CheckedAt != "" && check.Commit != document.CheckedAt {
+				later, err := git.OnBranch(ctx, document.CheckedAt, check.Commit)
+				if err != nil {
+					return nil, fmt.Errorf("read where %s was last checked: %w", document.ID, err)
+				}
+				if later {
+					move.To = check.Commit
+				}
+			}
+			if onBranch && document.BuiltMissing() && artifact.Built(check.Built).Valid() {
+				move.Built = check.Built
+			}
 		}
-		onBranch, err := git.OnBranch(ctx, check.Commit, head)
-		if err != nil {
-			return nil, fmt.Errorf("read where %s was last checked: %w", document.ID, err)
+		if document.Kind != doccoverage.KindInvariant && document.Path != "" {
+			chain := parentChain(all, document)
+			// A file that cannot be read here is left as it is; next week's
+			// landing reads it again.
+			text, err := git.Show(ctx, head, document.Path)
+			if err != nil && ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			if stale, staleErr := doccoverage.PartOfStale(text, chain); err == nil && staleErr == nil && stale {
+				move.RewritePartOf, move.PartOf = true, chain
+			}
 		}
-		if !onBranch {
-			continue
-		}
-		later, err := git.OnBranch(ctx, document.CheckedAt, check.Commit)
-		if err != nil {
-			return nil, fmt.Errorf("read where %s was last checked: %w", document.ID, err)
-		}
-		if later {
-			moves = append(moves, runstate.HeaderMove{DocumentID: document.ID, Path: document.Path, From: document.CheckedAt, To: check.Commit})
+		if move.MovesCheckedAt() || move.Built != "" || move.RewritePartOf {
+			moves = append(moves, move)
 		}
 	}
 	sort.SliceStable(moves, func(i, j int) bool { return moves[i].Path < moves[j].Path })
 	return moves, nil
+}
+
+// maxParentChain bounds how far up a chain is followed, as the write of a
+// document bounds it (artifact.ParentChain).
+const maxParentChain = 32
+
+// parentChain is the ids above document in the tree, the top first, worked
+// out from all as artifact.ParentChain works it out from the artifact set: a
+// parent that names no document in force ends the chain there, and so does a
+// loop.
+func parentChain(all []doccoverage.Document, document doccoverage.Document) []string {
+	byID := make(map[string]doccoverage.Document, len(all))
+	for _, each := range all {
+		byID[each.ID] = each
+	}
+	var chain []string
+	seen := map[string]bool{document.ID: true}
+	parent := strings.TrimSpace(document.Parent)
+	for parent != "" && !seen[parent] && len(chain) < maxParentChain {
+		seen[parent] = true
+		chain = append([]string{parent}, chain...)
+		above, found := byID[parent]
+		if !found {
+			break
+		}
+		parent = strings.TrimSpace(above.Parent)
+	}
+	return chain
 }

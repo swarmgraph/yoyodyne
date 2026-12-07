@@ -623,18 +623,20 @@ moves a group.
 
 ## The weekly header landing
 
-`headerlanding.go` is the harness moving `checked_at` in the headers of
-documents the record of document checks found still true
-(`internal/doccheck/headers.go` decides when and what):
+`headerlanding.go` is the harness bringing document headers up to date —
+`checked_at` moved where the record of document checks found a document still
+true, a missing `built` written with the value an upkeep turn found, and a
+stale `Part of` line rewritten (`internal/doccheck/headers.go` decides when and
+what):
 `LandDocumentHeaders` lands one `runstate.HeaderLanding` a week through a run
 of its own — `runstate.State.Headers`, reserved against
 `execution.document_landings` (`reserveRun`, `runstate.State.HoldsDocumentLanding`),
-written by `writeHeaders` through `doccoverage.MoveCheckedAt`, refused before
-its checks by `gateHeaders` (`headerChangeRefusal`, through
-`doccoverage.OnlyCheckedAtMoved`) where any file changes in more than its
-`checked_at` line, run with the document checks (`documentChecks`) and
-reviewed through `reviewDocument`, the reviewer told by `headerAccount` that
-only `checked_at` may change. `continueHeaders` takes up the week's run
+written by `writeHeaders` through `doccoverage.EditHeader` (`headerEdit`),
+refused before its checks by `gateHeaders` (`headerChangeRefusal`, through
+`doccoverage.OnlyHeaderEdited`) where any file changes in more than those
+edits, a `built` line already there included, run with the document checks
+(`documentChecks`) and reviewed through `reviewDocument`, the reviewer told by
+`headerAccount` what may change in each file. `continueHeaders` takes up the week's run
 already recorded. It is `runstate.State.HarnessAuthored`, so it is treated as
 a document landing and a run that brings a file in are; in the merge queue
 `HarnessRunItems` answers for it under its run identifier and writes onto no

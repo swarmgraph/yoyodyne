@@ -1,10 +1,13 @@
 package orchestrator
 
 // The weekly header landing (docs/designs/design-document-upkeep.md, section
-// 5): one run of the harness's own that moves checked_at in the header of
-// every document the record of document checks found still true at a later
-// commit, and changes nothing else. internal/doccheck decides when it is made
-// and what it moves (headers.go there); this lands it.
+// 5, and docs/designs/documents-pass.md, decisions 3 and 4): one run of the
+// harness's own that moves checked_at in the header of every document the
+// record of document checks found still true at a later commit, writes built
+// into a header that has none where the record holds the value an upkeep turn
+// found, and rewrites a "Part of" line that no longer matches the chain of
+// parents, and changes nothing else. internal/doccheck decides when it is
+// made and what it changes (headers.go there); this lands it.
 //
 // It goes the way a document landing goes, without being one role's document:
 // it is reserved against execution.document_landings and never a developer
@@ -13,8 +16,8 @@ package orchestrator
 // and it is reviewed independently through reviewDocument. No conversation
 // holds it, nothing is confirmed, and no document's revision log gains an
 // entry. Before any check runs, gateHeaders refuses a change that does
-// anything to a file but move its checked_at line, and the reviewer is told to
-// refuse the same. A run handed back leaves every header on the target branch
+// anything to a file but those three edits, a built line already present
+// included, and the reviewer is told to refuse the same. A run handed back leaves every header on the target branch
 // as it was; the next week's landing works its moves out afresh.
 
 import (
@@ -38,7 +41,7 @@ const maxHeaderFileBytes = artifact.MaxFileBytes
 
 // headerReview is what the reviewer of a weekly header landing is told to
 // check, in the bookkeeping item and in place of a developer's account.
-const headerReview = "Only the checked_at line in each file's header may change, to the commit named for that file. Refuse the landing if anything else changed: any other line, any file not named, or a checked_at moved to any other commit."
+const headerReview = "In each file named, only these may change: the checked_at line in its header, to the commit named for that file; a built line, added where the header had none, with the value named for that file; and the Part of line under its title, rewritten to the chain of parents named for that file. Refuse the landing if anything else changed: any other line, any file not named, a checked_at moved to any other commit, a built line that was already there changed or given another value, or a Part of line that names another chain."
 
 // LandDocumentHeaders lands the week's header moves through a run of the
 // harness's own, and returns the run's record as it stands when this returns,
@@ -61,7 +64,7 @@ func (p Pipeline) LandDocumentHeaders(ctx context.Context, landing runstate.Head
 	p.Docket, p.Prices = nil, nil
 	item := headerItem(landing)
 	p.Tracker = &documentTracker{item: item}
-	p.Selection = runstate.Selection{By: runstate.SelectedByScheduler, Reason: fmt.Sprintf("The first scheduled document pass of the week of %s found %d document(s) still true at a later commit than their header records; move checked_at in each, and nothing else, through a reviewed run of the harness's own.", landing.Week.Format("January 2, 2006"), len(landing.Moves))}
+	p.Selection = runstate.Selection{By: runstate.SelectedByScheduler, Reason: fmt.Sprintf("The first scheduled document pass of the week of %s found %d document header(s) to bring up to date: checked_at moved where a document was found still true at a later commit, built written where a header has none, and a Part of line rewritten where it no longer matches the chain of parents; nothing else, through a reviewed run of the harness's own.", landing.Week.Format("January 2, 2006"), len(landing.Moves))}
 	if err := p.validateDispatch(); err != nil {
 		return runstate.State{}, false, err
 	}
@@ -206,11 +209,11 @@ func (p Pipeline) headerRun(ctx context.Context, state runstate.State, item bead
 	return a, nil
 }
 
-// writeHeaders moves checked_at in each file the landing names through the
-// confined writer, and commits and publishes the change. A header that no
-// longer records the commit the move starts from stops the run without
-// judging anything: the target branch moved on, and next week's landing works
-// the moves out again.
+// writeHeaders makes each file's edit (headerEdit) through the confined
+// writer, and commits and publishes the change. A header that no longer
+// records the commit the move starts from, or that records built already where
+// the landing writes it, stops the run without judging anything: the target
+// branch moved on, and next week's landing works the moves out again.
 func (a *activeRun) writeHeaders(ctx context.Context) error {
 	landing := a.state.Headers
 	root, err := repowrite.NewRoot(a.worktree.Path)
@@ -226,7 +229,7 @@ func (a *activeRun) writeHeaders(ctx context.Context) error {
 		if !present {
 			return stoppedBy(runstate.StopOutside, fmt.Errorf("%s is no longer on the target branch, so this landing stops and next week's works its moves out again", move.Path))
 		}
-		moved, err := doccoverage.MoveCheckedAt(current, move.From, move.To)
+		moved, err := doccoverage.EditHeader(current, headerEdit(move))
 		if err != nil {
 			return stoppedBy(runstate.StopOutside, fmt.Errorf("%s changed after the landing was worked out (%v), so this landing stops and next week's works its moves out again", move.Path, err))
 		}
@@ -239,8 +242,8 @@ func (a *activeRun) writeHeaders(ctx context.Context) error {
 
 // gateHeaders refuses a weekly header landing whose change is anything but
 // its moves: a path outside the artifact homes, a file it names no move for,
-// or a named file whose content differs from the target's in more than its
-// checked_at line moved to the named commit. It is settled before any check
+// or a named file whose content differs from the target's in more than the
+// edit named for it (headerEdit). It is settled before any check
 // runs, and again at the promotion.
 func (a *activeRun) gateHeaders(ctx context.Context, changed []string) error {
 	if err := documentRouteRefusal(a.pipeline.Config, changed); err != nil {
@@ -278,14 +281,21 @@ func headerChangeRefusal(landing runstate.HeaderLanding, changed []string, read 
 		if err != nil {
 			return fmt.Errorf("read %s to compare it with the target: %w", path, err)
 		}
-		if err := doccoverage.OnlyCheckedAtMoved(before, after, move.From, move.To); err != nil {
+		if err := doccoverage.OnlyHeaderEdited(before, after, headerEdit(move)); err != nil {
 			refused = append(refused, fmt.Sprintf("%s: %v", path, err))
 		}
 	}
 	if len(refused) > 0 {
-		return fmt.Errorf("the weekly header landing may only move checked_at in the files it names: %s", strings.Join(refused, "; "))
+		return fmt.Errorf("the weekly header landing may only move checked_at, write a missing built and rewrite the Part of line in the files it names: %s", strings.Join(refused, "; "))
 	}
 	return nil
+}
+
+// headerEdit is what the landing changes in one file: checked_at moved, built
+// written into a header with none, and the Part of line rewritten, each only
+// where the move asks for it.
+func headerEdit(move runstate.HeaderMove) doccoverage.HeaderEdit {
+	return doccoverage.HeaderEdit{From: move.From, To: move.To, Built: move.Built, PartOf: move.PartOf, RewritePartOf: move.RewritePartOf}
 }
 
 // headerItem is the bookkeeping item the weekly header landing is recorded
@@ -295,16 +305,28 @@ func headerItem(landing runstate.HeaderLanding) beads.WorkItem {
 	for _, path := range landing.Paths() {
 		description += "\nprotected-path grant: " + path
 	}
-	return beads.WorkItem{ID: landing.WorkItemID(), Title: fmt.Sprintf("Moving checked_at in %d document header(s) for the week of %s", len(landing.Moves), landing.Week.Format("January 2, 2006")), Status: "open", Description: description}
+	return beads.WorkItem{ID: landing.WorkItemID(), Title: fmt.Sprintf("Bringing %d document header(s) up to date for the week of %s", len(landing.Moves), landing.Week.Format("January 2, 2006")), Status: "open", Description: description}
 }
 
 // headerAccount is what the reviewer is told in place of a developer's
 // account: each move, and what it is to refuse.
 func headerAccount(landing runstate.HeaderLanding) string {
 	var account strings.Builder
-	fmt.Fprintf(&account, "The harness's weekly header landing. The record of document checks found each document below still true at a later commit than its header records, so the harness moves checked_at in its header to that commit. No role wrote this change, no document's revision log gains an entry, and nothing else may change.\n\n%s\n\n", headerReview)
+	fmt.Fprintf(&account, "The harness's weekly header landing. For each document below, the record of document checks found it still true at a later commit than its header records, so its checked_at moves to that commit; or an upkeep turn found how much of it is built where its header does not say, so that value is written in; or its Part of line no longer matches the chain of parents, so it is written afresh. No role wrote this change, no document's revision log gains an entry, and nothing else may change.\n\n%s\n\n", headerReview)
 	for _, move := range landing.Moves {
-		fmt.Fprintf(&account, "- %s (%s): checked_at %s becomes %s\n", move.Path, move.DocumentID, move.From, move.To)
+		var edits []string
+		if move.MovesCheckedAt() {
+			edits = append(edits, fmt.Sprintf("checked_at %s becomes %s", move.From, move.To))
+		}
+		if move.Built != "" {
+			edits = append(edits, fmt.Sprintf("built %q is added", move.Built))
+		}
+		if move.RewritePartOf && len(move.PartOf) > 0 {
+			edits = append(edits, fmt.Sprintf("the Part of line becomes %q", artifact.PartOfText(move.PartOf)))
+		} else if move.RewritePartOf {
+			edits = append(edits, "the Part of line is removed, because the document has no parent")
+		}
+		fmt.Fprintf(&account, "- %s (%s): %s\n", move.Path, move.DocumentID, strings.Join(edits, "; "))
 	}
 	return account.String()
 }
