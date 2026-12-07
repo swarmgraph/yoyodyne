@@ -5,7 +5,7 @@
 # no change can narrow the check that holds it.
 #
 # One pattern a line, in the part of .gitignore's syntax everybody reads; the
-# same rules as scripts/walk-adoption.paths. docs/developing-yoyo.md says how
+# same rules as scripts/walk-adoption.paths. docs/guides/developing-yoyo/running-the-checks.md says how
 # the tests run and why a developer run cannot run them.
 
 # The dashboard: its page, its server, the sample data server the tests open,

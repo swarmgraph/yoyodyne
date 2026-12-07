@@ -1529,7 +1529,7 @@ every product that ships no dashboard is asked nothing. Nothing in the harness
 sets that variable — it is set by whoever built an environment deliberately
 without Node, so a declared absence is a decision somebody made rather than a
 tool nobody installed.
-[Working on yoyo itself](../developing-yoyo.md#what-a-checkout-needs-besides-go)
+[Working on yoyo itself](../guides/developing-yoyo/running-the-checks.md#what-a-checkout-needs-besides-go)
 names Node as the development dependency this is about.
 
 **[`yoyo start`](../operations.md#starting-the-product-and-stopping-it) is what

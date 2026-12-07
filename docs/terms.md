@@ -246,7 +246,7 @@ adjectives with (`read-only`, `repository-wide`, `operator-facing`, and any
 ending in *-ed*), when a part is a number or the first part a single letter, when every part is
 capitalised, when it starts with the harness's own name or a tool's
 (`yoyodyne-report`, `claude-code`), or when it is the name of a document under
-`docs/`. [What the terms check counts as a new term](developing-yoyo.md#what-the-terms-check-counts-as-a-new-term)
+`docs/`. [What the terms check counts as a new term](guides/developing-yoyo/what-the-checks-hold.md#what-the-terms-check-counts-as-a-new-term)
 states the whole rule.
 
 The compounds below are ordinary English, or names, that the rule does not
@@ -260,7 +260,7 @@ for.
 `built-in` `built-ins` `by-hand` `byte-identical` `cache-read` `call-site`
 `carve-out` `cat-file` `catch-up` `cherry-pick` `cherry-picking` `clean-up`
 `closed-loop` `coined-term` `coined-terms` `compare-and-swap` `connect-src`
-`ctrl-c` `cut-off` `dead-claim` `default-src` `development-manager` `directive-id`
+`ctrl-c` `cut-off` `dead-claim` `default-src` `developing-yoyo` `development-manager` `directive-id`
 `end-to-end` `exactly-once` `fan-out` `fast-forward` `fast-forwarding`
 `fast-forwards` `file-read` `file-write` `find-generic-password` `follow-on` `follow-up` `follow-ups` `forge-check`
 `form-action` `frame-ancestors` `free-form` `front-loading` `general-purpose`

@@ -52,7 +52,7 @@ func TestTwoRunsPromotingIntoOneTargetBranchSerializeAndBothLand(t *testing.T) {
 	// once rather than one happening to be finished before the other starts. The
 	// gate opens on the second arrival or on a run abandoning it, and never on a
 	// clock: see "A test never bounds a wait in wall-clock time" in
-	// docs/developing-yoyo.md.
+	// docs/guides/developing-yoyo/what-the-checks-hold.md.
 	gate := newArrivalGate(2)
 
 	items := promotionRunItems

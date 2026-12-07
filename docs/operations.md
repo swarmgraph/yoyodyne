@@ -902,7 +902,7 @@ records the tag and the commit it names. A release the Lead Product Manager
 parks for any other reason carries her reason instead and is left alone.
 
 **Under `human`** the cut is yours, exactly as
-[cutting a release](developing-yoyo.md#cutting-a-release) describes:
+[cutting a release](guides/developing-yoyo/cutting-a-release.md#cutting-a-release) describes:
 `make release VERSION=<version>` in the primary checkout, then the
 `git push origin <version>` it prints. The maintenance pass's release step
 runs and tags nothing. For each release whose notes have landed and whose tag
@@ -10463,7 +10463,7 @@ server and the real policy in front of it, `go run ./internal/dashboard/fixtures
 serves one dashboard per scenario on a loopback port of its own and prints each
 URL with its token; `-scenario name`, given once or more, serves only those,
 and `-json` prints each as a line of JSON for a program to read, which is how
-[the dashboard's browser tests](developing-yoyo.md#running-the-dashboards-browser-tests)
+[the dashboard's browser tests](guides/developing-yoyo/running-the-checks.md#running-the-dashboards-browser-tests)
 start it.
 
 **It is a projection and nothing else.** It reads the same durable records the

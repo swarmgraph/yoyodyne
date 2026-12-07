@@ -31,7 +31,7 @@ a habit — the `getting-started` job in `.github/workflows/ci.yml` installs `bd
 and runs `make getting-started` on every pull request but one made only of
 governed documents, so the claim the README makes about its own getting-started
 section is executed on every change but those
-([what GitHub skips](developing-yoyo.md#what-github-skips-for-a-documents-only-change)).
+([what GitHub skips](guides/developing-yoyo/running-the-checks.md#what-github-skips-for-a-documents-only-change)).
 
 The README stood at 844 lines at the end of the split: 600 of them the README
 the split was aiming at, and 244 the `## Configuring a project` block held back

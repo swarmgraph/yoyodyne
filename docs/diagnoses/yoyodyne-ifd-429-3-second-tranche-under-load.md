@@ -4,7 +4,7 @@
 waiting on wall-clock time, and four more failures of the same class have been
 reported since. This records what each one was, what changed, and the repetition
 the item asked for. The rule every change follows is
-[the one in `docs/developing-yoyo.md`](../developing-yoyo.md#a-test-never-bounds-a-wait-in-wall-clock-time).
+[the one in `docs/developing-yoyo.md`](../guides/developing-yoyo/what-the-checks-hold.md#a-test-never-bounds-a-wait-in-wall-clock-time).
 
 ## The three tests 270 left
 

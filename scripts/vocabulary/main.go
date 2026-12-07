@@ -605,7 +605,7 @@ Between readings, the terms check keeps the vocabulary from growing unnoticed:
 it refuses a compound word written anywhere a person or a role reads the
 harness's words unless the register, this inventory, or the rules for ordinary
 English account for it. [Working on yoyo
-itself](developing-yoyo.md#what-the-terms-check-counts-as-a-new-term) states
+itself](guides/developing-yoyo/what-the-checks-hold.md#what-the-terms-check-counts-as-a-new-term) states
 the rule.
 `
 

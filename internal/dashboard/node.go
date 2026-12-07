@@ -37,5 +37,5 @@ const (
 	// NodeDocumentation is where Node is written down as a development
 	// dependency, named by the failure so that a developer meeting it has
 	// somewhere to go.
-	NodeDocumentation = "docs/developing-yoyo.md"
+	NodeDocumentation = "docs/guides/developing-yoyo/running-the-checks.md"
 )
