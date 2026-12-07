@@ -6,30 +6,26 @@ covers:
     - internal/runstate/memory.go
     - internal/chat/memory.go
     - internal/cli/agentmemory.go
-checked_at: fdaf084e3a95de765f96693e78db274d6c68af41
+checked_at: 3331b9faec6fee865e9be38e6315d18def2415a3
+built: built
+parent: conversations
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-03T19:14:15.125511Z
-      reason: 'Records the ruling yoyodyne-108g asks for, on the operator''s direction of Dec 3 about 11:05 PST: every memory gets a one-line summary, a turn starts from a bounded list plus memories marked or matched to the message, the rest load by name, and the budget rises to 128 KiB. Names three build pieces. Resent with one compound word reworded.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T02:10:08.107472Z
-      reason: 'yoyodyne-ihd7.8: names the code this decision describes, as built on main at 16d93ff4: the memory store with its summary, mark and budget, what a turn starts from and loading by name, and the command that shows memories. The section''s text is unchanged.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-12-03T19:14:15.125511Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4788, for document-4788.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-12-04T02:10:08.107472Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5035, for document-5035.1 under the automatic approval policy
+revision: 2
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-07T12:40:36.023239Z
+    reason: 'yoyodyne-okuj: places this decision under the conversations part and marks it built, after checking it against main at 3331b9fa on December 7. Only the last section changes, adding what was checked and when. The decision and the code it covers are unchanged.'
+approved:
+    policy: approvals.designs
+    revision: 2
+    by: harness
+    at: 2026-12-07T12:40:36.023239Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5384, for document-5384.1 under the automatic approval policy
 ---
 # A role sees a one-line summary of every memory and loads the full text of the ones it asks for
+
+Part of: conversations
 
 This records the architect's ruling on handing a role its notes by subject first (yoyodyne-108g). The operator decided on December 3, 2026 at about 11:05 PST: give a role the subject of every note, and let it decide which ones to load in full.
 
@@ -75,3 +71,5 @@ Each is sized to the rule of about 300 to 600 changed lines.
 ## What a reviewer can check
 
 A turn's record names every memory given in full with its reason, and every memory loaded. No turn starts with more than 24 KiB of memory. A memory written without a summary is refused.
+
+Checked against main at 3331b9fa on December 7, 2026. All three build pieces are in the code. The memory store holds the summary, the mark to load every turn, the 128 KiB total and the 4 KiB bound on marked memories (internal/runstate/memory.go). The memory block's load action, and the record of what each turn was given, are in the chats folder (internal/chat/memory.go), with tests. This record sits under the conversations part, which says where memory lives. The decision itself is unchanged.
