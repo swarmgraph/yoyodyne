@@ -4,30 +4,26 @@ kind: decision
 title: The program manager ships as a Go role bundle, not as the first operator-defined bundle
 covers:
     - internal/rolecapability
-checked_at: a22b96adaa83e489f5b91921fea7fae29d248a36
+checked_at: 07fc28eb17eafae6d784653b77f38a4b7546e256
+built: built
+parent: configuration
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-09-25T04:00:00Z
-      reason: recorded for yoyodyne-ifd.430.6, the program-manager design; the choice between adding a sixth shipped role and opening operator-defined bundles early
-    - action: amended
-      by: architect
-      at: 2026-09-27T07:15:49Z
-      reason: yoyodyne-ifd.437.9 - the bundle gains log.read as a shipped tool; the fixed-in-code decision is unchanged
-    - action: amended
-      by: architect
-      at: 2026-12-03T15:01:02.199116Z
-      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this decision covers, the role and capability registry, listed at main c347c205b530. The decision has no subsections, so its whole text under the title is resent word for word; nothing it says changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-12-03T15:01:02.199116Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4588, for document-4588.1 under the automatic approval policy
+revision: 3
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-03T15:01:02.199116Z
+    reason: 'Design headers item (yoyodyne-ihd7.8): records the code this decision covers, the role and capability registry, listed at main c347c205b530. The decision has no subsections, so its whole text under the title is resent word for word; nothing it says changes.'
+approved:
+    policy: approvals.designs
+    revision: 3
+    by: harness
+    at: 2026-12-07T08:42:02.049049Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5318, for document-5318.1 under the automatic approval policy
 ---
-
 # The program manager ships as a Go role bundle, not as the first operator-defined bundle
+
+Part of: configuration
 
 **Decision.** The program manager is a sixth shipped role in the role-capability registry, with its bundle written in Go beside the five, and its instances are agents filling that role. It is not the first protected operator-defined bundle.
 

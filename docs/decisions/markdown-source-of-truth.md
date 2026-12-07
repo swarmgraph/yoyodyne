@@ -6,33 +6,26 @@ covers:
     - internal/artifact
     - internal/artifacthome
     - internal/governeddoc
-checked_at: 0fd4a681cc05ae011e2423b96a6767dac52619e5
+checked_at: 357ca67dc6cbfeaf3f61593b23d79a248d8d4eed
+built: built
+parent: documents
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-08-17T00:00:00Z
-      reason: identity added with the artifact metadata schema; the record itself is unchanged
-    - action: amended
-      by: architect
-      at: 2026-08-19T00:00:00Z
-      reason: drafting residue removed — a stray code fence and trailing rule, and the offer of ratification the architect has since given; the decision itself is unchanged
-    - action: amended
-      by: architect
-      at: 2026-09-29T02:00:00Z
-      reason: yoyodyne-ifd.78 - the repository holding the intent is the project's own by default or a companion intent repository under the machine home, chosen per project; what the documents are does not change
-    - action: amended
-      by: architect
-      at: 2026-12-03T19:45:19.812036Z
-      reason: 'Names the code this decision governs, for the work on naming the code each design covers (yoyodyne-ihd7.8): loading governed documents, which repository holds them, and reading one by path. Chosen from folder names on main 0fd4a681cc05; the text is unchanged.'
-approvals:
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-12-03T19:45:19.812036Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4832, for document-4832.1 under the automatic approval policy
+revision: 4
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-03T19:45:19.812036Z
+    reason: 'Names the code this decision governs, for the work on naming the code each design covers (yoyodyne-ihd7.8): loading governed documents, which repository holds them, and reading one by path. Chosen from folder names on main 0fd4a681cc05; the text is unchanged.'
+approved:
+    policy: approvals.designs
+    revision: 4
+    by: harness
+    at: 2026-12-07T09:01:37.065624Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5324, for document-5324.1 under the automatic approval policy
 ---
 # Repository Markdown is the human-readable source of truth
+
+Part of: documents
 
 **Status:** Accepted. This decision was made and acted on during the v1 design;
 it was stated in [the v1 goals](../product/goals/v1-goals.md) until it was
