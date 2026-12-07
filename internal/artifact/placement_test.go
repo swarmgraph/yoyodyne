@@ -158,10 +158,11 @@ Words.
 	}
 }
 
-// A revision is a placement only where the text below the header is what it
-// was apart from the Part of line and the header differs only in parent,
-// built and its form. Anything else is recorded as the amendment it is,
-// whatever else the revision also does.
+// A revision is a placement only where parent or built moves, the text below
+// the header is what it was apart from the Part of line, and the header
+// differs in nothing else but its form. Anything else is recorded as the
+// amendment it is, whatever else the revision also does, and so is a revision
+// that changes nothing at all.
 func TestOnlyARevisionThatChangesNothingButItsPlaceIsAPlacement(t *testing.T) {
 	t.Parallel()
 
@@ -186,6 +187,11 @@ func TestOnlyARevisionThatChangesNothingButItsPlaceIsAPlacement(t *testing.T) {
 		{"a parent and changed text", Amendment{Parent: ptr(""), Body: &changedText}, ActionAmended},
 		{"a parent and a new title", Amendment{Parent: ptr("top"), Title: &title}, ActionAmended},
 		{"a parent and other upstream documents", Amendment{Parent: ptr(""), Supports: &[]string{"y-goals"}}, ActionAmended},
+		{"a parent, with built given as it stands", Amendment{Parent: ptr("top"), Built: ptr(BuiltProposed)}, ActionPlaced},
+		// Sent again with nothing changed: neither parent nor built moves, so
+		// it is the ordinary revision that clears the stale report.
+		{"the same parent and built sent again", Amendment{Parent: ptr("top"), Built: ptr(BuiltProposed)}, ActionAmended},
+		{"the same text sent again", Amendment{Body: &changedText}, ActionAmended},
 	}
 	for _, tc := range cases {
 		at = at.Add(time.Hour)
