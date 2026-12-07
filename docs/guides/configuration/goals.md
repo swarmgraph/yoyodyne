@@ -1,26 +1,35 @@
-<!--
-Landed by yoyodyne-ifd.117.2, tranche 2 of the configuration.md split, and
-brought up to date with docs/configuration.md by yoyodyne-ifd.117.9, which left
-that file unchanged. 117.9 carried across the old file's current wording for
-every section here and added The release-readiness workflow, which had no row
-in the map's disposition table. The sections lifted from under Artifact
-identity and metadata are promoted from ### to ## here; their slugs are
-unchanged.
-
-"The configuration index ... lists the other guides" below is a forward claim:
-configuration.md becomes the index in a later piece of the split.
-
-Links: a relative path out of docs/configuration/ gains a ../ prefix, and a
-link into a section a guide now holds points at that guide.
--->
+---
+id: goals
+kind: guide
+title: Configuring admission, attribution, and staleness
+covers:
+    - internal/config
+    - internal/admission
+    - internal/goal
+    - internal/artifact
+    - internal/staleness
+    - internal/conformance
+    - internal/workflow
+    - internal/invariant
+checked_at: 1bc80bed07b2f05c767e831555808743f4dfd6a2
+built: built
+status: active
+revisions:
+    - action: created
+      by: architect
+      at: 2026-12-07T12:00:00Z
+      reason: "Moved from docs/configuration/goals.md into the guides folder (configuration move, the goals guide, yoyodyne-fxc0.9). The text is moved, with an opening paragraph added, links corrected for the new folder, and each use of a retired word reworded in plain words. The sections it holds were deleted from docs/configuration.md in the same change."
+---
 # Configuring admission, attribution, and staleness
 
-What reaches the work queue and on whose approval, how work is traced back to
-the brief, how a goal claims the work attributed to it, what a change upstream
-leaves stale, how a release is judged ready, and the invariants a change is held
-to.
+This guide is for an operator setting up or changing, in
+`.yoyodyne/config.yaml` and the product's documents, how work comes to be done
+and what it is held to. It answers what reaches the work queue and on whose
+approval, how work is traced back to the brief, how a goal claims the work
+attributed to it, what a change upstream leaves stale, how a release is judged
+ready, and the invariants a change is held to.
 
-[The configuration index](../configuration.md) lists the other guides.
+[The configuration reference](../../configuration.md) holds the settings this guide does not.
 
 ## What reaches the queue
 
@@ -32,9 +41,9 @@ then admitted without a further prompt, and you are told afterwards what went in
 
 **It is opted in to rather than inherited**, for the reason `integration` and
 `publishing` are: this is the setting that lets work reach the queue with no
-person in the loop, and autonomy is something you turn on once you have the gates
-to justify it rather than something a repository acquires by extending a bundle
-or by upgrading the executable. The bundle states `human` at the same value the
+person in the loop, and autonomy is something you turn on once you have the
+checks and reviews to justify it rather than something a repository acquires by
+extending a bundle or by upgrading the executable. The bundle states `human` at the same value the
 harness default holds, so `automatic` never arrives on its own.
 
 **Upgrading does move one thing, and it moves toward asking you.** Before this
@@ -53,10 +62,10 @@ work that fits the goals and that it judges to be against what the product is
 for. A change to what the goals admit is yours to decide and reaches the queue
 through nothing at all: the Lead Product Manager drafts it, and it reaches the
 repository only as a [typed write you
-approve](../artifacts.md#writing-a-document-from-a-conversation). A rewording that
+approve](../../artifacts.md#writing-a-document-from-a-conversation). A rewording that
 leaves them admitting and refusing the same work is the Lead Product Manager's
 to record, and your approval stands through it — see [approving a
-document](artifacts.md#approving-a-document).
+document](../../configuration/artifacts.md#approving-a-document).
 
 **Nothing is admitted without asking until a goal is actually approved.** The
 attribution has to resolve to a goal an active document states, and that
@@ -81,8 +90,8 @@ only create underneath work you already admitted is building structure under a
 decision that was made, and it is unaffected by either setting.
 
 **One admission is the harness's own and is governed by neither value: the
-item a red landing files.** When the [landing checks](../guides/configuration/runs.md#where-the-whole-suite-runs)
-fail over a commit that every gate passed, the harness files a bug for it
+item a red landing files.** When the [landing checks](runs.md#where-the-whole-suite-runs)
+fail over a commit that passed every check and review before it landed, the harness files a bug for it
 directly, at priority 0, under either `work_items` setting — the operator's
 standing order of 2026-09-19, that a red landing files its own item. No role
 asks for it and no proposal is put to you: it is the harness reporting that
@@ -93,7 +102,7 @@ carry the `Goal served:` line of the item whose landing went red, so the
 attribution check reads it as work serving that goal rather than as work nobody
 attributed. Nothing else the harness does admits work on its own account.
 
-**`approvals.work_item_exemptions` narrows the per-item gate without lifting it.**
+**`approvals.work_item_exemptions` narrows the question about each item without lifting it.**
 It is a list of classes of work this project admits without asking, whatever
 `work_items` says, and it is empty until you write one:
 
@@ -108,8 +117,8 @@ There is one class. `diagnosis` is work that only looks: it reads what is alread
 there, says up front what it will read and stops there, and produces findings
 rather than a change. It exists because "ask me about every work item" turns out
 to be coarser than most operators who set it mean — being asked before something
-reads the repository and writes down what it found is not what the gate was put
-up for, and with no way to say so the policy stays a sentence nothing enforces.
+reads the repository and writes down what it found is not what being asked was
+meant for, and with no way to say so the policy stays a sentence nothing enforces.
 
 **The class is the agent's claim about its own work, and the exemption is yours.**
 A proposal or a `create` may carry `class: diagnosis`, and it means nothing at all
@@ -127,15 +136,15 @@ you exactly as it would be for work claiming no class: a goal the documents do
 not state is `unresolved` and refused, and a goal nothing could check against is
 `uncheckable` and asked about, because an attribution nobody could check is not
 one you agreed to. What an exemption does not require is that the goal be
-*approved*, which is what makes it usable by the projects that keep the human
-gate. The [attribution table](#goals-and-the-work-attributed-to-them) is the same
+*approved*, which is what makes it usable by the projects that still ask a
+person about each item. The [attribution table](#goals-and-the-work-attributed-to-them) is the same
 table for exempted work as for everything else.
 
-**What it narrows is the per-item gate and only that.** Under `work_items:
+**What it narrows is the question about each item and only that.** Under `work_items:
 human` the exemption stands the per-item question down, and the goal has only to
 resolve. Under `work_items: automatic` there is no per-item question left to
 narrow: the approved goal is the whole of what admits work there, so an exempt
-class clears exactly the gate every other item clears, and a goal nobody
+class is admitted on exactly what admits every other item, and a goal nobody
 approved — or one amended since — puts the work to you as it would anything
 else. An exemption that reached past the per-item question would be a carve-out
 admitting work under a goal nobody approved, which is the opposite of the
@@ -176,7 +185,7 @@ one listing says everything that is wrong with the documents that loaded.
 | --- | --- |
 | `dangling-reference` | A `supports` entry naming an id no artifact answers to. Both ends are named: the file the reference is written in, and the id it names. If that id belongs to a file that is in an artifact home and was refused, the report says so and names it, rather than reading as a document nobody wrote. |
 | `orphan` | An artifact that nothing connects back to the brief. Following `supports` upstream from it — through as many artifacts as the chain runs — arrives at no `brief`. |
-| `unauthorized-revision` | A revision recorded under a role that does not [own the document](artifacts.md#who-may-change-an-artifact). Reported once per document, naming which entries crossed, because opening the file and deciding is one job however many there are. |
+| `unauthorized-revision` | A revision recorded under a role that does not [own the document](../../configuration/artifacts.md#who-may-change-an-artifact). Reported once per document, naming which entries crossed, because opening the file and deciding is one job however many there are. |
 
 Two kinds are never orphans. The **brief** is the root, so nothing is upstream
 of it. A **decision** record says how the product is built rather than what it
@@ -528,7 +537,7 @@ instead of rendering it as one nothing has moved under.
 
 Every check above answers for one thing, and `yoyo conformance` asks the whole
 set together — which is what [cutting a
-release](../guides/developing-yoyo/cutting-a-release.md#cutting-a-release) gates on.
+release](../developing-yoyo/cutting-a-release.md#cutting-a-release) waits on.
 
 ```sh
 yoyo conformance          # what a release is tagged behind
@@ -556,10 +565,10 @@ What a definition can change is the sequence and nothing else. It selects among
 the actions the build registered — `conformance.artifacts`,
 `conformance.references`, `conformance.invariants`, `conformance.goals` and
 `conformance.staleness` — and an action nothing registers is refused rather than
-run. Each action's authority is declared in Go, and the gate is compiled under
+run. Each action's authority is declared in Go, and the release check is compiled under
 `repository.read` and `work-item.read` and nothing else, so no definition can
 make it write anything. Each state must handle exactly the outcomes its check can
-produce — `conforms` and `diverges` for the four that gate, `noted` for
+produce — `conforms` and `diverges` for the four that can refuse a release, `noted` for
 `conformance.staleness`, which reports and refuses nothing — so an unhandled
 outcome, or a transition on one the check never returns, is refused here rather
 than met halfway through a cut. Validation and compilation both happen before the
@@ -593,10 +602,11 @@ called `check-artifacts` selecting `conformance.artifacts` is reported as
 against both the file and this build.
 
 A run is recorded durably, one state boundary at a time, under the harness's own
-state root, so what a release was gated on can be read back afterwards. That
+state root, so what a release was held to can be read back afterwards. That
 record is the one thing `yoyo conformance` writes — it touches neither the
 repository nor the tracker — and nothing prunes them; one is written per
 invocation.
+
 ## Architectural invariants
 
 The architect's durable constraints live in a second configured directory:

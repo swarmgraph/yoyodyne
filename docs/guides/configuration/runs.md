@@ -1528,7 +1528,7 @@ A red landing the tracker would not take an item for is still recorded and
 said as red, with the refusal beside it. This is the operator's standing order of 2026-09-19, and it
 is the one place the harness admits work on its own account: it goes straight
 to the tracker under either `approvals.work_items` value, which
-[what reaches the queue](../../configuration/goals.md#what-reaches-the-queue) states as the exception it
+[what reaches the queue](goals.md#what-reaches-the-queue) states as the exception it
 is.
 
 For this repository the narrowed checks are written as, with the Makefile's `test`
@@ -2686,7 +2686,7 @@ rule; it changes no check and nothing a decision costs.
 A fourteenth thing deliberately keeps nothing out: an item whose goal was amended
 after it was admitted is pulled exactly as it would have been, and what changed
 goes into the run's recorded reason instead. See
-[what a change upstream leaves stale](../../configuration/goals.md#what-a-change-upstream-leaves-stale) for
+[what a change upstream leaves stale](goals.md#what-a-change-upstream-leaves-stale) for
 why staleness reports rather than decides.
 
 `max_concurrent_developers` cannot exceed the number of developer `instances` you

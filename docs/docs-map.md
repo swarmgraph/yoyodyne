@@ -64,7 +64,7 @@ document whose reader needs it, not to the one whose subsystem it names.
 | [`docs/configuration.md`](configuration.md) | Anyone arriving at a configuration link — an index and the frozen anchors | 120 lines |
 | `docs/guides/configuration/setup.md` | Someone writing, inheriting, or validating a project configuration | 524 lines |
 | `docs/configuration/artifacts.md` | Someone configuring artifact homes, approval, and ownership | 549 lines |
-| `docs/configuration/goals.md` | Someone configuring admission, attribution, and staleness | 440 lines |
+| `docs/guides/configuration/goals.md` | Someone configuring admission, attribution, and staleness | 440 lines |
 | `docs/guides/configuration/runs.md` | Someone configuring checks, scheduling, and what a run costs | 343 lines |
 | `docs/guides/configuration/publishing.md` | Someone configuring pull requests, branches, and merges | 226 lines |
 | `docs/guides/configuration/recovery.md` | Someone configuring triage thresholds and provider-refusal waits | 513 lines |
