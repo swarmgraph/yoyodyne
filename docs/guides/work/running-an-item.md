@@ -182,7 +182,7 @@ has the details.
 **The review bound is measured before the checks.** Straight after that gate,
 a run the harness will integrate itself renders its committed change the way
 the reviewer's copy is rendered and measures it against the review bound
-the patch is held to further down this page — the project's `review_limits`,
+the patch is held to in [what the reviewer is shown](what-the-reviewer-is-shown.md) — the project's `review_limits`,
 by default 256 KiB for the whole patch, 64 KiB for one uncommitted new file, 200
 new files. The check and the reviewer's copy read the same values, so what the
 check lets through is what the reviewer is shown. The developer is told these

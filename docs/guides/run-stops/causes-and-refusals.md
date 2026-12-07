@@ -181,6 +181,6 @@ spend stands; the carry-out record does not undo the action's accounting.
 Other refusals keep their existing behavior: a directive, unfinished dependency,
 or checkout somebody is using is retried after fifteen minutes; a spending
 pause, intake hold, or full harness is attempted once while shut and again on
-the first eligible pull after it opens. [Carrying out a decision](../../work.md#letting-the-harness-choose-the-work)
+the first eligible pull after it opens. [Carrying out a decision](../work/decisions-and-watching.md#carrying-out-her-decisions)
 describes the pass that applies those rules.
 
