@@ -4,28 +4,24 @@ kind: goals
 title: 'Milestone goals: useful delivery for little of the owner''s attention'
 supports:
     - brief
+parent: brief
 status: active
-revisions:
-    - action: created
-      by: product-manager
-      at: 2026-10-25T15:16:34.273648Z
-      reason: 'yoyodyne-ifd.437.59: resend of the milestone goals document after pull request #1461 was closed, with the text unchanged and a Supports line under each goal naming the brief goal it serves, as the reviewer asked (report cce46f79). A new goals document, so it waits for Mason''s approval.'
-    - action: amended
-      by: product-manager
-      at: 2026-11-09T01:16:57.776114Z
-      reason: 'yoyodyne-utbi: removes the blank line above each goal''s Supports line, so the goals list reads what each milestone goal supports. No goal''s wording changes, none is added or removed, and the goals admit and refuse exactly the work they did before.'
-      intent: consistent
-approvals:
-    - revision: 0
-      by: operator
-      at: 2026-10-25T15:16:34.273648Z
-      reason: approved by the operator in conversation chat-91253e0e070c17b0663651cc48602122, turn 3599, for the document the product-manager wrote there (document-3599.1)
-    - revision: 1
-      by: operator
-      at: 2026-11-09T01:16:57.776114Z
-      reason: approved by the operator in conversation chat-91253e0e070c17b0663651cc48602122, turn 4803, for the document the product-manager wrote there (document-4803.1)
+revision: 2
+changed:
+    action: amended
+    by: product-manager
+    at: 2026-11-09T01:16:57.776114Z
+    reason: 'yoyodyne-utbi: removes the blank line above each goal''s Supports line, so the goals list reads what each milestone goal supports. No goal''s wording changes, none is added or removed, and the goals admit and refuse exactly the work they did before.'
+    intent: consistent
+approved:
+    revision: 2
+    by: product-manager
+    at: 2026-12-07T10:55:13.71743Z
+    reason: yoyodyne-q75i - approved by the Lead Product Manager, who recorded this placement as consistent with intent; a change consistent with the goals is hers to approve under the operator's ruling of 2026-09-26, so he was not asked
 ---
 # Milestone goals: useful delivery for little of the owner's attention
+
+Part of: brief
 
 These goals set the next milestone for Yoyodyne and how it is measured. They add to the goals already recorded and narrow none of them. They come from the product leadership review the owner agreed with on October 24, 2026.
 
