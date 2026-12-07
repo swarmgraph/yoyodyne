@@ -8,19 +8,20 @@ covers:
     - internal/orchestrator
     - internal/runstate
     - internal/gitworktree
-checked_at: c7fcdb85e04471f56c44de137a9513ed393b87a6
+checked_at: 11b407ad771cd8ec3540501ee9e488f7b65df677
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-03T20:07:15.307806Z
-      reason: The merge queue part description for the part descriptions work (yoyodyne-ufy5), one of the parts the design document upkeep design lists. Written from the orchestrator's code map read whole and the first half of the queue worker's code at main c7fcdb85e044; each rule says which of the two it rests on. Sent again because the first write gave no reason and was refused.
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-12-03T20:07:15.307806Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4853, for document-4853.1 under the automatic approval policy
+revision: 1
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-07T14:17:57.416082Z
+    reason: 'Approved amendment-efd9287c from the run widening which changes count as documents (yoyodyne-8qsr): rule 12 named only the document homes and the parts folder, but the code at main 11b407ad also counts the guides folder, the history folder and the overview file. Only rule 12 and the opening line change; the other fourteen rules are copied unchanged.'
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-07T14:17:57.416082Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5417, for document-5417.1 under the automatic approval policy
 ---
 # The merge queue
 
@@ -34,7 +35,7 @@ The design it carries out is [integration through a merge queue](../designs/inte
 
 ## Rules that must hold
 
-Each rule says what it rests on: the worker code read at main c7fcdb85e044, or only the orchestrator's code map at the same commit.
+Each rule says what it rests on: the worker code read at main c7fcdb85e044, or only the orchestrator's code map at the same commit. Rule 12 was checked again against the code at main 11b407ad.
 
 1. The worker leaves evidence and nothing else. It never moves a branch, and it never holds the target's promotion turn while checks or reviews run. The promoter reads that evidence again under its own turn before it changes the target. (worker code)
 2. Every candidate is written down before anything judges it, naming the commit it was built on, every entry it carries with the head merged for that entry, and the checks it is to pass. (worker code)
@@ -47,7 +48,7 @@ Each rule says what it rests on: the worker code read at main c7fcdb85e044, or o
 9. A candidate checkout that fails outside the change, stopped at its time limit or refused by Git, is removed and asked for again, up to three times within one call. Each retry is said on the call's account. (worker code)
 10. A head that will not merge onto the target is a conflict, handed back for its own entry only; the rest of the candidate is built again without it. A further document that will not merge leaves the candidate and waits for a candidate of its own. (worker code)
 11. The order is the same for the worker and the promoter, so the entry verified is the entry landed. It runs: an entry already in progress; a code change brought up to date after a conflict; priority 0 code; documents, only where no code admitted before them is waiting; other code by priority; then code whose priority could not be read. After a document lands, waiting ordinary code goes next. Within a priority, an item the Lead Product Manager placed first goes ahead. (code map)
-12. Whether an entry is a document is read from the paths its approved head changes, never from the kind it was recorded as. A change wholly inside the document homes and the parts folder is checked with the declared document checks; every other candidate gets the configured checks whole. (code map)
+12. Whether an entry is a document is read from the paths its approved head changes, never from the kind it was recorded as. A change wholly inside the document homes, the parts folder, the guides folder or the history folder, or to the overview's one file, is checked with the declared document checks; every other candidate gets the configured checks whole. (documentRouteRefusal and documentRouteDirectories in documentpublication.go, at main 11b407ad)
 13. Only a defect of the change ends its turn and goes back to its run. The target's own known failure, a moved target, a failure of the machinery, or evidence that cannot be read do not. A merge GitHub holds for the queue is withdrawn, and the withdrawal confirmed, before the change is handed anywhere. (code map)
 14. GitHub being unreachable is waited out and recorded, never counted as a failure. (code map)
 15. An entry that has waited 24 hours since admission is reported once to the Lead Product Manager. (code map)
