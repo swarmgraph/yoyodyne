@@ -167,7 +167,7 @@ func printMCPUsage(writer io.Writer) {
 
 MCP is the Model Context Protocol: a way for a program, an MCP server, to offer
 named tools. No agent holds a server; an agent asks the harness, and the
-harness makes the call itself. docs/mcp.md says how to set one up.
+harness makes the call itself. docs/guides/configuration/mcp-servers.md says how to set one up.
 
 Commands:
   login <server>    log a declared MCP server in on this machine, at your terminal

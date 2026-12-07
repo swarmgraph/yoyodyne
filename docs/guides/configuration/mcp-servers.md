@@ -1,4 +1,22 @@
+---
+id: mcp-servers
+kind: guide
+title: 'Using MCP servers'
+covers:
+    - internal/config/mcp.go
+built: built
+parent: configuration
+status: active
+revision: 0
+changed:
+    action: created
+    by: architect
+    at: 2026-12-07T06:00:00Z
+    reason: 'Moved from docs/mcp.md into the guides folder for the documents pass, under the configuration part description, with every link to it repointed; the text is otherwise unchanged.'
+---
 # Using MCP servers
+
+Part of: configuration
 
 MCP, the Model Context Protocol, is a way for a program, called an MCP server,
 to offer named tools: search a mailbox, list open tickets, send a message. This
@@ -9,13 +27,13 @@ private data when a tool's result is sent to an AI provider.
 
 Which servers and tools a project uses, and what they do, are yours to choose.
 Yoyodyne ships no server and turns none on. It ships one worked example,
-[`docs/examples/mcp.yaml`](examples/mcp.yaml), to copy and adapt; nothing loads
+[`docs/examples/mcp.yaml`](../../examples/mcp.yaml), to copy and adapt; nothing loads
 it, and a project that copies none of it has no MCP servers at all.
 
 The full rules for each key are in
-[the configuration guide](guides/configuration/agents.md#mcp-servers-and-the-tools-each-agent-may-ask-for),
+[the configuration guide](agents.md#mcp-servers-and-the-tools-each-agent-may-ask-for),
 and the reasons behind them in
-[the design](designs/mcp-tools-through-the-harness.md).
+[the design](../../designs/mcp-tools-through-the-harness.md).
 
 ## How it works
 
@@ -154,7 +172,7 @@ the agent is an AI model run by a provider, such as Anthropic or OpenAI. So:
   size, its digest and whether it was cut, and never the answer, so `yoyo mcp
   calls` shows those calls with no content. The messages a query reads are kept
   only in the intake record ([scheduled message
-  intake](guides/configuration/agents.md#scheduled-message-intake)).
+  intake](agents.md#scheduled-message-intake)).
 - **An agent could still copy what it read into something it writes.** The
   harness cannot tell when an agent puts a private result into the work
   tracker, whose export is committed to the repository. A conversation role
@@ -191,7 +209,7 @@ the agent is an AI model run by a provider, such as Anthropic or OpenAI. So:
 
 ## The worked example
 
-[`docs/examples/mcp.yaml`](examples/mcp.yaml) declares one invented server and
+[`docs/examples/mcp.yaml`](../../examples/mcp.yaml) declares one invented server and
 gives a list to an agent of every role. To use it, copy its `mcp` section into
 your configuration as it stands, add each `mcp_tools` line to the agent of the
 same name in your `agents` section, change both to your own server and tools,

@@ -1,4 +1,26 @@
+---
+id: working-on-one-epic
+kind: guide
+title: 'Working on one epic: a short guide'
+covers:
+    - internal/epicscope
+    - internal/maystart
+    - internal/epicprogress
+    - internal/epiccheck
+    - internal/epiccost
+built: built
+parent: epic-mode
+status: active
+revision: 0
+changed:
+    action: created
+    by: architect
+    at: 2026-12-07T06:00:00Z
+    reason: 'Moved from docs/epic-mode.md into the guides folder for the documents pass, under the epic-mode part description, with every link to it repointed; the text is otherwise unchanged.'
+---
 # Working on one epic: a short guide
+
+Part of: epic-mode
 
 An epic is a work item that holds other work items below it. Naming an epic tells
 the factory to work on that epic's items and nothing else until you say otherwise.
@@ -6,8 +28,8 @@ This is epic mode. While it is on, work outside every epic you named does not st
 
 This page takes you from naming an epic to seeing it delivered. It says what to
 type and what to expect. The full rules are in the operations guide, under
-[working only on the epics you name](operations.md#working-only-on-the-epics-you-name)
-and [which epics the factory works on](operations.md#which-epics-the-factory-works-on),
+[working only on the epics you name](../../operations.md#working-only-on-the-epics-you-name)
+and [which epics the factory works on](../../operations.md#which-epics-the-factory-works-on),
 and each step below links to the part that covers it.
 
 Every `yoyo epic` command except `list` is yours alone: no role can run one.
@@ -27,7 +49,7 @@ Two things have to be true before an epic can be named.
   refusal names each such item, the one it could hold up, and how. It ends with
   one `yoyo epic start` command that names the epic with all of them added. Run
   that, or change the links first so the work is not needed. See
-  [the refusal](operations.md#working-only-on-the-epics-you-name).
+  [the refusal](../../operations.md#working-only-on-the-epics-you-name).
 
 The items the epic will work on are the open items below it, so file them under it
 first.
@@ -75,7 +97,7 @@ carries on meanwhile.
 At most twelve pieces join one epic without you, counting split pieces, corrections and
 findings together, and `yoyo status` shows each one, where it came from, the reviewer's
 reason, and how many of the twelve are used. See
-[what joins a named epic](operations.md#what-joins-a-named-epic).
+[what joins a named epic](../../operations.md#what-joins-a-named-epic).
 
 To take an item out, or to keep out one you were asked about, give your reason:
 
@@ -97,7 +119,7 @@ who owes it: you, a role, or something outside the factory, such as the forge. I
 gives the `yoyo epic add` command for an item that was refused a start because it
 is outside the epic. `yoyo epic list` shows the record of the epics you named. The
 states, and what each means, are in
-[where a named epic stands](operations.md#where-a-named-epic-stands).
+[where a named epic stands](../../operations.md#where-a-named-epic-stands).
 
 When every member is done, the epic is not yet delivered. A reviewer session that
 did none of the work checks the whole of it against the description, with the
@@ -118,7 +140,7 @@ the limit, to raise it or lower it. Once the epic has spent its limit, nothing n
 starts in it, but work already started finishes its repairs, review and landing, so
 the epic can end a little above its limit. `yoyo status` shows what it has spent,
 warns at four fifths of the limit, and says by how much a finished epic went over.
-See [the budget](operations.md#working-only-on-the-epics-you-name).
+See [the budget](../../operations.md#working-only-on-the-epics-you-name).
 
 ## 6. End it
 

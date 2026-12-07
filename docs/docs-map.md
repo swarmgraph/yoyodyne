@@ -3,7 +3,7 @@
 Drafted for yoyodyne-ifd.121.1. **Status: draft — the architect's voice on
 anchor stability and cross-link structure, and the operator's approval, are
 still outstanding.** It lives outside the artifact homes for the same reason
-[team mode scope](team-mode-scope.md) does: every document inside one carries
+[team mode scope](guides/team-mode/team-mode-scope.md) does: every document inside one carries
 identity frontmatter, and no governed kind exists yet for a structural
 decision. When the artifact contract grows one, this document moves under it.
 
@@ -291,7 +291,7 @@ table](#what-the-configuration-guide-becomes) either.
 |---|---|---|---|
 | `#checks` | `README.md:386`, `docs/developing-yoyo.md:179`, `internal/config/scaffold.go:414`, `internal/cli/init_test.go:302`, `internal/doclink/doclink.go:30`, `:308`, and yoyodyne-ifd.159 | **1** | stub stays; canonical `configuration/runs.md#checks` |
 | `#product-specifications` | `docs/designs/v1-harness-design.md:283`, and yoyodyne-ifd.20.2 and yoyodyne-ifd.21 | **1** | stub stays; canonical `configuration/artifacts.md#product-specifications` |
-| `#provider-accounts` | `README.md:707`, `docs/multi-account-quickstart.md:6`, `internal/config/scaffold.go:660` | **1** | stub stays; canonical `configuration/agents.md#provider-accounts` |
+| `#provider-accounts` | `README.md:707`, `docs/guides/configuration/several-claude-accounts.md:6`, `internal/config/scaffold.go:660` | **1** | stub stays; canonical `configuration/agents.md#provider-accounts` |
 | `#precedence` | `docs/designs/portable-agent-configuration.md:33` | **1** | stub stays; canonical `configuration/setup.md#precedence` |
 | `#merge-and-removal-semantics` | `docs/designs/portable-agent-configuration.md:34`, and yoyodyne-ifd.117.1 (open) | **1** | stub stays; canonical `configuration/setup.md#merge-and-removal-semantics` |
 | `#what-fails-closed` | `docs/designs/portable-agent-configuration.md:35`, and yoyodyne-ifd.117.1 (open) | **1** | stub stays; canonical `configuration/setup.md#what-fails-closed` |
@@ -319,7 +319,7 @@ table](#what-the-configuration-guide-becomes) either.
 | `#avatars` | `docs/guides/slack/slack-setup.md:282` | 2 | `configuration/agents.md` |
 | `#research-sources` | `docs/conversation.md:137` | 2 | `configuration/agents.md` |
 | `#how-long-one-role-may-ask-another` | `docs/conversation.md:879` | 2 | `configuration/agents.md` |
-| `#pooling-work-across-several-accounts` | `docs/multi-account-quickstart.md:7` | 2 | **no destination row yet**; its parent lands in `configuration/agents.md` |
+| `#pooling-work-across-several-accounts` | `docs/guides/configuration/several-claude-accounts.md:7` | 2 | **no destination row yet**; its parent lands in `configuration/agents.md` |
 
 Three rows say **no destination row yet**, and those three are the sharpest
 result of this pass: the section exists, something outside the guide links to
@@ -358,7 +358,7 @@ it had moved again.
 | `#getting-started` | `.github/release-notes-preamble.md:28`; **recorded prose** in closed yoyodyne-ifd.156 and yoyodyne-ifd.159 | **1** | stays in the README — Tier 1 on the preamble alone |
 | `#3-yoyo-chat--establish-the-brief-and-the-goals` | `skills/yoyo-setup/SKILL.md:220`; **recorded prose** in closed yoyodyne-ifd.125.4 | — | section stays; no move to service |
 | `#keeping-the-configuration-out-of-the-repository` | `docs/configuration.md:153`; **recorded prose** in closed yoyodyne-ifd.76 | 2 | **retired** by the 2026-09-26 rewrite; content in `docs/configuration.md#keeping-the-configuration-outside-the-repository` |
-| `#running-several-claude-accounts` | `docs/configuration.md:3460` | 2 | **retired** by the 2026-09-26 rewrite; content in `docs/multi-account-quickstart.md` |
+| `#running-several-claude-accounts` | `docs/configuration.md:3460` | 2 | **retired** by the 2026-09-26 rewrite; content in `docs/guides/configuration/several-claude-accounts.md` |
 | `#talking-to-the-other-agents` | nothing in the working tree; **recorded prose** in open yoyodyne-ifd.117.1 and closed yoyodyne-ifd.121.2 | — | **spent** — repointed by ifd.160 to `conversation.md#talking-to-the-other-agents` |
 
 **Six items mention a README anchor, and none of the six freezes one.** Every
@@ -632,7 +632,7 @@ it), which no link follows.
 | "What the Lead Product Manager can see" and its eight-document list | `docs/configuration.md#what-the-lead-product-manager-sees-besides-them-and-what-it-does-not`. |
 | Optional publishing's `integration: human` behaviour, dropped merges | `docs/configuration.md#publishing-through-pull-requests` and `docs/work.md`. |
 | `## Configuring a project` | `docs/configuration.md`, which already carried its content. |
-| `### Running several Claude accounts` (`#running-several-claude-accounts`, removed) | `docs/multi-account-quickstart.md`, which gained the browser-profile warning, the by-hand login, and the state directory. `docs/configuration.md` now links there. |
+| `### Running several Claude accounts` (`#running-several-claude-accounts`, removed) | `docs/guides/configuration/several-claude-accounts.md`, which gained the browser-profile warning, the by-hand login, and the state directory. `docs/configuration.md` now links there. |
 | `### Keeping the configuration out of the repository` (`#keeping-the-configuration-out-of-the-repository`, removed) | `docs/configuration.md#keeping-the-configuration-outside-the-repository`, which gained the `.git/info/exclude` route and the artifact-home index exclusion. `docs/configuration.md` and `docs/configuration/setup.md` now link there. |
 
 Also corrected in the rewrite: `init` copies six personas, not five; the
@@ -664,7 +664,7 @@ configuration split had not yet built, and dropping them ahead of it would have
 lost content to no home. They were the whole of the README's overrun — 844 lines
 against the 500 budget, 600 without them. **The 2026-09-26 rewrite executed
 these three rows** without waiting for the split: their content went to
-`docs/configuration.md` and `docs/multi-account-quickstart.md`, as [its
+`docs/configuration.md` and `docs/guides/configuration/several-claude-accounts.md`, as [its
 table](#the-2026-09-26-rewrite-what-left-the-readme-and-where) records, so the
 configuration split owes the README nothing.
 
@@ -677,7 +677,7 @@ the account pool and the configuration guide's `## Provider accounts` and
 `### Pooling work across several accounts` are the reference for the same
 settings — the same merge-rather-than-move argument the parent row makes. The
 run that merges it should also decide what becomes of
-[`docs/multi-account-quickstart.md`](multi-account-quickstart.md), which is a
+[`docs/guides/configuration/several-claude-accounts.md`](guides/configuration/several-claude-accounts.md), which is a
 third telling of it and cites both guide anchors.
 
 Six sections the README acquired after drafting had no row when it was executed —

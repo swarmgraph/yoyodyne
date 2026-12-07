@@ -38,9 +38,15 @@ product:
   # Codex exec caps one input at 1,048,576 characters. Keep the descriptive
   # briefing compact; authoritative intent and role-owned artifacts are still
   # delivered separately, and read-only tools can inspect the remaining docs.
+  # How work flows once approved is docs/work.md and the guides under
+  # docs/guides/work that parts of it moved into; a guide added there is added
+  # here too, or the Lead Product Manager is not shown it.
   shipped_documentation:
     - README.md
     - docs/work.md
+    - docs/guides/work/running-an-item.md
+    - docs/guides/work/what-the-reviewer-is-shown.md
+    - docs/guides/work/landing-a-change.md
     - docs/provider-plugins.md
   # The architect's durable architectural invariants: one Markdown file per
   # constraint, named by its id. The harness delivers the ones relevant to a
@@ -476,9 +482,9 @@ merge_queue_race_check: make race CHANGED_GO_PACKAGES="${YOYODYNE_CHANGED_GO_PAC
 # specifications, designs, and decisions homes with their invariants and
 # directory indexes -- or on the shipped documentation, and nothing else. The
 # list of those tests is the Makefile's doccheck target, so it is written in one
-# place; docs/developing-yoyo.md, "What a document landing runs", says which
-# tests it holds, and a test that reads the documents and is missing there is
-# one to add. The race check is absent on purpose: a document landing changes
+# place; docs/guides/developing-yoyo/running-the-checks.md, "What a document
+# landing runs", says which tests it holds, and a test that reads the documents
+# and is missing there is one to add. The race check is absent on purpose: a document landing changes
 # only Markdown in those homes, so it cannot introduce a data race, and the
 # race detector would rerun the same document tests several times slower.
 # docs/configuration.md, "The document checks", says what the list does.
