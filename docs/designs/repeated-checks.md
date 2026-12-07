@@ -6,57 +6,26 @@ supports:
     - v1-goals
 covers:
     - internal/checks
-checked_at: d7b37999fed3cbd2d06b384cce12d32f1599ba69
+checked_at: a4111753db00cb41e571916c963e237ff5c5a679
+built: partly built
+parent: checks
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-10-13T11:29:35.922877Z
-      reason: 'yoyodyne-ifd.429.53 - the audit of repeated checks Mason asked for on October 3: what makes two runs equivalent, the inventory of every stage that runs checks, which pairs are required coverage and which is removable, conservative fallback, one bounded first implementation in shadow behind a switch, and the measurements before rollout; no live check is removed by this design'
-    - action: amended
-      by: architect
-      at: 2026-10-27T00:37:16.945881Z
-      reason: 'Brings this design into line with guarantee 9 of the design for one owner for each guarantee, landed October 25: the checks component decides every skip and kept result; a passed result may also be kept for a later commit where the project''s analyser shows with complete evidence that nothing the check covers changed, compared on the change combined with the new target branch when it moved, measured over 50 runs before it is switched on; the before-review and before-promotion pair and the reviewer checks updated to match. The first removal is unchanged. Written from reads at main 89284e43.'
-    - action: amended
-      by: architect
-      at: 2026-11-21T05:32:47.612549Z
-      reason: 'First of three designs renamed for the README walk check (yoyodyne-ifd.437.67): the check called the adoption check is now getting-started on main (yoyodyne-9f4), so this section names it that way. Nothing else changes. Read whole at main 3e45c2a2.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T05:54:36.018658Z
-      reason: Brings this design into line with the code from the comparison findings for the checks designs (docs/diagnoses, group 4; the second reading stands). Says the single rerun of untouched tests is the one built rule. Redraws the inventory for checks on CI and the harness's merge queue. Restates the one possible duplicate as the candidate pull request against the push to main, with the commit condition the trial week records. Records that the getting-started walk already has its own path check. Read at main 62d9a16a5.
-    - action: amended
-      by: architect
-      at: 2026-12-03T23:58:34.280623Z
-      reason: yoyodyne-ihd7.8 - gives this design the list of code it covers, checked at main d7b37999; the wording is unchanged
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-10-13T11:29:35.922877Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 782, for document-782.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-10-27T00:37:16.945881Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1823, for document-1823.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-11-21T05:32:47.612549Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3299, for document-3299.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-11-22T05:54:36.018658Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3407, for document-3407.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-12-03T23:58:34.280623Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5006, for document-5006.1 under the automatic approval policy
+revision: 5
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-07T21:07:27.125195Z
+    reason: 'yoyodyne-okuj: places this design under the checks part description and marks it partly built, as its own ''What is built'' section says (the single rerun of untouched tests is built, nothing else). The text below the header is resent unchanged from main a4111753; covers stays internal/checks.'
+approved:
+    policy: approvals.designs
+    revision: 5
+    by: harness
+    at: 2026-12-07T21:07:27.125195Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5478, for document-5478.1 under the automatic approval policy
 ---
 # Repeated checks: when two runs are the same run, and the first one removed
+
+Part of: checks
 
 ## What this is for
 
@@ -154,4 +123,4 @@ Before and after the first removal, for representative narrow, broad, non-Go and
 
 ## Evidence
 
-This revision was written from the comparison findings for the checks designs under `docs/diagnoses`: a first reading at main fe2db3d37 and a second reading at main 848d86190, the second standing where they differ, both read at main 62d9a16a5. The code was not read again for this revision. In particular, how a landing from the harness's merge queue is recorded on main, and so whether the push run ever checks the candidate's own commit, was not read.
+This revision was written from the comparison findings for the checks designs under `docs/diagnoses`: a first reading at main fe2db3d37 and a second reading at main 848d86190, the second standing where they differ, both read at main 62d9a16a5. The code was not read again for this revision.  In particular, how a landing from the harness's merge queue is recorded on main, and so whether the push run ever checks the candidate's own commit, was not read.

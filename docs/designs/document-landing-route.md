@@ -15,22 +15,22 @@ covers:
     - internal/runstate/conversation.go
     - internal/runstate/documentreturns.go
     - internal/runstate/store.go
-checked_at: f62075ff072e24760e46fc5a3f59fff09e537a55
+checked_at: a4111753db00cb41e571916c963e237ff5c5a679
 built: partly built
 parent: writing-and-publishing-documents
 status: active
-revision: 6
+revision: 7
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T17:02:29.060736Z
-    reason: 'yoyodyne-175t: rules when a document held until a work item closes has its links checked. A broken link no longer refuses it at writing; its writer is told of each one. Its links are checked again against the target branch when the hold lifts, before any run is opened, and a document whose links still fail goes back to its writer without spending a run or one of the three returns. Rules 1 to 7 are unchanged; rule 8 is new, so the design is marked partly built and its code list gains the two files that change.'
+    at: 2026-12-07T20:49:41.444727Z
+    reason: 'yoyodyne-175t: rule 8 now says what happens when a hold lifts before the local target branch holds the commit the item landed on, from the developer''s report bf394aef. The check reads the last copy fetched from GitHub if that holds the commit; otherwise the document stays held and is checked at a later message, never handed back for that reason. Rules 1 to 7 are unchanged and the design stays partly built.'
 approved:
     policy: approvals.designs
-    revision: 6
+    revision: 7
     by: harness
-    at: 2026-12-07T17:02:29.060736Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5450, for document-5450.1 under the automatic approval policy
+    at: 2026-12-07T20:49:41.444727Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5472, for document-5472.1 under the automatic approval policy
 ---
 # A route of its own for landing confirmed documents
 
@@ -72,17 +72,19 @@ The ruling was made on October 11 and recorded on yoyodyne-eek; this document is
 8. **A document held until a work item closes has its links checked when it is sent.** A role may finish a document and hold its sending until a named work item closes, so that the document can describe what that item lands: a design pointed at a guide that a pending move creates, for example. The link check made when a document is written refuses such a document for the very links the hold is waiting for, and its writer then has to remember it and write it again by hand once the item lands. So, for a held document only:
    - **At writing.** A link to a file or heading that is not there does not refuse it. The writer is told in the same message each such link and its line, and that the links are checked again when the document is sent, so a mistyped link is still caught while the writer holds the reasoning. A word the register of terms does not define still refuses it, as before.
    - **When the hold lifts.** Once the named item has closed, and before the document is confirmed or any run is opened, the harness checks its links again against the target branch as it stands at that moment: the commit the item's change landed on or a later one, never a working tree that may lag behind it. Where every link resolves, the document goes on as any other document does, without being written again.
+   - **When the local branch has not caught up.** Just after a change lands through GitHub, the local target branch, which a publishing run is cut from, can still be behind it. So the check reads the local target branch where it holds the commit the item's change landed on, and otherwise the last copy of the target branch fetched from GitHub, where that holds it. Where neither holds it yet, the document stays held, keeping its place, and is checked again at a later message once one of them does. It is never checked against a commit older than the item's landing, and never handed back because a branch was behind. Where the harness records no landing commit for the item, as for an item closed without a change, the check reads the local target branch as it stands.
    - **Links that still fail.** Where any link still does not resolve, the document is not sent. It is handed back to its writer naming each broken link and its line, and saying that the item it was held for has closed. Its place among the held documents is given back, and the writer writes it again, mended, as a new revision. No run was opened, so this counts as none of the three returns in rule 7, as with a document handed back because a document it links to was revised after it was confirmed.
    - **A check that cannot be run.** Where the check at sending cannot be run at all, the document goes on with a notice, as at writing: the run that lands it still runs every check.
    - **Documents that are not held** are checked exactly as before: a broken link refuses one at writing.
 
    Today `checkDocument` in `internal/chat/document.go` refuses a held document for a broken link like any other, and `liftedHold` in `internal/chat/sendinghold.go` lets a held document go on with no second check; both change.
 
-   Decided on December 7, 2026, for yoyodyne-175t. Rejected: allowing at writing only the links into what the held item will create, because nothing records which files or headings an item will create, so the harness could only guess, and a guess wide enough for the real case lets mistyped links through too; checking only at sending, because a mistyped link found days later costs a rewrite by a writer who no longer holds the reasoning; sending a held document with a broken link and letting its run's checks return it, because that spends a run and one of the three returns on something known before the run starts. Words are not held over in the same way, because no case has been seen of a held document waiting on a term another item registers; if one is, this rule is extended to it.
+   Decided on December 7, 2026, for yoyodyne-175t; the rule for a branch that has not caught up was added the same day, from the developer's report while building it. Rejected: allowing at writing only the links into what the held item will create, because nothing records which files or headings an item will create, so the harness could only guess, and a guess wide enough for the real case lets mistyped links through too; checking only at sending, because a mistyped link found days later costs a rewrite by a writer who no longer holds the reasoning; sending a held document with a broken link and letting its run's checks return it, because that spends a run and one of the three returns on something known before the run starts; handing a document back when the local branch is behind, because its writer would rewrite a correct document. Words are not held over in the same way, because no case has been seen of a held document waiting on a term another item registers; if one is, this rule is extended to it.
 
    A reviewer checks that:
    - a held document with a link to a file not yet on the target branch is accepted when written, and its writer is told of the link and its line;
    - once the item closes and the file is on the target branch, the document is sent without being written again;
+   - where the item has closed but the local target branch does not yet hold its landing commit, the check reads the last fetched copy from GitHub if that holds it, and otherwise the document stays held and is not handed back;
    - where the link still fails when the hold lifts, no run is opened, the writer is told each broken link, and the count of returns in rule 7 is unchanged;
    - a document that is not held and has a broken link is refused when written, as before;
    - tests cover these cases, and make test passes.
