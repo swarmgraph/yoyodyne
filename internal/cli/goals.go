@@ -248,7 +248,7 @@ func goalsSources(goals goal.Set) string {
 // and the lines about it slanted and indented under it.
 //
 // The dressing is an addition and never the meaning, which is the discipline
-// every surface here holds to and is recorded once in docs/developing-yoyo.md
+// every surface here holds to and is recorded once in docs/guides/developing-yoyo/what-the-checks-hold.md
 // rather than re-argued at each of them. What it means for this listing is what
 // is worth saying: what separates one goal from the next is the blank line,
 // what says a line is about the goal above it is the indent and its label, and

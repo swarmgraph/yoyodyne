@@ -176,7 +176,7 @@ var floatingReferences = []floatingReference{
 // release. Pinning the version ended that instance; this ends the class,
 // because the pin is one edit away from being a floating reference again and
 // no reviewer reliably sees which of the two they are reading. What the pin costs in return — somebody has to move it deliberately —
-// is docs/developing-yoyo.md#the-tracker-version-ci-pins.
+// is docs/guides/developing-yoyo/the-tracker-ci-pins.md#the-tracker-version-ci-pins.
 func WorkflowVersionPins(root string, paths []string) []Problem {
 	var problems []Problem
 	for _, path := range paths {

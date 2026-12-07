@@ -140,7 +140,7 @@ cachecheck: toolchaincheck
 		echo "The Go build cache at $$cache cannot be written, so every Go command here fails at setup." >&2; \
 		echo "Point it somewhere this environment grants, such as its temporary directory:" >&2; \
 		echo "  export GOCACHE=\"$${TMPDIR:-/tmp}/go-build\"" >&2; \
-		echo "docs/developing-yoyo.md says what else this affects." >&2; \
+		echo "docs/guides/developing-yoyo/running-the-checks.md says what else this affects." >&2; \
 		exit 1; \
 	fi; \
 	rm -f "$$cache/.yoyodyne-writable"
@@ -440,7 +440,7 @@ check: fmtcheck test race vet
 # whole package. Every entry runs even after one fails, so a landing is told
 # every test its document broke, and the target fails if any did. A test that
 # reads those documents and is not listed here is one to add:
-# docs/developing-yoyo.md says which these are and why each is here, and
+# docs/guides/developing-yoyo/running-the-checks.md says which these are and why each is here, and
 # internal/composition fails when a name below matches no test in its package.
 DOCCHECK_TESTS = \
 	./internal/terms=. \
@@ -524,7 +524,7 @@ doccheck: cachecheck
 # and most changes touch nothing this vouches for. Once .yoyodyne/config.yaml
 # names it under `path_checks`, the harness runs it as a path check instead,
 # for a change touching a path scripts/walk-adoption.paths lists;
-# docs/developing-yoyo.md says when.
+# docs/guides/developing-yoyo/running-the-checks.md says when.
 #
 #   make getting-started                    every step that needs no provider
 #   WALK_PROVIDER=1 make getting-started    also hand an item to a developer agent
@@ -543,9 +543,9 @@ adoption: getting-started
 # work item (yoyodyne-ifd.434.14) records from the architect's ruling of
 # October 13, and the first-use measurements. The machine home design's own
 # validation section numbers and scopes its checks differently;
-# docs/developing-yoyo.md names what of it this does not cover. It fails when any of checks 1 to 6 does; check 7
+# docs/guides/developing-yoyo/running-the-checks.md names what of it this does not cover. It fails when any of checks 1 to 6 does; check 7
 # waits on the contributor-mode work. Like `getting-started` it stays out of `check`,
-# and docs/developing-yoyo.md says why CI does not run it yet.
+# and docs/guides/developing-yoyo/running-the-checks.md says why CI does not run it yet.
 validate-machine-home:
 	scripts/validate-machine-home.sh
 
@@ -594,7 +594,7 @@ codex-resume: cachecheck
 # DASHBOARD_BROWSER_COUNT, and a run that exits zero without writing a number
 # above zero there fails here. The reporter's last lines say how many tests ran
 # and how they ended, in all and on each sample, and every line is kept in the
-# run's event log as any check's output is. docs/developing-yoyo.md says how to
+# run's event log as any check's output is. docs/guides/developing-yoyo/running-the-checks.md says how to
 # run them by hand.
 DASHBOARD_BROWSER ?= internal/dashboard/browser
 NODE ?= node

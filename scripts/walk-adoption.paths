@@ -9,7 +9,7 @@
 # One pattern a line, in the part of .gitignore's syntax everybody reads: no "/"
 # matches any component, a "/" anchors at the repository root, a trailing "/"
 # means a directory and everything under it, and "!" takes back what an earlier
-# line covered, the last matching line deciding. docs/developing-yoyo.md says
+# line covered, the last matching line deciding. docs/guides/developing-yoyo/running-the-checks.md says
 # when the walk runs and why.
 
 # What the walk reads and executes.

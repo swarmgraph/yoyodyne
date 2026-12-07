@@ -10,7 +10,7 @@ the release's body, with the install preamble under it and nothing else — the
 forge's own commit-derived changelog is never appended, because a commit says
 what one change did and these notes say what somebody wanted. The forge
 accepts a body of 125,000 characters, and
-[what a release page carries](../developing-yoyo.md#what-a-release-page-carries)
+[what a release page carries](../guides/developing-yoyo/cutting-a-release.md#what-a-release-page-carries)
 says where a file approaching that is warned about and where one over it is
 refused.
 
@@ -109,7 +109,7 @@ parent names the development manager, the parent, and the reason recorded. An
 item the operator asked for through the Lead Product Manager carries no such line.
 The three releases here today — [`v0.3.0.md`](v0.3.0.md),
 [`v0.4.0.md`](v0.4.0.md), and [`v0.5.0.md`](v0.5.0.md) — were drafted before
-this shape existed and carry titles and goals only. [Redrafting one of those three](../developing-yoyo.md#every-cut-writes-its-notes)
+this shape existed and carry titles and goals only. [Redrafting one of those three](../guides/developing-yoyo/cutting-a-release.md#every-cut-writes-its-notes)
 is a person's commit rather than a run's.
 
 The draft is where curation starts, not the shape the file has to keep. A
@@ -171,7 +171,7 @@ counts. Editing inside them is editing a record of what a check found, which
 the next stamp overwrites; everything you want to say about the release goes
 in the sections above.
 
-[Cutting a release](../developing-yoyo.md#cutting-a-release) gates on this file
+[Cutting a release](../guides/developing-yoyo/cutting-a-release.md#cutting-a-release) gates on this file
 being present: `make release VERSION=<tag>` with no notes for `<tag>` drafts
 them and refuses, so the judgement happens before the tag rather than after the
 release page is published. For a cut a person makes, the notes commit has to
@@ -190,5 +190,5 @@ naming the commit the tag names and the checks that passed on it. Under either
 item once origin holds the tag, recording the tag and the commit it names; a
 release item parked for any other reason is left for the Lead Product Manager.
 [Cutting a decided release](../operations.md#cutting-a-decided-release) is the
-harness's path, and [cutting a release](../developing-yoyo.md#cutting-a-release)
+harness's path, and [cutting a release](../guides/developing-yoyo/cutting-a-release.md#cutting-a-release)
 is the manual one.

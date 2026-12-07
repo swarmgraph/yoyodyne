@@ -27,7 +27,7 @@ jobs:
   # invariants included), sets `only` to true; every later step in the job carries
   # `if: steps.documents.outputs.only != 'true'`, so the job ends there, passed.
   # A document landing is checked on this machine by `make doccheck` before it
-  # is pushed (docs/developing-yoyo.md), which runs the tests that read it.
+  # is pushed (docs/guides/developing-yoyo/running-the-checks.md), which runs the tests that read it.
   #
   # The workflow has no path filter for this on purpose: GitHub then never
   # starts the job, leaves the required check missing, and the pull request can
@@ -249,7 +249,7 @@ jobs:
       # step below that needs it. The pin belongs to this repository rather than
       # to the upstream: nothing here follows somebody else's release schedule,
       # and the version moves when a person edits this line and nothing else.
-      # docs/developing-yoyo.md#the-tracker-version-ci-pins is who owns it and
+      # docs/guides/developing-yoyo/the-tracker-ci-pins.md#the-tracker-version-ci-pins is who owns it and
       # how to move it.
       BD_VERSION: 1.2.2
     steps:
@@ -289,7 +289,7 @@ jobs:
           # pin being wrong. A release that is not there answers 404 on every
           # try, which is what the error below is about.
           if ! curl -fsSL --retry 4 --retry-all-errors --retry-delay 5 -o /tmp/beads.tar.gz "$release"; then
-            echo "::error::The pinned tracker v${BD_VERSION} did not download from ${release} after five tries. Either the network or GitHub's release host failed for longer than that, or BD_VERSION in this workflow names a release that is not there: see docs/developing-yoyo.md#the-tracker-version-ci-pins" >&2
+            echo "::error::The pinned tracker v${BD_VERSION} did not download from ${release} after five tries. Either the network or GitHub's release host failed for longer than that, or BD_VERSION in this workflow names a release that is not there: see docs/guides/developing-yoyo/the-tracker-ci-pins.md#the-tracker-version-ci-pins" >&2
             exit 1
           fi
           # Unpacked into a directory of its own: a find over the shared /tmp
@@ -299,7 +299,7 @@ jobs:
           tar -xzf /tmp/beads.tar.gz -C "$unpacked"
           BD=$(find "$unpacked" -maxdepth 2 -name bd -type f | head -1)
           if [ -z "$BD" ]; then
-            echo "::error::The archive for the pinned tracker v${BD_VERSION} carries no bd binary where this expects one. What is wrong is BD_VERSION in this workflow, not the getting-started walkthrough: see docs/developing-yoyo.md#the-tracker-version-ci-pins" >&2
+            echo "::error::The archive for the pinned tracker v${BD_VERSION} carries no bd binary where this expects one. What is wrong is BD_VERSION in this workflow, not the getting-started walkthrough: see docs/guides/developing-yoyo/the-tracker-ci-pins.md#the-tracker-version-ci-pins" >&2
             exit 1
           fi
           install -m 0755 "$BD" /usr/local/bin/bd 2>/dev/null || sudo install -m 0755 "$BD" /usr/local/bin/bd
@@ -311,7 +311,7 @@ jobs:
           case "$installed" in
             *"${BD_VERSION}"*) ;;
             *)
-              echo "::error::The tracker installed reports '${installed}', which does not name the pinned v${BD_VERSION}. What is wrong is BD_VERSION in this workflow, not the getting-started walkthrough: see docs/developing-yoyo.md#the-tracker-version-ci-pins" >&2
+              echo "::error::The tracker installed reports '${installed}', which does not name the pinned v${BD_VERSION}. What is wrong is BD_VERSION in this workflow, not the getting-started walkthrough: see docs/guides/developing-yoyo/the-tracker-ci-pins.md#the-tracker-version-ci-pins" >&2
               exit 1
               ;;
           esac
@@ -333,7 +333,7 @@ jobs:
         run: |
           set -uo pipefail
           if ! go test ./internal/beads -run Conformance -count=1; then
-            echo "::error::The tracker pinned at v${BD_VERSION} no longer behaves as this repository assumes; the failure above names the assumption. Where this change moved BD_VERSION, that version change is what to reconsider: see docs/developing-yoyo.md#the-tracker-version-ci-pins" >&2
+            echo "::error::The tracker pinned at v${BD_VERSION} no longer behaves as this repository assumes; the failure above names the assumption. Where this change moved BD_VERSION, that version change is what to reconsider: see docs/guides/developing-yoyo/the-tracker-ci-pins.md#the-tracker-version-ci-pins" >&2
             exit 1
           fi
 

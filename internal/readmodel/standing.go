@@ -3251,7 +3251,7 @@ func HandedOff(queue backlog.Queue) []Attention {
 // lift a pause the pipeline still holds. Nothing about it revises the record —
 // this says what is in force, and settling one stays with the acts that settle
 // directives. That division is the architect's standing ruling rather than this
-// package's preference; docs/developing-yoyo.md records which ruling and what it
+// package's preference; docs/guides/developing-yoyo/what-the-checks-hold.md records which ruling and what it
 // said, under "Where a surface reads the work's own state from".
 //
 // A directive that named no scope holds every item, so it is here too. That is

@@ -8,7 +8,7 @@
 # asserted one by one, each printed with its number and name as it passes or
 # fails. The machine home design's own validation section
 # (docs/designs/machine-home.md#validation) numbers and scopes its checks
-# differently; docs/developing-yoyo.md names what of it this does not cover.
+# differently; docs/guides/developing-yoyo/running-the-checks.md names what of it this does not cover.
 #
 #   scripts/validate-machine-home.sh        what `make validate-machine-home` runs
 #   VALIDATION_RECORD=<file> scripts/validate-machine-home.sh

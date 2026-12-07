@@ -188,7 +188,10 @@ var HarnessShippedDocumentation = []string{
 	"docs/reporting.md",
 	"docs/artifacts.md",
 	"docs/operations.md",
-	"docs/developing-yoyo.md",
+	"docs/guides/developing-yoyo/running-the-checks.md",
+	"docs/guides/developing-yoyo/what-the-checks-hold.md",
+	"docs/guides/developing-yoyo/cutting-a-release.md",
+	"docs/guides/developing-yoyo/the-tracker-ci-pins.md",
 	"docs/configuration.md",
 }
 

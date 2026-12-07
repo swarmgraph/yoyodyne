@@ -1,7 +1,7 @@
 # The authority inventory
 
 *For someone changing yoyo itself, and for anyone re-expressing what a role may
-do. Part of [working on yoyo itself](developing-yoyo.md).*
+do. Part of [working on yoyo itself](guides/developing-yoyo/running-the-checks.md).*
 
 This is every place the harness enforces role authority, named one row at a
 time: where the check lives, which role it binds, and what it refuses. It is the

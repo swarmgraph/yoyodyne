@@ -470,6 +470,6 @@ is dropped.
 - [`docs/product/`](docs/product) — this project's own brief, goals, and
   everything else filed there, which every role reads as product intent.
 - [Terms](docs/terms.md) — words this project coined, in ordinary words.
-- [Working on yoyo itself](docs/developing-yoyo.md) — checks, build, releases.
+- [Working on yoyo itself](docs/guides/developing-yoyo/running-the-checks.md) — checks, build, releases.
 - [The documentation map](docs/docs-map.md) — which document holds what,
   including what moved out of this README.

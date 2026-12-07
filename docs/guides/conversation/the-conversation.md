@@ -126,7 +126,7 @@ README split put beside it — this guide, every file of it in this folder,
 [what comes back to you](../reporting/README.md),
 [artifacts, goals, and invariants](../../artifacts.md),
 [operations and recovery](../../operations.md), and
-[working on yoyo itself](../../developing-yoyo.md) — the configuration guide, and
+[working on yoyo itself](../developing-yoyo/running-the-checks.md) — the configuration guide, and
 the help every command prints. It is labeled as exactly that — a description of
 the implementation as built, never authority about what the product is for — so
 that the role deciding what to build next can say which surfaces already exist
