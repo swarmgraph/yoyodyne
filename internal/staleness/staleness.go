@@ -269,7 +269,8 @@ func upstream(recorded map[string]artifact.Artifact, start artifact.Artifact) []
 // superseding, and retiring one each change what everything downstream was
 // built on. An identity revision is none of those: it gave the document's goals
 // identifiers and changed no goal's words, so nothing downstream was built on
-// anything it moved, and it is not reported. A delegated rewording is reported
+// anything it moved, and it is not reported; nor is a placement, which only put
+// the document in the tree. A delegated rewording is reported
 // like any amendment, marked as the rewording it is (see
 // artifact.Artifact.Rewording).
 func recordedChanges(recorded artifact.Artifact) []Change {
@@ -341,7 +342,8 @@ func after(changes []Change, moment time.Time) []Change {
 // the moment it last spoke. Its creation counts: a document written after a
 // change upstream was written knowing it. An identity revision does not: giving a
 // document's goals identifiers says nothing about whether its owner read what
-// changed upstream, so it is not the record that somebody looked.
+// changed upstream, so it is not the record that somebody looked. Nor does a
+// placement, which only put the document in the tree.
 func lastRevised(recorded artifact.Artifact) time.Time {
 	var latest time.Time
 	if recorded.Base != nil {
@@ -350,7 +352,7 @@ func lastRevised(recorded artifact.Artifact) time.Time {
 		latest = recorded.Base.Changed.At.UTC()
 	}
 	for _, revision := range recorded.Revisions {
-		if revision.Action == artifact.ActionIdentified {
+		if revision.Action == artifact.ActionIdentified || revision.Action == artifact.ActionPlaced {
 			continue
 		}
 		if revision.At.After(latest) {

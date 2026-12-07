@@ -194,11 +194,18 @@ const (
 	// Store.Identify is the only write that records one, and it refuses a body
 	// that differs in anything else. See identity.go.
 	ActionIdentified Action = "identified"
+	// ActionPlaced only placed the document in the document tree: the text
+	// below the header is what it was apart from the "Part of" line, and the
+	// header differs only in parent, built and its form. Like an identity
+	// revision it says nothing new, so it raises the revision number and moves
+	// neither the changed nor the amended line nor the count since approval.
+	// The store decides it when it records a revision (placement.go).
+	ActionPlaced Action = "placed"
 )
 
 func (a Action) Valid() bool {
 	switch a {
-	case ActionCreated, ActionAmended, ActionSuperseded, ActionRetired, ActionIdentified:
+	case ActionCreated, ActionAmended, ActionSuperseded, ActionRetired, ActionIdentified, ActionPlaced:
 		return true
 	default:
 		return false
@@ -474,14 +481,14 @@ var commitID = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64})$`)
 func (r Revision) Validate() error {
 	var problems []error
 	if !r.Action.Valid() {
-		problems = append(problems, fmt.Errorf("action %q must be %q, %q, %q, %q, or %q",
-			r.Action, ActionCreated, ActionAmended, ActionSuperseded, ActionRetired, ActionIdentified))
+		problems = append(problems, fmt.Errorf("action %q must be %q, %q, %q, %q, %q, or %q",
+			r.Action, ActionCreated, ActionAmended, ActionSuperseded, ActionRetired, ActionIdentified, ActionPlaced))
 	}
 	switch {
 	case r.Intent != "" && !r.Intent.Valid():
 		problems = append(problems, fmt.Errorf("intent %q must be %q or %q, or left out", r.Intent, IntentConsistent, IntentFundamental))
-	case r.Intent != "" && r.Action != ActionAmended && r.Action != ActionCreated:
-		problems = append(problems, fmt.Errorf("intent is recorded on a creation or an amendment, and this revision is %q", r.Action))
+	case r.Intent != "" && !carriesIntent(r.Action):
+		problems = append(problems, fmt.Errorf("intent is recorded on a creation, an amendment or a placement, and this revision is %q", r.Action))
 	}
 	// Whether the role that made this revision owns the artifact needs the kind,
 	// which one revision does not carry, so that half is checked by the artifact

@@ -125,8 +125,8 @@ func DirectingItem(reason string) (string, bool) {
 // leaving the label to read as ignored.
 func (a Artifact) Rewording(revision Revision) (bool, string) {
 	switch {
-	case revision.Action != ActionAmended && revision.Action != ActionCreated:
-		return false, fmt.Sprintf("it is %s rather than a creation or an amendment", revision.Action)
+	case !carriesIntent(revision.Action):
+		return false, fmt.Sprintf("it is %s rather than a creation, an amendment or a placement", revision.Action)
 	case revision.Intent == IntentFundamental:
 		return false, "it is recorded as a change of fundamental intent, which is the operator's to approve"
 	case revision.Intent != IntentConsistent:

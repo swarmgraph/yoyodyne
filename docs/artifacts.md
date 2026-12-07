@@ -1328,8 +1328,10 @@ file as where the earlier ones and their reasons are. So any reading reports the
 same thing, a document edited by hand counts exactly as one amended through the harness, and there is no second
 account of staleness that can drift from the documents it describes. What it
 costs is that it clears only where those records say so: an artifact stops being
-reported once its owner records a revision later than the change — the durable
-record that somebody looked — and a work item carries only its admission time,
+reported once its owner records a revision later than the change that says
+something — the durable record that somebody looked. A revision that only gives a
+goals document's goals their identifiers, or only places the document in the
+document tree with its text unchanged, does not clear it. A work item carries only its admission time,
 so a stale item stays reported until it is closed.
 
 **Stale is not cancelled.** Nothing is stopped, closed, blocked, or reordered,
