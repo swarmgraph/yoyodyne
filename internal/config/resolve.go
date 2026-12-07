@@ -341,12 +341,7 @@ func newResolution() *resolution {
 			// values for the same reason the rest of `product` is absent from the
 			// bundle: they describe the project. A project that follows the
 			// recommended layout never writes any of them down.
-			Product: Product{
-				Specifications: DefaultSpecifications,
-				Invariants:     DefaultInvariants,
-				Designs:        DefaultDesigns,
-				Decisions:      DefaultDecisions,
-			},
+			Product: DefaultArtifactHomes(),
 			Execution: Execution{
 				CIChecks:                   CIChecks{WaitLimit: DefaultCIWaitLimit},
 				BatchPullRequest:           DefaultBatchPullRequest(),

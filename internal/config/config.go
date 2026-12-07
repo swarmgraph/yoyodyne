@@ -61,6 +61,19 @@ const (
 	DefaultDecisions = "docs/decisions"
 )
 
+// DefaultArtifactHomes is the configuration's product section holding only the
+// four artifact homes, each at its default. It is what every loaded
+// configuration starts from, and what a reader that cannot load the
+// configuration uses instead, so that both name the same homes.
+func DefaultArtifactHomes() Product {
+	return Product{
+		Specifications: DefaultSpecifications,
+		Invariants:     DefaultInvariants,
+		Designs:        DefaultDesigns,
+		Decisions:      DefaultDecisions,
+	}
+}
+
 // DefaultParts is where part descriptions are filed: short accounts of how one
 // part of the product works now, owned by the architect and corrected by a
 // developer whose change makes one untrue (docs/designs/design-document-upkeep.md,
