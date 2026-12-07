@@ -15,22 +15,22 @@ covers:
     - internal/dashboard
     - internal/orchestrator/headerlanding.go
     - internal/staleness
-checked_at: 8144d940ec786905bd6e02ea6515c1596337654a
+checked_at: aaf5dfe5f6f10e0fc54479f83f9a3d8b4272e852
 built: partly built
 parent: documents
 status: active
-revision: 15
+revision: 16
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T16:03:22.94793Z
-    reason: 'Brings the build pieces up to date with main at db8b0f6508: pieces 2, 4, 15, 16 and 17 have landed. Piece 17 is corrected to say it moved none of the examples, Slack files or experiments, and piece 14 takes the move of the experiments into the history folder, as the approved change from yoyodyne-61d9 decided.'
+    at: 2026-12-07T19:18:23.641613Z
+    reason: 'Decides what a tree-page line''s name links to (yoyodyne-e749): the dashboard''s own page for that document, read from the target branch at the tree reading''s commit, because it works with no GitHub remote and on local-branch projects and needs no network. Records the rejected alternatives and what a reviewer checks. Covers list repeated whole so no path is lost. Resent with two phrases reworded after the word check refused them.'
 approved:
     policy: approvals.designs
-    revision: 15
+    revision: 16
     by: harness
-    at: 2026-12-07T16:03:22.94793Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5433, for document-5433.1 under the automatic approval policy
+    at: 2026-12-07T19:18:23.641613Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5443, for document-5443.1 under the automatic approval policy
 ---
 # One pass over the whole document set
 
@@ -317,6 +317,12 @@ Held documents are counted apart: the page summary says how many need work, how 
 ### 17. The tree page
 
 The Design Documents page shows the tree. Every branch opens and closes with a caret, closed below level 1 at first. A summary at the top says at a glance how much needs work, split as in decision 16. Filters show only documents needing review, only those needing update, or either, and a switch beside them shows only what can be worked now. Each line shows the document's built value first, then its state, its size against its limit and its contradictions. The page reads the open epics' scope for the inside test of decision 16 from the same read model status uses.
+
+**Where a line's name leads (yoyodyne-e749).** A document's name on a tree line is a link that opens, in a tab of its own, the dashboard's own page for that one document: `/documents/<id>`, where the id is the document's file name without its extension. That page shows the document as the target branch holds it, at the same commit the tree page's reading was taken at and names, so the two never disagree. It reads the file through the same Git read the tree page's reading already uses, never from the project's checkout. It shows the header fields, the whole text as it is written, and that commit; it does not turn the Markdown into formatted text. The page itself is served without the token, as `/documents` is today, and its content is read from `/api/documents/<id>`, which the token guards like every other reading. Because the token is kept in the browser's local storage, a new tab already has it. An id that names no active document gets the same answer the dashboard gives for any path it does not serve. The editor link (Open) and the comparison link (Compare) the line has today stay beside the name, unchanged.
+
+Rejected: linking the name to GitHub's view of the file, because a project with no GitHub remote, or one that lands work on a local branch, would get a dead link, and it needs the network. Rejected: leaving the editor link as the only way in, because it depends on an editor being set up on the machine reading the page. Rejected: showing the Markdown formatted, because that needs either a pinned outside library or a renderer of our own to keep up, and the text as written is readable; that can be decided later without changing the address.
+
+A reviewer can check, from the change alone: the name on every tree line links to `/documents/<id>` in a new tab; the document page and the tree page name the same commit; nothing on the document page reads the project's checkout; `/api/documents/<id>` refuses a request without the token; an unknown id gets the answer for a path the dashboard does not serve; and the Open and Compare links are unchanged. This is about 250 changed lines with its tests, sized as one item on its own.
 
 ## Size of the moving pieces
 
