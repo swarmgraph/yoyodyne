@@ -21,20 +21,20 @@ covers:
     - internal/cli/epicwake.go
     - internal/cli/epicdocuments.go
     - internal/readmodel/epicstate.go
-checked_at: 11b407ad771cd8ec3540501ee9e488f7b65df677
+checked_at: ce41726cf6cb8b2f954d515218e1bb5c9c6d2bd3
 status: active
-revision: 26
+revision: 27
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T14:24:20.313706Z
-    reason: 'yoyodyne-7v2f: adds point 9. A member held for a role''s conversation that waits on its own unfinished pieces, or on an unfinished item it depends on, is no role''s step until that work finishes. Then a parent whose pieces have all landed is the Lead Product Manager''s step to close, and an item that waited on a dependency goes back to the role carrying it. Stops the hourly passes that find nothing to do. Ruled from main 11b407ad; the rest of the section is unchanged.'
+    at: 2026-12-07T14:32:25.116521Z
+    reason: 'yoyodyne-3wks: the check of the whole epic had no browser test result for the commit it reads, because a member''s browser pass counts only where nothing the test covers changed since, and the check could not run the test itself. Ruled: where an environment''s test passed in a member''s run and that pass does not count for the commit read, the harness runs that test once on that commit before the session, under the limits a developer run''s test has, charged to the epic.'
 approved:
     policy: approvals.designs
-    revision: 26
+    revision: 27
     by: harness
-    at: 2026-12-07T14:24:20.313706Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5422, for document-5422.1 under the automatic approval policy
+    at: 2026-12-07T14:32:25.116521Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5423, for document-5423.1 under the automatic approval policy
 ---
 # Epic mode, second part
 
@@ -345,6 +345,22 @@ The session is never started without results for the commit it reads. Before it 
 - A project that declares no checks gives none, and the session is told so.
 
 Rejected: answering without results, because most of what a description asks is shown only by running the code, so the check would answer cannot be told and the Lead Product Manager would be asked for evidence the harness could have made; giving the last results of each member's own change, because those ran on other commits and say nothing about the members together.
+
+#### An environment's test, such as the browser test
+
+Ruled on December 7, 2026, for the dashboard epic's final check (yoyodyne-3wks), from the code at main d2c49886.
+
+The configured checks run above include the full test suite, because the setting that narrows tests to changed packages is empty outside a developer run. What they do not include is a test a project declares for an environment, such as the dashboard's browser test. Today the check gives such a test only from a member's run, and only where nothing the test lists as covered differs between the commit it ran on and the commit the check reads (`stands` in `internal/epiccheck/given.go`). A pass on an earlier commit that does not count leaves the session with no result, so the check answers cannot be told for what that test shows.
+
+1. **When it runs.** For each environment whose test passed in some member's run, where no such pass counts for the commit read, the harness runs that environment's test itself on that commit before the session starts. An environment whose test no member's run passed is not run: nothing in the epic used it. Where a member's pass counts, it is given as now and nothing is run.
+2. **How it runs.** In a checkout of its own at that commit, the same way a developer run runs it: the environment's install steps first, then its test, under the test's time limit and the limit of one such test at a time on the machine. Where changes were handed over and the session reads approved heads, the same is done for each head.
+3. **Recorded before it starts.** It is reserved in the epic's progress entry beside the configured checks before it starts, and looked up there before it is started again after a restart, so a restart runs it once. It is charged to the epic and made even past the epic's budget, as the configured checks are.
+4. **Results.** A pass is given to the session as a pass on that commit. A failure is given as it is, plainly, as what the epic lacks, and starts no repair. An install step or a test that could not run is run once more if the machine ended it; otherwise, or ended again, the session is told it could not run and why, and what rests on it is answered cannot be told.
+5. **Cost.** At most one run of each environment's test for each commit a check reads, and only where no member's pass counts.
+
+Rejected: running the browser test on main every day, because it would spend whether or not any epic needed it, and a daily result would still not be for the commit the check reads; widening what counts as a member's pass, because a pass on a commit where covered files changed says nothing about the commit read; asking the Lead Product Manager for the evidence, because the harness can make it, and asking for it routes work to a role that would only start the same test.
+
+A reviewer can check: an environment whose member pass counts for the commit read is not run again; one whose pass does not count is run once on that commit, after its install steps, under its time limit and the one-at-a-time limit, and its result given to the session; one no member's run passed is not run; a restart after the run is reserved does not start it twice; a failure starts no repair and is named to the session; the run is charged to the epic and made past its budget.
 
 ### How a correcting piece names the check it came from
 
