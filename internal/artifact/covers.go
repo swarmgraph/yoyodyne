@@ -80,14 +80,17 @@ func CoverHolds(outer, inner string) bool {
 // entry that is not a pattern or is a usable one. Only the file name may hold
 // pattern characters, and it must be a pattern path.Match can read.
 func coverPatternProblem(index int, entry string) error {
+	folder, name := path.Split(entry)
+	if strings.Contains(folder, "*") {
+		return fmt.Errorf("covers[%d] %q has pattern characters in its folder; only the file name may hold them", index, entry)
+	}
 	if !CoverIsPattern(entry) {
 		return nil
 	}
-	folder, name := path.Split(entry)
 	if folder == "" {
 		return fmt.Errorf("covers[%d] %q is a pattern with no folder; write it as a folder followed by a file name holding *", index, entry)
 	}
-	if strings.ContainsAny(folder, `*?[]\`) {
+	if strings.ContainsAny(folder, `?[]\`) {
 		return fmt.Errorf("covers[%d] %q has pattern characters in its folder; only the file name may hold them", index, entry)
 	}
 	if _, err := path.Match(name, ""); err != nil {

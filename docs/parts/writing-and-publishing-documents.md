@@ -63,7 +63,7 @@ It does four things:
 
 In the documents folder, `internal/artifact`, and one file of the orchestrator:
 
-- the write action a role sends from a conversation, decoding the document block, and the checks run on it before anybody is asked (`write.go`: `DecodeDocumentBlock`, `Write.Authorize`, `Store.CheckWrite`);
+- the write action a role sends from a conversation, decoding the document block, and the checks run on it before anybody is asked (`write.go`: `DecodeDocumentBlock`, `Write.Authorize`, `Store.CheckWrite`), including the refusal of a covers pattern that cannot be read or that matches no file directly in its folder (`covers.go`);
 - ownership: which capability each kind needs, and its owner (`ownership.go`);
 - approval, the approval state, and the approval settings (`approval.go`: `Policy`, `Store.Approve`, `Store.PrepareStandingApproval`);
 - publication: preparing the confirmed file, setting the checked commit, comparing what landed, and the overview's approval (`publication.go`: `Store.PrepareConfirmation`, `Store.PrepareApproval`, `ConfirmedDocument.CheckedAgainst`, `LandedAsConfirmed`);

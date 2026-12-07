@@ -101,13 +101,41 @@ func (g Git) TrackedFiles(ctx context.Context, commit string) ([]string, error) 
 	return files, nil
 }
 
-// Exists reports whether the commit holds a file or folder at path.
+// Exists reports whether the commit holds a file or folder at path. For a
+// covers pattern it reports whether the commit holds a file directly in the
+// pattern's folder that the pattern matches (artifact.CoverSpecificity).
 func (g Git) Exists(ctx context.Context, commit, path string) (bool, error) {
+	if artifact.CoverIsPattern(path) {
+		return g.patternExists(ctx, commit, path)
+	}
 	out, err := g.run(ctx, "ls-tree", commit, "--", path)
 	if err != nil {
 		return false, err
 	}
 	return strings.TrimSpace(out) != "", nil
+}
+
+// patternExists lists what the commit holds directly in the pattern's folder
+// and reports whether a file there matches the pattern.
+func (g Git) patternExists(ctx context.Context, commit, pattern string) (bool, error) {
+	slash := strings.LastIndex(pattern, "/")
+	if slash <= 0 {
+		return false, nil
+	}
+	out, err := g.run(ctx, "ls-tree", "-z", commit, "--", pattern[:slash+1])
+	if err != nil {
+		return false, err
+	}
+	for _, line := range strings.Split(out, "\x00") {
+		meta, name, found := strings.Cut(line, "\t")
+		if !found || len(strings.Fields(meta)) < 2 || strings.Fields(meta)[1] != "blob" {
+			continue
+		}
+		if artifact.CoverSpecificity(pattern, name) >= 0 {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // OnBranch reports whether commit is a commit this repository holds that head
