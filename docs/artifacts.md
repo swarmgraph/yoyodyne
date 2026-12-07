@@ -254,13 +254,28 @@ is a developer's to fix and it fails in the check that found it, which is the
 same rule the whole arrangement runs on: whether the change in hand may edit the
 file the defect is written in decides whose it is.
 
+There is one exception. A link in a governed document that names a file or
+folder the change in hand moved or deleted fails that change, in `make test`,
+even though the change may not edit the document. What counts as moved by the
+change is a path that was there at the commit it starts from, its merge base
+with `origin/main`. A document written through a role's conversation has its
+links checked before it is filed, so such a link was broken afterwards by the
+move or deletion, and only that change can stop it landing with the link left
+behind: it puts the file back, and the move lands once the document's owner has
+pointed the link at the new place. A link to a file an earlier change already
+moved is not the change in hand's doing, and is reported to the owner as before,
+so one that reached main does not stop every later change. A link there whose
+fragment names a heading its file does not carry is still the owner's alone.
+
 **Nothing else goes red on what you wrote, and that is deliberate.** These
 documents live in directories every developer's change is refused in, so a
 malformed one used to stop every run in the project over a file no developer
 could open, with the only route out an amendment proposal made while every run
-stayed red. The one exception is a document the harness cannot read at all —
-frontmatter its loader refuses — which Yoyodyne's own build still fails on,
-because the same failure is what a loader change that stopped reading the
+stayed red. There are two exceptions. One is the link to a file the change moved
+or deleted, above, which fails that change rather than anybody editing the
+document. The other is a document the harness cannot read
+at all — frontmatter its loader refuses — which Yoyodyne's own build still fails
+on, because the same failure is what a loader change that stopped reading the
 documents looks like. The checks a run makes still read these documents and still report
 what they find in full — instead of failing, they report it with the owning role
 and the route, and Yoyodyne's own `make test` prints those reports after its

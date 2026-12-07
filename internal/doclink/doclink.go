@@ -88,6 +88,25 @@ type Problem struct {
 	// found by searching for it.
 	Target string `json:"target"`
 	Reason string `json:"reason"`
+	// Missing is the repository-relative file or folder the link names that is
+	// not in the repository, and empty for a link whose file is there and whose
+	// fragment names no heading, or one that leaves the repository. See Gone.
+	Missing string `json:"missing,omitempty"`
+}
+
+// Gone reports whether the link names a file or folder that is not in the
+// repository, as opposed to a heading a file that is there does not carry.
+//
+// The difference decides who has to act on a link written in a document no
+// developer's change may edit. A document written through a role's
+// conversation has its links resolved before it is filed (CheckDocument), so a
+// link of its that names a missing file was broken afterwards, by a change that
+// moved or deleted the file it names. That change is the one to fail: it can
+// put the file back, and otherwise it lands and leaves the link broken for
+// whoever reads the document next, which is how a move once landed with two
+// designs still linking to the old path.
+func (p Problem) Gone() bool {
+	return p.Missing != ""
 }
 
 func (p Problem) String() string {
@@ -313,8 +332,8 @@ func problemsIn(root, home, document, content string, headings map[string]map[st
 					continue
 				}
 			}
-			if reason := resolve(root, document, directory, target, written, headings); reason != "" {
-				problems = append(problems, Problem{Path: document, Line: index + 1, Target: written, Reason: reason})
+			if reason, missing := resolve(root, document, directory, target, written, headings); reason != "" {
+				problems = append(problems, Problem{Path: document, Line: index + 1, Target: written, Reason: reason, Missing: missing})
 			}
 		}
 		if checksCodePaths(document) {
@@ -410,10 +429,11 @@ func codePathProblems(carried *carriedFiles, document string, line int, raw stri
 		present, folder := carried.has(named)
 		if !present {
 			problems = append(problems, Problem{
-				Path:   document,
-				Line:   line,
-				Target: written,
-				Reason: fmt.Sprintf("it names the path %q in code formatting, and %s is not in the repository%s", written, named, carried.absence()),
+				Path:    document,
+				Line:    line,
+				Target:  written,
+				Reason:  fmt.Sprintf("it names the path %q in code formatting, and %s is not in the repository%s", written, named, carried.absence()),
+				Missing: named,
 			})
 			continue
 		}
@@ -577,7 +597,10 @@ func repositoryTarget(home, written string) string {
 // The target is resolved and the written form is reported: a link spelled as a
 // URL into this repository resolves as the path it names, and what a reader has
 // to search the document for is what the document says.
-func resolve(root, document, directory, target, written string, headings map[string]map[string]bool) string {
+//
+// The second result is the repository path the link names where that path is
+// not there at all, which is what Problem.Missing carries.
+func resolve(root, document, directory, target, written string, headings map[string]map[string]bool) (string, string) {
 	reference, fragment, _ := strings.Cut(target, "#")
 	// A path is written as a URL, so what it says and what the filesystem holds
 	// differ wherever a character had to be escaped. A target that is not valid
@@ -603,24 +626,24 @@ func resolve(root, document, directory, target, written string, headings map[str
 			linked = path.Clean(path.Join(directory, reference))
 		}
 		if linked == ".." || strings.HasPrefix(linked, "../") {
-			return fmt.Sprintf("it links to %q, which leaves the repository, so nothing here can say whether it is there", written)
+			return fmt.Sprintf("it links to %q, which leaves the repository, so nothing here can say whether it is there", written), ""
 		}
 		// A document naming itself by its path is there however the filesystem
 		// answers: one being checked before it is written is not on disk yet.
 		if linked == document {
-			return resolveFragment(linked, fragment, written, headings)
+			return resolveFragment(linked, fragment, written, headings), ""
 		}
 		info, err := os.Stat(filepath.Join(root, filepath.FromSlash(linked)))
 		if err != nil {
-			return fmt.Sprintf("it links to %q, and %s is not in the repository", written, linked)
+			return fmt.Sprintf("it links to %q, and %s is not in the repository", written, linked), linked
 		}
 		if info.IsDir() {
 			// A link to a directory is a link to a place rather than to a heading, so
 			// a fragment on one is not something to resolve.
-			return ""
+			return "", ""
 		}
 	}
-	return resolveFragment(linked, fragment, written, headings)
+	return resolveFragment(linked, fragment, written, headings), ""
 }
 
 // resolveFragment says why a fragment names no heading in the document linked,

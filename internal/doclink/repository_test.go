@@ -13,8 +13,11 @@ package doclink
 // Where the broken link is decides what happens about it. Most of this
 // repository's Markdown is a developer's to edit, and a link broken there still
 // fails here. A link written inside an artifact home is in a document every
-// developer's diff refuses, so it is escalated to the role that owns that home
-// and fails `yoyo artifact check` instead — see internal/governeddoc.
+// developer's diff refuses, so a fragment there naming a heading its file does
+// not carry is escalated to the role that owns that home and fails `yoyo
+// artifact check` instead — see internal/governeddoc. A link there naming a file
+// the change in hand moved or deleted still fails here, because that change is
+// the one to stop (repository_links_test.go, reportLinkProblems).
 
 import (
 	"path/filepath"
