@@ -6,46 +6,20 @@ supports:
     - v1-goals
 covers:
     - internal/report
-checked_at: 58e919672240359c92ad93456fd3f057d1d2b1d0
+checked_at: 9cbba6d8bedfd7d437ed8d45261630e5b3a90867
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-11-27T17:32:03.940946Z
-      reason: 'yoyodyne-ifd.430.120: designs what the item asks. Status counts unhandled reports by addressee and says which no pass reads. A report a run files that matches a standing unhandled one, named by the run or equal in plain form, at the same or lower severity, is a repeat record counted on it rather than a new report. Written from docs/reporting.md at 75cfaf65cdf9; the report code was not read.'
-    - action: amended
-      by: architect
-      at: 2026-11-27T18:30:09.461565Z
-      reason: 'yoyodyne-ifd.430.120: adds Decision 3 for done points 3 and 4, which the operator added after the first revision was queued, as settled with the Lead Product Manager in exchange 4f0ea38b. A report for a role no pass reads goes to the Lead Product Manager''s pass where it runs, else at once to the person on status and in what the run prints when it ends. No report is refused for lack of a reader; a refused report''s text is kept in the run''s summary. Adds build piece 3. Written from main at 6ab5a03f3dd4.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T14:41:03.67064Z
-      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers, internal/report, which holds the repeat record, the addressee count and the refused report handling it describes; listed at main ff67eb230966. The Build pieces section is resent word for word; nothing the design says changes.'
-    - action: amended
-      by: architect
-      at: 2026-12-05T19:08:19.036456Z
-      reason: 'Document upkeep: internal/report now folds the harness''s own repeated filings of one finding into one entry, so the unhandled count and the oldest age count entries, not every standing report. Decision 1 said the figures match what was filed; this says what they count and that reports filed by roles are still counted one each. Nothing else changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-11-27T17:32:03.940946Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4245, for document-4245.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-11-27T18:30:09.461565Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4259, for document-4259.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-12-03T14:41:03.67064Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4567, for document-4567.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-12-05T19:08:19.036456Z
-      reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 9, for document-9.1 under the automatic approval policy
+revision: 4
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-07T02:19:02.269637Z
+    reason: 'Reporting guide move (yoyodyne-85pi): this section linked to docs/reporting.md, which the move cuts down to a pointer. The design quotes the guide as it stood at commit 75cfaf65cdf9, so it now names the guide and that commit in plain words with no link, and stays right wherever the guide moves. Nothing the design says changes.'
+approved:
+    policy: approvals.designs
+    revision: 4
+    by: harness
+    at: 2026-12-07T02:19:02.269637Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5271, for document-5271.1 under the automatic approval policy
 ---
 # Reports in a project no role pass reads
 
@@ -69,7 +43,7 @@ It answers the item on reports in a project run by hand (yoyodyne-ifd.430.120). 
 
 ## What exists today
 
-From the reporting guide, [reporting](../reporting.md), at commit 75cfaf65cdf9:
+From the reporting guide, as it stood at commit 75cfaf65cdf9:
 
 - Reports are kept in one collection per project, outside the repository, beside the run records.
 - A report is written once and never changed.
