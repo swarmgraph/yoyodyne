@@ -8,93 +8,26 @@ covers:
     - internal/readmodel/blockedgroups.go
     - internal/maystart/inside.go
     - internal/readmodel/epicwake.go
-checked_at: 8a37fa54fb22f9bb3d7d1965a316a4b8126e8d39
+checked_at: 7ff98248e224fe0e1e5ea24af6a3fa88ce1dec7d
+built: built
+parent: dashboard
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-03T02:49:10.634651Z
-      reason: 'Ruling for yoyodyne-sg5o, built by yoyodyne-vocj: the operator''s Dec 2 direction to group the Blocked list. Every group closed on load; waiting on you first with each step shown; an entry naming him with no step is a harness fault; work outside open epics one uncounted group last while epic mode is on; reports and epics placed; what yoyo status prints. A design of its own so it does not collide with two revisions owed on the dashboard design.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T17:37:13.698975Z
-      reason: The section said the design was written before the code that builds the list was read and that the build would read it first. The build has since landed (Dec 2, 21:39 PST), so the section now says the grouping is built and where. Adds a coverage header naming the read model's blocked groups code and the code that decides whether work is inside an open epic. No rule of the design changes.
-    - action: amended
-      by: architect
-      at: 2026-12-04T03:55:03.912307Z
-      reason: 'yoyodyne-vq6b: the operator''s directions of Dec 3 2026 at about 18:31 and 18:36 PST. While epic mode is on, an entry is listed under a role only when the read model''s list of epic events starts a pass of that role for it, critical reports included; everything else goes under Outside the open epics, uncounted. A report not yet handled is never counted or worded as blocked, in either mode: it is listed apart under Reports not yet handled with its own count. Replaces the rule that a report naming no item is never outside the open epics. Names the build piece (yoyodyne-tg17). Checked against main 7adf819bda71.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T05:37:02.770671Z
-      reason: 'yoyodyne-tg17: approves the developer''s proposal amendment-73a9e523. While epic mode is on, a program manager''s entry the Lead Product Manager will not be woken for is a harness fault only where it names a member of an open epic, and is outside the open epics otherwise. An entry naming no work item counts as outside. The list of reports has one group for the program managers, because a report records the role it is addressed to and not the instance (internal/report/report.go at 16ec925459). No other rule changes.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T16:04:07.222657Z
-      reason: 'Reviewer report cfb39129 on yoyodyne-tg17: once that build lands, this design must say the December 3 rules are built and name the program managers'' report group ''For a program manager'', as the built code and docs/operations.md do (commit 83b9480e60 on the build''s branch). Held until the build closes so it never claims a build main does not have. No rule changes.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T21:24:30.358818Z
-      reason: 'Reviewer report 370cecf7 on dashboard fix 3 (yoyodyne-1tdx): the page design pass moves the operator''s group to the top of the page as the section Waiting on you, open on load, removes the top band, and puts the other groups in their own section, Waiting on a decision. This revision says so in Open and closed, flips the rejected alternative, updates what a reviewer checks, says the reports list sits where the page design places it, and names fix 3 as a build piece. No grouping or counting rule changes.'
-    - action: amended
-      by: architect
-      at: 2026-12-05T06:45:34.667247Z
-      reason: 'yoyodyne-o4zx: writes the change the developer proposed (amendment-c50e161a), approved this pass: the Build pieces section names the count of the entries Waiting on a fault in the harness as broken factory problems, built by that item. Each problem shows its entry''s own sentence. The kind that names the operator with no step counts whether or not epic mode is on; the kind whose role is never woken arises only with epic mode on. No grouping or counting rule changes. Checked against main b5a7b5c1853b.'
-    - action: amended
-      by: architect
-      at: 2026-12-06T03:15:24.131206Z
-      reason: 'Document upkeep against main bfbcdca89189: the check for whether a role is woken now follows the pacing record (yoyodyne-cibd), and the developer''s proposal amendment-3bf6737b says the same. Only this section changes; no grouping rule changes.'
-    - action: amended
-      by: architect
-      at: 2026-12-06T03:24:53.62598Z
-      reason: 'Reviewer report a6103b2e on yoyodyne-cibd: since that fix, whether a role is woken also depends on the harness''s record of pacing epic events in internal/epicwake. A role whose two passes for an event ended without settling it is no longer woken; the event moves to the Lead Product Manager, then onto status where it wakes nobody. Checked against the fix''s change at 98849892df7f. Held until the fix closes.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-12-03T02:49:10.634651Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4508, for document-4508.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-12-03T17:37:13.698975Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4696, for document-4696.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-12-04T03:55:03.912307Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5063, for document-5063.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-12-04T05:37:02.770671Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5073, for document-5073.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-12-04T16:04:07.222657Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5085, for document-5085.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 5
-      by: harness
-      at: 2026-12-04T21:24:30.358818Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5156, for document-5156.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 6
-      by: harness
-      at: 2026-12-05T06:45:34.667247Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5169, for document-5169.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 7
-      by: harness
-      at: 2026-12-06T03:15:24.131206Z
-      reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 16, for document-16.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 8
-      by: harness
-      at: 2026-12-06T03:24:53.62598Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5186, for document-5186.1 under the automatic approval policy
+revision: 9
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-06T03:24:53.62598Z
+    reason: 'Reviewer report a6103b2e on yoyodyne-cibd: since that fix, whether a role is woken also depends on the harness''s record of pacing epic events in internal/epicwake. A role whose two passes for an event ended without settling it is no longer woken; the event moves to the Lead Product Manager, then onto status where it wakes nobody. Checked against the fix''s change at 98849892df7f. Held until the fix closes.'
+approved:
+    policy: approvals.designs
+    revision: 9
+    by: harness
+    at: 2026-12-07T23:01:33.005514Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5515, for document-5515.1 under the automatic approval policy
 ---
 # The Blocked list in groups
+
+Part of: dashboard
 
 ## What this is for
 
