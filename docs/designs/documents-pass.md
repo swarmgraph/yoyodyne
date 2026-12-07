@@ -15,20 +15,20 @@ covers:
     - internal/dashboard
     - internal/orchestrator/headerlanding.go
     - internal/staleness
-checked_at: a53ed040fe313e5035b57726a78c1e989f10089d
+checked_at: e2db83a85a462f4ac02ae8d30d3cfd29c1074d55
 status: active
-revision: 9
+revision: 10
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T03:21:26.322353Z
-    reason: 'yoyodyne-oaq3: the developer moving the developing-yoyo guide found the path check passes a path under .git in a worktree, where .git is a file, and fails it only on the forge''s clone, where .git is a folder (report f7cc2352). This rules that a path whose first folder is one the link check already skips is passed over in every checkout, so the answer is the same everywhere.'
+    at: 2026-12-07T05:26:01.648613Z
+    reason: yoyodyne-ill2, answering the reviewer's reports 8cd3b952 and 452c1673. The stale report gives how many revisions an upstream document has had in all, because a short header cannot say how many came after the downstream document last spoke; the design said 'since' and now says what the code does. A revision is a placement only where parent or built changes, so sending a document again unchanged still records that its owner checked it; that rule lands as a follow-up after the build in progress.
 approved:
     policy: approvals.designs
-    revision: 9
+    revision: 10
     by: harness
-    at: 2026-12-07T03:21:26.322353Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5275, for document-5275.1 under the automatic approval policy
+    at: 2026-12-07T05:26:01.648613Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5291, for document-5291.1 under the automatic approval policy
 ---
 # One pass over the whole document set
 
@@ -115,7 +115,9 @@ The earlier entries stay in git: each landing that recorded a revision changed t
 - when a document last said something is the time on its `changed` line;
 - what changed upstream is, for each document upstream, its `amended` line, or its `changed` line where that is an amendment, a supersession or a retirement.
 
-So a document is reported stale exactly when it would be today. What is lost is the reason for an older amendment: where an upstream document changed more than once since a downstream document last said something, the report gives the latest change with its reason, says how many revisions the upstream document has had since, and names `git log -p` on its path as where the earlier ones are. The work item report reads the same lines against each item's admission time and says the same.
+So a document is reported stale exactly when it would be today. What is lost is the reason for an older amendment: where an upstream document changed more than once since a downstream document last said something, the report gives the latest change with its reason, says how many revisions the upstream document has had in all, and names `git log -p` on its path as where the earlier ones are. The work item report reads the same lines against each item's admission time and says the same.
+
+The count is of revisions in all, not of revisions since the downstream document last said something, because a short header cannot say how many came after a given moment: that needs the time of every amendment, which is the history this decision takes out of the header. Rejected: adding the latest amendment's revision number to the header, which would give the revisions since that amendment, a different count that answers no question the reader of the report is asking.
 
 The approval state reads `approved` and `since`: approved when `since` is zero, amended when it is not. Whether a document stood approved before a rewording is read the same way.
 
@@ -134,6 +136,8 @@ The operator decided on December 6, 2026 at about 16:50 PST that the existing do
 **A placement says nothing new, and is recorded so.** A placement is a revision by the document's owner, through the ordinary route, that names `parent` and changes no text below the header. The same write shortens the header. Where the owner has read enough of the document to say how much of it is built, it also sets `built`; otherwise it leaves `built` out, and the upkeep run fills it in as decision 3 says.
 
 The store records such a revision as a placement, which it treats as it treats a revision that only gives goals their identifiers: it raises `revision`, does not replace `changed` or `amended`, and does not count in `since`. The store decides this itself: a revision is a placement when the text below the header is exactly what it was apart from the `Part of` line, and the header differs only in `parent`, `built` and its form. Without this, the code that shortens headers records every placement as an amendment, so on the day of the pass about a hundred documents would read as amended, and the stale report and the work item report would flag everything that names them, though nothing they say changed. This is a piece of its own, about 150 lines with tests in `internal/artifact` and `internal/staleness`, which follows the piece that shortens headers and comes before the pass. A test there shows that a placed design leaves a part description that supports it, and a work item admitted against it, not stale.
+
+**Sending a document again unchanged is not a placement.** A placement also needs `parent` or `built` to differ from what the header held. A revision that changes nothing at all, below the header or in `parent` and `built`, is an ordinary revision, recorded as it was before placements existed: it replaces `changed`, and so it is how an owner records that they read what changed upstream and found nothing in their document to change, which clears the document from the stale report. Rejected: recording it as a placement, which would leave such a document in the stale report until its owner made a change it does not need. This rule is a follow-up of about 50 lines with a test in `internal/artifact`, after the build of the placement record (yoyodyne-ill2) lands as admitted; until then an unchanged revision is recorded as a placement and does not clear the stale report, which costs little because the placement pass starts only once that build lands.
 
 **The `Part of` line is kept by the harness, not the owner.** The weekly header landing (`internal/orchestrator/headerlanding.go`) rewrites a `Part of` line that no longer matches the chain of parents, beside `checked_at` and `built`, with no revision, and its check before landing refuses any other change to the text. So a document placed under a part description before that part names the overview is brought up to date by the harness when the part is placed, and its owner does not write it again. This replaces, for that one case, putting the document on the list of documents due as needs update (decision 14). It is about 100 lines with tests, and goes with the piece that writes `built` in the header landing (decision 3) if that has not landed.
 
