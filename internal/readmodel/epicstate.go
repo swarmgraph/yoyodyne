@@ -1132,7 +1132,7 @@ func (s *epicStandings) member(epic epicscope.Epic, entry epicprogress.Entry, id
 		// An item the queue could not explain is often waiting on claimed work it
 		// could not see; said that way, it is not left as a question for anyone.
 		if group.Kind == backlog.HeldUnread {
-			if waits := s.waitsOnUnfinished(id); len(waits) > 0 {
+			if waits := s.waitsOnUnfinished(id, offeredOnceFinished); len(waits) > 0 {
 				return epicMember{waits: waits}, nil
 			}
 		}
@@ -1143,6 +1143,8 @@ func (s *epicStandings) member(epic epicscope.Epic, entry epicprogress.Entry, id
 			return waits(MoverNobody, "waits for work the development manager decided to wait for")
 		case group.Kind == backlog.HeldWaitingOn || group.Kind == backlog.HeldInherited || group.Kind == backlog.HeldCovered:
 			return s.waitsOnItems(epic, id), nil
+		case group.Kind == backlog.HeldByConversation:
+			return s.carriedByConversation(epic, id, group.Mover), nil
 		case group.Mover == MoverHarness:
 			return epicMember{underway: true}, nil
 		}
@@ -1167,7 +1169,7 @@ func (s *epicStandings) member(epic epicscope.Epic, entry epicprogress.Entry, id
 	if _, held := s.held[id]; held {
 		return stopped(MoverDevelopmentManager)
 	}
-	if waits := s.waitsOnUnfinished(id); len(waits) > 0 {
+	if waits := s.waitsOnUnfinished(id, offeredOnceFinished); len(waits) > 0 {
 		return epicMember{waits: waits}, nil
 	}
 	return waits(MoverDevelopmentManager, "is neither running, ready nor held: find out why")
@@ -1647,16 +1649,63 @@ func (s *epicStandings) waitsOnItems(epic epicscope.Epic, id string) epicMember 
 	return member
 }
 
+// carriedByConversation is a member the tracker holds for a role's conversation,
+// read as point 9 of when each role runs says
+// (docs/designs/epic-mode-second-part.md). While a piece broken out of it, or an
+// item it or an item it was broken out of depends on through a blocking link,
+// is unfinished, it waits on that work, owned by nobody, so it is no role's
+// step and wakes no pass. Once all of that is finished, a member with at least
+// one piece is the Lead Product Manager's to close, whichever role's
+// conversation holds it, because closing an item is hers; any other member goes
+// back to the role whose conversation holds it, carrier.
+func (s *epicStandings) carriedByConversation(epic epicscope.Epic, id string, carrier Mover) epicMember {
+	inside := s.view.Items(epic)
+	var member epicMember
+	var pieces, open []string
+	for child, item := range s.items {
+		if item.DecomposedFrom() == id {
+			pieces = append(pieces, child)
+			if !s.done(child) {
+				open = append(open, child)
+			}
+		}
+	}
+	slices.Sort(open)
+	if len(open) > 0 {
+		named := make([]string, 0, len(open))
+		for _, piece := range open {
+			named = append(named, s.name(piece, ""))
+			member.onMember = member.onMember || slices.Contains(inside, piece)
+		}
+		member.waits = append(member.waits, EpicWait{Owner: MoverNobody, Says: fmt.Sprintf(
+			"%s waits for the pieces broken out of it that are not finished: %s. No role has a step on it until they are.", s.name(id, ""), strings.Join(named, ", "))})
+	}
+	member.waits = append(member.waits, s.waitsOnUnfinished(id, "and no role has a step on it until that is finished", open...)...)
+	if len(member.waits) > 0 {
+		return member
+	}
+	if len(pieces) > 0 {
+		return epicMember{waits: []EpicWait{s.wait(id, MoverProductManager, "close",
+			"has every piece broken out of it finished, and is the %s's to close once those pieces together do what it asked", domain.RoleProductManager.Title())}}
+	}
+	return epicMember{waits: []EpicWait{s.wait(id, carrier, "", "%s", epicHoldSays[backlog.HeldByConversation])}}
+}
+
 // waitsOnUnfinished is what holds a member the queue could not explain, where
 // it waits on unfinished work: each item it, or an item it was broken out of,
 // depends on, named with its state. The queue reads a dependency against the
 // backlog alone, so work somebody has claimed, which has left the backlog, is
 // what it cannot see; the standing has read the claimed work too. Nothing is
 // returned where nothing it depends on is unfinished, which is the only case
-// where why the tracker does not offer it is still unknown.
-func (s *epicStandings) waitsOnUnfinished(id string) []EpicWait {
+// where why the tracker does not offer it is still unknown. then is what each
+// wait says follows once that work is finished, and an item in already is left
+// out, because the caller has named it another way.
+func (s *epicStandings) waitsOnUnfinished(id, then string, already ...string) []EpicWait {
 	var waits []EpicWait
 	named := map[string]bool{}
+	for _, on := range already {
+		named[on] = true
+	}
 	seen := map[string]bool{}
 	for above := id; above != "" && !seen[above]; above = s.items[above].DecomposedFrom() {
 		seen[above] = true
@@ -1669,13 +1718,17 @@ func (s *epicStandings) waitsOnUnfinished(id string) []EpicWait {
 			if above != id {
 				through = ", through " + s.name(above, "") + ", which it was broken out of,"
 			}
-			waits = append(waits, EpicWait{Owner: MoverNobody, Says: fmt.Sprintf("%s waits%s for %s, which is %s, and is offered once that is finished.",
-				s.name(id, ""), through, s.name(on, ""), beads.StatusWords(s.statusOf(above, on)))})
+			waits = append(waits, EpicWait{Owner: MoverNobody, Says: fmt.Sprintf("%s waits%s for %s, which is %s, %s.",
+				s.name(id, ""), through, s.name(on, ""), beads.StatusWords(s.statusOf(above, on)), then)})
 		}
 	}
 	slices.SortFunc(waits, func(a, b EpicWait) int { return strings.Compare(a.Says, b.Says) })
 	return waits
 }
+
+// offeredOnceFinished is what follows for a member a run carries once the work
+// it waits on is finished.
+const offeredOnceFinished = "and is offered once that is finished"
 
 // statusOf is the tracker status of the item on, which the item from depends
 // on: the item's own where it was read, and otherwise what the dependency
