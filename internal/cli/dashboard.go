@@ -51,6 +51,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
+	"github.com/mason-bryant/yoyodyne/internal/maystart"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/slack"
@@ -552,6 +553,16 @@ func (r dashboardReader) DesignDocuments(ctx context.Context) (readmodel.DesignD
 		Remote:        resolved.Config.Execution.Remote,
 		Budget:        loaded.budget,
 		UpkeepRoom:    loaded.upkeepRoom,
+		// The page draws the document tree, and says which documents due can
+		// be worked now by the open epics `yoyo document due` reads.
+		Tree: true,
+		Scope: func(ctx context.Context) (maystart.Scope, error) {
+			scope, problem := documentEpicScope(ctx, loaded.configPath)
+			if problem != "" {
+				return maystart.Scope{}, errors.New(problem)
+			}
+			return scope, nil
+		},
 	}
 	// A state root that cannot be resolved costs the Open links, which the
 	// reading says, and nothing else.
@@ -561,6 +572,21 @@ func (r dashboardReader) DesignDocuments(ctx context.Context) (readmodel.DesignD
 		sources.Held = func() ([]readmodel.HeldDocument, error) { return readmodel.ReadHeldDocuments(stateRoot, product) }
 	}
 	return readmodel.ReadDesignDocuments(ctx, sources)
+}
+
+// DocumentText is one file as the target branch holds it at commit, read from
+// the repository's Git objects rather than its checkout, for the dashboard's
+// page for one document.
+func (r dashboardReader) DocumentText(ctx context.Context, commit, path string) ([]byte, error) {
+	resolved, err := loadConfiguration(r.configPath)
+	if err != nil {
+		return nil, err
+	}
+	repository, err := resolvePath(config.ProjectDirectory(resolved.Path), resolved.Config.Product.Repository)
+	if err != nil {
+		return nil, fmt.Errorf("resolve product repository: %w", err)
+	}
+	return doccoverage.Git{Process: execution.OSProcessRunner{}, Directory: repository}.Show(ctx, commit, path)
 }
 
 // workItemSources opens the tracker and the run store one work item is read

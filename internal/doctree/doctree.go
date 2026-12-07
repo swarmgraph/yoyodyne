@@ -193,13 +193,21 @@ func Chain(parents map[string]string, id string) []string {
 // Level is the document's level: 0 for the overview, 1 for a part description
 // and the product home, and otherwise its depth under the overview, at least 2.
 func (t Tree) Level(node Node) int {
-	switch artifact.Kind(node.Kind) {
+	return LevelOf(node.Kind, t.Chain(node.ID), t.Overview)
+}
+
+// LevelOf is the level of a document of kind whose chain of parents, the top
+// first, is chain, in a tree whose overview is overview. It is Tree.Level for
+// a reader that holds the parents rather than a Tree, such as the dashboard's
+// tree page.
+func LevelOf(kind string, chain []string, overview string) int {
+	switch artifact.Kind(kind) {
 	case artifact.KindOverview:
 		return 0
 	case artifact.KindPart, artifact.KindBrief, artifact.KindGoals, artifact.KindNonGoals, artifact.KindRules:
 		return 1
 	}
-	if chain := t.Chain(node.ID); len(chain) > 2 && chain[0] == t.Overview {
+	if len(chain) > 2 && overview != "" && chain[0] == overview {
 		return len(chain)
 	}
 	return 2

@@ -1,0 +1,172 @@
+package readmodel
+
+// The document tree the Design Documents page draws (docs/designs/
+// documents-pass.md, decision 17), and the page for one document its lines
+// link to. Both are read from the target branch at the commit the page's
+// reading was taken at: the tree's sizes from the files Git holds there,
+// through the reading copy where there is one, and one document's text from
+// Git itself, never from the project's checkout.
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+
+	"github.com/mason-bryant/yoyodyne/internal/artifact"
+	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
+	"github.com/mason-bryant/yoyodyne/internal/doclink"
+	"github.com/mason-bryant/yoyodyne/internal/doctree"
+)
+
+// TreeDocument is one document in the tree as the page draws its line: where
+// it sits, its size against its level's limit, and the address of its own
+// page. Where it stands against the code is on the same id in Documents.
+type TreeDocument struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	Kind  string `json:"kind"`
+	Path  string `json:"path"`
+	// Parent is the id the document names as its parent, empty for the
+	// overview and for a document not placed yet.
+	Parent string `json:"parent,omitempty"`
+	Built  string `json:"built,omitempty"`
+	// Level is its level in the tree, and Limit the most text that level may
+	// hold below the header (decision 12).
+	Level int `json:"level"`
+	Limit int `json:"limit"`
+	// Bytes is the size of its text below the header at the reading's commit,
+	// and -1 where that could not be read; SizeProblem then says why.
+	Bytes       int    `json:"bytes"`
+	SizeProblem string `json:"size_problem,omitempty"`
+	// Address is the dashboard's own page for this one document.
+	Address string `json:"address"`
+}
+
+// documentIDShape is what a document id may be: its file name without the
+// extension, as the artifact store names documents.
+var documentIDShape = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
+
+// ValidDocumentID reports an id of the shape a document's may have, so a path
+// carrying anything else is refused before anything is read.
+func ValidDocumentID(id string) bool {
+	return documentIDShape.MatchString(id) && !strings.Contains(id, "..")
+}
+
+// DocumentAddress is the dashboard's page for one document.
+func DocumentAddress(id string) string { return "/documents/" + url.PathEscape(id) }
+
+// inTree reports a document the tree holds: anything in force but invariants
+// and what sits in the history folder (doctree.Read).
+func inTree(document doccoverage.Document) bool {
+	return document.Kind != doccoverage.KindInvariant && !doclink.InHistory(document.Path)
+}
+
+// readTree is every document in the tree, in the order given, with the
+// overview's id. Each size is read at head: from the reading copy in
+// copyFolder where there is one, and otherwise from Git. One that cannot be
+// read costs that line's size and nothing else.
+func readTree(ctx context.Context, git doccoverage.Git, documents []doccoverage.Document, head, copyFolder string) ([]TreeDocument, string) {
+	parents := map[string]string{}
+	overview := ""
+	for _, document := range documents {
+		if !inTree(document) {
+			continue
+		}
+		parents[document.ID] = document.Parent
+		if document.Kind == string(artifact.KindOverview) {
+			overview = document.ID
+		}
+	}
+	tree := []TreeDocument{}
+	for _, document := range documents {
+		if !inTree(document) {
+			continue
+		}
+		level := doctree.LevelOf(document.Kind, doctree.Chain(parents, document.ID), overview)
+		line := TreeDocument{
+			ID: document.ID, Title: document.Title, Kind: document.Kind, Path: document.Path,
+			Parent: document.Parent, Built: document.BuiltLabel(),
+			Level: level, Limit: doctree.Limit(level), Bytes: -1,
+			Address: DocumentAddress(document.ID),
+		}
+		content, err := documentAt(ctx, git, head, copyFolder, document.Path)
+		if err == nil {
+			var body string
+			if body, err = artifact.DocumentBody(content); err == nil {
+				line.Bytes = len(strings.TrimSpace(body))
+			}
+		}
+		if err != nil {
+			line.SizeProblem = err.Error()
+		}
+		tree = append(tree, line)
+	}
+	return tree, overview
+}
+
+// documentAt is one document's file at head, from the reading copy where it
+// holds it and otherwise from Git.
+func documentAt(ctx context.Context, git doccoverage.Git, head, copyFolder, path string) ([]byte, error) {
+	if copyFolder != "" {
+		if content, err := os.ReadFile(filepath.Join(copyFolder, filepath.FromSlash(path))); err == nil {
+			return content, nil
+		}
+	}
+	return git.Show(ctx, head, path)
+}
+
+// ErrNoSuchDocument is an id that names no document in the tree the page's
+// latest reading holds.
+var ErrNoSuchDocument = errors.New("no document in the tree is recorded under that id")
+
+// DocumentPage is one document as the target branch holds it at the commit
+// the tree page's reading was taken at: its header and its text exactly as
+// written, not turned into formatted text.
+type DocumentPage struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	Kind  string `json:"kind"`
+	Path  string `json:"path"`
+	// Commit is the commit the text was read at, the one the tree page names.
+	Commit string `json:"commit"`
+	// Header is the YAML between the document's fences, and Text everything
+	// below it.
+	Header string `json:"header"`
+	Text   string `json:"text"`
+}
+
+// FindTreeDocument is the line for id in the reading's tree.
+func (d DesignDocuments) FindTreeDocument(id string) (TreeDocument, bool) {
+	for _, line := range d.Tree {
+		if line.ID == id {
+			return line, true
+		}
+	}
+	return TreeDocument{}, false
+}
+
+// ReadDocumentPage is the page for the document id names, read at the commit
+// the reading was taken at by read, which reads one file from Git at a commit.
+// An id the reading's tree does not hold is ErrNoSuchDocument.
+func ReadDocumentPage(ctx context.Context, reading DesignDocuments, id string, read func(ctx context.Context, commit, path string) ([]byte, error)) (DocumentPage, error) {
+	line, found := reading.FindTreeDocument(id)
+	if !found {
+		return DocumentPage{}, ErrNoSuchDocument
+	}
+	content, err := read(ctx, reading.Commit, line.Path)
+	if err != nil {
+		return DocumentPage{}, fmt.Errorf("read %s at %s: %w", line.Path, shortCommit(reading.Commit), err)
+	}
+	page := DocumentPage{ID: line.ID, Title: line.Title, Kind: line.Kind, Path: line.Path, Commit: reading.Commit}
+	if page.Header, page.Text, err = artifact.DocumentParts(content); err != nil {
+		// A file whose header cannot be told apart is still shown, whole.
+		page.Header, page.Text = "", string(content)
+	}
+	page.Text = strings.TrimLeft(page.Text, "\n")
+	return page, nil
+}

@@ -8536,28 +8536,63 @@ take the page's light or dark colours.
 
 The link "Design Documents" in the main page's header, with the number of
 documents due beside it, opens the Design Documents page, at `/documents`,
-which lists `/api/documents`: every design, specification, decision, and
-scoped invariant whose header names the code it covers, and every design the
-review of every design against the code or a check put on the list. It uses
+which draws `/api/documents`: every document in the document tree, and where
+each design, specification, decision, and scoped invariant whose header names
+the code it covers stands against it, with every design the review of every
+design against the code or a check put on the list. It uses
 the main page's token, reads the documents once a minute, and changes nothing.
-It reads only the documents' headers, the record of document checks, and the
-target branch's history, so it makes no provider call and spends nothing.
+It reads only the documents' headers, their text as the target branch holds
+it, the record of document checks, the target branch's history, and, while epic
+mode is on, the open epics as `yoyo document due` reads them, so it makes no
+provider call and spends nothing.
 
-Documents are grouped by state, each state written as words beside its
-colour: **needs update**, where the last check found the document untrue;
-**needs review**, where the last check could not tell, code it covers has
-changed since it was last checked, or it was never checked; and **current**, hidden until you tick "show the
-documents that are current". Each document shows how many days it has been
-behind the code, what the last check found, how many commits to its code
-landed since, a link to the forge's comparison of those commits where the
-remote is on GitHub, and an Open link. The Open link opens the document in the
-editor `services.dashboard.editor` names, VS Code by default, in the harness's
-own copy of the documents as the target branch holds them, kept under the
-state root and replaced when the branch moves, never your checkout. The
-summary at the top also says how many code files no part description covers,
-which are due a part description and which `yoyo document uncovered` lists.
+The page draws the document tree: the overview at the top, each document under
+the parent its header names, and a last branch, "Not placed in the document
+tree yet", for every document that names no parent. Each branch opens and
+closes with a caret; at first the overview and the documents directly under it
+are shown and everything deeper is closed, and a branch you open or close stays
+so as the page reads again. A branch says how many documents sit directly under
+it and how many there and below need work.
 
-While epic mode is on, a group above needs update lists the documents kept
+Each line shows the document's built value first, in square brackets, then its
+state written as words beside its colour: **needs update**, where the last
+check found the document untrue; **needs review**, where the last check could
+not tell, code it covers has changed since it was last checked, or it was never
+checked; **current**; or **covers no code** for a document with no code to be
+checked against. While epic mode is on, a document due that no open epic covers
+also says **held until epic mode ends**. Then come the document's name, its
+kind and level, its path, and its size: the bytes of text below its header
+against the limit its level allows, saying so where it is over. Under those, a
+document that covers code shows how many days it has been behind the code, what
+the last check found, how many commits to its code landed since, a link to the
+forge's comparison of those commits where the remote is on GitHub, and an Open
+link. The Open link opens the document in the editor
+`services.dashboard.editor` names, VS Code by default, in the harness's own
+copy of the documents as the target branch holds them, kept under the state
+root and replaced when the branch moves, never your checkout.
+
+A document's name opens the dashboard's own page for that one document, at
+`/documents/<id>`, in a tab of its own; a click with Cmd, Ctrl or the middle
+button does the same, as your browser handles it. That page shows the document
+as the target branch holds it at the commit the Design Documents page was read
+at, and names that commit: its header and its whole text exactly as written,
+not formatted. It reads the file from Git, never from your checkout, through
+`/api/documents/<id>`, which needs the token like every other reading; a new
+tab already has the token from the browser's storage. An id that names no
+document in the tree is answered as any path the dashboard does not serve.
+
+The summary at the top says how many documents need work, how many of those
+need an update and how many a review, and, while epic mode is on, how many of
+them can be worked now and how many are held until epic mode ends. It also says how
+many code files no part description covers, which are due a part description
+and which `yoyo document uncovered` lists. Contradictions between documents are
+not counted yet, and the page says so. Above the tree, a choice shows every
+document, only those needing review, only those needing an update, or those
+needing either, and a switch beside it shows only what can be worked now; while
+either is set, every branch holding a match is drawn open, and a branch with no
+match is not drawn.
+
+While epic mode is on, a group above the tree lists the documents kept
 waiting for the epics, each with **kept waiting** written beside it, or **kept
 by your answer** once you have answered to keep it, and who has to act next, as
 `yoyo status` lists them (see
