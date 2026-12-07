@@ -2377,9 +2377,16 @@ that owns it, and the command that reaches that role. It exists because these
 documents live in directories every developer's diff refuses, so a defect in one
 is nobody's to fix but the owner's: the checks that read them during a run
 escalate what they find instead of failing, and this is where it fails. Run it
-after you edit one of these documents; nothing else you run will go red on what
-you wrote. A broken link written anywhere else is a developer's, and it fails in
-the check that found it rather than here.
+after you edit one of these documents; apart from the case below, nothing else
+you run will go red on what you wrote. A broken link written anywhere else is a
+developer's, and it fails in the check that found it rather than here. A link in
+one of these documents that names a file or folder the change in hand moved or
+deleted, one there at the commit the change starts from, fails `make test` as
+well as this command, because that change is the one to stop: it puts the file
+back, and the move lands once the document's owner has pointed the link at the
+new place. A link to a file an earlier change moved, or whose fragment names a
+heading its file does not carry, is only reported to the owner, like every
+other defect in these documents.
 
 ### Goals, and the work attributed to them
 

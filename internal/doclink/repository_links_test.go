@@ -10,6 +10,7 @@ package doclink_test
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -44,7 +45,16 @@ func TestThisRepositoryOwnDocumentationLinksResolve(t *testing.T) {
 	if err != nil {
 		t.Logf("this repository's configuration could not be read (%v); the default artifact homes decide which broken links are escalated rather than failed", err)
 	}
-	governeddoc.Report(cfg, linkDefects(problems), t.Errorf, governeddoc.Escalate)
+	movedHere, found := movedByChange(repositoryRoot)
+	if !found {
+		// Without the commit the change starts from, nothing can say which gone
+		// files this change moved, so every link to one is failed. That is the
+		// stricter answer, which is the right way to be wrong: a link failed that
+		// could have been reported costs one message, and the reverse lets a move
+		// land with the link left behind.
+		t.Log("the commit this change starts from could not be found (no merge base with origin/main or main); every link to a file that is gone is reported as one to fix here")
+	}
+	reportLinkProblems(cfg, problems, movedHere, t.Errorf, governeddoc.Escalate)
 }
 
 // A broken link in a document no developer may edit is escalated, and one in a
@@ -121,6 +131,71 @@ func linkDefects(problems []doclink.Problem) []governeddoc.Defect {
 		defects = append(defects, governeddoc.Defect{Path: problem.Path, Detail: detail})
 	}
 	return defects
+}
+
+// movedByChange answers, for a repository path, whether the change in this
+// checkout moved or deleted it: whether it was there at the commit the change
+// starts from. That commit is the merge base of HEAD with origin/main, or main
+// where there is no origin/main, the same base make test reads the change from
+// (scripts/check-scope.sh). The second result is false where neither gives one,
+// and the answer is then yes for every path.
+func movedByChange(root string) (func(path string) bool, bool) {
+	for _, candidate := range []string{"origin/main", "main"} {
+		output, err := exec.Command("git", "-C", root, "merge-base", "HEAD", candidate).Output()
+		if err != nil {
+			continue
+		}
+		base := strings.TrimSpace(string(output))
+		return func(path string) bool {
+			return exec.Command("git", "-C", root, "cat-file", "-e", base+":"+path).Run() == nil
+		}, true
+	}
+	return func(string) bool { return true }, false
+}
+
+// reportLinkProblems hands each broken link to the reporter it belongs to.
+//
+// A link naming a file that this change moved or deleted fails wherever it is
+// written, a document no developer's change may edit included (Problem.Gone
+// says why such a link can only have been broken by a move or a deletion), and
+// failing that change is the only point at which anybody can stop the move
+// landing with the link left behind. movedHere says whether the change in hand
+// is the one that moved it. A link to a file an earlier change already moved is
+// not this change's doing, and goes through internal/governeddoc with every
+// other broken link — a fragment naming a heading its file does not carry among
+// them — which fails it where the change may edit the document and escalates it
+// to the document's owner where it may not. Failing it here instead would stop
+// every change on main, none of which can edit the document, until its owner
+// repointed it.
+//
+// Each is reported one at a time rather than as a count: what a reader needs is
+// the file, the line, and the target, and a tally sends them looking.
+func reportLinkProblems(cfg config.Config, problems []doclink.Problem, movedHere func(path string) bool, fail, escalate func(string, ...any)) {
+	var defects []governeddoc.Defect
+	for _, problem := range problems {
+		detail := fmt.Sprintf("line %d: %s", problem.Line, problem.Reason)
+		defect := governeddoc.Defect{Path: problem.Path, Detail: detail}
+		if !problem.Gone() || !movedHere(problem.Missing) {
+			defects = append(defects, defect)
+			continue
+		}
+		fail("%s line %d: %s. %s", problem.Path, problem.Line, problem.Reason, goneRemedy(cfg, defect, problem.Missing))
+	}
+	governeddoc.Report(cfg, defects, fail, escalate)
+}
+
+// goneRemedy says what puts right a link to a file that is no longer there,
+// which depends on whether the change in hand may edit the document making it.
+func goneRemedy(cfg config.Config, defect governeddoc.Defect, missing string) string {
+	entry := governeddoc.Route(cfg, defect)[0]
+	if entry.Yours {
+		return fmt.Sprintf("This change moved or deleted %s: point the link at where it went, or put it back", missing)
+	}
+	owner := "the Lead Product Manager, who admits a change to it"
+	if entry.Owner != "" {
+		owner = "the " + entry.Owner.Title()
+	}
+	return fmt.Sprintf("This change moved or deleted %s, and a change that does fails while a document still links to it. This document is not one a developer's change may edit: put %s back where the link expects it, and the move can land once %s has pointed the link at the new place", missing, missing, owner)
 }
 
 // configurationAt is the configuration governing root, discovered the way the
