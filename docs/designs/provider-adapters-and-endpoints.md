@@ -11,73 +11,26 @@ covers:
     - internal/config/endpoints.go
     - internal/spend
     - internal/cost
-checked_at: 9bda2e432b468e060fc0f056cddf93dd345abf54
+checked_at: d941adcaa2d91c346f403009860d136c3e5d8314
+built: partly built
+parent: provider-adapters
 status: active
-revisions:
-    - action: amended
-      by: architect
-      at: 2026-10-02T03:00:00Z
-      reason: Operator-approved read-only Codex inspection for reviewers and management roles replaces the earlier evidence-confinement requirement; external actions remain disabled and native resume preserves the launch policy.
-    - action: created
-      by: architect
-      at: 2026-09-07T19:30:00Z
-      reason: promoted from the operator's multi-provider scoping question (yoyodyne-ifd.337) under the goals clause admitting multiple providers behind one adapter contract
-    - action: amended
-      by: architect
-      at: 2026-09-26T19:54:03Z
-      reason: yoyodyne-ifd.437.7 - 'posture' replaced with 'tool access' in the eligibility and failover rules; nothing about either rule changes (wording from approved amendment 5eca2c89)
-    - action: amended
-      by: architect
-      at: 2026-09-25T04:56:31Z
-      reason: 'yoyodyne-ifd.352 - all five roles on Codex scoped: one confinement obstacle shared by the four evidence-only roles, gated on a harness-side probe, with the management roles'' output contract shown to be the harness''s already; the probe, the confinement layer, and the conversation adapter are the three slices'
-    - action: amended
-      by: architect
-      at: 2026-10-21T07:25:44.860152Z
-      reason: 'The usage and cost design is now on main, so this design links it for what usage and cost reporting means. With it, three decided changes: configuration discovery is also kept from the account''s own provider home and the Claude Code reviewer gets read-only tools over the run''s worktree while management roles get none (both approved October 18); the per-run Codex home lives under the machine home, not in ~/.codex (ruled October 17); and the adapter contract names the sub-agent ability and links its design.'
-    - action: amended
-      by: architect
-      at: 2026-10-26T23:49:21.104872Z
-      reason: 'Brings the adapter contract into line with guarantee 5 of the design for one owner for each guarantee, which landed on October 25: an adapter returns its best result together with any error so a priced ending is kept, and only internal/cost decodes cost events. The earlier sentence that an adapter reads its provider''s events into the cost counters contradicted that design''s check in make test. Written from reads at main dba8cf1f.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T09:36:39.033155Z
-      reason: Brings the design into line with the code, as the review's second reading for providers found it at 848d86190. It says what is built. It keeps the rule against the account's own Codex settings, choosing a list of what to allow over today's list of keys to remove. It records the Claude Code adapter's cost reading as unbuilt work shared with the usage and cost design. It adds the reviewer's read-only git shell and counts one usage record per invocation.
-    - action: amended
-      by: architect
-      at: 2026-12-03T15:07:55.977485Z
-      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers, taken from its own table of where each rule is built: endpoint eligibility, the two provider adapters, the endpoint configuration, usage records and cost reading, each confirmed by listing this morning. The section is resent word for word; nothing the design says changes.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T22:30:05.575817Z
-      reason: 'Architect read access grant piece (yoyodyne-eslc), on the reviewer''s report 3ef0f6b7 and the refusal of the previous revision: the design said Claude Code management roles get no tools, but the decision on the architect reading a clean checkout of main gives the architect the reviewer''s reading tools there, and none on Codex until a sandbox profile confines reads (its point 6). The grant piece''s approved change was waiting in the merge queue when this was written, so sending is held until that piece closes. The role list, the table under Where this stands, the failover paragraph and the reviewer''s check line now say so; how tool results count toward summarizing is left to that decision. Hyphenated words are replaced with plain phrases.'
-approvals:
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-10-21T07:25:44.860152Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1401, for document-1401.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 5
-      by: harness
-      at: 2026-10-26T23:49:21.104872Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1821, for document-1821.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 6
-      by: harness
-      at: 2026-11-22T09:36:39.033155Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3437, for document-3437.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 7
-      by: harness
-      at: 2026-12-03T15:07:55.977485Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4597, for document-4597.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 8
-      by: harness
-      at: 2026-12-03T22:30:05.575817Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4966, for document-4966.1 under the automatic approval policy
+revision: 9
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-03T22:30:05.575817Z
+    reason: 'Architect read access grant piece (yoyodyne-eslc), on the reviewer''s report 3ef0f6b7 and the refusal of the previous revision: the design said Claude Code management roles get no tools, but the decision on the architect reading a clean checkout of main gives the architect the reviewer''s reading tools there, and none on Codex until a sandbox profile confines reads (its point 6). The grant piece''s approved change was waiting in the merge queue when this was written, so sending is held until that piece closes. The role list, the table under Where this stands, the failover paragraph and the reviewer''s check line now say so; how tool results count toward summarizing is left to that decision. Hyphenated words are replaced with plain phrases.'
+approved:
+    policy: approvals.designs
+    revision: 9
+    by: harness
+    at: 2026-12-07T21:24:07.433006Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5485, for document-5485.1 under the automatic approval policy
 ---
 # Provider adapters and execution endpoints
+
+Part of: provider-adapters
 
 **What this is for.** The goals require multiple providers behind one adapter contract. This design owns four things:
 
