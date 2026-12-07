@@ -16,7 +16,7 @@ instead of judging the branch, and `yoyo review --compare` reports what the
 collected ones amount to: per severity, how many of the baseline reviewer's
 findings the shadow also anchored to, how many it missed, and how many it raised
 alone, with each side's own cost from its own event log.
-[The operator documentation](../work.md#measuring-the-reviewer-against-itself)
+[The operator documentation](../guides/work/what-the-reviewer-is-shown.md#measuring-the-reviewer-against-itself)
 describes both.
 
 ## What is blocked

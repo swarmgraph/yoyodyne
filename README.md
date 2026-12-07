@@ -438,14 +438,20 @@ exist. With branch protection, enable the repository's **"Allow auto-merge"**
 setting and permit merge commits, so the forge merges once your required checks
 pass. [Publishing through pull
 requests](docs/configuration.md#publishing-through-pull-requests) has what each
-combination does, and [how work flows](docs/work.md) what happens when a merge
+combination does, and [how work flows](docs/guides/work/landing-a-change.md) what happens when a merge
 is dropped.
 
 ## Further reading
 
 - [The conversation](docs/guides/conversation/the-conversation.md) — proposals, steering, directives,
   and the other agents.
-- [How work flows](docs/work.md) — after you approve an item, and publishing.
+- How work flows after you approve an item:
+  [how a run carries an approved item](docs/guides/work/running-an-item.md),
+  [what the reviewer is shown](docs/guides/work/what-the-reviewer-is-shown.md),
+  and [landing an approved change](docs/guides/work/landing-a-change.md)
+  (integration, publishing and merge queues);
+  [docs/work.md](docs/work.md) still has how a run ends and letting the
+  harness choose the work.
 - [What comes back to you](docs/guides/reporting/README.md) — cost, reports, and Slack.
 - [Artifacts, goals, and invariants](docs/artifacts.md) — the documents work
   traces to.

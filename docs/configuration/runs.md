@@ -192,7 +192,7 @@ The reviewer is shown a copy of the change held to three limits, and the size
 check in front of the checks measures the change against the same three, so a
 change the check lets through is the change the reviewer is shown whole. A merge
 queue candidate's own review is rendered under them too
-([work](../work.md) says what each does). The developer is told the same three
+([work](../guides/work/what-the-reviewer-is-shown.md) says what each does). The developer is told the same three
 numbers when its run starts. A project sets them under
 `review_limits`; each one left out keeps its default:
 

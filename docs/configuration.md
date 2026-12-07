@@ -1272,8 +1272,8 @@ found. The list is replaced wholesale rather than merged, as `checks` is.
 **There is no default, and that is the point.** A project that names none is
 shown none, and the section says so — that what the product ships is not
 written down here, rather than that the repository holds no documentation.
-Yoyodyne's own documentation layout is nineteen generic paths (`docs/work.md`,
-`docs/guides/reporting/what-the-work-cost.md`, `docs/operations.md`, and sixteen
+Yoyodyne's own documentation layout is twenty-two generic paths (`docs/work.md`,
+`docs/guides/reporting/what-the-work-cost.md`, `docs/operations.md`, and nineteen
 more), and a repository
 that happens to hold a file at one of them means something else by it. Handing
 those to an adopting project's Lead Product Manager labeled "what the product
@@ -1283,7 +1283,8 @@ which it identifies by the Go module that repository declares, and every other
 project is shown what it names and nothing else.
 
 **What Yoyodyne itself carries**, from that set, is `README.md`; the six
-operator documents the README split put beside it — [the conversation guide](guides/conversation/the-conversation.md), every file of it, [how work flows](work.md), [what comes back to
+operator documents the README split put beside it — [the conversation guide](guides/conversation/the-conversation.md), every file of it, [how work flows](work.md) with the guides moved out of it under
+`docs/guides/work`, [what comes back to
 you](guides/reporting/README.md), every file of it and what is still in `docs/reporting.md`, [artifacts, goals, and invariants](artifacts.md),
 [operations and recovery](operations.md), and [working on yoyo
 itself](developing-yoyo.md) — and this file. It lives in
@@ -1954,7 +1955,7 @@ rewrite.
 
 **The tracker's export is refused the same way.** A worktree is given your
 checkout's own `.beads/issues.jsonl` and that copy is
-[held out of the run's change](work.md) with Git's skip-worktree bit — which
+[held out of the run's change](guides/work/running-an-item.md) with Git's skip-worktree bit — which
 lives in the worktree's index under `.git`, a directory the developer's sandbox
 grants writes to. One `git update-index --no-skip-worktree` inside the run would
 turn the refreshed export into a modification the harness commits, promotes, and
@@ -2110,7 +2111,7 @@ it claims the item, and refuses to start rather than parking on the condition
 afterwards — which is what covers an item whose criteria were written with the
 tracker's own command, and an item admitted before this existed. Neither check
 reaches `.claude/settings.json`, `.claude/settings.local.json`, or
-`.yoyodyne/roles/`, which stay beyond any grant as above. [How work flows](work.md#what-an-item-may-ask-of-a-run)
+`.yoyodyne/roles/`, which stay beyond any grant as above. [How work flows](guides/work/running-an-item.md#what-an-item-may-ask-of-a-run)
 states the rule from the item's side.
 
 **The configuration directory is read the same way, by path alone.** A
@@ -2943,7 +2944,7 @@ The reviewer is shown a copy of the change held to three limits, and the size
 check in front of the checks measures the change against the same three, so a
 change the check lets through is the change the reviewer is shown whole. A merge
 queue candidate's own review is rendered under them too
-([work](work.md) says what each does). The developer is told the same three
+([work](guides/work/what-the-reviewer-is-shown.md) says what each does). The developer is told the same three
 numbers when its run starts. A project sets them under
 `review_limits`; each one left out keeps its default:
 
@@ -9566,7 +9567,7 @@ nothing over. It re-enters the stopped run's
 own repair loop: the same branch, the same worktree, the same developer session,
 and the reviewer's findings handed back exactly as they were written, beside
 the decision and the item as it now stands
-([what a repair is given](work.md#what-a-repair-is-given)). A run
+([what a repair is given](guides/work/running-an-item.md#what-a-repair-is-given)). A run
 whose record holds no developer session — its session's budget ran out before
 the provider reported one, the provider never returned one, or the harness
 carried the run on itself at a step with no developer — is not refused for it:

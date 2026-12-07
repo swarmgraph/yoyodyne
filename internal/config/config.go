@@ -352,7 +352,7 @@ type Product struct {
 	// A project that names none is shown none, and told so. The harness ships a
 	// set of its own for the repository it describes — see
 	// contextbundle.HarnessShippedDocumentation — and that set is deliberately
-	// not a default for anybody else: it is eight generic paths, and feeding an
+	// not a default for anybody else: it is generic paths, and feeding an
 	// adopting project's unrelated docs/work.md to its product manager labeled
 	// "what the product ships" is exactly the mistake a default would make.
 	ShippedDocumentation []string `yaml:"shipped_documentation,omitempty" json:"shipped_documentation,omitempty"`
