@@ -334,7 +334,8 @@ func TestChecksStoppedByARestartRunAgainAndAreNeverGiven(t *testing.T) {
 }
 
 // A check that is owed is made even where the epic's budget refuses its next new
-// start, and its checks run.
+// start, and its checks run, the test of an environment whose member's pass does
+// not stand for the commit read among them.
 func TestACheckThatIsOwedIsMadePastTheBudget(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
@@ -358,11 +359,13 @@ func TestACheckThatIsOwedIsMadePastTheBudget(t *testing.T) {
 	if decision := maystart.Decide(root, product, maystart.Run(maystart.ReadyWork, member)); decision.MayStart() || !decision.ByBudget {
 		t.Fatalf("the budget does not refuse a new start: %+v", decision)
 	}
-	c, _, order := withChecks(t, root, nil, passed)
-	if _, decision, err := c.Check(context.Background(), naming, "check-1", givenAt(t, root)); err != nil || !decision.MayStart() {
+	c, _, order := testedWith(t, root, browserPassed)
+	given := givenAt(t, root)
+	given.Environments = memberBrowserPass("aaaaaaa")
+	if _, decision, err := c.Check(context.Background(), naming, "check-1", given); err != nil || !decision.MayStart() {
 		t.Fatalf("past its budget the check: %+v, %v", decision, err)
 	}
-	if got := strings.Join(*order, ", "); got != "run "+commit+", judge" {
+	if got := strings.Join(*order, ", "); got != "run "+commit+", test "+commit+" dashboard browser, judge" {
 		t.Fatalf("past its budget it did %q", got)
 	}
 }
@@ -557,16 +560,16 @@ func TestABrowserPassStandsOnlyWhereItCanBeShown(t *testing.T) {
 	test := browser("harness", runstate.EnvironmentPassed, namedAt)
 	test.Commit = "aaaaaaa"
 	unlisted := Checker{}
-	if got := unlisted.stands(context.Background(), test, "bbbbbbb"); !strings.Contains(got, "so this pass stands only for commit aaaaaaa and not for commit bbbbbbb") {
+	if got, counts := unlisted.stands(context.Background(), test, "bbbbbbb"); counts || !strings.Contains(got, "so this pass stands only for commit aaaaaaa and not for commit bbbbbbb") {
 		t.Errorf("with nothing saying what the test covers: %q", got)
 	}
 	broken := Checker{TestPaths: map[string]string{"dashboard browser": "scripts/dashboard-browser.paths"},
 		Changed: func(context.Context, string, string) ([]string, error) { return nil, errors.New("bad object aaaaaaa") },
 		Show:    func(context.Context, string, string) ([]byte, error) { return nil, nil }}
-	if got := broken.stands(context.Background(), test, "bbbbbbb"); got != "whether this pass stands for commit bbbbbbb, the commit you read, cannot be told: bad object aaaaaaa" {
+	if got, counts := broken.stands(context.Background(), test, "bbbbbbb"); counts || got != "whether this pass stands for commit bbbbbbb, the commit you read, cannot be told: bad object aaaaaaa" {
 		t.Errorf("with the commits not comparable: %q", got)
 	}
-	if got := broken.stands(context.Background(), test, "aaaaaaa"); got != "commit aaaaaaa is the commit you read" {
+	if got, counts := broken.stands(context.Background(), test, "aaaaaaa"); !counts || got != "commit aaaaaaa is the commit you read" {
 		t.Errorf("on the commit read: %q", got)
 	}
 }

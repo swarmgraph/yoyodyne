@@ -83,8 +83,9 @@ type Spend struct {
 	// already in Calls and UnpricedCalls.
 	Judgments         int `json:"judgments,omitempty"`
 	UnpricedJudgments int `json:"unpriced_judgments,omitempty"`
-	// CheckRuns is how many runs of the project's declared checks were made for
-	// its checks of the whole epic. They call no provider.
+	// CheckRuns is how many runs of the project's declared checks, and of an
+	// environment's test, were made for its checks of the whole epic. They call
+	// no provider.
 	CheckRuns int `json:"check_runs,omitempty"`
 	// Passes is how many role passes an event of it woke, and UnpricedPasses how
 	// many of them could not be priced in whole (internal/epicwake). A pass woken
