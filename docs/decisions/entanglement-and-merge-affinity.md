@@ -7,34 +7,26 @@ covers:
     - internal/orchestrator/actions.go
     - internal/action
     - internal/readmodel
-checked_at: 0fd4a681cc05ae011e2423b96a6767dac52619e5
+checked_at: 06cc0530a593b2b6a3ff8148df1efcb91719089c
+built: partly built
+parent: developer-runs
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-09-06T17:30:00Z
-      reason: operator design question of 2026-09-06 after a week of integration races and renderer collisions; ruled in conversation
-    - action: amended
-      by: architect
-      at: 2026-11-19T21:55:55.512559Z
-      reason: 'Rewording under the item replacing the coined vocabulary in the governed documents (yoyodyne-ifd.437.21): seams, gated, spine, monoliths, merge affinity, the record''s own hyphenated compounds, and the short form DM are replaced with ordinary words, title included. The decision, what it rejected, and its consequences are unchanged.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T19:43:06.709111Z
-      reason: 'Names the code this decision governs, for the work naming the code each design covers (yoyodyne-ihd7.8): the central pipeline file, both candidate homes of the action registry, and the read model folder that holds the rendering split one file per section. All seen on main 0fd4a681cc05. The text is unchanged.'
-approvals:
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-11-19T21:55:55.512559Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3138, for document-3138.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-12-03T19:43:06.709111Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4829, for document-4829.1 under the automatic approval policy
+revision: 3
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-03T19:43:06.709111Z
+    reason: 'Names the code this decision governs, for the work naming the code each design covers (yoyodyne-ihd7.8): the central pipeline file, both candidate homes of the action registry, and the read model folder that holds the rendering split one file per section. All seen on main 0fd4a681cc05. The text is unchanged.'
+approved:
+    policy: approvals.designs
+    revision: 3
+    by: harness
+    at: 2026-12-07T09:24:28.052167Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5326, for document-5326.1 under the automatic approval policy
 ---
 # Central code stays shared, its oversized files are split, and work touching the same files is ordered
+
+Part of: developer-runs
 
 **Decision.** The places where the harness concentrates on purpose (one read model, one pipeline, one governed vocabulary) are needed and stay. That each of them grew into a few very large files was an accident, and those files are split along boundaries that are already governed. The orchestrator's central pipeline file is broken up only through the action registry that the conversion to configurable workflows introduces, and in no other way. The rendering code is split into one file per section, behind the read model's boundary. Where work still collides after the split, it is ordered rather than restructured: the development manager records the files each item is expected to change, links items that overlap with a dependency so they run one after another, lets items that do not overlap run at the same time, and schedules work that touches the whole pipeline file for quiet hours. The scheduler reads that ordering for itself only once the readiness check that advises on it has been shown to work.
 

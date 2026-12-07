@@ -4,50 +4,24 @@ kind: non-goals
 title: V1 non-goals
 supports:
     - v1-goals
+parent: brief
 status: active
-revisions:
-    - action: created
-      by: product-manager
-      at: 2026-08-17T00:00:00Z
-      reason: identity added with the artifact metadata schema; the prose is unchanged
-    - action: amended
-      by: product-manager
-      at: 2026-08-19T04:19:30Z
-      reason: the first non-goal narrowed to the hosted control plane alone - multiple humans against one shared repository became bounded scope under the team-mode epic, and permissions between users stay out of v1 unless its design requires them; drafted by the product manager, approved by the operator
-    - action: amended
-      by: product-manager
-      at: 2026-08-23T03:24:25Z
-      reason: two interface decisions from the V1 scope reconciliation recorded where a boundary-checking reader looks first - the local read-only dashboard and the Slack product-manager conversation enter v1 scope, and neither collides with the bullets a reader might assume they do; no prior non-goal is narrowed; drafted by the product manager, approved by the operator as drafted
-    - action: amended
-      by: product-manager
-      at: 2026-10-12T04:26:37Z
-      reason: 'yoyodyne-ifd.432.8: Mason decided on October 11 that the dashboard may take actions, for now only his own, starting with approving or declining what waits on his decision, and eventually everything the command line does, feature by feature. The first non-goal and the August 22 note said the dashboard can direct nothing; this revision lets it take the operator''s own decisions, recorded as his acts, while it stays local, unhosted, and no separate store of work state.'
-      intent: fundamental
-    - action: amended
-      by: product-manager
-      at: 2026-11-09T11:46:07.866144Z
-      reason: 'yoyodyne-v3cy: replaces ''routine per-change gates'' with ''routine approval of each change'' in the last non-goal, under the operator''s November 8 rule against the word ''gate''. Same meaning in plain words; no non-goal is added, removed or re-scoped, so the goals and non-goals admit and refuse exactly the work they did before.'
-      intent: consistent
-approvals:
-    - revision: 1
-      by: operator
-      at: 2026-08-19T04:19:30Z
-      reason: 'Approved by the operator in conversation on 2026-08-18, "Both Approved": the non-goals stop contradicting the team-mode epic the operator admitted (yoyodyne-ifd.82).'
-    - revision: 2
-      by: operator
-      at: 2026-08-23T03:24:25.555054Z
-      reason: 'Approved by the operator on 2026-08-22, asked as one decision with amend and hold as alternatives: both boundary clarifications as the product manager drafted them - the dashboard and Slack-conversation decisions recorded additively, no prior non-goal narrowed.'
-    - revision: 3
-      by: operator
-      at: 2026-10-12T04:26:37Z
-      reason: approved by the operator in conversation chat-91253e0e070c17b0663651cc48602122, turn 2328, for the document the product-manager wrote there (document-2328.1)
-    - revision: 4
-      by: product-manager
-      at: 2026-11-09T11:46:07.866144Z
-      reason: yoyodyne-v3cy - approved by the Lead Product Manager, who recorded this amendment as consistent with intent; a change consistent with the goals is hers to approve under the operator's ruling of 2026-09-26, so he was not asked
+revision: 5
+changed:
+    action: amended
+    by: product-manager
+    at: 2026-11-09T11:46:07.866144Z
+    reason: 'yoyodyne-v3cy: replaces ''routine per-change gates'' with ''routine approval of each change'' in the last non-goal, under the operator''s November 8 rule against the word ''gate''. Same meaning in plain words; no non-goal is added, removed or re-scoped, so the goals and non-goals admit and refuse exactly the work they did before.'
+    intent: consistent
+approved:
+    revision: 5
+    by: product-manager
+    at: 2026-12-07T09:16:26.66727Z
+    reason: yoyodyne-q75i - approved by the Lead Product Manager, who recorded this placement as consistent with intent; a change consistent with the goals is hers to approve under the operator's ruling of 2026-09-26, so he was not asked
 ---
-
 # V1 non-goals
+
+Part of: brief
 
 These are the things Yoyodyne's first version deliberately does not do. They
 bound [the v1 goals](v1-goals.md): a non-goal is a decision about where v1 stops
