@@ -1484,8 +1484,10 @@ func (p Pipeline) Run(ctx context.Context, workItemID string) (Outcome, error) {
 	}
 	// Whether this run publishes is settled before anything is claimed, so a
 	// project that asked for pull requests and cannot open one fails here rather
-	// than after a developer has already produced work.
-	publishing, skipped, err := p.resolvePublishing(ctx)
+	// than after a developer has already produced work. A login check GitHub did
+	// not answer is asked again and then puts the item back rather than ending
+	// its start (resolvePublishingAtStart).
+	publishing, skipped, err := p.resolvePublishingAtStart(ctx)
 	if err != nil {
 		return Outcome{}, err
 	}
@@ -2023,7 +2025,7 @@ func (p Pipeline) Continue(ctx context.Context, workItemID, runID string) (Outco
 		}
 		return p.holdWorkItem(workItemID, hold)
 	}
-	publishing, skipped, err := p.resolvePublishing(ctx)
+	publishing, skipped, err := p.resolvePublishingAtStart(ctx)
 	if err != nil {
 		return Outcome{}, err
 	}
