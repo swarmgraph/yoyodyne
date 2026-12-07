@@ -1620,6 +1620,10 @@ input[type="checkbox"]:focus-visible {
   margin-right: 0.4rem;
 }
 
+.document-built {
+  font-weight: 600;
+}
+
 .document-needs-update {
   border-left-color: var(--attention);
 }

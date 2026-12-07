@@ -73,7 +73,7 @@ func TestOnlyARewordingRecordedAsConsistentLeavesTheGoalsApproved(t *testing.T) 
 			if !found || len(set.Problems) != 0 {
 				t.Fatalf("reloaded = %#v, problems = %v", reloaded, set.Problems)
 			}
-			if last := reloaded.Revisions[len(reloaded.Revisions)-1]; last.Intent != testCase.intent {
+			if last, _ := reloaded.ChangedRevision(); last.Intent != testCase.intent {
 				t.Fatalf("intent read back = %q, want %q", last.Intent, testCase.intent)
 			}
 			for _, recorded := range []Artifact{amended, reloaded} {
@@ -249,8 +249,8 @@ func TestTheOperatorsApprovalOfARevisionOfAnApprovedDocumentIsRecorded(t *testin
 			if err != nil || !found {
 				t.Fatalf("load before approving: found %v, %v", found, err)
 			}
-			if len(before.Approvals) != 1 || len(before.Revisions) != 2 {
-				t.Fatalf("before: %d approvals, %d revisions", len(before.Approvals), len(before.Revisions))
+			if _, approved := before.LatestApproval(); !approved || before.RevisionNumber() != 1 {
+				t.Fatalf("before: approved %v, revision %d", approved, before.RevisionNumber())
 			}
 
 			approvedAt := moment().Add(3 * time.Hour)
@@ -264,24 +264,19 @@ func TestTheOperatorsApprovalOfARevisionOfAnApprovedDocumentIsRecorded(t *testin
 				t.Fatalf("load after approving: found %v, %v", found, err)
 			}
 			for _, recorded := range []Artifact{approved, reloaded} {
-				if len(recorded.Approvals) != 2 {
-					t.Fatalf("approvals = %#v, want the earlier one and the new one", recorded.Approvals)
-				}
-				// The earlier approval is untouched: same revision, approver, time and reason.
-				if recorded.Approvals[0] != before.Approvals[0] {
-					t.Fatalf("earlier approval = %#v, want it unchanged from %#v", recorded.Approvals[0], before.Approvals[0])
-				}
-				latest := recorded.Approvals[1]
-				if latest.Revision != len(recorded.Revisions)-1 || latest.By != ApproverOperator ||
+				// The short header keeps the new approval only; the earlier one
+				// is in the file's Git history.
+				latest, _ := recorded.LatestApproval()
+				if latest.Revision != recorded.RevisionNumber() || latest.By != ApproverOperator ||
 					!latest.At.Equal(approvedAt) || latest.Reason != "approved by the operator in conversation, the revision as it stands" {
-					t.Fatalf("new approval = %#v, want the operator's, against revision %d", latest, len(recorded.Revisions)-1)
+					t.Fatalf("new approval = %#v, want the operator's, against revision %d", latest, recorded.RevisionNumber())
 				}
 				if recorded.ApprovalState() != ApprovalApproved || recorded.RevisionsSinceApproval() != 0 || len(recorded.RewordingsSinceApproval()) != 0 {
 					t.Fatalf("state %q, %d since, %d rewordings; want approved as it stands", recorded.ApprovalState(),
 						recorded.RevisionsSinceApproval(), len(recorded.RewordingsSinceApproval()))
 				}
-				if len(recorded.Revisions) != len(before.Revisions) {
-					t.Fatalf("approving added a revision: %d, was %d", len(recorded.Revisions), len(before.Revisions))
+				if recorded.RevisionNumber() != before.RevisionNumber() {
+					t.Fatalf("approving added a revision: %d, was %d", recorded.RevisionNumber(), before.RevisionNumber())
 				}
 			}
 
@@ -291,7 +286,7 @@ func TestTheOperatorsApprovalOfARevisionOfAnApprovedDocumentIsRecorded(t *testin
 				t.Fatalf("second Approve() error = %v, want it refused as already approved", err)
 			}
 			again, _, err := loadGoals(store)
-			if err != nil || len(again.Approvals) != 2 {
+			if approval, _ := again.LatestApproval(); err != nil || approval.Revision != 1 || approval.Reason == "approved again" {
 				t.Fatalf("a refused approval changed the record: %#v, %v", again.Approvals, err)
 			}
 		})

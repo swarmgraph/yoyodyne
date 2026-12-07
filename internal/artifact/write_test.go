@@ -258,8 +258,8 @@ func TestAnApprovedWriteBecomesADocumentWithFrontmatterAndAnApproval(t *testing.
 	if written.Path != "docs/product/v2-goals.md" || written.Status != StatusActive {
 		t.Fatalf("written document = %#v", written)
 	}
-	if len(written.Revisions) != 1 || written.Revisions[0].By != domain.RoleProductManager {
-		t.Fatalf("revisions = %#v", written.Revisions)
+	if changed, _ := written.ChangedRevision(); written.RevisionNumber() != 0 || changed.By != domain.RoleProductManager {
+		t.Fatalf("written = %#v", written)
 	}
 	approved, err := store.Approve(written.ID, "approved by the operator in conversation chat-1", moment())
 	if err != nil {
@@ -277,7 +277,7 @@ func TestAnApprovedWriteBecomesADocumentWithFrontmatterAndAnApproval(t *testing.
 	if err != nil {
 		t.Fatalf("Amend() error = %v", err)
 	}
-	if len(amended.Revisions) != 2 || amended.Title != written.Title {
+	if amended.RevisionNumber() != 1 || amended.Title != written.Title {
 		t.Fatalf("amended document = %#v", amended)
 	}
 	if amended.ApprovalState() != ApprovalAmended {

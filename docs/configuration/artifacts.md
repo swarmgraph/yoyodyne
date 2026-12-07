@@ -341,7 +341,12 @@ wrote.
 The metadata is the model the invariants already use, deliberately rather than a
 second scheme beside it: **the file name is the id**, a frontmatter id that
 disagrees with it is refused, the status is stated rather than inferred, and
-every change appends to a revision log.
+every write records who changed it and why. The header keeps the latest revision
+that said something, the latest amendment where that is another one, the latest
+approval, and how many revisions since that approval moved what you approved.
+Every earlier revision and approval is in the file's Git history, because each
+landing that recorded a revision changed those lines, so `git log -p` on the file
+shows them all with their reasons.
 
 ```markdown
 ---
@@ -350,28 +355,44 @@ kind: goals
 title: V1 goals
 supports:
     - brief
+parent: brief
 status: active
-revisions:
-    - action: created
-      by: product-manager
-      at: 2026-08-17T00:00:00Z
-      reason: identity added with the artifact metadata schema
+revision: 0
+changed:
+    action: created
+    by: product-manager
+    at: 2026-08-17T00:00:00Z
+    reason: identity added with the artifact metadata schema
 ---
 
 # V1 goals
 
-The document itself, unchanged by any of the above.
+Part of: brief
+
+The document itself. The `Part of` line under the title is the harness's,
+written from `parent` on every write; everything else below the header is the
+owner's.
 ```
 
 | Field | Meaning |
 | --- | --- |
 | `id` | The stable identity, and the file's own name: `v1-goals` lives in `v1-goals.md`. Lower-case letters, digits, and hyphens. |
-| `kind` | `brief`, `goals`, `non-goals`, `rules`, `design`, `specification`, `decision`, or `part`. A `rules` document records the standing rules the operator gave as directives, so every role reads them as product intent. A `part` is a part description, filed in `docs/parts` ([part descriptions](../artifacts.md#part-descriptions)). |
+| `kind` | `brief`, `goals`, `non-goals`, `rules`, `design`, `specification`, `decision`, `part`, or `guide`. A `rules` document records the standing rules the operator gave as directives, so every role reads them as product intent. A `part` is a part description, filed in `docs/parts` ([part descriptions](../artifacts.md#part-descriptions)). A `guide` is written for a person using or running the product, filed in `docs/guides`. |
 | `title` | One line naming what the document is. |
 | `supports` | The artifacts upstream of this one, by id: the goal a design serves, the brief a goal serves. Optional — the brief is the root and supports nothing. |
+| `built` | How much of what it describes the code does: `proposed`, `partly built`, or `built`, and no other value. Carried by designs, specifications, decisions, part descriptions and guides, and refused on any other kind. A revision that leaves it out keeps it. A document of those kinds without it is listed by `yoyo document due` as needs review, "built not stated". |
+| `parent` | The id of the one existing document this one sits under. A revision that leaves it out keeps it. On every write the harness puts a line under the title, `Part of:` followed by the chain of parent ids from the top, and replaces any line already there. |
 | `status` | `draft` (written, not yet active), `active` (what the product currently intends), `superseded` (replaced by a later artifact), or `retired` (stopped applying, not replaced). |
-| `revisions` | Append-only: what changed (`created`, `amended`, `superseded`, `retired`), the role it was recorded under, when, and why. At least the creation is required, and the role must be the one that [owns the kind](#who-may-change-an-artifact). A creation or an amendment may also say what it did to the product's intent — `intent: consistent` or `intent: fundamental` — which on a document of the product's intent decides [whether it is approved without you](#approving-a-document). |
-| `approvals` | Append-only, and optional: [your approval of the document](#approving-a-document), each entry naming the revision it was given for. |
+| `revision` | The number of the latest revision, counting from zero. Revision numbers are never reused, so an approval names one for good. |
+| `changed` | The latest revision that said something: what changed (`created`, `amended`, `superseded`, `retired`), the role it was recorded under, when, and why. A revision that only gives a goals document's goals their identifiers raises `revision` and leaves `changed` as it was. The role must be the one that [owns the kind](#who-may-change-an-artifact). A creation or an amendment may also say what it did to the product's intent — `intent: consistent` or `intent: fundamental` — which on a document of the product's intent decides [whether it is approved without you](#approving-a-document). |
+| `amended` | Written only where the latest amendment, supersession or retirement is not the revision `changed` names: that revision, with who, when, why and the intent. [`yoyo stale`](../artifacts.md#what-a-change-upstream-leaves-stale) reads it, so a later revision never hides an amendment upstream. |
+| `approved` | Optional: the latest [approval of the document](#approving-a-document), naming the revision it was given for. |
+| `since` | Written beside `approved`: how many revisions after the approved one changed what the document says without being delegated to the Lead Product Manager. The harness counts it as it records each revision, and the approval state reads it. |
+
+A header written before this form lists every revision under `revisions` and
+every approval under `approvals`. It still reads, and the next write of the
+document replaces it with the form above. A header carrying both forms, or a
+`revision` with no `changed`, is refused.
 
 Everything below the frontmatter is the document, and nothing about it is
 prescribed here: a brief, a goals document, and a decision record have nothing in
@@ -425,11 +446,11 @@ yoyo artifact approve v1-goals --reason "approved with the adoption goal added"
 ```
 
 ```yaml
-approvals:
-    - revision: 1
-      by: operator
-      at: 2026-08-18T09:00:00Z
-      reason: approved in conversation, with the adoption goal added
+approved:
+    revision: 1
+    by: operator
+    at: 2026-08-18T09:00:00Z
+    reason: approved in conversation, with the adoption goal added
 ```
 
 A document written from a conversation whose policy is automatic records
@@ -495,17 +516,21 @@ harness refuses in a run's change whatever ran the command — tested end to end
 by a developer run whose change carries a forged approval in
 `docs/product/goals`, refused with nothing reaching the target branch.
 
-**The approval names the revision it was given for**, which is the index into the
-revision log above it. The log is append-only, so that index means one change
-forever, and the arithmetic that follows is the point: an approval of the last
+**The approval names the revision it was given for**, by the number the
+header's `revision` line counts. Numbers are never reused, so it means one change
+forever, and the arithmetic that follows is the point: an approval of the latest
 revision is a document approved as it stands, and an approval of an earlier one
-is a document that has been amended since you saw it. A revision that only gives
+is a document that has been amended since you saw it. The header's `since` line
+says how many revisions since the approval count against it, worked out as each
+was recorded, so it says the same whether or not the header still holds them.
+A revision that only gives
 a goals document's goals identifiers — the bracketed name an entry opens with —
 is not counted: it is recorded as `identified` rather than `amended`, changes no
 goal's words, and leaves the document approved as it stands. You can still
 approve such a document, or one the Lead Product Manager has reworded since: the
-approval is then recorded against the revision as it now stands, after the
-earlier ones, which are left as they were. Only a revision that already carries
+approval is then recorded against the revision as it now stands, and replaces
+the earlier approval in the header; the earlier one stays in the file's Git
+history. Only a revision that already carries
 an approval is refused. `yoyo artifact list` and `show` say which:
 
 ```
@@ -529,12 +554,12 @@ Lead Product Manager's judgement, and it is recorded on the revision rather than
 inferred from it:
 
 ```yaml
-revisions:
-    - action: amended
-      by: product-manager
-      at: 2026-09-26T20:00:00Z
-      reason: yoyodyne-ifd.437.11 - the autonomy goal names the Lead Product Manager
-      intent: consistent
+changed:
+    action: amended
+    by: product-manager
+    at: 2026-09-26T20:00:00Z
+    reason: yoyodyne-ifd.437.11 - the autonomy goal names the Lead Product Manager
+    intent: consistent
 ```
 
 A creation or an amendment of a document of the product's intent recorded by
@@ -547,11 +572,11 @@ rewording rather than an amendment. One she writes from her conversation is
 recorded as approved by her, not by you and not by a setting:
 
 ```yaml
-approvals:
-    - revision: 0
-      by: product-manager
-      at: 2026-10-20T19:00:00Z
-      reason: yoyodyne-ifd.433.17 - approved by the Lead Product Manager, who recorded this creation as consistent with intent; ...
+approved:
+    revision: 0
+    by: product-manager
+    at: 2026-10-20T19:00:00Z
+    reason: yoyodyne-ifd.433.17 - approved by the Lead Product Manager, who recorded this creation as consistent with intent; ...
 ```
 
 The approval names her and opens with the directing item, and it is refused
@@ -656,19 +681,19 @@ before anything is confirmed and before you are asked about it. There is still n
 command would need the document's prose typed at a shell, which is the
 transcription the typed action exists to end.
 
-**Reading.** A document whose revision log records a change by a role that does
+**Reading.** A document whose header records a change by a role that does
 not own it is **reported every time the artifacts are loaded**, as an
 `unauthorized-revision` beside the [broken relationships](goals.md#traceability-references-and-orphans),
-naming the file and which entries crossed. It is the half that catches a
-hand-edited log, wherever it came from.
+naming the file and which entries crossed: the `changed` line of a short header,
+or every entry of a header in the older long form. It is the half that catches a
+hand-edited header, wherever it came from.
 
-It reports rather than refuses, deliberately. The revision log is append-only, so
-a past entry cannot be made lawful without rewriting history, which is the one
-thing the log exists to prevent. Refusing would drop the document out of the set,
-report everything that referred to it as naming something nobody wrote, and leave
-a file that could neither load nor be corrected. So the document keeps loading,
-keeps governing, and stays amendable by its owner, and the entry stays reported
-until somebody decides what to do about it.
+It reports rather than refuses, deliberately. Refusing would drop the document
+out of the set, report everything that referred to it as naming something nobody
+wrote, and leave a file that could neither load nor be corrected. So the
+document keeps loading, keeps governing, and stays amendable by its owner. The
+report stands until the owner's next write, which records the owner on the
+`changed` line; the crossing itself stays in the file's Git history.
 
 **A third place, and the one that catches an editor.** Both halves above are
 about the document — who wrote it, and what its log says. Neither notices a

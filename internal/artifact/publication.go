@@ -69,7 +69,7 @@ func (s Store) PrepareConfirmation(role domain.AgentRole, write Write, policy Po
 	}
 	name, mode, governed := policy.SettingFor(recorded)
 	if IntentPolicy(name) {
-		revision := len(recorded.Revisions) - 1
+		revision := recorded.RevisionNumber()
 		overruled, err := s.markOverruled(role, write, recorded, body)
 		if err != nil {
 			return ConfirmedDocument{}, false, err
@@ -77,7 +77,7 @@ func (s Store) PrepareConfirmation(role domain.AgentRole, write Write, policy Po
 		if overruled != "" {
 			return ConfirmedDocument{}, false, nil
 		}
-		recorded.Approvals = append(recorded.Approvals, Approval{Revision: revision, By: ApproverProductManager, At: now.UTC(), Reason: DelegatedApprovalReason(recorded.Revisions[revision])})
+		recorded.Approvals = append(recorded.Approvals, Approval{Revision: revision, By: ApproverProductManager, At: now.UTC(), Reason: DelegatedApprovalReason(latestRevision(recorded))})
 		confirmed, err := s.renderCandidate(recorded, body)
 		if err != nil {
 			return ConfirmedDocument{}, false, err
@@ -87,7 +87,7 @@ func (s Store) PrepareConfirmation(role domain.AgentRole, write Write, policy Po
 	if !governed || mode != domain.ApprovalAutomatic {
 		return ConfirmedDocument{}, false, nil
 	}
-	recorded.Approvals = append(recorded.Approvals, Approval{Revision: len(recorded.Revisions) - 1, By: ApproverHarness, Policy: name, At: now.UTC(), Reason: reason})
+	recorded.Approvals = append(recorded.Approvals, Approval{Revision: recorded.RevisionNumber(), By: ApproverHarness, Policy: name, At: now.UTC(), Reason: reason})
 	confirmed, err := s.renderCandidate(recorded, body)
 	if err != nil {
 		return ConfirmedDocument{}, false, err
@@ -125,7 +125,7 @@ func (s Store) ConsistentMarkOverruled(role domain.AgentRole, write Write, now t
 // what makes it hers (Rewording), or a change to the goals no mark can make hers
 // (goalsChanged).
 func (s Store) markOverruled(role domain.AgentRole, write Write, recorded Artifact, body string) (string, error) {
-	revision := recorded.Revisions[len(recorded.Revisions)-1]
+	revision := latestRevision(recorded)
 	if delegated, why := recorded.Rewording(revision); !delegated {
 		return why, nil
 	}
@@ -150,7 +150,7 @@ func (s Store) goalsChanged(write Write, recorded Artifact, body string) (string
 	if !StatesGoals(recorded.Kind) {
 		return "", nil
 	}
-	if write.Action == WriteCreate || recorded.Revisions[len(recorded.Revisions)-1].Action == ActionCreated {
+	if write.Action == WriteCreate || latestRevision(recorded).Action == ActionCreated {
 		return createdGoalsReason(recorded.Kind), nil
 	}
 	_, before, err := s.loadOne(recorded.ID)
@@ -160,7 +160,7 @@ func (s Store) goalsChanged(write Write, recorded Artifact, body string) (string
 	if change := GoalChange(before, body); change != "" {
 		return change + ", and adding or removing a goal changes what the goals admit, so it is the operator's to approve whatever it is marked", nil
 	}
-	if !recorded.StoodApproved(len(recorded.Revisions) - 1) {
+	if !recorded.StoodApproved(recorded.RevisionNumber()) {
 		return unapprovedGoalsReason(recorded.Kind), nil
 	}
 	return "", nil
@@ -191,7 +191,7 @@ func (s Store) PrepareApproval(role domain.AgentRole, write Write, reason string
 	if err != nil {
 		return ConfirmedDocument{}, err
 	}
-	recorded.Approvals = append(recorded.Approvals, Approval{Revision: len(recorded.Revisions) - 1, By: ApproverOperator, At: now.UTC(), Reason: strings.TrimSpace(reason)})
+	recorded.Approvals = append(recorded.Approvals, Approval{Revision: recorded.RevisionNumber(), By: ApproverOperator, At: now.UTC(), Reason: strings.TrimSpace(reason)})
 	return s.renderCandidate(recorded, body)
 }
 
@@ -251,6 +251,10 @@ func (s Store) renderCandidate(recorded Artifact, body string) (ConfirmedDocumen
 	if err := recorded.Validate(); err != nil {
 		return ConfirmedDocument{}, err
 	}
+	body, err := s.withPartOf(recorded, body)
+	if err != nil {
+		return ConfirmedDocument{}, err
+	}
 	content, err := render(recorded, body)
 	if err != nil {
 		return ConfirmedDocument{}, err
@@ -258,7 +262,7 @@ func (s Store) renderCandidate(recorded Artifact, body string) (ConfirmedDocumen
 	if len(content) > MaxFileBytes {
 		return ConfirmedDocument{}, fmt.Errorf("confirmed document exceeds %d bytes", MaxFileBytes)
 	}
-	confirmed := ConfirmedDocument{Artifact: recorded, Content: content}
+	confirmed := ConfirmedDocument{Artifact: recorded.Short(), Content: content}
 	prior, err := os.ReadFile(filepath.Join(s.RepositoryRoot, recorded.Path))
 	if err == nil {
 		confirmed.Before = DocumentIdentity(prior)
@@ -368,7 +372,7 @@ func (d ConfirmedDocument) Validate() error {
 		return errors.New("confirmed document has an invalid path")
 	}
 	approval, ok := d.Artifact.LatestApproval()
-	if !ok || !approval.By.Valid() || approval.Revision != len(d.Artifact.Revisions)-1 {
+	if !ok || !approval.By.Valid() || approval.Revision != d.Artifact.RevisionNumber() {
 		return errors.New("confirmed document needs the operator's or the Lead Product Manager's approval, or the harness's confirmation, for its last revision")
 	}
 	if approval.By == ApproverHarness && IntentKind(d.Artifact.Kind) && !IntentPolicy(approval.Policy) {

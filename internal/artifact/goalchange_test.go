@@ -223,8 +223,10 @@ func TestAConsistentRevisionIsHersOnlyWhereTheGoalsStoodApproved(t *testing.T) {
 				if recorded.ApprovalState() != ApprovalUnapproved {
 					t.Fatalf("state = %q", recorded.ApprovalState())
 				}
-				if delegated, why := recorded.DelegatedAt(1); delegated || !strings.Contains(why, "as it stood before it was not approved") {
-					t.Fatalf("DelegatedAt(1) = %v, %q", delegated, why)
+				// The rewording counts once its header is short too: nothing
+				// approved stood before it, so no approval stands now.
+				if recorded.RevisionsSinceApproval() != 0 || len(recorded.RewordingsSinceApproval()) != 0 {
+					t.Fatalf("since = %d, rewordings = %d", recorded.RevisionsSinceApproval(), len(recorded.RewordingsSinceApproval()))
 				}
 
 				// Approved, then amended without him: her rewording on top of that

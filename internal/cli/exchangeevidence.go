@@ -331,7 +331,7 @@ func (r exchangeEvidenceReaders) readDocument(ctx context.Context, id string) (e
 	if !found {
 		return exchange.EvidenceRecord{}, exchange.ErrNoRecord
 	}
-	current := len(document.Revisions) - 1
+	current := document.RevisionNumber()
 	revision := fmt.Sprintf("revision %d", current)
 	var state fileState
 	if r.fileState != nil {
@@ -356,13 +356,29 @@ func (r exchangeEvidenceReaders) readDocument(ctx context.Context, id string) (e
 		revision += " at " + state.commit
 	}
 	rendered.WriteString("latest revisions:\n")
+	if base := document.Base; base != nil {
+		if base.Amended != nil {
+			fmt.Fprintf(&rendered, "  latest amendment: %s by the %s, %s: %s\n", base.Amended.Action, base.Amended.By.Title(), exchange.LocalTime(base.Amended.At), singleLineText(base.Amended.Reason))
+		}
+		fmt.Fprintf(&rendered, "  latest change: %s by the %s, %s: %s; earlier revisions are in the file's Git history\n", base.Changed.Action, base.Changed.By.Title(), exchange.LocalTime(base.Changed.At), singleLineText(base.Changed.Reason))
+		if base.Approved != nil {
+			fmt.Fprintf(&rendered, "  approved: revision %d by %s, %s\n", base.Approved.Revision, base.Approved.By, exchange.LocalTime(base.Approved.At))
+		}
+	}
+	first := 0
+	if document.Base != nil {
+		first = document.Base.Revision + 1
+	}
 	for i := max(0, len(document.Revisions)-evidenceDocumentRevisions); i < len(document.Revisions); i++ {
 		entry := document.Revisions[i]
-		fmt.Fprintf(&rendered, "  %d: %s by the %s, %s: %s\n", i, entry.Action, entry.By.Title(), exchange.LocalTime(entry.At), singleLineText(entry.Reason))
+		fmt.Fprintf(&rendered, "  %d: %s by the %s, %s: %s\n", first+i, entry.Action, entry.By.Title(), exchange.LocalTime(entry.At), singleLineText(entry.Reason))
 	}
-	if len(document.Approvals) == 0 {
+	switch {
+	case len(document.Approvals) == 0 && (document.Base == nil || document.Base.Approved == nil):
 		rendered.WriteString("approvals: none recorded\n")
-	} else {
+	case len(document.Approvals) == 0:
+		rendered.WriteString("approvals: the latest is above\n")
+	default:
 		rendered.WriteString("latest approvals:\n")
 		for i := max(0, len(document.Approvals)-evidenceDocumentRevisions); i < len(document.Approvals); i++ {
 			approval := document.Approvals[i]

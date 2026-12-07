@@ -85,6 +85,13 @@ type Change struct {
 	// wording may still read differently, and it is said apart so nobody has to
 	// open the reason to learn which of the two it is.
 	Rewording bool `json:"rewording,omitempty"`
+	// Revisions and History are set where the change was read from a short
+	// header, which keeps only the latest amendment: how many revisions the
+	// document has had in all, and the command that shows the earlier ones with
+	// their reasons. A change upstream more than once since is reported as its
+	// latest one, and this is where the rest are.
+	Revisions int    `json:"revisions,omitempty"`
+	History   string `json:"history,omitempty"`
 }
 
 // Document is one canonical artifact that something upstream of it changed
@@ -266,7 +273,25 @@ func upstream(recorded map[string]artifact.Artifact, start artifact.Artifact) []
 // like any amendment, marked as the rewording it is (see
 // artifact.Artifact.Rewording).
 func recordedChanges(recorded artifact.Artifact) []Change {
-	changes := make([]Change, 0, len(recorded.Revisions))
+	changes := make([]Change, 0, len(recorded.Revisions)+1)
+	if recorded.Base != nil {
+		// A short header keeps the latest amendment, supersession or
+		// retirement, on its amended line or as its changed line.
+		if amended, ok := (artifact.Artifact{Kind: recorded.Kind, Base: recorded.Base}).AmendedRevision(); ok {
+			rewording, _ := recorded.Rewording(amended)
+			changes = append(changes, Change{
+				ArtifactID: recorded.ID,
+				Path:       recorded.Path,
+				Action:     amended.Action,
+				At:         amended.At.UTC(),
+				By:         amended.By,
+				Reason:     amended.Reason,
+				Rewording:  rewording,
+				Revisions:  recorded.RevisionNumber() + 1,
+				History:    "git log -p " + recorded.Path,
+			})
+		}
+	}
 	for _, revision := range recorded.Revisions {
 		switch revision.Action {
 		case artifact.ActionAmended, artifact.ActionSuperseded, artifact.ActionRetired:
@@ -319,6 +344,11 @@ func after(changes []Change, moment time.Time) []Change {
 // changed upstream, so it is not the record that somebody looked.
 func lastRevised(recorded artifact.Artifact) time.Time {
 	var latest time.Time
+	if recorded.Base != nil {
+		// A short header's changed line is the latest revision that said
+		// something; one that only gave goals identifiers never replaces it.
+		latest = recorded.Base.Changed.At.UTC()
+	}
 	for _, revision := range recorded.Revisions {
 		if revision.Action == artifact.ActionIdentified {
 			continue

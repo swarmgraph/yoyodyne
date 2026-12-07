@@ -128,7 +128,7 @@ func (d DocumentDecider) laterRevision(ctx context.Context, state runstate.State
 	if state.Repository == runstate.RepositoryIntent {
 		copies = d.IntentCopies
 	}
-	if copies == nil || strings.TrimSpace(state.TargetBranch) == "" || len(candidate.Artifact.Revisions) == 0 {
+	if copies == nil || strings.TrimSpace(state.TargetBranch) == "" || candidate.Artifact.RevisionNumber() < 0 {
 		return "", nil
 	}
 	copied, err := copies.FileAtCommit(ctx, state.TargetBranch, candidate.Artifact.Path, maxDocumentHistoryBytes)
@@ -152,11 +152,19 @@ func (d DocumentDecider) laterRevision(ctx context.Context, state runstate.State
 		return "", nil
 	}
 	approval, approved := standing.LatestApproval()
-	if !approved || approval.Revision < 0 || approval.Revision >= len(standing.Revisions) {
+	if !approved {
 		return "", nil
 	}
-	confirmed := standing.Revisions[approval.Revision]
-	written := candidate.Artifact.Revisions[len(candidate.Artifact.Revisions)-1]
+	confirmed, held := standing.RevisionAt(approval.Revision)
+	if !held && standing.Base != nil && approval.Revision == standing.Base.Revision {
+		// A short header approved as it stands: the approved revision's text
+		// is its changed line, the latest revision that said something.
+		confirmed, held = standing.Base.Changed, true
+	}
+	written, writtenOK := candidate.Artifact.LatestRevision()
+	if !held || !writtenOK {
+		return "", nil
+	}
 	if !confirmed.At.After(written.At) {
 		return "", nil
 	}
@@ -177,7 +185,7 @@ func laterInvariantRevision(state runstate.State, content []byte) string {
 		return ""
 	}
 	last := standing.Revisions[len(standing.Revisions)-1]
-	written := candidate.Artifact.Revisions[len(candidate.Artifact.Revisions)-1]
+	written, _ := candidate.Artifact.LatestRevision()
 	if !last.At.After(written.At) {
 		return ""
 	}

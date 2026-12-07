@@ -210,7 +210,7 @@ func documentCovers(_ context.Context, loaded documentMap, args []string, jsonOu
 	}
 	fmt.Fprintf(stdout, "%s covered by %s, nearest first:\n", args[0], countOf(len(covering), "document"))
 	for _, document := range covering {
-		fmt.Fprintf(stdout, "  %s (%s): %s\n", document.ID, document.Kind, document.Path)
+		fmt.Fprintf(stdout, "  %s%s (%s): %s\n", builtFirst(document), document.ID, document.Kind, document.Path)
 	}
 	return 0
 }
@@ -286,7 +286,7 @@ func documentBehind(ctx context.Context, loaded documentMap, _ []string, jsonOut
 		if standing.Behind() {
 			late = fmt.Sprintf(", %s late", plural(standing.LateDays(now), "day", "days"))
 		}
-		fmt.Fprintf(stdout, "%s: %s%s\n  %s\n  %s\n", standing.Document.ID, standing.State, late, standing.Document.Path, standing.Finding)
+		fmt.Fprintf(stdout, "%s%s: %s%s\n  %s\n  %s\n", builtFirst(standing.Document), standing.Document.ID, standing.State, late, standing.Document.Path, standing.Finding)
 	}
 	counts := doccoverage.Count(standings)
 	if len(standings) == 0 {
@@ -364,7 +364,7 @@ func documentDue(ctx context.Context, loaded documentMap, _ []string, jsonOutput
 			outside++
 			mark = ", outside the open epics"
 		}
-		fmt.Fprintf(stdout, "%s: %s%s%s\n  %s\n  %s\n", entry.Document.ID, entry.State, late, mark, entry.Document.Path, entry.Finding)
+		fmt.Fprintf(stdout, "%s%s: %s%s%s\n  %s\n  %s\n", builtFirst(entry.Document), entry.Document.ID, entry.State, late, mark, entry.Document.Path, entry.Finding)
 	}
 	if len(listed) == 0 {
 		fmt.Fprintln(stdout, "no document is due")
@@ -483,4 +483,13 @@ func documentHeaderDefects(ctx context.Context, repository string, set artifact.
 		defects = append(defects, governeddoc.Defect{Path: problem.Path, Detail: "its header does not hold against the repository: " + problem.Reason})
 	}
 	return defects, cannotTell, nil
+}
+
+// builtFirst is the document's built value in square brackets, ahead of
+// everything else on its line, or nothing for a kind that does not carry one.
+func builtFirst(document doccoverage.Document) string {
+	if label := document.BuiltLabel(); label != "" {
+		return "[" + label + "] "
+	}
+	return ""
 }

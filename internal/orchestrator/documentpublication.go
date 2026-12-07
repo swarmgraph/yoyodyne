@@ -74,7 +74,7 @@ func (p Pipeline) PublishStandingApproval(ctx context.Context, id, reason string
 	publication := runstate.DocumentPublication{
 		Candidate: candidate,
 		Owner:     owner,
-		WriteID:   fmt.Sprintf("%s%s.%d-%s", runstate.StandingApprovalPrefix, candidate.Artifact.ID, len(candidate.Artifact.Revisions)-1, artifact.DocumentIdentity([]byte(candidate.Content))[:12]),
+		WriteID:   fmt.Sprintf("%s%s.%d-%s", runstate.StandingApprovalPrefix, candidate.Artifact.ID, candidate.Artifact.RevisionNumber(), artifact.DocumentIdentity([]byte(candidate.Content))[:12]),
 	}
 	delivery, err := p.PublishDocument(ctx, publication)
 	return publication, delivery, err
@@ -714,10 +714,11 @@ func invariantReview(document runstate.DocumentPublication) string {
 // only a reader can find. It is empty for any other document.
 func consistentMarkReview(candidate artifact.ConfirmedDocument) string {
 	recorded := candidate.Artifact
-	if !artifact.IntentKind(recorded.Kind) || len(recorded.Revisions) == 0 || candidate.OperatorApproved() {
+	last, ok := recorded.LatestRevision()
+	if !artifact.IntentKind(recorded.Kind) || !ok || candidate.OperatorApproved() {
 		return ""
 	}
-	if recorded.Revisions[len(recorded.Revisions)-1].Intent != artifact.IntentConsistent {
+	if last.Intent != artifact.IntentConsistent {
 		return ""
 	}
 	return fmt.Sprintf("\n\nThis document states the product's intent, and its last revision is marked consistent with intent: the %s's claim that, after it, the goals admit and refuse exactly the work they did before. The operator was not asked to approve it because of that mark, so test the mark against the change. A change after which the goals would admit work they refused before, or refuse work they admitted, is a change of fundamental intent, which only the operator approves: adding or removing a goal always is one, and so is rewording a goal, a non-goal, or a statement of what the product is for so that it covers more or less than it did. Where the mark is wrong, refuse the change, with a finding at major severity or higher that names the statement and says what work it newly admits or refuses; the document then goes back to the %s, to be marked fundamental and put to the operator.",

@@ -411,7 +411,7 @@ func judgeLanding(set artifact.Set, entry backlog.Entry, item beads.WorkItem, af
 			named[document.Path] = true
 			judged.named = append(judged.named, document.Path)
 		}
-		for _, revision := range document.Revisions {
+		for _, revision := range document.SaidRevisions() {
 			if revision.By != role || !opensWith(revision.Reason, entry.ID) {
 				continue
 			}

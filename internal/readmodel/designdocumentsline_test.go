@@ -61,7 +61,7 @@ func TestCodeWithNoPartDescriptionIsCountedOnTheListOfDocumentsDue(t *testing.T)
 	checked := designDocumentsGit(t, repository, day, "rev-parse", "HEAD")
 
 	documents := []doccoverage.Document{
-		{ID: "lease", Title: "The lease", Kind: "part", Path: "docs/parts/lease.md", Covers: []string{"internal/lease"}, CheckedAt: checked},
+		{ID: "lease", Title: "The lease", Kind: "part", Path: "docs/parts/lease.md", Covers: []string{"internal/lease"}, CheckedAt: checked, Built: "built"},
 	}
 	reading, err := ReadDesignDocuments(context.Background(), DesignDocumentSources{
 		Documents:     func() ([]doccoverage.Document, error) { return documents, nil },

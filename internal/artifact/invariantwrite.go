@@ -90,6 +90,9 @@ func (s Store) prepareInvariant(role domain.AgentRole, write Write, now time.Tim
 	if len(write.Supports) > 0 {
 		return invariant.Invariant{}, fmt.Errorf("supports is refused on invariant %q; what established it is established_by", id)
 	}
+	if write.Built != "" || strings.TrimSpace(write.Parent) != "" {
+		return invariant.Invariant{}, fmt.Errorf("built and parent are refused on invariant %q; an invariant binds the paths it names and sits outside the document tree", id)
+	}
 	statement, rationale, err := invariantBody(write.Body)
 	if err != nil {
 		return invariant.Invariant{}, fmt.Errorf("invariant %q: %w", id, err)

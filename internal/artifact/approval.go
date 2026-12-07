@@ -181,13 +181,17 @@ const (
 
 // LatestApproval returns the most recent approval recorded against an artifact,
 // and whether it has one. Approvals are recorded in the order they were given
-// and each names a later revision than the one before it, so the last entry is
-// the current one.
+// and each names a later revision than the one before it, so the last one this
+// copy holds is the current one, and a short header's approved line where it
+// holds none of its own.
 func (a Artifact) LatestApproval() (Approval, bool) {
-	if len(a.Approvals) == 0 {
-		return Approval{}, false
+	if len(a.Approvals) > 0 {
+		return a.Approvals[len(a.Approvals)-1], true
 	}
-	return a.Approvals[len(a.Approvals)-1], true
+	if a.Base != nil && a.Base.Approved != nil {
+		return *a.Base.Approved, true
+	}
+	return Approval{}, false
 }
 
 // ApprovalState reports whether the document as it now stands is what the
@@ -220,29 +224,28 @@ func (a Artifact) ApprovalState() ApprovalState {
 // revisions and delegated rewordings are not counted, for the reasons
 // ApprovalState gives. It is zero for an artifact that is approved as it stands
 // and for one that was never approved, because in neither case is there an
-// approval something has drifted from.
+// approval something has drifted from. A short header records the count as its
+// since line, and the revisions recorded on top of it add to that.
 func (a Artifact) RevisionsSinceApproval() int {
-	latest, approved := a.LatestApproval()
-	if !approved {
+	summary, _ := a.Summary()
+	if summary.Approved == nil {
 		return 0
 	}
-	count := 0
-	for index := latest.Revision + 1; index < len(a.Revisions); index++ {
-		if delegated, _ := a.DelegatedAt(index); a.Revisions[index].Action != ActionIdentified && !delegated {
-			count++
-		}
-	}
-	return count
+	return summary.Since
 }
 
-// DelegatedAt is Rewording for the revision at index in this artifact's log,
-// with one more condition on a document that states goals: the document as it
-// stood before the revision was approved. A rewording of goals the operator
-// never approved, or has not approved since they last changed, would otherwise
-// be approved as hers, and that approval would make every goal the document
-// states read as approved, including ones he never saw.
+// DelegatedAt is Rewording for the revision with this number, with one more
+// condition on a document that states goals: the document as it stood before
+// the revision was approved. A rewording of goals the operator never approved,
+// or has not approved since they last changed, would otherwise be approved as
+// hers, and that approval would make every goal the document states read as
+// approved, including ones he never saw.
 func (a Artifact) DelegatedAt(index int) (bool, string) {
-	if delegated, why := a.Rewording(a.Revisions[index]); !delegated {
+	revision, held := a.RevisionAt(index)
+	if !held {
+		return false, fmt.Sprintf("revision %d is not held in the document's header, so nothing shows it was a rewording", index)
+	}
+	if delegated, why := a.Rewording(revision); !delegated {
 		return false, why
 	}
 	if StatesGoals(a.Kind) && !a.StoodApproved(index) {
@@ -252,27 +255,44 @@ func (a Artifact) DelegatedAt(index int) (bool, string) {
 }
 
 // StoodApproved reports whether the document as it stood before the revision
-// at index, its revisions before that one and the approvals naming them, was
-// approved as it stood.
+// with this number was approved as it stood: an approval recorded, and no
+// revision since it that counts against it. It reads a short header's approved
+// and since lines for what came before the revisions this copy holds.
 func (a Artifact) StoodApproved(index int) bool {
-	latest := -1
-	for _, approval := range a.Approvals {
-		if approval.Revision < index {
-			latest = approval.Revision
-		}
-	}
-	if latest < 0 {
+	if index < a.firstHeld() {
 		return false
 	}
-	for between := latest + 1; between < index && between < len(a.Revisions); between++ {
-		revision := a.Revisions[between]
-		// Every revision before this one stood approved, or the loop would have
-		// ended, so Rewording alone is DelegatedAt here.
-		if delegated, _ := a.Rewording(revision); revision.Action != ActionIdentified && !delegated {
-			return false
+	before, _ := a.fold(index)
+	return before.Approved != nil && before.Since == 0
+}
+
+// RewordingsSinceApproval returns the delegated rewordings this copy holds
+// recorded after the approved revision: what the Lead Product Manager changed
+// under the operator's approval without asking again, which a surface names so
+// the approval standing through them is visible rather than silent. Of what a
+// short header records, its amended and changed lines are named where they
+// are rewordings made after the approval was recorded; any earlier one is in
+// the file's Git history.
+func (a Artifact) RewordingsSinceApproval() []Revision {
+	latest, approved := a.LatestApproval()
+	if !approved {
+		return nil
+	}
+	var rewordings []Revision
+	if base := a.Base; base != nil && base.Approved != nil && len(a.Approvals) == 0 && base.Since == 0 {
+		for _, said := range a.SaidRevisions()[:len(a.SaidRevisions())-len(a.Revisions)] {
+			if delegated, _ := a.Rewording(said); delegated && said.At.After(base.Approved.At) {
+				rewordings = append(rewordings, said)
+			}
 		}
 	}
-	return true
+	for number := latest.Revision + 1; number <= a.RevisionNumber(); number++ {
+		if delegated, _ := a.DelegatedAt(number); delegated {
+			revision, _ := a.RevisionAt(number)
+			rewordings = append(rewordings, revision)
+		}
+	}
+	return rewordings
 }
 
 // unapprovedGoalsReason is why a revision marked consistent with intent of a
@@ -286,24 +306,6 @@ func unapprovedGoalsReason(kind Kind) string {
 	return fmt.Sprintf("the %s as it stood before it was not approved, so approving it as consistent with intent would make goals the operator never approved read as approved, and it is the operator's to approve whatever it is marked", what)
 }
 
-// RewordingsSinceApproval returns the delegated rewordings recorded after the
-// approved revision: what the Lead Product Manager changed under the operator's
-// approval without asking again, which a surface names so the approval
-// standing through them is visible rather than silent.
-func (a Artifact) RewordingsSinceApproval() []Revision {
-	latest, approved := a.LatestApproval()
-	if !approved {
-		return nil
-	}
-	var rewordings []Revision
-	for index := latest.Revision + 1; index < len(a.Revisions); index++ {
-		if delegated, _ := a.DelegatedAt(index); delegated {
-			rewordings = append(rewordings, a.Revisions[index])
-		}
-	}
-	return rewordings
-}
-
 // approvalProblems reports what makes a recorded approval unusable: one that
 // names a revision the artifact does not have, and one recorded out of order.
 // Both are refusals rather than reports, unlike a revision recorded under the
@@ -313,6 +315,18 @@ func (a Artifact) RewordingsSinceApproval() []Revision {
 func (a Artifact) approvalProblems() []error {
 	var problems []error
 	previous := -1
+	if a.Base != nil && a.Base.Approved != nil {
+		previous = a.Base.Approved.Revision
+		// Her approval of the revision the header names as its latest is of
+		// its changed line: an identity revision is never approved, so the
+		// latest revision she approved is the latest that said something.
+		if approved := a.Base.Approved; approved.By == ApproverProductManager && approved.Revision == a.Base.Revision {
+			if delegated, why := a.Rewording(a.Base.Changed); !delegated {
+				problems = append(problems, fmt.Errorf("approved is the %s's, and revision %d is not hers to approve: %s",
+					domain.RoleProductManager.Title(), approved.Revision, why))
+			}
+		}
+	}
 	for index, approval := range a.Approvals {
 		if err := approval.Validate(); err != nil {
 			problems = append(problems, fmt.Errorf("approvals[%d]: %w", index, err))
@@ -321,9 +335,9 @@ func (a Artifact) approvalProblems() []error {
 		case approval.Revision < 0:
 			// Already reported above, and nothing further can be said about an index
 			// that is not one.
-		case approval.Revision >= len(a.Revisions):
+		case approval.Revision > a.RevisionNumber():
 			problems = append(problems, fmt.Errorf("approvals[%d] approves revision %d, and this artifact records %d",
-				index, approval.Revision, len(a.Revisions)))
+				index, approval.Revision, a.RevisionNumber()+1))
 		case approval.Revision <= previous:
 			problems = append(problems, fmt.Errorf("approvals[%d] approves revision %d, which is not later than the revision approved before it; one revision is approved once, and approvals are recorded in the order they were given",
 				index, approval.Revision))
@@ -331,8 +345,10 @@ func (a Artifact) approvalProblems() []error {
 		// Her approval is recorded only for the change the operator delegated
 		// to her, so one naming any other revision is a claim of authority the
 		// record does not support.
-		if approval.By == ApproverProductManager && approval.Revision >= 0 && approval.Revision < len(a.Revisions) {
-			if delegated, why := a.Rewording(a.Revisions[approval.Revision]); !delegated {
+		// A revision a short header no longer holds is in the file's Git
+		// history, where the approval was checked when it was recorded.
+		if revision, held := a.RevisionAt(approval.Revision); approval.By == ApproverProductManager && held {
+			if delegated, why := a.Rewording(revision); !delegated {
 				problems = append(problems, fmt.Errorf("approvals[%d] is the %s's, and revision %d is not hers to approve: %s",
 					index, domain.RoleProductManager.Title(), approval.Revision, why))
 			}
@@ -452,7 +468,7 @@ func (s Store) Approve(id, reason string, now time.Time) (Artifact, error) {
 	if err := s.write(approved.Path, approved, body); err != nil {
 		return Artifact{}, err
 	}
-	return approved, nil
+	return approved.Short(), nil
 }
 
 // PrepareStandingApproval is Approve without the write: the document as it now
@@ -490,7 +506,7 @@ func (s Store) standingApproval(id, reason string, now time.Time) (Artifact, str
 	if strings.TrimSpace(reason) == "" {
 		return Artifact{}, "", fmt.Errorf("approving artifact %q needs a reason saying how the approval was given; this record speaks for a person, and one that cannot be traced back to them is a claim made on their behalf", id)
 	}
-	revision := len(existing.Revisions) - 1
+	revision := existing.RevisionNumber()
 	if latest, approved := existing.LatestApproval(); approved && latest.Revision == revision {
 		return Artifact{}, "", fmt.Errorf("artifact %q is already approved as it stands, at revision %d by the %s on %s: %s",
 			id, latest.Revision, latest.By.Title(), latest.At.Format(time.RFC3339), latest.Reason)

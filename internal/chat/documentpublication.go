@@ -645,8 +645,7 @@ func (s *Session) waitingWrites() int {
 func writeOf(document artifact.ConfirmedDocument) artifact.Write {
 	a := document.Artifact
 	write := artifact.Write{Action: artifact.WriteRevise, ID: a.ID, Title: a.Title, Supports: a.Supports, Body: documentBody(document.Content)}
-	if len(a.Revisions) > 0 {
-		last := a.Revisions[len(a.Revisions)-1]
+	if last, ok := a.LatestRevision(); ok {
 		write.Reason, write.Intent = last.Reason, last.Intent
 	}
 	if document.Before == "" {

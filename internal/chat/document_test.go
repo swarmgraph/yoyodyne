@@ -116,8 +116,8 @@ func TestADocumentIsRecordedAndNothingIsWrittenUntilTheOperatorApproves(t *testi
 	if recorded.Kind != artifact.KindGoals || recorded.Title != "What v2 is for" {
 		t.Fatalf("recorded document = %#v", recorded)
 	}
-	if len(recorded.Revisions) != 1 || recorded.Revisions[0].By != domain.RoleProductManager {
-		t.Fatalf("revisions = %#v", recorded.Revisions)
+	if changed, _ := recorded.ChangedRevision(); recorded.RevisionNumber() != 0 || changed.By != domain.RoleProductManager {
+		t.Fatalf("recorded = %#v", recorded)
 	}
 	if recorded.ApprovalState() != artifact.ApprovalApproved {
 		t.Fatalf("approval state = %q", recorded.ApprovalState())
@@ -590,7 +590,7 @@ func TestARevisionReplacesTheDocumentAndRecordsAFurtherApproval(t *testing.T) {
 		t.Fatalf("Load() error = %v", err)
 	}
 	recorded, _ := set.Find("v2-goals")
-	if len(recorded.Revisions) != 2 || recorded.Revisions[1].Action != artifact.ActionAmended {
+	if changed, _ := recorded.LatestRevision(); recorded.RevisionNumber() != 1 || changed.Action != artifact.ActionAmended {
 		t.Fatalf("revisions = %#v", recorded.Revisions)
 	}
 	// The title the creation gave it is still there: a revision carries the
@@ -598,8 +598,10 @@ func TestARevisionReplacesTheDocumentAndRecordsAFurtherApproval(t *testing.T) {
 	if recorded.Title != "What v2 is for" {
 		t.Fatalf("the revision lost the title: %#v", recorded)
 	}
-	if recorded.ApprovalState() != artifact.ApprovalApproved || len(recorded.Approvals) != 2 {
-		t.Fatalf("approvals = %#v", recorded.Approvals)
+	// The header keeps the latest approval, of the revision; the earlier one
+	// is in the file's Git history.
+	if approval, _ := recorded.LatestApproval(); recorded.ApprovalState() != artifact.ApprovalApproved || approval.Revision != 1 {
+		t.Fatalf("approval = %#v", approval)
 	}
 }
 
@@ -868,7 +870,7 @@ func TestASavedWriteComesBackWithEveryFieldItWasWrittenWith(t *testing.T) {
 	scope := []string{"internal/runstate"}
 	write := artifact.Write{
 		Intent: artifact.IntentConsistent, Action: artifact.WriteCreate, ID: "kept-design", Kind: artifact.KindDesign,
-		Title: "Kept design", Supports: []string{"v1-goals"}, Covers: &covers, Directory: "docs/designs",
+		Title: "Kept design", Supports: []string{"v1-goals"}, Covers: &covers, Built: artifact.BuiltPartly, Parent: "documents", Directory: "docs/designs",
 		Body: "# Kept design\n", Section: "Scope", Reason: "the header names the code it covers",
 		Answers: []string{"yoyodyne-x"}, Hold: &artifact.SendingHold{UntilClosed: "yoyodyne-y", Reason: "after the fix"},
 		EstablishedBy: []string{"yoyodyne-z"}, Scope: &scope,

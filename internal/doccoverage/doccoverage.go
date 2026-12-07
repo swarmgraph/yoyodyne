@@ -65,6 +65,13 @@ type Document struct {
 	// CheckedAt is the commit the document was last checked against, empty
 	// where no check was ever recorded for it.
 	CheckedAt string `json:"checked_at,omitempty"`
+	// Built is how much of what the document describes is built, as its
+	// header says: proposed, partly built or built. It is empty for one whose
+	// header does not say, and for a kind that does not carry it.
+	Built string `json:"built,omitempty"`
+	// Parent is the id of the document this one sits under, empty for one not
+	// placed in the tree yet.
+	Parent string `json:"parent,omitempty"`
 	// Revised is when the document's last recorded revision was made, the zero
 	// time for one that records none, such as an invariant. A check or a
 	// finding older than it was about text the document no longer holds.
@@ -79,6 +86,22 @@ type Document struct {
 // DescribesCode reports a document that names code it covers.
 func (d Document) DescribesCode() bool { return len(d.Covers) > 0 }
 
+// BuiltMissing reports a document whose kind says whether it is built and
+// whose header does not.
+func (d Document) BuiltMissing() bool {
+	return d.Built == "" && artifact.CarriesBuilt(artifact.Kind(d.Kind))
+}
+
+// BuiltLabel is what a list shows first for the document: its built value,
+// "built not stated" where its header should say and does not, or empty for a
+// kind that does not carry one.
+func (d Document) BuiltLabel() string {
+	if d.BuiltMissing() {
+		return BuiltNotStated
+	}
+	return d.Built
+}
+
 // Documents lists the documents in force from the artifact set and the active
 // invariants, in id order. A superseded or retired document is left out: it no
 // longer says what the product intends, so nobody keeps it true. An invariant
@@ -87,11 +110,13 @@ func (d Document) DescribesCode() bool { return len(d.Covers) > 0 }
 func Documents(set artifact.Set, invariants invariant.Set) []Document {
 	documents := make([]Document, 0, len(set.Artifacts)+len(invariants.Active))
 	for _, recorded := range set.InForce() {
+		// The changed line of a short header, and of a long one the latest
+		// revision that said something.
 		var revised time.Time
 		var answers []string
-		if count := len(recorded.Revisions); count > 0 {
-			revised = recorded.Revisions[count-1].At
-			if named := runstate.ReasonAnswers(recorded.Revisions[count-1].Reason); named != "" {
+		if latest, ok := recorded.ChangedRevision(); ok {
+			revised = latest.At
+			if named := runstate.ReasonAnswers(latest.Reason); named != "" {
 				answers = []string{named}
 			}
 		}
@@ -102,6 +127,8 @@ func Documents(set artifact.Set, invariants invariant.Set) []Document {
 			Path:      recorded.Path,
 			Covers:    cleaned(recorded.Covers),
 			CheckedAt: recorded.CheckedAt,
+			Built:     string(recorded.Built),
+			Parent:    recorded.Parent,
 			Revised:   revised,
 			Answers:   answers,
 		})

@@ -251,17 +251,32 @@ type Artifact struct {
 	// branch needs the repository, and doccoverage.CheckHeaders answers it.
 	Covers    []string `yaml:"covers,omitempty" json:"covers,omitempty"`
 	CheckedAt string   `yaml:"checked_at,omitempty" json:"checked_at,omitempty"`
-	// Built is how much of what the document describes is built, empty where
-	// its header does not say. See Built.
-	Built  Built  `yaml:"built,omitempty" json:"built,omitempty"`
+	// Built says how much of what a design, specification, decision or part
+	// description describes the code does: proposed, partly built or built.
+	// It is empty where the owner has not said, which the list of documents
+	// due reports (internal/doccoverage). See built.go.
+	Built Built `yaml:"built,omitempty" json:"built,omitempty"`
+	// Parent is the id of the one document this one sits under in the
+	// document tree, empty for one not placed yet. The harness writes the
+	// chain of parents under the title as a "Part of" line (partof.go).
+	Parent string `yaml:"parent,omitempty" json:"parent,omitempty"`
 	Status Status `yaml:"status" json:"status"`
-	// Revisions is the append-only record of what changed and why. It carries at
-	// least the creation, so an artifact always says where it came from.
-	Revisions []Revision `yaml:"revisions" json:"revisions"`
-	// Approvals is the append-only record of the operator approving this document,
-	// each naming the revision it was given for. It is empty for a document nobody
-	// has approved, which is not the same as one nothing requires approving: what
-	// requires approval is the project's configuration, and see approval.go.
+	// Base is what a short header records, for a document read from one: its
+	// latest revision's number, changed and amended lines, latest approval and
+	// the count since it (header.go). It is nil for a document read from a
+	// header in the older long form, and for one being created.
+	Base *Summary `yaml:"-" json:"base,omitempty"`
+	// Revisions are the revisions this copy holds beyond Base, oldest first:
+	// every revision of a long header, and on a document being written the
+	// one being recorded. Use RevisionNumber, RevisionAt, LatestRevision and
+	// Summary rather than the slice's own length and indexes, which are not
+	// revision numbers once a header is short.
+	Revisions []Revision `yaml:"revisions" json:"revisions,omitempty"`
+	// Approvals are the approvals this copy holds beyond Base, each naming the
+	// revision it was given for, oldest first. Both empty is a document nobody
+	// has approved, which is not the same as one nothing requires approving:
+	// what requires approval is the project's configuration, and see
+	// approval.go.
 	Approvals []Approval `yaml:"approvals,omitempty" json:"approvals,omitempty"`
 	// Path is the repository-relative file this was read from.
 	Path string `yaml:"-" json:"path,omitempty"`
@@ -284,6 +299,14 @@ func (a Artifact) Ended() (Revision, bool) {
 		switch a.Revisions[index].Action {
 		case ActionSuperseded, ActionRetired:
 			return a.Revisions[index], true
+		}
+	}
+	// An ending is the last thing that says anything, so a short header that
+	// records one records it as its changed line.
+	if a.Base != nil {
+		switch a.Base.Changed.Action {
+		case ActionSuperseded, ActionRetired:
+			return a.Base.Changed, true
 		}
 	}
 	return Revision{}, false
@@ -310,13 +333,12 @@ func (a Artifact) Validate() error {
 	}
 	problems = append(problems, a.supportsProblems()...)
 	problems = append(problems, a.coversProblems()...)
-	switch {
-	case a.Built != "" && !a.Built.Valid():
-		problems = append(problems, fmt.Errorf("built %q must be %q, %q, or %q, or left out", a.Built, BuiltProposed, BuiltPartly, BuiltBuilt))
-	case a.Built != "" && describesNoCode(a.Kind):
-		problems = append(problems, fmt.Errorf("built says how much of a document's code is built, and a %s describes no code; leave built out", a.Kind))
+	problems = append(problems, a.builtProblems()...)
+	problems = append(problems, a.parentProblems()...)
+	if a.Base != nil {
+		problems = append(problems, a.Base.validate()...)
 	}
-	if len(a.Revisions) == 0 {
+	if len(a.Revisions) == 0 && a.Base == nil {
 		problems = append(problems, errors.New("revisions must record at least the creation of this artifact"))
 	}
 	// Whether the role a revision names owns this kind is deliberately not checked
@@ -324,7 +346,7 @@ func (a Artifact) Validate() error {
 	// the document. See UnauthorizedRevisions.
 	for index, revision := range a.Revisions {
 		if err := revision.Validate(); err != nil {
-			problems = append(problems, fmt.Errorf("revisions[%d]: %w", index, err))
+			problems = append(problems, fmt.Errorf("%s: %w", a.revisionLabel(index), err))
 		}
 	}
 	problems = append(problems, a.approvalProblems()...)

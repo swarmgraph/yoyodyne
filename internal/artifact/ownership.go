@@ -155,11 +155,16 @@ func UnauthorizedRevisions(artifacts []Artifact) []ReferenceProblem {
 			continue
 		}
 		var crossed []string
+		// A short header is checked on its changed line, the latest revision
+		// that said something; the revisions before it are in Git.
+		if candidate.Base != nil && candidate.Base.Changed.By != owner {
+			crossed = append(crossed, fmt.Sprintf("the changed line records the %s", candidate.Base.Changed.By))
+		}
 		for index, revision := range candidate.Revisions {
 			if revision.By == owner {
 				continue
 			}
-			crossed = append(crossed, fmt.Sprintf("revisions[%d] records the %s", index, revision.By))
+			crossed = append(crossed, fmt.Sprintf("%s records the %s", candidate.revisionLabel(index), revision.By))
 		}
 		if len(crossed) == 0 {
 			continue

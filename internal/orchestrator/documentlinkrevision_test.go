@@ -238,7 +238,7 @@ func TestAStandingApprovalWhoseLinkedDocumentWasRevisedWhileItWaitedIsPutToTheOw
 		t.Fatal(err)
 	}
 	publication := runstate.DocumentPublication{Candidate: candidate, Owner: domain.RoleArchitect,
-		WriteID: fmt.Sprintf("%s%s.%d-%s", runstate.StandingApprovalPrefix, candidate.Artifact.ID, len(candidate.Artifact.Revisions)-1, artifact.DocumentIdentity([]byte(candidate.Content))[:12])}
+		WriteID: fmt.Sprintf("%s%s.%d-%s", runstate.StandingApprovalPrefix, candidate.Artifact.ID, candidate.Artifact.RevisionNumber(), artifact.DocumentIdentity([]byte(candidate.Content))[:12])}
 	if !publication.StandingApproval() {
 		t.Fatal("not a standing approval")
 	}
