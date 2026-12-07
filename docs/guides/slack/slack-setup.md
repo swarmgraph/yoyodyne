@@ -307,7 +307,7 @@ once per thread that this app does not know them, and the names in this mapping
 are who they are told to reach out to — so an entry with no grants is worth
 writing for a colleague who should be recognized without being able to steer
 anything. A mapping that names nobody says this to nobody.
-[`docs/configuration.md`](../../configuration.md#operators) has the rest of the
+[The agents configuration guide](../configuration/agents.md#operators) has the rest of the
 mapping, including the other grant and the namespaces you can bind.
 
 > **Moved:** this used to be `operators` *inside* the `slack` block. It is not
@@ -561,7 +561,7 @@ launches a child with both exported and holds it to not seeing them.
 The same rule reaches a provider's own key: `ANTHROPIC_API_KEY` or
 `OPENAI_API_KEY` exported in the shell does not reach an invocation either. The
 provider authenticates from its own login, held in its provider home, which is
-what an [account](../../configuration.md#provider-accounts) names — a key in the
+what an [account](../configuration/agents.md#provider-accounts) names — a key in the
 environment was never the supported way in, and now it is not a way in at all.
 
 What the harness cannot do is keep a token out of *its own* environment: a

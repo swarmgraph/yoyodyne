@@ -338,7 +338,7 @@ agents:
 Five agents — Lead Product Manager, architect, development manager, developer, and
 reviewer — each with a role, a backend, a model selector, the
 [effort level](../configuration.md#an-agents-effort-level) that model is asked to think at, the [provider
-account](../configuration.md#provider-accounts) it runs under, an instance count, and a persona file
+account](../guides/configuration/agents.md#provider-accounts) it runs under, an instance count, and a persona file
 that is in the repository beside the configuration. Change one by
 editing it. Remove one by deleting its block. Nothing has to be expressed as a
 deviation from something invisible.
@@ -586,7 +586,7 @@ agents:
   `reliability-pm (program-manager, lane reliability)` — and carries it as `lane`
   in `--json`.
 - **`remit`** says what the lane is for, as `version` and `path`: a Markdown file
-  under the configuration directory, held to every rule a [persona](agents.md#personas) is
+  under the configuration directory, held to every rule a [persona](../guides/configuration/agents.md#personas) is
   held to — relative, no `..`, Markdown, present, not empty, not a symlink out of
   the directory — and to the same 32 KiB bound, and refused in the persona rules'
   own words with `remit` in place of `persona`. An override replaces an inherited
@@ -1235,7 +1235,7 @@ These are all errors, reported before any work is claimed:
 - a `product.shipped_documentation` entry that is empty, absolute, climbs out of
   the repository, or is not a Markdown file, since every entry is read into the
   Lead Product Manager's context as a description of what the product ships;
-- a program manager's `remit` path that fails any of the [persona rules](agents.md#personas), in
+- a program manager's `remit` path that fails any of the [persona rules](../guides/configuration/agents.md#personas), in
   the same words; a `lane`, `remit`, or `triggers` on an agent of any other role;
   a `lane` the tracker would not carry, or one two agents name; a
   `triggers.every` under `5m`; a `triggers.full_pass_every` under `1h` or over
@@ -1391,7 +1391,7 @@ refuses every request without its bearer token, the scheduler still passes every
 gate a `yoyo work --watch` you started yourself would pass.
 
 **`services.slack` requires reporting to be on.** A sink started for a project
-whose [`slack`](agents.md#reporting-to-slack) section is off reads a stream and then
+whose [`slack`](../guides/configuration/agents.md#reporting-to-slack) section is off reads a stream and then
 discovers it has nowhere to post, so enabling the service over reporting that is
 off is refused when the file loads, naming both ways out. Whether the two tokens
 are actually stored cannot be read from the file; `yoyo doctor` asks, under
