@@ -71,6 +71,31 @@ func checkParent(set Set, recorded Artifact) error {
 	return nil
 }
 
+// PartOfText is the "Part of" line chain gives.
+func PartOfText(chain []string) string {
+	return PartOfPrefix + strings.Join(chain, partOfSeparator)
+}
+
+// PartOfLine is the "Part of" line body holds where PlacePartOf looks for it,
+// directly under its title, and false where it holds none.
+func PartOfLine(body string) (string, bool) {
+	lines := strings.Split(body, "\n")
+	next := 0
+	for index, line := range lines {
+		if strings.HasPrefix(line, "# ") {
+			next = index + 1
+			break
+		}
+	}
+	for next < len(lines) && strings.TrimSpace(lines[next]) == "" {
+		next++
+	}
+	if next < len(lines) && strings.HasPrefix(lines[next], PartOfPrefix) {
+		return strings.TrimRight(lines[next], "\r"), true
+	}
+	return "", false
+}
+
 // withPartOf is body with the "Part of" line under its title written from the
 // document's parents as the set now holds them, after refusing a parent that
 // cannot stand. A document with no parent has the line removed.
@@ -127,7 +152,7 @@ func PlacePartOf(body string, chain []string) string {
 	if len(chain) == 0 {
 		return strings.Join(lines, "\n")
 	}
-	line := PartOfPrefix + strings.Join(chain, partOfSeparator)
+	line := PartOfText(chain)
 	inserted := []string{line, ""}
 	if title >= 0 {
 		inserted = []string{"", line}

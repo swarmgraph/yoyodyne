@@ -44,6 +44,11 @@ type CheckResult struct {
 	// the revision waits to land, which stops being true once the document's
 	// own file changes on the target branch after Commit (Stand).
 	Written string `json:"written,omitempty"`
+	// Built is how much of what the document describes the check found built,
+	// for a document whose header does not say (Document.BuiltMissing), empty
+	// where the check said nothing of it. The weekly header landing writes it
+	// into the header (docs/designs/documents-pass.md, decision 3).
+	Built string `json:"built,omitempty"`
 }
 
 // by says who made the check and against what, as a finding names it.

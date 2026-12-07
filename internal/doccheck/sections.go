@@ -158,6 +158,9 @@ type asked struct {
 	CostKnown bool
 	// NoRoom says permit had no room for every part, so nothing was sent.
 	NoRoom bool
+	// Built is the built value the reply gave, joined across parts
+	// (joinBuilt), empty where it gave none.
+	Built string
 }
 
 // askDocument puts the document's parts to the model one at a time, with the
@@ -179,7 +182,7 @@ func askDocument(ctx context.Context, asker Asker, id, system string, parts []do
 		return result
 	}
 	result.CostKnown = true
-	var cannotTell []string
+	var cannotTell, built []string
 	for _, part := range parts {
 		allowed, ok := permit(result.Calls)
 		if !ok {
@@ -198,8 +201,11 @@ func askDocument(ctx context.Context, asker Asker, id, system string, parts []do
 		} else if answer, reason, err = readReply(reply.Text); err != nil {
 			answer, reason = doccoverage.AnswerCannotTell, err.Error()
 		}
+		if err == nil {
+			built = append(built, readBuilt(reply.Text))
+		}
 		if part.whole() {
-			result.Answer, result.Reason = answer, reason
+			result.Answer, result.Reason, result.Built = answer, reason, joinBuilt(built)
 			return result
 		}
 		switch answer {
@@ -217,7 +223,7 @@ func askDocument(ctx context.Context, asker Asker, id, system string, parts []do
 		result.Reason = bound("checked section by section, and not every part was found still true; "+strings.Join(cannotTell, "; "), maxReasonBytes)
 		return result
 	}
-	result.Answer = doccoverage.AnswerStillTrue
+	result.Answer, result.Built = doccoverage.AnswerStillTrue, joinBuilt(built)
 	result.Reason = fmt.Sprintf("checked section by section in %d parts, because it is larger than one check is sent, and every part was found still true", len(parts))
 	return result
 }

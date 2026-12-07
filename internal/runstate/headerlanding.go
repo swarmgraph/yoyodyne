@@ -3,7 +3,10 @@ package runstate
 // The weekly header landing (docs/designs/design-document-upkeep.md, section
 // 5): once a week the harness lands one change that moves checked_at, in the
 // header of every document its record of document checks says was still true
-// at a later commit, to that commit. The run is the harness's own: no role
+// at a later commit, to that commit, writes a built value the record holds
+// into a header that has none, and rewrites a "Part of" line that no longer
+// matches the chain of parents (docs/designs/documents-pass.md, decisions 3
+// and 4). The run is the harness's own: no role
 // wrote the change, no conversation holds it, nothing is confirmed, and no
 // document's revision log gains an entry. It is still checked with the
 // document checks and reviewed independently, and it is counted against the
@@ -17,13 +20,18 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/mason-bryant/yoyodyne/internal/artifact"
 )
 
 // MaxHeaderMoves bounds how many documents one weekly header landing moves,
 // and MaxHeaderFieldBytes each document id and path it records.
+// MaxHeaderChain bounds the chain of parents one move writes, as the write
+// of a document bounds it (artifact.ParentChain).
 const (
 	MaxHeaderMoves      = 500
 	MaxHeaderFieldBytes = 1024
+	MaxHeaderChain      = 32
 )
 
 // HeaderLanding is what one weekly header landing is for: the week it was
@@ -38,14 +46,30 @@ type HeaderLanding struct {
 	Moves        []HeaderMove `json:"moves"`
 }
 
-// HeaderMove is one document's checked_at moved from one commit to a later
-// one, where the record of document checks found it still true.
+// HeaderMove is what the landing changes in one document's header
+// (docs/designs/documents-pass.md, decisions 3 and 4): its checked_at moved
+// from one commit to a later one, where the record of document checks found it
+// still true; built written where the header has none and the record holds the
+// value an upkeep turn found; and the "Part of" line under its title rewritten
+// where it no longer matches the chain of parents. From and To are the same,
+// or both empty for a header that records no checked_at, where checked_at
+// does not move.
 type HeaderMove struct {
 	DocumentID string `json:"document_id"`
 	Path       string `json:"path"`
 	From       string `json:"from"`
 	To         string `json:"to"`
+	// Built is the value written into a header that records none, empty where
+	// built is left as it is.
+	Built string `json:"built,omitempty"`
+	// RewritePartOf says the "Part of" line is written afresh from PartOf, the
+	// chain of parents from the top of the tree down; an empty chain removes it.
+	RewritePartOf bool     `json:"rewrite_part_of,omitempty"`
+	PartOf        []string `json:"part_of,omitempty"`
 }
+
+// MovesCheckedAt reports a move that changes checked_at.
+func (m HeaderMove) MovesCheckedAt() bool { return m.From != m.To }
 
 // RunID is the run that makes the week's landing. A week has one, so a landing
 // handed back is not made again until the next week's.
@@ -79,7 +103,8 @@ func (l HeaderLanding) Move(file string) (HeaderMove, bool) {
 }
 
 // Validate refuses a landing that names no week, no target commit, no move, a
-// move that is not to a different full commit, or one file twice.
+// move that changes nothing or moves checked_at other than to a different full
+// commit, a built value that is not one of the three, or one file twice.
 func (l HeaderLanding) Validate() error {
 	if l.Week.IsZero() {
 		return errors.New("a weekly header landing names the week it was made in")
@@ -102,10 +127,23 @@ func (l HeaderLanding) Validate() error {
 			return fmt.Errorf("the header of %s is moved in a repository path, not %q", move.DocumentID, move.Path)
 		case slices.Contains(seen, move.Path):
 			return fmt.Errorf("a weekly header landing moves the header of %s once", move.Path)
-		case !commitPattern.MatchString(move.From) || !commitPattern.MatchString(move.To):
+		case move.MovesCheckedAt() && (!commitPattern.MatchString(move.From) || !commitPattern.MatchString(move.To)):
 			return fmt.Errorf("the header of %s is moved between full commit hashes", move.Path)
-		case move.From == move.To:
-			return fmt.Errorf("the header of %s is already checked at %s", move.Path, move.To)
+		case !move.MovesCheckedAt() && move.From != "" && !commitPattern.MatchString(move.From):
+			return fmt.Errorf("the header of %s is checked at a full commit hash, not %q", move.Path, move.From)
+		case !move.MovesCheckedAt() && move.Built == "" && !move.RewritePartOf:
+			return fmt.Errorf("the landing changes nothing in the header of %s", move.Path)
+		case move.Built != "" && !artifact.Built(move.Built).Valid():
+			return fmt.Errorf("the landing writes built %q into %s, which is not proposed, partly built or built", move.Built, move.Path)
+		case len(move.PartOf) > 0 && !move.RewritePartOf:
+			return fmt.Errorf("the landing names a chain of parents for %s without rewriting its Part of line", move.Path)
+		case len(move.PartOf) > MaxHeaderChain:
+			return fmt.Errorf("the chain of parents the landing writes for %s names at most %d documents, not %d", move.Path, MaxHeaderChain, len(move.PartOf))
+		}
+		for _, parent := range move.PartOf {
+			if strings.TrimSpace(parent) == "" || len(parent) > MaxHeaderFieldBytes || strings.ContainsAny(parent, "\r\n") {
+				return fmt.Errorf("the chain of parents the landing writes for %s names each document by an id of one line and at most %d bytes", move.Path, MaxHeaderFieldBytes)
+			}
 		}
 		seen = append(seen, move.Path)
 	}

@@ -130,3 +130,26 @@ func TestARefusedUpkeepRevisionIsReportedToTheArchitect(t *testing.T) {
 		}
 	}
 }
+
+// A writing turn on a document whose header does not say whether it is built
+// is told to set built in its revision, or to give it on a line of its own
+// where it finds the document still true, and that line is read.
+func TestAnUpkeepTurnIsToldToSayWhetherItsDocumentIsBuilt(t *testing.T) {
+	t.Parallel()
+
+	document := doccoverage.Document{ID: "queue", Title: "The queue", Kind: "design", Path: "docs/designs/queue.md", Covers: []string{"internal/queue"}}
+	message := upkeepMessage(doccheck.WriteRequest{Document: document})
+	if !strings.Contains(message, `Set "built" in the revision you write`) || !strings.Contains(message, `beginning "Built:"`) {
+		t.Errorf("a document missing built was not told to set it:\n%s", message)
+	}
+	document.Built = "built"
+	if message := upkeepMessage(doccheck.WriteRequest{Document: document}); strings.Contains(message, `"built"`) {
+		t.Errorf("a document whose header says was told to set built:\n%s", message)
+	}
+	if built := readUpkeepBuilt("I read the code.\nStill true: it orders by age.\nBuilt: Partly built\n"); built != "partly built" {
+		t.Fatalf("readUpkeepBuilt() = %q", built)
+	}
+	if built := readUpkeepBuilt("Still true: it orders by age.\n"); built != "" {
+		t.Fatalf("readUpkeepBuilt() = %q with no built line", built)
+	}
+}

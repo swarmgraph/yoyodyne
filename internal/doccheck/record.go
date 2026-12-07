@@ -69,6 +69,12 @@ type Check struct {
 	Writing      bool   `json:"writing,omitempty"`
 	Written      string `json:"written,omitempty"`
 	Conversation string `json:"conversation,omitempty"`
+	// Built is the built value the check found for a document whose header
+	// records none, empty where it found none (docs/designs/documents-pass.md,
+	// decision 3). A check that found such a document still true records the
+	// value here rather than writing a revision, and the weekly header landing
+	// writes it into the header (headers.go).
+	Built string `json:"built,omitempty"`
 }
 
 // Record is the record of document checks for one product, kept in the
@@ -200,7 +206,7 @@ func (r *Record) Latest() (map[string]doccoverage.CheckResult, error) {
 func Latest(checks []Check) map[string]doccoverage.CheckResult {
 	latest := make(map[string]doccoverage.CheckResult, len(checks))
 	for _, check := range checks {
-		latest[check.DocumentID] = doccoverage.CheckResult{Commit: check.Commit, At: check.At, Answer: check.Answer, Reason: check.Reason, Scheduled: check.Scheduled, ByPerson: check.ByPerson, Written: check.Written}
+		latest[check.DocumentID] = doccoverage.CheckResult{Commit: check.Commit, At: check.At, Answer: check.Answer, Reason: check.Reason, Scheduled: check.Scheduled, ByPerson: check.ByPerson, Written: check.Written, Built: check.Built}
 	}
 	return latest
 }
