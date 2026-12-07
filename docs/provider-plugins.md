@@ -128,7 +128,7 @@ An override that is missing or not executable fails with a setup remedy; yoyo
 does not silently select a different installation of the same provider, and a
 configured binary is never looked for in the usual install folders. An agent
 whose failover names another provider is served there instead, and the record
-says why ([an executable that cannot run](configuration/recovery.md#serving-a-turn-from-a-permitted-alternate-model)). The adapter retains the
+says why ([an executable that cannot run](guides/configuration/recovery.md#serving-a-turn-from-a-permitted-alternate-model)). The adapter retains the
 absolute path it resolved for availability, authentication, launch and resume,
 and checks that the file is still there before each use: a program that moved
 or was removed is looked for again rather than launched from where it was.
@@ -429,7 +429,7 @@ invocation is actually about to be made on.
 
 A provider you declare can be the alternate as well as the agent's own, which is
 what an agent's `failover.provider` names — see
-[configuration](configuration.md#serving-a-turn-from-a-permitted-alternate-model).
+[configuration](guides/configuration/recovery.md#serving-a-turn-from-a-permitted-alternate-model).
 That is worth knowing because a crossing costs something a substitution within one
 provider does not: your provider holds no session for the conversation, so it is
 handed the conversation rebuilt from the harness's durable record rather than a
@@ -476,7 +476,7 @@ catalog advertises `low`, `medium`, `high`, `xhigh`, `max`, and `ultra` for Astr
 Sol 6.1, Sol 6, Sol 5.6, Terra 5.6, and both Daybreak selectors. Luna 6, Luna 5.6,
 and `codex-auto-review` stop at `max`; `gpt-5.5` stops at `xhigh`. Defaults are
 `low` for Astra, Sol 6.1, Sol 5.6, and Daybreak Blue, and `medium` for the rest.
-The [configuration guide](configuration.md#an-agents-effort-level) lists exact
+The [configuration guide](guides/configuration/recovery.md#an-agents-effort-level) lists exact
 selectors. Unlisted selectors and unsupported levels are refused at load;
 refusals name accepted levels where the model is established.
 
@@ -511,7 +511,7 @@ files in the Codex home of the account it runs under unless the project names
 them. That holds for every role, on fresh and resumed invocations, for runs,
 conversations, and recurring passes. A project names what its roles are given
 in its `codex` section; see
-[the configuration guide](configuration.md#skills-and-instruction-files-a-codex-role-is-given).
+[the configuration guide](guides/configuration/recovery.md#skills-and-instruction-files-a-codex-role-is-given).
 The harness reads each named file and puts it in the prompt itself, so what a
 role was given is what the configuration says. Plugins cannot be named.
 
@@ -593,7 +593,7 @@ plugins, MCP servers, claude.ai connectors, or instruction files of the account
 it runs under unless the project names them. That holds for every role, on
 fresh and resumed invocations, for runs, conversations, and recurring passes. A
 project names skills and instruction files in its `claude_code` section; see
-[the configuration guide](configuration.md#settings-memory-skills-connectors-and-instruction-files-a-claude-code-role-is-given).
+[the configuration guide](guides/configuration/recovery.md#settings-memory-skills-connectors-and-instruction-files-a-claude-code-role-is-given).
 The harness reads each named file and adds it to the role's standing
 instructions itself. Plugins, MCP servers, and connectors cannot be named.
 

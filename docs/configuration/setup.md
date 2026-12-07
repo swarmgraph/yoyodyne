@@ -150,7 +150,7 @@ team sharing one: two people each running their own harness against one
 repository is
 [not supported](../guides/team-mode/team-mode-scope.md#what-v1-supports-meanwhile), because the
 coordination around the backlog — claims, reports, directives, and the
-[triage budgets](recovery.md#triage-thresholds) — stays on the machine that made it.
+[triage budgets](../guides/configuration/recovery.md#triage-thresholds) — stays on the machine that made it.
 
 Two consequences of the tracker riding your repository are worth knowing before
 you adopt the default. Its history counts against the repository's size like any
@@ -337,7 +337,7 @@ agents:
 
 Five agents — Lead Product Manager, architect, development manager, developer, and
 reviewer — each with a role, a backend, a model selector, the
-[effort level](../configuration.md#an-agents-effort-level) that model is asked to think at, the [provider
+[effort level](../guides/configuration/recovery.md#an-agents-effort-level) that model is asked to think at, the [provider
 account](../guides/configuration/agents.md#provider-accounts) it runs under, an instance count, and a persona file
 that is in the repository beside the configuration. Change one by
 editing it. Remove one by deleting its block. Nothing has to be expressed as a
@@ -430,7 +430,7 @@ serves, which kinds of tool access it can hold them to, and how to read what it 
 about rate limits, retries, and reset times. A declared provider describes and
 decides nothing: whether to wait, how long, and against which budget stay the
 harness's, because those are what the
-[`execution.usage_limit_*` settings](recovery.md#waiting-out-a-provider-that-refuses)
+[`execution.usage_limit_*` settings](../guides/configuration/recovery.md#waiting-out-a-provider-that-refuses)
 mean. [Provider plugins](../provider-plugins.md) is the format and its limits — in
 particular that a provider speaking a protocol no compiled adapter speaks needs
 an adapter rather than a declaration.

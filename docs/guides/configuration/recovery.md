@@ -1,31 +1,43 @@
+---
+id: recovery
+kind: guide
+title: Configuring triage thresholds and provider waits
+covers:
+    - internal/config
+    - internal/backend
+    - internal/modelfailover
+    - internal/usage
+    - internal/execution
+    - internal/runrecover
+    - internal/triage
+checked_at: 357ca67dc6cbfeaf3f61593b23d79a248d8d4eed
+built: built
+status: active
+revisions:
+    - action: created
+      by: architect
+      at: 2026-12-07T09:00:00Z
+      reason: "Moved from docs/configuration/recovery.md into the guides folder (configuration move, first half of the recovery guide, yoyodyne-fxc0.5). The text is moved, with an opening paragraph added, links corrected for the new folder, and each use of a retired word reworded in plain words."
+---
 <!--
-Landed by yoyodyne-ifd.117.3, tranche 3 of the configuration.md split, and
-brought up to date with docs/configuration.md by yoyodyne-ifd.117.9, which left
-that file unchanged. 117.9 carried across the old file's current wording for
-every section here, and added the sections that sit under or beside them in
-that file and had no row in the map's disposition table: A conversation too
-long for its provider session, An agent's effort level, Developer sub-agents on
-a cheaper model, Skills and instruction files a Codex role is given, Settings,
-memory, skills, connectors, and instruction files a Claude Code role is given,
-and Waiting out a network that dropped. Where this guide had been edited after
-the split and the old file had not, the newer wording here was kept.
-
-"The configuration index ... lists the other guides" below is a forward claim:
-configuration.md becomes the index in a later piece of the split.
-
-Links: a relative path out of docs/configuration/ gains a ../ prefix, and a
-link into a section a guide now holds points at that guide.
+The sections from Triage thresholds to the end of this guide are still also in
+docs/configuration.md, word for word apart from their links and some
+rewording, until the second half of this move deletes them there; until then a
+change to one of them is made in both places. The sections before Triage
+thresholds are held here alone.
 -->
 # Configuring triage thresholds and provider waits
 
-What the harness does when a provider refuses, serves a turn from another
-model, runs out of room in a session, or dies mid-run, and when the network
-drops; the model version, effort level, sub-agents, skills, and settings each
-agent is given; and the thresholds that decide when a stalled run, a stuck
-merge, or a work item that has been given enough is put to the development
-manager.
+This guide is for an operator setting up or changing, in
+`.yoyodyne/config.yaml`, what the harness does when work stops for a reason
+outside the change. It answers what happens when a provider refuses, serves a
+turn from another model, runs out of room in a session, or dies mid-run, and
+when the network drops; which model version, effort level, sub-agents, skills,
+and settings each agent is given; and the thresholds that decide when a stalled
+run, a stuck merge, or a work item that has been given enough is put to the
+development manager.
 
-[The configuration index](../configuration.md) lists the other guides.
+[The configuration reference](../../configuration.md) holds the settings this guide does not.
 
 ## Waiting out a provider that refuses
 
@@ -52,7 +64,7 @@ whole of the polling discipline. A limit reported *without* one is not the same
 as having no capacity — an exhausted overage allowance reports this way while
 the ordinary rolling window keeps resetting on its usual schedule — so the work
 is waitable and simply carries no deadline. A limit reported *with* one is
-waitable and carries a deadline that is an upper bound rather than a gate: a
+waitable and carries a deadline that is an upper bound rather than a time to wait for: a
 reset time is a claim about the provider, and claims go stale in both directions,
 because capacity gets bought mid-wait and a rolling window can free room before
 the quoted edge. So a run sleeps this interval or the time left to the deadline,
@@ -64,10 +76,10 @@ interval paces what is sent fresh into a limit with no reset named: a watching
 session sends no new developer run, and fires no scheduled role turn, on the
 refused model until one interval after the later of the refusal and the last
 probe of it, and then sends one as the probe (see
-[a limit with no reset is probed on a paced interval](../operations.md#a-watch-session-inside-a-recorded-window)).
+[a limit with no reset is probed on a paced interval](../../operations.md#a-watch-session-inside-a-recorded-window)).
 
 The same interval is how often a run asks again when the provider is
-[not authenticated or cannot be reached](../operations.md#waiting-out-a-provider-nobody-can-reach),
+[not authenticated or cannot be reached](../../operations.md#waiting-out-a-provider-nobody-can-reach),
 and how long a watching `yoyo work` leaves a provider nobody can reach before
 pulling into it again to find out. That wait spends none of the budget below and
 has no maximum: nothing but a person logging in or the network returning ends
@@ -91,7 +103,7 @@ its own once the limit resets. Lowering it — say to `1h` — makes the process
 sleep probes until it has spent that hour on the run and then exit, with the run
 still in flight and its deadline recorded. Two things continue that same run,
 and either process gets the whole bound again: running `yoyo run` on the same
-item, or [`yoyo reconcile`](../operations.md#waiting-out-a-provider-usage-limit),
+item, or [`yoyo reconcile`](../../operations.md#waiting-out-a-provider-usage-limit),
 which continues it itself once the recorded deadline has passed and no process
 is serving the wait, so a run left this way does not hold a developer slot
 until somebody types the verb.
@@ -126,7 +138,7 @@ deadline has passed with no process serving the wait — the process that was
 asleep on it exited on `usage_limit_in_process_pause` — the sweep continues the
 run itself, in its own worktree and developer session, and the run's record
 says the sweep did; see
-[Waiting out a provider usage limit](../operations.md#waiting-out-a-provider-usage-limit).
+[Waiting out a provider usage limit](../../operations.md#waiting-out-a-provider-usage-limit).
 
 A reset time that is unreadable or already in the past stops the run with a
 blocker naming what refused it. A reset that is not in the future is refused
@@ -174,7 +186,7 @@ the development manager, a recurring firing, a correction, the Slack sink's —
 read none of this and fail on the refusal as they always did, because each of
 them already paces itself on it and a `yoyo work` session that slept through a
 window inside one turn would be a session choosing nothing for hours.
-[A provider refusal outside a run](../operations.md#a-provider-refusal-outside-a-run)
+[A provider refusal outside a run](../../operations.md#a-provider-refusal-outside-a-run)
 covers what an operator sees while it happens.
 
 `server_overload_pause` is the same discipline on a different clock, for the
@@ -250,10 +262,10 @@ Off by default has a price, and it was paid once: between 2026-09-08 and 09-13
 every agent of this project ran on one model, that model's seven-day window
 closed with a reset five days off, no agent had turned this on, and nothing
 moved for five days. So a project whose every agent runs on one model with no
-alternate named is a [`yoyo doctor`](../operations.md#checking-the-installation)
+alternate named is a [`yoyo doctor`](../../operations.md#checking-the-installation)
 warning under `failover`, before any window closes; and while a window is
 holding every role, the channel and `yoyo status`
-[say so](../reporting.md#the-provider-holding-every-role), naming the reset and
+[say so](../../reporting.md#the-provider-holding-every-role), naming the reset and
 this block as the remedy.
 
 There is exactly one alternate. A list would be a routing policy; this is a
@@ -331,7 +343,7 @@ reaches the channel as a note like any other, and stands for
 looked for again. An alternate on the same provider is no answer to this, since
 the same executable would start it, so an agent with no alternate on another
 provider is never moved: its turn fails with the missing executable and the
-[setup that fixes it](../provider-plugins.md#executable-setup-and-precedence).
+[setup that fixes it](../../provider-plugins.md#executable-setup-and-precedence).
 A provider that starts and reports that it is not logged in is not moved by
 this: authentication is checked separately, and is handled as
 [a provider that refuses](#waiting-out-a-provider-that-refuses) as before.
@@ -447,7 +459,7 @@ documentation first and specifications last, and the role is told which and how
 to read them; the role's instructions, the standing goals, the current work and
 the turn's own evidence never do. These bounds belong to the adapters and add
 no configuration key.
-See [request size protection](../guides/conversation/how-fresh-the-picture-is.md#how-fresh-the-conversations-picture-is-and-how-to-refresh-it) for the
+See [request size protection](../conversation/how-fresh-the-picture-is.md#how-fresh-the-conversations-picture-is-and-how-to-refresh-it) for the
 compaction and refusal behavior.
 ### Pinning an agent to a model version
 
@@ -535,12 +547,12 @@ itself, its conversation and the rounds where another role asks it something. A
 run's invocations are not among them, and neither of them asks for the pin: the
 reviewer's asks for the reviewer agent's `model`, and the developer's asks for
 whichever selector the item's own labels chose under
-[`execution.developer_models`](../guides/configuration/runs.md#a-developer-model-chosen-by-the-items-label) —
+[`execution.developer_models`](runs.md#a-developer-model-chosen-by-the-items-label) —
 which is the developer agent's `model` for an item that mapping names no label
 of, and the mapped one otherwise. `yoyo agent list` says so for every pinned
 agent rather than leaving it to be assumed. A recurring task's pass is the
 agent's own turn and carries the pin, unless the task
-[names another model](../guides/configuration/agents.md#a-tasks-own-model), which carries none.
+[names another model](agents.md#a-tasks-own-model), which carries none.
 ### An agent's effort level
 
 `effort` sits beside `model` in an agent's block and says how hard the agent's
@@ -564,15 +576,15 @@ resolves its own from the environment, the machine's settings, or the model's
 default — which is how every agent ran before the key existed and how a project
 whose file predates it still runs. Stating it empty in a later layer removes an
 inherited level. A project generated before the template carried it hears of
-it from [`yoyo config drift`](setup.md#extending-a-built-in-bundle) as an available
+it from [`yoyo config drift`](../../configuration/setup.md#extending-a-built-in-bundle) as an available
 value.
 
 **The level belongs to the agent, not the model.** A model
-[`execution.developer_models`](../guides/configuration/runs.md#a-developer-model-chosen-by-the-items-label)
-maps an item to, a model a [recurring task](../guides/configuration/agents.md#a-tasks-own-model) names, a pinned
+[`execution.developer_models`](runs.md#a-developer-model-chosen-by-the-items-label)
+maps an item to, a model a [recurring task](agents.md#a-tasks-own-model) names, a pinned
 version's fallback to its alias, and a
 [failover alternate](#serving-a-turn-from-a-permitted-alternate-model) all serve
-the turn at the agent's level. The [run endpoint pair resolver](../guides/configuration/runs.md#developer-slot-endpoints)
+the turn at the agent's level. The [run endpoint pair resolver](runs.md#developer-slot-endpoints)
 also accepts an explicit alternate effort and refuses incompatible inherited
 levels. For existing conversation failover, the one exception is a failover that crosses onto
 a provider that does not accept the agent's level: that turn is asked with none, and its record
@@ -586,7 +598,7 @@ passes `--config 'model_reasoning_effort="high"'` for `effort: high`, before
 or setting it empty passes no effort override, so the Codex CLI resolves its own
 configured level. Yoyo does not read the account's Codex home. Read-only Codex
 roles — reviewers and the management roles — still ignore the account's Codex
-configuration for isolation (see [provider capability validation](../provider-plugins.md#capability-validation)),
+configuration for isolation (see [provider capability validation](../../provider-plugins.md#capability-validation)),
 so one with no `effort` runs at Codex's built-in level for its model, not the
 level in the account's `~/.codex/config.toml`. To run such an agent higher, set
 `effort` on it in the project configuration.
@@ -612,7 +624,7 @@ refused at configuration load with accepted values named. An unlisted selector,
 including an unverified exact model version, is refused because this build has
 no established levels or default for it. The same check covers Codex models in
 failover, developer mappings, and recurring tasks. A provider a project
-[declares](../provider-plugins.md) inherits its adapter's effort policy.
+[declares](../../provider-plugins.md) inherits its adapter's effort policy.
 
 For the technical-health program manager, configure `backend: codex`,
 `model: gpt-6-astra`, `effort: high`, with failover disabled and no model-version
@@ -659,7 +671,7 @@ sub-agents on a cheaper one, through the provider's own sub-agent tool. The
 developer session stays the one invocation the harness launched and stays
 accountable for the change: it reads what its sub-agents did and verifies it
 before handing the change over. The design is
-[developer sub-agents](../designs/developer-sub-agents.md).
+[developer sub-agents](../../designs/developer-sub-agents.md).
 
 **A run with sub-agents on is told how to use them.** Every developer
 invocation given sub-agents is also given a built-in instruction, after the
@@ -869,7 +881,7 @@ and `model_instructions_file`, `experimental_compact_prompt_file`, and
 reads. Nor does a developer's turn start any MCP server the account's
 `config.toml` or the worktree's `.codex/config.toml` lists: each one is turned
 off by name on every turn
-([provider plugins](../provider-plugins.md#capability-validation)).
+([provider plugins](../../provider-plugins.md#capability-validation)).
 
 Every record says what was loaded, by name and source, and says `none` for
 each kind where that was nothing: a run keeps the developer's as
@@ -885,7 +897,7 @@ build from before it refuses a file that carries it; `yoyo config validate` and
 `yoyo doctor` name any such part, and the product restarts it on this build
 when it moves its parts onto the build. How the CLI is
 kept from loading the rest is in
-[provider plugins](../provider-plugins.md#codex-skills-plugins-and-instruction-files).
+[provider plugins](../../provider-plugins.md#codex-skills-plugins-and-instruction-files).
 ### Settings, memory, skills, connectors, and instruction files a Claude Code role is given
 
 A Claude Code role is given the skills and instruction files the project names
@@ -897,8 +909,8 @@ plugin, no MCP server, no claude.ai connector — Gmail, Calendar, and the rest
 attached to the account on claude.ai — and no instruction file
 (`~/.claude/CLAUDE.md` and its rules). That holds whether the role is a
 developer, a reviewer, a conversation, or a recurring pass, and whether the turn
-starts a session or resumes one. Neither are skills in the repository's own
-`.claude/skills` or the CLI's built-in ones. The section has the shape of the
+starts a session or resumes one. Neither are skills in the `skills` folder of the
+repository's own `.claude`, or the CLI's built-in ones. The section has the shape of the
 [Codex one](#skills-and-instruction-files-a-codex-role-is-given), and its
 entries are read the same way:
 
@@ -940,7 +952,7 @@ running a build from before it refuses a file that carries it; `yoyo config
 validate` and `yoyo doctor` name any such part, and the product restarts it on
 this build when it moves its parts onto the build. How the CLI is kept from
 loading the rest is in
-[provider plugins](../provider-plugins.md#claude-code-settings-memory-skills-connectors-and-instruction-files).
+[provider plugins](../../provider-plugins.md#claude-code-settings-memory-skills-connectors-and-instruction-files).
 ## Relaunching a run the provider killed
 
 Not every way a provider ends an invocation is a refusal it names in advance.
@@ -1016,7 +1028,7 @@ relaunch, and so does any terminal the API did not report at all. An invocation
 ended twice whose first ending cannot be trusted is the one thing outside the
 API's own errors that still relaunches, because it is not a verdict on anything;
 one whose first ending can be trusted is answered by it, as
-[when the provider dies mid-run](../operations.md#when-the-provider-dies-mid-run) says.
+[when the provider dies mid-run](../../operations.md#when-the-provider-dies-mid-run) says.
 ## Waiting out a network that dropped
 
 A run touches somebody else's network at its most expensive moments: it pushes
@@ -1034,14 +1046,14 @@ The rule is the operator's, and what produced it is four runs killed in one day
 on 2026-09-03, each at its final publish or integrate step, each by one
 connection reset, each with the work already completed and some of it already
 reviewed. The
-[intake hold](../guides/configuration/runs.md#watching-instead-of-draining) then held the whole line three
+[intake hold](runs.md#watching-instead-of-draining) then held the whole line three
 times, because the blocked runs came one after another.
 
 **There is nothing to configure.** The waits are Fibonacci seconds — 1s, 1s, 2s,
 3s, 5s, 8s, 13s — capped at half an hour and reaching that cap after about
 seventy minutes, and each boundary gets a two-hour window of its own, which is
 about twenty attempts. The numbers are the harness's and the same for every
-product, exactly as the [watching session's](../guides/configuration/runs.md#watching-instead-of-draining)
+product, exactly as the [watching session's](runs.md#watching-instead-of-draining)
 retry of a tracker it could not read is: what they measure is how long a
 connection that comes back takes rather than anything about a project. Each
 boundary has its own window because a network that dropped a push says nothing
@@ -1066,12 +1078,12 @@ in front of it.
 
 A role's conversation reaches the same store, and its calls are under the same
 rule with the same numbers: a triage decision, an admission, a note, a closure,
-and the reads that gate them are waited out and asked again, with one window per
+and the reads they depend on are waited out and asked again, with one window per
 operator message shared by every call in it, each wait recorded on the
 conversation as a `tracker.retried` event, and only a call that spent the
 window reported the way it always was. Nothing about that is configured either.
 
-[Waiting out a network that dropped](../operations.md#waiting-out-a-network-that-dropped)
+[Waiting out a network that dropped](../../operations.md#waiting-out-a-network-that-dropped)
 in the operations guide is the same thing said for an operator reading a run,
 and says what the conversation shows on screen while it waits.
 ## Triage thresholds
@@ -1116,10 +1128,10 @@ anything about.
 
 The docket is built when something scans: `yoyo reconcile`, the moment a
 development manager conversation opens, and every firing of a
-[recurring task](../guides/configuration/agents.md#recurring-tasks) of hers, which carries the docket in the
+[recurring task](agents.md#recurring-tasks) of hers, which carries the docket in the
 message that wakes her — and beside it the "Needs a human" entries whose move is
 the operator's, each with its age
-([operations](../operations.md#where-the-harness-stands-the-four-lines)). Only that last is scheduled, and only where a project
+([operations](../../operations.md#where-the-harness-stands-the-four-lines)). Only that last is scheduled, and only where a project
 configures one, so `stuck_merge_age` is a floor rather than a promise — a
 publication becomes docketable at that age and is docketed the next time one of
 those happens.
@@ -1147,7 +1159,7 @@ merge request the forge dropped. A fourth action carries out no decision:
 `yoyo triage resume` promotes an approved change the environment stopped short
 of the target branch, spending nothing and asking nobody, because nothing about
 such a stop is a verdict —
-[the conversation guide](../guides/conversation/the-triage-docket.md#resuming-an-approved-change-the-environment-stopped)
+[the conversation guide](../conversation/the-triage-docket.md#resuming-an-approved-change-the-environment-stopped)
 says what it records and what refuses it.
 
 `yoyo triage rerun <run-id>` starts a fresh run of the item whose stopped run the
@@ -1177,7 +1189,7 @@ still refuses is unfinished work the item waits for, and an item that has left
 the backlog. The intake hold applies too, because the harness is the one
 choosing the work; a re-run under a hold starts nothing and claims nothing, so the
 stoppage keeps its re-run for after the hold is lifted. A
-[step only a person can take](../work.md#letting-the-harness-choose-the-work) that
+[step only a person can take](../../work.md#letting-the-harness-choose-the-work) that
 the item declares and nobody has recorded applies for the same reason and in the
 same way: the re-run is refused before the claim, in the words the queue holds
 the item with, and the stoppage keeps its re-run for after the act is recorded —
@@ -1240,7 +1252,7 @@ names it — on the entry of the fresh run where one was recorded, and otherwise
 on the stopped run's own entry, which comes back onto her list until she decides
 about the claim. Whether it goes back is her decision, which the harness carries
 out — [a re-run claim spent on a run that bought
-nothing](../operations.md#recovering-interrupted-runs) says how. Nobody edits the
+nothing](../../operations.md#recovering-interrupted-runs) says how. Nobody edits the
 record by hand.
 
 **A pause the fresh run meets gives the claim back too**, and for the same
@@ -1301,7 +1313,7 @@ whether its branch and worktree are still there. A stopped run promoted nothing,
 so the removal names the run that superseded it — `artifacts_retired_by` on the
 run's state — which is the second way a recorded removal is earned beside a
 promotion of the run's own. The third is `worktree_swept_at`, written by the
-[convergence sweep](../operations.md#recovering-interrupted-runs) when it retires
+[convergence sweep](../../operations.md#recovering-interrupted-runs) when it retires
 an old stoppage's checkout to keep a machine's worktree registrations bounded;
 it earns the checkout alone. Where that checkout held uncommitted work,
 `preserved_work_ref` names the ref it was recorded on first — the run's record is
@@ -1323,7 +1335,7 @@ carries work that landed by another vehicle and will never merge, so it is close
 with a comment naming that vehicle and the remote branch it published is
 deleted. The run's own record keeps which vehicle retired it — `superseded` on
 its `pull_request` — which is what stops the
-[convergence sweep](../operations.md#recovering-interrupted-runs) asking the forge
+[convergence sweep](../../operations.md#recovering-interrupted-runs) asking the forge
 about a request that is already closed. That sweep closes the same requests for
 every stopped run nothing triaged, so a project wired without forge access here
 loses timeliness rather than the cleanup. The fresh run integrating nothing
@@ -1337,7 +1349,7 @@ nothing over. It re-enters the stopped run's
 own repair loop: the same branch, the same worktree, the same developer session,
 and the reviewer's findings handed back exactly as they were written, beside
 the decision and the item as it now stands
-([what a repair is given](../guides/work/running-an-item.md#what-a-repair-is-given)). A run
+([what a repair is given](../work/running-an-item.md#what-a-repair-is-given)). A run
 whose record holds no developer session — its session's budget ran out before
 the provider reported one, the provider never returned one, or the harness
 carried the run on itself at a step with no developer — is not refused for it:
@@ -1351,7 +1363,7 @@ run the harness continues past a silent session does not lose it.
 
 An outstanding recovery decision or automatic continuation at checks or after a
 silent provider stall keeps that checkout and branch out of the maintenance
-sweep. Intake or capacity delays leave them intact, as does a gate refusing a
+sweep. Intake or capacity delays leave them intact, as does a check refusing a
 recorded recovery decision. An interrupted developer's uncommitted work stays in
 its checkout for the continuation. If the checkout is already missing, a recorded
 repair or automatic check continuation may restore it at its recorded path from
@@ -1418,7 +1430,7 @@ to be as the harness left it: what a continued developer is handed back is
 whatever is in that worktree, so a HEAD that moved — an operator mid-surgery, an
 agent that committed — is a person's to decide about, and the refusal leaves the
 item blocked and says so. And that worktree has to still hold the change: a
-checkout the harness would call its own and that holds nothing passes the gate
+checkout the harness would call its own and that holds nothing passes the check
 above and fails this one, and a developer handed the reviewer's findings and an
 empty directory delivers an empty repair or reinvents the change from them, with
 nothing in the run's record afterwards to tell either from a repair that went
@@ -1555,17 +1567,17 @@ command, attributed to that rather than to the role.
 merge state has to name nothing only a person can satisfy — a conflict with the
 base branch, a request still in draft, a base branch that has moved ahead, a
 protection rule the request does not meet — and a state that could not be read
-refuses too, because this is a gate. The request has to be unchanged: its head is
+refuses too, because this is a check that must pass before the merge is asked for again. The request has to be unchanged: its head is
 still the commit the run integrated, and the remote target still passes the same
-pre-merge content check the original gate ran. And the work has to be settled —
+pre-merge content check the original promotion ran. And the work has to be settled —
 the run that made the publication terminally recorded, and no run of the item in
 flight — which is the precondition a live incident bought, where a publication
 re-armed under a live run left a hand-written amendment stranded on a preserved
 branch. The intake hold does not apply, because a re-arm chooses no work: it
 repeats a merge request an approving verdict already authorized, for a change
-that already passed every gate. On an unprotected target that change is already
+that already passed every check. On an unprotected target that change is already
 integrated locally; on a protected one it is on its pull request and nowhere
-else ([a protected target lands through its pull request](publishing.md#a-protected-target-lands-through-its-pull-request)), and the re-arm
+else ([a protected target lands through its pull request](../../configuration/publishing.md#a-protected-target-lands-through-its-pull-request)), and the re-arm
 is how it lands — either way, nothing new is selected.
 
 It takes the target branch's promotion lease before it asks the forge for
@@ -1605,7 +1617,7 @@ dropped and waiting to be brought up to date, this long after it was queued is
 asked about by `yoyo reconcile`, withdrawn where the forge still holds it, and
 recorded as not merged with the forge's reason, on the development manager's
 docket of stopped runs
-([operations](../operations.md#recovering-interrupted-runs)).
+([operations](../../operations.md#recovering-interrupted-runs)).
 
 It is also how long a decision to `wait` leaves that entry alone, whether the
 entry is a publication or a stopped run. Waiting says "not yet" rather than
@@ -1616,7 +1628,7 @@ it will ever change to bring it back. Until then the development manager's
 docket still lists it, after every entry nobody has decided, saying until when.
 A wait that names the admitted work item it depends on takes no window from this
 age at all: it lasts until that item is closed or retired
-([how a wait names its item](../guides/conversation/deciding-stopped-work.md#deciding-what-becomes-of-stopped-work)).
+([how a wait names its item](../conversation/deciding-stopped-work.md#deciding-what-becomes-of-stopped-work)).
 
 `review_rounds_cap` bounds the review rounds one work item may accumulate in
 total — across repairs, across runs — past which triage may no longer hand it
@@ -1716,7 +1728,7 @@ decision about it are one record rather than three counts of it.
 
 **A round is a reviewer verdict that sent a developer attempt back**, counted
 across every run of the item. A re-review no developer attempt produced is not
-one, so a promotion that [loses its race](publishing.md#losing-a-race-for-the-target-branch)
+one, so a promotion that [loses its race](../../configuration/publishing.md#losing-a-race-for-the-target-branch)
 and gets a fresh verdict on the replayed change is not charged for it — counting
 that would charge an item for losing a race it did not cause. A review re-asked
 for after an interrupted process is the same case and is counted once for the
@@ -1883,7 +1895,7 @@ base commit, not against what happens to be uncommitted: the harness commits
 each attempt before the reviewer sees it, whatever `approvals.publishing` says,
 so a committed change judged with a clean status is a change that was present,
 and a repair verdict on it spends a round
-([the counters of the first such run](../diagnoses/yoyodyne-ifd-399-empty-diff-rule-is-base-relative.md)
+([the counters of the first such run](../../diagnoses/yoyodyne-ifd-399-empty-diff-rule-is-base-relative.md)
 say so).
 
 The last two are about the reservation a grant makes rather than about a
@@ -2002,9 +2014,9 @@ a spend that cannot be pushed to the shared remote is not made and is not charge
 So a cap of one is a cap of one for the team, and a factory that takes over an
 item starts from what the earlier one spent. Each factory still applies its own
 configured caps to that shared count. See
-[`docs/guides/team-mode/team-mode-scope.md`](../guides/team-mode/team-mode-scope.md#a-recorded-gap-per-item-budgets-are-per-machine)
+[`docs/guides/team-mode/team-mode-scope.md`](../team-mode/team-mode-scope.md#a-recorded-gap-per-item-budgets-are-per-machine)
 and section 8 of
-[the design for working alongside other contributors](../designs/working-alongside-other-contributors.md#8-each-items-budgets-across-machines).
+[the design for working alongside other contributors](../../designs/working-alongside-other-contributors.md#8-each-items-budgets-across-machines).
 
 #### A crossing the development manager takes himself
 

@@ -1432,7 +1432,7 @@ warning  failover               every agent runs on one model, opus on claude-co
 Nothing about it stops a run today. What it costs is paid the day that model's
 window closes: on 2026-09-08 the seven-day limit on the one model all five
 agents ran on closed with a reset five days off, no agent named an alternate,
-and the harness waited the whole window out. [Failover](configuration.md#serving-a-turn-from-a-permitted-alternate-model)
+and the harness waited the whole window out. [Failover](guides/configuration/recovery.md#serving-a-turn-from-a-permitted-alternate-model)
 had shipped, off by default so that each agent's alternate is a choice somebody
 made, and this project had never turned it on — a condition that was in the
 configuration the whole time and is one line to state. The finding is healthy
@@ -3201,7 +3201,7 @@ section says what clears a refusal early.
 The same two records hold intake by themselves, with a third beside them: the
 runs the window ended rather than parked, because the reset lay past what a run
 may wait (see
-[waiting out a provider that refuses](configuration.md#waiting-out-a-provider-that-refuses)).
+[waiting out a provider that refuses](guides/configuration/recovery.md#waiting-out-a-provider-that-refuses)).
 Such a run is finished and its claim given back, so its own record is the only
 durable account of the window. At every pull a watching
 `yoyo work` session reads the usage-limit log, the runs parked on a limit, and
