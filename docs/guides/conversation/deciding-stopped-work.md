@@ -220,7 +220,7 @@ pull as there are developer slots for them — ahead of fresh work of any
 priority where it builds on a change a run already wrote and kept, and otherwise
 ahead of ready work at its item's priority or below and behind any ready work of
 a higher priority than its item
-([how work flows](../../work.md#letting-the-harness-choose-the-work) says why) —
+([how work flows](../work/decisions-and-watching.md#carrying-out-her-decisions) says why) —
 through these same two actions and under every condition
 each of them asks — so
 recording the decision is what causes it, and the verbs are what fires one *now*

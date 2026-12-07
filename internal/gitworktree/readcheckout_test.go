@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func prepareReadCheckout(t *testing.T, manager *Manager) *ReadCheckout {
@@ -16,6 +17,41 @@ func prepareReadCheckout(t *testing.T, manager *Manager) *ReadCheckout {
 	}
 	return checkout
 }
+
+// prepareSoleReadCheckout prepares a turn that the test means to be the only
+// one holding the checkout, after every earlier turn has released it. A
+// release closes the lock file, but a process another parallel test is
+// starting at that moment holds a copy of every open file until it executes
+// its program, so the lock can outlive the close by a moment and the turn
+// would read beside a turn that has already ended: it reads where the checkout
+// stands, or, where the checkout needs rebuilding, is refused because another
+// turn is reading it. Such a turn is released and asked again until it holds
+// the checkout alone. No deadline bounds the asking, because a loaded machine
+// can keep the copy open for any length of time
+// (docs/guides/developing-yoyo/what-the-checks-hold.md); a lock that is never
+// let go is left to go test's own -timeout. Any other refusal fails the test
+// at once.
+func prepareSoleReadCheckout(t *testing.T, manager *Manager) *ReadCheckout {
+	t.Helper()
+	for {
+		checkout, err := manager.PrepareReadCheckout(context.Background())
+		switch {
+		case err == nil && !checkout.Shared:
+			return checkout
+		case err == nil:
+			releaseReadCheckout(t, checkout)
+		case !strings.Contains(err.Error(), readBesideAnotherTurn):
+			t.Fatalf("PrepareReadCheckout() error = %v", err)
+		}
+		// A pause between asks so the loop does not spin; how long it is
+		// decides nothing.
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// readBesideAnotherTurn is the words shareReadCheckout refuses a checkout with
+// when another turn is reading it.
+const readBesideAnotherTurn = "read the architect's checkout beside another turn"
 
 func releaseReadCheckout(t *testing.T, checkout *ReadCheckout) {
 	t.Helper()
@@ -71,14 +107,14 @@ func TestTheArchitectsCheckoutMovesToMainBetweenTurns(t *testing.T) {
 	before := first.Commit
 	releaseReadCheckout(t, first)
 
-	again := prepareReadCheckout(t, manager)
+	again := prepareSoleReadCheckout(t, manager)
 	if again.Commit != before || again.Previous != "" || again.Repaired != "" {
 		t.Fatalf("checkout = %+v, want it left where it was while main has not moved", again)
 	}
 	releaseReadCheckout(t, again)
 
 	after := commitOnMain(t, repository, "landed.txt")
-	moved := prepareReadCheckout(t, manager)
+	moved := prepareSoleReadCheckout(t, manager)
 	defer releaseReadCheckout(t, moved)
 	if moved.Commit != after || moved.Previous != before || moved.Repaired != "" {
 		t.Fatalf("checkout = %+v, want it moved from %s to %s", moved, before, after)
@@ -110,7 +146,7 @@ func TestTheArchitectsCheckoutNeverMovesDuringATurn(t *testing.T) {
 	releaseReadCheckout(t, beside)
 	releaseReadCheckout(t, reading)
 
-	next := prepareReadCheckout(t, manager)
+	next := prepareSoleReadCheckout(t, manager)
 	defer releaseReadCheckout(t, next)
 	if next.Shared || next.Commit != after || next.Previous != held {
 		t.Fatalf("next turn = %+v, want it to move the checkout to %s", next, after)
@@ -150,7 +186,7 @@ func TestADirtyArchitectsCheckoutIsRebuiltClean(t *testing.T) {
 			releaseReadCheckout(t, first)
 
 			dirty(t, first.Path)
-			repaired := prepareReadCheckout(t, manager)
+			repaired := prepareSoleReadCheckout(t, manager)
 			defer releaseReadCheckout(t, repaired)
 			if !strings.HasPrefix(repaired.Repaired, "it held changes: ") || repaired.Commit != first.Commit {
 				t.Fatalf("checkout = %+v, want it rebuilt at %s because it held changes", repaired, first.Commit)
@@ -179,7 +215,7 @@ func TestADeletedArchitectsCheckoutIsRebuilt(t *testing.T) {
 	}
 	after := commitOnMain(t, repository, "landed.txt")
 
-	rebuilt := prepareReadCheckout(t, manager)
+	rebuilt := prepareSoleReadCheckout(t, manager)
 	defer releaseReadCheckout(t, rebuilt)
 	if rebuilt.Repaired != "it was missing" || rebuilt.Commit != after {
 		t.Fatalf("checkout = %+v, want it rebuilt at %s because it was missing", rebuilt, after)

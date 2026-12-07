@@ -298,7 +298,7 @@ recording that it is watching. So the harness watches for nothing having
 happened at all — no run started for ten minutes, work a run could be started
 for, and no hold, full machine, run in flight or provider usage window to account
 for it. That is recorded against the product by the two commands that take the
-reading — [`yoyo work --watch`](../../work.md#letting-the-harness-choose-the-work) as
+reading — [`yoyo work --watch`](../work/decisions-and-watching.md#noticing-that-nothing-is-starting) as
 it polls, and [`yoyo reconcile`](../../operations.md#recovering-interrupted-runs) on
 every sweep — rather than by this process, and the sink sends the record to
 whoever you grant `direct-work` as a direct message, tagged to them by member id

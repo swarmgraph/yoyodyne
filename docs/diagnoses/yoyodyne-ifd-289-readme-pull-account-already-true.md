@@ -43,7 +43,7 @@ All four commits are ancestors of this run's base, `384cef4`.
 choosing for itself, pulling ready items from the top of the backlog and running
 up to `execution.max_concurrent_developers` at once, with the product manager
 still owning the order — and links to
-[`docs/work.md#letting-the-harness-choose-the-work`](../work.md#letting-the-harness-choose-the-work).
+[`docs/guides/work/choosing-the-work.md`](../guides/work/choosing-the-work.md).
 `docs/conversation.md:35-42` states the same thing from the conversation's side:
 `/work` is you naming an item, `yoyo work` reads the same order, `/hold` stops it
 choosing. The README carries no sentence about pulling that

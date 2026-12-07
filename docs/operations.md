@@ -23,7 +23,7 @@ part is started alone: the Slack sink exactly as
 own stored tokens into that one process and nowhere else; the dashboard as
 [`yoyo dashboard`](#the-dashboard-under-the-product) on
 `services.dashboard.port`; the scheduler as
-[`yoyo work --watch`](work.md#letting-the-harness-choose-the-work) under its own
+[`yoyo work --watch`](guides/work/decisions-and-watching.md#watching-instead-of-draining) under its own
 watch lease. Each start is lease-checked, so a part that is already running is
 taken as it is rather than started twice, and a part started here holds exactly
 what it holds started by hand. The verb waits for the supervisor to record what
@@ -4444,7 +4444,7 @@ in the configuration guide are the settings and the arithmetic.
 
 A watching `yoyo work` session runs the binary it was started from, so when you
 install or rebuild `yoyo` over it, the session restarts itself into the new
-build — [how work flows](work.md#letting-the-harness-choose-the-work) says why
+build — [how work flows](guides/work/decisions-and-watching.md#taking-up-a-build-deployed-over-the-session) says why
 nothing outside the process can. It begins its move as soon as a newer build is
 installed, with no least time between moves, and moves onto the newest build
 installed when it restarts. The session looks for a newer build at the top of every pull and
@@ -4895,7 +4895,7 @@ death above it is recorded where it happens and never re-derived by the sweep,
 so a pre-claim death from before this existed is not on the docket either.
 **A dispatch that failed before any run was reserved** is one layer earlier
 still, and is docketed as an *attempt that never became a run* by the
-[watching session](work.md#letting-the-harness-choose-the-work) that made it. There is no run
+[watching session](guides/work/decisions-and-watching.md#watching-instead-of-draining) that made it. There is no run
 to name — nothing wrote a record, which is why nothing else could ever find it —
 so the entry carries what the record would have: the item, why the scheduler
 selected it, what stopped the dispatch, and that the session will not try it
@@ -5410,7 +5410,7 @@ had handed it back, the consumed branch deleted, and the docket entry closed as
 `settled` by the harness — so the hold, the heartbeat's count, and the
 `Publication outstanding` line on the item all clear together, and the item gets
 one note saying what was settled and which line it replaces. That is the lever
-behind the sentence in [how work flows](work.md#letting-the-harness-choose-the-work)
+behind the sentence in [how work flows](guides/work/choosing-the-work.md#what-holds-an-item-whose-run-stopped)
 that a hold lifts by the publication being settled, which until yoyodyne-ifd.357
 had nothing behind it. A publication the remote still refuses stays exactly
 where it was — the publication record keeps the account the run wrote, which
@@ -8008,7 +8008,7 @@ surface reads a dead machine as a quiet one — which is exactly what happened o
 2026-09-01, for seven and a half hours, until a person noticed.
 
 **Two things notice, and between them they cover the two ways it happens.**
-[`yoyo work --watch`](work.md#letting-the-harness-choose-the-work) takes the
+[`yoyo work --watch`](guides/work/decisions-and-watching.md#noticing-that-nothing-is-starting) takes the
 reading as it polls, at most once per `--stall-after`: that is the harness's own
 loop, and it catches the session that is alive and has stopped starting anything —
 a queue whose ready items are all claimed by runs that died, say. A session that
@@ -8157,7 +8157,7 @@ the claim says.** A claim there is not a claim nothing is working on: it is the
 one thing saying an item whose change is sitting on a branch is spoken for, and
 giving it back buys a fresh run started over the top of that change. Five
 endings are in the class, and they are the same five the pull's own
-[hold](work.md#letting-the-harness-choose-the-work) reads, so the two cannot
+[hold](guides/work/choosing-the-work.md#what-holds-an-item-whose-run-stopped) reads, so the two cannot
 disagree about one run:
 
 - **An approved change the environment stopped** short of its promotion, which
@@ -8314,7 +8314,7 @@ when the next pull closes it. A landing the tracker will not close is
 reported on the pass and left for you, and so is the one case a person has to clear by hand — a close the tracker
 refused after the revision was recorded and the record could not be taken back
 off, which the pass names with the metadata key to clear. [How work
-flows](work.md#letting-the-harness-choose-the-work) says what is read and why,
+flows](guides/work/choosing-the-work.md#work-a-conversation-carries) says what is read and why,
 and [the artifacts manual](artifacts.md#artifact-identity) says how to write
 the revision so it is read.
 

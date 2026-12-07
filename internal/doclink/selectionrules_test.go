@@ -19,7 +19,7 @@ import (
 // selectionRuleGuides are the documents that state the list. The first is the
 // one the others are compared against.
 var selectionRuleGuides = []string{
-	"docs/work.md",
+	"docs/guides/work/choosing-the-work.md",
 	"docs/configuration.md",
 	"docs/guides/configuration/runs.md",
 }

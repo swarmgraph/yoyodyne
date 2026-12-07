@@ -3002,10 +3002,10 @@ Thirteen things keep an item out of a pass, reported at two different grains. Th
 first ten are named against the item, because nothing else would report that
 this item was passed over; the last three are facts about the pass rather than
 about any one item.
-[How work flows](work.md#letting-the-harness-choose-the-work) lists the same
+[Letting the harness choose the work](guides/work/choosing-the-work.md#what-keeps-an-item-out-of-a-pass) lists the same
 thirteen in the same order, and a test fails when the two lists differ:
 
-<!-- selection-rules: the same names, in the same order, as docs/work.md and docs/guides/configuration/runs.md; internal/doclink/selectionrules_test.go holds them together -->
+<!-- selection-rules: the same names, in the same order, as docs/guides/work/choosing-the-work.md and docs/guides/configuration/runs.md; internal/doclink/selectionrules_test.go holds them together -->
 1. **An unresolved directive** withholds the item until a person resolves the
    directive, and is named in the directive's own words.
 2. **Unfinished children that carry its execution** withhold a container while
@@ -3088,7 +3088,7 @@ is not ready for — one that pinpoints a `file:line` or a package-qualified
 symbol the repository no longer has, or that says in its own authored words that
 something must land before it starts — is named with the unmet prerequisite and
 routed to the [triage docket](#triage-thresholds) rather than
-to a run; [how work flows](work.md#letting-the-harness-choose-the-work) says what
+to a run; [how work flows](guides/work/choosing-the-work.md#work-the-repository-is-not-ready-for) says what
 the two readings are, and what the executor, parking, and hold rules each
 record. An item every free
 [developer slot](#a-developer-slot-that-prefers-a-label) walked past for its
@@ -3102,7 +3102,7 @@ clears: closing a work item does not pass it, which is the whole reason it
 exists. The act is recorded against the item that declared the gate and passes it
 there and nowhere else, so a name a later item declares again is a step somebody
 still has to take. See
-[a step only a person can take](work.md#letting-the-harness-choose-the-work) for
+[a step only a person can take](guides/work/choosing-the-work.md#a-step-only-a-person-can-take) for
 what it replaced. The last three
 rules are reported as facts about the pass — the
 stop reason names which of them ended the choosing, and a pass that got as far as
@@ -3127,7 +3127,7 @@ developer slot at all: it is counted against `execution.document_landings`
 rather than `max_concurrent_developers`, and starts as soon as a document
 landing frees, whatever the developer slots hold; nothing already running is
 stopped for it.
-[How work flows](work.md#letting-the-harness-choose-the-work) has the whole
+[How work flows](guides/work/decisions-and-watching.md#carrying-out-her-decisions) has the whole
 rule; it changes no gate and nothing a decision costs.
 
 A fourteenth thing deliberately keeps nothing out: an item whose goal was amended
@@ -3949,7 +3949,7 @@ preempted by any of it.
 
 An idle session costs one local tracker read per `work_poll` and asks no provider
 anything, so a queue that is empty overnight spends nothing — unless it has a
-stopped run to [deliver](work.md#letting-the-harness-choose-the-work), or a
+stopped run to [deliver](guides/work/decisions-and-watching.md#delivering-stopped-work-to-the-development-manager), or a
 [recurring task](#recurring-tasks) that has come due. Each of those is a turn and
 is charged as one, so a project with an hourly task and an empty queue spends a
 turn an hour rather than nothing.
@@ -6067,7 +6067,7 @@ still refuses is unfinished work the item waits for, and an item that has left
 the backlog. The intake hold applies too, because the harness is the one
 choosing the work; a re-run under a hold starts nothing and claims nothing, so the
 stoppage keeps its re-run for after the hold is lifted. A
-[step only a person can take](work.md#letting-the-harness-choose-the-work) that
+[step only a person can take](guides/work/choosing-the-work.md#a-step-only-a-person-can-take) that
 the item declares and nobody has recorded applies for the same reason and in the
 same way: the re-run is refused before the claim, in the words the queue holds
 the item with, and the stoppage keeps its re-run for after the act is recorded —

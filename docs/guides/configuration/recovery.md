@@ -1189,7 +1189,7 @@ still refuses is unfinished work the item waits for, and an item that has left
 the backlog. The intake hold applies too, because the harness is the one
 choosing the work; a re-run under a hold starts nothing and claims nothing, so the
 stoppage keeps its re-run for after the hold is lifted. A
-[step only a person can take](../../work.md#letting-the-harness-choose-the-work) that
+[step only a person can take](../work/choosing-the-work.md#a-step-only-a-person-can-take) that
 the item declares and nobody has recorded applies for the same reason and in the
 same way: the re-run is refused before the claim, in the words the queue holds
 the item with, and the stoppage keeps its re-run for after the act is recorded —
