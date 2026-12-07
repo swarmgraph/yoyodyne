@@ -8,147 +8,26 @@ supports:
 covers:
     - internal/doccoverage
     - internal/doccheck
-checked_at: d33343df3300f12daa38f5f54d44bffddabfdbe0
+checked_at: 7ff98248e224fe0e1e5ea24af6a3fa88ce1dec7d
+built: partly built
+parent: documents
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-02T18:23:52.281606Z
-      reason: 'yoyodyne-ihd7.1: the design the operator''s design document upkeep epic asked for on December 2, answering its six build pieces. Covered code and last check in headers, a map with no provider call, part descriptions as a new kind, a quick check after landing, one list of documents due, a weekly budget, designs before a developer starts, the epic rule and three commands. States the four pending decisions as assumptions and seeds the first list from the design review''s findings.'
-    - action: amended
-      by: architect
-      at: 2026-12-02T19:01:20.298714Z
-      reason: 'Developer report b3ae6d20 on piece 1 (yoyodyne-ihd7.2): nothing wrote covers or checked_at, because the write action had no field and the store does not know the target branch. Rules that covers is a field of the write action, kept when a revision leaves it out, and checked_at is set by the publishing run to the commit it started from. Both are built in piece 1. Two alternatives rejected.'
-    - action: amended
-      by: architect
-      at: 2026-12-02T21:41:11.622398Z
-      reason: 'Developer report and proposal from the quick check piece (yoyodyne-ihd7.4): section 7 said the quick check keeps running in epic mode, but the start tests hold everything to the named epics. Rules one test for section 7: a document is inside an open epic when it answers or covers code a member touches; only those are written or quick checked, through the epic-mode decision; a person''s command is never refused; refused outright until the epic-mode piece (yoyodyne-ihd7.7) lands.'
-    - action: amended
-      by: architect
-      at: 2026-12-02T22:38:49.596054Z
-      reason: 'yoyodyne-icea: resends the December 2 section 7 revision the reviewer handed back. The run for the instructions sentence (yoyodyne-vlzr) now edits both the shipped architect persona and this repository''s own, under a grant naming this design, instead of asking a person to copy it by hand, which broke the near autonomy standing goal. Build piece 3 and the reviewer checks name both copies. The rest of the ruling is unchanged. Answers yoyodyne-72un, yoyodyne-xi5w and yoyodyne-vlzr.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T00:38:15.274184Z
-      reason: 'Reviewer report 9342d7c1 on the waiting document piece (yoyodyne-xi5w): section 7 asks the operator whether a kept document should land now, but no build piece carried out his answer. Adds a fourth piece: the answer is recorded once on the waiting record, let it land starts the publishing run through the same start tie uses, keep it is recorded and asks nothing more, and the answer comes in through the epic mode design''s existing path. Adds the reviewer check. Rest unchanged.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T02:06:57.597564Z
-      reason: 'Answers the two questions holding the second half of the scheduled document pass (yoyodyne-ihd7.5.1), decided Dec 2 under amendment-797f816356c950d2d412cd2a193cfda1 and not written until now: revisions are written in an architect upkeep conversation of her own, one fresh turn per document, no tools, own limits; the weekly header landing is the harness''s own reviewed write with no revision entry. The command that writes one document is built there, not in the epic mode piece (yoyodyne-ihd7.7).'
-    - action: amended
-      by: architect
-      at: 2026-12-03T02:44:27.901667Z
-      reason: 'Reviewer report cc116f9c: section 7 recorded the operator''s land or keep answer on the waiting record, which drops a document once it may start, and the land-or-keep item (yoyodyne-p2cp) keeps answers out of the record of named epics so older builds still read it. Rules that each answer goes in a record of its own in the state folder, only added to, which also says when a let it land run started. Fixes the Recorded once line, build piece 4 and the reviewer check; adds two rejected options. Rest unchanged.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T04:11:09.332804Z
-      reason: 'Developer report 3c33aedb on the scheduled document pass (yoyodyne-ihd7.5.1.1), 19:54 PST Dec 2: its writing turns could be refused in epic mode. Rules that the run applies the inside test before starting a turn and spends nothing on a document outside; that a revision leaving covers out is tested against the covers it keeps; and that a refusal of a chosen document is a fault, not a wait. Rejected: relying on the model to type covers. Rest unchanged.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T12:08:08.749506Z
-      reason: 'yoyodyne-ihd7.8: adds covers to the header, naming the coverage map code and the document check code this design describes. Section 2 is sent unchanged, so only the header and this revision log change. First of the header revisions that item asks for.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T16:43:37.332758Z
-      reason: 'Approves amendment-bcf55bc3d523f4a0276f84a68d1a4f6b from the developer of the history-less checkout fix (yoyodyne-wd2q): where the checkout lacks the target branch''s history, a checked_at the header check cannot find is reported as cannot tell, never as off the branch. The harness''s own document checks, which hold the history, still refuse a header truly off the branch. Two alternatives rejected. Only section 1 changes.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T17:05:16.821341Z
-      reason: 'Approves amendment-0b6b21400568ab3d26d131c1dd353ec1 from the developer of the fix for checkouts without history (yoyodyne-wd2q): GitHub''s test job fetches the whole history, so a header truly off main is refused there too; cannot tell covers any checkout still lacking it. Says the harness''s own document checks keep such a header off main. Replaces this morning''s rejection of the fetch, since only full test jobs pay for it. Section 1 only.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T19:08:29.12706Z
-      reason: 'Point 10 of the design corrections item (yoyodyne-jaxl): the last paragraph of section 5 said this design had not been checked against the decision on documents and code in one merge queue and asked piece 4 to check it first. It has been checked: the decision, the queue''s order code and its tests at main 7398b1fe all hold that a document never starts ahead of code already waiting. The paragraph now says so and points to the merge queue design''s section on queue order, the one place the order is stated. The rest of the section is copied unchanged.'
-    - action: amended
-      by: architect
-      at: 2026-12-06T04:48:32.021059Z
-      reason: 'yoyodyne-ejvv: section 4 said a document over 64 KiB is never sent to the quick check. The large-documents fix checks such a document section by section in up to four parts (reviewer''s report aa7b6aaf), so the section now states that rule and why. Held until the fix lands.'
-    - action: amended
-      by: architect
-      at: 2026-12-06T11:27:36.335372Z
-      reason: 'A person''s check at 12def26ff72c could not tell: the covered code since the last check was 41 KiB. Reading internal/doccheck showed section 4 said every check is handed only the change to the covered paths. That holds for the check after a landing. A person''s check and the scheduled run are handed the change since the document''s last check, or the covered files whole when it was never checked. The rest of the section is unchanged.'
-    - action: amended
-      by: architect
-      at: 2026-12-06T12:39:06.234596Z
-      reason: 'yoyodyne-at2r: puts internal/doccoverage back in this design''s covered code. The landing of December 5 at 20:49 PST (commit ed225b5200) dropped it and kept only internal/doccheck. That folder holds the headers, the map and the list of documents due, which this design describes, so leaving it out meant changes there were never checked against this design. Section 2, the map, is resent word for word; nothing else changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-12-02T18:23:52.281606Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4449, for document-4449.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-12-02T19:01:20.298714Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4451, for document-4451.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-12-02T21:41:11.622398Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4463, for document-4463.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-12-02T22:38:49.596054Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4474, for document-4474.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-12-03T00:38:15.274184Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4480, for document-4480.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 5
-      by: harness
-      at: 2026-12-03T02:06:57.597564Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4493, for document-4493.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 6
-      by: harness
-      at: 2026-12-03T02:44:27.901667Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4496, for document-4496.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 7
-      by: harness
-      at: 2026-12-03T04:11:09.332804Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4515, for document-4515.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 8
-      by: harness
-      at: 2026-12-03T12:08:08.749506Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4520, for document-4520.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 9
-      by: harness
-      at: 2026-12-03T16:43:37.332758Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4651, for document-4651.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 10
-      by: harness
-      at: 2026-12-03T17:05:16.821341Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4655, for document-4655.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 11
-      by: harness
-      at: 2026-12-04T19:08:29.12706Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5137, for document-5137.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 12
-      by: harness
-      at: 2026-12-06T04:48:32.021059Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5197, for document-5197.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 13
-      by: harness
-      at: 2026-12-06T11:27:36.335372Z
-      reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 23, for document-23.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 14
-      by: harness
-      at: 2026-12-06T12:39:06.234596Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5210, for document-5210.1 under the automatic approval policy
+revision: 15
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-07T22:57:56.674964Z
+    reason: 'yoyodyne-okuj: reviewer report 1668f3ea on the piece that lets a covers entry name files by a pattern (yoyodyne-0h6f): section 1 said a covers entry is only a file or a folder. It now says an entry may also be a pattern, that the most specific entry decides which part covers a file, and that the document write refuses a pattern that cannot be read or matches no file, as the documents pass design''s decision 14 rules. Places the design under the documents part and marks it partly built, since patterns are not on main at 7ff98248. Covers repeated whole. Section 2''s nearest-first line follows in its own revision.'
+approved:
+    policy: approvals.designs
+    revision: 15
+    by: harness
+    at: 2026-12-07T22:57:56.674964Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5513, for document-5513.1 under the automatic approval policy
 ---
 # Design document upkeep
+
+Part of: documents
 
 ## What this is for
 
@@ -174,12 +53,14 @@ Four decisions are the operator's and were pending when this was written. This d
 
 Every design, specification, decision and part description that describes code carries two header fields beside its existing ones:
 
-- `covers`: a list of repository paths, each a file or a folder. A folder covers everything under it. A document that describes no code, such as a decision about process, leaves the field out and is never listed as behind.
+- `covers`: a list of repository entries. Each is a file, a folder, or a pattern. A folder covers everything under it. A pattern is a folder followed by a file name holding `*`, such as `internal/orchestrator/mergequeue*.go`, and covers the files directly in that folder whose names it matches, not files in folders below. A document that describes no code, such as a decision about process, leaves the field out and is never listed as behind.
 - `checked_at`: the commit on the target branch the document was last checked against, as a full commit id.
 
-The harness writes both, and a role never types a commit id:
+Where entries in two part descriptions both take in one file, the most specific one says which part covers it: a file beats a pattern, a pattern beats a folder, and a deeper folder beats a shallower one. Two equally specific entries that take in the same file break the rule. The full rule is decision 14 of [the documents pass design](documents-pass.md), and the piece of that pass that lets a covers entry name files by a pattern (yoyodyne-0h6f) builds it; section 2 reads it the same way.
 
-- `covers` is a field of the document write action that every role writing documents already uses, beside the title and what the document supports. A write that gives it puts it in the header. A revision that leaves it out keeps the header's existing `covers`, and a revision that gives an empty list removes it.
+The harness writes both fields, and a role never types a commit id:
+
+- `covers` is a field of the document write action that every role writing documents already uses, beside the title and what the document supports. A write that gives it puts it in the header. A revision that leaves it out keeps the header's existing `covers`, and a revision that gives an empty list removes it. The write refuses a pattern that cannot be read or that matches no file.
 - `checked_at` is set by the run that publishes the document, when it builds the document's commit, to the target branch commit that run started from. The store that keeps a waiting document does not know the target branch and does not need to: the publishing run does. If a landing between that run's start and its merge changed a covered path, the document shows as behind, which is the safe direction to be wrong in.
 - A person editing a document by hand may set both; the header check below holds them to the same rules.
 
