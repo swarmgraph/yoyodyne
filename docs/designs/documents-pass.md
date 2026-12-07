@@ -15,7 +15,7 @@ covers:
     - internal/dashboard
     - internal/orchestrator/headerlanding.go
     - internal/staleness
-checked_at: b99149498ede6a02b94593b1d400da6871cae029
+checked_at: ff237867fec2a5a99627527c1e7aef950fb7b8d2
 status: active
 revisions:
     - action: created
@@ -42,6 +42,10 @@ revisions:
       by: architect
       at: 2026-12-06T21:53:48.643668Z
       reason: 'yoyodyne-qrsk: the reviewer reported (report 11ea53f8) that with short headers the stale report would see only each document''s latest change, so a revision that only gave goals identifiers would hide the amendment before it and make the document read as never revised. The same loss reaches the approval state, which counts revisions since the approval. This revision keeps in the header the latest amendment and the count since approval, so both read as they do today, rejects reading git history, and says what the stale report shows only in git. Checked against main at b99149498e.'
+    - action: amended
+      by: architect
+      at: 2026-12-07T01:22:22.543851Z
+      reason: 'yoyodyne-okuj: records the operator''s decision of December 6 at about 16:50 PST to place the existing documents in one pass as soon as short headers land, in place of the line saying they move over one per upkeep turn. Checked against the change that shortens headers, in the merge queue at c3178ac064: its store records every revision but a goals-identifier one as saying something, so a placement would read as an amendment and flag everything downstream. This revision adds a placement record that does not, the harness rewriting a Part of line that no longer matches, the order of the pass, and what is left unplaced and why. Resent with one compound word reworded after the word check refused the first copy.'
 approvals:
     - policy: approvals.designs
       revision: 0
@@ -73,6 +77,11 @@ approvals:
       by: harness
       at: 2026-12-06T21:53:48.643668Z
       reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5251, for document-5251.1 under the automatic approval policy
+    - policy: approvals.designs
+      revision: 6
+      by: harness
+      at: 2026-12-07T01:22:22.543851Z
+      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5259, for document-5259.1 under the automatic approval policy
 ---
 # One pass over the whole document set
 
@@ -161,11 +170,35 @@ The approval state reads `approved` and `since`: approved when `since` is zero, 
 
 Rejected: having `yoyo stale` and the approval state read git history. Documents are loaded from files in places where the full history is not there, such as a shallow clone of someone else's project, or not yet there, such as a document edited by hand. Reading it would also put a git call behind every load of the document set. The stale report's own rule is that it compares what the documents record, and these lines keep that rule true. Also rejected: saying nothing and letting the report go quiet, because a document missing from the stale report reads exactly like one nothing upstream has moved.
 
-Every write from the landing of this piece writes the short header. Existing documents are moved over by their owners through the ordinary route, the text below the header unchanged: the architect's upkeep run takes her documents one per turn within the weekly budget, and the Lead Product Manager moves her own. The move writes `amended` and `since` from the history it replaces, so nothing the stale report or the approval state shows changes on the day a document moves. The same write gives the document its parent (decision 11).
+Every write from the landing of this piece writes the short header. A header in the long form still reads, and the next write of that document shortens it, writing `amended` and `since` from the history it replaces, so nothing the stale report or the approval state shows changes on the day a document's header is shortened.
 
 The reading of these lines in `internal/staleness` and in the approval state is part of the piece that shortens headers, about 100 to 150 lines more with tests. A test there shows that a document whose latest revision only gave goals identifiers still reports the amendment before it, and is not read as never revised.
 
 Rejected: one change rewriting every header at once, because a document landing carries one file. Also rejected: keeping the history in a second file beside each document, which doubles the files for a record git already keeps.
+
+#### Placing the existing documents in one pass
+
+The operator decided on December 6, 2026 at about 16:50 PST that the existing documents are placed in one concentrated pass rather than one per upkeep turn over the weeks, so that the tree page and `yoyo document tree` show the whole set from the start rather than a short list beside a pile of unplaced documents.
+
+**A placement says nothing new, and is recorded so.** A placement is a revision by the document's owner, through the ordinary route, that names `parent` and changes no text below the header. The same write shortens the header. Where the owner has read enough of the document to say how much of it is built, it also sets `built`; otherwise it leaves `built` out, and the upkeep run fills it in as decision 3 says.
+
+The store records such a revision as a placement, which it treats as it treats a revision that only gives goals their identifiers: it raises `revision`, does not replace `changed` or `amended`, and does not count in `since`. The store decides this itself: a revision is a placement when the text below the header is exactly what it was apart from the `Part of` line, and the header differs only in `parent`, `built` and its form. Without this, the code that shortens headers records every placement as an amendment, so on the day of the pass about a hundred documents would read as amended, and the stale report and the work item report would flag everything that names them, though nothing they say changed. This is a piece of its own, about 150 lines with tests in `internal/artifact` and `internal/staleness`, which follows the piece that shortens headers and comes before the pass. A test there shows that a placed design leaves a part description that supports it, and a work item admitted against it, not stale.
+
+**The `Part of` line is kept by the harness, not the owner.** The weekly header landing (`internal/orchestrator/headerlanding.go`) rewrites a `Part of` line that no longer matches the chain of parents, beside `checked_at` and `built`, with no revision, and its check before landing refuses any other change to the text. So a document placed under a part description before that part names the overview is brought up to date by the harness when the part is placed, and its owner does not write it again. This replaces, for that one case, putting the document on the list of documents due as needs update (decision 14). It is about 100 lines with tests, and goes with the piece that writes `built` in the header landing (decision 3) if that has not landed.
+
+**Order.**
+
+1. As soon as the placement piece lands, the architect places every decision record, design and specification she owns that is within its level's limit, each under the part description it is about. Decision records go first, then designs. The designs that decision 5 merges go last, because they are retired once their merged design lands, and a pass stopped by its spending limit should leave those, not the ones that stay.
+2. The part descriptions are placed, each naming the overview, once the overview's first version is approved (decision 11). Each is revised in the same write to link down to its children with one line each, so that write is an ordinary revision, not a placement.
+3. The Lead Product Manager places the product home, under the work she carries for it.
+
+Each placement is its own write and its own reviewed landing, because a document landing carries one file. The pass stops and reports where the spending limit on its work item is reached.
+
+**What is left unplaced.** A document whose text below the header is over its level's limit stays without a parent. It is placed in the write that splits it, or for a design that decision 5 merges, in the merged design that replaces it. Under decision 14 the strict tree rules switch on by themselves when the last one is placed. By file size about eight designs are over 60 KB today; the pass measures each below its header and places any that are within the limit.
+
+**Guides.** No guide is in `docs/guides` yet, so none is placed by this pass. Each guide takes its parent in the developer change that moves it there: pieces 11 to 13 for the long guides, with piece 13 taking every guide over 60 KB, not only those over 100 KB, because 60 KB is the level 2 limit; and one more developer piece moving the guides already within the limit, such as `epic-mode.md`, `mcp.md`, `multi-account-quickstart.md`, `team-mode-scope.md`, `delivery-pipeline-baseline.md` and the small files under `docs/examples`, `docs/experiments` and `docs/slack`, each with its parent and every link to it repointed. The register of terms (`docs/terms.md`) and `docs/vocabulary-inventory.md`, which the word check's code reads by path, stay where they are and sit outside the tree like the directory indexes.
+
+Rejected: one developer change rewriting every header, because a role would be writing documents it does not own, and a document landing carries one file. Rejected: placing the documents as ordinary revisions, because each would read as an amendment, for the reason above. Rejected for now: the weekly header landing writing every `parent` line from a list the architect keeps, which would cost one review instead of one per document. It moves the owner's choice of parent into a new record that the harness keeps and reads, which needs its own ruling and a larger build before the pass could start. It is the change to make if the pass's spending limit stops it before the documents that stay are placed.
 
 ### 5. One design per subject
 
