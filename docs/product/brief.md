@@ -3,33 +3,18 @@ id: brief
 kind: brief
 title: Product brief
 status: active
-revisions:
-    - action: created
-      by: product-manager
-      at: 2026-08-17T00:00:00Z
-      reason: identity added with the artifact metadata schema; the prose is unchanged
-    - action: amended
-      by: product-manager
-      at: 2026-08-20T20:00:52Z
-      reason: added the operations goal, drafted by the product manager as post-v1 intent and approved by the operator as drafted, asked one decision at a time on 2026-08-20; it gates nothing in v1
-    - action: amended
-      by: product-manager
-      at: 2026-11-09T06:14:58.159694Z
-      reason: 'yoyodyne-v3cy: intent: consistent. One sentence changes: ''routine per-change gates'' becomes ''routine approval of each change'', replacing a term of art with plain words under the plain-language goal. No goal is added, removed or reworded, so the goals admit and refuse exactly the work they did before.'
-      intent: consistent
-approvals:
-    - revision: 0
-      by: operator
-      at: 2026-08-19T00:43:34.14703Z
-      reason: Approved by the operator in conversation on 2026-08-17, before anything could record it; written down here by yoyodyne-ifd.1.8, which exists for that gap. The prose approved is what this revision carries.
-    - revision: 1
-      by: operator
-      at: 2026-08-20T20:12:20.136706Z
-      reason: 'Approved by the operator on 2026-08-20, asked as one decision with amend and hold as alternatives: the operations bullet joins the brief as post-v1 intent, gating nothing in v1.'
-    - revision: 2
-      by: product-manager
-      at: 2026-11-09T06:14:58.159694Z
-      reason: yoyodyne-v3cy - approved by the Lead Product Manager, who recorded this amendment as consistent with intent; a change consistent with the goals is hers to approve under the operator's ruling of 2026-09-26, so he was not asked
+revision: 3
+changed:
+    action: amended
+    by: product-manager
+    at: 2026-11-09T06:14:58.159694Z
+    reason: 'yoyodyne-v3cy: intent: consistent. One sentence changes: ''routine per-change gates'' becomes ''routine approval of each change'', replacing a term of art with plain words under the plain-language goal. No goal is added, removed or reworded, so the goals admit and refuse exactly the work they did before.'
+    intent: consistent
+approved:
+    revision: 3
+    by: product-manager
+    at: 2026-12-07T13:33:29.40783Z
+    reason: yoyodyne-q75i - approved by the Lead Product Manager, who recorded this placement as consistent with intent; a change consistent with the goals is hers to approve under the operator's ruling of 2026-09-26, so he was not asked
 ---
 # Product brief
 
