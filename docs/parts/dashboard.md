@@ -85,7 +85,7 @@ The dashboard folder under the code folder. The server file holds the request ch
 
 Run the Go tests for the dashboard folder. The folder holds tests covering access, acts, the backlog, delivery, documents, the page, problems, readiness, the server, the readings, a run that cannot be read, and work without a recorded trace, and a test server folder; none of them was read for this description. The read model interface and a waiting function that tests can replace are there so the security rules and the reading clocks can be tested without a state directory or real waiting.
 
-The page's layout is checked in a real browser by the tests under the browser folder, which [working on yoyo itself](../developing-yoyo.md#running-the-dashboards-browser-tests) says how to run. Inside a developer run's sandbox, `make dashboard-browser-one-process` runs them with Chromium as one process, as the developer's own evidence; the harness's `make dashboard-browser`, outside the sandbox, is the run that decides a change.
+The page's layout is checked in a real browser by the tests under the browser folder, which [working on yoyo itself](../guides/developing-yoyo/running-the-checks.md#running-the-dashboards-browser-tests) says how to run. Inside a developer run's sandbox, `make dashboard-browser-one-process` runs them with Chromium as one process, as the developer's own evidence; the harness's `make dashboard-browser`, outside the sandbox, is the run that decides a change.
 
 ## Known traps
 

@@ -579,7 +579,7 @@ else
 fi
 # The second half of the same story: the operator reads the draft, places each
 # item, commits it, and the cut goes on. These are the commands
-# docs/developing-yoyo.md tells them to run, spelled the same way on purpose --
+# docs/guides/developing-yoyo/cutting-a-release.md tells them to run, spelled the same way on purpose --
 # the draft is a file git has never seen, so `git commit -a` would stage
 # nothing and stop with "no changes added to commit". A test that staged it
 # some easier way would leave that hole in the documentation.

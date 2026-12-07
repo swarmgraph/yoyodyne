@@ -15,7 +15,7 @@
 # what one binary can do at once is capped by its -parallel figure, and much of
 # what its tests wait on is Git and other processes rather than the CPU. Split
 # across several binaries it finishes in a fraction of the time
-# (docs/developing-yoyo.md has the figures), so no one `go test` comes near its
+# (docs/guides/developing-yoyo/what-the-checks-hold.md has the figures), so no one `go test` comes near its
 # limit.
 #
 # Each part but the last runs, with -run, the top-level tests whose names fall

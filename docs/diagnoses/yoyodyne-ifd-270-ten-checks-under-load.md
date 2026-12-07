@@ -13,7 +13,7 @@ started, and the section below says how.
 
 Every test the item names had been converted by
 [yoyodyne-ifd.389](yoyodyne-ifd-389-race-beside-race.md), whose rule is stated
-in [`docs/developing-yoyo.md`](../developing-yoyo.md#a-test-never-bounds-a-wait-in-wall-clock-time):
+in [`docs/developing-yoyo.md`](../guides/developing-yoyo/what-the-checks-hold.md#a-test-never-bounds-a-wait-in-wall-clock-time):
 
 - `internal/slack`'s `waitFor` is gone. `TestARefusalOnlyAPersonCanClearIsSaidOnceAndThenWaitedOut`
   and `TestReportingSaysSoWhenItStartsWorkingAgain` drive the sink one pass at a

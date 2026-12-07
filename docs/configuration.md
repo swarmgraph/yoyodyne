@@ -1286,8 +1286,11 @@ project is shown what it names and nothing else.
 operator documents the README split put beside it — [the conversation guide](guides/conversation/the-conversation.md), every file of it, [how work flows](work.md) with the guides moved out of it under
 `docs/guides/work`, [what comes back to
 you](guides/reporting/README.md), every file of it and what is still in `docs/reporting.md`, [artifacts, goals, and invariants](artifacts.md),
-[operations and recovery](operations.md), and [working on yoyo
-itself](developing-yoyo.md) — and this file. It lives in
+[operations and recovery](operations.md), and the four guides to [working on yoyo
+itself](guides/developing-yoyo/running-the-checks.md): running the checks,
+[what the checks hold](guides/developing-yoyo/what-the-checks-hold.md), [cutting a
+release](guides/developing-yoyo/cutting-a-release.md) and [the tracker version CI
+pins](guides/developing-yoyo/the-tracker-ci-pins.md) — and this file. It lives in
 `HarnessShippedDocumentation` in `internal/contextbundle/product.go`, and it is
 deliberately narrower than the README's [further-reading
 index](../README.md#further-reading): the provider-plugin format, the
@@ -2680,7 +2683,7 @@ instead of rendering it as one nothing has moved under.
 
 Every check above answers for one thing, and `yoyo conformance` asks the whole
 set together — which is what [cutting a
-release](developing-yoyo.md#cutting-a-release) gates on.
+release](guides/developing-yoyo/cutting-a-release.md#cutting-a-release) gates on.
 
 ```sh
 yoyo conformance          # what a release is tagged behind
@@ -3628,7 +3631,7 @@ the same four checks on every pull request as separate jobs: `test`, `race` and
 `vet`, which `execution.ci_checks.required` names, and formatting in the `build`
 job. The exception is a pull request made only of Markdown under `docs/product`,
 `docs/designs`, `docs/decisions` and `docs/parts`: [its jobs pass without running the
-checks](developing-yoyo.md#what-github-skips-for-a-documents-only-change).
+checks](guides/developing-yoyo/running-the-checks.md#what-github-skips-for-a-documents-only-change).
 
 **Read the variable with the shell's unset-only default, `${…-./...}`.** The
 variable is set only by the harness's check runner, and the declared checks
@@ -10102,7 +10105,7 @@ every product that ships no dashboard is asked nothing. Nothing in the harness
 sets that variable — it is set by whoever built an environment deliberately
 without Node, so a declared absence is a decision somebody made rather than a
 tool nobody installed.
-[Working on yoyo itself](developing-yoyo.md#what-a-checkout-needs-besides-go)
+[Working on yoyo itself](guides/developing-yoyo/running-the-checks.md#what-a-checkout-needs-besides-go)
 names Node as the development dependency this is about.
 
 **[`yoyo start`](operations.md#starting-the-product-and-stopping-it) is what
