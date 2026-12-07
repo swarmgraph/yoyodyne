@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/budget"
 	"github.com/mason-bryant/yoyodyne/internal/buildinfo"
 	"github.com/mason-bryant/yoyodyne/internal/config"
@@ -315,9 +316,9 @@ If, having read the code, you find the document is still true, write no document
 
 # The document, whole
 
-%s
+%s%s
 
-`, document.ID, document.Title, document.Path, request.Head, request.Finding, request.Text)
+`, document.ID, document.Title, document.Path, request.Head, request.Finding, upkeepSizeLine(request.Text), request.Text)
 	out.WriteString(upkeepEpicLine(request))
 	fmt.Fprintf(&out, "# The change to the code it covers (%s), since it was last checked\n\n", strings.Join(document.Covers, ", "))
 	if strings.TrimSpace(request.Change) == "" {
@@ -325,6 +326,17 @@ If, having read the code, you find the document is still true, write no document
 	}
 	out.WriteString(request.Change)
 	return out.String()
+}
+
+// upkeepSizeLine is the line the document is handed with: its level, its size
+// against its level's limit, the room left and the chain above it, with "split
+// rather than add" where less than a tenth is left (artifact.Size), followed by
+// a blank line; empty for a document whose header cannot be read.
+func upkeepSizeLine(text string) string {
+	if line := artifact.DocumentSizeLine(text); line != "" {
+		return line + "\n\n"
+	}
+	return ""
 }
 
 // upkeepEpicLine tells the turn, while epic mode is on, what keeps its

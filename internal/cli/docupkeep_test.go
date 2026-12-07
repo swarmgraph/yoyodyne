@@ -59,6 +59,28 @@ func TestTheUpkeepConversationIsNamedApartAndItsReplyIsRead(t *testing.T) {
 	}
 }
 
+// The upkeep turn is handed its document with the document's level, its size
+// against its limit, the room left and the chain above it, and is told to split
+// rather than add where less than a tenth of the limit is left.
+func TestAnUpkeepTurnIsHandedItsDocumentsSize(t *testing.T) {
+	t.Parallel()
+
+	document := doccoverage.Document{ID: "queue", Title: "The queue", Path: "docs/designs/queue.md", Covers: []string{"internal/queue"}}
+	text := "---\nid: queue\nkind: design\nparent: merge-queue\n---\n# The queue\n\nPart of: overview > merge-queue\n\nIt orders by one.\n"
+	message := upkeepMessage(doccheck.WriteRequest{Document: document, Text: text})
+	want := "Size of queue: level 2, 63 of its 61,440 byte limit below the header, 61,377 bytes left. Above it: overview > merge-queue."
+	if !strings.Contains(message, want) || strings.Index(message, want) > strings.Index(message, "It orders by one.") {
+		t.Errorf("the message does not hand the document with its size line %q ahead of it:\n%s", want, message)
+	}
+	if strings.Contains(message, "split rather than add") {
+		t.Errorf("a document with room was told to split:\n%s", message)
+	}
+	crowded := upkeepMessage(doccheck.WriteRequest{Document: document, Text: "---\nid: queue\nkind: design\n---\n# The queue\n\n" + strings.Repeat("a", 58<<10) + "\n"})
+	if !strings.Contains(crowded, "split rather than add") {
+		t.Errorf("a document within a tenth of its limit was not told to split rather than add:\n%.600s", crowded)
+	}
+}
+
 // While epic mode is on, a writing turn is told what keeps its document inside
 // the open epics: the member to name in "answers", or that the covers it keeps
 // already reach a member's code.
