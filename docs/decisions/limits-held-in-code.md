@@ -8,59 +8,24 @@ covers:
     - internal/config
     - internal/backend/claudecode
     - internal/runstate/install.go
-checked_at: 70ecf18c289076616886c5df22d26b621fcb3332
+checked_at: 9cbba6d8bedfd7d437ed8d45261630e5b3a90867
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-11-15T04:41:59.938525Z
-      reason: Records the November 11 ruling on which limits held in code stay there and which a project sets inside bounds held in Go, checked against the per-agent time limits work that has since landed, the per-agent counts and reviewer copy items, and the run stops guide at eaa9f53c.
-    - action: amended
-      by: architect
-      at: 2026-11-23T22:42:32.115257Z
-      reason: 'Adds the rule the reviewer''s size limits decision set on November 23: the work item context and the reviewer''s diff limit come to at most 512 KiB together. The work item context row, the entry for the reviewer''s copy limits (yoyodyne-ifd.429.116) and build piece 5 now say it, so whoever builds the configurable context size also refuses the pair. Nothing else changes.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T14:50:50.419929Z
-      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this decision covers, the configuration folder where a project''s settings and their bounds are read and checked, read at main 4f4db693b0da. The section is resent word for word; nothing the decision says changes.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T22:45:05.565565Z
-      reason: 'yoyodyne-ihd7.8, design headers item: the developer settings check row said a fixed 30 seconds a question. The settings check timing fix (yoyodyne-ifd.428.220), landed November 27, gives each process 30 seconds on an idle machine, scaled by load per core up to ten times, and tries a timed out check once more; a check that cannot finish still refuses the start. Read from the code at main dca0ff361fdc, as approved in amendment-ba9849f30c468ddda2a95e213874b6a1. The limit stays in code. Every other row is unchanged, and the settings check code is added to what the decision covers.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T18:48:59.723861Z
-      reason: 'Design corrections item (yoyodyne-jaxl), reviewer report 831197ed: the row for install tries said three, five minutes apart. The code at main d2023c92 (InstallRetries 3 and InstallRetryInterval 5 minutes in internal/runstate/install.go) makes one try and then up to three more, four in all. The design for installing a project''s dependencies also says four and rejects three. Only that row changes, and the install code is added to what the decision covers.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-11-15T04:41:59.938525Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2766, for document-2766.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-11-23T22:42:32.115257Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3754, for document-3754.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-12-03T14:50:50.419929Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4575, for document-4575.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-12-03T22:45:05.565565Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4978, for document-4978.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-12-04T18:48:59.723861Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5121, for document-5121.1 under the automatic approval policy
+revision: 5
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-07T02:16:49.188706Z
+    reason: The run-stops guide move (yoyodyne-9gtg) removes docs/run-stops.md, which the opening paragraph linked to (reviewer report c309020f). This record quotes the guide as it stood at commit eaa9f53c, so it now names the guide and that commit in plain words instead of linking to a file that moves. Nothing else changes.
+approved:
+    policy: approvals.designs
+    revision: 5
+    by: harness
+    at: 2026-12-07T02:16:49.188706Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5268, for document-5268.1 under the automatic approval policy
 ---
 # Which limits stay in code and which a project sets
 
-Decided by the architect on November 11, 2026 at 10:25 PST and recorded on November 13, 2026, for the ruling on limits held in code (yoyodyne-ifd.429.157). On November 11 the operator learned that the reviewer's 256 KiB limit is fixed in code. He asked whether other values like it are. This record answers limit by limit, from [what stops a run](../run-stops.md) as it stood at commit eaa9f53c.
+Decided by the architect on November 11, 2026 at 10:25 PST and recorded on November 13, 2026, for the ruling on limits held in code (yoyodyne-ifd.429.157). On November 11 the operator learned that the reviewer's 256 KiB limit is fixed in code. He asked whether other values like it are. This record answers limit by limit, from the run stops guide, what stops a run, as it stood at commit eaa9f53c.
 
 ## The rule
 

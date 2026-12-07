@@ -6,28 +6,20 @@ supports:
     - design-document-upkeep
 covers:
     - internal/artifact
-checked_at: 23c9ddfb85aaddea1240ff6c42d897d469f1aec6
+checked_at: 18f95d67367043e143bf63425b25a8c62379d7df
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-03T18:31:00.737652Z
-      reason: 'For the part descriptions work under the design document upkeep epic. Creates the documents part description from main fab3fc4afdfc, covering the documents folder: the store, the write action, approval, ownership, publication, section replacement, the checks of what documents name upstream, and the part shape. Code in that folder not yet read is named in words for the next correction.'
-    - action: amended
-      by: architect
-      at: 2026-12-07T01:06:30.986828Z
-      reason: 'yoyodyne-r67g: the developer''s proposal to list guides among the architect''s kinds in rule 1, approved; the documents design on main gives guides to the architect. Only rule 1 changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-12-03T18:31:00.737652Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4745, for document-4745.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-12-07T01:06:30.986828Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5237, for document-5237.1 under the automatic approval policy
+revision: 2
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-07T02:00:57.783369Z
+    reason: 'Amendment 13aff084, approved: with short headers on main (yoyodyne-qrsk, c3178ac064), rule 3 still described a revision log that only grows and rule 4 an approval state read from it. They now describe the revision number and the approved and since lines the store keeps, as internal/artifact/approval.go reads them at ff237867fe. Rule 1 names guides as the architect''s kind again, because the earlier revision carrying that was overtaken when the short-header change rewrote this file. Answers the reviewer''s report 787569d8.'
+approved:
+    policy: approvals.designs
+    revision: 2
+    by: harness
+    at: 2026-12-07T02:00:57.783369Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5260, for document-5260.1 under the automatic approval policy
 ---
 # Documents: how the harness keeps, checks, approves and publishes them
 
@@ -47,8 +39,8 @@ It does five things:
 
 1. Who may write a kind is decided in code. The brief, the goals, the documents bounding the goals and the operating rules belong to the Lead Product Manager's capability; designs, specifications, decision records, part descriptions and guides to the architect's; invariants to the capability for invariants. The owner is read from the registry of which role holds which capability, and a kind whose capability is held by no role or by more than one has no owner. Every create, revision and ending goes through the one authorization check. Recording the operator's approval does not, because the operator is not one of the roles.
 2. One id names one document. The file name is the id; a file whose header names another id is not read; two files claiming one id are both left out of the set; a creation over an id that already answers is refused.
-3. The revision log only grows. An approval names the position of the revision it was given for, each approval names a later revision than the one before, and one revision is approved once. An approval that names a revision the log does not have is a problem with the document, not an approval.
-4. A document is unapproved, approved as it stands, or amended since it was approved. Revisions that only gave goals identifiers, and rewordings the Lead Product Manager recorded as consistent with intent, do not count against an approval; for a document stating goals, only where it stood approved before that rewording.
+3. Revisions only go forward. `revision` counts every revision from zero and each write raises it; no write removes or rewrites what an earlier revision or approval recorded, which stays in the file's Git history. An approval names the number of the revision it was given for, each approval names a later revision than the one before it, and one revision is approved once. An approval that names a revision the document does not have is a problem with the document, not an approval.
+4. A document is unapproved, approved as it stands, or amended since it was approved, and this is read from `approved` and `since`: no `approved` line is unapproved, `since` at zero is approved as it stands, and anything else is amended. The store works out `since` as it records each revision, in one place. Revisions that only gave goals identifiers, and rewordings the Lead Product Manager recorded as consistent with intent, do not raise it; for a document stating goals, a rewording is left out of the count only where the document stood approved before it.
 5. Three approvers exist: the operator; the harness, only under a named approval setting for designs, goals or the brief; and the Lead Product Manager, only for her own change marked consistent with intent whose reason opens with the work item that directed it. A document of the product's intent, meaning any of those four kinds or anything filed in the specification folder, is never confirmed by an automatic setting. Creating the goals or the brief, adding or removing a goal, and revising a goals document that was not approved as it stood are the operator's however they are marked.
 6. A write is refused before anybody is asked about it wherever the answer cannot change: its shape, the role's authority, a new document filed anywhere but its own kind's folder (being inside some document folder is not enough, and a store not told where kinds are filed refuses), an id already taken, reviving a superseded or retired document, and a section heading the document lacks or has twice. The store repeats these checks when it writes.
 7. A confirmed document never becomes an uncommitted change in the main checkout. It is prepared as the file a reviewed run lands, carrying a digest of the file it replaces, so a file changed underneath it is caught. The run sets the checked commit, only for a document that covers code, and the landed copy is compared with the confirmed one allowing that difference alone. Approval from the command line writes into the checkout only where no reviewed run can carry it: no reviewer configured, or intent kept in a companion repository.
