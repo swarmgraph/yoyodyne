@@ -364,6 +364,15 @@ such as `.git/index.lock`, is not checked either. Git tracks nothing there, and
 gets the same answer in every checkout. A path under `testdata` is still
 checked, because Git tracks it.
 
+A path written in code formatting counts as there only when Git carries it:
+tracked, or new and not ignored, as a change's own files are before the harness
+commits them, and still on disk. A file that is on disk but ignored, such as
+the yoyo binary `make build` writes into the bin folder, is reported as not in
+the repository, the
+same on a machine that built it as on GitHub, where nobody did; so is a
+committed file since deleted. A root that is not in a Git checkout has no commit
+to answer for, so there the disk decides.
+
 ### What these checks report and do not fail
 
 Some of the checks above read this repository's governed documents — the brief,
