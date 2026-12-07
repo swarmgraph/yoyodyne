@@ -23,6 +23,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/doccheck"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
+	"github.com/mason-bryant/yoyodyne/internal/doctree"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/governeddoc"
@@ -38,6 +39,8 @@ func runDocument(ctx context.Context, args []string, stdout, stderr io.Writer) i
 	switch args[0] {
 	case "covers":
 		return documentCommand(ctx, "covers", args[1:], 1, stdout, stderr, documentCovers)
+	case "tree":
+		return runDocumentTree(ctx, args[1:], stdout, stderr)
 	case "uncovered":
 		return documentCommand(ctx, "uncovered", args[1:], 0, stdout, stderr, documentUncovered)
 	case "behind":
@@ -61,7 +64,12 @@ func printDocumentUsage(writer io.Writer) {
 	fmt.Fprintln(writer, `Usage: yoyo document <command> [options]
 
 Commands:
-  covers <path>   list the documents that cover a file or folder, nearest first
+  covers <path>   list the documents that cover a file or folder, nearest first,
+                  each with its chain of parents up to the overview
+  tree [id]       print the document tree from the overview, or from the
+                  document named, down: each document's level, its size against
+                  its level's limit, its built value and its state, then what
+                  the tree check finds
   uncovered       list the code files no part description covers
   behind          list the documents whose code has changed since they were last checked
   due             list the documents due, what their last check found, and the
@@ -72,8 +80,9 @@ Commands:
                   have the architect revise one document, by id or path, to match
                   the code it covers
 
-All but check and update read only the documents' headers, the record of
-document checks and the target branch's history, and spend nothing. Check asks
+All but check, update and tree read only the documents' headers, the record of
+document checks and the target branch's history, and spend nothing; tree also
+reads the documents' text, and spends nothing either. Check asks
 the lightest model of the architect's provider about the one document named and
 nothing else; epic mode never refuses it. Options: --config <path>, --json.
 
@@ -119,6 +128,12 @@ type documentMap struct {
 	// configPath is the configuration the map was read from, which a command
 	// that builds more than the map reads again.
 	configPath string
+	// repository and artifacts are the checkout and the governed documents read
+	// from it, which the document tree is built from.
+	repository string
+	artifacts  artifact.Set
+	// history is the folder documents that stopped applying are kept in.
+	history string
 }
 
 func documentCommand(ctx context.Context, name string, args []string, positional int, stdout, stderr io.Writer,
@@ -178,6 +193,9 @@ func loadDocumentMap(configPath string) (documentMap, error) {
 		budget:      statusUpkeepBudget(resolved),
 		upkeepRoom:  upkeepRoomFor(resolved),
 		configPath:  resolved.Path,
+		repository:  repository,
+		artifacts:   artifacts,
+		history:     product.HistoryHome(),
 	}, nil
 }
 
@@ -198,11 +216,25 @@ func latestDocumentChecks(resolved config.Resolved) (map[string]doccoverage.Chec
 
 func documentCovers(_ context.Context, loaded documentMap, args []string, jsonOutput bool, stdout, stderr io.Writer) int {
 	covering := doccoverage.Covering(loaded.documents, args[0])
+	parents := make(map[string]string, len(loaded.documents))
+	overview := ""
+	for _, document := range loaded.documents {
+		parents[document.ID] = document.Parent
+		if document.Kind == string(artifact.KindOverview) {
+			overview = document.ID
+		}
+	}
+	chains := make(map[string][]string, len(covering))
+	for _, document := range covering {
+		chains[document.ID] = doctree.Chain(parents, document.ID)
+	}
 	if jsonOutput {
 		return writeJSON(stdout, stderr, struct {
 			Path      string                 `json:"path"`
 			Documents []doccoverage.Document `json:"documents"`
-		}{Path: args[0], Documents: covering})
+			// Chains is each document's parents, the top of the tree first.
+			Chains map[string][]string `json:"chains"`
+		}{Path: args[0], Documents: covering, Chains: chains})
 	}
 	if len(covering) == 0 {
 		fmt.Fprintf(stdout, "no document covers %s\n", args[0])
@@ -211,6 +243,7 @@ func documentCovers(_ context.Context, loaded documentMap, args []string, jsonOu
 	fmt.Fprintf(stdout, "%s covered by %s, nearest first:\n", args[0], countOf(len(covering), "document"))
 	for _, document := range covering {
 		fmt.Fprintf(stdout, "  %s%s (%s): %s\n", builtFirst(document), document.ID, document.Kind, document.Path)
+		fmt.Fprintf(stdout, "    %s\n", chainUp(document, chains[document.ID], overview))
 	}
 	return 0
 }
@@ -483,6 +516,26 @@ func documentHeaderDefects(ctx context.Context, repository string, set artifact.
 		defects = append(defects, governeddoc.Defect{Path: problem.Path, Detail: "its header does not hold against the repository: " + problem.Reason})
 	}
 	return defects, cannotTell, nil
+}
+
+// chainUp says the chain from a document up to the overview, nearest first,
+// or that it is not placed in the tree yet.
+func chainUp(document doccoverage.Document, chain []string, overview string) string {
+	if len(chain) == 0 {
+		if document.Kind == string(artifact.KindOverview) {
+			return "the top of the document tree"
+		}
+		return "not placed in the document tree yet"
+	}
+	up := make([]string, 0, len(chain))
+	for index := len(chain) - 1; index >= 0; index-- {
+		up = append(up, chain[index])
+	}
+	line := "parents, nearest first: " + strings.Join(up, ", ")
+	if chain[0] != overview || overview == "" {
+		line += "; this chain does not reach the overview"
+	}
+	return line
 }
 
 // builtFirst is the document's built value in square brackets, ahead of

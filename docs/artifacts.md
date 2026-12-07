@@ -966,6 +966,9 @@ writes a revision, and is described with the scheduled pass below):
 
 - `yoyo document covers <path>` lists the documents covering a file or folder,
   the nearest first: one naming the file itself before one naming its folder.
+  Under each it names the document's parents up to the overview, nearest first,
+  or says the document is not placed in the tree yet
+  ([the document tree check](#the-document-tree-check)).
 - `yoyo document uncovered` lists the code files, outside the document homes,
   that no part description covers. The code is every tracked file there, or,
   where `product.code_folders` names folders or files, only those
@@ -1308,6 +1311,51 @@ replaces it first. Links inside `docs/history` are not checked, because a file
 there is never edited and rightly points at what was there. The overview is
 never retired; it is revised. An invariant is retired with
 `yoyo invariant retire`, below.
+
+## The document tree check
+
+`make test` holds the documents to one tree under the overview, calling no
+model (`internal/doctree`, run over this repository by
+`TestThisRepositoryDocumentTreeHolds` in `internal/cli`). The tree is every
+document in force outside `docs/history`; invariants, directory indexes and the
+history folder sit outside it. It checks that:
+
+- every document but the overview names one parent, and that parent is a
+  document in the tree;
+- no chain of parents loops, and every document is reached from the overview;
+- each parent links to each of its children;
+- each document's text below its header is within its level's limit: 12 KB for
+  the overview, 16 KB for a part description and the product home, 60 KB for
+  everything else;
+- a child covers only code inside what its parent covers (the overview's
+  children excepted, since it covers nothing);
+- no code file is covered by two part descriptions;
+- nothing under `docs/history` was edited or deleted, by any commit since the
+  one that created the folder or uncommitted in the checkout;
+- each `Part of` line matches its chain of parents.
+
+That every link outside `docs/history` resolves is the link check's, which
+`make test` already runs.
+
+While any document has no parent, the tree rules are logged and fail nothing,
+so documents are placed one landing at a time. From the landing that places the
+last one they fail `make test`, except two that stay reported only: how many
+code files no part description covers (every tracked file outside `docs/` but
+tests and testdata folders), and a `Part of` line that no longer matches, which
+the harness mends. The history rule fails from the start. A checkout made
+without its whole history that lacks the commit creating `docs/history`, as a
+CI checkout usually is, says it could not tell whether a commit edited a file
+there and checks only what is uncommitted; the merge queue's checks run with the
+whole history, so they hold the rule on every landing.
+
+`yoyo document tree` prints the tree from the overview down, and
+`yoyo document tree <id>` from that document down under its own `Part of` line.
+Each line gives the document's built value, its id and kind, its level, its
+size against its level's limit and its state (needs update, needs review,
+current, or no code to check it against). The documents not placed yet follow,
+each with whatever is already placed under it, then any that a missing parent
+or a loop keeps from the overview, then what the check finds and how many code
+files no part description covers. It spends nothing and takes `--json`.
 
 ## What a change upstream leaves stale
 

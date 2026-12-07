@@ -948,6 +948,13 @@ func ParseDocument(content []byte) (Artifact, error) {
 	return parse(string(content))
 }
 
+// DocumentBody is a document file's text below its header, verbatim, which is
+// what a level's size limit in the document tree is measured on.
+func DocumentBody(content []byte) (string, error) {
+	_, body, err := splitDocument(string(content))
+	return body, err
+}
+
 // splitDocument separates the fenced metadata at the top of a file from the
 // document below it. Only the metadata is parsed — this package identifies
 // documents rather than reading what they say — and the body is returned
