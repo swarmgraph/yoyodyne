@@ -10,48 +10,35 @@ covers:
     - internal/runstate/mergequeue.go
     - internal/orchestrator/mergequeueorder.go
     - internal/orchestrator/mergequeueworker.go
-checked_at: b6451cb57262f4dfe28c0fdd37ecb39f1d43511d
+    - internal/orchestrator/mergequeuehold.go
+    - internal/orchestrator/mergequeueconflictwait.go
+    - internal/orchestrator/confinedresolution.go
+    - internal/runstate/confinedresolution.go
+    - internal/runstate/conflictwait.go
+    - internal/runstate/landingattempts.go
+    - internal/orchestrator/conflictmodel.go
+    - internal/config/conflictmodel.go
+    - internal/runstate/conflictmodel.go
+checked_at: 7ff98248e224fe0e1e5ea24af6a3fa88ce1dec7d
+built: built
+parent: merge-queue
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-11-23T20:05:43.10317Z
-      reason: 'yoyodyne-ifd.429.294: resends the design for getting a conflicting approved change back onto main, answering the review of run-107db6b2. It names the three rules on main it touches, says which document decides until each is revised and which build piece waits, records the approved and resolved heads apart, keeps a run that moved to the stronger model on it, and names every item by what it is. Estimates and the five pieces are otherwise unchanged.'
-    - action: amended
-      by: architect
-      at: 2026-11-26T08:30:21.602048Z
-      reason: 'yoyodyne-32of.2: answers the review of run-5dae4f84. Returned changes stand in one list, so no ring of any length can form, and each has at most two hours of holding for each hand back. A hold ends when a change sharing its files comes to stand ahead; an attempt already running goes on, and the cases where two run together are complete. A hold''s files no longer grow. The three change case is in the reviewer list.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T17:10:04.339099Z
-      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers, the merge queue''s entry records, the code that chooses the next entry, and the queue worker, the three files the design itself says it read, each confirmed on main e7a1195edec4. The section is resent word for word; nothing the design says changes. Conflict files found on main by name are left out until read.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T18:42:20.297244Z
-      reason: 'Design corrections item (yoyodyne-jaxl), point 1 (report 2e06ef20): the merge queue design removed its age rule (rule 1, under landing in backlog order, yoyodyne-ifd.429.320), but this design still placed a returned change ahead of entries waiting four hours and named that rule in its findings, decision 2, an alternative and the reviewer list. Each mention now matches main b6451cb57262; no other rule changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-11-23T20:05:43.10317Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3733, for document-3733.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-11-26T08:30:21.602048Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4074, for document-4074.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-12-03T17:10:04.339099Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4661, for document-4661.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-12-04T18:42:20.297244Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5115, for document-5115.1 under the automatic approval policy
+revision: 4
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-07T22:35:47.41973Z
+    reason: 'yoyodyne-okuj: places this design under the merge queue part and marks it built: the next turn and the hold, three attempts in fresh sessions, the confined resolution and the conflict model setting are all on main at f5e38dff9c. Decision 5 said a second or third attempt at a conflict uses the stronger model; the code and the architect''s ruling of November 26 on yoyodyne-ifd.429.301 say a conflict never moves a run to the stronger model and later attempts use the run''s own model. The section now says that, and names the other runs the setting never reaches and the trial as the code runs it. The covers list adds the code for the hold, the waits, the attempt limit, the confined resolution and the setting.'
+approved:
+    policy: approvals.designs
+    revision: 4
+    by: harness
+    at: 2026-12-07T22:35:47.41973Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5511, for document-5511.1 under the automatic approval policy
 ---
 # Purpose
+
+Part of: merge-queue
 
 This design answers how an approved change that no longer merges gets back onto main with less repair and review spending (yoyodyne-ifd.429.294). It serves the goal that spend follows the work, and keeps the goal that every change is reviewed, by a role that did not write it, before it is integrated. Every landed change keeps its checks and independent review on the exact revision that lands.
 
@@ -170,18 +157,23 @@ Every landed change therefore keeps its checks and independent review on the exa
 
 ## 5. Small conflicts are tried on the cheaper model
 
-A setting, `conflict_resolution_model`, names a kind of model as reducing what the factory costs describes. By default it is not set, and the run's own rules choose the model. Where it is set, it applies only to an attempt for which all of these hold:
+A setting, `execution.conflict_resolution_model`, names a kind of model, cheaper or stronger, as reducing what the factory costs describes. By default it is not set, and an attempt at a conflict asks for the model the run would have asked for anyway. Where it is set, it applies only to an attempt for which all of these hold:
 
-- the conflicts lie in at most three files and 200 conflicting lines;
-- the item has no high risk label and is not priority 0;
-- it is the run's first attempt at a conflict; a second or third uses the stronger model;
-- the run has not already moved to the stronger model.
+- the conflicts lie in at most three files and 200 conflicting lines, and Git named at least one file and the lines could be counted;
+- the item has no high risk label and is priority 1 or lower; an item whose priority was not recorded is treated as priority 0;
+- it is the run's first attempt at a conflict on an approved change;
+- the run has not already moved to the stronger model;
+- the run is a code run whose model was not chosen for it in some other way: not a document or an outside file, not routed to a developer slot's own endpoint, not recorded on another backend, and not matched by a rule in `execution.developer_models`.
 
-The last is what section 4 of reducing what the factory costs requires: after its first failed review or failed checks a run moves once to the stronger model for the rest of its attempts. A run that has moved is never moved back, so that rule decides and this setting does not change it. The same rule applies after the attempt: where the resolved change fails its checks or its review, the run moves to the stronger model as section 4 says.
+A second or third attempt at a conflict asks for the run's own model, whatever the setting says. A conflict is not a failure of the work, so it never moves a run to the stronger model, on its first attempt or any later one.
 
-Repairing a run that started on the cheaper model on the stronger one when it is handed back (yoyodyne-ifd.435.91) stays the rule wherever the setting is not set, and for every hand back that is not a conflict. Where the setting is set and every point above holds, an attempt at a conflict is the one exception. A conflict is not a failure of the work, so it says nothing about the model that wrote it. Build piece 5 makes that exception on top of that item's code.
+A run that has moved to the stronger model stays on it. Section 4 of reducing what the factory costs moves a run once, after its first failed review or failed checks, for the rest of its attempts, and this setting never moves it back. The model the setting chose holds for that one attempt only. Once the resolved change has been checked, the run asks for its own model again; where the resolution failed its checks or its review, that is the stronger model, moved to as section 4 says.
 
-In this repository the development manager tries it on 20 eligible attempts, alternating the two models. It is kept only where cost for each landed change falls and the candidate's review refuses no more often. It stops at once on a defect after landing traced to a resolution made on the cheaper model.
+The choice is made once, as the attempt is recorded, and written on the run beside the attempt with the reason for it, so a resumed attempt asks for the same model and a reader can see why.
+
+Repairing a run that started on the cheaper model on the stronger one when it is handed back (yoyodyne-ifd.435.91) stays the rule wherever the setting is not set, and for every hand back that is not a conflict.
+
+With the cheaper kind named, eligible attempts alternate the cheaper and the stronger model, cheaper first, for 20 attempts, read off the run records; after that each eligible attempt asks for the cheaper model. A defect found after landing that is traced to a resolution made on the cheaper model stops the trial at once, and every eligible attempt after it asks for the run's own model. The development manager keeps the cheaper model only where cost for each landed change falls and the candidate's review refuses no more often. With the stronger kind named, every eligible first attempt asks for the stronger model and there is no trial.
 
 ## 6. Work on the same files is ordered by the existing decision
 
