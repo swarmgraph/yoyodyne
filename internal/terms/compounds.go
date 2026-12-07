@@ -457,13 +457,19 @@ func (c compoundScan) problems(path string, stretches []passage, markdown bool) 
 const UnreadPath = "internal/terms/inventory/inventory.go"
 
 // documentNames is the name of every Markdown file under `docs/`, without its
-// extension: the identifier a governed document is cited by, and the name a
-// guide is linked by.
+// extension, and of every folder inside it: the identifier a governed document
+// is cited by, the name a guide is linked by, and the name of a folder a guide
+// split into several files is filed in.
 func documentNames(root string) (map[string]bool, error) {
 	named := make(map[string]bool)
-	err := filepath.WalkDir(filepath.Join(root, "docs"), func(current string, entry fs.DirEntry, err error) error {
+	docs := filepath.Join(root, "docs")
+	err := filepath.WalkDir(docs, func(current string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
+		}
+		if entry.IsDir() && current != docs {
+			named[strings.ToLower(entry.Name())] = true
+			return nil
 		}
 		if !entry.IsDir() && strings.EqualFold(filepath.Ext(entry.Name()), ".md") {
 			named[strings.ToLower(strings.TrimSuffix(entry.Name(), filepath.Ext(entry.Name())))] = true

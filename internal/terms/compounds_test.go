@@ -64,6 +64,25 @@ func TestCompoundsPassOrdinaryEnglish(t *testing.T) {
 	}
 }
 
+// A folder under docs/ is a name too: a guide split into several files is filed
+// in a folder, and a document citing the guide by that folder's name is naming
+// it, not coining a word. A compound no folder or file is named is still read.
+func TestCompoundsPassTheNameOfAFolderUnderDocs(t *testing.T) {
+	t.Parallel()
+
+	directory := root(t, compoundRegister(), map[string]string{
+		"docs/operations.md":                    "# Operations\n\nThe merge-limbo guide and the stuck-runs guide.\n",
+		"docs/guides/merge-limbo/what-it-is.md": "# What it is\n\nNothing.\n",
+	})
+	problems, _, err := compoundProblems(directory, nil)
+	if err != nil {
+		t.Fatalf("compoundProblems() error = %v", err)
+	}
+	if len(problems) != 1 || problems[0].Term != "stuck-runs" {
+		t.Fatalf("compoundProblems() = %v, want only stuck-runs refused", problems)
+	}
+}
+
 // What is not prose is not read: a flag, a path, a file name, a quoted value, a
 // string with no space in it, a code span, a link's target, a fenced block,
 // frontmatter, and a test file.

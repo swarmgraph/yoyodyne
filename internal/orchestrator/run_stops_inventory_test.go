@@ -16,7 +16,21 @@ import (
 	"testing"
 )
 
-const runStopsInventoryPath = "docs/run-stops.md"
+// The run-stop inventory is kept in the guides to what stops a run: the
+// places that end a run in one, and the places that look like an ending and
+// are not, with the source of every bound, in the other.
+const (
+	runEndingSitesPath = "docs/guides/run-stops/run-ending-sites.md"
+	runStopSourcesPath = "docs/guides/run-stops/sites-and-bound-values.md"
+	runStopsGuides     = "the run-stop guides in docs/guides/run-stops"
+)
+
+// runStopSiteTables is every table of sites the sweep's findings are compared
+// with, and the guide that holds it.
+var runStopSiteTables = []struct{ path, heading string }{
+	{runEndingSitesPath, "## Run-ending sites"},
+	{runStopSourcesPath, "## Sites that do not end a run"},
+}
 
 type runStopSite struct {
 	file, declaration, signal string
@@ -37,14 +51,15 @@ func TestRunEndingSitesAreInventoried(t *testing.T) {
 }
 
 func checkRunStopsInventory(root string) ([]string, error) {
-	content, err := os.ReadFile(filepath.Join(root, runStopsInventoryPath))
-	if err != nil {
-		return nil, err
-	}
 	listed := map[runStopSite]int{}
+	listedIn := map[runStopSite]string{}
 	var problems []string
-	for _, heading := range []string{"## Run-ending sites", "## Sites that do not end a run"} {
-		rows, err := runStopsRows(string(content), heading, 5)
+	for _, table := range runStopSiteTables {
+		content, err := os.ReadFile(filepath.Join(root, table.path))
+		if err != nil {
+			return nil, err
+		}
+		rows, err := runStopsRows(table.path, string(content), table.heading, 5)
 		if err != nil {
 			return nil, err
 		}
@@ -52,19 +67,20 @@ func checkRunStopsInventory(root string) ([]string, error) {
 			site := runStopSite{row[0], row[1], row[2]}
 			count, err := strconv.Atoi(row[3])
 			if err != nil || count < 1 || row[4] == "" {
-				return nil, fmt.Errorf("%s: %v needs a positive count and an explanation", runStopsInventoryPath, site)
+				return nil, fmt.Errorf("%s: %v needs a positive count and an explanation", table.path, site)
 			}
 			if _, duplicate := listed[site]; duplicate {
-				problems = append(problems, fmt.Sprintf("%s: %v is listed twice", runStopsInventoryPath, site))
+				problems = append(problems, fmt.Sprintf("%s: %v is listed twice", table.path, site))
 			}
 			listed[site] = count
+			listedIn[site] = table.path
 		}
 	}
 	if len(listed) == 0 {
-		return nil, fmt.Errorf("%s lists no run-ending sites", runStopsInventoryPath)
+		return nil, fmt.Errorf("%s list no run-ending sites", runStopsGuides)
 	}
 	found := map[runStopSite]int{}
-	err = filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -99,14 +115,14 @@ func checkRunStopsInventory(root string) ([]string, error) {
 	}
 	for site, count := range found {
 		if listed[site] != count {
-			problems = append(problems, fmt.Sprintf("%s: %s has %d %s site(s), %s lists %d; account for the ending or explain why it is not one",
-				site.file, site.declaration, count, site.signal, runStopsInventoryPath, listed[site]))
+			problems = append(problems, fmt.Sprintf("%s: %s has %d %s site(s), %s list %d; account for the ending or explain why it is not one",
+				site.file, site.declaration, count, site.signal, runStopsGuides, listed[site]))
 		}
 	}
 	for site := range listed {
 		if found[site] == 0 {
 			problems = append(problems, fmt.Sprintf("%s: %s %s %s is no longer found; correct or remove the row",
-				runStopsInventoryPath, site.file, site.declaration, site.signal))
+				listedIn[site], site.file, site.declaration, site.signal))
 		}
 	}
 	sort.Strings(problems)
@@ -219,7 +235,7 @@ func runStopsExpression(node ast.Node) string {
 	return rendered.String()
 }
 
-func runStopsRows(content, heading string, columns int) ([][]string, error) {
+func runStopsRows(path, content, heading string, columns int) ([][]string, error) {
 	var rows [][]string
 	inSection := false
 	header := false
@@ -241,7 +257,7 @@ func runStopsRows(content, heading string, columns int) ([][]string, error) {
 		}
 		cells := strings.Split(strings.Trim(text, "|"), "|")
 		if len(cells) != columns {
-			return nil, fmt.Errorf("%s:%d: want %d cells under %s, got %d", runStopsInventoryPath, line+1, columns, heading, len(cells))
+			return nil, fmt.Errorf("%s:%d: want %d cells under %s, got %d", path, line+1, columns, heading, len(cells))
 		}
 		for i := range cells {
 			cells[i] = strings.Trim(strings.TrimSpace(cells[i]), "`")
@@ -310,14 +326,17 @@ func TestRunStopsInventoryRejectsDrift(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			root := t.TempDir()
-			if err := os.MkdirAll(filepath.Join(root, "docs"), 0700); err != nil {
+			if err := os.MkdirAll(filepath.Dir(filepath.Join(root, runEndingSitesPath)), 0700); err != nil {
 				t.Fatal(err)
 			}
 			if err := os.WriteFile(filepath.Join(root, "pipeline.go"), []byte("package orchestrator\n"+test.source), 0600); err != nil {
 				t.Fatal(err)
 			}
 			document := "## Run-ending sites\n\n| File | Declaration | Signal | Count | Meaning |\n| --- | --- | --- | --- | --- |\n" + test.rows + "\n"
-			if err := os.WriteFile(filepath.Join(root, runStopsInventoryPath), []byte(document), 0600); err != nil {
+			if err := os.WriteFile(filepath.Join(root, runEndingSitesPath), []byte(document), 0600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(root, runStopSourcesPath), []byte("## Sites that do not end a run\n"), 0600); err != nil {
 				t.Fatal(err)
 			}
 			problems, err := checkRunStopsInventory(root)
@@ -339,11 +358,11 @@ func TestRunStopsInventoryRejectsDrift(t *testing.T) {
 func TestRunStopBoundValuesMatchInventory(t *testing.T) {
 	t.Parallel()
 	root := "../.."
-	content, err := os.ReadFile(filepath.Join(root, runStopsInventoryPath))
+	content, err := os.ReadFile(filepath.Join(root, runStopSourcesPath))
 	if err != nil {
 		t.Fatal(err)
 	}
-	rows, err := runStopsRows(string(content), "## Bound source values", 3)
+	rows, err := runStopsRows(runStopSourcesPath, string(content), "## Bound source values", 3)
 	if err != nil || len(rows) == 0 {
 		t.Fatalf("bound source values: %v; %d rows", err, len(rows))
 	}
@@ -353,7 +372,7 @@ func TestRunStopBoundValuesMatchInventory(t *testing.T) {
 		file, declaration, want := row[0], row[1], row[2]
 		key := file + " " + declaration
 		if seen[key] {
-			t.Errorf("%s: %s is listed twice", runStopsInventoryPath, key)
+			t.Errorf("%s: %s is listed twice", runStopSourcesPath, key)
 		}
 		seen[key] = true
 		if files[file] == nil {
