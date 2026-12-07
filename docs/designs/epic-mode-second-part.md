@@ -21,244 +21,20 @@ covers:
     - internal/cli/epicwake.go
     - internal/cli/epicdocuments.go
     - internal/readmodel/epicstate.go
-checked_at: 63c349084e40de40d7ecbf4eaa67a39b58b269a3
+checked_at: 11b407ad771cd8ec3540501ee9e488f7b65df677
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-11-25T07:58:37.824799Z
-      reason: 'yoyodyne-9k1y.1: sends document-3985.1 again with the reviewer''s three findings answered. Piece 8 builds yoyo epic remove, the operator''s act that takes one item out, kept in the operator''s own record; shared items are corrected to match what the commands already refuse; a critical report waiting on a program manager starts the Lead Product Manager''s pass; the list of events names the rewrite, later feedback and the judgment of a comment.'
-    - action: amended
-      by: architect
-      at: 2026-11-25T19:16:46.277714Z
-      reason: 'yoyodyne-9k1y.10: settles the three cases the developer of piece 8 reported: which state a mixed wait takes, how an item judged by its summary is recognised, and how an ended epic treats a question put to the operator whose record holds no time. It adds the reviewer''s checks for them. Read whole at main 529de40314b7.'
-    - action: amended
-      by: architect
-      at: 2026-11-25T21:35:41.557476Z
-      reason: 'yoyodyne-9k1y.12: adds the rule for a piece edited after it joined a named epic, answering report-dd30c959 and report-38f40667: it starts a developer only on text a reviewer session judged inside the epic. Piece 10 builds it. The rest of the section is copied unchanged from main 0f35eeff1e4a, read whole. An earlier send was refused for lack of room.'
-    - action: amended
-      by: architect
-      at: 2026-11-26T11:06:05.815236Z
-      reason: 'yoyodyne-9k1y.12: rules the three questions the development manager''s split of piece 10 left open (report-3245043b, report-3ad72097). The harness runs the configured checks on the commit the check reads where no result for it exists. A correcting piece joins by an owed correction in the progress record, linked by the action that creates it, never by a note''s words. The answer on scope is the Lead Product Manager''s recorded handling of a report the harness files. The rest of the section is copied unchanged from main deaa4fd73275, read whole.'
-    - action: amended
-      by: architect
-      at: 2026-11-26T15:21:04.932043Z
-      reason: 'Two reviewer notes on piece 10b (report-27a85a17a1883639a00ad95379887b60, report-ee8afe0e8d903a4dcea74ead97df0090): the first sentence of this section says status calls the check of the whole epic not built until piece 10 lands, which piece 10b makes untrue. It now says what status shows before and after that piece lands. The other two paragraphs are copied unchanged from main e8814efbc71c, read whole.'
-    - action: amended
-      by: architect
-      at: 2026-11-26T16:09:49.149605Z
-      reason: 'yoyodyne-9k1y.12.3: two developer reports (report-2db8e2cca12b151d744c55a1c21cb574, report-ef627770dde2315ea4f97f96e3124f3b) say the design never says what records the Lead Product Manager''s answer naming missing evidence. It is her recorded handling of a report the harness files, as for scope; a handling naming the operator''s reason waits on him. The rest of the section is copied unchanged from main add5a7c11521.'
-    - action: amended
-      by: architect
-      at: 2026-11-26T17:19:49.569983Z
-      reason: 'yoyodyne-9k1y.22: rules how a member counts as landed: a change recorded for it and contained in the target branch, however it was merged, and a closed parent whose children are all done, children never becoming members. Also rules a check of the whole epic that owes both an operator step and the Lead Product Manager''s question (report-168c3c902cb061995371714dbf92a03f). The rest is copied unchanged from main d9568699c97a, read whole.'
-    - action: amended
-      by: architect
-      at: 2026-11-27T16:41:10.115665Z
-      reason: 'yoyodyne-9k1y.23: rules that an open item outside the epic that holds up a member, as its child or by a dependency, is judged each scheduler pass and joins if judged inside, counting toward the twelve; otherwise one question about scope goes to the Lead Product Manager naming the member, the item and the add command, shown on status and sent once to the operator. Replaces the earlier ruling that such an item never joins. The subsection on edited pieces is copied unchanged from main e0cc684e66f9, read whole.'
-    - action: amended
-      by: architect
-      at: 2026-11-27T17:24:27.204082Z
-      reason: 'yoyodyne-9k1y.23: corrects the landed ruling to the operator''s wording of about 08:48 PST on November 27: an epic does not start, and an item is not added, while anything open outside it could block a member; a role''s link to an open outside item is refused when written; a blocker that appears anyway is one question to the Lead Product Manager and never joins on its own. Withdraws the judged join, which let work start the operator never named. The edited pieces subsection is copied unchanged from main 75cfaf65cdf9, read whole.'
-    - action: amended
-      by: architect
-      at: 2026-11-27T20:12:53.809591Z
-      reason: 'yoyodyne-9k1y.13: answers its developer''s two questions. While a naming is open the harness also reads comments made after the merge on each member''s merged pull request, until the operator ends the naming; which case applies is decided from where the epic stands when the comment is read. A change request on an open pull request of a handed over epic is judged and repaired once, and the whole epic is checked again before it is delivered again. The rest of the section is copied unchanged from main 01e13bfc2b72.'
-    - action: amended
-      by: architect
-      at: 2026-11-27T22:32:49.138371Z
-      reason: 'yoyodyne-9k1y.27: rules that a piece split from a member is judged against that member''s text, copied when the operator put it in, as well as the epic''s description, so carrying out part of a member joins and only work wider than both is a question about scope; pieces already judged outside with no answer are judged once more. The two subsections are copied unchanged from main a67892ffa5ea, read whole.'
-    - action: amended
-      by: architect
-      at: 2026-11-28T05:13:53.334235Z
-      reason: 'yoyodyne-9k1y.23: answers the reviewer''s report b5b78229. A proposal a role made to create an item under a parent or with dependencies is a write made for that role when it is carried out, whoever decided it, so the outside blocker check of point 4 applies; a refused one creates nothing and goes back to the role that made it. Point 6 names the operator''s own commands. The rest of the subsection is copied unchanged from main 13838732.'
-    - action: amended
-      by: architect
-      at: 2026-11-28T09:01:45.370391Z
-      reason: 'yoyodyne-9k1y.13.4: answers its developer''s question. Her handling decides only whether the operator is asked; the harness writes his one question from the identifiers, with her words beside it. A piece that never joined is offered the add; a joined piece whose edited text was judged outside is offered the add, which keeps it as it reads, or the remove, which delivers the epic without it. Points 1 to 4 and the first two rejections are copied unchanged from main 1e5512caec64.'
-    - action: amended
-      by: architect
-      at: 2026-11-28T10:35:53.776742Z
-      reason: 'yoyodyne-9k1y.23: answers the reviewer''s report 0f8d396e. Items the harness files for a failing target branch, which a member then waits on, start while epic mode is on, outside every epic; the harness''s link to them is not refused, they never join, do not count toward the twelve and file no question about scope. Only items the harness records as filed this way count. The rest of the section is copied unchanged from main 890a0f03cd35.'
-    - action: amended
-      by: architect
-      at: 2026-11-28T13:49:20.603319Z
-      reason: 'yoyodyne-9k1y.15: answers the reviewer''s report 9229e3c6 and the developer''s question on its run. Each of the six steps the list gave a role with no record now names the record that starts the pass and is a step status shows: a too large member is a stopped member; a due follow-up naming a member; an unknown paid call becomes a report to the development manager; an empty description; an undecided proposal against a document a member needs; a returned document that answered a member. Tests start from the record. The rest of the section is copied unchanged from main b8d9410acc65, read whole.'
-    - action: amended
-      by: architect
-      at: 2026-11-28T15:09:44.88572Z
-      reason: 'yoyodyne-9k1y.15: approves the developer''s proposal amendment-4f6a9dce6a9bab0a83769f9c3bfb1943. In step 3 a paid call made again after its unknown result is handled is made under the same reservation, renewed, keeping the earlier unknown result and its report, because callers find a result by its reservation''s identifier. Adds the rejected wording and a reviewer''s check. The rest of the subsection is copied unchanged from main da0ac3e5433f, read whole.'
-    - action: amended
-      by: architect
-      at: 2026-11-30T02:17:56.240685Z
-      reason: 'yoyodyne-q6wu: adds the fourth way a piece joins an epic, per the operator''s direction of about 17:55 PST on November 29: a finding the Lead Product Manager admits naming one open epic is judged by a reviewer that neither found nor wrote it, joins within the shared twelve, or else the operator is asked under Needs your decision with the add command. One epic per finding, no parent link. Build piece: yoyodyne-ihmf. The other three subsections are copied from main c4462354f068, read whole, with ''three acts'' read as ''the acts above''.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T13:46:55.291126Z
-      reason: 'yoyodyne-ihd7.8: names the code this design describes, so it is checked against that code as it changes: the record of named epics, the progress record, joining, the check of the whole epic, epic cost, waking roles for epic events, the one decision, and the operator''s epic commands, each confirmed present on main at b9e0675fdbb8 by listing. The section is resent word for word; no wording changes. The approved pacing change (amendment-1a882a4bc85cacc96257df8e71c80220) is a separate later revision.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T14:38:57.130625Z
-      reason: 'Writes the approved amendment-1a882a4bc85cacc96257df8e71c80220: a pass that ends at its turn limit having recorded a document for its events is followed in about ten minutes and does not count toward moving them up. Held until yoyodyne-c0wj closes, because main does not do this yet; answers the reviewer''s report on that item. The rest of the section is unchanged.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T03:49:32.029972Z
-      reason: 'yoyodyne-ye2x, reviewer report 5735b9d5: a piece that never joined is now offered both answers, the add and the remove that keeps it out with the operator''s words; a new point 8 says what is recorded for it. Read from the change''s branch at 2bf08f0786; points 1 to 5 and 7 copied unchanged from main 18570f5b90.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T17:14:58.907013Z
-      reason: 'yoyodyne-n5hn: adds a fifth way a new piece may join an open epic without the operator. The Lead Product Manager admits a build piece that a member''s landed design names, and a reviewer judges it against the member''s text and the epic''s description, never against the design alone. It also names the one build piece that builds it. Point 6 of the rule for a finding is unchanged here; its approved amendment is still owed. Read at main a567dc6983.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T19:00:22.609834Z
-      reason: 'Design corrections item (yoyodyne-jaxl), point 3 (reviewer report a5321550): the piece 11 paragraph said the operator is asked only where the epic cannot be delivered without the piece or a person asked for it in review, which reads as excluding the two cases where the harness puts a question to him directly: a finding admitted while epic mode is on, and a build piece a member''s design names, each judged outside. That sentence now applies only to review comments, and the two direct cases are named with where each is ruled. The rest of the section is copied unchanged from main 7398b1fe.'
-    - action: amended
-      by: architect
-      at: 2026-12-05T17:54:19.798557Z
-      reason: 'yoyodyne-ifd.428.240: a closed ruling or design member counts as done when a document answering it has landed, under the first way to be done; the tie is the publishing run''s record of what it answers and the commit it landed as, or the conversation''s record of a document landed another way; the run index gains the items each document run answers so documents already landed are found. Also replaces the sentence saying the read model''s code was not read.'
-    - action: amended
-      by: architect
-      at: 2026-12-05T19:59:41.858084Z
-      reason: 'yoyodyne-ifd.428.240: approves the developer''s proposed change (amendment-2e99e654) so the section says what epic status does once the fix lands, and rules on the developer''s report about reading every conversation log: a follow-up piece keeps a short list of documents landed with no run on each conversation''s own record.'
-    - action: amended
-      by: architect
-      at: 2026-12-06T17:42:53.488456Z
-      reason: 'yoyodyne-nmcq: rules that an epic member whose work is only a check is finished by an approved run with no change (way 2), not by a fourth way; the fault was the reviewer''s evidence leaving out the recorded browser result, and the fix and mend are named here.'
-    - action: amended
-      by: architect
-      at: 2026-12-06T18:17:12.539035Z
-      reason: 'yoyodyne-hyax: records the ruling on the developer''s report (report-2bbdb2ff) that status recognises an operator command by matching a reply''s wording. Adds step 8: a role records that it asked the operator to run yoyo epic add or remove as a report addressed to no role, carrying the command in a field of its own, and status reads that instead of the reply text. The rest of the section is unchanged apart from one added rejected alternative and one added reviewer check.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-11-25T07:58:37.824799Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3992, for document-3992.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-11-25T19:16:46.277714Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4048, for document-4048.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-11-25T21:35:41.557476Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4067, for document-4067.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-11-26T11:06:05.815236Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4119, for document-4119.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-11-26T15:21:04.932043Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4137, for document-4137.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 5
-      by: harness
-      at: 2026-11-26T16:09:49.149605Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4140, for document-4140.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 6
-      by: harness
-      at: 2026-11-26T17:19:49.569983Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4145, for document-4145.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 7
-      by: harness
-      at: 2026-11-27T16:41:10.115665Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4235, for document-4235.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 8
-      by: harness
-      at: 2026-11-27T17:24:27.204082Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4240, for document-4240.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 9
-      by: harness
-      at: 2026-11-27T20:12:53.809591Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4267, for document-4267.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 10
-      by: harness
-      at: 2026-11-27T22:32:49.138371Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4281, for document-4281.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 11
-      by: harness
-      at: 2026-11-28T05:13:53.334235Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4295, for document-4295.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 12
-      by: harness
-      at: 2026-11-28T09:01:45.370391Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4334, for document-4334.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 13
-      by: harness
-      at: 2026-11-28T10:35:53.776742Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4351, for document-4351.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 14
-      by: harness
-      at: 2026-11-28T13:49:20.603319Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4367, for document-4367.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 15
-      by: harness
-      at: 2026-11-28T15:09:44.88572Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4372, for document-4372.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 16
-      by: harness
-      at: 2026-11-30T02:17:56.240685Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4439, for document-4439.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 17
-      by: harness
-      at: 2026-12-03T13:46:55.291126Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4562, for document-4562.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 18
-      by: harness
-      at: 2026-12-03T14:38:57.130625Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4564, for document-4564.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 19
-      by: harness
-      at: 2026-12-04T03:49:32.029972Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5057, for document-5057.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 20
-      by: harness
-      at: 2026-12-04T17:14:58.907013Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5094, for document-5094.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 21
-      by: harness
-      at: 2026-12-04T19:00:22.609834Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5132, for document-5132.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 22
-      by: harness
-      at: 2026-12-05T17:54:19.798557Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5181, for document-5181.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 23
-      by: harness
-      at: 2026-12-05T19:59:41.858084Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5183, for document-5183.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 24
-      by: harness
-      at: 2026-12-06T17:42:53.488456Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5219, for document-5219.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 25
-      by: harness
-      at: 2026-12-06T18:17:12.539035Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5223, for document-5223.1 under the automatic approval policy
+revision: 26
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-07T14:24:20.313706Z
+    reason: 'yoyodyne-7v2f: adds point 9. A member held for a role''s conversation that waits on its own unfinished pieces, or on an unfinished item it depends on, is no role''s step until that work finishes. Then a parent whose pieces have all landed is the Lead Product Manager''s step to close, and an item that waited on a dependency goes back to the role carrying it. Stops the hourly passes that find nothing to do. Ruled from main 11b407ad; the rest of the section is unchanged.'
+approved:
+    policy: approvals.designs
+    revision: 26
+    by: harness
+    at: 2026-12-07T14:24:20.313706Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5422, for document-5422.1 under the automatic approval policy
 ---
 # Epic mode, second part
 
@@ -688,10 +464,11 @@ Ruled on November 28, 2026, for yoyodyne-9k1y.15, from the reviewer's report on 
 6. **A document that answers a member and that a run handed back.** The record is a document write whose list of items it answers named a member when it was written, and whose publishing run handed it back. The record a returned run leaves keeps that list; where it does not today, building this keeps it. It is settled when the architect writes a new revision of the document or withdraws it. A returned document that answers no member wakes nobody while epic mode is on.
 7. **How each is tested.** For each event in the list above, the test starts from the record that causes it, such as a stopped member's run, a due follow-up, an unknown reservation, an empty member, an undecided proposal or a returned document, and shows through the code that works out the steps status names that the right role's pass starts. A test that builds the wait by hand does not show this.
 8. **A step only the operator can take, asked for by a role.** Ruled on December 6, 2026, from the developer's report on how status tells that a role asked the operator to run a command, filed while fixing status naming a role after it had answered (yoyodyne-hyax). Where a role's answer about an epic is that the operator run `yoyo epic add` or `yoyo epic remove`, the record is a report that role files addressed to no role, naming the epic, with the exact command it asks him to run in a field of its own, apart from the message. The harness checks that the field holds one of those two commands naming that epic, and refuses the report otherwise. Status reads the latest such report from that role about that epic and names the step as the operator's, showing the command, and no longer names that role as the one the epic waits on. It is settled when the operator runs the command the report names, when the same role files a newer such report about that epic, or when the Lead Product Manager records what became of the report. A reply that only quotes a command, with no such report, moves nothing to the operator. This uses the report record that already exists, so it adds no new kind of waiting record. Until it is built, the fix for yoyodyne-hyax recognises the command from the reply's wording; the change that builds this step removes that matching, and its test starts from a filed report as point 7 says.
+9. **A member held for a role's conversation that waits on unfinished work.** Ruled on December 7, 2026, for finished parents being passed between the development manager and the Lead Product Manager every hour (yoyodyne-7v2f), read from main at 11b407ad. Today a member the tracker holds for a role's conversation is always that role's step (`internal/readmodel/epicstate.go`, where the hold becomes a wait owned by the role whose conversation it is). So a parent whose pieces are all written, and an item that waits on an open dependency, start a pass of that role every hour that finds nothing to do, move up after two, and end on status as a problem. From now on, such a member is first read the way a member held by a dependency is read: the pieces broken out of it, and the items it depends on through a blocking link, its own or those of an item it was broken out of. While any of those is unfinished, the member waits on that work, its wait is owned by nobody and names the work, and it is no role's event. Once all of it is finished: a member with at least one piece broken out of it is the Lead Product Manager's step, saying its pieces have all landed and it is hers to close, whichever role's conversation holds it, because she is the role that closes items; any other member goes back to the role whose conversation holds it, which still has its own work to do. The step is settled when the item closes, or when the role's own work on it is recorded. This reads the tracker's own links, which already say what the member waits on, so it adds no new kind of waiting record.
 
-Rejected: reading an item's words to tell whether it is too large or which designs it needs, because the harness decides nothing by reading words; waking the architect for every undecided proposal while epic mode is on, because spend follows the work and a proposal no member needs loses nothing by waiting; sending an unknown paid call again with nobody told, because it may be paid twice; making that call again under a new reservation, as this subsection first said, because the callers find a call's result by its reservation's identifier and a new one would leave the result where none of them looks; leaving a step with no record to be found as a problem on status after a time, because nothing would have woken the role first; recognising an operator command by matching a reply's wording, because a reply that quotes a command it is not asking for would move the step to the operator by mistake; a new kind of record for an ask of the operator, because a report addressed to no role already reaches him and is already handled by the Lead Product Manager.
+Rejected: reading an item's words to tell whether it is too large or which designs it needs, because the harness decides nothing by reading words; waking the architect for every undecided proposal while epic mode is on, because spend follows the work and a proposal no member needs loses nothing by waiting; sending an unknown paid call again with nobody told, because it may be paid twice; making that call again under a new reservation, as this subsection first said, because the callers find a call's result by its reservation's identifier and a new one would leave the result where none of them looks; leaving a step with no record to be found as a problem on status after a time, because nothing would have woken the role first; recognising an operator command by matching a reply's wording, because a reply that quotes a command it is not asking for would move the step to the operator by mistake; a new kind of record for an ask of the operator, because a report addressed to no role already reaches him and is already handled by the Lead Product Manager; closing a parent automatically when its last piece closes, because whether the pieces together met the parent's acceptance criteria is a judgment, and closing an item is the Lead Product Manager's act; pacing passes for a held member more slowly, because each pass would still find nothing anyone can move.
 
-A reviewer can check: each of the six records above starts its role's pass and is named on status as that role's step; a member whose run stopped for being too large wakes the development manager as a stopped member; no follow-up due starts no pass; an unknown paid call files one report, is made once more after its handling under the same reservation, which keeps the earlier unknown result and its report, and a second unknown goes to the Lead Product Manager; a restart after the renewal sends nothing before looking the reservation up; a member with an empty description wakes the Lead Product Manager and one with any description does not; an undecided proposal against a document a member names by its path wakes the architect, and one against a document no member needs does not; a returned document that answers a member wakes the architect; a report carrying an epic add or remove command moves that epic's step to the operator with the command shown, a reply that only quotes the command moves nothing, and running the command settles the step; every event test begins from its record.
+A reviewer can check: each of the six records above starts its role's pass and is named on status as that role's step; a member whose run stopped for being too large wakes the development manager as a stopped member; no follow-up due starts no pass; an unknown paid call files one report, is made once more after its handling under the same reservation, which keeps the earlier unknown result and its report, and a second unknown goes to the Lead Product Manager; a restart after the renewal sends nothing before looking the reservation up; a member with an empty description wakes the Lead Product Manager and one with any description does not; an undecided proposal against a document a member names by its path wakes the architect, and one against a document no member needs does not; a returned document that answers a member wakes the architect; a report carrying an epic add or remove command moves that epic's step to the operator with the command shown, a reply that only quotes the command moves nothing, and running the command settles the step; a member held for the development manager's conversation with two open pieces starts no pass over two hourly readings and is named on status as waiting on those pieces, and once the last piece closes it is one step for the Lead Product Manager; a member held for the architect's conversation that depends on an open item starts no pass until that item closes, and then wakes the architect; every event test begins from its record.
 
 ## What a woken role is sent: piece 14 (yoyodyne-9k1y.16)
 
