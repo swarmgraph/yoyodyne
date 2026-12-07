@@ -201,7 +201,9 @@
         reading.needs_update + " an update and " + reading.needs_review + " a review";
     if (due > 0 && reading.epic_mode) {
       summary += ". " + reading.workable_now + " of them can be worked now, and " +
-        reading.waiting_for_epics + " wait until epic mode ends because no open epic covers them";
+        (reading.waiting_for_epics === 1
+          ? "1 is held until epic mode ends because no open epic covers it"
+          : reading.waiting_for_epics + " are held until epic mode ends because no open epic covers them");
     } else if (due > 0) {
       summary += ", and all of them can be worked now";
     }
@@ -423,7 +425,7 @@
     }
     title.appendChild(make("span", "document-state", state));
     if (line.standing && state !== "current" && reading.epic_mode && !line.standing.workable_now) {
-      title.appendChild(make("span", "document-state", "waits until epic mode ends"));
+      title.appendChild(make("span", "document-state", "held until epic mode ends"));
     }
     // The name opens the document's own page in a tab of its own. Nothing here
     // listens for a click on it, so Cmd, Ctrl or the middle button are the

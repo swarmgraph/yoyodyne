@@ -8559,7 +8559,7 @@ check found the document untrue; **needs review**, where the last check could
 not tell, code it covers has changed since it was last checked, or it was never
 checked; **current**; or **covers no code** for a document with no code to be
 checked against. While epic mode is on, a document due that no open epic covers
-also says **waits until epic mode ends**. Then come the document's name, its
+also says **held until epic mode ends**. Then come the document's name, its
 kind and level, its path, and its size: the bytes of text below its header
 against the limit its level allows, saying so where it is over. Under those, a
 document that covers code shows how many days it has been behind the code, what
@@ -8582,7 +8582,7 @@ document in the tree is answered as any path the dashboard does not serve.
 
 The summary at the top says how many documents need work, how many of those
 need an update and how many a review, and, while epic mode is on, how many of
-them can be worked now and how many wait until epic mode ends. It also says how
+them can be worked now and how many are held until epic mode ends. It also says how
 many code files no part description covers, which are due a part description
 and which `yoyo document uncovered` lists. Contradictions between documents are
 not counted yet, and the page says so. Above the tree, a choice shows every

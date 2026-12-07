@@ -25,7 +25,7 @@ test("the page sums up what needs work and draws the tree closed below level 1",
   await openTree(page);
 
   await expect(page.locator("#documents-summary")).toContainText(
-    "3 documents need work: 1 an update and 2 a review. 2 of them can be worked now, and 1 wait until epic mode ends");
+    "3 documents need work: 1 an update and 2 a review. 2 of them can be worked now, and 1 is held until epic mode ends because no open epic covers it");
   // Level 0 and level 1 are shown; level 2 waits behind its branch's caret.
   await expect(page.getByRole("link", { name: "Yoyodyne", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Dashboard", exact: true })).toBeVisible();
@@ -56,7 +56,7 @@ test("each line shows built first, then its state, then its size against its lim
   const first = await design.locator(".document-entry > p").first().innerText();
   expect(first.indexOf("[partly built]"), "built is shown first").toBe(0);
   expect(first.indexOf("needs update"), "the state follows built").toBeGreaterThan(first.indexOf("[partly built]"));
-  expect(first.indexOf("waits until epic mode ends"), "a document outside the open epics says it waits").toBeGreaterThan(0);
+  expect(first.indexOf("held until epic mode ends"), "a document outside the open epics says it waits").toBeGreaterThan(0);
   await expect(design.locator(".document-size")).toHaveText("40,211 of the 61,440 bytes a level 2 document may hold below its header.");
   await expect(line(page, "Working on yoyo itself").locator(".document-size")).toContainText("it is over its limit");
   await expect(line(page, "Working on yoyo itself").locator(".document-state")).toHaveText("covers no code");
