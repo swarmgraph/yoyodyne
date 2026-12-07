@@ -63,7 +63,7 @@ document whose reader needs it, not to the one whose subsystem it names.
 | [`docs/guides/providers/provider-plugins.md`](guides/providers/provider-plugins.md) | Someone running yoyo on a fork, proxy, or variant of a provider it already speaks; what each role's session is held to is split out beside it, in [`what-a-provider-session-is-held-to.md`](guides/providers/what-a-provider-session-is-held-to.md) | 288 lines |
 | [`docs/configuration.md`](configuration.md) | Anyone arriving at a configuration link — an index and the frozen anchors | 120 lines |
 | `docs/guides/configuration/setup.md` | Someone writing, inheriting, or validating a project configuration | 524 lines |
-| `docs/configuration/artifacts.md` | Someone configuring artifact homes, approval, and ownership | 549 lines |
+| `docs/guides/configuration/artifacts.md` | Someone configuring artifact homes, approval, and ownership | 549 lines |
 | `docs/guides/configuration/goals.md` | Someone configuring admission, attribution, and staleness | 440 lines |
 | `docs/guides/configuration/runs.md` | Someone configuring checks, scheduling, and what a run costs | 343 lines |
 | `docs/guides/configuration/publishing.md` | Someone configuring pull requests, branches, and merges | 226 lines |
@@ -290,7 +290,7 @@ table](#what-the-configuration-guide-becomes) either.
 | Anchor | Cited by | Tier | New home |
 |---|---|---|---|
 | `#checks` | `README.md:386`, `docs/developing-yoyo.md:179`, `internal/config/scaffold.go:414`, `internal/cli/init_test.go:302`, `internal/doclink/doclink.go:30`, `:308`, and yoyodyne-ifd.159 | **1** | stub stays; canonical `configuration/runs.md#checks` |
-| `#product-specifications` | `docs/designs/v1-harness-design.md:283`, and yoyodyne-ifd.20.2 and yoyodyne-ifd.21 | **1** | stub stays; canonical `configuration/artifacts.md#product-specifications` |
+| `#product-specifications` | `docs/designs/v1-harness-design.md:283`, and yoyodyne-ifd.20.2 and yoyodyne-ifd.21 | **1** | stub stays; canonical `guides/configuration/artifacts.md#product-specifications` |
 | `#provider-accounts` | `README.md:707`, `docs/guides/configuration/several-claude-accounts.md:6`, `internal/config/scaffold.go:660` | **1** | stub stays; canonical `configuration/agents.md#provider-accounts` |
 | `#precedence` | `docs/designs/portable-agent-configuration.md:33` | **1** | stub stays; canonical `configuration/setup.md#precedence` |
 | `#merge-and-removal-semantics` | `docs/designs/portable-agent-configuration.md:34`, and yoyodyne-ifd.117.1 (open) | **1** | stub stays; canonical `configuration/setup.md#merge-and-removal-semantics` |
@@ -306,9 +306,9 @@ table](#what-the-configuration-guide-becomes) either.
 | `#scheduling-ready-work` | `docs/work.md:374` | 2 | `configuration/runs.md` |
 | `#publishing-through-pull-requests` | `README.md:549`, `docs/work.md:651` | 2 | `configuration/publishing.md` |
 | `#losing-a-race-for-the-target-branch` | `docs/operations.md:1041` | 2 | `configuration/publishing.md` |
-| `#approving-a-document` | `docs/artifacts.md:51` | 2 | `configuration/artifacts.md` |
-| `#protected-paths-in-a-developers-change` | `docs/conversation.md:1098`, `docs/work.md:69` | 2 | `configuration/artifacts.md` |
-| `#what-the-lead-product-manager-sees-besides-them-and-what-it-does-not` | `docs/conversation.md:99` | 2 | `configuration/artifacts.md` |
+| `#approving-a-document` | `docs/artifacts.md:51` | 2 | `guides/configuration/artifacts.md` |
+| `#protected-paths-in-a-developers-change` | `docs/conversation.md:1098`, `docs/work.md:69` | 2 | `guides/configuration/artifacts.md` |
+| `#what-the-lead-product-manager-sees-besides-them-and-what-it-does-not` | `docs/conversation.md:99` | 2 | `guides/configuration/artifacts.md` |
 | `#traceability-references-and-orphans` | `docs/artifacts.md:85` | 2 | `configuration/goals.md` |
 | `#what-a-change-upstream-leaves-stale` | `docs/artifacts.md:170` | 2 | `configuration/goals.md` |
 | `#the-release-readiness-workflow` | `docs/artifacts.md:355`, `docs/developing-yoyo.md:300` | 2 | **no destination row yet** |
@@ -795,12 +795,12 @@ rather than choose a home.
 | `## Extending a built-in bundle` (+ `### Converting an inheriting configuration…`) | 51 (2880–2930) | `configuration/setup.md` |
 | `## Migrating from .yoyodyne.yaml` | 16 (2931–2946) | `configuration/setup.md` |
 | `## Inspection` | 43 (2947–2989) | `configuration/setup.md` |
-| `## Product specifications` (+ `### What the Lead Product Manager sees…`) | 122 (347–468) | `configuration/artifacts.md` |
-| `## Artifact identity and metadata` | 113 (469–581) | `configuration/artifacts.md` |
-| `### Approving a document` | 63 (582–644) | `configuration/artifacts.md` |
-| `### Who may change an artifact` | 47 (765–811) | `configuration/artifacts.md` |
-| `### Protected paths in a developer's change` | 113 (812–924) | `configuration/artifacts.md` |
-| `### Proposing a change to a document you do not own` | 91 (925–1015) | `configuration/artifacts.md` |
+| `## Product specifications` (+ `### What the Lead Product Manager sees…`) | 122 (347–468) | `guides/configuration/artifacts.md` |
+| `## Artifact identity and metadata` | 113 (469–581) | `guides/configuration/artifacts.md` |
+| `### Approving a document` | 63 (582–644) | `guides/configuration/artifacts.md` |
+| `### Who may change an artifact` | 47 (765–811) | `guides/configuration/artifacts.md` |
+| `### Protected paths in a developer's change` | 113 (812–924) | `guides/configuration/artifacts.md` |
+| `### Proposing a change to a document you do not own` | 91 (925–1015) | `guides/configuration/artifacts.md` |
 | `### What reaches the queue` | 120 (645–764) | `configuration/goals.md` |
 | `### Traceability: references and orphans` | 44 (1016–1059) | `configuration/goals.md` |
 | `### Goals, and the work attributed to them` | 155 (1060–1214) | `configuration/goals.md` |
@@ -857,7 +857,7 @@ stays so the link in every generated `.yoyodyne/config.yaml` keeps resolving.
 
 ## Product specifications
 
-Moved to [`configuration/artifacts.md`](configuration/artifacts.md#product-specifications).
+Moved to [`guides/configuration/artifacts.md`](guides/configuration/artifacts.md#product-specifications).
 ```
 
 ## What the split breaks that neither item mentions

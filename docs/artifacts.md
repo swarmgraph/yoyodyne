@@ -50,7 +50,7 @@ index it is, and what it says about who owns the documents filed there is
 delivered as a rule. Each document there is an artifact with the identity and the
 approval the goals have, and two of them that contradict each other are
 [reported by `yoyo stale`](#what-a-change-upstream-leaves-stale), naming both. The
-[configuration guide](configuration.md#product-specifications) has what is carried
+[configuration guide](guides/configuration/artifacts.md#product-specifications) has what is carried
 where and what happens to a document that does not fit.
 
 Your approval of one of these documents lives in the same frontmatter, and it is
@@ -120,7 +120,7 @@ that way. The reviewer of the run that lands a change she marked
 consistent is told to test the mark and to refuse the change where it is wrong.
 `yoyo artifact list` and `show` say which, naming whose approval a document
 carries.
-The [configuration guide](configuration.md#approving-a-document) says what else
+The [configuration guide](guides/configuration/artifacts.md#approving-a-document) says what else
 the record has to carry for the claim to count.
 
 What is
@@ -148,7 +148,7 @@ back to you, and neither is a consistent rewording the Lead Product Manager
 recorded. Everywhere else
 an amendment after approval changes what is reported about a document rather than
 what is allowed. The
-[configuration guide](configuration.md#approving-a-document) has the schema
+[configuration guide](guides/configuration/artifacts.md#approving-a-document) has the schema
 and what is refused.
 
 **An approval given on the command line lands through a reviewed run**, the
@@ -987,7 +987,7 @@ writes a revision, and is described with the scheduled pass below):
 - `yoyo document uncovered` lists the code files, outside the document homes,
   that no part description covers. The code is every tracked file there, or,
   where `product.code_folders` names folders or files, only those
-  ([the configuration guide](configuration.md#where-the-code-is)). Only part descriptions count, because a
+  ([the configuration guide](guides/configuration/artifacts.md#where-the-code-is)). Only part descriptions count, because a
   design covering a folder says how a feature was meant to be built rather than
   how its part works now ([part descriptions](#part-descriptions)).
 - `yoyo document behind` lists the documents due and how many are
@@ -1150,7 +1150,7 @@ scheduled pass, are still held to the open epics.
 The quick checks, `yoyo document check`, the pass and its writing turns, and
 `yoyo document update` share one weekly budget, by provider reported
 cost: `documents.upkeep_weekly_budget` in dollars
-([configuration](configuration.md#documentsupkeep_weekly_budget)), or, left
+([configuration](guides/configuration/artifacts.md#documentsupkeep_weekly_budget)), or, left
 unset, a tenth of the previous week's known provider spend, and no limit in a
 project's first recorded week. The week is the one the weekly cost figures
 count, Monday to Sunday in Pacific time. The pass starts a document only where

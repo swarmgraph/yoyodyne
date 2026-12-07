@@ -1513,7 +1513,7 @@ and the run and item that landed it, under the goal the landed item served,
 because every run after it is cut from that commit and a red target branch is
 the thing to fix first. What the check printed goes in that item's notes and
 nowhere else: the title and the description are fields the
-[check on protected paths](../../configuration/artifacts.md#protected-paths-in-a-developers-change) reads grants
+[check on protected paths](artifacts.md#protected-paths-in-a-developers-change) reads grants
 from, and check output is text a change can shape, so the harness keeps those
 two to its own words. In the notes it is quoted, a `> ` on every line, because
 the notes are read line by line for the item's `Goal served:` and for the
@@ -2724,7 +2724,7 @@ which is the capacity it fills — be dedicated to the `reliability` label, and
 this is the block that does it, by giving the slot that seat fills a preference
 for the label. The block is the operator's to paste into the project's
 configuration by hand, because `.yoyodyne/` is a
-[protected path](../../configuration/artifacts.md#protected-paths-in-a-developers-change) no run may write, so
+[protected path](artifacts.md#protected-paths-in-a-developers-change) no run may write, so
 a project whose file does not yet carry it has a reliability seat that is
 directed and not yet configured:
 
@@ -3126,7 +3126,7 @@ developer runs on Opus were 64% of $1,431: the largest spend line is developer
 runs that do not all need the developer's model, and the label already says
 which do. The block is the operator's to paste into the project's own
 configuration by hand, because `.yoyodyne/` is a
-[protected path](../../configuration/artifacts.md#protected-paths-in-a-developers-change) no run may write, so
+[protected path](artifacts.md#protected-paths-in-a-developers-change) no run may write, so
 a project whose file does not yet carry it runs every item on the developer's
 configured model.
 

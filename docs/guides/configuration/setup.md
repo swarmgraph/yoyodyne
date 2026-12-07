@@ -553,7 +553,7 @@ dangling links, files that are not regular files, and links escaping the roles
 directory are refused.
 
 **Only a person writes these files.** The
-[protected-path check](../../configuration/artifacts.md#protected-paths-in-a-developers-change) refuses changes
+[protected-path check](artifacts.md#protected-paths-in-a-developers-change) refuses changes
 under .yoyodyne/roles/ from a developer run whatever its work item grants.
 Loading a definition creates no exception to that boundary.
 
