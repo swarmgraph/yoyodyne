@@ -15,9 +15,11 @@ covers:
     - internal/dashboard
     - internal/orchestrator/headerlanding.go
     - internal/staleness
-checked_at: c08fa11091d598e914aa2f28da460fee4058714a
+checked_at: 48e797b13c72bf0e1aca06b9fb536b27cf602369
+built: partly built
+parent: documents
 status: active
-revision: 12
+revision: 13
 changed:
     action: amended
     by: architect
@@ -25,12 +27,14 @@ changed:
     reason: 'Approves the developer''s proposed change from the piece moving the guides already within the limit (yoyodyne-61d9): experiments go to the history folder, renamed by subject in the same move, as piece 14''s work; examples and the Slack files stay where they are, because the examples cannot carry a header and the Slack pictures are loaded by web address from the project configuration on main.'
 approved:
     policy: approvals.designs
-    revision: 12
+    revision: 13
     by: harness
-    at: 2026-12-07T10:06:17.224912Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5333, for document-5333.1 under the automatic approval policy
+    at: 2026-12-07T11:28:11.14417Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5345, for document-5345.1 under the automatic approval policy
 ---
 # One pass over the whole document set
+
+Part of: documents
 
 ## What this is for
 
