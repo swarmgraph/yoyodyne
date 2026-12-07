@@ -2662,8 +2662,10 @@ counts exactly as one amended through the harness, a process that dies between
 the amendment and anything else leaves nothing unmarked, and there is no second
 account of staleness that can disagree with the documents. What it costs is
 where it clears: an artifact stops being reported once its owner records a
-revision later than the change, which is the durable record that somebody looked
-at it, and a work item carries only its admission time, so a stale item stays
+revision later than the change that says something, which is the durable record
+that somebody looked at it. A revision that only gives a goals document's goals
+their identifiers, or only places the document in the document tree with its
+text unchanged, does not clear it. A work item carries only its admission time, so a stale item stays
 reported until it is closed. The tracker's own modification time is deliberately
 not used for this — it moves when the harness records what a run cost, and
 staleness that vanished because a price was written would be a signal nobody

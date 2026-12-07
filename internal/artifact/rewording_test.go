@@ -142,7 +142,7 @@ func TestAChangeIsDelegatedOnlyToTheLeadProductManagerOverTheProductsIntent(t *t
 	}
 }
 
-// Intent is said of a creation or an amendment, in one of two words. Anything
+// Intent is said of a creation, an amendment or a placement, in one of two words. Anything
 // else is a record that means nothing and is refused rather than read as either.
 func TestIntentIsRecordedOnlyOnACreationOrAnAmendmentAndInOneOfTwoWords(t *testing.T) {
 	t.Parallel()
@@ -156,10 +156,15 @@ func TestIntentIsRecordedOnlyOnACreationOrAnAmendmentAndInOneOfTwoWords(t *testi
 	if err := onCreation.Validate(); err != nil {
 		t.Fatalf("intent on a creation: error = %v", err)
 	}
+	onPlacement := valid
+	onPlacement.Action = ActionPlaced
+	if err := onPlacement.Validate(); err != nil {
+		t.Fatalf("intent on a placement: error = %v", err)
+	}
 	for _, action := range []Action{ActionIdentified, ActionSuperseded, ActionRetired} {
 		elsewhere := valid
 		elsewhere.Action = action
-		if err := elsewhere.Validate(); err == nil || !strings.Contains(err.Error(), "intent is recorded on a creation or an amendment") {
+		if err := elsewhere.Validate(); err == nil || !strings.Contains(err.Error(), "intent is recorded on a creation, an amendment or a placement") {
 			t.Fatalf("intent on %s: error = %v", action, err)
 		}
 	}
