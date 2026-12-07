@@ -354,7 +354,12 @@ Go check has ever run a line of bash.
 | A file no content class recognizes, a class that recognizes nothing, or a class crediting its coverage to a check the project no longer declares | `internal/composition` | Write the class, retire it, or say what covers it now. This is the audit rather than a gate: it holds what this repository is made of against what its declared checks actually exercise, so a new kind of content cannot arrive covered by nothing and unnoticed — which is how shell got here. |
 
 Fixtures written to be malformed on purpose are not walked: anything under a
-`testdata` directory is skipped, along with `.git`, `.dolt`, and `dist`.
+`testdata` directory is skipped, along with `.git`, `.dolt`, `dist`, and
+`node_modules`. A path written in code formatting under one of those last four,
+such as `.git/index.lock`, is not checked either. Git tracks nothing there, and
+`.git` is a file in a worktree but a folder in a fresh clone, so the same guide
+gets the same answer in every checkout. A path under `testdata` is still
+checked, because Git tracks it.
 
 ### What these checks report and do not fail
 
