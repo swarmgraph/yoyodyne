@@ -99,6 +99,11 @@ type Checker struct {
 	TestPaths map[string]string
 	Changed   func(ctx context.Context, from, to string) ([]string, error)
 	Show      func(ctx context.Context, commit, file string) ([]byte, error)
+	// TestEnvironment runs the environment named name's install steps and then
+	// its test on commit, in a checkout of its own, the way a developer run runs
+	// them and under the same limits, and answers how the test ended and the end
+	// of what it printed (testsOwed). Only the caller's stop is an error.
+	TestEnvironment func(ctx context.Context, commit, name string) (runstate.MainCheckResult, string, error)
 }
 
 // recorded is a session's answer, as it is kept with the reservation, and the
@@ -151,12 +156,16 @@ func (c Checker) Check(ctx context.Context, naming epicprogress.Naming, id strin
 		}
 		results = append(results, found)
 	}
+	ran, err := c.testsOwed(ctx, naming, id, given.Environments, given.Commits)
+	if err != nil {
+		return epicprogress.Check{}, decision, err
+	}
 	environments := c.standing(ctx, latestEnvironments(given.Environments), given.Commits)
 	commit := strings.Join(given.Commits, " ")
 	says, err := c.Progress.CallWhileOpen(naming, id, fmt.Sprintf("%s %s at commit %s", epicprogress.CheckFor, naming.WorkItemID, commit),
 		func() (string, epicprogress.Looked, error) { return c.LookUp(id) },
 		func() (string, error) {
-			return c.Judge(ctx, Request{ID: id, Naming: naming, Commit: commit, System: system, Prompt: prompt(given, results, environments)})
+			return c.Judge(ctx, Request{ID: id, Naming: naming, Commit: commit, System: system, Prompt: prompt(given, results, environments, ran)})
 		})
 	if err != nil {
 		return epicprogress.Check{}, decision, err
