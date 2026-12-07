@@ -7,38 +7,27 @@ covers:
     - internal/backend/codex
     - internal/backend/registry.go
     - internal/config/scaffold.go
-checked_at: f2768e4fd71c69c1b179579dedb86ba5a570f7ac
+    - internal/config/builtin/v1/bundle.yaml
+checked_at: 535b39ec38daef06a6af127bddd74694e173e611
+built: built
+parent: provider-adapters
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-08-17T00:00:00Z
-      reason: identity added with the artifact metadata schema; the record itself is unchanged
-    - action: amended
-      by: architect
-      at: 2026-08-19T00:00:00Z
-      reason: drafting residue removed — a stray code fence and trailing rule, and the offer of ratification the architect has since given; the decision itself is unchanged
-    - action: amended
-      by: architect
-      at: 2026-10-18T16:35:03.353702Z
-      reason: The record still said Codex is supported only for the developer and the reviewer, while the provider adapter design and the 2026-09-07 goals clause let both providers serve all six roles. The default is unchanged; found while declining amendment-828ba91c, whose quoted sentence the record does not contain.
-    - action: amended
-      by: architect
-      at: 2026-12-03T15:02:21.534634Z
-      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this decision covers: the two providers it names, the provider registry, and the file that writes the project''s starting configuration, all listed at main f2768e4fd71c or earlier this morning. The section is resent word for word; nothing the decision says changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-10-18T16:35:03.353702Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1230, for document-1230.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-12-03T15:02:21.534634Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4590, for document-4590.1 under the automatic approval policy
+revision: 4
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-07T11:35:51.28284Z
+    reason: 'Placing existing documents in the document tree (yoyodyne-okuj): puts this record under the provider adapters part, marks it built, and adds the built-in settings bundle to the code it covers. At main 48e797b1 that bundle names claude-code for every agent, and the starting configuration copies each agent''s backend from it. The Decision section gains one sentence saying where the default is set. Nothing the decision says changes.'
+approved:
+    policy: approvals.designs
+    revision: 4
+    by: harness
+    at: 2026-12-07T11:35:51.28284Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5349, for document-5349.1 under the automatic approval policy
 ---
 # Claude Code is the default backend; Codex is an optional alternative
+
+Part of: provider-adapters
 
 **Status:** Accepted. This decision was made and acted on during the v1 design;
 it was stated in [the v1 goals](../product/goals/v1-goals.md) until it was
@@ -64,6 +53,11 @@ Claude Code is the default backend: it is what `yoyo init` writes for every
 agent. Codex is a supported alternative for any of the six roles, chosen agent
 by agent in the project's configuration. Yoyodyne drives these CLIs rather than
 calling model APIs directly, and does not reimplement their tool execution.
+
+The default is set in one place, the built-in settings bundle
+(`internal/config/builtin/v1/bundle.yaml`), which names `claude-code` for every
+agent; the file that writes a new project's starting configuration copies each
+agent's backend from it.
 
 This record decides only which backend is the default. Which roles a backend may
 serve is decided by the capabilities it declares, never by its name, in
