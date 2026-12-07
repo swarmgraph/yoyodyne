@@ -1,6 +1,6 @@
 # AN EXAMPLE TO COPY AND ADAPT. Yoyodyne never loads this file.
 #
-# It is the worked example docs/mcp.md walks through: one MCP (Model Context
+# It is the worked example docs/guides/configuration/mcp-servers.md walks through: one MCP (Model Context
 # Protocol) server, declared once, and a list of the tools each role's agent may
 # ask the harness to call. The server, its program and its tools are made up;
 # which servers and tools your project uses, and what they do, are yours to
