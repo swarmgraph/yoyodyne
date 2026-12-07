@@ -15,6 +15,11 @@ decide rather than editing one, and `yoyo amendment list` is what is waiting.
   outcomes it is built to reach.
 - [The goals](goals/README.md): the goals that serve the brief, and the
   non-goals that bound them.
+- [The milestone goals](milestone-goals.md): the next milestone, useful
+  delivery for little of the owner's attention, and how it is measured.
+- [The project groups goals](project-groups-goals.md): the goal, beyond the
+  first version, of groups of related projects sharing one statement of intent
+  and one set of management roles.
 - [The operating rules](operating-rules.md): standing rules the operator gave
   as directives, recorded here so every role reads them as product intent.
 
