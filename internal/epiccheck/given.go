@@ -205,6 +205,15 @@ const (
 	fromRun       = "run whole on this commit for this check"
 )
 
+// ErrChecksStopped is the checks run for a check of the whole epic stopped part
+// way because the work making the check was stopped, which is how the harness
+// stops what it is doing when it stops or restarts, such as to move onto a new
+// build. What the checks gave by then is no result: a check cut short reads as
+// failed with exit code -1 and names no failing test. So nothing is kept under
+// the reservation, and the restarted harness, finding the check under way with
+// no result for its checks, runs them again on the same commit (results).
+var ErrChecksStopped = errors.New("the harness stopped the project's checks part way, as it does when it stops or restarts, so what they gave is not a result and is not given to the check's reviewer; they run again on the same commit when the check is next made")
+
 // results gives the declared checks' results on commit. A merge queue candidate
 // that landed as that commit, verified by the same check set, is given where every
 // check passed there; a scheduled check of the target branch on it that ran the
@@ -212,6 +221,7 @@ const (
 // Otherwise the checks are run whole, reserved in the epic's
 // progress first; one the machine ended is run once more, and a restart between
 // the reservation and the result runs them again once, because nothing was kept.
+// Checks the harness stopped part way keep nothing either (ErrChecksStopped).
 func (c Checker) results(ctx context.Context, naming epicprogress.Naming, id, commit string) (Results, error) {
 	if len(c.Commands) == 0 {
 		return Results{Commit: commit, From: fromNone}, nil
@@ -250,6 +260,9 @@ func (c Checker) results(ctx context.Context, naming epicprogress.Naming, id, co
 		func() (string, error) {
 			ran := Results{Commit: commit, From: fromRun}
 			ran.Checks, ran.Problem = c.run(ctx, commit)
+			if ctx.Err() != nil {
+				return "", fmt.Errorf("the checks on commit %s: %w", commit, ErrChecksStopped)
+			}
 			encoded, err := json.Marshal(ran)
 			return string(encoded), err
 		})
