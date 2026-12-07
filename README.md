@@ -311,11 +311,11 @@ checks:
 Commands it found but did not add are written beside the list, commented out;
 remove the `#` to take one. Under `YOU MUST CHOOSE`, `checks` is empty and runs
 are refused until you pick. [What `init`
-proposes](docs/configuration.md#what-init-proposes-for-checks) has the rest.
+proposes](docs/guides/configuration/runs.md#what-init-proposes-for-checks) has the rest.
 
 Each check runs through `/bin/sh -c` in the run's worktree, must be
 non-interactive, and must exit non-zero on failure. Checks have [time
-limits](docs/configuration.md#how-long-a-check-may-take), thirty minutes by
+limits](docs/guides/configuration/runs.md#how-long-a-check-may-take), thirty minutes by
 default.
 
 **If your checks need packages a fresh clone does not have** — `node_modules`,
@@ -337,7 +337,7 @@ install:
 ```
 
 [Installing a project's
-dependencies](docs/configuration/runs.md#installing-a-projects-dependencies)
+dependencies](docs/guides/configuration/runs.md#installing-a-projects-dependencies)
 has every field, what makes a step refused, and the same for Python.
 
 **Then validate the file, and the installation:**

@@ -1052,7 +1052,7 @@ mapping reads — rather than as a check an act has to pass.
 
 **What keeps an agent out of the goals is two enforcements that do not depend on
 the signature.** (The one item the harness admits on its own account — the bug
-a [red landing](../../configuration.md#where-the-whole-suite-runs) files — is the harness's act and
+a [red landing](runs.md#where-the-whole-suite-runs) files — is the harness's act and
 not an agent's, and it reaches the queue and never the goals.) A conversation
 runs under adapter-enforced read-only access: Claude Code refuses tools, and
 Codex permits inspection while denying writes, tool network access, and external
@@ -1195,7 +1195,7 @@ machine where the pair is exported in a shell profile. The Git commands the
 harness runs itself are held to the same rule, and for a reason of their own —
 a Git hook is a program the repository supplies and the harness executes; see
 [the environment the harness's own Git and forge commands run
-in](../../configuration.md#the-environment-the-harnesss-own-git-and-forge-commands-run-in). What such an export does
+in](runs.md#the-environment-the-harnesss-own-git-and-forge-commands-run-in). What such an export does
 still cost is the harness's own process and the sink: they are read from a
 store only the sink's own launch looks at, under names that carry the product —
 `yoyo-slack-bot.<product id>` and `yoyo-slack-app.<product id>`. The product is
@@ -1484,7 +1484,7 @@ for; on 2026-09-30 one pass that spanned a machine sleep held every pull for
 three and a half hours.
 
 **What bounds that spend is the session's own
-[`--budget`](../../configuration/runs.md#watching-instead-of-draining)**, which counts a firing's turns
+[`--budget`](runs.md#watching-instead-of-draining)**, which counts a firing's turns
 exactly as it counts a run it started or a stopped run it delivered — so a
 session given a budget stops on it rather than sweeping past it, and a session
 given none is bounded by the cadence and nothing else.
@@ -1584,7 +1584,7 @@ fires it, and returns to waiting. Before this, the wait ended only when the run
 did: on 2026-09-13 one run took twenty hours and the development manager's hourly
 task fired nothing in all of them. A session waiting out a redeploy goes on
 firing its tasks on their cadence for as long as it still hosts a run, because
-the [drain](../../configuration/runs.md#watching-instead-of-draining) is about the runs it hosts and not
+the [drain](runs.md#watching-instead-of-draining) is about the runs it hosts and not
 about the schedule. Once it hosts none it starts no new pass — the session that
 comes back takes it at its first pull, since the cadence is claimed durably —
 and it waits for a pass still taking its turns before it restarts, until the
@@ -1678,7 +1678,7 @@ no turn in flight on its conversation. See
 
 **The intake brake summons a development manager's task out of its cadence.**
 The first enabled task whose role is `development-manager` is the one the
-[failure-storm brake](../../configuration/runs.md#watching-instead-of-draining) fires the moment it trips,
+[failure-storm brake](runs.md#watching-instead-of-draining) fires the moment it trips,
 whether or not the task is due: the same conversation, the same turn bound, the
 same durable report, with the runs that blocked and the reason each blocked in
 the message that wakes her ahead of the task's own prompt. It is a firing like

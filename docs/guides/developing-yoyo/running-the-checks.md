@@ -82,7 +82,7 @@ others, as `YOYODYNE_CHANGED_GO_PACKAGES`, and the check list passes them on as
 same for `make race`. Once the reviewer approves, the harness runs the list again over the merge
 candidate told `./...`, with checks on CI on or off, so the whole suite runs on
 this machine before anything is promoted. See
-[where the whole suite runs](../../configuration.md#where-the-whole-suite-runs). The
+[where the whole suite runs](../configuration/runs.md#where-the-whole-suite-runs). The
 unset-only default is what makes those lines safe to run outside the harness —
 the probe a developer runs in its worktree, or your own hand — where the
 variable is not set and the whole module is what should run. A developer's
@@ -123,8 +123,8 @@ list naming the whole module goes through it too, and naming `RACE_PACKAGES`, ev
 The check
 stage as a whole is bounded by `execution.check_stage_timeout`, scaled for
 the machine's load;
-[what a whole check stage may cost](../../configuration.md#what-a-whole-check-stage-may-cost)
-is the arithmetic, and [where the whole suite runs](../../configuration.md#where-the-whole-suite-runs)
+[what a whole check stage may cost](../configuration/runs.md#what-a-whole-check-stage-may-cost)
+is the arithmetic, and [where the whole suite runs](../configuration/runs.md#where-the-whole-suite-runs)
 is the arrangement.
 
 `make test-macos` runs the tests only macOS exercises (the keychain, launchd,
@@ -195,7 +195,7 @@ keeps its old name, `scripts/walk-adoption.paths`, for the same reason.
 It stays out of
 `check`, which every run applies to every change, because most changes touch
 nothing the walk vouches for and the walk is a build and a scratch project
-every time. Instead it is a [path check](../../configuration.md#checks-a-change-runs-only-when-it-touches-what-they-vouch-for):
+every time. Instead it is a [path check](../configuration/runs.md#checks-a-change-runs-only-when-it-touches-what-they-vouch-for):
 [`scripts/walk-adoption.paths`](../../../scripts/walk-adoption.paths) is the one
 place the paths it vouches for are declared — the README, the walk itself, the
 Makefile and module files, and the program under `cmd` and `internal` less its
@@ -369,7 +369,7 @@ A design, a decision, or the goals a role writes in conversation lands through a
 run of its own that changes nothing outside the governed homes —
 `docs/product`, `docs/designs`, `docs/decisions` and its invariants, with each
 home's `README.md` — and that run applies this project's
-[document checks](../../configuration.md#the-document-checks) in place of the four
+[document checks](../configuration/runs.md#the-document-checks) in place of the four
 above. Here those are `make doccheck` and nothing else: the tests whose result
 depends on those homes, or on the documentation the Lead Product Manager is
 shown as what the product ships, and none whose result does not. `make race` is
@@ -593,7 +593,7 @@ keeps their closing lines, the count lines among them, in
 `checks_passed.ran`; where they run as the test of the environment that
 provides a browser, the record keeps their last 200 lines with that test's
 result, passed or not
-([what a run keeps of a check's output](../../configuration.md#what-a-run-keeps-of-a-checks-output)).
+([what a run keeps of a check's output](../configuration/runs.md#what-a-run-keeps-of-a-checks-output)).
 
 `internal/composition` holds all three targets to that, over a stand-in
 `node`: missing tools as a check that could not run, and tests that exit zero
@@ -707,7 +707,7 @@ through the confined filesystem writer, and the run's own scratch folder,
 `scratch/<run id>/` in the harness's state directory, which the harness cut
 before the run started, on initial launch and native resume. It sets `GOCACHE` to the resolved path it
 admits; it grants no write to the rest of `.git`. See
-[the environment a check runs in](../../configuration/runs.md#the-environment-a-check-runs-in)
+[the environment a check runs in](../configuration/runs.md#the-environment-a-check-runs-in)
 for the native sandbox regression and its execution requirements.
 
 For Claude Code developers the harness grants one write path, the run's own

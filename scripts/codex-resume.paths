@@ -6,7 +6,7 @@
 # that holds it.
 #
 # One pattern a line, in the part of .gitignore's syntax everybody reads; the
-# same rules as scripts/walk-adoption.paths. docs/configuration/runs.md says
+# same rules as scripts/walk-adoption.paths. docs/guides/configuration/runs.md says
 # where the test runs and why.
 
 # The Codex adapter, and the test itself.

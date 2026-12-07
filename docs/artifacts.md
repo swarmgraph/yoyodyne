@@ -236,7 +236,7 @@ companion intent repository instead of the configured one, and
 `yoyo goals check [--intent <dir>]` does the same for the goals alone: it exits 1
 when a goals document could not be read, a goal is not linked to the brief, or a
 goal is not written on one line. A landing into the companion intent repository
-runs both ([the companion intent repository's checks](configuration.md#the-companion-intent-repositorys-checks)).
+runs both ([the companion intent repository's checks](guides/configuration/runs.md#the-companion-intent-repositorys-checks)).
 
 It reads every governed document — the artifacts, the goals stated in them, the
 invariants, the index at the door of each home, and the Markdown links written in
@@ -320,7 +320,7 @@ filed, or `docs/guides`, where guides are filed, lands this way; anything else i
 any check runs. Its checks are the project's `document_checks` where it declares
 any, the tests that read the governed documents rather than the whole suite,
 and the full `checks` where it declares none; see
-[the document checks](configuration.md#the-document-checks). The record of the
+[the document checks](guides/configuration/runs.md#the-document-checks). The record of the
 checks that passed names the list they ran, and the promotion refuses them if
 that list has changed since. The run's record says it was chosen by the owning
 conversation, naming the conversation, the document, and the turn it was

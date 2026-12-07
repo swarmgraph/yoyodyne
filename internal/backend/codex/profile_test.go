@@ -194,7 +194,7 @@ func TestEveryInvocationSelectsItsProfileAheadOfResumeAndNoSandboxMode(t *testin
 // no other host and cannot bind a local port either. Codex grants local
 // binding only through its managed network proxy, which needs the profile's
 // network switched on, and the proxy's sandbox rules also let commands send to
-// port 53 on any host; docs/configuration/runs.md says what a Codex developer
+// port 53 on any host; docs/guides/configuration/runs.md says what a Codex developer
 // can and cannot do on the network as a result.
 func TestEveryProfileSwitchesItsNetworkOffAndGrantsNothingElse(t *testing.T) {
 	t.Parallel()

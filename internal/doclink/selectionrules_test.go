@@ -21,7 +21,7 @@ import (
 var selectionRuleGuides = []string{
 	"docs/work.md",
 	"docs/configuration.md",
-	"docs/configuration/runs.md",
+	"docs/guides/configuration/runs.md",
 }
 
 const (
