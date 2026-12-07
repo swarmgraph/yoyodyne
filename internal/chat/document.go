@@ -302,6 +302,9 @@ func (s *Session) Writes() []PendingWrite {
 // block is one request, and half-carrying it out would leave the repository in a
 // state nobody asked for.
 func (s *Session) refuseWrites(ctx context.Context, writes []artifact.Write) error {
+	// What the check below finds in a held document's links is said with the
+	// answer to its write, so nothing found for an earlier block is kept.
+	s.heldLinks = nil
 	if len(writes) == 0 {
 		return nil
 	}
@@ -374,23 +377,64 @@ func (s *Session) refuseCopies(writes []artifact.Write) error {
 // could not be run lets it through with a notice, because the run landing it
 // still runs every check and refusing for want of one would stop a role
 // writing anything at all.
+//
+// A document held until a work item closes is not refused for a link: it may
+// link to what that item lands, which is what holding it is for. Each such link
+// is kept for the answer to its write (heldLinksSaid), and its links are
+// checked again against the target branch when the hold lifts
+// (checkHeldLinks). A coined word still refuses it.
 func (s *Session) checkDocument(write artifact.Write) error {
+	refused := s.documentFindings(write)
+	if refused == nil {
+		return nil
+	}
+	if write.Hold == nil {
+		return refused
+	}
+	others, links := refused.Split()
+	if links != nil {
+		if s.heldLinks == nil {
+			s.heldLinks = map[string]*documentcheck.Refusal{}
+		}
+		s.heldLinks[strings.TrimSpace(write.ID)] = links
+	}
+	if others != nil {
+		return others
+	}
+	return nil
+}
+
+// checkBeforeConfirming is the check confirmDocument repeats on a waiting
+// document. A held document's links are left out of it: they were checked
+// against the target branch when its hold lifted, and the checkout this reads
+// may not have caught up with that branch.
+func (s *Session) checkBeforeConfirming(write artifact.Write) *documentcheck.Refusal {
+	refused := s.documentFindings(write)
+	if refused != nil && write.Hold != nil {
+		refused, _ = refused.Split()
+	}
+	return refused
+}
+
+// documentFindings is what the document checks find in a written document as
+// the checkout holds the rest of the repository, or nil for nothing found. A
+// check that could not be run is told as a notice and finds nothing.
+func (s *Session) documentFindings(write artifact.Write) *documentcheck.Refusal {
 	// A retire carries no text: the document moves as it stands, and what
 	// refuses a retire is CheckWrite's.
 	if write.Action == artifact.WriteRetire {
 		return nil
 	}
+	root := s.options.Documents.Checkout()
 	documentPath, err := s.options.Documents.WritePath(write)
-	if err == nil && strings.TrimSpace(write.Section) != "" {
-		err = s.checkSection(documentPath, write)
-	} else if err == nil {
-		// The body is checked as the store files it, trimmed, so a line named in a
-		// refusal is the line it lands on below the frontmatter.
-		err = documentcheck.Check(s.options.Documents.Checkout(), documentPath, strings.TrimSpace(write.Body))
+	if err == nil {
+		err = s.checkText(documentPath, write, func(body string) error {
+			return documentcheck.Check(root, documentPath, body)
+		})
 	}
 	var refused *documentcheck.Refusal
 	if errors.As(err, &refused) {
-		return err
+		return refused
 	}
 	if err != nil {
 		s.notice("the document %s could not be checked for coined words and links before it was recorded, and the run landing it will check it instead: %v",
@@ -399,17 +443,47 @@ func (s *Session) checkDocument(write artifact.Write) error {
 	return nil
 }
 
+// checkText runs check over the text a write leaves at documentPath: its body,
+// trimmed as the store files it so a line named in a refusal is the line it
+// lands on below the frontmatter, or for a section revision the whole document
+// it leaves (checkSection).
+func (s *Session) checkText(documentPath string, write artifact.Write, check func(body string) error) error {
+	if strings.TrimSpace(write.Section) != "" {
+		return s.checkSection(write, check)
+	}
+	return check(strings.TrimSpace(write.Body))
+}
+
+// heldLinksSaid is what the answer to a held document's write says of the links
+// the check at writing found leading nowhere: each one and its line, and that
+// they are checked again against the target branch when the document is sent.
+func (s *Session) heldLinksSaid(record *writeRecord) string {
+	id := strings.TrimSpace(record.pending.Write.ID)
+	links := s.heldLinks[id]
+	delete(s.heldLinks, id)
+	if links == nil || record.pending.Write.Hold == nil {
+		return ""
+	}
+	var said strings.Builder
+	fmt.Fprintf(&said, "Document %s (%s) is held until %s closes, and these links in it do not lead anywhere in the repository as it stands; lines are counted in the body you wrote:", record.pending.ID, id, strings.TrimSpace(record.pending.Write.Hold.UntilClosed))
+	for _, problem := range links.Problems {
+		fmt.Fprintf(&said, "\n- line %d: %s", problem.Line, problem.Reason)
+	}
+	said.WriteString("\nThey do not refuse it, because a held document may link to what that item lands. Its links are checked again against the target branch when the hold lifts, before it is sent, and a link that still leads nowhere then hands it back to you. Mend now any of these that is a mistake rather than something the item will make.\n")
+	return said.String()
+}
+
 // checkSection checks a section revision as the whole document it leaves, so a
 // link from the new text to a heading elsewhere in the document resolves. Only
 // what the new text holds refuses it, numbered by the lines of that text as the
 // role wrote it, trimmed: the rest of the document is not the role's to answer
 // for in this revision, and the run landing it judges the whole file anyway.
-func (s *Session) checkSection(documentPath string, write artifact.Write) error {
+func (s *Session) checkSection(write artifact.Write, check func(document string) error) error {
 	document, start, err := s.options.Documents.SectionDocument(write)
 	if err != nil {
 		return err
 	}
-	err = documentcheck.Check(s.options.Documents.Checkout(), documentPath, document)
+	err = check(document)
 	var refused *documentcheck.Refusal
 	if !errors.As(err, &refused) {
 		return err
@@ -525,6 +599,7 @@ func (s *Session) recordWritesWithoutToolAudit(writes []artifact.Write) ([]Pendi
 		s.writes = append(s.writes, record)
 		pending = append(pending, record.pending)
 		answers.WriteString(s.answerWrite(record, settled, place))
+		answers.WriteString(s.heldLinksSaid(record))
 		answers.WriteString(coveringNotice(record.pending))
 		answered = append(answered, record)
 	}

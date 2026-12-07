@@ -405,6 +405,84 @@ func (p Pipeline) ResumableDocuments(conversationID string) ([]runstate.Document
 	return resumable, judged, lastReturn, nil
 }
 
+// DocumentTargetCommit names the commit a document held until a work item
+// closes has its links checked against when its hold lifts
+// (docs/designs/document-landing-route.md, rule 8): the target branch a
+// document run would be cut from, never older than the commit the held item's
+// change landed on. That is the local target branch where it holds the item's
+// landing, and otherwise the last copy fetched from GitHub where that holds it;
+// where none does yet, ready is false and the document waits for a later
+// message rather than being checked against a branch that is behind. An item
+// with no recorded landing, such as one closed without a change, is checked
+// against the local target branch as it stands.
+//
+// A project that keeps its intent in a companion repository, a worktree
+// manager that cannot name a branch's commit, or run records that cannot be
+// read are an error, which the conversation reads as a check it could not run.
+func (p Pipeline) DocumentTargetCommit(ctx context.Context, heldUntil string) (string, bool, error) {
+	if p.Config.Product.HasIntentRepository() {
+		return "", false, errors.New("this project keeps its documents in a companion intent repository, whose target branch the harness does not read links from")
+	}
+	if p.Worktrees == nil {
+		return "", false, errors.New("no worktree manager is configured to read the target branch")
+	}
+	commits, ok := p.Worktrees.(targetCommits)
+	if !ok {
+		return "", false, errors.New("the worktree manager cannot name the commit a branch holds")
+	}
+	target, err := p.Worktrees.CurrentBranch(ctx)
+	if err != nil {
+		return "", false, fmt.Errorf("read the target branch: %w", err)
+	}
+	landed, err := p.itemLanding(heldUntil, target)
+	if err != nil {
+		return "", false, err
+	}
+	if landed == "" {
+		commit, err := commits.TargetCommit(ctx, target)
+		if err != nil {
+			return "", false, fmt.Errorf("read the commit %s holds: %w", target, err)
+		}
+		return commit, true, nil
+	}
+	holders, ok := p.Worktrees.(targetHolders)
+	if !ok {
+		return "", false, errors.New("the worktree manager cannot say which copy of the target branch holds a commit")
+	}
+	return holders.TargetHolding(ctx, target, landed)
+}
+
+// targetHolders is the part of a worktree manager that names the newest copy of
+// a target branch holding a commit (gitworktree.Manager.TargetHolding).
+type targetHolders interface {
+	TargetHolding(ctx context.Context, branch, commit string) (string, bool, error)
+}
+
+// itemRuns is the part of the run store that lists one item's runs, newest
+// first (runstate.Store.Runs).
+type itemRuns interface {
+	Runs(workItemID string) ([]runstate.State, error)
+}
+
+// itemLanding is the commit the newest run of an item to land its change onto
+// target recorded landing it on, and empty where no run recorded one.
+func (p Pipeline) itemLanding(item, target string) (string, error) {
+	runs, ok := p.Store.(itemRuns)
+	if !ok || strings.TrimSpace(item) == "" {
+		return "", nil
+	}
+	states, err := runs.Runs(item)
+	if err != nil {
+		return "", fmt.Errorf("read the runs of %s for the commit its change landed on: %w", item, err)
+	}
+	for _, state := range states {
+		if landing := state.Integration; landing != nil && landing.TargetBranch == target && landing.TargetCommit != "" {
+			return landing.TargetCommit, nil
+		}
+	}
+	return "", nil
+}
+
 // NewerDocumentCopy says whether a revision of a document is written against a
 // newer copy of it on the target branch than the copy the run that last
 // returned the document was written against. The copies are told apart by the

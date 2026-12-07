@@ -227,7 +227,9 @@ turn's message with `messageNames`; and `recordMemoryBriefing`, the turn's
 ### How is a document write proposed, refused, approved?
 `document.go`. A reply's writes are checked by `refuseWrites`, where
 `checkDocument` holds each body to the coined-words and link rules
-(`internal/documentcheck`) after the filing checks; a refusal is
+(`internal/documentcheck`) after the filing checks, except that a link
+leading nowhere does not refuse a document held for sending: it is kept in
+`heldLinks` and said with the answer to its write (`heldLinksSaid`); a refusal is
 rendered by `renderDocumentRefusal` and handed back to the role with
 `carryResults` in `Send`. Accepted writes become `PendingWrite` through
 `recordWrites`, each answered to the role as it is recorded.
@@ -252,7 +254,8 @@ carries that out, reading each run through the publisher's
 document is still going or waiting in a merge queue), the block's `withdraw`, `tie` and `list` requests
 (`answerDocumentRequests`, `withdrawWrites`, `tieWrites`, `renderWaitingDocuments`), and
 `answerUnanswered`, which reports a write never answered as a harness defect. `documentpublication.go` confirms automatic-policy writes
-(`confirmDocument`, which holds a waiting document to `checkDocument` again,
+(`confirmDocument`, which holds a waiting document to the same checks again
+with `checkBeforeConfirming`, leaving out a held document's links,
 since it may have been written by a build without the check, and returns a
 refused one to its owner with no run, and with `tellMarkOverruled` tells the
 owner once why a write it marked consistent with intent still waits for the
@@ -274,7 +277,11 @@ developer slot, which the scheduler starts as a slot frees
 operator's message. A document carrying a hold
 on sending (`sendinghold.go`) is kept ready to send, not put to the operator,
 and checked at each `PublishDocuments` until the work item the hold names
-closes (`liftedHold`); a document's `answers` are noted with its text as it is
+closes (`liftedHold`); its links are then checked against the target branch's
+commit, which the publisher names (`checkHeldLinks`, over
+`DocumentTargetCommit` and `documentcheck.CheckLinksAtCommit`; a document
+whose item's landing no copy of the target branch holds yet stays held), and
+one still leading nowhere hands it back with no run (`returnHeldLinks`); a document's `answers` are noted with its text as it is
 written (`noteAnsweredItems`), and `HeldDocuments` is what a recurring pass's
 record reads to say an item is held for sending. Other policies retain
 the person's decision with `ApproveWrite`, `DeclineWrite`,
@@ -325,7 +332,7 @@ not be paired with its concern instead.
 | `documentreturns.go` | a revision held after three returned runs, and the development manager's `held_document` action that releases or declines it |
 | `waitingdocuments.go` | one waiting revision per document, eight waiting documents per role, replacing, withdrawing and listing a role's own, and answering every write; `keepWritesPerMessage`, which refuses a write past `Options.WritesPerMessage` (one, for the architect's document upkeep conversation, `internal/cli/docupkeep.go`), and `Turns` / `WrittenAfter`, which say what one message wrote |
 | `epicdocuments.go` | documents while epic mode is on: the refusal of a write inside no open epic, the line naming the open epics, and `tie` |
-| `sendinghold.go` | a hold on sending one document, lifted when its named work item closes; the notes a document leaves on the items it answers |
+| `sendinghold.go` | a hold on sending one document, lifted when its named work item closes, and its links checked against the target branch then; the notes a document leaves on the items it answers |
 | `compact.go`, `memory.go` | session compaction and the role's own memory |
 | `passcontext.go` | what a recurring turn starts from: a provider session of its own, the product intent with other documents left out, the briefing's unchanging opening sent after the instructions so the provider's cache serves it, and its second part marked as a cached block of the message, bounded to a third of the window, the previous turn's account carried forward, the conversation's session set aside and put back (`EndPass`), and compactions the provider reports |
 | `usagelimit.go`, `providerwait.go`, `provideroutage.go`, `hold.go` | provider refusals, waits that put the conversation down, the operator hold |

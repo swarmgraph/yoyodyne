@@ -387,8 +387,22 @@ merged, say. A hold delays only the sending. The document is written, kept in
 the conversation's record ready to send, and noted on the items it answers like
 any other; it is not put to you, and the role is told it is held and why. At
 the first message in that conversation after the named item closes — a
-recurring pass's message counts — the harness sends it from the kept text, and
-the role does not write it again. A hold naming an item the tracker does not
+recurring pass's message counts — the harness checks its links again, against
+the target branch as it stands then rather than the checkout it was written
+from. Just after a change lands through GitHub the local target branch can still
+be behind it, so the check reads the local branch where it holds the commit the
+item's change landed on, and otherwise the last copy fetched from GitHub where
+that holds it; where neither does yet, the document stays held, the role is told
+why, and it is checked at a later message, never handed back because a branch
+was behind. An item with no recorded landing, such as one closed without a
+change, is checked against the local branch as it stands. Where every link leads somewhere it sends it from the kept text, and
+the role does not write it again. Where a link still leads nowhere, it is not
+sent and no run is opened: it goes back to the role naming each broken link and
+its line, its place among the held documents is given back, and the role writes
+it again, mended. Because no run was opened, this is not one of the three
+returned runs that stop automatic publication. A check that cannot be run at all
+lets the document go on with a notice to the role, and the run landing it still
+runs every check. A hold naming an item the tracker does not
 hold is refused, because nothing could lift it. A conversation keeps up to four
 held documents beside the eight that may wait for a decision or a run, so a role
 waiting on such a fix goes on finishing designs. A held document is let go only
@@ -578,6 +592,14 @@ its line in the body the role wrote, so the role rewords it in the same message
 rather than a run later. A repository with no `docs/terms.md` is checked for
 links alone. A check that cannot be run at all lets the document through with a
 notice to the role, and the run landing it still runs every check either way.
+
+A document held until a work item closes, described below, is the one
+exception for links. It may link to what that item lands — a design pointed at
+a guide a pending move creates, say — so a link to a file or heading that is not
+there does not refuse it. The role is told, in the answer to its write, each such
+link and its line, and that the links are checked again when the document is
+sent, so a mistyped link is still caught while the role holds the reasoning. A
+coined word still refuses a held document.
 
 A readable document submission that the write gate refuses does not fail the
 conversation or its scheduled pass. The other tracker actions, reports, and

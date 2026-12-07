@@ -307,6 +307,29 @@ var schemePattern = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9+.\-]*:`)
 
 // problemsIn reports the links one document makes that resolve to nothing.
 func problemsIn(root, home, document, content string, headings map[string]map[string]bool, carried *carriedFiles) []Problem {
+	return problemsWith(onDisk(root), home, document, content, headings, carried)
+}
+
+// lookup says whether a repository-relative path is there, and whether it is a
+// folder: on the disk under a root for a checkout, or in a commit's tree for a
+// document checked against one (CheckDocumentAtCommit).
+type lookup func(named string) (present, folder bool)
+
+// onDisk looks a path up on the disk under root, following a link as os.Stat
+// does.
+func onDisk(root string) lookup {
+	return func(named string) (bool, bool) {
+		info, err := os.Stat(filepath.Join(root, filepath.FromSlash(named)))
+		if err != nil {
+			return false, false
+		}
+		return true, info.IsDir()
+	}
+}
+
+// problemsWith reports the links one document makes that resolve to nothing,
+// looking each linked path up with there.
+func problemsWith(there lookup, home, document, content string, headings map[string]map[string]bool, carried *carriedFiles) []Problem {
 	var problems []Problem
 	directory := path.Dir(document)
 	fenced := false
@@ -332,7 +355,7 @@ func problemsIn(root, home, document, content string, headings map[string]map[st
 					continue
 				}
 			}
-			if reason, missing := resolve(root, document, directory, target, written, headings); reason != "" {
+			if reason, missing := resolve(there, document, directory, target, written, headings); reason != "" {
 				problems = append(problems, Problem{Path: document, Line: index + 1, Target: written, Reason: reason, Missing: missing})
 			}
 		}
@@ -543,6 +566,12 @@ func forgeHome(root string) string {
 	if err != nil {
 		return ""
 	}
+	return forgeHomeIn(content)
+}
+
+// forgeHomeIn is the forge home a go.mod's content declares, as forgeHome reads
+// it.
+func forgeHomeIn(content string) string {
 	module := modulePattern.FindStringSubmatch(content)
 	if module == nil {
 		return ""
@@ -600,7 +629,7 @@ func repositoryTarget(home, written string) string {
 //
 // The second result is the repository path the link names where that path is
 // not there at all, which is what Problem.Missing carries.
-func resolve(root, document, directory, target, written string, headings map[string]map[string]bool) (string, string) {
+func resolve(there lookup, document, directory, target, written string, headings map[string]map[string]bool) (string, string) {
 	reference, fragment, _ := strings.Cut(target, "#")
 	// A path is written as a URL, so what it says and what the filesystem holds
 	// differ wherever a character had to be escaped. A target that is not valid
@@ -633,11 +662,11 @@ func resolve(root, document, directory, target, written string, headings map[str
 		if linked == document {
 			return resolveFragment(linked, fragment, written, headings), ""
 		}
-		info, err := os.Stat(filepath.Join(root, filepath.FromSlash(linked)))
-		if err != nil {
+		present, folder := there(linked)
+		if !present {
 			return fmt.Sprintf("it links to %q, and %s is not in the repository", written, linked), linked
 		}
-		if info.IsDir() {
+		if folder {
 			// A link to a directory is a link to a place rather than to a heading, so
 			// a fragment on one is not something to resolve.
 			return "", ""

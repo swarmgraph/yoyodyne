@@ -20,6 +20,7 @@
 package documentcheck
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"sort"
@@ -88,4 +89,43 @@ func Check(root, documentPath, body string) error {
 	// In the order the body is written, whichever rule found each.
 	sort.SliceStable(problems, func(i, j int) bool { return problems[i].Line < problems[j].Line })
 	return &Refusal{Path: documentPath, Problems: problems}
+}
+
+// CheckLinksAtCommit reads body as the document filed at documentPath in the
+// repository at root as commit holds it, for its links only, and returns a
+// *Refusal naming every link that resolves to nothing there, or nil when there
+// is none. Any other error is a check that could not be run.
+//
+// It is the check made when a document held until a work item closes is due to
+// be sent: its words were checked when it was written, and its links are what
+// the item's landing may have made true (internal/chat, sendinghold.go).
+func CheckLinksAtCommit(ctx context.Context, root, commit, documentPath, body string) error {
+	links, err := doclink.CheckDocumentAtCommit(ctx, root, commit, documentPath, body)
+	if err != nil {
+		return fmt.Errorf("check %s for links at %s: %w", documentPath, commit, err)
+	}
+	if len(links) == 0 {
+		return nil
+	}
+	problems := make([]Problem, 0, len(links))
+	for _, problem := range links {
+		problems = append(problems, Problem{Line: problem.Line, Rule: RuleLinks, Reason: problem.Reason})
+	}
+	return &Refusal{Path: documentPath, Problems: problems}
+}
+
+// Split divides a refusal's problems into the links it found and everything
+// else, each as a refusal of its own, nil where it found none of that kind.
+func (r *Refusal) Split() (others, links *Refusal) {
+	for _, problem := range r.Problems {
+		target := &others
+		if problem.Rule == RuleLinks {
+			target = &links
+		}
+		if *target == nil {
+			*target = &Refusal{Path: r.Path}
+		}
+		(*target).Problems = append((*target).Problems, problem)
+	}
+	return others, links
 }
