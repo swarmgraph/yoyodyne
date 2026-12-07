@@ -183,7 +183,12 @@ What waits for a scheduler:
   wakes one only when an open epic has a step waiting on that role. With no
   `yoyo work` running, nothing wakes them: a step `yoyo status` names as a role's
   waits until a scheduler runs, or until you talk to that role yourself with
-  `yoyo chat` or `yoyo agent chat <name>`.
+  `yoyo chat` or `yoyo agent chat <name>`. A member a role's conversation
+  carries is no role's step while a piece broken out of it, or an item it
+  depends on, is unfinished: `yoyo status` names it as waiting on that work, and
+  nothing wakes a role for it. Once that work is finished, a member with pieces
+  is the Lead Product Manager's to close, and any other goes back to the role
+  whose conversation carries it.
 - **Comments on pull requests.** Reading what people said on a member's pull
   request, open or merged, and acting on it, is part of the regular check of the
   forge that `yoyo start` runs, so none of it happens while the product is not
