@@ -60,7 +60,11 @@ func TestThePublishedReleaseNotesLinkIntoTheReadmeIsHeldByThisChecker(t *testing
 	// arrived at without touching the checkout: every fragment the preamble points
 	// into the README is then a fragment the README does not carry.
 	moved := map[string]map[string]bool{"README.md": {}, releasePreamble: {}}
-	problems := problemsIn(repositoryRoot, home, releasePreamble, content, moved)
+	carried, err := carriedBy(repositoryRoot)
+	if err != nil {
+		t.Fatalf("carriedBy() error = %v", err)
+	}
+	problems := problemsIn(repositoryRoot, home, releasePreamble, content, moved, carried)
 	if len(problems) == 0 {
 		t.Fatalf("%s makes no link into the README that this checker resolves, so a heading it names could move and every published release's notes would point at nothing with no check to say so", releasePreamble)
 	}

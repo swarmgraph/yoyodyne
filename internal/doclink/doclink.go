@@ -56,10 +56,12 @@
 package doclink
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"net/url"
 	"os"
+	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -122,6 +124,10 @@ func Check(root string) ([]Problem, error) {
 		headings[document] = anchorsIn(content)
 	}
 	home := forgeHome(root)
+	carried, err := carriedBy(root)
+	if err != nil {
+		return nil, err
+	}
 	var problems []Problem
 	for _, document := range documents {
 		// A file in the history folder is never edited, so a link in it that
@@ -131,7 +137,7 @@ func Check(root string) ([]Problem, error) {
 		if InHistory(document) {
 			continue
 		}
-		problems = append(problems, problemsIn(root, home, document, contents[document], headings)...)
+		problems = append(problems, problemsIn(root, home, document, contents[document], headings, carried)...)
 	}
 	sources, err := Sources(root)
 	if err != nil {
@@ -170,7 +176,11 @@ func CheckDocument(root, document, content string) ([]Problem, error) {
 		headings[existing] = anchorsIn(read)
 	}
 	headings[document] = anchorsIn(content)
-	return problemsIn(root, forgeHome(root), document, content, headings), nil
+	carried, err := carriedBy(root)
+	if err != nil {
+		return nil, err
+	}
+	return problemsIn(root, forgeHome(root), document, content, headings, carried), nil
 }
 
 // skippedDirectories are the trees a documentation check has no business
@@ -277,7 +287,7 @@ var fencePattern = regexp.MustCompile("^(?:```|~~~)")
 var schemePattern = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9+.\-]*:`)
 
 // problemsIn reports the links one document makes that resolve to nothing.
-func problemsIn(root, home, document, content string, headings map[string]map[string]bool) []Problem {
+func problemsIn(root, home, document, content string, headings map[string]map[string]bool, carried *carriedFiles) []Problem {
 	var problems []Problem
 	directory := path.Dir(document)
 	fenced := false
@@ -308,7 +318,7 @@ func problemsIn(root, home, document, content string, headings map[string]map[st
 			}
 		}
 		if checksCodePaths(document) {
-			problems = append(problems, codePathProblems(root, document, index+1, raw, headings)...)
+			problems = append(problems, codePathProblems(carried, document, index+1, raw, headings)...)
 		}
 	}
 	return problems
@@ -370,7 +380,12 @@ var untrackedHomes = map[string]bool{".git": true, ".dolt": true, "dist": true, 
 // The path is written from the repository root, which is how a document names
 // code: `internal/doclink` in a part description means the same folder wherever
 // the description is filed.
-func codePathProblems(root, document string, line int, raw string, headings map[string]map[string]bool) []Problem {
+//
+// What counts as there is what carried lists, not what is on disk: a built file
+// such as `bin/yoyo` is on the disk of a machine that has built it and nowhere
+// in the commit, so reading the disk would pass a guide on that machine and fail
+// the same commit on GitHub.
+func codePathProblems(carried *carriedFiles, document string, line int, raw string, headings map[string]map[string]bool) []Problem {
 	var problems []Problem
 	for _, span := range codeSpanPattern.FindAllString(raw, -1) {
 		written := strings.Trim(span, "`")
@@ -382,7 +397,7 @@ func codePathProblems(root, document string, line int, raw string, headings map[
 		if first == "" || first == "." || first == ".." || untrackedHomes[first] {
 			continue
 		}
-		if info, err := os.Stat(filepath.Join(root, first)); err != nil || !info.IsDir() {
+		if present, folder := carried.has(first); !present || !folder {
 			continue
 		}
 		named := path.Clean(reference)
@@ -392,17 +407,17 @@ func codePathProblems(root, document string, line int, raw string, headings map[
 			}
 			continue
 		}
-		info, err := os.Stat(filepath.Join(root, filepath.FromSlash(named)))
-		if err != nil {
+		present, folder := carried.has(named)
+		if !present {
 			problems = append(problems, Problem{
 				Path:   document,
 				Line:   line,
 				Target: written,
-				Reason: fmt.Sprintf("it names the path %q in code formatting, and %s is not in the repository", written, named),
+				Reason: fmt.Sprintf("it names the path %q in code formatting, and %s is not in the repository%s", written, named, carried.absence()),
 			})
 			continue
 		}
-		if info.IsDir() {
+		if folder {
 			continue
 		}
 		if reason := resolveFragment(named, fragment, written, headings); reason != "" {
@@ -410,6 +425,82 @@ func codePathProblems(root, document string, line int, raw string, headings map[
 		}
 	}
 	return problems
+}
+
+// carriedFiles is what a commit made from the checkout at a root would hold:
+// the files Git tracks there plus the untracked ones it is not ignoring, which
+// is what the harness commits with `git add --all`, less any listed file that
+// has since been deleted, and every folder above one of them. It is the same
+// list internal/composition's census reads, for the same reason: a run's own
+// new files are untracked while its checks run and are in its commit, and a
+// built or ignored file is on one machine's disk and in nobody's commit.
+//
+// A root that is not in a Git working tree has no commit to answer for, so
+// there files is nil and the disk is all there is to read.
+type carriedFiles struct {
+	root    string
+	files   map[string]bool
+	folders map[string]bool
+}
+
+// carriedBy lists what Git carries at root, or leaves the list empty where root
+// is not in a Git working tree. Git that cannot be run at all, or that fails
+// listing a working tree it recognized, fails the check rather than falling
+// back to the disk, because the disk is the answer that differs between
+// machines.
+func carriedBy(root string) (*carriedFiles, error) {
+	if err := exec.Command("git", "-C", root, "rev-parse", "--is-inside-work-tree").Run(); err != nil {
+		var exited *exec.ExitError
+		if errors.As(err, &exited) {
+			return &carriedFiles{root: root}, nil
+		}
+		return nil, fmt.Errorf("ask Git whether %s is a working tree: %w", root, err)
+	}
+	listed, err := exec.Command("git", "-C", root, "ls-files", "-z", "--cached", "--others", "--exclude-standard").Output()
+	if err != nil {
+		return nil, fmt.Errorf("list what Git carries at %s: %w", root, err)
+	}
+	carried := &carriedFiles{root: root, files: map[string]bool{}, folders: map[string]bool{}}
+	for _, name := range strings.Split(string(listed), "\x00") {
+		if name == "" {
+			continue
+		}
+		// A file staged and since deleted is listed and is not there, so it is not
+		// in the commit the checkout would make.
+		if _, err := os.Lstat(filepath.Join(root, filepath.FromSlash(name))); err != nil {
+			continue
+		}
+		carried.files[name] = true
+		for folder := path.Dir(name); folder != "."; folder = path.Dir(folder) {
+			carried.folders[folder] = true
+		}
+	}
+	return carried, nil
+}
+
+// has reports whether a repository-relative path is carried, and whether it is
+// a folder.
+func (c *carriedFiles) has(named string) (present, folder bool) {
+	if c.files == nil {
+		info, err := os.Stat(filepath.Join(c.root, filepath.FromSlash(named)))
+		if err != nil {
+			return false, false
+		}
+		return true, info.IsDir()
+	}
+	if c.files[named] {
+		return true, false
+	}
+	return c.folders[named], c.folders[named]
+}
+
+// absence is what a missing path's reason adds, so a person who finds the file
+// on their own disk is told why it still counts as missing.
+func (c *carriedFiles) absence() string {
+	if c.files == nil {
+		return ""
+	}
+	return ": Git neither tracks it nor would commit it, whatever this machine's disk holds"
 }
 
 // modulePattern matches the module path go.mod declares, which is where this
