@@ -51,7 +51,7 @@ var recordsRatherThanInstallPath = []string{".beads/", "docs/diagnoses/", "docs/
 // install path naming one Beads home. It sweeps every file this repository
 // carries for a Beads URL and fails on any that is not under beads.Home,
 // outside the files that record the other name on purpose -- so the README,
-// the install script, the operations guide, the getting-started walkthrough,
+// the install script, the setting-up guide, the getting-started walkthrough,
 // the CI workflow, and the two remedies in Go cannot disagree about where bd comes
 // from, and a newcomer following any one of them is sent to the same place.
 func TestEveryBeadsHomeThisRepositoryNamesIsTheCanonicalOne(t *testing.T) {
@@ -125,13 +125,13 @@ func TestTheReadmeAndTheInstallScriptAgreeOnTheBeadsHome(t *testing.T) {
 }
 
 // TestTheDocumentsStateTheRemedyDoctorPrints holds the README and the
-// operations guide to the command `yoyo doctor` and `yoyo setup` actually hand
+// setting-up guide to the command `yoyo doctor` and `yoyo setup` actually hand
 // somebody with no bd: each quotes beads.InstallCommand verbatim, so what a
 // newcomer reads and what the harness prints are one command from one home.
 func TestTheDocumentsStateTheRemedyDoctorPrints(t *testing.T) {
 	t.Parallel()
 
-	for _, path := range []string{"README.md", "docs/operations.md"} {
+	for _, path := range []string{"README.md", "docs/guides/setting-up.md"} {
 		content, err := os.ReadFile(filepath.Join(repositoryRoot, filepath.FromSlash(path)))
 		if err != nil {
 			t.Fatalf("read %s: %v", path, err)

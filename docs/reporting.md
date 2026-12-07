@@ -58,7 +58,7 @@ exec yoyo slack
 
 `YOYO_SLACK_SECRET_NAMESPACE` is not read as a credential and is not one: it is
 how the sink records whose secrets it was launched with, so
-[`yoyo doctor`](operations.md#checking-the-installation) can tell a sink that is merely
+[`yoyo doctor`](guides/setting-up.md#checking-the-installation) can tell a sink that is merely
 running from one that is running for this project. Leave it out and the sink
 still works; what is lost is anything being able to notice when it is wrong.
 
@@ -572,7 +572,7 @@ carries already, and as unnamed otherwise. Failover working is the
 opposite of a hold: a window that closed and was served through by an
 alternate stopped nothing, however many times it is recorded. The condition
 that makes a hold possible at all — every agent on one model with nothing to
-fail over to — is what [`yoyo doctor`](operations.md#checking-the-installation)
+fail over to — is what [`yoyo doctor`](guides/setting-up.md#checking-the-installation)
 names under `failover` before any window closes.
 
 ### A provider nobody can reach
