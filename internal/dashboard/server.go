@@ -39,7 +39,8 @@
 //
 // What is served without a token is the page shell, the backlog page's shell
 // at /backlog, the delivery page's at /delivery, the Design Documents page's
-// at /documents, and their own script and
+// at /documents and its page for one document at /documents/<id>, and their
+// own script and
 // style — the chart library both pages draw with included, where the build
 // carries it (chartlib.go): static
 // text compiled into the binary, with nothing of the read model in it, which
@@ -53,7 +54,8 @@
 // tracker holds, open and closed, at /api/backlog, which is what the backlog
 // page charts, and every document that covers code and where it stands
 // against the target branch at /api/documents, which is what the Design
-// Documents page lists. The page never reads the tracker; the card and the backlog are
+// Documents page lists, and one document's text at /api/documents/<id>, which
+// is what the page for one document shows. The page never reads the tracker; the card and the backlog are
 // the read model's projections of it, served here like the rest.
 //
 // Who it accepts can change while it runs: the people bound to their own
@@ -115,6 +117,10 @@ var deliveryShell = template.Must(template.ParseFS(assets, "assets/delivery.html
 // documentsShell is the Design Documents page, parsed once and escaped the
 // same way.
 var documentsShell = template.Must(template.ParseFS(assets, "assets/documents.html"))
+
+// documentShell is the page for one document, parsed once and escaped the
+// same way.
+var documentShell = template.Must(template.ParseFS(assets, "assets/document.html"))
 
 // tokenBytes is the entropy behind one token. Thirty-two bytes is more than any
 // guess on a loopback port could ever cover, and it renders as sixty-four hex
@@ -196,6 +202,11 @@ type Reader interface {
 	// the target branch's history and spends nothing; the page asks for it
 	// once a minute. The same rule holds.
 	DesignDocuments(ctx context.Context) (readmodel.DesignDocuments, error)
+	// DocumentText reads one file as the target branch holds it at a commit,
+	// from Git and never from the project's checkout, for the page for one
+	// document. It is asked for when that page asks, at the commit the latest
+	// documents reading names.
+	DocumentText(ctx context.Context, commit, path string) ([]byte, error)
 }
 
 // Server is one dashboard process: the token it generated or was handed, the
@@ -633,9 +644,11 @@ func (s *Server) serve(writer http.ResponseWriter, request *http.Request) {
 		s.serveDeliveryPage(writer)
 	case request.URL.Path == "/documents":
 		s.serveDocumentsPage(writer)
+	case strings.HasPrefix(request.URL.Path, "/documents/"):
+		s.serveDocumentPage(writer, request)
 	case strings.HasPrefix(request.URL.Path, "/assets/"):
 		s.serveAsset(writer, request)
-	case request.URL.Path == "/api/standing", request.URL.Path == summaryPath, request.URL.Path == "/api/throughput", request.URL.Path == "/api/spend", request.URL.Path == "/api/backlog", request.URL.Path == "/api/delivery", request.URL.Path == "/api/accomplishment", request.URL.Path == "/api/documents", request.URL.Path == sessionPath, strings.HasPrefix(request.URL.Path, "/api/items/"), strings.HasPrefix(request.URL.Path, "/api/program-managers/"):
+	case request.URL.Path == "/api/standing", request.URL.Path == summaryPath, request.URL.Path == "/api/throughput", request.URL.Path == "/api/spend", request.URL.Path == "/api/backlog", request.URL.Path == "/api/delivery", request.URL.Path == "/api/accomplishment", request.URL.Path == "/api/documents", strings.HasPrefix(request.URL.Path, "/api/documents/"), request.URL.Path == sessionPath, strings.HasPrefix(request.URL.Path, "/api/items/"), strings.HasPrefix(request.URL.Path, "/api/program-managers/"):
 		// The routes that read state, and so the ones the token guards. A
 		// person's own token reads everything the shared one does.
 		person, accepted := s.presenter(request)
@@ -656,6 +669,8 @@ func (s *Server) serve(writer http.ResponseWriter, request *http.Request) {
 			s.serveSnapshot(writer, request, s.accomplishment)
 		case request.URL.Path == "/api/documents":
 			s.serveSnapshot(writer, request, s.documents)
+		case strings.HasPrefix(request.URL.Path, "/api/documents/"):
+			s.serveDocument(writer, request)
 		case request.URL.Path == "/api/standing":
 			s.serveSnapshot(writer, request, s.standing)
 		case request.URL.Path == summaryPath:
@@ -748,6 +763,46 @@ func (s *Server) serveDocumentsPage(writer http.ResponseWriter) {
 	writer.Header().Set("Content-Type", "text/html; charset=utf-8")
 	writer.WriteHeader(http.StatusOK)
 	_ = documentsShell.Execute(writer, struct{ Product string }{Product: s.Product})
+}
+
+// serveDocumentPage is the page for one document, served without a token as
+// the other pages are: static text its script fills from /api/documents/<id>,
+// which is behind the token. A path whose last part is not of a document id's
+// shape is refused as any path the dashboard does not serve; whether an id of
+// that shape names a document is said by the reading behind the token, so the
+// page served without one says nothing of which documents there are.
+func (s *Server) serveDocumentPage(writer http.ResponseWriter, request *http.Request) {
+	if !readmodel.ValidDocumentID(strings.TrimPrefix(request.URL.Path, "/documents/")) {
+		refuse(writer, request, http.StatusNotFound, "nothing is served at that path")
+		return
+	}
+	writer.Header().Set("Content-Type", "text/html; charset=utf-8")
+	writer.WriteHeader(http.StatusOK)
+	_ = documentShell.Execute(writer, struct{ Product string }{Product: s.Product})
+}
+
+// serveDocument is one document's header and text as JSON, read at the commit
+// the latest documents reading was taken at, so the page for one document and
+// the tree page that links to it name the same commit. An id the reading's
+// tree does not hold gets the answer for a path the dashboard does not serve.
+func (s *Server) serveDocument(writer http.ResponseWriter, request *http.Request) {
+	id := strings.TrimPrefix(request.URL.Path, "/api/documents/")
+	if !readmodel.ValidDocumentID(id) {
+		refuse(writer, request, http.StatusNotFound, "nothing is served at that path")
+		return
+	}
+	latest, err := s.documents.latest(request.Context())
+	if err != nil {
+		refuse(writer, request, http.StatusServiceUnavailable, err.Error())
+		return
+	}
+	reading, _ := latest.(readmodel.DesignDocuments)
+	page, err := readmodel.ReadDocumentPage(request.Context(), reading, id, s.reader.DocumentText)
+	if errors.Is(err, readmodel.ErrNoSuchDocument) {
+		refuse(writer, request, http.StatusNotFound, "nothing is served at that path")
+		return
+	}
+	s.serveReading(writer, request, func(context.Context) (any, error) { return page, err })
 }
 
 // serveReading is one reading of the read model as JSON, whole or refused. What

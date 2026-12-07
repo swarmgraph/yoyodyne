@@ -955,6 +955,13 @@ func DocumentBody(content []byte) (string, error) {
 	return body, err
 }
 
+// DocumentParts is a document's header, the YAML between its fences, and its
+// text below the header, each verbatim, for a reader that shows both as they
+// are written, such as the dashboard's page for one document.
+func DocumentParts(content []byte) (header, body string, err error) {
+	return splitDocument(string(content))
+}
+
 // splitDocument separates the fenced metadata at the top of a file from the
 // document below it. Only the metadata is parsed — this package identifies
 // documents rather than reading what they say — and the body is returned

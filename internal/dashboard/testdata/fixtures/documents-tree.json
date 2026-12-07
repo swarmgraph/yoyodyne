@@ -1,0 +1,30 @@
+{
+  "observed_at": "2026-12-07T15:00:00Z",
+  "commit": "8f2c4e1a9b7d3c5e6f708192a3b4c5d6e7f80912",
+  "due": 3,
+  "needs_update": 1,
+  "needs_review": 2,
+  "current": 1,
+  "uncovered_code": 0,
+  "editor": "vscode",
+  "held": [],
+  "epic_mode": true,
+  "workable_now": 2,
+  "waiting_for_epics": 1,
+  "overview": "overview",
+  "documents": [
+    {"id": "documents-pass", "title": "One pass over the whole document set", "kind": "design", "path": "docs/designs/documents-pass.md", "built": "partly built", "state": "needs update", "late_days": 2, "changes": 3, "finding": "the last check found the tree page described as unbuilt", "compare_url": "https://github.com/owner/product/compare/1111111...8f2c4e1", "open_url": "vscode://file/state/document-reading-copy/8f2c4e1/docs/designs/documents-pass.md"},
+    {"id": "dashboard", "title": "Dashboard", "kind": "part", "path": "docs/parts/dashboard.md", "built": "built", "state": "needs review", "late_days": 1, "changes": 1, "finding": "1 commit to the code it covers since it was last checked", "workable_now": true},
+    {"id": "tree-page-detail", "title": "How the tree page draws a branch", "kind": "design", "path": "docs/designs/tree-page-detail.md", "built": "proposed", "state": "needs review", "finding": "it was never checked", "workable_now": true},
+    {"id": "merge-queue", "title": "The merge queue", "kind": "part", "path": "docs/parts/merge-queue.md", "built": "built", "state": "current", "finding": "still true at 8f2c4e1a9b7d"}
+  ],
+  "tree": [
+    {"id": "brief", "title": "Product brief", "kind": "brief", "path": "docs/product/brief.md", "level": 1, "limit": 16384, "bytes": 4196, "address": "/documents/brief"},
+    {"id": "documents-pass", "title": "One pass over the whole document set", "kind": "design", "path": "docs/designs/documents-pass.md", "parent": "dashboard", "built": "partly built", "level": 2, "limit": 61440, "bytes": 40211, "address": "/documents/documents-pass"},
+    {"id": "tree-page-detail", "title": "How the tree page draws a branch", "kind": "design", "path": "docs/designs/tree-page-detail.md", "parent": "documents-pass", "built": "proposed", "level": 3, "limit": 61440, "bytes": 2048, "address": "/documents/tree-page-detail"},
+    {"id": "running-the-checks", "title": "Working on yoyo itself", "kind": "guide", "path": "docs/guides/developing-yoyo/running-the-checks.md", "parent": "dashboard", "built": "built", "level": 2, "limit": 61440, "bytes": 70001, "address": "/documents/running-the-checks"},
+    {"id": "dashboard", "title": "Dashboard", "kind": "part", "path": "docs/parts/dashboard.md", "parent": "overview", "built": "built", "level": 1, "limit": 16384, "bytes": 12791, "address": "/documents/dashboard"},
+    {"id": "merge-queue", "title": "The merge queue", "kind": "part", "path": "docs/parts/merge-queue.md", "parent": "overview", "built": "built", "level": 1, "limit": 16384, "bytes": 9807, "address": "/documents/merge-queue"},
+    {"id": "overview", "title": "Yoyodyne", "kind": "overview", "path": "docs/overview.md", "level": 0, "limit": 12288, "bytes": 6100, "address": "/documents/overview"}
+  ]
+}

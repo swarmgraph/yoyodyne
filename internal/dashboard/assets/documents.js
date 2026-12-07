@@ -1,7 +1,15 @@
 // The Design Documents page's script: hold the token, read /api/documents with
-// it, and list every document that covers code, grouped as needs update, then
-// needs review, then current, with current hidden until asked for. Above them
-// it lists the documents epic mode keeps waiting, with who has to act next.
+// it, and draw the document tree (docs/designs/documents-pass.md, decision
+// 17). Every branch opens and closes with a caret and starts closed below
+// level 1; a summary at the top says how much needs work and how much of that
+// can be worked now; filters show only documents needing review, needing an
+// update, or either, and a switch shows only what can be worked now. Each line
+// shows the document's built value first, then its state, then its size
+// against its level's limit. Its name is a link to the dashboard's own page
+// for that document, opened in a tab of its own; nothing here listens for a
+// click on it, so a click with Cmd, Ctrl or the middle button is the
+// browser's. Above the tree it lists the documents epic mode keeps waiting,
+// with who has to act next.
 //
 // The token is the main page's, held under the same local storage key on the
 // same origin, and the same rules hold as there (dashboard.js): the token goes
@@ -12,7 +20,8 @@
 //
 // The reading is a snapshot the dashboard builds once a minute, so the page
 // asks for it when it opens and every minute after; while the dashboard is
-// still building its first, it asks again sooner.
+// still building its first, it asks again sooner. A branch the operator opened
+// or closed stays so across those readings.
 
 (function () {
   "use strict";
@@ -27,17 +36,21 @@
   var tokenField = document.getElementById("token");
   var switchToken = document.getElementById("switch-token");
   var groups = document.getElementById("documents-groups");
-  var showCurrent = document.getElementById("documents-current");
+  var tree = document.getElementById("documents-tree");
+  var filter = document.getElementById("documents-filter");
+  var workable = document.getElementById("documents-workable");
 
   var reading = null;
   var timer = null;
   var generation = 0;
+  // opened holds what the operator set each branch to, by id: true open,
+  // false closed. A branch not in it takes its first look.
+  var opened = {};
 
-  var headings = {
-    "needs update": "Needs update: the last check found it untrue",
-    "needs review": "Needs review: the code moved, or it was never checked",
-    "current": "Current: nothing it covers changed since it was last checked"
-  };
+  // The states a document's line can be in, in words: its standing against
+  // the code ("needs update", "needs review", "current"), or, for one that
+  // describes no code, that there is nothing to check it against.
+  var noCode = "covers no code";
 
   function text(id, words) {
     document.getElementById(id).textContent = words;
@@ -181,41 +194,38 @@
     show("ready");
     setHidden(document.getElementById("documents-stale"), true);
     text("observed-at", new Date(reading.observed_at).toLocaleString());
-    var documents = reading.documents || [];
-    text("documents-summary", documents.length === 0
-      ? "No document records the code it covers yet, so there is nothing to keep true."
-      : plural(reading.needs_update, "document needs", "documents need") + " an update, " +
-        plural(reading.needs_review, "needs", "need") + " a review, and " +
-        plural(reading.current, "is", "are") + " current, at commit " + String(reading.commit).slice(0, 12) + "." +
-        (reading.uncovered_code > 0
-          ? " " + plural(reading.uncovered_code, "code file has", "code files have") +
-            " no part description; yoyo document uncovered lists them."
-          : ""));
+    var due = reading.needs_update + reading.needs_review;
+    var summary = due === 0
+      ? "No document needs work"
+      : plural(due, "document needs", "documents need") + " work: " +
+        reading.needs_update + " an update and " + reading.needs_review + " a review";
+    if (due > 0 && reading.epic_mode) {
+      summary += ". " + reading.workable_now + " of them can be worked now, and " +
+        reading.waiting_for_epics + " wait until epic mode ends because no open epic covers them";
+    } else if (due > 0) {
+      summary += ", and all of them can be worked now";
+    }
+    summary += ". " + plural(reading.current, "document that covers code is", "documents that cover code are") +
+      " current. Read at commit " + String(reading.commit).slice(0, 12) + "." +
+      (reading.uncovered_code > 0
+        ? " " + plural(reading.uncovered_code, "code file has", "code files have") +
+          " no part description; yoyo document uncovered lists them."
+        : "");
+    text("documents-summary", summary);
+    var epics = document.getElementById("documents-epics");
+    epics.textContent = reading.scope_problem || "";
+    setHidden(epics, !reading.scope_problem);
     var links = document.getElementById("documents-links");
     links.textContent = reading.link_problem ? "There are no Open links: " + reading.link_problem : "";
     setHidden(links, !reading.link_problem);
 
     empty(groups);
     drawHeld();
-    ["needs update", "needs review", "current"].forEach(function (state) {
-      if (state === "current" && !showCurrent.checked) {
-        return;
-      }
-      var members = documents.filter(function (each) { return each.state === state; });
-      if (members.length === 0) {
-        return;
-      }
-      var group = make("section", "documents-group");
-      group.appendChild(make("h3", "", headings[state] + " (" + members.length + ")"));
-      var list = make("ul", "documents-list");
-      members.forEach(function (each) { list.appendChild(entry(each)); });
-      group.appendChild(list);
-      groups.appendChild(group);
-    });
+    drawTree();
   }
 
   // The documents epic mode keeps waiting because they serve none of the open
-  // epics, above needs update, each with who has to act next in words.
+  // epics, above the tree, each with who has to act next in words.
   function drawHeld() {
     var held = reading.held || [];
     if (held.length === 0 && !reading.held_problem) {
@@ -246,8 +256,164 @@
     groups.appendChild(group);
   }
 
-  function entry(each) {
-    var item = make("li", "document-entry document-" + each.state.replace(" ", "-"));
+  // ---- the tree --------------------------------------------------------------
+
+  // stateOf is a line's state in words: its standing against the code, or that
+  // it covers no code and so has nothing to be checked against.
+  function stateOf(line) {
+    return line.standing ? line.standing.state : noCode;
+  }
+
+  // matches is whether a document's line passes the filter and the switch.
+  function matches(line) {
+    var state = stateOf(line);
+    var due = state === "needs update" || state === "needs review";
+    if (workable.checked && !(due && line.standing.workable_now)) {
+      return false;
+    }
+    switch (filter.value) {
+      case "needs review":
+      case "needs update":
+        return state === filter.value;
+      case "either":
+        return due;
+    }
+    return true;
+  }
+
+  function filtering() {
+    return filter.value !== "all" || workable.checked;
+  }
+
+  // drawTree hangs every document from its parent, the overview at the top.
+  // A document that names no parent, or one whose parents do not lead up to a
+  // document naming none, is drawn under a branch of its own for what is not
+  // placed yet. Every document is drawn once, however its parents run.
+  function drawTree() {
+    empty(tree);
+    var standing = {};
+    (reading.documents || []).forEach(function (each) { standing[each.id] = each; });
+    var all = reading.tree || [];
+    var lines = {};
+    all.forEach(function (each) {
+      lines[each.id] = { document: each, standing: standing[each.id] || null };
+    });
+    var children = {};
+    all.forEach(function (each) {
+      if (each.parent && each.parent !== each.id && lines[each.parent]) {
+        (children[each.parent] = children[each.parent] || []).push(each.id);
+      }
+    });
+    var drawn = {};
+    function grow(id) {
+      drawn[id] = true;
+      var line = lines[id];
+      var under = (children[id] || []).filter(function (child) {
+        if (drawn[child]) {
+          return false;
+        }
+        drawn[child] = true;
+        return true;
+      });
+      line.children = under.map(grow);
+      line.kept = matches(line) || line.children.some(function (child) { return child.kept; });
+      line.due = line.children.reduce(function (count, child) { return count + child.due; },
+        stateOf(line) === "needs update" || stateOf(line) === "needs review" ? 1 : 0);
+      return line;
+    }
+    var roots = [];
+    if (reading.overview && lines[reading.overview]) {
+      roots.push(grow(reading.overview));
+    }
+    var unplaced = { label: "Not placed in the document tree yet", id: "(not placed)", children: [] };
+    // Each document naming no parent the tree holds starts a branch there,
+    // with whatever hangs from it.
+    all.forEach(function (each) {
+      if (!drawn[each.id] && !(each.parent && each.parent !== each.id && lines[each.parent])) {
+        unplaced.children.push(grow(each.id));
+      }
+    });
+    // Whatever is left hangs from a loop of parents: it is put with what is
+    // not placed, where it can still be read.
+    all.forEach(function (each) {
+      if (!drawn[each.id]) {
+        unplaced.children.push(grow(each.id));
+      }
+    });
+    if (unplaced.children.length > 0) {
+      unplaced.kept = unplaced.children.some(function (child) { return child.kept; });
+      unplaced.due = unplaced.children.reduce(function (count, child) { return count + child.due; }, 0);
+      roots.push(unplaced);
+    }
+    var any = false;
+    roots.forEach(function (root) {
+      if (root.kept) {
+        tree.appendChild(node(root, 0));
+        any = true;
+      }
+    });
+    if (!any) {
+      tree.appendChild(make("li", "footnote", all.length === 0
+        ? "No document is recorded in the tree yet."
+        : "No document matches what is chosen above."));
+    }
+  }
+
+  // isOpen is whether a branch is drawn open: as the operator left it, and
+  // otherwise open at the top and closed below level 1. While a filter or the
+  // switch is chosen, every branch holding a match is open, so it is seen.
+  function isOpen(id, depth) {
+    if (filtering()) {
+      return true;
+    }
+    if (Object.prototype.hasOwnProperty.call(opened, id)) {
+      return opened[id];
+    }
+    return depth === 0;
+  }
+
+  function node(line, depth) {
+    var item = make("li", "tree-node");
+    var head = make("div", "tree-line");
+    var kept = line.children.filter(function (child) { return child.kept; });
+    var id = line.document ? line.document.id : line.id;
+    var open = isOpen(id, depth);
+    if (kept.length > 0) {
+      var caret = make("button", "tree-caret", open ? "▾" : "▸");
+      caret.setAttribute("type", "button");
+      caret.setAttribute("aria-expanded", open ? "true" : "false");
+      caret.setAttribute("aria-label", (open ? "Close" : "Open") + " the documents under " +
+        (line.document ? line.document.title || id : line.label));
+      caret.addEventListener("click", function () {
+        opened[id] = !open;
+        drawTree();
+      });
+      head.appendChild(caret);
+    } else {
+      head.appendChild(make("span", "tree-caret", ""));
+    }
+    var body = line.document ? entry(line) : make("p", "tree-branch", line.label);
+    if (line.children.length > 0) {
+      body.appendChild(make("p", "tree-count", plural(line.children.length, "document", "documents") + " directly under it" +
+        (line.due > 0 ? "; " + line.due + " here and below " + (line.due === 1 ? "needs" : "need") + " work." : ".")));
+    }
+    head.appendChild(body);
+    item.appendChild(head);
+    if (kept.length > 0 && open) {
+      var list = make("ul", "document-tree");
+      kept.forEach(function (child) { list.appendChild(node(child, depth + 1)); });
+      item.appendChild(list);
+    }
+    return item;
+  }
+
+  // entry is one document's line: its built value first, then its state, its
+  // name as a link to its own page, its size against its limit, and what its
+  // last check found with the Compare and Open links the page has always had.
+  function entry(line) {
+    var each = line.document;
+    var state = stateOf(line);
+    var item = make("div", "document-entry document-" + state.replace(/ /g, "-"));
     var title = make("p");
     // Built is shown first, in square brackets so it reads as words on a
     // screen that shows no style.
@@ -255,30 +421,56 @@
       title.appendChild(make("span", "document-built", "[" + each.built + "]"));
       title.appendChild(document.createTextNode(" "));
     }
-    title.appendChild(make("span", "document-state", each.state));
-    title.appendChild(make("strong", "", each.title));
-    title.appendChild(document.createTextNode(" (" + each.kind + ") "));
+    title.appendChild(make("span", "document-state", state));
+    if (line.standing && state !== "current" && reading.epic_mode && !line.standing.workable_now) {
+      title.appendChild(make("span", "document-state", "waits until epic mode ends"));
+    }
+    // The name opens the document's own page in a tab of its own. Nothing here
+    // listens for a click on it, so Cmd, Ctrl or the middle button are the
+    // browser's to handle.
+    var name = make("a", "document-name", each.title || each.id);
+    name.setAttribute("href", each.address);
+    name.setAttribute("target", "_blank");
+    name.setAttribute("rel", "noopener");
+    title.appendChild(name);
+    title.appendChild(document.createTextNode(" (" + each.kind + ", level " + each.level + ") "));
     title.appendChild(make("span", "document-path", each.path));
     item.appendChild(title);
-    if (each.late_days > 0 || each.changes > 0) {
-      item.appendChild(make("p", "", plural(each.late_days, "day", "days") + " late, with " +
-        plural(each.changes, "commit", "commits") + " to the code it covers since it was last checked."));
+    item.appendChild(make("p", "document-size", size(each)));
+    var standing = line.standing;
+    if (!standing) {
+      return item;
     }
-    item.appendChild(make("p", "", "Last check: " + each.finding + "."));
+    if (standing.late_days > 0 || standing.changes > 0) {
+      item.appendChild(make("p", "", plural(standing.late_days, "day", "days") + " late, with " +
+        plural(standing.changes, "commit", "commits") + " to the code it covers since it was last checked."));
+    }
+    item.appendChild(make("p", "", "Last check: " + standing.finding + "."));
     var actions = make("p");
-    if (each.compare_url) {
-      actions.appendChild(link(each.compare_url, "Compare the changes since"));
+    if (standing.compare_url) {
+      actions.appendChild(link(standing.compare_url, "Compare the changes since"));
     }
-    if (each.open_url) {
+    if (standing.open_url) {
       if (actions.firstChild) {
         actions.appendChild(document.createTextNode(" · "));
       }
-      actions.appendChild(link(each.open_url, "Open in " + (reading.editor === "cursor" ? "Cursor" : "VS Code")));
+      actions.appendChild(link(standing.open_url, "Open in " + (reading.editor === "cursor" ? "Cursor" : "VS Code")));
     }
     if (actions.firstChild) {
       item.appendChild(actions);
     }
     return item;
+  }
+
+  // size is the document's text below its header against its level's limit,
+  // in words, saying so where it is over.
+  function size(each) {
+    if (each.bytes < 0) {
+      return "Its size could not be read: " + (each.size_problem || "no reason was given") + ".";
+    }
+    var words = each.bytes.toLocaleString("en-US") + " of the " + each.limit.toLocaleString("en-US") +
+      " bytes a level " + each.level + " document may hold below its header";
+    return each.bytes > each.limit ? words + "; it is over its limit, so it is split rather than added to." : words + ".";
   }
 
   function link(address, words) {
@@ -288,10 +480,12 @@
     return anchor;
   }
 
-  showCurrent.addEventListener("change", function () {
-    if (reading) {
-      draw();
-    }
+  [filter, workable].forEach(function (control) {
+    control.addEventListener("change", function () {
+      if (reading) {
+        drawTree();
+      }
+    });
   });
   document.getElementById("documents-controls").addEventListener("submit", function (event) {
     event.preventDefault();

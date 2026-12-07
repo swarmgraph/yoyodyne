@@ -315,6 +315,19 @@ func TestTheFixturesAreTheReadModelsShape(t *testing.T) {
 			if answer.From == "" || answer.To == "" || answer.Roles == nil || answer.Weeks == nil || answer.Reviews == nil || answer.ReviewOutcomes == nil || answer.Completed == nil {
 				t.Fatalf("fixture %s is not what the spend accomplished as the server sends it: %+v", name, answer)
 			}
+		case strings.HasPrefix(name, "documents-"):
+			// The Design Documents page's reading, with a tree whose every line
+			// names its own page, as the server sends it.
+			var answer readmodel.DesignDocuments
+			strict(t, name, body, &answer)
+			if answer.Commit == "" || answer.Documents == nil || answer.Held == nil || len(answer.Tree) == 0 {
+				t.Fatalf("fixture %s is not the Design Documents page's reading as the server sends it: %+v", name, answer)
+			}
+			for _, line := range answer.Tree {
+				if line.Address != readmodel.DocumentAddress(line.ID) {
+					t.Fatalf("fixture %s: %s links to %q, not its own page", name, line.ID, line.Address)
+				}
+			}
 		case strings.HasPrefix(name, "stalls-"):
 			// Stalls the product recorded, each beside the watch sessions whose
 			// last word it carries, which `yoyo status` prints rather than the page
@@ -325,7 +338,7 @@ func TestTheFixturesAreTheReadModelsShape(t *testing.T) {
 				t.Fatalf("fixture %s carries no stall", name)
 			}
 		default:
-			t.Fatalf("fixture %s is none of a standing, a summary, a throughput, a spend, an accomplishment, an item, a report, or a list of stalls", name)
+			t.Fatalf("fixture %s is none of a standing, a summary, a throughput, a spend, an accomplishment, an item, a report, a documents reading, or a list of stalls", name)
 		}
 	}
 	if standings < 4 || throughputs < 3 || spends < 3 || items < 3 || reports < 3 || summaries < 3 {
