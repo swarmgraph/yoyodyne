@@ -8,48 +8,27 @@ covers:
     - internal/maincheck
     - internal/runstate/maincheck.go
     - internal/readmodel/maincheck.go
-checked_at: a588e79669e992e6a21e2f94eadccac5a7d480ad
+    - internal/config/mainforgechecks.go
+checked_at: 9919a4d2b9a59d77acbecb10e76b2d8060991fa6
+built: built
+parent: checks
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-04T17:33:52.335286Z
-      reason: Design for reading the forge's result for main's head instead of running main's checks here (yoyodyne-ifd.429.306), asked for by the operator on November 24 and again on December 4. Read at main a567dc69834b from the code for the check of main, its record and status line, the forge reading and the CI workflow. It also carries the ruling the rule on new waiting records requires for the new 10-minute look. Resent after the word check refused the compound 'main-branch'; nothing else changed.
-    - action: amended
-      by: architect
-      at: 2026-12-04T18:55:38.460764Z
-      reason: 'yoyodyne-ifd.429.306: applies the developer''s approved proposal (amendment-d3d66fed). A check the forge has not started is asked to run again only once 30 minutes have passed since the head''s commit time. Only a result where every named check passed or failed, or a commit recorded as could not run after the wait limit, ends the looking for a commit. A commit recorded as could not run because the forge could not be read is read again at the next look. Written from main 70ecf18c; nothing else in the section changes. Resent after the word check refused a hyphenated compound.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T19:24:59.146129Z
-      reason: 'yoyodyne-ifd.429.306: applies the developer''s approved proposal (amendment-7a350711). A commit''s final forge result counts as that source''s latest run for the commit, over a ''could not run'' recorded for the same commit because the forge could not be read, whatever order the two were stored in. The warning already filed for that stretch stays in the record and does not stand as the branch''s standing. Written from main b4985cfb; nothing else in the section changes.'
-    - action: amended
-      by: architect
-      at: 2026-12-05T18:45:07.994341Z
-      reason: 'Upkeep: the code in internal/maincheck/forge.go records a commit as failed, not could not run, when the wait limit passes and a check that did finish failed; and it settles for good a commit whose forge stayed unreadable past the wait limit, instead of reading it again. Steps 2, 5 and 6 now say so.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-12-04T17:33:52.335286Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5098, for document-5098.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-12-04T18:55:38.460764Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5127, for document-5127.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-12-04T19:24:59.146129Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5149, for document-5149.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-12-05T18:45:07.994341Z
-      reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 7, for document-7.1 under the automatic approval policy
+revision: 4
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-07T22:13:54.260823Z
+    reason: 'Placement in the document tree under the checks part, which already links here. Checked at main 3979ee45b1: the forge reading (internal/maincheck/forge.go), its configuration (internal/config/mainforgechecks.go), the one status line for each source (internal/readmodel/maincheck.go) and the configuration guide section are all on main, so both build pieces are built. The code list adds the configuration file. The text is unchanged.'
+approved:
+    policy: approvals.designs
+    revision: 4
+    by: harness
+    at: 2026-12-07T22:13:54.260823Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5505, for document-5505.1 under the automatic approval policy
 ---
 # Main's checks from the forge
+
+Part of: checks
 
 Today the supervisor runs the commands a project lists under `main_checks` on the head of the target branch, on this machine, every `execution.main_check_interval`, whenever the branch has moved ([the checks part](../parts/checks.md), rules 10 to 16). In this repository that list is the whole race check. GitHub already runs build, test, race and vet on every push to main, so the local run repeats work on the operator's machine and slows developer runs' own checks. On November 24, 2026 the operator asked that the harness read GitHub's result instead, that the local run be switched off once that works, and that the interval be 24 hours until then. On December 4 he decided again to stop running the whole race check on main here.
 
