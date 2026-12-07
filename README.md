@@ -437,7 +437,7 @@ missing. `integration: automatic` is refused unless checks and a reviewer both
 exist. With branch protection, enable the repository's **"Allow auto-merge"**
 setting and permit merge commits, so the forge merges once your required checks
 pass. [Publishing through pull
-requests](docs/configuration.md#publishing-through-pull-requests) has what each
+requests](docs/guides/configuration/publishing.md#publishing-through-pull-requests) has what each
 combination does, and [how work flows](docs/guides/work/landing-a-change.md) what happens when a merge
 is dropped.
 

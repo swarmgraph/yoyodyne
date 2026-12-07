@@ -1162,7 +1162,7 @@ of running them here, and `yoyo status` shows a line for each source in use
 Beside the maintenance pass, and apart from it, the supervisor checks the forge
 on a schedule of its own: every `execution.forge_check_interval`, five minutes
 by default, for a project whose `approvals.publishing` is `automatic`. Each
-check is one [`yoyo forge-check`](configuration.md#publishing-through-pull-requests)
+check is one [`yoyo forge-check`](guides/configuration/publishing.md#publishing-through-pull-requests)
 run from the supervisor's own binary. It reads every pull request waiting for a
 person to merge it, and settles one that merged or closed, brings one the
 target branch has moved past up to date, and reads the reviews and comments
@@ -1859,7 +1859,7 @@ system somebody paused and forgot looks exactly like a system that died.
 
 This pause is this machine's alone. It is never shared with another machine
 working the same repository, so one collaborator cannot stop another's machine.
-A project that turns [team mode](configuration.md#working-one-repository-from-more-than-one-machine-team)
+A project that turns [team mode](guides/configuration/publishing.md#working-one-repository-from-more-than-one-machine-team)
 on has a shared switch as well, the team pause:
 
 ```sh
@@ -6834,7 +6834,7 @@ branch and then having the forge refuse or hold the merge: the local branch was
 left ahead of the remote with the run's commits, which is how the product stalled
 on 2026-09-20 and again on 2026-09-24. A run today lands a protected target
 through its pull request and moves the local branch only by a fast-forward onto
-the remote ([configuration](configuration.md#a-protected-target-lands-through-its-pull-request)).
+the remote ([configuration](guides/configuration/publishing.md#a-protected-target-lands-through-its-pull-request)).
 Reaching this state now takes somebody pushing to the target directly. The
 recovery is the same either way, and it is yours to run. (A queued merge landing among others used to reach this page too — as a
 publication reported unconfirmable for good rather than as a wedge — until
@@ -9081,7 +9081,7 @@ there as well.
 
 A **round** is a reviewer verdict that sent a developer attempt back, counted
 across every run of the item. A re-review no developer attempt produced is not
-one, so a promotion that [loses its race](configuration.md#losing-a-race-for-the-target-branch)
+one, so a promotion that [loses its race](guides/configuration/publishing.md#losing-a-race-for-the-target-branch)
 and gets a fresh verdict on the replayed change is not charged for it, whichever
 way that verdict goes. Neither is a verdict that approved the change: the cap
 stops an item buying the same argument another round, and an approval ends the
