@@ -1203,7 +1203,7 @@ secrets removed.
 - **Every named environment passes.** The run goes on as before.
 - **None passes.** The run ends before any developer turn, with no developer
   or repair attempt spent, and stops as `environments-missing`
-  ([what stops a run](../run-stops.md)). The item is held for the development
+  ([what stops a run](../guides/run-stops/causes-and-refusals.md)). The item is held for the development
   manager, naming each environment, the criteria it blocks and the end of its
   check's output. For a `machine` environment the hold quotes `how_to_install`
   and says a person has to run it on this machine; the harness never runs it.

@@ -927,7 +927,7 @@ head and the resolved head apart, and nothing calls the resolved head approved
 until that review approves the candidate. Any other resolution is reviewed
 before it rejoins, and so is every later one of a run whose resolution the
 candidate's review refused, or whose project has a person approve integration (`merge-queue-behind` in
-[run stops](../run-stops.md)); while every developer slot is taken, the queue
+[run stops](../guides/run-stops/causes-and-refusals.md)); while every developer slot is taken, the queue
 gives it at a later pass. A run that already used all three, or cannot take
 one, is handed back the way a replay conflict is, saying why, so the repair
 continuation moves the change onto the target and asks its developer to

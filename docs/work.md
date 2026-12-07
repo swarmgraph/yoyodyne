@@ -2243,7 +2243,7 @@ as a new stoppage even when the original stoppage was already delivered; later
 pulls neither attempt it nor deliver the same gate again. A new decision,
 including a newly recorded decision of the same kind, is attempted at the next
 eligible pull. A failed reading of a branch or worktree proves neither gone and
-keeps its paced retry. [The run-stop inventory](run-stops.md#permanent-carry-out-refusals)
+keeps its paced retry. [The run-stop inventory](guides/run-stops/causes-and-refusals.md#decisions-the-harness-refuses-to-carry-out)
 names the causes. A gate shut for everything at once —
 your pause, your intake hold, a full harness — is attempted once while it
 stands and again on the first pull after it opens. Before this, thirty-three
@@ -2323,7 +2323,7 @@ Until the pass starts it, the item's hold says it waits on the harness, or on
 the epics you named while they leave the item out; a re-run
 refused for a cause that will not clear, over a run that left no branch or
 worktree, releases the item and says so on it, as
-[a refused carry-out](run-stops.md#permanent-carry-out-refusals) does. A run of the item started since the
+[a refused carry-out](guides/run-stops/causes-and-refusals.md#decisions-the-harness-refuses-to-carry-out) does. A run of the item started since the
 decision answers it, so it is not started a second time. What such a run cannot take
 is a repair, because a repair re-enters a docketed stoppage's worktree. A repair
 of it, or a re-run of a run the harness holds no record of, is attempted and

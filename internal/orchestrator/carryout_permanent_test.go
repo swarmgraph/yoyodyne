@@ -260,13 +260,13 @@ func TestPermanentCarryOutCausesAreTypedAndUnreadableWorkKeepsItsPacing(t *testi
 
 func TestPermanentCarryOutCausesAreNamedInTheRunStopInventory(t *testing.T) {
 	t.Parallel()
-	body, err := os.ReadFile("../../docs/run-stops.md")
+	body, err := os.ReadFile("../../docs/guides/run-stops/causes-and-refusals.md")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, cause := range triage.CarryOutCauses() {
 		if !strings.Contains(string(body), "`"+string(cause)+"`") {
-			t.Errorf("the run-stop inventory does not name %s", cause)
+			t.Errorf("the guide to causes outside the work and refused decisions does not name %s", cause)
 		}
 	}
 }
