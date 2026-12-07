@@ -73,9 +73,9 @@ func authority(kind Kind) (capability.Capability, bool) {
 	switch kind {
 	case KindBrief, KindGoals, KindNonGoals, KindRules:
 		return capability.ArtifactProductMutate, true
-	case KindDesign, KindSpecification, KindDecision, KindPart, KindGuide:
+	case KindDesign, KindSpecification, KindDecision, KindPart, KindGuide, KindOverview:
 		// A part description is the architect's like the designs it sits beside,
-		// and so is a guide. A developer's correction of either arrives in a
+		// and so are a guide and the overview. A developer's correction of either arrives in a
 		// reviewed change rather than through this authorization, and is judged
 		// there (part.go).
 		return capability.ArtifactDesignMutate, true

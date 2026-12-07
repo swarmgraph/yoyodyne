@@ -82,6 +82,15 @@ const (
 	// than serving a goal. A developer whose change makes one untrue corrects
 	// it in the same change (docs/designs/documents-pass.md, decision 1).
 	KindGuide Kind = "guide"
+	// KindOverview is the overview: the one document at the top of the
+	// document tree, saying what the product is, who it serves, its main goals
+	// and every part, each linking down. There is exactly one, filed at
+	// config.DefaultOverview with the id its file name gives it, and it is the
+	// architect's (docs/designs/documents-pass.md, decision 11). It restates
+	// the brief and the goals and adds no intent, so its revisions follow the
+	// designs approval setting; only its first version waits on the operator
+	// (overview.go).
+	KindOverview Kind = "overview"
 	// KindInvariant is an architectural invariant. It is a kind a role writes
 	// rather than one an artifact file carries: an invariant keeps the scheme of
 	// its own directory (internal/invariant), where the file name is the id and
@@ -94,7 +103,7 @@ const (
 
 func (k Kind) Valid() bool {
 	switch k {
-	case KindBrief, KindGoals, KindNonGoals, KindRules, KindDesign, KindSpecification, KindDecision, KindPart, KindGuide, KindInvariant:
+	case KindBrief, KindGoals, KindNonGoals, KindRules, KindDesign, KindSpecification, KindDecision, KindPart, KindGuide, KindOverview, KindInvariant:
 		return true
 	default:
 		return false
@@ -104,7 +113,7 @@ func (k Kind) Valid() bool {
 // Kinds lists every artifact kind, so a message that has to name them stays
 // equal to what is accepted.
 func Kinds() []Kind {
-	return []Kind{KindBrief, KindGoals, KindNonGoals, KindRules, KindDesign, KindSpecification, KindDecision, KindPart, KindGuide, KindInvariant}
+	return []Kind{KindBrief, KindGoals, KindNonGoals, KindRules, KindDesign, KindSpecification, KindDecision, KindPart, KindGuide, KindOverview, KindInvariant}
 }
 
 // Status is where an artifact is in its lifecycle. It is explicit for the same
@@ -394,10 +403,11 @@ func (a Artifact) supportsProblems() []error {
 }
 
 // describesNoCode reports the kinds that state intent or rules rather than how
-// code is built, and so never carry the code they cover.
+// code is built, and so never carry the code they cover. The overview is one
+// too: it links down to the part descriptions, which are what cover the code.
 func describesNoCode(kind Kind) bool {
 	switch kind {
-	case KindBrief, KindGoals, KindNonGoals, KindRules:
+	case KindBrief, KindGoals, KindNonGoals, KindRules, KindOverview:
 		return true
 	}
 	return false

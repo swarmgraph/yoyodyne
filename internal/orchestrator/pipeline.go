@@ -8429,9 +8429,10 @@ func (a *activeRun) gateProtectedPaths(ctx context.Context) ([]string, error) {
 	protected := protectedpath.Protect(a.pipeline.Config, a.pipeline.Worktrees.CurrentExports()...)
 	granted := protectedpath.Grants(grantEvidence(a.item)...)
 	if a.state.Document != nil {
-		// The harness grants only its confirmed file. Absolute refusals such as
-		// role definitions and held tracker exports still apply below.
-		granted = []string{a.state.Document.Candidate.Artifact.Path}
+		// The harness grants only its confirmed file, and for a retire the file
+		// it moves from. Absolute refusals such as role definitions and held
+		// tracker exports still apply below.
+		granted = a.state.Document.Candidate.Changes()
 	}
 	if landing := a.state.OutsideFile; landing != nil {
 		// Likewise the pinned file and its record, and nothing else.

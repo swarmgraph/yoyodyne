@@ -145,16 +145,21 @@ func (p Pipeline) PublishDocument(ctx context.Context, document runstate.Documen
 	if err != nil {
 		return runstate.DocumentDelivery{}, err
 	}
+	// A retire is judged by the file it moves from, which is where its kind is
+	// filed, and lands in the history folder (artifact/history.go).
 	filed := false
 	for _, home := range filing {
-		if home.Kind == document.Candidate.Artifact.Kind && strings.HasPrefix(document.Candidate.Artifact.Path, home.Directory+"/") {
+		if home.Kind == document.Candidate.Artifact.Kind && strings.HasPrefix(document.Candidate.Source(), home.Directory+"/") {
 			filed = true
 		}
 	}
 	if !filed {
 		return p.refuseDocument(document, errors.New("confirmed document is outside its kind's configured home"))
 	}
-	if err := documentRouteRefusal(p.Config, []string{document.Candidate.Artifact.Path}); err != nil {
+	if document.Candidate.From != "" && !strings.HasPrefix(document.Candidate.Artifact.Path, p.Config.Product.HistoryHome()+"/") {
+		return p.refuseDocument(document, errors.New("a retired document moves only into the history folder"))
+	}
+	if err := documentRouteRefusal(p.Config, document.Candidate.Changes()); err != nil {
 		return p.refuseDocument(document, err)
 	}
 	// A document the operator or the Lead Product Manager approved goes through
@@ -421,10 +426,10 @@ func (p Pipeline) NewerDocumentCopy(ctx context.Context, returnedRunID string, c
 	}
 	restart := &runstate.DocumentCountRestart{}
 	if returned.BaseCommit != "" {
-		restart.PreviousCommit = p.copyCommit(ctx, returned.BaseCommit, candidate.Artifact.Path, returned.Document.Candidate.Before)
+		restart.PreviousCommit = p.copyCommit(ctx, returned.BaseCommit, returned.Document.Candidate.Source(), returned.Document.Candidate.Before)
 	}
 	if target, err := p.Worktrees.CurrentBranch(ctx); err == nil {
-		restart.NewCommit = p.copyCommit(ctx, target, candidate.Artifact.Path, candidate.Before)
+		restart.NewCommit = p.copyCommit(ctx, target, candidate.Source(), candidate.Before)
 	}
 	return restart, nil
 }
@@ -672,7 +677,7 @@ func triedAgain(document runstate.DocumentPublication) string {
 // against, so what the reviewer of a document run is told to check beyond the
 // document's own words is said there (consistentMarkReview).
 func documentItem(document runstate.DocumentPublication, attempt int) beads.WorkItem {
-	return beads.WorkItem{ID: document.RunIDFor(attempt), Title: "Publishing " + document.Candidate.Artifact.Title, Status: "open", Description: "Publish exactly the document confirmed in its owning conversation." + invariantReview(document) + consistentMarkReview(document.Candidate) + "\nprotected-path grant: " + document.Candidate.Artifact.Path}
+	return beads.WorkItem{ID: document.RunIDFor(attempt), Title: "Publishing " + document.Candidate.Artifact.Title, Status: "open", Description: "Publish exactly the document confirmed in its owning conversation." + invariantReview(document) + consistentMarkReview(document.Candidate) + "\nprotected-path grant: " + strings.Join(document.Candidate.Changes(), ", ")}
 }
 
 // architectInvariant is the path of the architect's own invariant a run
@@ -1212,22 +1217,28 @@ func (a *activeRun) prepareDocument(ctx context.Context) error {
 		}
 	}
 	candidate := a.state.Document.Candidate
-	current, err := os.ReadFile(filepath.Join(a.worktree.Path, candidate.Artifact.Path))
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
-	}
-	if string(current) != candidate.Content {
-		if (err == nil && artifact.DocumentIdentity(current) != candidate.Before) || (errors.Is(err, os.ErrNotExist) && candidate.Before != "") {
-			conflict := a.documentConflict(ctx)
-			a.state.DocumentConflict = &conflict
-			return errors.New(conflict.Says())
-		}
-		root, err := repowrite.NewRoot(a.worktree.Path)
-		if err != nil {
+	if candidate.From != "" {
+		if err := a.moveDocument(ctx, candidate); err != nil {
 			return err
 		}
-		if _, err := root.WriteFile(candidate.Artifact.Path, []byte(candidate.Content)); err != nil {
+	} else {
+		current, err := os.ReadFile(filepath.Join(a.worktree.Path, candidate.Artifact.Path))
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
+		}
+		if string(current) != candidate.Content {
+			if (err == nil && artifact.DocumentIdentity(current) != candidate.Before) || (errors.Is(err, os.ErrNotExist) && candidate.Before != "") {
+				conflict := a.documentConflict(ctx)
+				a.state.DocumentConflict = &conflict
+				return errors.New(conflict.Says())
+			}
+			root, err := repowrite.NewRoot(a.worktree.Path)
+			if err != nil {
+				return err
+			}
+			if _, err := root.WriteFile(candidate.Artifact.Path, []byte(candidate.Content)); err != nil {
+				return err
+			}
 		}
 	}
 	if err := a.commitAttempt(ctx); err != nil {
@@ -1242,6 +1253,49 @@ func (a *activeRun) prepareDocument(ctx context.Context) error {
 	}
 	a.recordChanges(summary)
 	return a.publishAttempt(ctx)
+}
+
+// moveDocument writes a retired document's confirmed content into the history
+// folder and removes the file it moves from. The file it moves from has to be
+// the copy the retire was confirmed against, or the run stops on a conflict as
+// a revision does; a step an interrupted attempt already took is not taken
+// again.
+func (a *activeRun) moveDocument(ctx context.Context, candidate artifact.ConfirmedDocument) error {
+	root, err := repowrite.NewRoot(a.worktree.Path)
+	if err != nil {
+		return err
+	}
+	source, err := os.ReadFile(filepath.Join(a.worktree.Path, candidate.From))
+	switch {
+	case err == nil && artifact.DocumentIdentity(source) != candidate.Before:
+		conflict := a.documentConflict(ctx)
+		a.state.DocumentConflict = &conflict
+		return errors.New(conflict.Says())
+	case err != nil && !errors.Is(err, os.ErrNotExist):
+		return err
+	}
+	moved, readErr := os.ReadFile(filepath.Join(a.worktree.Path, candidate.Artifact.Path))
+	if readErr != nil && !errors.Is(readErr, os.ErrNotExist) {
+		return readErr
+	}
+	if errors.Is(err, os.ErrNotExist) && string(moved) != candidate.Content {
+		// Neither the file it moves from nor the copy it moves to is there:
+		// the target no longer holds what was retired.
+		conflict := a.documentConflict(ctx)
+		a.state.DocumentConflict = &conflict
+		return errors.New(conflict.Says())
+	}
+	if string(moved) != candidate.Content {
+		if _, err := root.WriteFile(candidate.Artifact.Path, []byte(candidate.Content)); err != nil {
+			return err
+		}
+	}
+	if err == nil {
+		if _, err := root.RemoveFile(candidate.From); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // maxDocumentHistory bounds how many of a document's changes on the target
@@ -1259,16 +1313,16 @@ const (
 // history that cannot be read leaves it unnamed rather than losing the stop.
 func (a *activeRun) documentConflict(ctx context.Context) runstate.DocumentConflict {
 	candidate := a.state.Document.Candidate
-	conflict := runstate.DocumentConflict{Path: candidate.Artifact.Path, TargetBranch: a.worktree.TargetBranch, TargetCommit: a.worktree.BaseCommit, NewDocument: candidate.Before == "", RecordedAt: a.pipeline.clock().Now().UTC()}
+	conflict := runstate.DocumentConflict{Path: candidate.Source(), TargetBranch: a.worktree.TargetBranch, TargetCommit: a.worktree.BaseCommit, NewDocument: candidate.Before == "", RecordedAt: a.pipeline.clock().Now().UTC()}
 	if conflict.NewDocument {
 		return conflict
 	}
-	commits, err := a.pipeline.Worktrees.CommitsChanging(ctx, a.worktree.BaseCommit, candidate.Artifact.Path, maxDocumentHistory)
+	commits, err := a.pipeline.Worktrees.CommitsChanging(ctx, a.worktree.BaseCommit, candidate.Source(), maxDocumentHistory)
 	if err != nil {
 		return conflict
 	}
 	for _, commit := range commits {
-		copied, err := a.pipeline.Worktrees.FileAtCommit(ctx, commit, candidate.Artifact.Path, maxDocumentHistoryBytes)
+		copied, err := a.pipeline.Worktrees.FileAtCommit(ctx, commit, candidate.Source(), maxDocumentHistoryBytes)
 		if err == nil && copied.Content != nil && artifact.DocumentIdentity(copied.Content) == candidate.Before {
 			conflict.WrittenAgainst = commit
 			break
@@ -1589,7 +1643,8 @@ func documentRouteRefusal(cfg config.Config, changed []string) error {
 	directories := documentRouteDirectories(cfg)
 	var outside []string
 	for _, changedPath := range changed {
-		inside := slices.ContainsFunc(directories, func(directory string) bool {
+		// The overview is one file outside every folder a document lands in.
+		inside := changedPath == cfg.Product.OverviewPath() || slices.ContainsFunc(directories, func(directory string) bool {
 			return strings.HasPrefix(changedPath, directory+"/")
 		})
 		if !inside {
@@ -1603,8 +1658,10 @@ func documentRouteRefusal(cfg config.Config, changed []string) error {
 }
 
 // documentRouteDirectories are the folders a document may land from: every
-// artifact home, the parts folder where part descriptions are filed, and the
-// guides folder where guides are filed.
+// artifact home, the parts folder where part descriptions are filed, the
+// guides folder where guides are filed, and the history folder a retired
+// document moves into. The overview's one file is the route's too
+// (documentRouteRefusal).
 //
 // The parts and guides folders are added here rather than to
 // artifacthome.Homes because
@@ -1621,7 +1678,8 @@ func documentRouteDirectories(cfg config.Config) []string {
 	for _, home := range homes {
 		directories = append(directories, home.Directory)
 	}
-	for _, folder := range []string{cfg.Product.PartsHome(), cfg.Product.GuidesHome()} {
+	// The history folder is where a retired document moves to.
+	for _, folder := range []string{cfg.Product.PartsHome(), cfg.Product.GuidesHome(), cfg.Product.HistoryHome()} {
 		if !slices.Contains(directories, folder) {
 			directories = append(directories, folder)
 		}
@@ -1664,8 +1722,11 @@ func (a *activeRun) gateDocument(ctx context.Context, changed []string) error {
 	if err := documentRouteRefusal(a.pipeline.Config, changed); err != nil {
 		return err
 	}
-	if len(changed) != 1 || changed[0] != candidate.Artifact.Path {
-		return fmt.Errorf("document publication may change exactly %s; changed paths: %v", candidate.Artifact.Path, changed)
+	expected := candidate.Changes()
+	sorted := append([]string(nil), changed...)
+	slices.Sort(sorted)
+	if !slices.Equal(sorted, expected) {
+		return fmt.Errorf("document publication may change exactly %s; changed paths: %v", strings.Join(expected, " and "), changed)
 	}
 	current, err := os.ReadFile(filepath.Join(a.worktree.Path, candidate.Artifact.Path))
 	if err != nil {
@@ -1673,6 +1734,11 @@ func (a *activeRun) gateDocument(ctx context.Context, changed []string) error {
 	}
 	if string(current) != candidate.Content {
 		return errors.New("document publication no longer holds the confirmed content")
+	}
+	if candidate.From != "" {
+		if _, err := os.Lstat(filepath.Join(a.worktree.Path, candidate.From)); !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("a retired document's publication removes %s, and it is still there", candidate.From)
+		}
 	}
 	return nil
 }
