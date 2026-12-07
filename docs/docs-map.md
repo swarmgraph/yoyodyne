@@ -60,7 +60,7 @@ document whose reader needs it, not to the one whose subsystem it names.
 | `docs/reporting.md` | An operator asking what the work cost and what came back | 244 lines |
 | `docs/operations.md` | An operator recovering from a stall, a crash, or a provider refusal | 454 lines |
 | `docs/developing-yoyo.md` | Someone changing yoyo itself | 30 lines |
-| [`docs/provider-plugins.md`](provider-plugins.md) | Someone running yoyo on a fork, proxy, or variant of a provider it already speaks | 288 lines |
+| [`docs/guides/providers/provider-plugins.md`](guides/providers/provider-plugins.md) | Someone running yoyo on a fork, proxy, or variant of a provider it already speaks; what each role's session is held to is split out beside it, in [`what-a-provider-session-is-held-to.md`](guides/providers/what-a-provider-session-is-held-to.md) | 288 lines |
 | [`docs/configuration.md`](configuration.md) | Anyone arriving at a configuration link — an index and the frozen anchors | 120 lines |
 | `docs/configuration/setup.md` | Someone writing, inheriting, or validating a project configuration | 524 lines |
 | `docs/configuration/artifacts.md` | Someone configuring artifact homes, approval, and ownership | 549 lines |
@@ -901,7 +901,7 @@ map existing as a checked-in document rather than as a decision recorded in a
 conversation.
 
 **One document in the table above is still not in the set, and it is not one of
-the seven.** [`docs/provider-plugins.md`](provider-plugins.md) has a row in
+the seven.** [`docs/guides/providers/provider-plugins.md`](guides/providers/provider-plugins.md) has a row in
 [what each document is for](#what-each-document-is-for), is linked from the
 README's index, and describes a surface the product ships — declaring a provider
 of your own — but `HarnessShippedDocumentation` does not name it, and did not before the

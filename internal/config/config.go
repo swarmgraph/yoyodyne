@@ -246,18 +246,18 @@ type Config struct {
 	// read what it says about rate limits, retries, and reset times. Whether to
 	// wait, how long, and against which budget stay the harness's, because those
 	// are what the usage_limit settings and a run's safety properties rest on.
-	// See docs/provider-plugins.md.
+	// See docs/guides/providers/provider-plugins.md.
 	Providers map[string]backend.ProviderPlugin `yaml:"providers,omitempty" json:"providers,omitempty"`
 	// Codex is the skills and instruction files a Codex invocation is given beside
 	// its prompt. It is absent from a project that names none, and then a Codex
 	// role is given none: the skills, plugins, and instruction files in the
 	// account's own provider home are kept out either way. See
-	// internal/backend/codex/context.go and docs/provider-plugins.md.
+	// internal/backend/codex/context.go and docs/guides/providers/what-a-provider-session-is-held-to.md.
 	Codex backend.NamedContext `yaml:"codex,omitempty" json:"codex,omitempty"`
 	// ClaudeCode is the same for a Claude Code invocation. A Claude Code role is
 	// given none of the account's own settings, memory, skills, plugins,
 	// connectors, or instruction files either way. See
-	// internal/backend/claudecode/context.go and docs/provider-plugins.md.
+	// internal/backend/claudecode/context.go and docs/guides/providers/what-a-provider-session-is-held-to.md.
 	ClaudeCode backend.NamedContext `yaml:"claude_code,omitempty" json:"claude_code,omitempty"`
 	// Slack configures the reporting sink. It is absent from a project that does
 	// not report to a workspace, which is every project until one opts in.

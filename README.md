@@ -97,7 +97,7 @@ auto-merge](#optional-publishing-and-auto-merge) has what it needs.
   shell command, edits a file, or calls a tool, so if a Codex run stops on
   something yoyo could not read, switch that agent's `backend` to `claude-code`
   and its `model` to a Claude model such as `opus`.
-  [Provider plugins](docs/provider-plugins.md) has what has been checked, and
+  [Provider plugins](docs/guides/providers/provider-plugins.md) has what has been checked, and
   how to declare a fork, proxy, or variant of either provider.
 - **One `yoyo` per repository.** Teammates can commit alongside it the ordinary
   way, but two people each running `yoyo` against one repository is not
@@ -246,7 +246,7 @@ with `gh auth login`; without them nothing is pushed.
 
 If a configured provider is outside PATH, such as desktop-bundled Codex, set its
 absolute executable path once in the project configuration. [Provider setup and
-precedence](docs/provider-plugins.md#executable-setup-and-precedence) covers
+precedence](docs/guides/providers/provider-plugins.md#executable-setup-and-precedence) covers
 terminal chats, scheduled runs, fallback providers and account login commands.
 
 CI executes this section on every change except one that touches only product,
@@ -469,7 +469,7 @@ is dropped.
 - [Running on several Claude accounts](docs/guides/configuration/several-claude-accounts.md).
 - [Working on one epic](docs/guides/epic-mode/working-on-one-epic.md) — naming an epic so the factory
   works on it alone, and following it to delivery.
-- [Provider plugins](docs/provider-plugins.md) — declaring a provider variant.
+- [Provider plugins](docs/guides/providers/provider-plugins.md) — declaring a provider variant.
 - [The v1 harness design](docs/designs/v1-harness-design.md) — the architecture.
 - [Reporting into Slack](docs/guides/slack/slack-setup.md) and [release
   notes](docs/releases/README.md).

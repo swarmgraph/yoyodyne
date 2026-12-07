@@ -343,7 +343,7 @@ reaches the channel as a note like any other, and stands for
 looked for again. An alternate on the same provider is no answer to this, since
 the same executable would start it, so an agent with no alternate on another
 provider is never moved: its turn fails with the missing executable and the
-[setup that fixes it](../../provider-plugins.md#executable-setup-and-precedence).
+[setup that fixes it](../providers/provider-plugins.md#executable-setup-and-precedence).
 A provider that starts and reports that it is not logged in is not moved by
 this: authentication is checked separately, and is handled as
 [a provider that refuses](#waiting-out-a-provider-that-refuses) as before.
@@ -598,7 +598,7 @@ passes `--config 'model_reasoning_effort="high"'` for `effort: high`, before
 or setting it empty passes no effort override, so the Codex CLI resolves its own
 configured level. Yoyo does not read the account's Codex home. Read-only Codex
 roles — reviewers and the management roles — still ignore the account's Codex
-configuration for isolation (see [provider capability validation](../../provider-plugins.md#capability-validation)),
+configuration for isolation (see [provider capability validation](../providers/what-a-provider-session-is-held-to.md#capability-validation)),
 so one with no `effort` runs at Codex's built-in level for its model, not the
 level in the account's `~/.codex/config.toml`. To run such an agent higher, set
 `effort` on it in the project configuration.
@@ -624,7 +624,7 @@ refused at configuration load with accepted values named. An unlisted selector,
 including an unverified exact model version, is refused because this build has
 no established levels or default for it. The same check covers Codex models in
 failover, developer mappings, and recurring tasks. A provider a project
-[declares](../../provider-plugins.md) inherits its adapter's effort policy.
+[declares](../providers/provider-plugins.md) inherits its adapter's effort policy.
 
 For the technical-health program manager, configure `backend: codex`,
 `model: gpt-6-astra`, `effort: high`, with failover disabled and no model-version
@@ -881,7 +881,7 @@ and `model_instructions_file`, `experimental_compact_prompt_file`, and
 reads. Nor does a developer's turn start any MCP server the account's
 `config.toml` or the worktree's `.codex/config.toml` lists: each one is turned
 off by name on every turn
-([provider plugins](../../provider-plugins.md#capability-validation)).
+([what a provider session is held to](../providers/what-a-provider-session-is-held-to.md#capability-validation)).
 
 Every record says what was loaded, by name and source, and says `none` for
 each kind where that was nothing: a run keeps the developer's as
@@ -897,7 +897,7 @@ build from before it refuses a file that carries it; `yoyo config validate` and
 `yoyo doctor` name any such part, and the product restarts it on this build
 when it moves its parts onto the build. How the CLI is
 kept from loading the rest is in
-[provider plugins](../../provider-plugins.md#codex-skills-plugins-and-instruction-files).
+[what a provider session is held to](../providers/what-a-provider-session-is-held-to.md#codex-skills-plugins-and-instruction-files).
 ### Settings, memory, skills, connectors, and instruction files a Claude Code role is given
 
 A Claude Code role is given the skills and instruction files the project names
@@ -952,7 +952,7 @@ running a build from before it refuses a file that carries it; `yoyo config
 validate` and `yoyo doctor` name any such part, and the product restarts it on
 this build when it moves its parts onto the build. How the CLI is kept from
 loading the rest is in
-[provider plugins](../../provider-plugins.md#claude-code-settings-memory-skills-connectors-and-instruction-files).
+[what a provider session is held to](../providers/what-a-provider-session-is-held-to.md#claude-code-settings-memory-skills-connectors-and-instruction-files).
 ## Relaunching a run the provider killed
 
 Not every way a provider ends an invocation is a refusal it names in advance.

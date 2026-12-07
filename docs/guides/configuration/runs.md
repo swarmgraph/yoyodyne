@@ -422,7 +422,7 @@ to. The temporary directories stay writable because a project's tests write to
 them, as they did under `workspace-write`. A read-only role is additionally
 launched from an empty directory outside the repository, with user
 configuration, execution rules, and external integrations switched off
-([provider plugins](../../provider-plugins.md#capability-validation)).
+([what a provider session is held to](../providers/what-a-provider-session-is-held-to.md#capability-validation)).
 
 The adapter resolves the cache path against the harness's checkout, refuses
 escaping worktree pointers and a redirected cache path, creates the cache
