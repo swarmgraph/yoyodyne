@@ -6,21 +6,22 @@ supports:
     - design-document-upkeep
 covers:
     - internal/artifact
-checked_at: 48e797b13c72bf0e1aca06b9fb536b27cf602369
+    - internal/doctree
+checked_at: f62075ff072e24760e46fc5a3f59fff09e537a55
 built: built
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T11:30:56.477331Z
-    reason: The new part 'Writing, approving and publishing documents' has landed on main (48e797b1), so the Documents part now links to it instead of naming it by title, as its previous revision said it would. The rest of the section is unchanged from main.
+    at: 2026-12-07T17:09:59.288795Z
+    reason: 'yoyodyne-9jik: the split of this part description landed earlier today, and the one condition still unmet is that the document tree check is described. It is added here, beside the set it reads: a fourth thing the part does, rule 7 on which findings fail the tests and when, its connections, code, tests and two traps, and internal/doctree added to the code this part covers, which no other part description covers. Read from main at f62075ff.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-07T11:30:56.477331Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5346, for document-5346.1 under the automatic approval policy
+    at: 2026-12-07T17:09:59.288795Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5453, for document-5453.1 under the automatic approval policy
 ---
 # Documents: how the harness keeps, checks, approves and publishes them
 
@@ -30,11 +31,12 @@ The product's governed documents are Markdown files in the folders the project c
 
 Writing a document under a role's authority, deciding who owns each kind, approval, replacing one section, and preparing and landing a confirmed document are described in [Writing, approving and publishing documents](writing-and-publishing-documents.md), the part description filed beside this one. That part checks each write and then records it through the store described here.
 
-This part does three things:
+This part does four things:
 
 - Reads every document in the configured folders, to any depth, into one set, then the overview's one file and the folders of docs/history named after those homes, so a retired document's id still resolves. Each folder's index file is skipped, and so is any folder named as excluded, such as the invariants folder, which keeps a form of its own. An overview anywhere but its file, another kind at that file, and a document in the history folder that has not stopped applying are each refused from the set.
 - Records a creation, revision, supersession or retirement of a document once the write has been checked, and records approvals in the header. Retiring moves the file into the history folder, clears its covered code, checked commit and parent, and records the reason as its changed line; it is refused while any Markdown file outside docs/history links to the document, naming each.
 - Reports what is wrong between documents: a document named upstream that does not exist, a document nothing connects back to the brief, and a revision recorded under a role that does not own the document.
+- Checks the document tree, as [the documents pass design](../designs/documents-pass.md) sets it out in decisions 12 to 14. Every active document outside docs/history, invariants left out, is held to these rules: it names exactly one parent that exists, and the overview names none; parents never run in a loop; every document is reachable from the overview; each parent links to each of its children; the text below the header is within its level's limit; a document covers only code inside what its parent covers, unless its parent is the overview; no code file is covered by two part descriptions; no file in docs/history is ever edited or deleted; and the `Part of:` line matches the chain of parents. `yoyo document tree` prints the tree from the overview, or from the document named, with each document's level, size against its limit, built value and state, then the documents not placed yet and what the check found.
 
 ## Rules that must hold
 
@@ -44,6 +46,7 @@ This part does three things:
 4. A part description has six sections in a fixed order and at most 16 KiB below its header. It is checked when created, when revised and when loaded; one that breaks the shape is left out of the set. A developer correcting one may change every section but this one, and the reviewer, not this code, holds that line.
 5. Broken relationships are reported, never refused. The brief, decision records and part descriptions need not trace to the brief.
 6. Limits: a file at most 512 KiB; a written body at most 128 KiB; one document per reply; a reason at most 1 KiB; a title at most 200 bytes; at most 20 documents upstream; at most 50 covered paths of 512 bytes; at most 10 work items answered; at most 8 waiting documents and 4 held per role.
+7. The tree check fails `make test` only on what is ready to hold. The history rule fails from the start. Every other tree rule is reported and fails nothing while the overview is missing or any document names no parent, and fails from the landing that places the last one. Two stay reported only even then: a `Part of:` line that does not match its chain, which the harness mends itself, and the count of code files no part description covers. That every link outside docs/history resolves is the link check's rule, not repeated here.
 
 ## What it connects to
 
@@ -51,10 +54,12 @@ This part does three things:
 - The confined repository writer.
 - The document check folder beside this part, and the status and staleness reports, which read the set.
 - The invariants, written through this folder but kept in their own form in their own folder.
+- The link check, `internal/doclink`, which the tree check uses to read which documents a parent links to, and which holds every link outside docs/history to resolve.
+- Git, read through `internal/doccoverage`, for the files the tree check counts as code and for every change made under docs/history.
 
 ## Where its code is
 
-All of it is in the documents folder, `internal/artifact`. The parts described here are:
+The store and its checks are in the documents folder, `internal/artifact`; the tree check is in `internal/doctree`. The parts described here are:
 
 - the store: reading the set, creating, revising and ending a document, and rendering its header in the short form (`store.go`);
 - the built field, what a short header keeps of the revisions and approvals and how it is worked out, the `Part of:` line under the title, and telling a placement from an amendment (`built.go`, `header.go`, `partof.go`, `placement.go`);
@@ -63,13 +68,14 @@ All of it is in the documents folder, `internal/artifact`. The parts described h
 - the shape of a part description;
 - the guide kind: filed in the guides folder or a folder inside it, owned by the architect, confirmed under the designs approval setting, supporting nothing, and kept out of the documents a work item's done-condition may not name for a developer run (that last part is in `internal/protectedpath`);
 - the overview kind: its one file, the refusals of an overview filed elsewhere, and where the files of the set are listed (`overview.go`); its approval is described in the writing and publishing part;
-- the history folder and retiring into it, with the refusal while files link to the document (`history.go`); the files linking to a document are found by `doclink.LinkingDocuments` in `internal/doclink`, which also leaves the links inside docs/history unchecked.
+- the history folder and retiring into it, with the refusal while files link to the document (`history.go`); the files linking to a document are found by `doclink.LinkingDocuments` in `internal/doclink`, which also leaves the links inside docs/history unchecked;
+- the tree check: building the tree from the set, each document's level and its limit, the rules and which of them fail (`internal/doctree/doctree.go`), and the history rule read from Git (`internal/doctree/history.go`). The command that prints the tree and the test that runs the check over this repository are in `internal/cli` (`documenttree.go`, `document_tree_repository_test.go`).
 
 The write action, ownership, approval, publication and section replacement (`write.go`, `ownership.go`, `approval.go`, `publication.go`, `section.go`) are described in the writing and publishing part. The same folder also holds code neither description yet covers: revisions that only give goals identifiers, rewordings marked consistent with intent, writing an invariant, and linked revisions. A developer changing any of those reads the code first, and adds what it does to the part that covers it in the same change.
 
 ## How to test it
 
-Run the project's Go tests for the documents folder. The overview's tests are in `overview_test.go` and retiring's in `history_test.go`. A change to ownership, approval or publication is tested as the writing and publishing part says.
+Run the project's Go tests for the documents folder and for `internal/doctree`. The overview's tests are in `overview_test.go` and retiring's in `history_test.go`. The tree check over this repository's own documents is `internal/cli/document_tree_repository_test.go`, which `make test` runs. A change to ownership, approval or publication is tested as the writing and publishing part says.
 
 ## Known traps
 
@@ -82,3 +88,5 @@ Run the project's Go tests for the documents folder. The overview's tests are in
 - **A guide that names something it supports is refused**, and so is a `built` value other than the three (`proposed`, `partly built`, `built`; `history` is not one), or `built` on the brief, goals, non-goals or rules. Guides are not one of the protected folders, so a developer's change may touch them, and the landing route takes a change wholly inside the guides folder as a document landing.
 - **Unknown header keys are refused**, so a mistyped field fails visibly. A byte order mark before the header is allowed.
 - **The history folder's name for a kind is the name of its home**, so a guide in a folder inside `docs/guides` moves to docs/history/guides and a goals document under `docs/product/goals` to docs/history/product. Only those folders are read as documents; anything else in docs/history is not.
+- **A level comes from the kind first, then the depth.** The overview is level 0 with 12 KiB; a part description and the brief, goals, non-goals and rules are level 1 with 16 KiB, wherever they sit; any other document is its depth under the overview, at least 2, with 60 KiB. A header naming two parents is refused by the loader, and the tree check names that file too, so the reason is visible.
+- **The history rule cannot always tell.** On a checkout made without its whole history that lacks the commit which created docs/history, the committed edits are not read, and the check says so rather than passing them as none; uncommitted edits are still read. The merge queue's checks run with the whole history, so every landing is held to it.
