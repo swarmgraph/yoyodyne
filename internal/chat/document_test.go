@@ -988,6 +988,45 @@ func TestASectionRevisionIsCheckedAgainstTheWholeDocumentItLeaves(t *testing.T) 
 	}
 }
 
+// A document held until a work item closes is not refused at writing for a
+// link that leads nowhere, which is kept to be said with the answer to its
+// write; a coined word in it is still refused, and the same document not held
+// is refused for the link as before.
+func TestAHeldDocumentIsRefusedAtWritingForAWordButNotForALink(t *testing.T) {
+	t.Parallel()
+
+	options, repository := documentOptions(t, &fakeBackend{})
+	withRegister(t, repository)
+	session := openTestSession(t, options)
+	hold := &artifact.SendingHold{UntilClosed: "yoyodyne-move", Reason: "the guide moves first"}
+	write := func(body string, hold *artifact.SendingHold) artifact.Write {
+		return artifact.Write{Action: artifact.WriteCreate, ID: "held-design", Kind: artifact.KindDesign, Title: "Held design", Directory: "docs/designs", Body: body, Reason: "drafted", Hold: hold}
+	}
+	const linked = "# Design\n\nSee [the guide](../guides/publishing.md)."
+
+	if err := session.checkDocument(write(linked, hold)); err != nil {
+		t.Fatalf("a held document was refused for a link: %v", err)
+	}
+	if links := session.heldLinks["held-design"]; links == nil || len(links.Problems) != 1 || links.Problems[0].Line != 3 || links.Problems[0].Rule != documentcheck.RuleLinks {
+		t.Fatalf("held links = %#v, want the link and its line kept to be said", links)
+	}
+	said := session.heldLinksSaid(&writeRecord{pending: PendingWrite{ID: "document-1.1", Write: write(linked, hold)}})
+	if !strings.Contains(said, "line 3:") || !strings.Contains(said, "held until yoyodyne-move closes") || !strings.Contains(said, "checked again against the target branch") {
+		t.Fatalf("said = %q, want the link, its line, and when it is checked again", said)
+	}
+
+	err := session.checkDocument(write("# Design\n\nNothing is wedged; see [the guide](../guides/publishing.md).", hold))
+	var refused *documentcheck.Refusal
+	if !errors.As(err, &refused) || len(refused.Problems) != 1 || refused.Problems[0].Rule != documentcheck.RuleCoinedWords {
+		t.Fatalf("a coined word in a held document: %#v, %v, want it refused for the word alone", refused, err)
+	}
+
+	err = session.checkDocument(write(linked, nil))
+	if !errors.As(err, &refused) || len(refused.Problems) != 1 || refused.Problems[0].Rule != documentcheck.RuleLinks {
+		t.Fatalf("a document not held: %#v, %v, want it refused for the link", refused, err)
+	}
+}
+
 // A written document's record keeps when it was written, the work items it
 // names, and the document it revises with the file it is read from, so a pass
 // that looks for disagreement with admitted work needs nothing else.

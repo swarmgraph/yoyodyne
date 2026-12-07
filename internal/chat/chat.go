@@ -27,6 +27,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/capability"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/console"
+	"github.com/mason-bryant/yoyodyne/internal/documentcheck"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/evaluation"
 	"github.com/mason-bryant/yoyodyne/internal/exchange"
@@ -905,6 +906,11 @@ type Session struct {
 	// told collects what the owning role is told while PublishApproved runs, so
 	// the operator who just approved a document reads it too; nil otherwise.
 	told *strings.Builder
+	// heldLinks is, for each document held until a work item closes in the
+	// block being written, the links the check at writing found leading nowhere,
+	// which do not refuse it and are said with the answer to its write
+	// (checkDocument, heldLinksSaid).
+	heldLinks map[string]*documentcheck.Refusal
 	// concerns is what the product manager has raised instead of proposing, and
 	// whether the operator has answered it. It is kept the same way and for the
 	// same reason: a question nobody answered is a loose end, not silence.
