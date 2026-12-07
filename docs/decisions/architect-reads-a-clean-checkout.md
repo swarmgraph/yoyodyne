@@ -11,48 +11,26 @@ covers:
     - internal/backend/codex
     - internal/chat/readcheckout.go
     - internal/gitworktree/readcheckout.go
-checked_at: cdd64b82f404d278a4ed39452693cca18f5617cc
+checked_at: 3331b9faec6fee865e9be38e6315d18def2415a3
+built: built
+parent: conversations
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-03T19:11:12.783994Z
-      reason: 'Ruling for the architect''s access to the code (yoyodyne-vtho), asked for by the operator on December 3 at about 11:05 PST: the architect''s conversation gets the reviewer''s reading tools in one clean checkout of main at a recorded commit, with how reads are recorded, how they count toward compaction, and the build pieces that follow.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T21:26:12.699749Z
-      reason: 'For the read-access piece (yoyodyne-eslc): the developer reported on December 3 that Codex''s reading profile can read the whole machine apart from the services folder. Point 6 now says the architect gets reading tools only where the sandbox keeps reads inside the checkout, so on Codex it gets none until such a profile exists, and records why relying on the October 2 acceptance was rejected. Points 1 to 5 are unchanged.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T22:34:27.992167Z
-      reason: Point 5 said tool results count toward compaction through the context size the provider reports after each turn. The landed grant piece for the architect's read access (yoyodyne-eslc) counts them in bytes, added to the harness's own measure of the session against the existing session budget, which is what the point's own words about the existing rule applying unchanged meant. Read from internal/chat/compact.go at 9bda2e432b46. Point 5 now describes the code; points 1 to 4 and 6 are unchanged.
-    - action: amended
-      by: architect
-      at: 2026-12-04T19:11:33.986317Z
-      reason: 'Point 11 of the design corrections item (yoyodyne-jaxl): build piece 2 said the reviewer''s reading profile is given for every adapter that has one, which contradicts point 6 and the code at main 7398b1fe, where only an adapter whose sandbox confines reads to the checkout gives them (Claude Code yes, Codex no). The Context section also still said the code had not been read. Both now describe the code, and the build pieces say all three are built and where. Points 1 to 6 are unchanged.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-12-03T19:11:12.783994Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4785, for document-4785.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-12-03T21:26:12.699749Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4906, for document-4906.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-12-03T22:34:27.992167Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4972, for document-4972.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-12-04T19:11:33.986317Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5139, for document-5139.1 under the automatic approval policy
+revision: 4
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-07T12:35:41.011601Z
+    reason: 'Placement in the document tree, under decision 4 of the documents pass design (yoyodyne-okuj): this decision record goes under the conversations part and is marked built. All three build pieces were checked again at main 3331b9fa on December 7, 2026 and are still present. Only the Build pieces section changes, to record that check and the placement; the decision and the code it covers are unchanged.'
+approved:
+    policy: approvals.designs
+    revision: 4
+    by: harness
+    at: 2026-12-07T12:35:41.011601Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5382, for document-5382.1 under the automatic approval policy
 ---
 # The architect's conversation reads one clean checkout of main, with the reviewer's access and no more
+
+Part of: conversations
 
 ## Context
 
@@ -84,7 +62,7 @@ This record was first written from the work item and the existing designs, befor
 
 ## Build pieces
 
-Each was sized to the work item size rule, about 300 to 600 changed lines. All three are built, as main read at commit 7398b1fe on December 4, 2026.
+Each was sized to the work item size rule, about 300 to 600 changed lines. All three are built. They were first checked at main commit 7398b1fe on December 4, 2026, and checked again at main commit 3331b9fa on December 7, 2026, when this record was placed under the conversations part, whose code briefs the architect's turns and counts what their tools return toward compaction.
 
 1. **The checkout keeper.** Create the product's clean checkout of main, move it between turns as decision 3 says, record the commit on each architect turn and in its account, and repair or recreate it when it is missing or dirty. Built in `internal/gitworktree/readcheckout.go`.
 2. **The grant through each adapter that confines reads.** Give the architect's turns the reviewer's reading tools pointed at that checkout, only through an adapter whose sandbox keeps reads inside the checkout, as decision 6 says; every other adapter gives none and the architect keeps the repository read block. Record the paths and searches the provider reports, and count tool results toward compaction as decision 5 says. Tests show a write, a network call and a read outside the checkout each refused. Built: an adapter says it confines reads by implementing `CheckoutReadsGiver` in `internal/backend/readcheckout.go`, and one that does not implement it gives no tools. Claude Code implements it in `internal/backend/claudecode/backend.go`, and its tests in `internal/backend/claudecode/checkoutreads_test.go` show the three refusals. Codex does not implement it, and `internal/backend/codex/checkoutreads_test.go` shows it gives none.
