@@ -6,21 +6,21 @@ supports:
     - v1-harness-design
 covers:
     - internal/artifact
-checked_at: 1692b5321ec1fd1a238d410a8a6d4a12f443055d
+checked_at: 8144d940ec786905bd6e02ea6515c1596337654a
 built: built
 status: active
-revision: 16
+revision: 17
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T08:18:25.343074Z
-    reason: 'yoyodyne-okuj: the short-header build (yoyodyne-ill2, c21071ca, Dec 6 22:57 PST) added the placement record, which the contract did not mention. Checked against internal/artifact/placement.go, header.go, store.go, publication.go and internal/staleness at 1692b532. Only this section changes; the enforced list''s ''short header on every write'' already covers it.'
+    at: 2026-12-07T16:00:49.222344Z
+    reason: 'Approved amendment-68ef85a0: the follow-up yoyodyne-2da2 makes a revision a placement only where parent or built moves, so the interim sentence about unchanged resends is dropped. Held until that follow-up closes so the contract never describes code main lacks.'
 approved:
     policy: approvals.designs
-    revision: 16
+    revision: 17
     by: harness
-    at: 2026-12-07T08:18:25.343074Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5308, for document-5308.1 under the automatic approval policy
+    at: 2026-12-07T16:00:49.222344Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5426, for document-5426.1 under the automatic approval policy
 ---
 # The artifact contract: specification shape and identity
 
@@ -48,7 +48,7 @@ Every write produces the short header. It keeps the latest of each thing a reade
 
 Revision numbers only rise, an approval names a revision the document has had, and one revision is approved once. The status agrees with the latest revision. A header written in the older long form, listing every revision and approval, still reads, and the next write of that document shortens it. The design and the reasons are in [the documents pass](documents-pass.md), decision 3.
 
-A revision that only places a document in the document tree is recorded as a placement, not an amendment. The harness decides this itself from what it is about to write, whatever the writer called the write: a revision is a placement when the text below the header is exactly what it was apart from the `Part of:` line, and the header differs only in `parent`, `built` and being shortened, with the kind, title, `supports`, `covers`, `checked_at` and status unchanged. Nothing a role says makes a revision a placement, and nothing it says stops one being one. A placement raises `revision` and moves none of `changed`, `amended` or `since`. The stale report does not count it as a change for anything downstream, and does not count it as the owner having read what changed upstream. On a document the Lead Product Manager owns, a placement carries the intent mark an amendment would, and is confirmed by the same three cases as any of her revisions (point 3 below). A document sent again with nothing changed is recorded as a placement too, until the documents pass's follow-up tells the two apart. Why placements are kept apart from amendments is in the documents pass, decision 4.
+A revision that only places a document in the document tree is recorded as a placement, not an amendment. The harness decides this itself from what it is about to write, whatever the writer called the write: a revision is a placement when the text below the header is exactly what it was apart from the `Part of:` line, the header differs only in `parent`, `built` and being shortened, with the kind, title, `supports`, `covers`, `checked_at` and status unchanged, and at least one of `parent` or `built` differs from the header it replaces. Nothing a role says makes a revision a placement, and nothing it says stops one being one. A placement raises `revision` and moves none of `changed`, `amended` or `since`. The stale report does not count it as a change for anything downstream, and does not count it as the owner having read what changed upstream. On a document the Lead Product Manager owns, a placement carries the intent mark an amendment would, and is confirmed by the same three cases as any of her revisions (point 3 below). A document sent again with neither `parent` nor `built` changed is not a placement: it is an ordinary revision, which replaces `changed`. Why placements are kept apart from amendments is in the documents pass, decision 4.
 
 ### Fields that name code, and how much of it is built
 
