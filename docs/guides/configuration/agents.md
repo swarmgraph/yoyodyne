@@ -141,7 +141,7 @@ agents:
 every agent did before this key existed. Nothing acquires side threads by
 inheriting a bundle or by upgrading the executable — which roles are worth
 answering two questions at once is a judgement about the work, exactly as
-[failover](../../configuration/recovery.md#serving-a-turn-from-a-permitted-alternate-model) is. Stating it empty
+[failover](recovery.md#serving-a-turn-from-a-permitted-alternate-model) is. Stating it empty
 in a later layer removes an inherited choice and puts the agent back to queueing.
 A value that is neither word is refused at load, naming the two that are.
 `yoyo agent list` says which agents hold side threads.
@@ -190,8 +190,8 @@ an agent holds a limited number at once; both are the harness's defaults and
 neither is configurable here yet. A side turn is otherwise a provider invocation
 like any other: the spending pause and your holds can stop it, it is priced from what
 the provider reported and listed beside the conversations in the cost surfaces,
-and it is served by the agent's [permitted alternate](../../configuration/recovery.md#serving-a-turn-from-a-permitted-alternate-model)
-and [pinned version](../../configuration/recovery.md#pinning-an-agent-to-a-model-version) exactly as a main turn
+and it is served by the agent's [permitted alternate](recovery.md#serving-a-turn-from-a-permitted-alternate-model)
+and [pinned version](recovery.md#pinning-an-agent-to-a-model-version) exactly as a main turn
 is.
 
 ## How long an agent's turns and calls may take
@@ -1423,10 +1423,10 @@ in the role's own conversation, under the account that role's agent names,
 holding the authority the role holds and reading the persona it reads — so
 configuration still selects and never widens what a role may do. The
 [account pool](#pooling-work-across-several-accounts) and the
-[failover rules](../../configuration/recovery.md#serving-a-turn-from-a-permitted-alternate-model) apply
+[failover rules](recovery.md#serving-a-turn-from-a-permitted-alternate-model) apply
 unchanged: a pass whose model has no capacity is served by the agent's
 alternate where it has enabled one. Two things follow from the model being
-another one. A [pinned version](../../configuration/recovery.md#pinning-an-agent-to-a-model-version) is a
+another one. A [pinned version](recovery.md#pinning-an-agent-to-a-model-version) is a
 version of the agent's own family, so a task naming another model carries no
 pin — and a task naming the agent's own model keeps it. And an alternate that
 *is* the task's model, on the agent's own provider, is dropped for that pass,

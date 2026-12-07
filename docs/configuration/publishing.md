@@ -79,7 +79,7 @@ With both on, a run works like this:
    integration also gate the merge, and the remote target is checked again right
    before the call, so a target that moved in the meantime refuses the merge
    rather than having the forge reconcile it. That holds of a merge
-   [reissued after a dropped connection](recovery.md#waiting-out-a-network-that-dropped)
+   [reissued after a dropped connection](../guides/configuration/recovery.md#waiting-out-a-network-that-dropped)
    too: the check is made again on each attempt rather than once in front of
    them, so what authorizes a merge made after a wait is a reading of the target
    taken after that wait.
@@ -359,7 +359,7 @@ whoever decides which history is right.
 If a promotion onto an unprotected target cannot be published — the forge is
 unreachable, the remote target moved, or the forge refused the merge — the run
 still succeeds and closes its item, and reports an *outstanding publication*. A forge that could not be reached
-is [waited out and asked again](recovery.md#waiting-out-a-network-that-dropped) first, so
+is [waited out and asked again](../guides/configuration/recovery.md#waiting-out-a-network-that-dropped) first, so
 an outstanding publication over a dropped connection is one that went on being
 dropped rather than one reset the next attempt would have survived. The change is integrated where
 it counts; only its publication is unfinished, and it is reconciled by hand.
