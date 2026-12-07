@@ -7,48 +7,26 @@ supports:
 covers:
     - internal/orchestrator/mergequeueorder.go
     - internal/orchestrator/mergequeuedocumentbatch.go
-checked_at: 0fd4a681cc05ae011e2423b96a6767dac52619e5
+checked_at: c52a45caa1cb4dd0446a1a4c59a22caa40287a48
+built: built
+parent: merge-queue
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-11-22T23:31:45.107341Z
-      reason: 'Rules the operator''s two questions of November 22 on the merge queue: documents stay in the one queue, with landing them together and taking turns with code finished first; the order running today is not kept and the ruled order stands; GitHub''s merge queue is not adopted now, with what moving would take and the measured wait that would reopen it. Written from reads at main 7d182b7d1.'
-    - action: amended
-      by: architect
-      at: 2026-11-29T00:38:06.07053Z
-      reason: 'yoyodyne-ifd.429.320: decision 2 still began the queue order with four hours by age, which the operator''s November 27 direction to land in backlog order removed, and this record says it decides where it differs from the design. Decision 2 now states the backlog order and why the age rule went; documents landing together and taking turns with code still hold. Alternatives and reviewer checks follow. Reviewer report 29c3f9ec. Read at main 16d3be149e0a.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T01:44:25.124386Z
-      reason: 'Reviewer report 9f2ec2a5 on the scheduled document pass (yoyodyne-ihd7.5): it builds the upkeep design''s rule that a document entry never starts ahead of code already waiting, while decision 2 still said documents take turns with code. Decision 2 and decision 1 now say documents never start ahead of waiting code; taking turns is a rejected alternative, and the reviewer check follows. Held until that item closes, so the record never runs ahead of the code.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T19:39:45.654355Z
-      reason: 'Names the code this decision covers, for naming the code each design covers (yoyodyne-ihd7.8): the queue order file, where the age rule is removed and documents never start ahead of waiting code, and the document batch file, where up to eight waiting documents land together. Both read at main 0fd4a681cc05 and found to match decisions 1 and 2. The section text is unchanged; only the covered code is added.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-11-22T23:31:45.107341Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3601, for document-3601.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-11-29T00:38:06.07053Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4398, for document-4398.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-12-03T01:44:25.124386Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4483, for document-4483.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-12-03T19:39:45.654355Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4821, for document-4821.1 under the automatic approval policy
+revision: 4
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-07T13:15:01.871461Z
+    reason: 'Placing every existing document in the document tree (yoyodyne-okuj): puts this decision under the merge queue part and marks it built. Checked at main e0e441e0: the queue order file removes the age rule and never starts a document ahead of waiting code, and the document batch file lands up to eight documents together. Decision 2''s list of what was to be done still showed the order fix and landing documents together as waiting; both have landed, so the list now says so and names the one step left. No ruling changes.'
+approved:
+    policy: approvals.designs
+    revision: 4
+    by: harness
+    at: 2026-12-07T13:15:01.871461Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5389, for document-5389.1 under the automatic approval policy
 ---
 # Documents and code in one merge queue, and GitHub's merge queue
+
+Part of: merge-queue
 
 Ruled by the architect on November 22, 2026, at the operator's request through his assistant at 2:30 PM PST, on two questions he asked after saying the merge queue seemed a bottleneck. It serves the milestone goal of a week in which no hour passes with ready work waiting, and the goal of integrating successful work automatically. Until [integration through a merge queue](../designs/integration-through-a-merge-queue.md) is revised to match, this record decides where the two differ.
 
@@ -88,11 +66,11 @@ Code entries land in the backlog's order. Waiting documents still land together.
 
 While the order fix waited, the architect sent no new revisions for the review of every design against the code (yoyodyne-ifd.437.84), so they added nothing to the line.
 
-To be done, in this order, for the Lead Product Manager to schedule:
+What has been done, and what is left:
 
-1. Land the order fix (yoyodyne-ifd.429.266).
-2. Landing waiting documents together, the design's build piece for it, admitted if it is not yet.
-3. After three working days, read the daily wait for each kind of entry from the queue's records, as the design already requires.
+1. The order fix (yoyodyne-ifd.429.266) landed as pull request #2683. In `internal/orchestrator/mergequeueorder.go` the age rule is removed, and a document goes ahead of code that is not priority 0 only where that code was admitted after it, so it never starts ahead of code already waiting.
+2. Landing waiting documents together landed with the batched landings piece (yoyodyne-ifd.429.267.3). In `internal/orchestrator/mergequeuedocumentbatch.go` one document candidate carries up to eight entries.
+3. Still to do: read the daily wait for each kind of entry from the queue's records, as the design already requires. Decision 3 is reconsidered from those figures.
 
 ## Decision 3: not GitHub's merge queue, for now
 
