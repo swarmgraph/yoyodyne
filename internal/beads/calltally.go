@@ -16,7 +16,7 @@ import (
 // copy of the store over 1 GB with nothing else running, every read the
 // reconcile sweep makes answers in under 7 seconds, and the same reads on the
 // live store have waited minutes behind other processes
-// (docs/diagnoses/yoyodyne-ifd-428-126-4-14-1-reconcile-tracker-waits.md). A
+// (docs/history/diagnoses/yoyodyne-ifd-428-126-4-14-1-reconcile-tracker-waits.md). A
 // command bounded as a whole, as the maintenance pass bounds `yoyo reconcile`,
 // ends as timed out with nothing said about where its time went unless each
 // call is accounted for as it ends. A CallTally is that account.

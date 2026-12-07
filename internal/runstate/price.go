@@ -254,7 +254,7 @@ func (t *TokenUsage) Merge(other TokenUsage) {
 // total. Every terminal recorded on this machine was checked against them
 // before they were written down: 1,317 of 1,399 opus-5 invocations and 484 of
 // 485 fable-5 invocations price to a single base rate within one per cent
-// under exactly these weights (docs/diagnoses/yoyodyne-ifd-424-one-shot-cache-reads.md).
+// under exactly these weights (docs/history/diagnoses/yoyodyne-ifd-424-one-shot-cache-reads.md).
 // A cache write whose lifetime the terminal did not record is weighted as the
 // shorter one, which is the provider's default lifetime and the lower of the
 // two premiums.

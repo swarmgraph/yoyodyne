@@ -55,7 +55,7 @@ export GOTOOLCHAIN
 # harness's own `make test` has reached 1,170 seconds, and on a busier machine
 # `make race` has needed about 26.5 minutes, and later about 40 to 46 minutes at
 # load averages of 25 to 45, past this limit.
-# docs/diagnoses/yoyodyne-ifd-429-69-orchestrator-test-limit.md has the first
+# docs/history/diagnoses/yoyodyne-ifd-429-69-orchestrator-test-limit.md has the first
 # figures and the load they were taken at.
 #
 # So `make race` now splits that package into RACE_PARTS parts run side by side

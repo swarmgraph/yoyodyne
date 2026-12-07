@@ -934,7 +934,7 @@ policy above is enforced rather than asked for, and the remaining manual part is
 only the tables' *line numbers*, which the checker has no opinion about.
 `make check` carries it too, since `check` is `fmtcheck test race vet` and
 `test` is what runs it. yoyodyne-ifd.310 was admitted to arrange exactly that
-and found it already done; [the diagnosis](diagnoses/yoyodyne-ifd-310-link-checker-already-in-the-gate.md)
+and found it already done; [the diagnosis](history/diagnoses/yoyodyne-ifd-310-link-checker-already-in-the-gate.md)
 records how that was established, and why the `scripts/check-doc-links.py` the
 reports named is on three preserved branches rather than on main.
 

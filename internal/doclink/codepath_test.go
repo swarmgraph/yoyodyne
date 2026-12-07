@@ -150,7 +150,7 @@ func TestDocumentsOutsideTheRuleAreNotHeldToIt(t *testing.T) {
 	t.Parallel()
 
 	root := codePathRepository(t)
-	for _, document := range []string{"docs/designs/old.md", "docs/decisions/old.md", "docs/releases/v0.1.0.md", "docs/diagnoses/old.md", "docs/operations.md", "internal/doclink/README.md"} {
+	for _, document := range []string{"docs/designs/old.md", "docs/decisions/old.md", "docs/releases/v0.1.0.md", "docs/diagnoses/old.md", "docs/history/diagnoses/old.md", "docs/operations.md", "internal/doclink/README.md"} {
 		write(t, root, document, "# Old\n\nThe code was in `internal/doclink/gone.go`.\n")
 	}
 

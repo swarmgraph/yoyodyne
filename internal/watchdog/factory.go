@@ -9,7 +9,7 @@ package watchdog
 // nothing, and nothing said so for twelve hours; it was read then as the
 // tracker's listings timing out, and was the machine asleep with one pass
 // holding the watch's poll across the sleep
-// (docs/diagnoses/yoyodyne-ifd-433-20-tracker-listing-timeouts.md). Either way
+// (docs/history/diagnoses/yoyodyne-ifd-433-20-tracker-listing-timeouts.md). Either way
 // the check has to stand apart from what stopped. It reads only the run records
 // and the sweep log, asks no tracker and
 // no provider, and runs on the supervisor's own poll rather than inside the

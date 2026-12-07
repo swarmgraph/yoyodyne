@@ -1895,7 +1895,7 @@ base commit, not against what happens to be uncommitted: the harness commits
 each attempt before the reviewer sees it, whatever `approvals.publishing` says,
 so a committed change judged with a clean status is a change that was present,
 and a repair verdict on it spends a round
-([the counters of the first such run](../../diagnoses/yoyodyne-ifd-399-empty-diff-rule-is-base-relative.md)
+([the counters of the first such run](../../history/diagnoses/yoyodyne-ifd-399-empty-diff-rule-is-base-relative.md)
 say so).
 
 The last two are about the reservation a grant makes rather than about a

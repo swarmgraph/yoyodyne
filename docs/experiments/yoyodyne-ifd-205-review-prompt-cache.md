@@ -9,7 +9,7 @@ yoyodyne-ifd.424 on 2026-09-20, over the 638 review invocations recorded since
 this change merged: the review phase's cache-read share rose from 0.50% to
 27.45%, every review reads its shared prefix back, and what it goes on writing
 for nobody is the patch it is judging.
-[`docs/diagnoses/yoyodyne-ifd-424-one-shot-cache-reads.md`](../diagnoses/yoyodyne-ifd-424-one-shot-cache-reads.md)
+[`docs/history/diagnoses/yoyodyne-ifd-424-one-shot-cache-reads.md`](../history/diagnoses/yoyodyne-ifd-424-one-shot-cache-reads.md)
 is the measurement, the cost of that write, and the lifetime change made on it.**
 
 ## What was wrong

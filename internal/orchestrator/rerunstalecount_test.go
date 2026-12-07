@@ -10,7 +10,7 @@ import (
 
 // The count a decided re-run is refused by is read from the run records each
 // time the re-run is asked, never from the refusal an earlier attempt left on
-// the item's record. See docs/diagnoses/yoyodyne-ifd-428-99-36-decided-rerun-refused-for-slots.md.
+// the item's record. See docs/history/diagnoses/yoyodyne-ifd-428-99-36-decided-rerun-refused-for-slots.md.
 
 // recordStaleCapacityRefusal leaves on the item's record the refusal a full
 // harness wrote once, under a larger limit than the one configured now.

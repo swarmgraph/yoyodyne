@@ -54,7 +54,7 @@ failed to open database: embeddeddolt: init schema: embeddeddolt: open db: faile
 ```
 
 That refusal is the run's sandbox doing its job. Do not look for a way round it;
-there is none (`docs/diagnoses/yoyodyne-ifd-206-coined-terms-sweep.md`).
+there is none (`docs/history/diagnoses/yoyodyne-ifd-206-coined-terms-sweep.md`).
 
 What a developer run uses instead:
 
@@ -103,7 +103,7 @@ bd update <id> --notes="what you want to record"          # DESTROYS everything 
 An item records the goal it serves as a `Goal served:` line in its notes, so a
 replacement can erase that with it. It has happened twice, to eighteen items, every
 time from `bd update --notes=` typed into an agent session
-(`docs/diagnoses/yoyodyne-ifd-122-goal-attribution-loss.md`).
+(`docs/history/diagnoses/yoyodyne-ifd-122-goal-attribution-loss.md`).
 
 `yoyo goals guard` refuses every recognized `bd update --notes` replacement,
 even one carrying a `Goal served:` line. Notes are append-only: preserve every
@@ -135,7 +135,7 @@ bd update <id> --status=open                                                    
 On 2026-09-18 an operator's script outside the repository did exactly that to
 four items in a day, reopening two whose changes had merged and releasing two
 that were waiting on a person
-(`docs/diagnoses/yoyodyne-ifd-392-status-rewrites-by-the-carry-out-queue.md`).
+(`docs/history/diagnoses/yoyodyne-ifd-392-status-rewrites-by-the-carry-out-queue.md`).
 Every status change the harness makes carries its note on the same command
 (`internal/beads/client.go`), and its re-run and repair commands claim the item
 themselves, so nothing has to reopen an item before asking the harness to run
@@ -153,7 +153,7 @@ not carry goes there, check logs first among them.
 machine. On 2026-09-01 two runs five seconds apart both wrote
 `$TMPDIR/probe-check.log`, and one reported a broken toolchain from the other's
 compile error while its own `make check` passed
-(`docs/diagnoses/yoyodyne-ifd-238-probe-verdict-crosstalk.md`). The worktree is
+(`docs/history/diagnoses/yoyodyne-ifd-238-probe-verdict-crosstalk.md`). The worktree is
 not a substitute either: a scratch file there is untracked content every reviewer
 is shown.
 

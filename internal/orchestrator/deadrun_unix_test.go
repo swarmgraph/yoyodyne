@@ -555,7 +555,7 @@ func TestTheSweepSettlesAnAnsweredForgeWaitNothingCarriesOn(t *testing.T) {
 // it once the tracker answers. Swept hours past the grace, at its review, it is
 // left exactly as it was — its phase, its review, its identity, its counters.
 // This is the shape the run of stopped-run delivery (yoyodyne-5v6) was ended in
-// (docs/diagnoses/yoyodyne-06m-tracker-read-park-ended-on-age.md).
+// (docs/history/diagnoses/yoyodyne-06m-tracker-read-park-ended-on-age.md).
 func TestTheSweepLeavesATrackerReadParkToThePull(t *testing.T) {
 	t.Parallel()
 

@@ -101,8 +101,8 @@ auto-merge](#optional-publishing-and-auto-merge) has what it needs.
   how to declare a fork, proxy, or variant of either provider.
 - **One `yoyo` per repository.** Teammates can commit alongside it the ordinary
   way, but two people each running `yoyo` against one repository is not
-  supported yet: claims, reports, budgets, and the merge lock stay on the
-  machine that made them. [Team mode
+  supported yet, because each machine does not yet publish its copy of the
+  tracker for the others. [Team mode
   scope](docs/guides/team-mode/team-mode-scope.md#what-v1-supports-meanwhile) has the details.
 - **Any language.** The harness only runs the shell commands you declare as
   `checks` and reads their exit codes.

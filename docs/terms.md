@@ -14,14 +14,14 @@ front of a reader with no definition anywhere, so somebody meeting it has
 nowhere to go.
 
 The inventory this was seeded from is
-[the yoyodyne-ifd.206 sweep](diagnoses/yoyodyne-ifd-206-coined-terms-sweep.md),
+[the yoyodyne-ifd.206 sweep](history/diagnoses/yoyodyne-ifd-206-coined-terms-sweep.md),
 which measured every term below across the tracker, the governed documents, the
 Go source, and command output. Its governed-document figures were a floor rather
 than a count: the scan looked for one spelling of each term, so `minute-zero`
 went past it, and two documents were written after it ran. The governed homes
 were measured again on 2026-08-31 under yoyodyne-ifd.220, tolerant of how a
 term's parts are spaced, and
-[what that re-run found](diagnoses/yoyodyne-ifd-206-coined-terms-sweep.md#the-yoyodyne-ifd220-re-run)
+[what that re-run found](history/diagnoses/yoyodyne-ifd-206-coined-terms-sweep.md#the-yoyodyne-ifd220-re-run)
 is what this document is now written against: **25 occurrences of 6 terms** in
 the prose the check reads, every one of them a term with a row below.
 
@@ -367,8 +367,8 @@ It reads the guides for a few terms only, since yoyodyne-ifd.360: the README
 and every Markdown file under `docs/` outside the homes above, this document,
 [the vocabulary inventory](vocabulary-inventory.md) — which names every coined
 term, the retired ones included, because deciding about each is its purpose —
-and the records under `docs/diagnoses`, `docs/experiments`, and
-`docs/releases`. A guide is held to the register only for a term the check
+and the records under `docs/diagnoses`, `docs/experiments`, `docs/history`
+and `docs/releases`. A guide is held to the register only for a term the check
 marks as used in the guides — today `re-arm`, and the three retired by the item
 retiring them (yoyodyne-ifd.437.17), `environmental stop`, `idle bound`, and
 `stall continuation`, which the guides had been written with — so a guide that
@@ -393,7 +393,7 @@ It also reads for terms nobody has listed yet, in one shape: a compound, letters
 joined by hyphens. It reads every string literal holding a space in the Go
 source under `cmd` and `internal`, the personas under `internal/config/builtin`
 and `.yoyodyne/personas`, the guides (not the records under `docs/diagnoses`,
-`docs/experiments`, and `docs/releases`, this register, or the vocabulary
+`docs/experiments`, `docs/history` and `docs/releases`, this register, or the vocabulary
 inventory), and the governed documents, and refuses a
 compound nothing accounts for, naming the file and the line. A compound is
 accounted for by a row in either table above, by a term in the vocabulary

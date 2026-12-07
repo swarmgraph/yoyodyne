@@ -22,7 +22,7 @@ package triage
 // however that decision is gated: on 2026-09-26 four decided entries, each read
 // as critical for a gate that would not clear on its own, filled the window ahead
 // of 29 stoppages nobody had decided
-// (docs/diagnoses/yoyodyne-ifd-428-38-decided-entries-filled-the-docket-window.md).
+// (docs/history/diagnoses/yoyodyne-ifd-428-38-decided-entries-filled-the-docket-window.md).
 // A stoppage she decided to wait on is listed after both, until the wait runs
 // out: on 2026-10-01 eleven stopped runs she had waited on filled the top of
 // every docket, because a wait closed only a publication and every other entry

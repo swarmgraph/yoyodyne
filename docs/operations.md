@@ -619,7 +619,7 @@ Each pass takes sixteen steps, in this order, and each is recorded:
   tracker call opens the whole store, so one nobody cleans up makes every call
   slower and every wait behind bd's lock longer: the primary checkout's had
   grown to 885 MB, and a cleaned copy answered reads one and a half to five
-  times faster ([the diagnosis](diagnoses/yoyodyne-6u7-tracker-timeouts.md)).
+  times faster ([the diagnosis](history/diagnoses/yoyodyne-6u7-tracker-timeouts.md)).
   The cleanup deletes no work item, note, or history: listings, items, and
   `bd history` read the same after it as before. It is due once the store has
   grown `grown_megabytes` since the last cleanup left it, or `every` has passed
@@ -3734,7 +3734,7 @@ enables automatic exports can still rewrite the whole export while holding the
 lock. A listing
 queued behind these commands can be killed at its bound seconds before it would
 have answered.
-[The diagnosis](diagnoses/yoyodyne-ifd-433-20-tracker-listing-timeouts.md)
+[The diagnosis](history/diagnoses/yoyodyne-ifd-433-20-tracker-listing-timeouts.md)
 records the earlier behavior, when every harness write also exported; the
 [snapshot section](#tracker-export-snapshots-and-abandoned-temporary-files)
 describes the current behavior.
@@ -3791,7 +3791,7 @@ it was stopped at its limit, with the command the process was started as.
 one process into the store at a time, and a bd that finds it taken sleeps and
 tries again rather than waiting in line, so with a few calls waiting the one
 that has waited longest can lose to newcomers until its limit stops it
-([the diagnosis](diagnoses/yoyodyne-ifd-428-126-4-24-slow-listings.md)). So
+([the diagnosis](history/diagnoses/yoyodyne-ifd-428-126-4-24-slow-listings.md)). So
 every harness process takes a ticket under the store's `yoyodyne-writes/turns/`
 before it starts bd, and starts it only when no earlier ticket is still held;
 at most one of the harness's bd processes is then waiting on bd at a time. A
@@ -3814,7 +3814,7 @@ waiting for the store, and is a defect in the caller rather than a sign of a
 slow tracker. Calls are named for a role's recurring pass, a developer run, a
 role's conversation, or `yoyo reconcile`. The notes, blockers, and findings the
 harness writes on items itself are given the tracker's own limits rather than
-five or ten seconds; [the diagnosis](diagnoses/yoyodyne-6u7-tracker-timeouts.md)
+five or ten seconds; [the diagnosis](history/diagnoses/yoyodyne-6u7-tracker-timeouts.md)
 found those shorter deadlines behind most of the timeouts reported in October.
 
 **A pass carries on with what it could read and names what it could not.** The
@@ -3847,7 +3847,7 @@ such failures in a row, so the sweep also files a report for the development
 manager on the first one, naming what the tracker said, including which
 commands held the store. While that report is unhandled, later failures file
 nothing more; once she has handled it, the next failure files a new one.
-[The diagnosis](diagnoses/yoyodyne-ifd-428-99-11-clean-up-closed-items-read.md)
+[The diagnosis](history/diagnoses/yoyodyne-ifd-428-99-11-clean-up-closed-items-read.md)
 records the two failures this was written for.
 
 **`yoyo status` says since when.** Every listing the harness's own tracker
@@ -4100,7 +4100,7 @@ stalled at the phase it was re-adopted at, they say the stall began in the
 session that re-adoption resumed; where it stalled later, they say only that
 the re-adoption came first. That was the case for the second of the two stalls
 this was built on:
-[the account of run-008b0e25](diagnoses/yoyodyne-a0s-stall-after-readoption.md)
+[the account of run-008b0e25](history/diagnoses/yoyodyne-a0s-stall-after-readoption.md)
 shows it stalled in the session its re-adoption resumed, after that session had
 already written its final reply and was kept alive by background checks it had
 started. Until the harness continued first stalls itself (yoyodyne-a0s),
@@ -5394,7 +5394,7 @@ on the head that verdict saw. A head behind its target, or in conflict with it,
 is refused, and the fallback is a re-run. Until yoyodyne-edi the watch passed
 this case over without a word, and it hid every re-arm refusal from the
 docket. On 2026-09-28 that is how two re-arm decisions sat unexplained for a
-day. [The account](diagnoses/yoyodyne-edi-rearms-never-carried-out.md) covers
+day. [The account](history/diagnoses/yoyodyne-edi-rearms-never-carried-out.md) covers
 both.
 
 **None of the three stands forever.** Every sweep asks the remote again about
@@ -5496,7 +5496,7 @@ anything in the pass wrote to the item still ask the tracker; nothing read
 ahead is given out more than five minutes after it was read; and a batch the
 tracker does not answer is not asked again, so each item is then read on its
 own as before.
-[The diagnosis](diagnoses/yoyodyne-ifd-428-126-4-14-1-reconcile-tracker-waits.md)
+[The diagnosis](history/diagnoses/yoyodyne-ifd-428-126-4-14-1-reconcile-tracker-waits.md)
 says why those reads are slow. Until yoyodyne-ifd.429.38
 every recorded request that was not merged was asked about on every pass, one
 listing and one merge-queue question at a time: on 2026-09-29, over 798
@@ -5584,7 +5584,7 @@ publishing one, and every promotion of that bare shape the store held when this
 was built was a local one from before publishing existed. A record that lost its
 request by some path that wrote neither the account nor went through the run's
 own completion is therefore not recovered by this, and is not claimed to be.
-docs/diagnoses/yoyodyne-ifd-402-publication-record-not-lost.md is the account
+docs/history/diagnoses/yoyodyne-ifd-402-publication-record-not-lost.md is the account
 of the two runs this was built on, neither of which turned out to have lost
 anything.
 
@@ -5920,7 +5920,7 @@ after that work closes, however long it stays open; and the operator's pause
 while it still stands. Until the sweep settled every park nothing continues (yoyodyne-ifd.428.49), only a provider stop was
 settled here, and on 2026-09-26 a run parked on a dependency held developer
 slot 1 for twenty hours while every sweep reported it resumable
-([the diagnosis](diagnoses/yoyodyne-ifd-428-49-dead-run-held-its-slot.md)).
+([the diagnosis](history/diagnoses/yoyodyne-ifd-428-49-dead-run-held-its-slot.md)).
 A dependency park was settled here too from then until the watch came to
 continue it (yoyodyne-ifd.428.51); a stop recorded on such a run is still
 honoured here at once. The branch and worktree are left
@@ -10050,7 +10050,7 @@ was, which is the old name answering a different question rather than muscle
 memory kept. So `bin/yoyo-status -L` is `yoyo status --follow --latest` now,
 `-l` is `--list`, `-c` is `--spend`, `-n` is `--lines`, and `--runs`, `--chats`,
 and `--reviews` are `--kind runs`, `--kind chats`, and `--kind reviews`.
-[The retirement's own record](diagnoses/yoyodyne-ifd-239-yoyo-status-already-retired.md)
+[The retirement's own record](history/diagnoses/yoyodyne-ifd-239-yoyo-status-already-retired.md)
 says where each of those is pinned in the binary.
 
 ```sh
@@ -10189,7 +10189,7 @@ cache read 0.1×, five-minute write 1.25×, one-hour write 2×, output 5×), so 
 role's parts add up to the provider's figure and no price of the harness's
 enters it; a model priced off those multiples shifts a role's split and never
 its total. `--json` carries the same split on every row, under `roles`.
-[`docs/diagnoses/yoyodyne-ifd-424-one-shot-cache-reads.md`](diagnoses/yoyodyne-ifd-424-one-shot-cache-reads.md)
+[`docs/history/diagnoses/yoyodyne-ifd-424-one-shot-cache-reads.md`](history/diagnoses/yoyodyne-ifd-424-one-shot-cache-reads.md)
 is the measurement the table was built for.
 
 [`yoyo cost`](guides/reporting/what-the-work-cost.md#what-the-work-cost) is the same run spending grouped by the work

@@ -864,7 +864,7 @@ func TestSchedulerLeavesAnEpicItsOpenChildrenAlreadyCover(t *testing.T) {
 // The identifiers are yoyodyne-ifd.121's because that is the decomposition the
 // guard was written for, not because this reading is what failed on it: nothing
 // keyed on parentage was in the tree when those two runs were started. See
-// docs/diagnoses/yoyodyne-ifd-273-121-double-run-mechanism.md.
+// docs/history/diagnoses/yoyodyne-ifd-273-121-double-run-mechanism.md.
 func TestSchedulerLeavesAnEpicCoveredByAChildTheTrackerStatesAsAnEdge(t *testing.T) {
 	t.Parallel()
 

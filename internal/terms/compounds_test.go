@@ -266,9 +266,10 @@ func TestCompoundsDoNotReadTheRecords(t *testing.T) {
 	t.Parallel()
 
 	directory := root(t, compoundRegister(), map[string]string{
-		"docs/diagnoses/old.md":   "# Old\n\nA merge-limbo.\n",
-		"docs/releases/v0.1.0.md": "# v0.1.0\n\nA merge-limbo.\n",
-		"docs/experiments/one.md": "# One\n\nA merge-limbo.\n",
+		"docs/diagnoses/old.md":         "# Old\n\nA merge-limbo.\n",
+		"docs/history/diagnoses/old.md": "# Old\n\nA merge-limbo.\n",
+		"docs/releases/v0.1.0.md":       "# v0.1.0\n\nA merge-limbo.\n",
+		"docs/experiments/one.md":       "# One\n\nA merge-limbo.\n",
 	})
 	problems, _, err := compoundProblems(directory, nil)
 	if err != nil {

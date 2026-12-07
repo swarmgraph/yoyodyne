@@ -167,7 +167,7 @@ counts the item as waiting on them. No pass attempts it while they leave its ite
 out, and the first pass after the item is added or joins, or after epic mode is turned
 off, can carry it out.
 Two re-runs once sat in that third ending for a week with nothing anywhere saying so;
-[the diagnosis](../../diagnoses/yoyodyne-ifd-428-39-unattempted-carry-outs.md) is how.
+[the diagnosis](../../history/diagnoses/yoyodyne-ifd-428-39-unattempted-carry-outs.md) is how.
 Her docket says when each such decision was made and how long it had waited
 with no run taking it up, and a request to finish a merge that is waiting says
 on the item when she asked and how long ago, so a decision standing for hours
@@ -230,7 +230,7 @@ about such a run on every one, for as long as it is her latest decision,
 labelled with the run it is about. Otherwise no entry would carry it, because each entry shows only the findings
 about its own run. One re-run was refused thirty-nine times this way while every entry she read
 was silent;
-[its diagnosis](../../diagnoses/yoyodyne-ifd-428-52-decision-on-an-undocketed-run.md)
+[its diagnosis](../../history/diagnoses/yoyodyne-ifd-428-52-decision-on-an-undocketed-run.md)
 is how.
 A re-run refused because its item is closed releases nothing: no pull starts a
 closed item, and the refusal says the item has to be reopened first or another

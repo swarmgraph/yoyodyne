@@ -129,7 +129,7 @@ amendment channels do not:
   claim that closes items was the one claim nobody ever saw — which is how a
   diagnosis came to be approved, and its item closed, by a reviewer that called
   the change evidence in its own summary
-  (`docs/diagnoses/yoyodyne-ifd-209-26-closure-routes.md`).
+  (`docs/history/diagnoses/yoyodyne-ifd-209-26-closure-routes.md`).
 - A claim the harness cannot read withholds the closure rather than being
   swallowed the way an unreadable report is. The developer wrote a block, so it
   was trying to say something about the closure; an item left open is something
@@ -282,7 +282,7 @@ This exists because the reviewer already wrote the judgement and had nowhere to
 put it. yoyodyne-ifd.284 was closed against a diagnosis by a reviewer whose own
 summary called the change *"offered as evidence rather than implementation"* —
 prose nothing reads, beside a claim nobody wrote
-(`docs/diagnoses/yoyodyne-ifd-209-26-closure-routes.md`).
+(`docs/history/diagnoses/yoyodyne-ifd-209-26-closure-routes.md`).
 
 ## Saying the item cannot be met
 

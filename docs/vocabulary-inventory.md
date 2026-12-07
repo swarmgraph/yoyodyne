@@ -59,7 +59,7 @@ is the words a person or a role reads.
   `internal/config/builtin`.
 - **Guides:** the README and every Markdown file under `docs/` that is
   not a governed document, the register, a record under `docs/diagnoses`,
-  `docs/experiments` or `docs/releases`, or this document.
+  `docs/experiments`, `docs/history` or `docs/releases`, or this document.
 - **Governed documents:** every Markdown file under `docs/product`,
   `docs/designs`, and `docs/decisions`, less its frontmatter.
 

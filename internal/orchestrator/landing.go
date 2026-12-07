@@ -263,7 +263,7 @@ func claimedLanding(state runstate.State) landing.Claim {
 // The default closes the item and nobody writes it, so a reviewer shown only the
 // written claims is shown nothing on nearly every run — which is how a diagnosis
 // came to be approved by a reviewer that never knew approving it would close the
-// item. `docs/diagnoses/yoyodyne-ifd-209-26-closure-routes.md` audits the
+// item. `docs/history/diagnoses/yoyodyne-ifd-209-26-closure-routes.md` audits the
 // closure routes this feeds.
 //
 // The direction is added here rather than carried in the claim's own words, and

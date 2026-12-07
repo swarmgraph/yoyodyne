@@ -92,7 +92,7 @@ reaches without hanging. `TEST_TIMEOUT` in the `Makefile` is the whole of it, at
 forty-three minutes. `internal/orchestrator` is what needs it: with a second
 check stage running beside it, the package took 1,439 seconds under `make race`
 and up to 1,170 seconds under `make test`
-([the record](../../diagnoses/yoyodyne-ifd-429-69-orchestrator-test-limit.md)), and
+([the record](../../history/diagnoses/yoyodyne-ifd-429-69-orchestrator-test-limit.md)), and
 on a busier machine `make race` has needed about 26.5 minutes, and later 40 to
 46 minutes at load averages of 25 to 45, past the limit. So `make race` splits
 that package's tests into `RACE_PARTS` parts, three by default, each its own
@@ -162,7 +162,7 @@ conformance checks in `internal/beads`, and its client tests that run a stub
 `internal/execution` that run a real process for what it saw or printed give
 it `testProcessBudget`. Ten minutes catches a command that has hung, which any
 figure does, and it sits under `TEST_TIMEOUT`, so the hang is reported as the
-command it was. [The record](../../diagnoses/yoyodyne-ifd-429-11-git-budget-under-load.md)
+command it was. [The record](../../history/diagnoses/yoyodyne-ifd-429-11-git-budget-under-load.md)
 has the reports this came from and the suite passing with the load between 34
 and 54 on sixteen cores. What a suite is held to in total is still
 [`execution.check_timeout`](../configuration/runs.md#how-long-a-check-may-take), which
@@ -171,14 +171,14 @@ is the operator's to set against the concurrency they run.
 The rule was checked the way the failures arrived: `make race` ten times in a
 row with a second `make race` looping beside it on the same tree, at one-minute
 load averages from 13 to 59 on sixteen cores, twenty-one runs and no failure.
-[The record](../../diagnoses/yoyodyne-ifd-389-race-beside-race.md) has the numbers,
+[The record](../../history/diagnoses/yoyodyne-ifd-389-race-beside-race.md) has the numbers,
 and one thing worth knowing before repeating it: `make race` on an unchanged
 tree is served from Go's test cache, so a repetition that is meant to execute
 anything runs under `GOFLAGS=-count=1`.
 
 The repetition was then run over `make check` itself — the whole gate rather
 than its race half — and
-[that record](../../diagnoses/yoyodyne-ifd-270-ten-checks-under-load.md) has those
+[that record](../../history/diagnoses/yoyodyne-ifd-270-ten-checks-under-load.md) has those
 numbers. `GOFLAGS=-count=1` covers it for the same reason: `make test` is
 served from the cache exactly as `make race` is, so any repetition of the gate
 that is meant to execute anything says so on the command line.

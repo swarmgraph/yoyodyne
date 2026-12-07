@@ -8,7 +8,7 @@
 // cannot import a package that imports orchestrator, so this package must
 // never import it; that is what lets the orchestrator's tests be moved out in
 // groups while the ones that reach its internals stay behind
-// (docs/diagnoses/yoyodyne-ifd-429-12-orchestrator-binary-under-load.md).
+// (docs/history/diagnoses/yoyodyne-ifd-429-12-orchestrator-binary-under-load.md).
 //
 // Nothing outside tests imports it.
 package orchestratortest

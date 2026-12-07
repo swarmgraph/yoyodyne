@@ -1073,7 +1073,7 @@ func (g GitHub) Contains(ctx context.Context, base, commit string) (bool, error)
 	// placeholders in the endpoint are filled from it. It goes in as the
 	// `[HOST/]OWNER/REPO` gh documents for GH_REPO rather than as the URL git
 	// reports: gh's parser was seen to take the URL too
-	// (docs/diagnoses/yoyodyne-ifd-283-2-forge-hygiene-reads.md), but that is
+	// (docs/history/diagnoses/yoyodyne-ifd-283-2-forge-hygiene-reads.md), but that is
 	// gh's leniency rather than its contract, and the documented form is the
 	// one a later gh keeps.
 	repository, err := remoteRepository(url)

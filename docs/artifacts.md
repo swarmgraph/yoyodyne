@@ -828,7 +828,7 @@ on a locked tracker in front of every command an agent runs. The same guard refu
 status set with no note saying what moved it is the other silent rewrite, and on
 2026-09-18 it moved four items backwards — two closed on confirmed merges, two
 escalated to a person — with nothing on any of them saying so
-(`docs/diagnoses/yoyodyne-ifd-392-status-rewrites-by-the-carry-out-queue.md`).
+(`docs/history/diagnoses/yoyodyne-ifd-392-status-rewrites-by-the-carry-out-queue.md`).
 The direction of a move is not readable from the command line, so a note is asked
 for on every status set there; `--claim` is not a status set and passes. The
 harness's own writers already carry the account on the same invocation, so the
@@ -1261,7 +1261,7 @@ change touches after the part descriptions and before the designs.
 
 `README.md`, `docs/configuration.md` and `docs/README.md` are not guides and
 carry no header. Neither are release notes, experiments, the accounts of past
-failures in `docs/diagnoses`, examples, or the Slack setup files. A guide
+failures in `docs/history/diagnoses`, examples, or the Slack setup files. A guide
 still filed elsewhere is checked for its links only, until it moves into
 `docs/guides` with its header.
 

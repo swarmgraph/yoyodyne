@@ -107,7 +107,7 @@ func TestCreatedWorktreeCarriesThePrimaryCheckoutsExport(t *testing.T) {
 // --status=open` typed against the store, which is the writer the guard in
 // internal/beads/statusguard.go refuses; this test pins the half of the
 // hypothesis that was checked and found not to be the cause
-// (docs/diagnoses/yoyodyne-ifd-392-status-rewrites-by-the-carry-out-queue.md).
+// (docs/history/diagnoses/yoyodyne-ifd-392-status-rewrites-by-the-carry-out-queue.md).
 func TestAnOlderWorktreeCopyNeverMovesAnItemsStatusBackwards(t *testing.T) {
 	t.Parallel()
 
