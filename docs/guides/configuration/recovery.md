@@ -576,7 +576,7 @@ resolves its own from the environment, the machine's settings, or the model's
 default — which is how every agent ran before the key existed and how a project
 whose file predates it still runs. Stating it empty in a later layer removes an
 inherited level. A project generated before the template carried it hears of
-it from [`yoyo config drift`](../../configuration/setup.md#extending-a-built-in-bundle) as an available
+it from [`yoyo config drift`](setup.md#extending-a-built-in-bundle) as an available
 value.
 
 **The level belongs to the agent, not the model.** A model

@@ -30,7 +30,7 @@ yoyo stop     # the supervisor, then every part, in order
 
 Slack, the scheduler, the dashboard, and the maintenance pass are parts of one
 product rather than tools each started by hand, and the configuration's
-[`services`](../configuration.md#services) section is where a product says which
+[`services`](configuration/setup.md#services) section is where a product says which
 of them it runs. `yoyo start` starts the product's supervisor — one process per
 product, detached into a session of its own so it outlives the terminal — and
 the supervisor reads that section and starts every enabled part the way that

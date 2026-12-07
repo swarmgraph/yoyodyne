@@ -293,7 +293,7 @@ curl -fsSL https://raw.githubusercontent.com/gastownhall/beads/main/scripts/inst
 `yoyo config drift` compares against; it overwrites nothing without `--force`. It
 writes a `README.md` into each artifact home under `docs/` saying what is filed
 there and who owns it, and [points the tracker at your Git
-remote](docs/configuration.md#where-the-tracker-syncs) so the backlog is shared.
+remote](docs/guides/configuration/setup.md#where-the-tracker-syncs) so the backlog is shared.
 
 **Then review the checks it proposed.** `init` reads what your repository
 already declares — a Makefile's `check` or `test` target, `go.mod`,
@@ -356,7 +356,7 @@ Everything under `.yoyodyne/` belongs in version control. If you ignore it, both
 `init` and `config validate` warn you, because clones and run worktrees would
 then get an unconfigured project. In a repository that is not yours to add a
 tool directory to, see [keeping the configuration outside the
-repository](docs/configuration.md#keeping-the-configuration-outside-the-repository).
+repository](docs/guides/configuration/setup.md#keeping-the-configuration-outside-the-repository).
 
 ### 3. `yoyo chat` — establish the brief and the goals
 
