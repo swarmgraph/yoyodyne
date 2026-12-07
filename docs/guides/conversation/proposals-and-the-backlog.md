@@ -27,7 +27,7 @@ conversation.
 
 The Lead Product Manager can propose a Beads work item instead of creating one, when
 the decision is yours rather than its. What becomes of a proposal is
-[`approvals.work_items`](../../configuration.md#what-reaches-the-queue) to decide,
+[`approvals.work_items`](../configuration/goals.md#what-reaches-the-queue) to decide,
 and until you say otherwise every one of them is put to you: shown as a numbered
 card with its reasoning, and created only after an answer that approves it by
 name. A proposal you left undecided is named when the conversation ends, and a
@@ -87,7 +87,7 @@ it was, because an item claiming an approval you never gave is the one record
 this arrangement cannot afford.
 
 **Or keep your approval and carve one class out of it.**
-[`approvals.work_item_exemptions`](../../configuration.md#what-reaches-the-queue)
+[`approvals.work_item_exemptions`](../configuration/goals.md#what-reaches-the-queue)
 lists classes of work the approval of each item is not asking about, and there is one:
 `diagnosis`, work that only reads what is already there and produces findings
 rather than a change. It is empty until you write it, the Lead Product Manager is told
@@ -138,7 +138,7 @@ the same question until the tracker recovers is not asking you anything.
 
 Work reaches the queue only with a goal named against it, and the goal has to be
 one you approved. Every proposal, and every item the Lead Product Manager admits
-itself where [`approvals.work_items`](../../configuration.md#what-reaches-the-queue)
+itself where [`approvals.work_items`](../configuration/goals.md#what-reaches-the-queue)
 lets it, says which goal it serves in the words your goals document states it in;
 the harness resolves that against the goals it reads from `docs/product` and
 refuses an admission — or a proposal, before you are asked about it — that names

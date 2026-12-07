@@ -47,7 +47,7 @@ and it is read from the tracker as each action runs.
 - **Priority inside the lane is the instance's to set freely.**
 
 A lane admission is an admission, so it goes through
-[`approvals.work_items`](../../configuration.md#what-reaches-the-queue) exactly as the
+[`approvals.work_items`](../configuration/goals.md#what-reaches-the-queue) exactly as the
 Lead Product Manager's does. At `human` the creation is not admitted. It is put to
 you as a proposal with the lane named on the card, and approving it creates the
 item in the lane. A proposal carries the title, description, goal, relevant goals, parent, and

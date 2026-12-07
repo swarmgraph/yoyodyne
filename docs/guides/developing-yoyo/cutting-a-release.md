@@ -143,7 +143,7 @@ nothing. A divergence refuses the tag and names every mismatch the check that
 found it collected; nothing is written.
 
 The sequence those checks run in is not in the code. It is a
-[workflow definition](../../configuration.md#the-release-readiness-workflow) — data in
+[workflow definition](../configuration/goals.md#the-release-readiness-workflow) — data in
 the project-owned format, selecting actions the harness registered in Go —
 validated and compiled before the first check runs, and walked by the workflow
 runtime one durable transition at a time. It is the first sequence this harness
