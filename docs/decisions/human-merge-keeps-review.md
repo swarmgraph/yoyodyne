@@ -7,30 +7,27 @@ supports:
     - v1-harness-design
 covers:
     - internal/publish
-checked_at: a22b96adaa83e489f5b91921fea7fae29d248a36
+    - internal/orchestrator/delivery-human-approval.yaml
+checked_at: 535b39ec38daef06a6af127bddd74694e173e611
+built: built
+parent: independent-review
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-10-30T20:22:02.114676Z
-      reason: 'yoyodyne-xps.1: records, word for word, the decision that human merge approval keeps checks, independent review and repair rounds, and the exact correction to the table in ''How the two approvals compose'', because the amendment the item cited is not in the amendment log and the table lies past what the architect can read.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T14:59:38.376544Z
-      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this decision covers, the folder that pushes a reviewed branch and opens its pull request, listed at main c347c205b530. The section is resent word for word; nothing the decision says changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-10-30T20:22:02.114676Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2008, for document-2008.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-12-03T14:59:38.376544Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4586, for document-4586.1 under the automatic approval policy
+revision: 2
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-07T11:38:48.091314Z
+    reason: 'Placing every existing document in the document tree (yoyodyne-okuj): puts this decision under the independent review part, marks it built, and adds the delivery steps file that carries it out to the code it covers. Checked at main 535b39ec. The decision is unchanged. Its last section said the correction to the v1 design''s table was still waiting to be applied, but it landed on October 30, 2026 with yoyodyne-xps, so that section now says so.'
+approved:
+    policy: approvals.designs
+    revision: 2
+    by: harness
+    at: 2026-12-07T11:38:48.091314Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5351, for document-5351.1 under the automatic approval policy
 ---
 # Human merge approval keeps checks, independent review and repair rounds
+
+Part of: independent-review
 
 ## Decision
 
@@ -51,10 +48,6 @@ The review goal says every change is reviewed against the intent it claims to se
 
 The passage on approvals in the section "User Interaction, Directives, and Approval" of [the v1 harness design](../designs/v1-harness-design.md) was revised to this decision and landed on October 30, 2026, as pull request #1548.
 
-The table in its section "How the two approvals compose" is corrected as follows. The two rows where publishing and integration are both automatic, or where integration is automatic, are unchanged.
+The table in its section "How the two approvals compose", and the paragraph after it, were corrected to this decision on the same day by the fix that keeps review for changes a person merges (yoyodyne-xps), at commit f194ab16. The two rows where integration is human now say that the change is checked, independently reviewed and repaired within the same budgets, and that nothing is pushed or opened until the reviewer approves. The paragraph after the table says that under either integration setting every change passes the same checks, the same independent reviewer and the same repair rounds before anything is pushed, so an open pull request carries only an approved change.
 
-- **Publishing automatic, integration human.** What happens: "The change is checked and independently reviewed, and failed checks and review findings go back to the developer within the same repair budgets as automatic integration. Once the reviewer approves, the harness pushes the branch and opens the pull request, and leaves it open for a person to merge. The harness never merges it."
-- **Publishing human, integration human.** What happens: "The change is checked and independently reviewed, with the same repair rounds. Once the reviewer approves, the run stops. Nothing is pushed, and the reviewed change's branch and worktree are kept for the operator."
-- **The paragraph after the table.** Any sentence saying that the developer phase pushes and opens the pull request and the run stops there is replaced by: "Under either integration setting, every change passes the same checks, the same independent reviewer and the same repair rounds before anything is pushed. An open pull request carries only an approved change, so a person who merges it is merging a change the reviewer has already approved." The rest of that paragraph stays as it is unless it says otherwise than this decision.
-
-That part of the design lies past what the architect can read from her conversation today. The edit is applied either by the re-run of the fix that keeps review for changes a person merges (yoyodyne-xps), if the development manager allows that run to write that one section, or by the architect once roles can read long files in parts (yoyodyne-t2j). Whoever applies it copies the wording above; the reviewer checks the section against this record.
+In the code, the path a run takes when a person merges is the delivery steps in `internal/orchestrator/delivery-human-approval.yaml`. They are the automatic delivery steps up to the reviewer's approval, with the same repair transitions, and then a publishing step that pushes the branch and opens or updates the pull request, which is left open for a person to merge. Nothing on that path merges it or moves the target branch.
