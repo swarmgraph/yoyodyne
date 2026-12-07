@@ -132,7 +132,7 @@ section count as the goals when there is no goals document — that is where the
 shape above already puts them, and a project that wrote them there has written
 them; once a goals document exists, that document is what the goals are read
 from and the brief's section is not named beside it. What the Lead Product Manager
-does with that signal is the [persona's](agents.md#personas) — the built-in one opens a
+does with that signal is the [persona's](../guides/configuration/agents.md#personas) — the built-in one opens a
 project with no brief or goals by asking what the product is for and offering to
 draft them, and a project that wants something else replaces that guidance like
 any other part of the persona.
@@ -145,7 +145,7 @@ and the help every command prints. It is carried in a section of its own,
 labeled as description of the implementation as built and never as authority
 about intent. That is the whole of what is delivered in its context: no source
 and no design document arrives there, and nothing runs a command. What it may
-additionally do is [read one named path at a recorded commit](agents.md#reading-the-repository-from-a-conversation)
+additionally do is [read one named path at a recorded commit](../guides/configuration/agents.md#reading-the-repository-from-a-conversation)
 — a source file or a design among them — which arrives under the same
 description-not-intent label, one path at a time, and only when it asks.
 
@@ -247,7 +247,7 @@ half of `docs/` that made description reachable as intent in the first place.
 Reconciling accumulated documentation against the code belongs to a role that
 reads the code, and the harness still does not have one. What it has since
 gained is narrower: a management role can [read one named path at a recorded
-commit](agents.md#reading-the-repository-from-a-conversation), which lets the Lead Product
+commit](../guides/configuration/agents.md#reading-the-repository-from-a-conversation), which lets the Lead Product
 Manager check a document before it advises about it rather than sweep the tree
 for contradictions. Point `specifications` at a wider directory if you would
 rather have the breadth than the authority; the confinement rule is the only
@@ -1040,7 +1040,7 @@ with, because a proposal refused silently is one the same argument arrives to
 make again.
 
 The argument is made on a cadence as well as when you open the conversation: a
-[recurring task](agents.md#working-the-amendment-queue-on-a-cadence) wakes the owner
+[recurring task](../guides/configuration/agents.md#working-the-amendment-queue-on-a-cadence) wakes the owner
 with the undecided proposals, oldest first and bounded. It decides the ones
 that are its own, and records what it recommends on the ones you decide —
 approve, decline, or merge with another, with the reason — as one batch on the

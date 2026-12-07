@@ -540,7 +540,7 @@ which is the developer agent's `model` for an item that mapping names no label
 of, and the mapped one otherwise. `yoyo agent list` says so for every pinned
 agent rather than leaving it to be assumed. A recurring task's pass is the
 agent's own turn and carries the pin, unless the task
-[names another model](agents.md#a-tasks-own-model), which carries none.
+[names another model](../guides/configuration/agents.md#a-tasks-own-model), which carries none.
 ### An agent's effort level
 
 `effort` sits beside `model` in an agent's block and says how hard the agent's
@@ -569,7 +569,7 @@ value.
 
 **The level belongs to the agent, not the model.** A model
 [`execution.developer_models`](runs.md#a-developer-model-chosen-by-the-items-label)
-maps an item to, a model a [recurring task](agents.md#a-tasks-own-model) names, a pinned
+maps an item to, a model a [recurring task](../guides/configuration/agents.md#a-tasks-own-model) names, a pinned
 version's fallback to its alias, and a
 [failover alternate](#serving-a-turn-from-a-permitted-alternate-model) all serve
 the turn at the agent's level. The [run endpoint pair resolver](runs.md#developer-slot-endpoints)
@@ -1116,7 +1116,7 @@ anything about.
 
 The docket is built when something scans: `yoyo reconcile`, the moment a
 development manager conversation opens, and every firing of a
-[recurring task](agents.md#recurring-tasks) of hers, which carries the docket in the
+[recurring task](../guides/configuration/agents.md#recurring-tasks) of hers, which carries the docket in the
 message that wakes her — and beside it the "Needs a human" entries whose move is
 the operator's, each with its age
 ([operations](../operations.md#where-the-harness-stands-the-four-lines)). Only that last is scheduled, and only where a project

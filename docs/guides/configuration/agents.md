@@ -1,27 +1,42 @@
+---
+id: agents
+kind: guide
+title: Configuring the agents, operators, personas, and reporting
+covers:
+    - internal/config
+    - internal/exchange
+    - internal/sidestream
+    - internal/research
+    - internal/outsidefile
+    - internal/mcpcall
+    - internal/repositoryread
+    - internal/slack
+    - internal/sweep
+checked_at: b0525bce40a9bf72ad8e8e5d97cc6dc17acdcdee
+built: built
+status: active
+revisions:
+    - action: created
+      by: architect
+      at: 2026-12-07T00:30:00Z
+      reason: "Moved from docs/configuration/agents.md into the guides folder (configuration move, first half of the agents guide, yoyodyne-fxc0.1). The text is moved, with an opening paragraph added, links corrected for the new folder, and three uses of a retired word reworded in plain words."
+---
 <!--
-Every section below is docs/configuration.md's section of the same heading,
-copied word for word, with only its links adjusted for this folder: a link to
-a document is one level further up, and a link to a heading this guide does not
-hold names the guide that holds it, or ../configuration.md where no guide does
-yet. docs/configuration.md still carries the same sections until they are cut
-from it, so a change to one of them is made in both places until then.
-
-Scope against docs/docs-map.md: the map assigns this guide How long one role
-may ask another, Research sources, Provider accounts (+ Pooling), Operators,
-Reporting to Slack (+ Avatars), and Personas. It also holds the sections the
-old file grew beside them about how the agents converse and what they are
-given (How far behind a conversation's picture may fall through Reading the
-repository from a conversation), and Recurring tasks, which configures the
-roles' own passes; the map has no row for those yet.
+The sections from Reporting to Slack to the end of this guide are still also in
+docs/configuration.md, word for word apart from their links and one
+rewording, until the second half of this move deletes them there; until then a
+change to one of them is made in both places. The sections before Reporting to Slack are held here alone.
 -->
 # Configuring the agents, operators, personas, and reporting
 
-How one role may ask another and what a conversation is given, the provider
-accounts the agents run under, the humans this project recognizes and what each
-may do, what reaches Slack, the roles' recurring passes, and the personas that
-specialize a role.
+This guide is for an operator setting up or changing how the agents and the
+people of a project are configured in `.yoyodyne/config.yaml`. It answers how
+long one role may wait on another, what a conversation is given to read, which
+provider accounts the agents run under, which people the project recognizes and
+what each may do, what is reported to Slack, how the roles' recurring passes
+are scheduled, and how a persona changes how a role works.
 
-[The configuration index](../configuration.md) lists the other guides.
+[The configuration reference](../../configuration.md) holds the settings this guide does not.
 
 ## How long one role may ask another
 
@@ -48,7 +63,7 @@ with. A cap a crash could reset is not a cap.
 **Reaching it is not a silent cutoff.** The exchange closes as
 `unresolved-after-rounds`, and it is escalated to you as a report at warning
 severity naming the two roles, the question, the rounds, and what the exchange
-cost — so it reaches [the pile you read](../guides/reporting/what-agents-report.md#what-agents-report-and-where-it-reaches-you)
+cost — so it reaches [the pile you read](../reporting/what-agents-report.md#what-agents-report-and-where-it-reaches-you)
 rather than ending in a record nobody opens. The failure this bounds is two
 judgement models deferring to each other politely for ever, which is rare,
 expensive, and invisible without the number.
@@ -71,7 +86,7 @@ once, when a conversation opens, and every later turn resumes a session that
 already holds that briefing. Before each reply the harness counts the landings
 on the target branch since the picture was taken and records the count on the
 conversation; past this many it re-reads the repository and the tracker before
-the turn is answered, the way [`/refresh`](../guides/conversation/how-fresh-the-picture-is.md#how-fresh-the-conversations-picture-is-and-how-to-refresh-it)
+the turn is answered, the way [`/refresh`](../conversation/how-fresh-the-picture-is.md#how-fresh-the-conversations-picture-is-and-how-to-refresh-it)
 does when you ask:
 
 ```yaml
@@ -126,7 +141,7 @@ agents:
 every agent did before this key existed. Nothing acquires side threads by
 inheriting a bundle or by upgrading the executable — which roles are worth
 answering two questions at once is a judgement about the work, exactly as
-[failover](recovery.md#serving-a-turn-from-a-permitted-alternate-model) is. Stating it empty
+[failover](../../configuration/recovery.md#serving-a-turn-from-a-permitted-alternate-model) is. Stating it empty
 in a later layer removes an inherited choice and puts the agent back to queueing.
 A value that is neither word is refused at load, naming the two that are.
 `yoyo agent list` says which agents hold side threads.
@@ -173,10 +188,10 @@ promised scheduling is tentative, and the surface carrying it says so.
 **The bounds are the harness's, not yours.** A side thread runs to a turn cap and
 an agent holds a limited number at once; both are the harness's defaults and
 neither is configurable here yet. A side turn is otherwise a provider invocation
-like any other: the spending pause and your holds gate it, it is priced from what
+like any other: the spending pause and your holds can stop it, it is priced from what
 the provider reported and listed beside the conversations in the cost surfaces,
-and it is served by the agent's [permitted alternate](recovery.md#serving-a-turn-from-a-permitted-alternate-model)
-and [pinned version](recovery.md#pinning-an-agent-to-a-model-version) exactly as a main turn
+and it is served by the agent's [permitted alternate](../../configuration/recovery.md#serving-a-turn-from-a-permitted-alternate-model)
+and [pinned version](../../configuration/recovery.md#pinning-an-agent-to-a-model-version) exactly as a main turn
 is.
 
 ## How long an agent's turns and calls may take
@@ -232,7 +247,7 @@ Two limits stay the harness's whatever is set here. A provider session that
 produces no output for five minutes is stopped, however long its turn or call
 may take, and the harness carries on a run whose session went silent only
 once. A longer limit lets a session that is working run longer; it never lets
-a silent one sit. [What stops a run](../guides/run-stops/what-stops-a-run.md) lists both.
+a silent one sit. [What stops a run](../run-stops/what-stops-a-run.md) lists both.
 
 A role may apply `agents.<name>.time_limits` to the configuration, as it may
 the check time limits: it changes how long work may take and never what an
@@ -299,14 +314,14 @@ gathering, so a message cannot spend itself searching its way around a question.
 What the Lead Product Manager does with the evidence is an evaluation, which is
 advice and nothing else: recording one admits no work, changes no document, and
 approves nothing. That path, and how to read the evaluations back, is described
-in [the conversation guide](../guides/conversation/the-conversation.md#bringing-it-an-idea-rather-than-a-work-item).
+in [the conversation guide](../conversation/the-conversation.md#bringing-it-an-idea-rather-than-a-work-item).
 
 ## Pinned outside files
 
 Some work needs a file nobody in the project wrote, such as a chart library the
 dashboard serves. Developer runs cannot reach the network, so the harness brings
 such a file in itself, in its own process, from a record you keep beside it
-([the design](../designs/pinned-outside-files.md)). **Nothing is fetched until you
+([the design](../../designs/pinned-outside-files.md)). **Nothing is fetched until you
 list a host.**
 
 ```yaml
@@ -339,7 +354,7 @@ merge step needs. Where the record's `license_file` has a record of its own and
 the target branch does not hold it yet, the same run fetches and lands the
 license too, so the file's checks see the license beside it, and the license's
 record does not start a run of its own meanwhile. While the factory works only
-on [the epics you named](../operations.md#which-epics-the-factory-works-on), a
+on [the epics you named](../../operations.md#which-epics-the-factory-works-on), a
 record whose `for` is outside them is passed over, with nothing fetched, counted
 or reported, and a later record is brought in instead; a license brought in with
 a file is judged by that file's record, and by its own where that file is passed
@@ -381,14 +396,14 @@ in a row stop the record.
 A project can declare MCP (Model Context Protocol) servers, programs that offer
 named tools, and list, for each agent, the exact tools that agent may ask the
 harness to call on its behalf
-([the design](../designs/mcp-tools-through-the-harness.md)). No agent ever holds a
+([the design](../../designs/mcp-tools-through-the-harness.md)). No agent ever holds a
 server, a connection to one, or its credentials: the harness makes every call
 itself. **In this build a conversation — the Lead Product Manager, the
 architect, the development manager, or a program manager — can ask for the
 tools on its own agent's list, and a developer run can ask for the read tools
 on its own agent's list.** A project that
 says nothing has no servers and no lists, and runs exactly as it did before the
-keys existed. [Using MCP servers](../mcp.md) is the setup guide, in order, with a
+keys existed. [Using MCP servers](../../mcp.md) is the setup guide, in order, with a
 worked example to copy, and says what a result sent to an AI provider means for
 private data.
 
@@ -457,11 +472,11 @@ agents:
   in it, such as the links to its own program the Codex CLI leaves under a
   provider home made there, are nowhere the server checks, and the folder is
   removed with the run's worktree
-  ([the ruling](../decisions/developer-run-scratch-outside-git.md)). Scratch
+  ([the ruling](../../decisions/developer-run-scratch-outside-git.md)). Scratch
   folders that runs from before this were given under `.git` are removed by
   the supervisor's maintenance pass, in its `scratch` step, once each
   folder's run has ended
-  ([the maintenance pass](../operations.md#the-supervisors-maintenance-pass)); a folder whose run is still going
+  ([the maintenance pass](../../operations.md#the-supervisors-maintenance-pass)); a folder whose run is still going
   is left until it ends.
 - `yoyo config show` reports each agent's MCP tools beside its other tools, and
   `yoyo doctor` reports each server whose credential is missing, naming the
@@ -498,7 +513,7 @@ agents:
 A project can declare queries the harness will run on a schedule, reading new
 messages from a source such as a Slack channel so that a matching message can
 start work under a written rule
-([the design](../designs/scheduled-message-intake.md)). **In this build a
+([the design](../../designs/scheduled-message-intake.md)). **In this build a
 watching session runs each query on its schedule and writes down every message
 it returns; nothing reads a message with a model, starts work from one, or asks
 anybody about one yet.** A project that says nothing has no queries, and its
@@ -644,7 +659,7 @@ yet; that waits for the message reader.**
 A project whose pull requests a person merges can ask the harness to keep a
 Slack thread for each, using a server and two tools the `mcp` section above
 already declares. This section only says what loads; the design is
-[Slack review threads](../designs/slack-review-threads.md), and nothing yet posts
+[Slack review threads](../../designs/slack-review-threads.md), and nothing yet posts
 or reads a thread. With no `review_threads` section nothing changes.
 
 ```yaml
@@ -676,7 +691,7 @@ the same shape and the opposite arrangement: research is evidence from outside
 the repository, run by a command you wrote and off until you name one; this is
 evidence from inside it, run by the harness's own Git, and **there is nothing to
 configure**. No key switches it on, none switches it off, and none moves a
-bound. [The conversation guide](../guides/conversation/the-other-agents.md#reading-the-repository-at-a-recorded-commit)
+bound. [The conversation guide](../conversation/the-other-agents.md#reading-the-repository-at-a-recorded-commit)
 says how a role uses it; what belongs here is why the file you are reading has
 no say in it.
 
@@ -713,7 +728,7 @@ provider-facing path is redacted with, and each read is recorded on the
 conversation as the commit, the path, and the time.
 
 **What the Lead Product Manager is handed is labelled as description, never intent**
-— the same label its [shipped documentation](artifacts.md#what-the-lead-product-manager-sees-besides-them-and-what-it-does-not)
+— the same label its [shipped documentation](../../configuration/artifacts.md#what-the-lead-product-manager-sees-besides-them-and-what-it-does-not)
 carries, applied on every delivery, with the same rule: where a file contradicts
 a specification, the conflict is reported rather than resolved. The
 specifications remain the only statement of what the product is for.
@@ -788,7 +803,7 @@ account has a home of its own:
   `provider: codex` on them.
 
 Two providers reached by one adapter — Claude Code and a [declared
-provider](../provider-plugins.md) whose `adapter` is `claude-code` — authenticate in
+provider](../../provider-plugins.md) whose `adapter` is `claude-code` — authenticate in
 the same shape of home, so an account holding either serves both.
 
 **An account that cannot sign an agent's provider in is refused before anything
@@ -865,7 +880,7 @@ accounts:
   data prices them; and on an account that does not say, the cost is shown as
   unknown. A provider's own reported cost is shown as reported whatever this
   says. Any account may carry it, including a single `default` one. See
-  [the provider usage and cost design](../designs/provider-usage-and-cost.md).
+  [the provider usage and cost design](../../designs/provider-usage-and-cost.md).
 
 **The rotation's cursor is the run records.** Each run already writes down the
 account it spent, so the pool takes the first active alias after the one the last
@@ -923,7 +938,7 @@ exhausted, and no amount of waiting makes one of those accounts able to sign thi
 agent in.
 
 **Setting the second account up** is [the multi-account quick
-start](../multi-account-quickstart.md), and `bin/yoyo-account`
+start](../../multi-account-quickstart.md), and `bin/yoyo-account`
 asks the questions and runs the login. `yoyo doctor` then reports each configured
 alias by name — `account:second` — saying which provider's authentication it
 holds, whether it is authenticated, and which half of the pool it is in.
@@ -988,7 +1003,7 @@ nobody, since no act can arrive carrying an identifier that reaches them.
   as alone, where it is not there, and never replaces where it is). It names
   a store and never holds the token. A dashboard tab signed in with that token
   is this person, which is what lets [the page take their own approve and
-  decline](../operations.md#deciding-from-the-page); the dashboard's shared token resolves to nobody. A running
+  decline](../../operations.md#deciding-from-the-page); the dashboard's shared token resolves to nobody. A running
   dashboard reads the operators and their tokens again every ten seconds, so a
   person bound, or a token stored, changed, or removed, is applied without
   restarting it. For now only the
@@ -1033,19 +1048,19 @@ override`, which is a string somebody types. Nothing in any of those records
 distinguishes the operator from anything else with a shell. Read an `own-intent`
 grant as this project's record of who owns intent — which is what refuses a
 second holder when the configuration loads, and what a person auditing the
-mapping reads — rather than as a gate an act passes through.
+mapping reads — rather than as a check an act has to pass.
 
 **What keeps an agent out of the goals is two enforcements that do not depend on
 the signature.** (The one item the harness admits on its own account — the bug
-a [red landing](../configuration.md#where-the-whole-suite-runs) files — is the harness's act and
+a [red landing](../../configuration.md#where-the-whole-suite-runs) files — is the harness's act and
 not an agent's, and it reaches the queue and never the goals.) A conversation
 runs under adapter-enforced read-only access: Claude Code refuses tools, and
 Codex permits inspection while denying writes, tool network access, and external
 integrations. A run's change is compared
-against the [protected paths](artifacts.md#protected-paths-in-a-developers-change) before any
+against the [protected paths](../../configuration/artifacts.md#protected-paths-in-a-developers-change) before any
 check runs and before any reviewer sees it, so an approval a developer wrote is
 refused with the rest of the diff and never reaches the repository the goals are
-read from. [What reaches the queue](goals.md#what-reaches-the-queue) rests on those two
+read from. [What reaches the queue](../../configuration/goals.md#what-reaches-the-queue) rests on those two
 rather than on who an approval says gave it, which is what
 `internal/chat/admission.go` says in its own words. If either is ever loosened,
 this is what was resting on them.
@@ -1055,7 +1070,7 @@ from anybody who does not hold `own-intent`, was proposed and is not built. The
 dashboard refuses a person without the grant, and records what it decides as
 the operator's, exactly as the terminal's verb does. The proposal was in an
 early team-mode draft that was never adopted;
-[the design that replaced it](../designs/working-alongside-other-contributors.md#the-five-gaps-team-mode-named)
+[the design that replaced it](../../designs/working-alongside-other-contributors.md#the-five-gaps-team-mode-named)
 takes the forge account as a person's identity and establishes no proof of who
 an operator is beyond it.
 
@@ -1079,7 +1094,7 @@ an id is worth preferring because renaming the channel does not break it.
 **`yoyo init` writes it commented out**, together with the
 [`operators`](#operators) example beside it, so the generated file shows the
 shape and says the capability exists rather than leaving both to be found in
-[`docs/guides/slack/slack-setup.md`](../guides/slack/slack-setup.md). Deleting the leading `# ` from each
+[`docs/guides/slack/slack-setup.md`](../slack/slack-setup.md). Deleting the leading `# ` from each
 line is the whole of turning it on; `yoyo setup` does the same edit for you, and
 replaces the commented example rather than writing a second block under it.
 
@@ -1102,7 +1117,7 @@ Keys are roles — `product-manager`, `architect`, `development-manager`,
 `developer`, `reviewer`, `program-manager` — or `harness` for what no persona did. A value is
 either an **emoji shortcode**, including a custom emoji this workspace added
 itself, or the **https URL of an image** Slack fetches. Both shapes need the
-`chat:write.customize` scope the [app manifest](../slack/manifest.yaml) already
+`chat:write.customize` scope the [app manifest](../../slack/manifest.yaml) already
 declares, so neither costs a reinstall.
 
 The mapping is optional and so is every entry in it. A speaker with no entry
@@ -1124,7 +1139,7 @@ everything it distinguishes is already distinguished by the name beside it and
 the voice below it, so a reader whose client renders no picture loses nothing.
 
 **Every name says which product it speaks for**, from
-[`product.id`](setup.md#layout): `Development Manager (yoyodyne)`,
+[`product.id`](../../configuration/setup.md#layout): `Development Manager (yoyodyne)`,
 `Yoyodyne (yoyodyne)`, and a project that configured a second agent for a role
 reads `Developer (opus) (yoyodyne)` — the product is last on every name, in the
 same shape, for every speaker including the harness. It is applied by the voice
@@ -1148,11 +1163,11 @@ terminal does; a question from them is answered by the Lead Product Manager in t
 same thread and recorded as nothing. The same list is who the sink asks, each in
 a direct message, when the line has stopped over ready work, and whose reply in
 that thread is recorded as the decision — see
-[deciding a stopped line from a direct message](../guides/slack/slack-steering.md#deciding-a-stopped-line-from-a-direct-message). A reply from a human this mapping names who is not on it is
+[deciding a stopped line from a direct message](../slack/slack-steering.md#deciding-a-stopped-line-from-a-direct-message). A reply from a human this mapping names who is not on it is
 answered in the thread saying it was not acted on, naming the grant they are
 missing — visibly, because a channel that silently ignores some people looks
 broken rather than closed. What a reply may say is in
-[`docs/guides/slack/slack-steering.md`](../guides/slack/slack-steering.md#steering-the-work-from-a-thread).
+[`docs/guides/slack/slack-steering.md`](../slack/slack-steering.md#steering-the-work-from-a-thread).
 
 **Somebody the mapping does not name at all gets a different answer**, and gets
 it once: *I don't know you. Please reach out to … if you need something*, with
@@ -1180,7 +1195,7 @@ machine where the pair is exported in a shell profile. The Git commands the
 harness runs itself are held to the same rule, and for a reason of their own —
 a Git hook is a program the repository supplies and the harness executes; see
 [the environment the harness's own Git and forge commands run
-in](../configuration.md#the-environment-the-harnesss-own-git-and-forge-commands-run-in). What such an export does
+in](../../configuration.md#the-environment-the-harnesss-own-git-and-forge-commands-run-in). What such an export does
 still cost is the harness's own process and the sink: they are read from a
 store only the sink's own launch looks at, under names that carry the product —
 `yoyo-slack-bot.<product id>` and `yoyo-slack-app.<product id>`. The product is
@@ -1188,11 +1203,11 @@ in the name because a machine running more than one harness has more than one
 pair, and a sink launched from a shell holding the wrong one connects,
 authenticates, and posts this project's work into another project's channel.
 `yoyo doctor` asks whether this project's pair is stored, and whether the sink
-that is running was launched with it; [`docs/guides/slack/slack-setup.md`](../guides/slack/slack-setup.md#5-store-the-two-tokens-under-this-projects-names)
+that is running was launched with it; [`docs/guides/slack/slack-setup.md`](../slack/slack-setup.md#5-store-the-two-tokens-under-this-projects-names)
 has the launcher.
 
-Reporting is an observation and never a gate: a workspace that is down, slow, or
-misconfigured changes nothing about any run. [`docs/guides/slack/slack-setup.md`](../guides/slack/slack-setup.md)
+Reporting is an observation and never something a run has to pass: a workspace that is down, slow, or
+misconfigured changes nothing about any run. [`docs/guides/slack/slack-setup.md`](../slack/slack-setup.md)
 takes a workspace from nothing to live reporting, and the app manifest it asks
 for is checked in beside it.
 
@@ -1229,7 +1244,7 @@ version of it. The loader is strict about keys, so a `capabilities:` or `tools:`
 written under a task fails the configuration rather than being ignored.
 
 A development manager's task is handed one thing no prompt has to ask for: the
-[triage docket](../guides/conversation/the-other-agents.md#roles-asking-each-other-things) as it stands,
+[triage docket](../conversation/the-other-agents.md#roles-asking-each-other-things) as it stands,
 built for each firing and put in the message that wakes her, ahead of the
 prompt. A pass resumes her conversation rather than opening it, so the docket
 that conversation opened with is not what is waiting on her now.
@@ -1239,7 +1254,7 @@ completed pass, with what landed for each and the audits program manager
 instances made of their own lanes, on its first turn, for the audit of closed
 work against the standing goals that `yoyo init`'s commented
 `product-manager-sweep` example asks for as its third job.
-[The operations guide](../operations.md#reading-what-the-recurring-tasks-found)
+[The operations guide](../../operations.md#reading-what-the-recurring-tasks-found)
 says what the pass is handed and how a violation is corrected.
 
 Every recurring task turn also receives the live work assigned to that role's
@@ -1310,7 +1325,7 @@ The review has no key of its own.
 | `every` | the cadence, measured from the last firing rather than against a wall-clock grid. The shortest accepted is `5m`, which is what keeps `1m` written where `1h` was meant from becoming sixty times the spend. |
 | `enabled` | the switch. It is explicit so a task can be turned off for a week without deleting its prompt and cadence. |
 | `prompt` | what the role is told. It is the task, not a personality. |
-| `max_turns` | how many work turns one firing may take, defaulting to 3 and capped at 10. Three turns are outside this bound: one request for a missing closing report, one request to correct a closing report the harness refused, and one turn sending the pass back to decide or ask about an item its passes keep leaving ([operations](../operations.md#where-the-harness-stands-the-four-lines)). |
+| `max_turns` | how many work turns one firing may take, defaulting to 3 and capped at 10. Three turns are outside this bound: one request for a missing closing report, one request to correct a closing report the harness refused, and one turn sending the pass back to decide or ask about an item its passes keep leaving ([operations](../../operations.md#where-the-harness-stands-the-four-lines)). |
 | `model` | the model this task's turns ask for. Optional: leave it out and the turns ask for the role's own configured `model`, which is what every task did before the key existed. See [a task's own model](#a-tasks-own-model). |
 | `skip_when_unchanged` | whether a scheduled firing is skipped when nothing its role would be handed has changed since the task's last completed pass. Optional, and on when left out. See [skipping a pass with nothing new](#skipping-a-pass-with-nothing-new). |
 | `full_pass_every` | the longest the role goes without a full pass while passes with nothing new are skipped. Optional, defaulting to `4h`; anything under `1h` or over `12h` is refused when the configuration loads. |
@@ -1396,11 +1411,11 @@ recurring_tasks:
 ```
 
 It is the operator's direction of 2026-09-19, off the same seven-day reading as
-[the developer mapping](../configuration.md#a-developer-model-chosen-by-the-items-label): the
+[the developer mapping](../../configuration.md#a-developer-model-chosen-by-the-items-label): the
 management roles on their own model were $317 of $1,431, and most of it was
 routine sweep passes. The lines are the operator's to paste into the project's
 own configuration by hand, because `.yoyodyne/` is a
-[protected path](artifacts.md#protected-paths-in-a-developers-change) no run may write; a
+[protected path](../../configuration/artifacts.md#protected-paths-in-a-developers-change) no run may write; a
 task whose block does not carry the key runs on the role's model.
 
 **It selects a model for the task's turns and nothing more.** The turn is taken
@@ -1408,10 +1423,10 @@ in the role's own conversation, under the account that role's agent names,
 holding the authority the role holds and reading the persona it reads — so
 configuration still selects and never widens what a role may do. The
 [account pool](#pooling-work-across-several-accounts) and the
-[failover rules](recovery.md#serving-a-turn-from-a-permitted-alternate-model) apply
+[failover rules](../../configuration/recovery.md#serving-a-turn-from-a-permitted-alternate-model) apply
 unchanged: a pass whose model has no capacity is served by the agent's
 alternate where it has enabled one. Two things follow from the model being
-another one. A [pinned version](recovery.md#pinning-an-agent-to-a-model-version) is a
+another one. A [pinned version](../../configuration/recovery.md#pinning-an-agent-to-a-model-version) is a
 version of the agent's own family, so a task naming another model carries no
 pin — and a task naming the agent's own model keeps it. And an alternate that
 *is* the task's model, on the agent's own provider, is dropped for that pass,
@@ -1426,8 +1441,8 @@ writing it empty, is not a refusal; it is the role's model.
 **Every pass records the model it ran on**, beside its turns and its cost, as a
 run's record names its developer's model. It is the model that served — the
 task's own, the role's where the task names none, or the alternate where a
-failover answered — and [`yoyo sweeps`](../operations.md#reading-what-the-recurring-tasks-found)
-prints it on each pass's header. [`yoyo status --spend`](../operations.md#following-a-run-a-conversation-or-a-branch-review)
+failover answered — and [`yoyo sweeps`](../../operations.md#reading-what-the-recurring-tasks-found)
+prints it on each pass's header. [`yoyo status --spend`](../../operations.md#following-a-run-a-conversation-or-a-branch-review)
 reads the same records and adds a table under its totals: each task's passes,
 turns, and cost, by the model they ran on. It is a split of the conversations
 figure above it rather than an addition to it, since a pass is conversation
@@ -1444,7 +1459,7 @@ memories, the product briefing with the product intent whole and the other
 documents left out to be read on demand, what the previous recurring turn said,
 and the pass's message, bounded to a third of the provider's context window. The
 conversation's own session is put back for the turns the operator opens. See
-[what a recurring turn starts from](../guides/conversation/how-fresh-the-picture-is.md#how-fresh-the-conversations-picture-is-and-how-to-refresh-it).
+[what a recurring turn starts from](../conversation/how-fresh-the-picture-is.md#how-fresh-the-conversations-picture-is-and-how-to-refresh-it).
 
 **Firings of different roles do not wait on one another, and none holds the
 pull.** A pull claims the firings that are due and takes their turns beside
@@ -1459,7 +1474,7 @@ the harness's and not configured. Where it is reached, the firing that has
 waited longest since it fell due goes next, whatever kind it is; a [critical
 report's delivery](#working-the-report-pile-on-a-cadence) waits by when the
 oldest report it carries was filed, so it never takes a firing from another
-role that fell due before it. [`yoyo sweeps`](../operations.md#reading-what-the-recurring-tasks-found)
+role that fell due before it. [`yoyo sweeps`](../../operations.md#reading-what-the-recurring-tasks-found)
 says how long each pass waited after it fell due. Before 2026-09-30 a pull made
 one firing, tasks first, and took its turns inside the pull: on 2026-09-29 the
 Lead Product Manager's several-turn sweep kept the development manager's sweep
@@ -1469,7 +1484,7 @@ for; on 2026-09-30 one pass that spanned a machine sleep held every pull for
 three and a half hours.
 
 **What bounds that spend is the session's own
-[`--budget`](runs.md#watching-instead-of-draining)**, which counts a firing's turns
+[`--budget`](../../configuration/runs.md#watching-instead-of-draining)**, which counts a firing's turns
 exactly as it counts a run it started or a stopped run it delivered — so a
 session given a budget stops on it rather than sweeping past it, and a session
 given none is bounded by the cadence and nothing else.
@@ -1527,7 +1542,7 @@ The value must be nonnegative. A recovered report resets the count, as does
 replacing the conversation. The pass record and `yoyo sweeps` name the old and
 new conversations and why the replacement happened. Existing conversations and
 their events remain durable. See
-[reading the passes](../operations.md#reading-what-the-recurring-tasks-found).
+[reading the passes](../../operations.md#reading-what-the-recurring-tasks-found).
 
 The development manager's continuation turns also carry the next slice of her
 live docket, through the same listing as the first turn. Entries already
@@ -1555,7 +1570,7 @@ its next turn that it wrote more than one, so it writes one next time. A sweep
 block that cannot be read is still refused wherever it sits, and a reply with
 one block is recorded exactly as before. Any other block the harness cannot
 read is refused on its own and named on the pass's record beside what the pass
-decided ([one bad block loses only itself](../guides/conversation/the-conversation.md#one-bad-block-loses-only-itself)).
+decided ([one bad block loses only itself](../conversation/the-conversation.md#one-bad-block-loses-only-itself)).
 
 **A firing that failed waits for its next cadence.** It is not retried at once:
 the next pass looks at everything this one would have, and retrying immediately
@@ -1569,7 +1584,7 @@ fires it, and returns to waiting. Before this, the wait ended only when the run
 did: on 2026-09-13 one run took twenty hours and the development manager's hourly
 task fired nothing in all of them. A session waiting out a redeploy goes on
 firing its tasks on their cadence for as long as it still hosts a run, because
-the [drain](runs.md#watching-instead-of-draining) is about the runs it hosts and not
+the [drain](../../configuration/runs.md#watching-instead-of-draining) is about the runs it hosts and not
 about the schedule. Once it hosts none it starts no new pass — the session that
 comes back takes it at its first pull, since the cadence is claimed durably —
 and it waits for a pass still taking its turns before it restarts, until the
@@ -1659,11 +1674,11 @@ where what stopped it was a restart into a new build — and one whose process
 died carrying it, which records nothing, is recorded by the next pull that
 considers the instance once the claim has stood five minutes with no ending and
 no turn in flight on its conversation. See
-[reading what the recurring tasks found](../operations.md#reading-what-the-recurring-tasks-found).
+[reading what the recurring tasks found](../../operations.md#reading-what-the-recurring-tasks-found).
 
 **The intake brake summons a development manager's task out of its cadence.**
 The first enabled task whose role is `development-manager` is the one the
-[failure-storm brake](runs.md#watching-instead-of-draining) fires the moment it trips,
+[failure-storm brake](../../configuration/runs.md#watching-instead-of-draining) fires the moment it trips,
 whether or not the task is due: the same conversation, the same turn bound, the
 same durable report, with the runs that blocked and the reason each blocked in
 the message that wakes her ahead of the task's own prompt. It is a firing like
@@ -1707,7 +1722,7 @@ The reading is taken beside the role's turns rather than by the role, so it
 happens whether or not the role could be reached, and a forge that could not be
 read is a problem on the record rather than a lost pass. The reading is taken
 under exactly the setting the harness opens requests under:
-[`approvals.publishing: automatic`](publishing.md#publishing-without-automatic-integration), which is
+[`approvals.publishing: automatic`](../../configuration/publishing.md#publishing-without-automatic-integration), which is
 the only value that pushes a branch or opens a pull request. Under `human`, the
 other value, the harness opens no requests and reads no forge, so a request
 somebody opened by hand in such a project is not noticed here.
@@ -1716,7 +1731,7 @@ somebody opened by hand in such a project is not noticed here.
 On every firing of a task whose role owns artifacts — the architect the designs,
 specifications, and decision records; the Lead Product Manager the brief and
 the goals — the harness reads the [proposed
-amendments](artifacts.md#proposing-a-change-to-a-document-you-do-not-own) nobody has
+amendments](../../configuration/artifacts.md#proposing-a-change-to-a-document-you-do-not-own) nobody has
 decided against that role's documents and puts them in the message that wakes
 it, ahead of the task's own prompt: oldest first, at most ten a pass, and never
 one the role already argued on an earlier pass while the operator has not
@@ -1731,13 +1746,13 @@ cadence](#working-the-amendment-queue-on-a-cadence) for the task that exists for
 it.
 
 Every firing ends in a durable report, read with
-[`yoyo sweeps`](../operations.md#reading-what-the-recurring-tasks-found). The reports
+[`yoyo sweeps`](../../operations.md#reading-what-the-recurring-tasks-found). The reports
 outlive the session that produced them and are written once and never revised.
 
 ### Working the report pile on a cadence
 
 The other standing loop worth configuring is the one that drains the
-[collected reports](../guides/reporting/what-agents-report.md#who-reads-them-and-what-became-of-each-one).
+[collected reports](../reporting/what-agents-report.md#who-reads-them-and-what-became-of-each-one).
 Every role files what it noticed into one pile, and the Lead Product Manager is the only
 role that can record what became of any report; the architect and the
 development manager record it only for reports addressed to that role by name.
@@ -1782,7 +1797,7 @@ Nothing about that turn is special, which is the point: the same persona, the
 same authority, and the same bounded delivery a conversation you open yourself
 gets. What makes the loop converge is the delivery being a walk with a durable
 position rather than a listing — see
-[the walk](../guides/reporting/what-agents-report.md#who-reads-them-and-what-became-of-each-one) — so each
+[the walk](../reporting/what-agents-report.md#who-reads-them-and-what-became-of-each-one) — so each
 firing takes the next slice of the pile instead of the same worst one. Whether
 it is keeping up is answered by the count and the oldest undecided report's age
 that every listing of the pile now leads with.
@@ -1794,13 +1809,13 @@ cadence on the pull after a critical is filed, with that report in the message
 role that fell due before it; its passes are refused as complete while a critical they were shown stands
 unhandled; and they name a program manager's warnings and notes left unhandled
 through two passes as overdue. What each of those does is in
-[the reporting guide](../guides/reporting/what-agents-report.md#who-reads-them-and-what-became-of-each-one).
+[the reporting guide](../reporting/what-agents-report.md#who-reads-them-and-what-became-of-each-one).
 A project with no such task has none of the three.
 
 ### Working the amendment queue on a cadence
 
 The third standing loop is the one that decides the [proposed
-amendments](artifacts.md#proposing-a-change-to-a-document-you-do-not-own). A developer that
+amendments](../../configuration/artifacts.md#proposing-a-change-to-a-document-you-do-not-own). A developer that
 finds a design wrong proposes the change and carries on; the proposal waits on
 the architect's decision; and until something woke her for it, that happened
 only when somebody opened her conversation. This
@@ -1850,7 +1865,7 @@ the firing's report in `yoyo sweeps` lists what she recommended.
 
 **What she recommends to you reaches you once, as one decision list.** Each pass
 that argued something you decide that is still undecided is a [finding that
-needs your hand](../operations.md#where-a-finding-that-needs-your-hand-goes): it is
+needs your hand](../../operations.md#where-a-finding-that-needs-your-hand-goes): it is
 sent to you directly, tagged by member id, through the same operator-action
 message every such finding uses, naming each proposal with what she recommends
 and why, and it is not sent again. `yoyo status` names it on the needs-a-human
@@ -1886,7 +1901,7 @@ task is not keeping up, or is not enabled.
 
 ### A program manager instance's passes
 
-A [program manager instance](../configuration.md#a-program-manager-instance) is woken the way a
+A [program manager instance](../../configuration.md#a-program-manager-instance) is woken the way a
 recurring task is, by its own `triggers` block rather than by an entry here, and
 its pass **is** a recurring-task firing: everything above holds of it unchanged.
 The pause stops a pass and the intake hold does not; the claim is taken before
@@ -1894,7 +1909,7 @@ the first turn; an instance's pass is taken beside the pull and beside other
 roles' firings, in the instance's own conversation, and where the bound on
 firings in flight is reached it waits its turn by how long it has stood due like
 a task's; a provider answering nobody is recorded as the wait; and every pass
-ends in a durable record [`yoyo sweeps`](../operations.md#reading-what-the-recurring-tasks-found)
+ends in a durable record [`yoyo sweeps`](../../operations.md#reading-what-the-recurring-tasks-found)
 reads, filed under the instance's name — `yoyo sweeps --task reliability-pm` —
 with the model its turns ran on. A recurring task named for a program manager
 instance is refused when the file loads, because the two would share one
@@ -1905,7 +1920,7 @@ lane against that goal on its passes, records each item it checked under
 `audits` in its account, and admits a priority 0 correction for a violation
 under the same bound and duplicate check the Lead Product Manager's sweep
 works under; her sweep is handed those audits rather than repeating them
-([the operations guide](../operations.md#reading-what-the-recurring-tasks-found)).
+([the operations guide](../../operations.md#reading-what-the-recurring-tasks-found)).
 Which lanes are standing goals is the instance's remit to say: every instance's
 pass message carries the audit's contract and tells an instance in such a lane
 to use it, and the program manager persona says so too, both the copy this
@@ -1951,7 +1966,7 @@ where it was, says so on its record, and the next pass carries the same events.
 What the failed pass wrote into its memory and its lane report before it failed
 stands, and the next pass is told which of those writes are already saved so it
 does not make them twice; [reading what the recurring tasks
-found](../operations.md#reading-what-the-recurring-tasks-found) says how the record
+found](../../operations.md#reading-what-the-recurring-tasks-found) says how the record
 names them.
 
 **An event that arrives late is still carried.** The tracker's export is written
@@ -2067,7 +2082,7 @@ Persona rules:
   a Markdown file inside it. Absolute paths, `..` traversal, and symlinks that
   escape the directory are rejected. For the ordinary project that is the
   `.yoyodyne` directory, and for a configuration
-  [kept outside the repository](../configuration.md#keeping-the-configuration-outside-the-repository)
+  [kept outside the repository](../../configuration.md#keeping-the-configuration-outside-the-repository)
   it is the directory `init --external` wrote, which is what lets that directory
   be moved as one. A `.yoyodyne.yaml` uses the `.yoyodyne` directory beside it,
   which is where migrating it would put the personas; and a `config.yaml` placed
@@ -2083,7 +2098,7 @@ The template ships six personas, one per role: `product-manager.md`,
 so a role added without its persona fails there rather than in a project. `init`
 copies all six, although it configures only five agents: the program manager's
 persona is there for the project that later
-[configures an instance](../configuration.md#a-program-manager-instance), which binds
+[configures an instance](../../configuration.md#a-program-manager-instance), which binds
 `personas/program-manager.md` rather than writing its own. Like the rest of the
 persona, it says how the role works and grants nothing — the role's contract and
 the lane decide what an instance may do.
@@ -2093,7 +2108,7 @@ applies the standing goals to everything it writes and every decision it
 makes, whichever goal the work item or its lane serves. The standing set is
 read from the goals documents' `Standing goals` section under the configured
 `product.specifications` home, delivered as authoritative product intent;
-in Yoyodyne it is [the plain-language and autonomy goals](../product/goals/v1-goals.md#standing-goals).
+in Yoyodyne it is [the plain-language and autonomy goals](../../product/goals/v1-goals.md#standing-goals).
 An output or decision that breaks one is a defect to report, naming the goal
 and where it was broken. The pass prompts `init` writes carry the same rule,
 and a program manager applies it to its lane report and post-mortems too.

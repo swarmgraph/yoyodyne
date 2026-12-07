@@ -9475,7 +9475,7 @@ closed item is counted, parts split from an item included.
 The page draws its charts with Chart.js 4.4.1, which the build carries in
 `internal/dashboard/assets/chart.umd.js` and the dashboard serves itself, so the
 page loads nothing from anywhere else. Nobody checks the library in by hand: it
-is a [pinned outside file](configuration.md#pinned-outside-files), declared by the record
+is a [pinned outside file](guides/configuration/agents.md#pinned-outside-files), declared by the record
 `internal/dashboard/assets/chart.umd.js.yoyodyne-source.yaml`, and the harness
 fetched `chart.umd.js` and its license, `chart.js-LICENSE.md`, from
 `cdn.jsdelivr.net`, the host this project lists under `outside_files`; changing
@@ -10312,7 +10312,7 @@ another; the main page, `/backlog`, and `/delivery` carry the same button in
 their header whenever they hold a token, so switching never waits for a
 refusal. The token entered is stored in place of the old one, and every
 request from then on carries it. To act, bind a token of your own in the
-configuration's [operators mapping](configuration.md#operators):
+configuration's [operators mapping](guides/configuration/agents.md#operators):
 
 ```yaml
 operators:

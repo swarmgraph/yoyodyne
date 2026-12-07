@@ -1414,7 +1414,7 @@ run have their checks told the whole module from the start, because nothing
 later checks them whole: a confirmed document's landing, which runs the project's
 [document checks](#the-document-checks) where it declares them and otherwise
 the configured checks over the whole module; and a run of the harness's own
-that brings in a [pinned outside file](../configuration.md#pinned-outside-files). Its heavy checks are let start ahead of every run's gate, as a
+that brings in a [pinned outside file](../guides/configuration/agents.md#pinned-outside-files). Its heavy checks are let start ahead of every run's gate, as a
 landing's are. The stage's record says `the whole module (the merge candidate
 is checked whole before it is promoted); before review: ` and what the gate was
 narrowed to, so the two passes are never read as one. Every configured check
@@ -3177,14 +3177,14 @@ run already records; the model it chose and **why it chose that one** are
 recorded beside them. Every developer invocation the run goes on to make — the
 first attempt, each repair, and anything a later process resumes — reads the
 model back off that record rather than resolving the mapping again, for the
-reason [the account](../configuration.md#pooling-work-across-several-accounts) is read back: a run
+reason [the account](../guides/configuration/agents.md#pooling-work-across-several-accounts) is read back: a run
 that resolved it per invocation would move mid-flight the first time the file
 was edited under it. The reason is recorded for an unmapped item too, because
 an item nothing mapped and a mapping nobody read are two accounts of one model
 and only the record tells them apart.
 
 `yoyo status` names the model each running run is on as it always did, and the
-[cost log](../configuration.md#provider-accounts) records it per invocation, so what a kind of work
+[cost log](../guides/configuration/agents.md#provider-accounts) records it per invocation, so what a kind of work
 costs is read off the same surfaces as before — a mapped run simply says
 `sonnet` where it used to say `opus`.
 
