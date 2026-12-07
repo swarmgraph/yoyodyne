@@ -15,22 +15,22 @@ covers:
     - internal/dashboard
     - internal/orchestrator/headerlanding.go
     - internal/staleness
-checked_at: 48e797b13c72bf0e1aca06b9fb536b27cf602369
+checked_at: db8b0f6508e4c6fe8bbb7e07849644cd409b0850
 built: partly built
 parent: documents
 status: active
-revision: 13
+revision: 14
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T10:06:17.224912Z
-    reason: 'Approves the developer''s proposed change from the piece moving the guides already within the limit (yoyodyne-61d9): experiments go to the history folder, renamed by subject in the same move, as piece 14''s work; examples and the Slack files stay where they are, because the examples cannot carry a header and the Slack pictures are loaded by web address from the project configuration on main.'
+    at: 2026-12-07T14:46:09.171255Z
+    reason: 'Brings the guides paragraph of decision 4 in line with decision 10 (yoyodyne-n3wv): experiments go to the history folder under piece 14, examples and the Slack files stay outside the tree, and no experiment, example or Slack file is placed. Records that most guides are already in docs/guides, seven of them with a parent, and decides that the architect places the moved guides that have none in the placement pass, after the designs. The interim clause about unchanged resends stays, because the follow-up that ends it (yoyodyne-2da2) has not landed on main at db8b0f6508.'
 approved:
     policy: approvals.designs
-    revision: 13
+    revision: 14
     by: harness
-    at: 2026-12-07T11:28:11.14417Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5345, for document-5345.1 under the automatic approval policy
+    at: 2026-12-07T14:46:09.171255Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5428, for document-5428.1 under the automatic approval policy
 ---
 # One pass over the whole document set
 
@@ -147,7 +147,7 @@ The store records such a revision as a placement, which it treats as it treats a
 
 **Order.**
 
-1. As soon as the placement piece lands, the architect places every decision record, design and specification she owns that is within its level's limit, each under the part description it is about. Decision records go first, then designs. The designs that decision 5 merges go last, because they are retired once their merged design lands, and a pass stopped by its spending limit should leave those, not the ones that stay.
+1. As soon as the placement piece lands, the architect places every decision record, design and specification she owns that is within its level's limit, each under the part description it is about. Decision records go first, then designs, then the guides already in `docs/guides` that have no parent. The designs that decision 5 merges go last, because they are retired once their merged design lands, and a pass stopped by its spending limit should leave those, not the ones that stay.
 2. The part descriptions are placed, each naming the overview, once the overview's first version is approved (decision 11). Each is revised in the same write to link down to its children with one line each, so that write is an ordinary revision, not a placement.
 3. The Lead Product Manager places the product home, under the work she carries for it.
 
@@ -155,7 +155,9 @@ Each placement is its own write and its own reviewed landing, because a document
 
 **What is left unplaced.** A document whose text below the header is over its level's limit stays without a parent. It is placed in the write that splits it, or for a design that decision 5 merges, in the merged design that replaces it. Under decision 14 the strict tree rules switch on by themselves when the last one is placed. By file size about eight designs are over 60 KB today; the pass measures each below its header and places any that are within the limit.
 
-**Guides.** No guide is in `docs/guides` yet, so none is placed by this pass. Each guide takes its parent in the developer change that moves it there: pieces 11 to 13 for the long guides, with piece 13 taking every guide over 60 KB, not only those over 100 KB, because 60 KB is the level 2 limit; and one more developer piece moving the guides already within the limit, such as `epic-mode.md`, `mcp.md`, `multi-account-quickstart.md`, `team-mode-scope.md`, `delivery-pipeline-baseline.md` and the small files under `docs/examples`, `docs/experiments` and `docs/slack`, each with its parent and every link to it repointed. The register of terms (`docs/terms.md`) and `docs/vocabulary-inventory.md`, which the word check's code reads by path, stay where they are and sit outside the tree like the directory indexes.
+**Guides.** A guide that a developer change moves into `docs/guides` takes its parent in that change where the change can name one: pieces 11 to 13 for the long guides, with piece 13 taking every guide over 60 KB, not only those over 100 KB, because 60 KB is the level 2 limit; and piece 17 for the guides already within the limit, each with every link to it repointed. Most guides moved so far carry no parent: on main at db8b0f6508, seven of the guides in `docs/guides` name one. The architect owns the guides, so she places those without one in this pass, after the designs, as step 1 says; a placement of a guide is recorded like any other placement. A guide moved later without a parent is placed by her in the same way.
+
+What is not a guide is not placed. Experiments move to `docs/history/experiments` under piece 14, as decision 10 says, and everything under `docs/history` sits outside the tree. `docs/examples` and `docs/slack` stay where they are, outside the tree and checked for links only, as decisions 1 and 10 say. The register of terms (`docs/terms.md`) and `docs/vocabulary-inventory.md`, which the word check's code reads by path, stay where they are and sit outside the tree like the directory indexes.
 
 Rejected: one developer change rewriting every header, because a role would be writing documents it does not own, and a document landing carries one file. Rejected: placing the documents as ordinary revisions, because each would read as an amendment, for the reason above. Rejected for now: the weekly header landing writing every `parent` line from a list the architect keeps, which would cost one review instead of one per document. It moves the owner's choice of parent into a new record that the harness keeps and reads, which needs its own ruling and a larger build before the pass could start. It is the change to make if the pass's spending limit stops it before the documents that stay are placed.
 

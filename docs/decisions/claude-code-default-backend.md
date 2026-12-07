@@ -8,22 +8,22 @@ covers:
     - internal/backend/registry.go
     - internal/config/scaffold.go
     - internal/config/builtin/v1/bundle.yaml
-checked_at: 535b39ec38daef06a6af127bddd74694e173e611
+checked_at: db8b0f6508e4c6fe8bbb7e07849644cd409b0850
 built: built
 parent: provider-adapters
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T11:35:51.28284Z
-    reason: 'Placing existing documents in the document tree (yoyodyne-okuj): puts this record under the provider adapters part, marks it built, and adds the built-in settings bundle to the code it covers. At main 48e797b1 that bundle names claude-code for every agent, and the starting configuration copies each agent''s backend from it. The Decision section gains one sentence saying where the default is set. Nothing the decision says changes.'
+    at: 2026-12-07T14:49:58.463266Z
+    reason: 'Retiring the two ended decision records (documents epic, yoyodyne-lssw): the claude-only-v1-execution record is retired into the history folder next, and a retire is refused while any file links to it. This turns the one link here into the record''s name in plain text, saying it is history now. Nothing the decision says changes; checked against main db8b0f65.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-07T11:35:51.28284Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5349, for document-5349.1 under the automatic approval policy
+    at: 2026-12-07T14:49:58.463266Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5430, for document-5430.1 under the automatic approval policy
 ---
 # Claude Code is the default backend; Codex is an optional alternative
 
@@ -36,10 +36,10 @@ than an outcome the product is trying to reach.
 
 As first recorded, Codex was supported for the developer and the reviewer only.
 That limit ended when the operator approved, on 2026-09-07, the goals clause
-that the harness supports more than one provider behind one adapter contract;
-[claude-only-v1-execution](claude-only-v1-execution.md) keeps that history.
-This revision changes which roles the record names and nothing about the
-default.
+that the harness supports more than one provider behind one adapter contract.
+The decision record claude-only-v1-execution, which is history now, keeps the
+account of that earlier limit. This revision changes which roles the record
+names and nothing about the default.
 
 ## Context
 
