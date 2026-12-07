@@ -41,7 +41,7 @@ two agents fill is a question rather than a request: name the one you mean. The
 name you give is the agent that answers — its persona and its model, not its
 sibling's — and the role it fills is what decides its authority. An agent
 filling an activated
-[role definition](../../configuration.md#protected-role-definitions) is that
+[role definition](../configuration/setup.md#protected-role-definitions) is that
 definition's shipped role, sent that role's contract, and its row of the table
 below is derived from the definition's tool set rather than read off the role:
 what the definition removed it may not ask for, and nothing the shipped role may

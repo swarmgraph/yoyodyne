@@ -1,29 +1,33 @@
-<!--
-Landed by yoyodyne-ifd.117.1, tranche 1 of the configuration.md split, with
-docs/configuration.md left intact. yoyodyne-ifd.117.8 brought every section of
-docs/configuration.md about installing, the file's layout, discovery,
-inheritance, and services across to this guide in the old file's current
-wording, again leaving docs/configuration.md unchanged: Creating a project
-configuration, Layout, Discovery, Keeping the configuration outside the
-repository, Where the harness keeps its state, Precedence, Merge and removal
-semantics, Services, Extending a built-in bundle, Migrating from
-.yoyodyne.yaml, and Inspection. Only link paths differ from the old file, apart
-from three references that said "below" of a section another guide holds, which
-now link to it, and the sentence on providers.<backend>.binary, which only this
-guide carried.
-
-Links into ../configuration.md name sections no guide holds yet; the tranche
-that moves one retargets the link. "The configuration index ... lists the other
-guides" below is a forward claim: configuration.md becomes the index when the
-old guide is cut.
--->
+---
+id: setup
+kind: guide
+title: Writing a project configuration
+covers:
+    - internal/config
+    - internal/cli
+    - internal/home
+    - internal/supervise
+    - internal/dashboard
+checked_at: 3331b9faec6fee865e9be38e6315d18def2415a3
+built: built
+status: active
+revisions:
+    - action: created
+      by: architect
+      at: 2026-12-07T12:00:00Z
+      reason: "Moved from docs/configuration/setup.md into the guides folder (configuration move, the setup guide, yoyodyne-fxc0.10). The text is moved, with an opening paragraph added, links corrected for the new folder, and each use of a retired word reworded in plain words; the sections it duplicated in docs/configuration.md are deleted there."
+---
 # Writing a project configuration
 
-What `yoyo init` writes, where the harness looks for it, how the layers combine,
-and how to read back what a project actually runs under. Start here if you are
-giving a project its own configuration or changing one it already has.
+This guide is for an operator giving a project its own configuration, or
+changing the one it already has, in `.yoyodyne/config.yaml`. It says what
+`yoyo init` writes, where the harness looks for the configuration and the
+state it keeps, how the layers of a configuration combine and what a project
+may inherit, which parts of the product the `services` section starts, and how
+to read back what a project actually runs under.
 
-[The configuration index](../configuration.md) lists the other guides.
+[The configuration reference](../../configuration.md) holds the settings this
+guide does not, and lists the other guides.
 
 ## Creating a project configuration
 
@@ -51,9 +55,9 @@ never left half-configured.
 
 The one thing `init` derives from the project rather than from the template is
 `checks`, which it proposes by reading what the repository already declares about
-its toolchain. See [What `init` proposes for `checks`](../guides/configuration/runs.md#what-init-proposes-for-checks)
+its toolchain. See [What `init` proposes for `checks`](runs.md#what-init-proposes-for-checks)
 for what it reads and what it does with an answer it cannot settle. A run with
-nothing to verify has no gate to integrate behind, so `yoyo run` refuses one
+nothing to verify has no check a change must pass before it lands, so `yoyo run` refuses one
 whatever `init` found; read what it proposed before running work.
 
 `init --json` reports it. `checks` is the list that was written; `detected`
@@ -148,9 +152,9 @@ tracks — one repository, one permission model, and nothing to stand up.
 A synced tracker is one operator's backlog surviving their machine, and not yet a
 team sharing one: two people each running their own harness against one
 repository is
-[not supported](../guides/team-mode/team-mode-scope.md#what-v1-supports-meanwhile), because the
+[not supported](../team-mode/team-mode-scope.md#what-v1-supports-meanwhile), because the
 coordination around the backlog — claims, reports, directives, and the
-[triage budgets](../guides/configuration/recovery.md#triage-thresholds) — stays on the machine that made it.
+[triage budgets](recovery.md#triage-thresholds) — stays on the machine that made it.
 
 Two consequences of the tracker riding your repository are worth knowing before
 you adopt the default. Its history counts against the repository's size like any
@@ -213,7 +217,7 @@ a committed `.yoyodyne/` is read where it is. `repository.json` is the
 [binding](#a-product-id-names-one-repository-on-the-machine). A home the earlier
 builds laid out keeps each product's records under `products/<product id>/` and
 its worktrees under `worktrees/<product id>/` instead, and is read that way
-until [`yoyo home migrate`](../guides/setting-up.md#moving-into-the-machine-home) moves
+until [`yoyo home migrate`](../setting-up.md#moving-into-the-machine-home) moves
 it; the harness never moves it on its own. Nothing of the harness's is kept
 anywhere else on the machine once that has run: the configurations home earlier
 builds kept at `~/.config/yoyodyne` is read only for a `machine.yaml` still left
@@ -278,7 +282,7 @@ approvals:
   work_items: human
   integration: human
   publishing: human
-  releases: human   # who cuts a decided release; see Publishing through pull requests
+  releases: human   # who cuts a decided release; see docs/guides/configuration/publishing.md
 
 services:           # the parts of the product, each on or off; see Services
   slack:
@@ -337,8 +341,8 @@ agents:
 
 Five agents — Lead Product Manager, architect, development manager, developer, and
 reviewer — each with a role, a backend, a model selector, the
-[effort level](../guides/configuration/recovery.md#an-agents-effort-level) that model is asked to think at, the [provider
-account](../guides/configuration/agents.md#provider-accounts) it runs under, an instance count, and a persona file
+[effort level](recovery.md#an-agents-effort-level) that model is asked to think at, the [provider
+account](agents.md#provider-accounts) it runs under, an instance count, and a persona file
 that is in the repository beside the configuration. Change one by
 editing it. Remove one by deleting its block. Nothing has to be expressed as a
 deviation from something invisible.
@@ -367,17 +371,17 @@ from the name — so `role` is one of the six: `product-manager`,
 [protected role definition](#protected-role-definitions), which extends one of
 them. Anything else is
 [refused when the configuration loads](#what-fails-closed).
-The sixth is the [program manager](../designs/program-manager.md): an agent filling
+The sixth is the [program manager](../../designs/program-manager.md): an agent filling
 it watches one outcome across the others and may change work only inside its own
 lane. `yoyo init` configures none — an instance is a lane and a remit somebody
 chose, written in three keys only that role's agents carry
 ([a program manager instance](#a-program-manager-instance)) — and every tracker
 write the role holds is confined to that lane, read off each item as the action
-runs ([a program manager's lane](../guides/conversation/program-managers.md#a-program-managers-lane)). It
-may also record [a request that a part be restarted](../guides/starting-and-stopping.md),
-which the supervisor's [maintenance pass](../operations.md#the-supervisors-maintenance-pass)
+runs ([a program manager's lane](../conversation/program-managers.md#a-program-managers-lane)). It
+may also record [a request that a part be restarted](../starting-and-stopping.md),
+which the supervisor's [maintenance pass](../../operations.md#the-supervisors-maintenance-pass)
 answers at its next pass.
-[Talking to the other agents](../guides/conversation/the-other-agents.md#talking-to-the-other-agents) states
+[Talking to the other agents](../conversation/the-other-agents.md#talking-to-the-other-agents) states
 the table itself.
 
 **Tools are derived from the agent's capabilities.** A tool is a registered
@@ -400,7 +404,7 @@ under the state root. Reads require a cursor or a time
 window and a byte cap, return redacted untrusted evidence, and are audited on the
 conversation before evidence is delivered. Tokens, memory, other agents'
 conversation records and arbitrary filesystem paths are refused.
-[The conversation guide](../guides/conversation/program-managers.md#tools-and-the-program-managers-log-reads)
+[The conversation guide](../conversation/program-managers.md#tools-and-the-program-managers-log-reads)
 states the request format and bounds. The supervisor's scheduler output is
 `<state root>/projects/<product id>/state/scheduler.log`, alongside the watch's
 durable transitions; it is read by naming the watch's output rather than a path.
@@ -416,12 +420,12 @@ network — and gives the management roles no tools at all, with attachments off
 so a file their prompt names with an `@` is not read either. The one exception
 is the architect's conversation, which on Claude Code is given the reviewer's
 reads of its own clean checkout of the target branch
-([the architect's clean checkout](../guides/conversation/the-other-agents.md#the-architects-clean-checkout));
+([the architect's clean checkout](../conversation/the-other-agents.md#the-architects-clean-checkout));
 no configuration gives them to any other role.
-[What a provider session is held to](../guides/providers/what-a-provider-session-is-held-to.md#capability-validation) describes the boundary
+[What a provider session is held to](../providers/what-a-provider-session-is-held-to.md#capability-validation) describes the boundary
 and its limits. For a CLI outside PATH, including a desktop-bundled Codex, set
 `providers.codex.binary` or `providers.claude-code.binary` to its absolute path;
-[executable setup and precedence](../guides/providers/provider-plugins.md#executable-setup-and-precedence)
+[executable setup and precedence](../providers/provider-plugins.md#executable-setup-and-precedence)
 applies to terminal chats, scheduled execution and fallback alike.
 A project running a fork, a proxy, or
 a variant of a provider yoyo already speaks can describe it under a top-level `providers:` key and name it here: which
@@ -430,8 +434,8 @@ serves, which kinds of tool access it can hold them to, and how to read what it 
 about rate limits, retries, and reset times. A declared provider describes and
 decides nothing: whether to wait, how long, and against which budget stay the
 harness's, because those are what the
-[`execution.usage_limit_*` settings](../guides/configuration/recovery.md#waiting-out-a-provider-that-refuses)
-mean. [Provider plugins](../guides/providers/provider-plugins.md) is the format and its limits — in
+[`execution.usage_limit_*` settings](recovery.md#waiting-out-a-provider-that-refuses)
+mean. [Provider plugins](../providers/provider-plugins.md) is the format and its limits — in
 particular that a provider speaking a protocol no compiled adapter speaks needs
 an adapter rather than a declaration.
 
@@ -461,11 +465,12 @@ refusal names the file and the primitive or field that is wrong. A definition
 cannot extend another definition, and one file holds one YAML document, at most
 32 KiB.
 
-**The gates cannot be added as tools.** Checks and review evidence
+**The checks a change must pass cannot be added as tools.** Checks and review evidence
 (`checks.execute`, `review.verdict`), publication (`forge.publish`), integration
 and its lease (`target-branch.mutate`, `promotion.lease`), and the run operations
 `worktree.mutate`, `provider.invoke`, and `run-state.mutate` are refused as
-additions. Gate-evidence minting and recording a human gate have no registered
+additions. Minting the evidence those checks record, and recording that a person
+took a step only a person can take, have no registered
 tool primitive, so names attempting either are refused too. The shipped base
 role's existing authority is unaffected by those addition rules.
 
@@ -473,7 +478,7 @@ role's existing authority is unaffected by those addition rules.
 reads the definitions even when no agent names them, and an invalid definition
 refuses the configuration whole. A file no agent names is inert: it changes no
 agent's capabilities, contract, or effective configuration revision.
-[`yoyo role activate`](../operations.md#activating-a-role-definition-and-reading-its-history)
+[`yoyo role activate`](../../operations.md#activating-a-role-definition-and-reading-its-history)
 records a person's activation of the file's exact content digest and where the
 file stood. `yoyo role list` compares the current file with that decision — an
 amended file, or one that has moved to another path, is not activated as it
@@ -501,7 +506,7 @@ plus the definition's additions, minus its removals.
   its digest and file, and records the capabilities' origin as
   `role-definition:<name>`. `yoyo agent list` names the
   definition beside the role it extends.
-- The [conversation authority table](../guides/conversation/the-other-agents.md#talking-to-the-other-agents)
+- The [conversation authority table](../conversation/the-other-agents.md#talking-to-the-other-agents)
   derives the agent's row from the set, so a definition that removes
   `exchange.ask` takes the agent off the ask channel and one that removes
   `backlog.admit` from a Lead Product Manager takes away closing and admitting
@@ -514,7 +519,7 @@ plus the definition's additions, minus its removals.
 - The tool access the provider holds the agent to is the role's own, except
   that a definition removing `worktree.mutate` from a developer holds it
   read-only: no tools on Claude Code, the read-only sandbox on Codex.
-  [Capability validation](../guides/providers/what-a-provider-session-is-held-to.md#capability-validation) asks the
+  [Capability validation](../providers/what-a-provider-session-is-held-to.md#capability-validation) asks the
   agent's provider and its failover alternate about that narrower access.
 - A project that integrates without asking a person refuses a reviewer agent
   whose definition removed `review.verdict`.
@@ -548,8 +553,8 @@ dangling links, files that are not regular files, and links escaping the roles
 directory are refused.
 
 **Only a person writes these files.** The
-[protected-path gate](artifacts.md#protected-paths-in-a-developers-change) refuses changes
-under `.yoyodyne/roles/` from a developer run whatever its work item grants.
+[protected-path check](../../configuration/artifacts.md#protected-paths-in-a-developers-change) refuses changes
+under .yoyodyne/roles/ from a developer run whatever its work item grants.
 Loading a definition creates no exception to that boundary.
 
 ### A program manager instance
@@ -578,7 +583,7 @@ agents:
 ```
 
 - **`lane`** is the tracker label the instance owns: one identifier-shaped word,
-  held to the rule a [slot's preferred label](../guides/configuration/runs.md#a-developer-slot-that-prefers-a-label)
+  held to the rule a [slot's preferred label](runs.md#a-developer-slot-that-prefers-a-label)
   is — letters, digits, dots, underscores, and hyphens, up to 64 bytes, compared
   exactly. **Two instances naming one lane are refused when the file loads**, and
   the refusal names both agents and the lane: a lane has one owner or it is not a
@@ -586,7 +591,7 @@ agents:
   `reliability-pm (program-manager, lane reliability)` — and carries it as `lane`
   in `--json`.
 - **`remit`** says what the lane is for, as `version` and `path`: a Markdown file
-  under the configuration directory, held to every rule a [persona](../guides/configuration/agents.md#personas) is
+  under the configuration directory, held to every rule a [persona](agents.md#personas) is
   held to — relative, no `..`, Markdown, present, not empty, not a symlink out of
   the directory — and to the same 32 KiB bound, and refused in the persona rules'
   own words with `remit` in place of `persona`. An override replaces an inherited
@@ -597,7 +602,7 @@ agents:
   Editing the file moves the [configuration revision](#inspection) as editing a
   persona does.
 - **`triggers`** is what wakes the instance for a pass over its lane: `every`, a
-  duration floored at the [recurring-task](../configuration.md#recurring-tasks) minimum of `5m` for
+  duration floored at the [recurring-task](../../configuration.md#recurring-tasks) minimum of `5m` for
   the same reason — every pass is a conversation turn — and `on`, a list drawn
   from the closed set `landings`, `admissions`, and `stoppages`. An `every` under
   the floor, an `on` entry outside the set, and an entry named twice are refused
@@ -611,11 +616,11 @@ validated, are reported by `yoyo agent list` and `yoyo config show`, and the
 remit is delivered. The lane is what confines the instance's tracker writes: a
 creation carries the lane label in the write that admits it, and every other
 write is refused on an item not carrying it at the moment of the act — the rules
-are [a program manager's lane](../guides/conversation/program-managers.md#a-program-managers-lane). An
+are [a program manager's lane](../conversation/program-managers.md#a-program-managers-lane). An
 instance configured with no `lane` has nothing inside one, so all of its tracker
 writes are refused. A `yoyo work --watch` session reads the triggers and takes
 the instance's passes as recurring-task firings —
-[a program manager instance's passes](../configuration.md#a-program-manager-instances-passes) says
+[a program manager instance's passes](../../configuration.md#a-program-manager-instances-passes) says
 how `every` and `on` wake one. Configuration selects which lane and what wakes
 it, and never widens what the role may do.
 
@@ -879,7 +884,7 @@ Four things are worth knowing about it:
   run.** A design confirmed under `approvals.designs: automatic`, and a document
   you approve, are written by a run cut from that repository's target branch,
   checked with [the companion intent repository's
-  checks](../guides/configuration/runs.md#the-companion-intent-repositorys-checks), reviewed by the independent
+  checks](runs.md#the-companion-intent-repositorys-checks), reviewed by the independent
   reviewer — who is also shown the project's code at a commit the run records —
   and promoted into that repository's target branch under the one-at-a-time
   promotion rule. No pull request is opened, because the forge access is the
@@ -917,7 +922,7 @@ writing one on a machine still running from the earlier builds' home moves
 nothing by itself. A `machine.yaml` left in `~/.config/yoyodyne`, where earlier
 builds read it, is read in its place while `~/.yoyodyne/machine.yaml` does not
 exist, so a machine whose `state_root` is set there keeps its home until
-[`yoyo home migrate`](../guides/setting-up.md#moving-into-the-machine-home) moves the file;
+[`yoyo home migrate`](../setting-up.md#moving-into-the-machine-home) moves the file;
 once `~/.yoyodyne/machine.yaml` exists it is the one read. `state_root` is its only key; it must be
 an absolute path, and a key it does not have is refused rather than ignored. A
 missing file, an empty one, and an empty `state_root` all leave the root where
@@ -962,7 +967,7 @@ in the marker's place. It does so only because the old root is gone by then: a
 marker naming a root still on disk is refused by rebind as by every other
 command. The same command clears a marker left naming a root somebody deleted,
 which is what the refusal and `yoyo doctor` name as the remedy
-([setting up](../guides/setting-up.md#where-the-state-is-and-moving-it)).
+([setting up](../setting-up.md#where-the-state-is-and-moving-it)).
 
 **Two products on one machine share the root unless one of them is moved.** Each
 product keeps its records under `projects/<product id>/state/` inside it — under
@@ -970,7 +975,7 @@ product keeps its records under `projects/<product id>/state/` inside it — und
 that way until it is moved — and each
 product's checkout carries its own marker, so two products that resolve the same
 root agree with each other as well as with themselves. The
-[operator's pause](../operations.md#pausing-everything-and-resuming-it) lives at the
+[operator's pause](../../operations.md#pausing-everything-and-resuming-it) lives at the
 root rather than under a product, so on a shared root one `yoyo pause` stops
 both. A product moved to a root of its own is also out of reach of the pause
 placed at the other one.
@@ -981,7 +986,7 @@ and `--json` carries both under `state_root`. The origin is
 `environment:YOYODYNE_STATE_HOME`, `machine:<path of machine.yaml>`,
 `environment:XDG_STATE_HOME`, `default` for `~/.yoyodyne`, or `earlier-default`
 for the earlier builds' home. [`yoyo
-doctor`](../guides/setting-up.md#checking-the-installation) reports the same two, and
+doctor`](../setting-up.md#checking-the-installation) reports the same two, and
 whether the checkout's marker agrees. Neither of them records a marker.
 
 ### A product id names one repository on the machine
@@ -994,7 +999,7 @@ product using the same id, or against a bound repository that is no longer at
 its path refuses, naming both paths and the one command that settles it. A root
 still laid out the earlier way writes no binding at a start; `yoyo project bind`
 and `yoyo init --external` write one there too, and a binding once written is
-held to in either layout. The [machine home design](../designs/machine-home.md) is
+held to in either layout. The [machine home design](../../designs/machine-home.md) is
 the whole of it.
 
 ```sh
@@ -1116,10 +1121,10 @@ Up to three layers produce the effective configuration, later ones winning:
    and leaves the key alone has a Lead Product Manager that proposes work instead of
    admitting it. Nothing is lost when it does — the proposal is put to you and
    approving it creates the item — and the trade is deliberate: a `human` setting
-   that left this door open would be a gate the Lead Product Manager could walk around
+   that left this door open would be an approval the Lead Product Manager could walk around
    by choosing the other one. An operator who wants the old behavior back sets
    `work_items: automatic`, which admits directly again against goals they have
-   approved. See [what reaches the queue](goals.md#what-reaches-the-queue).
+   approved. See [what reaches the queue](../../configuration/goals.md#what-reaches-the-queue).
 2. **The built-in bundle**, named by `extends`, and present only if a project
    asks for it. Today the only bundle is `builtin:v1`. It supplies `execution`,
    `approvals`, and the five default agents. It deliberately supplies no
@@ -1147,8 +1152,9 @@ is not.
 - A field a layer does not mention is **inherited** from the layer beneath it.
 - A field a layer does mention **replaces** the inherited value. This includes an
   explicit zero, such as `repair_attempts_before_replan: 0`.
-- `checks` is replaced as a whole list rather than concatenated. Checks gate
-  integration, and a silently merged list is not the gate either layer described.
+- `checks` is replaced as a whole list rather than concatenated. A change has to
+  pass the checks before it lands, and a silently merged list is not the set of
+  checks either layer described.
 - `agents` is merged by agent name. An override names only the fields it changes:
 
   ```yaml
@@ -1235,7 +1241,7 @@ These are all errors, reported before any work is claimed:
 - a `product.shipped_documentation` entry that is empty, absolute, climbs out of
   the repository, or is not a Markdown file, since every entry is read into the
   Lead Product Manager's context as a description of what the product ships;
-- a program manager's `remit` path that fails any of the [persona rules](../guides/configuration/agents.md#personas), in
+- a program manager's `remit` path that fails any of the [persona rules](agents.md#personas), in
   the same words; a `lane`, `remit`, or `triggers` on an agent of any other role;
   a `lane` the tracker would not carry, or one two agents name; a
   `triggers.every` under `5m`; a `triggers.full_pass_every` under `1h` or over
@@ -1271,7 +1277,7 @@ These are all errors, reported before any work is claimed:
 - a provider asked to hold tool access it did not declare, such as a developer on
   a provider that declared only `read-only`, or a reviewer on one that declared
   only `worktree-write`. Both built-ins declare both kinds of access.
-  [What a provider session is held to](../guides/providers/what-a-provider-session-is-held-to.md#capability-validation) describes how
+  [What a provider session is held to](../providers/what-a-provider-session-is-held-to.md#capability-validation) describes how
   their adapters enforce read-only roles;
 - a `providers:` entry that names no adapter or one this build ships none for,
   serves no role, holds no tool access, names a role or kind of tool access the harness does
@@ -1329,10 +1335,10 @@ These are all errors, reported before any work is claimed:
 Slack, the dashboard, the scheduler, and the maintenance pass are parts of one
 product rather than independent small tools, and `services` is where a product
 declares which of them it runs. It is the
-[management-and-supervision design's](../designs/management-and-supervision.md)
+[management-and-supervision design's](../../designs/management-and-supervision.md)
 supervision tree written down: one supervisor per product, and these are its
 children, started together by
-[`yoyo start`](../guides/starting-and-stopping.md) and stopped
+[`yoyo start`](../starting-and-stopping.md) and stopped
 together by `yoyo stop`.
 
 ```yaml
@@ -1372,7 +1378,7 @@ has; a fifth is refused when the file loads, and the refusal names the four.
 | Service | What it is | Default |
 | --- | --- | --- |
 | `slack` | the reporting sink, the `yoyo slack` process that holds this product's two tokens | off |
-| `dashboard` | the read model served to a browser, which also takes the operator's own approve, decline, and ask from a person's own token ([deciding from the page](../operations.md#deciding-from-the-page)) | off |
+| `dashboard` | the read model served to a browser, which also takes the operator's own approve, decline, and ask from a person's own token ([deciding from the page](../../operations.md#deciding-from-the-page)) | off |
 | `scheduler` | the watch loop — `yoyo work --watch` — that reads the queue and starts what is ready | on |
 | `maintenance` | the periodic pass that keeps the installation converged: reconciling interrupted runs, catching the checkout up, restarting what stopped | on |
 
@@ -1388,10 +1394,10 @@ capability, a tool, an account, or an authority. A part started from this
 section holds exactly what it holds when started by hand: the sink still reads
 its tokens from the store only its own launch looks at, the dashboard still
 refuses every request without its bearer token, the scheduler still passes every
-gate a `yoyo work --watch` you started yourself would pass.
+check a `yoyo work --watch` you started yourself would pass.
 
 **`services.slack` requires reporting to be on.** A sink started for a project
-whose [`slack`](../guides/configuration/agents.md#reporting-to-slack) section is off reads a stream and then
+whose [`slack`](agents.md#reporting-to-slack) section is off reads a stream and then
 discovers it has nowhere to post, so enabling the service over reporting that is
 off is refused when the file loads, naming both ways out. Whether the two tokens
 are actually stored cannot be read from the file; `yoyo doctor` asks, under
@@ -1443,7 +1449,7 @@ rather than the stall.
 
 The dashboard is the one service with more to say than a switch, because it
 listens. Its entry is the
-[observability-and-dashboard design's](../designs/observability-and-dashboard.md#web-security-the-repositorys-web-service-conventions-established-here)
+[observability-and-dashboard design's](../../designs/observability-and-dashboard.md#web-security-the-repositorys-web-service-conventions-established-here)
 web-security conventions made configuration:
 
 - **`port`** is the TCP port it serves on, a fixed number rather than one the
@@ -1507,7 +1513,7 @@ Every other rule holds at every address: the token is required on every
 request, Host and Origin are checked against the bound address and the allowed
 hosts, and the shared token reads and never acts. The shared token acts on nothing at
 any address: the only acts the page takes are [the operator's own approve,
-decline, and ask](../operations.md#deciding-from-the-page), and each still needs
+decline, and ask](../../operations.md#deciding-from-the-page), and each still needs
 a person's own bound token and the grant the decision needs, wherever the page
 is reached from. Transport is plain HTTP in V1, so the opt-in is for a network
 you trust.
@@ -1529,21 +1535,21 @@ every product that ships no dashboard is asked nothing. Nothing in the harness
 sets that variable — it is set by whoever built an environment deliberately
 without Node, so a declared absence is a decision somebody made rather than a
 tool nobody installed.
-[Working on yoyo itself](../guides/developing-yoyo/running-the-checks.md#what-a-checkout-needs-besides-go)
+[Working on yoyo itself](../developing-yoyo/running-the-checks.md#what-a-checkout-needs-besides-go)
 names Node as the development dependency this is about.
 
-**[`yoyo start`](../guides/starting-and-stopping.md) is what
+**[`yoyo start`](../starting-and-stopping.md) is what
 acts on this section.** It starts the product's supervisor, which reads the
 section and starts every enabled part: the Slack sink as `yoyo slack ensure`
 starts it, the dashboard as `yoyo dashboard` on this entry's `port`, and the
 scheduler as `yoyo work --watch` under its own watch lease
-([the dashboard under the product](../operations.md#the-dashboard-under-the-product)
+([the dashboard under the product](../../operations.md#the-dashboard-under-the-product)
 says how the dashboard is confirmed, where its token is, and which of these
 settings it applies while it runs). The product's dashboard listens on this
 entry's `bind` and answers to its `allowed_hosts`; one started by hand binds
 `127.0.0.1` and reads neither. `token` it reads whether or not the entry is
 enabled, so that
-[a stored token outlives a restart](../operations.md#watching-from-a-browser-the-dashboard).
+[a stored token outlives a restart](../../operations.md#watching-from-a-browser-the-dashboard).
 Declaring the whole section now is what lets that command and the resident that
 starts with the machine read one statement rather than two.
 
@@ -1554,8 +1560,8 @@ runs `yoyo reconcile`, answers the restart requests program managers made, and
 takes up a build deployed over the supervisor, restarting nothing while the
 provider cannot be reached or is not logged in. Each pass is recorded in the
 sweep log under the name `maintenance`, which is why a
-[recurring task](../configuration.md#recurring-tasks) may not take that name.
-[The maintenance pass](../operations.md#the-supervisors-maintenance-pass) says what
+[recurring task](../../configuration.md#recurring-tasks) may not take that name.
+[The maintenance pass](../../operations.md#the-supervisors-maintenance-pass) says what
 each step does and what it never does. With the part off, `yoyo reconcile` is
 yours to schedule.
 
@@ -1583,7 +1589,7 @@ file may set one and keep the defaults for the others.
 store may be on disk, and `listing_seconds` (10 by default, between 1 and 120)
 the longest one of the harness's own listings of open or ready work may take,
 its wait for its turn behind the harness's other tracker calls included,
-which is the limit [the design on keeping the store small](../designs/tracker-store-size.md)
+which is the limit [the design on keeping the store small](../../designs/tracker-store-size.md)
 sets. The pass reads the size from the disk and the listing times from the log
 of tracker calls every harness process keeps, over the hour before the pass,
 so the check asks the store nothing. Within both, the pass's `limits` step says
@@ -1626,7 +1632,7 @@ lives: both travel with the repository, and neither needs the Yoyodyne source.
 Yoyodyne ships the explicit shape because its operator edits agent properties
 often and wants the effect of an edit obvious. A fleet of projects that should
 improve together is the case `extends` is for.
-[Portable agent configuration](../designs/portable-agent-configuration.md) is the
+[Portable agent configuration](../../designs/portable-agent-configuration.md) is the
 governed design that answers what a project owns versus inherits, how the two
 shapes convert into each other, and how a bundle improvement reaches a project
 that materialized its defaults; the architect ratified it on 2026-09-01. Its
@@ -1634,7 +1640,7 @@ baseline and report exist: `config.lock` records what the template supplied,
 `yoyo config drift` sorts each value into `unchanged`, `yours`, `available`, or
 `conflicting`, and `doctor` and `config validate` speak the `available` ones
 unprompted on stderr, silently when none, without changing exit codes. Where the
-[Slack sink](../reporting.md#what-arrives-as-a-direct-message) is running it says
+[Slack sink](../../reporting.md#what-arrives-as-a-direct-message) is running it says
 the same `available` values without anybody running a command: one direct
 message per reading that finds something new, each improvement said once and
 never repeated. A persona the template ships with no agent bound to it — the
