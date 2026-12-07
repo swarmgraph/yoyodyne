@@ -113,11 +113,38 @@ func TestHeadersAndDiffsReadAPattern(t *testing.T) {
 	if strings.Join(got, ",") != "missing,below" {
 		t.Fatalf("problems = %v", problems)
 	}
-	diff, err := repo.reader().Diff(context.Background(), head, []string{"internal/queue/order*.go"})
+	diff, err := repo.reader().Diff(context.Background(), head, []string{"internal/queue/*.go"})
 	if err != nil {
 		t.Fatalf("Diff() error = %v", err)
 	}
 	if !strings.Contains(diff, "internal/queue/order.go") || strings.Contains(diff, "deep/order_x.go") {
 		t.Fatalf("diff = %s", diff)
+	}
+}
+
+// The list of documents behind the code reads a pattern as it covers: a change
+// to a matching file in a folder below does not mark the document behind, and
+// a change to a matching file directly in its folder does.
+func TestChangesSinceReadsAPatternOnlyInItsFolder(t *testing.T) {
+	t.Parallel()
+
+	repo := newRepository(t)
+	base := repo.commit(day, map[string]string{"internal/queue/order.go": "one\n", "internal/queue/deep/order_x.go": "one\n"})
+	below := repo.commit(day.Add(time.Hour), map[string]string{"internal/queue/deep/order_x.go": "two\n"})
+	pattern := []string{"internal/queue/*.go"}
+	changes, err := repo.reader().ChangesSince(context.Background(), base, below, pattern)
+	if err != nil {
+		t.Fatalf("ChangesSince() error = %v", err)
+	}
+	if len(changes) != 0 {
+		t.Fatalf("a change in a folder below counted: %v", changes)
+	}
+	direct := repo.commit(day.Add(2*time.Hour), map[string]string{"internal/queue/order.go": "two\n"})
+	changes, err = repo.reader().ChangesSince(context.Background(), base, direct, pattern)
+	if err != nil {
+		t.Fatalf("ChangesSince() error = %v", err)
+	}
+	if len(changes) != 1 {
+		t.Fatalf("changes = %v, want the one change to a matching file in the folder", changes)
 	}
 }

@@ -166,9 +166,10 @@ func (g Git) Shallow(ctx context.Context) (bool, error) {
 }
 
 // ChangesSince lists the commits after from, up to and including to, that
-// changed any of paths, newest first.
+// changed any of paths, newest first. A path may be a covers pattern
+// (pathspecs).
 func (g Git) ChangesSince(ctx context.Context, from, to string, paths []string) ([]Commit, error) {
-	args := append([]string{"log", "--format=%H %ct", from + ".." + to, "--"}, paths...)
+	args := append([]string{"log", "--format=%H %ct", from + ".." + to, "--"}, pathspecs(paths)...)
 	out, err := g.run(ctx, args...)
 	if err != nil {
 		return nil, err
