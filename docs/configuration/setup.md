@@ -374,7 +374,7 @@ chose, written in three keys only that role's agents carry
 ([a program manager instance](#a-program-manager-instance)) — and every tracker
 write the role holds is confined to that lane, read off each item as the action
 runs ([a program manager's lane](../guides/conversation/program-managers.md#a-program-managers-lane)). It
-may also record [a request that a part be restarted](../operations.md#starting-the-product-and-stopping-it),
+may also record [a request that a part be restarted](../guides/starting-and-stopping.md),
 which the supervisor's [maintenance pass](../operations.md#the-supervisors-maintenance-pass)
 answers at its next pass.
 [Talking to the other agents](../guides/conversation/the-other-agents.md#talking-to-the-other-agents) states
@@ -1332,7 +1332,7 @@ declares which of them it runs. It is the
 [management-and-supervision design's](../designs/management-and-supervision.md)
 supervision tree written down: one supervisor per product, and these are its
 children, started together by
-[`yoyo start`](../operations.md#starting-the-product-and-stopping-it) and stopped
+[`yoyo start`](../guides/starting-and-stopping.md) and stopped
 together by `yoyo stop`.
 
 ```yaml
@@ -1532,7 +1532,7 @@ tool nobody installed.
 [Working on yoyo itself](../guides/developing-yoyo/running-the-checks.md#what-a-checkout-needs-besides-go)
 names Node as the development dependency this is about.
 
-**[`yoyo start`](../operations.md#starting-the-product-and-stopping-it) is what
+**[`yoyo start`](../guides/starting-and-stopping.md) is what
 acts on this section.** It starts the product's supervisor, which reads the
 section and starts every enabled part: the Slack sink as `yoyo slack ensure`
 starts it, the dashboard as `yoyo dashboard` on this entry's `port`, and the

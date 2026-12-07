@@ -358,7 +358,7 @@ has to do something about; a project reporting nowhere is healthy and says so.
 
 **The product's supervisor makes this start for you.** Enable the Slack service
 in the configuration's [`services`](../../configuration.md#services) section and
-[`yoyo start`](../../operations.md#starting-the-product-and-stopping-it) starts
+[`yoyo start`](../starting-and-stopping.md) starts
 the sink with the rest of the product — the same lease-checked start as above,
 from the same keychain items — and starts it again whenever it dies, within the
 supervisor's bounds; a sink that cannot start because the items are not stored
