@@ -193,4 +193,43 @@ func TestAPlacedDocumentLeavesWhatIsDownstreamOfItCurrent(t *testing.T) {
 	}
 }
 
+// An owner who reads what changed upstream and finds nothing in their own
+// document to change sends it again unchanged. That moves neither parent nor
+// built, so it is recorded as an ordinary revision, not a placement: it
+// replaces the changed line, and the document leaves the stale report.
+func TestADocumentSentAgainUnchangedLeavesTheStaleReport(t *testing.T) {
+	t.Parallel()
+
+	store := placedRepository(t)
+	at := moment("2026-12-06T12:00:00Z")
+	text := "# The queue\n\nHow the queue works now."
+	if _, err := store.Amend(domain.RoleArchitect, "queue", artifact.Amendment{Body: &text, Reason: "the queue changed"}, at); err != nil {
+		t.Fatal(err)
+	}
+	if _, reported := documentsByID(surveyed(t, store, nil))["queue-part"]; !reported {
+		t.Fatal("the part description supporting the amended design is not reported out of date")
+	}
+
+	unchanged := strings.SplitN(readPart(t, store), "\n---\n", 2)[1]
+	resent, err := store.Amend(domain.RoleArchitect, "queue-part", artifact.Amendment{Body: &unchanged, Reason: "read the queue's change; nothing here to change"}, at.Add(1))
+	if err != nil {
+		t.Fatalf("sending the part again: %v", err)
+	}
+	if changed, _ := resent.ChangedRevision(); changed.Action != artifact.ActionAmended || !changed.At.Equal(at.Add(1)) {
+		t.Fatalf("the unchanged revision did not replace the changed line: %#v", changed)
+	}
+	if report := surveyed(t, store, nil); report.Anything() {
+		t.Fatalf("still reported after it was sent again: %#v", report.Documents)
+	}
+}
+
+func readPart(t *testing.T, store artifact.Store) string {
+	t.Helper()
+	content, err := os.ReadFile(filepath.Join(store.RepositoryRoot, "docs/parts/queue-part.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(content)
+}
+
 func ptr[T any](value T) *T { return &value }

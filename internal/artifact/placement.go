@@ -33,10 +33,20 @@ func carriesIntent(action Action) bool {
 }
 
 // isPlacement reports whether revising existing, whose text below the header
-// was before, into revised with text after only places it: the text is
-// exactly what it was apart from the "Part of" line, and the header differs
-// only in parent, built and its form.
+// was before, into revised with text after only places it: parent or built
+// differs from the header it replaces, the text is exactly what it was apart
+// from the "Part of" line, and the header differs in nothing else but its form.
+//
+// A revision that moves neither parent nor built is not a placement even when
+// it changes nothing at all. An owner sends a document again unchanged to
+// record that they read what changed upstream and found nothing to change, and
+// only an ordinary revision replaces the changed line the stale report reads
+// (documents pass, decision 4, "Sending a document again unchanged is not a
+// placement").
 func isPlacement(existing Artifact, before string, revised Artifact, after string) bool {
+	if strings.TrimSpace(existing.Parent) == strings.TrimSpace(revised.Parent) && existing.Built == revised.Built {
+		return false
+	}
 	if strings.TrimSpace(PlacePartOf(before, nil)) != strings.TrimSpace(PlacePartOf(after, nil)) {
 		return false
 	}
