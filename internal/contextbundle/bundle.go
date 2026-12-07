@@ -13,6 +13,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
@@ -698,9 +699,10 @@ func referenceSection(resolved resolvedReference, referencePath string, item bea
 		if err != nil {
 			return "", Reference{}, err
 		}
-		if len(data) <= budget {
+		size := sizeLine(string(data))
+		if len(size)+len(data) <= budget {
 			reference := Reference{Path: resolved.path, Content: string(data)}
-			return header + terminated(reference.Content), reference, nil
+			return header + size + terminated(reference.Content), reference, nil
 		}
 	}
 	return excerptSection(resolved, referencePath, item, available)
@@ -726,12 +728,29 @@ func excerptSection(resolved resolvedReference, referencePath string, item beads
 	if err != nil {
 		return "", Reference{}, err
 	}
+	// The size is of the whole document, not of the excerpt carried.
+	size := sizeLine(string(data))
+	if budget -= len(size); budget < minExcerptBytes {
+		return omission, Reference{}, nil
+	}
 	body := excerpt(string(data), item, budget)
 	if body == "" {
 		return omission, Reference{}, nil
 	}
 	reference := Reference{Path: resolved.path, Content: body, Excerpted: true}
-	return header + notice + terminated(body), reference, nil
+	return header + notice + size + terminated(body), reference, nil
+}
+
+// sizeLine is the line a governed document is handed with to whoever may edit
+// it: its level, its size against its level's limit, the room left and the
+// chain above it (artifact.Size), followed by a blank line. It is empty for a
+// file that is not a governed document, such as code or a directory index.
+func sizeLine(content string) string {
+	line := artifact.DocumentSizeLine(content)
+	if line == "" {
+		return ""
+	}
+	return line + "\n\n"
 }
 
 func terminated(content string) string {

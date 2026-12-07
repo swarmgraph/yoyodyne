@@ -36,12 +36,13 @@ approvals:
 
 A conversation is how a person, or a recurring pass, talks to one management role: the Lead Product Manager, the development manager, the architect, or a program manager. It is not a run. It has no worktree, no checks and no reviewer. It shares the provider boundary, the event log and a durable record with runs, so a later process carries on where the last one stopped.
 
-This part does four things:
+This part does five things:
 
 - Turns one message into one or more provider turns. Each reply is split into prose and typed blocks, each block is checked against the role's authority, what is allowed is carried out, and the results go back to the role until it asks for nothing more.
 - Starts each recurring pass in a provider session of its own, from a briefing held to a bound.
 - Fits a briefing to what the provider serving the turn accepts, letting sections give way in a fixed order and saying what gave way.
 - Assembles the briefing a developer or reviewer reads for one work item: the item, the product intent, the documents covering the code it touches, and what the item names.
+- Hands every governed document it carries, in a work item's briefing and in a role's, with one line under its heading: its level in the document tree, its size below the header against its level's limit, the room left, the documents above it, and, with less than a tenth of the limit left, the words split rather than add. A file with no document header, and a directory index, gets no line.
 
 The same entry point serves the interactive console, a single message from the command line, and every recurring role pass.
 

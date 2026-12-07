@@ -642,7 +642,7 @@ func renderIntentDocument(reference Reference) string {
 	if directoryIndex(reference.Path) {
 		section = fmt.Sprintf("\n## Directory index: %s\n\n%s%s", reference.Path, indexFraming, reference.Content)
 	} else {
-		section = fmt.Sprintf("\n## %s: %s\n\n%s", IntentHeading, reference.Path, reference.Content)
+		section = fmt.Sprintf("\n## %s: %s\n\n%s%s", IntentHeading, reference.Path, sizeLine(reference.Content), reference.Content)
 	}
 	if !strings.HasSuffix(section, "\n") {
 		section += "\n"
@@ -1388,7 +1388,11 @@ func readRoleDocuments(root repowrite.Root, sets []DocumentSet, withheld []strin
 			if index {
 				label = "Directory index"
 			}
-			section := fmt.Sprintf("\n## %s: %s\n\n%s", label, reference.Path, reference.Content)
+			size := ""
+			if !index {
+				size = sizeLine(reference.Content)
+			}
+			section := fmt.Sprintf("\n## %s: %s\n\n%s%s", label, reference.Path, size, reference.Content)
 			if !strings.HasSuffix(section, "\n") {
 				section += "\n"
 			}
