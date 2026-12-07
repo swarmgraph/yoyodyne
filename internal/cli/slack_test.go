@@ -249,7 +249,7 @@ func TestTheSinkUsageSaysWhatSettingItUpNeeds(t *testing.T) {
 
 	var usage strings.Builder
 	printSlackUsage(&usage)
-	for _, want := range []string{"SLACK_BOT_TOKEN", "SLACK_APP_TOKEN", "One sink per product", "yoyo slack ensure", "docs/slack/setup.md"} {
+	for _, want := range []string{"SLACK_BOT_TOKEN", "SLACK_APP_TOKEN", "One sink per product", "yoyo slack ensure", "docs/guides/slack/slack-setup.md"} {
 		if !strings.Contains(usage.String(), want) {
 			t.Errorf("usage does not mention %q", want)
 		}

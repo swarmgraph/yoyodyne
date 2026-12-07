@@ -1079,7 +1079,7 @@ an id is worth preferring because renaming the channel does not break it.
 **`yoyo init` writes it commented out**, together with the
 [`operators`](#operators) example beside it, so the generated file shows the
 shape and says the capability exists rather than leaving both to be found in
-[`docs/slack/setup.md`](../slack/setup.md). Deleting the leading `# ` from each
+[`docs/guides/slack/slack-setup.md`](../guides/slack/slack-setup.md). Deleting the leading `# ` from each
 line is the whole of turning it on; `yoyo setup` does the same edit for you, and
 replaces the commented example rather than writing a second block under it.
 
@@ -1148,11 +1148,11 @@ terminal does; a question from them is answered by the Lead Product Manager in t
 same thread and recorded as nothing. The same list is who the sink asks, each in
 a direct message, when the line has stopped over ready work, and whose reply in
 that thread is recorded as the decision — see
-[deciding a stopped line from a direct message](../slack/setup.md#deciding-a-stopped-line-from-a-direct-message). A reply from a human this mapping names who is not on it is
+[deciding a stopped line from a direct message](../guides/slack/slack-steering.md#deciding-a-stopped-line-from-a-direct-message). A reply from a human this mapping names who is not on it is
 answered in the thread saying it was not acted on, naming the grant they are
 missing — visibly, because a channel that silently ignores some people looks
 broken rather than closed. What a reply may say is in
-[`docs/slack/setup.md`](../slack/setup.md#steering-the-work-from-a-thread).
+[`docs/guides/slack/slack-steering.md`](../guides/slack/slack-steering.md#steering-the-work-from-a-thread).
 
 **Somebody the mapping does not name at all gets a different answer**, and gets
 it once: *I don't know you. Please reach out to … if you need something*, with
@@ -1188,11 +1188,11 @@ in the name because a machine running more than one harness has more than one
 pair, and a sink launched from a shell holding the wrong one connects,
 authenticates, and posts this project's work into another project's channel.
 `yoyo doctor` asks whether this project's pair is stored, and whether the sink
-that is running was launched with it; [`docs/slack/setup.md`](../slack/setup.md#5-store-the-two-tokens-under-this-projects-names)
+that is running was launched with it; [`docs/guides/slack/slack-setup.md`](../guides/slack/slack-setup.md#5-store-the-two-tokens-under-this-projects-names)
 has the launcher.
 
 Reporting is an observation and never a gate: a workspace that is down, slow, or
-misconfigured changes nothing about any run. [`docs/slack/setup.md`](../slack/setup.md)
+misconfigured changes nothing about any run. [`docs/guides/slack/slack-setup.md`](../guides/slack/slack-setup.md)
 takes a workspace from nothing to live reporting, and the app manifest it asks
 for is checked in beside it.
 

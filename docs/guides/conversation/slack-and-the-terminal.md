@@ -25,7 +25,7 @@ written are shown, how colour and marks are used, and what a Slack thread is.
 ## The same conversation from Slack
 
 `yoyo chat` is not the only way into it. Where the
-[Slack sink](../../slack/setup.md#asking-the-app-directly) is running, @-mentioning the
+[Slack sink](../slack/slack-steering.md#asking-the-app-directly) is running, @-mentioning the
 app in its channel reaches the same Lead Product Manager, and the answer comes back in
 the thread you asked in and in the Lead Product Manager's own name.
 
