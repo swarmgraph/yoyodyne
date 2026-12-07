@@ -7,60 +7,32 @@ supports:
 covers:
     - internal/chat/documentreturns.go
     - internal/chat/documentpublication.go
+    - internal/chat/waitingdocuments.go
     - internal/orchestrator/documentpublication.go
+    - internal/orchestrator/pipeline.go
     - internal/runstate/conversation.go
     - internal/runstate/documentreturns.go
-checked_at: e53acf2d0fc59a8c795bc9573dc64237cb1c9678
+    - internal/runstate/store.go
+checked_at: 74d429591008bf4561f959007a8d2641480490dd
+built: built
+parent: writing-and-publishing-documents
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-10-12T18:00:26.594693Z
-      reason: Records in the governed designs the October 11 ruling on the document landing route (yoyodyne-eek), which was copied only into that item's notes; resent with the two joined words the word check refuses written as ordinary words
-    - action: amended
-      by: architect
-      at: 2026-11-22T18:16:23.513665Z
-      reason: 'Point 7 said three runs without a verdict, unlike the artifact contract. It now states the stop after three returned runs and the fresh count for a newer copy on the target branch, and adds a second way to lift the stop: the development manager releases it for one document, after the writer''s next revision is held for her. Needed because a document only the stopped writer changes, such as the artifact contract stopped today, can never be sent again otherwise. The release is marked not built.'
-    - action: amended
-      by: architect
-      at: 2026-11-23T22:38:09.152473Z
-      reason: 'amendment-132b496a4dd80ace74a577b0a50a2cc5: point 7 said the development manager''s release of a document stopped after three returned runs, and the hold before it, were not built. Both are in internal/chat/documentreturns.go at e5a1c6223139. The point now says how they work, and that a release allows one run rather than a fresh count. Points 1 to 6 are unchanged.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T15:32:04.361093Z
-      reason: 'amendment-3e867515f57ce462d8a4f430ad12ca60 and reviewer report 72494e3c: rule 2 names the parts folder, which the change for part descriptions landing like designs (yoyodyne-arwd) admits. Held until that item closes, because main at f2768e4fd71c still admits only the product, designs and decisions folders. Points 1 and 3 to 7 are copied unchanged from main.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T21:55:12.365768Z
-      reason: 'yoyodyne-ihd7.8: the header now names the code this design covers: the hold and release of stopped documents and their record, document publishing in the chat and orchestrator packages, and the conversation state holding the waiting documents. Each file was confirmed to exist at main e53acf2d0fc5. The section text is copied unchanged from main; nothing else in the design changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-10-12T18:00:26.594693Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 758, for document-758.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-11-22T18:16:23.513665Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3501, for document-3501.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-11-23T22:38:09.152473Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3751, for document-3751.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-12-03T15:32:04.361093Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4608, for document-4608.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-12-03T21:55:12.365768Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4935, for document-4935.1 under the automatic approval policy
+revision: 5
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-07T12:19:52.286726Z
+    reason: 'yoyodyne-okuj: places this design under the part for writing, approving and publishing documents, and marks it built. This section said the architect had not read the code; it now says what was read at main 1bc80bed07b2 and where each of the four named faults was mended. The code list gains the files that do that work. Every other section is unchanged.'
+approved:
+    policy: approvals.designs
+    revision: 5
+    by: harness
+    at: 2026-12-07T12:19:52.286726Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5367, for document-5367.1 under the automatic approval policy
 ---
 # A route of its own for landing confirmed documents
+
+Part of: writing-and-publishing-documents
 
 ## What this is for
 
@@ -98,12 +70,12 @@ The ruling was made on October 11 and recorded on yoyodyne-eek; this document is
 
 ## Code this makes wrong
 
-Named from the item's description; the architect has not read these files.
+When this design was written, the item's description named four things in the code that it made wrong. The architect read the code at main 1bc80bed07b2 on December 7, 2026, and each of them has since been mended:
 
-- `publishDocumentAttempt` reserving developer capacity, in `internal/orchestrator/documentpublication.go` and `pipeline.go`.
-- Document runs executing the full check set.
-- `MaxPendingWrites = 2` in `internal/runstate/conversation.go`.
-- The missing withdraw action.
+- A document landing no longer reserves developer capacity. `internal/orchestrator/pipeline.go` reserves it with `ReserveDocumentLanding` in `internal/runstate/store.go`, against `execution.document_landings` (`DocumentLandingLimit` in `internal/config/config.go`), as rule 1 says.
+- Document runs no longer run the full check set. The project declares `document_checks`; in this repository that list is the single command `make doccheck`, and the Makefile's doccheck target names the tests that read the governed documents, so there is one list rather than two that could disagree. Rule 3's list of packages describes what that target holds, not a second list.
+- `MaxPendingWrites` in `internal/runstate/conversation.go` is now `artifact.MaxWaitingDocuments`, which is 8, as rule 5 says.
+- The withdraw action exists: the artifact block's `withdraw` list in `internal/artifact/write.go`, and the role's list of its waiting documents in `internal/chat/waitingdocuments.go`.
 
 ## How a reviewer checks an implementation
 
