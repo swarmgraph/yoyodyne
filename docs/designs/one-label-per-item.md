@@ -7,50 +7,30 @@ supports:
 covers:
     - internal/chat/tracker.go
     - internal/chat/lane.go
+    - internal/chat/raised.go
     - internal/domain/label.go
     - internal/config/config.go
-checked_at: 11140936a4ce784d38de7d55a7fe30a08c7628ec
+    - internal/config/lane.go
+checked_at: 9919a4d2b9a59d77acbecb10e76b2d8060991fa6
+built: partly built
+parent: tracker
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-10-19T03:06:52.04018Z
-      reason: 'yoyodyne-ifd.433.43: the operator directed on October 18 that every work item carries exactly one label from a configurable list. This design says where the list lives, how filing enforces it, how lane and state labels sit beside it, the rules for the label for unsorted work, how existing items are labelled, and how a new project gets its list.'
-    - action: amended
-      by: architect
-      at: 2026-10-19T06:58:50.604019Z
-      reason: 'yoyodyne-ifd.433.46: the operator corrected his direction on October 18. Every item needs at least one label from the configured list, listed labels combine, `bug` stays a valid label, and the label for unsorted work is used only when nothing else fits. The design is rewritten to that rule: the lane prefix, the rename, the replace-on-change rule and the two-label count go.'
-    - action: amended
-      by: architect
-      at: 2026-11-23T09:36:05.16896Z
-      reason: 'Design review: brings the one-label design up to date. It says nothing of it is built yet, adds raised-by-operator as a second label held in code so it agrees with the design for reviewing goals that are not yet met, and says the label list reaches the configuration by a reviewed change to that one file until the typed configuration write is built. Resent after the first send was refused for an undefined word.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T23:11:54.353539Z
-      reason: 'yoyodyne-ihd7.8: adds the list of code this design describes, found at main 11140936a4: the tracker actions a role files and labels work through, the lane label check beside them, the label names held in code, and the configuration check on developer slot preferences. The section text is unchanged; the rule itself is still unbuilt (yoyodyne-ifd.433.44 is open), so these are the places it will change.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-10-19T03:06:52.04018Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1236, for document-1236.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-10-19T06:58:50.604019Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1262, for document-1262.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-11-23T09:36:05.16896Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3652, for document-3652.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-12-03T23:11:54.353539Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4991, for document-4991.1 under the automatic approval policy
+revision: 4
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-07T22:16:30.828919Z
+    reason: 'Places the label design in the document tree under the tracker part, for the documents epic (yoyodyne-lssw). Checked against main at 9919a4d2b9: the operator-raised label is now held in code and refused from filings and lane names, while the configured list is still unbuilt, so the design is marked partly built and its What is built section says which is which. The code list adds the two files that hold the operator-raised label''s checks. No other section changes.'
+approved:
+    policy: approvals.designs
+    revision: 4
+    by: harness
+    at: 2026-12-07T22:16:30.828919Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5506, for document-5506.1 under the automatic approval policy
 ---
 # At least one label per work item, from a configured list
+
+Part of: tracker
 
 It serves the goal "Run development nearly autonomously": labels already decide which developer slot prefers which work, and 72 of 267 open items carried none when this was first designed, so the scheduler was choosing with missing information and somebody had to sort work by hand. It must not break three other goals: configuration stays configurable without weakening safety, a newcomer gets a working first run from the readme alone, and what a person reads is in ordinary words.
 
@@ -58,13 +38,21 @@ The build work is the item that builds this rule (yoyodyne-ifd.433.44). Where th
 
 ## What is built
 
-Nothing of this design is built yet. This account comes from the design review's reading of this design against the code at main 848d86190, and was not checked against the code again for this revision:
+Part of this design is built: the state label for an item the operator raised. The rule it exists for, at least one label from a configured list, is not. This account was checked against the code at main 9919a4d2b9.
 
-- there is no configured list of labels, and the harness's tracker write refuses no filing for its labels;
+Built:
+
+- `raised-by-operator` is held in code beside `needs-design`, in `internal/domain/label.go`.
+- The harness's tracker write refuses `raised-by-operator` from every filing and from every change to an item's labels, in `internal/chat/tracker.go`. Only the action that records an item the operator raised sets it, in `internal/chat/raised.go`.
+- Configuration validation refuses a program manager lane named `raised-by-operator`, in `internal/config/lane.go`.
+
+Not built:
+
+- there is no configured list of labels, and the harness's tracker write refuses no filing for its labels beyond their form;
 - a child item takes its parent's labels only because a role's instructions advise it, not because the harness copies them;
 - a program manager's lane, or a developer slot's preference, may be named `needs-design` and still passes configuration validation.
 
-The item that builds this rule (yoyodyne-ifd.433.44) is open. Until it lands, every section below describes what is to be built.
+The item that builds this rule (yoyodyne-ifd.433.44) is open. Until it lands, every section below except the `raised-by-operator` rules describes what is to be built.
 
 ## The decision: at least one listed label, and labels combine
 
