@@ -9,48 +9,26 @@ covers:
     - internal/config/install.go
     - internal/checks/install.go
     - internal/runstate/install.go
-checked_at: e2cd76fd692e750ca012eef874abe2354e30e0d2
+checked_at: f5e38dff9c31993ed034fb4c3a16c3f780b33721
+built: partly built
+parent: developer-runs
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-10-29T02:27:08.360027Z
-      reason: 'yoyodyne-h6sh: the operator wants Yoyo to work on projects whose tests need packages a fresh checkout lacks, and a developer run cannot fetch them. The project declares an install step; the harness runs it with network access outside the developer''s session; failures are sorted by cause; the rule on developers verifying before submitting is not relaxed; six build pieces named.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T06:44:04.577606Z
-      reason: 'Brought up to date against the code at main 3b1057ae4bdf: pieces 1 to 5 are built and piece 6 is not; an outside failure gets four attempts, not three; before a developer turn a failure on changed inputs lets the turn go ahead; the step runs before every developer turn, the landing checks and the merge queue checks, which run it once without sorting; the record of what installed on this machine is named. Done under the review of every design against the code.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T15:48:23.063189Z
-      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers, the running of the install step and the install setting, both named by the design''s own list of what is built and listed this morning. Its install files in the checks and run state folders are not named because those folders were not listed. The section is resent word for word; nothing the design says changes.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T18:35:55.137298Z
-      reason: 'Design corrections item (yoyodyne-jaxl), point 7: the list of code this design covers left out the install files in the checks and run state folders, which its own list of what is built names; both exist at main e2cd76fd692e. The section is resent word for word; nothing the design says changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-10-29T02:27:08.360027Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1923, for document-1923.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-11-22T06:44:04.577606Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3418, for document-3418.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-12-03T15:48:23.063189Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4637, for document-4637.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-12-04T18:35:55.137298Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5108, for document-5108.1 under the automatic approval policy
+revision: 4
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-07T22:27:50.479874Z
+    reason: 'Placing every document in the document tree (yoyodyne-okuj): this design describes a step of a developer run, so it now sits under the developer runs part, whose rule 1 names running the install steps. It is marked partly built because pieces 1 to 5 are built and the trial in piece 6 is not. Checked at main 9919a4d2b9a5: the install files are unchanged since the last check, and an outside failure still gets one try and three more, five minutes apart. The section adds the second check date and names the configuration file it already covered; nothing the design decides changes.'
+approved:
+    policy: approvals.designs
+    revision: 4
+    by: harness
+    at: 2026-12-07T22:27:50.479874Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5507, for document-5507.1 under the automatic approval policy
 ---
 # Installing a project's dependencies before a developer run
+
+Part of: developer-runs
 
 Serves the goal that Yoyodyne supports development in any language: verification is whatever commands the project declares, and no language, build system, or test framework is built into the harness. It answers the design item for a project's declared dependencies (yoyodyne-h6sh), from the operator's direction of October 28, 2026.
 
@@ -64,9 +42,9 @@ The standing goals apply throughout. Every state below is shown in ordinary word
 
 ## What is built and what is not
 
-Checked against the code on November 21, 2026, at main `3b1057ae4bdf`.
+Checked against the code on November 21, 2026, at main `3b1057ae4bdf`, and again on December 7, 2026, at main `9919a4d2b9a5`, where none of the four install files had changed since.
 
-- Built: build pieces 1 to 5. The `install` setting and its checks when the configuration is read; running the step before the developer starts and again wherever it is due; sorting a failure by whose it is, with the waits and the hold; the record on the run; and the guides. The code is `internal/orchestrator/install.go`, `internal/checks/install.go` and `internal/runstate/install.go`.
+- Built: build pieces 1 to 5. The `install` setting and its checks when the configuration is read; running the step before the developer starts and again wherever it is due; sorting a failure by whose it is, with the waits and the hold; the record on the run; and the guides. The code is `internal/config/install.go`, `internal/orchestrator/install.go`, `internal/checks/install.go` and `internal/runstate/install.go`.
 - Not built: build piece 6, the trial on a project other than Yoyodyne.
 
 ## The problem
