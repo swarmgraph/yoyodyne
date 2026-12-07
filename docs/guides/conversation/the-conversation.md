@@ -90,7 +90,7 @@ your configured capacity leaves free. `/hold` is what stops it choosing while
 what is already running finishes, and every run it chooses records why that item
 was the one — so work that started without you asking still says what it was
 doing there. [Letting the harness choose the
-work](../../work.md#letting-the-harness-choose-the-work) is the whole of it.
+work](../work/choosing-the-work.md) is the whole of it.
 
 Work leaves the backlog in one of two ways, and both are recorded on the item.
 `close` says the work is done. `retire` says it will not be done, and is the

@@ -194,7 +194,7 @@ landings of documents, which build nothing and move no part.
 
 Being behind is usually by design, and then nothing is said. The supervisor
 builds and installs each such landing by itself, and
-[the session moves onto the installed build itself](work.md#letting-the-harness-choose-the-work),
+[the session moves onto the installed build itself](guides/work/decisions-and-watching.md#taking-up-a-build-deployed-over-the-session),
 between the runs it is carrying, within 15 minutes of falling behind or past
 the time limit of a merge queue check it waits out. So the sink reads the
 supervisor's record beside the count, and is silent while the session runs the
@@ -305,7 +305,7 @@ not a stall at its first reading.
 [The operations guide](operations.md#when-nothing-happened-at-all) has the rest.
 
 **The sink says it and does not notice it.** What notices is the harness's own
-loop — [`yoyo work --watch`](work.md#letting-the-harness-choose-the-work), on
+loop — [`yoyo work --watch`](guides/work/decisions-and-watching.md#noticing-that-nothing-is-starting), on
 every pull and at most once per `--stall-after` — and
 [`yoyo reconcile`](operations.md#recovering-interrupted-runs), which takes the
 same reading on every sweep for the case the loop cannot see: itself being dead.
@@ -890,7 +890,7 @@ every message rather than only the ones that look final — which message turns 
 to be a thread's last is not knowable when it is written.
 
 The work that most needed it is the work no run ever touches. An item
-[marked for a conversation](work.md#letting-the-harness-choose-the-work) is never
+[marked for a conversation](guides/work/choosing-the-work.md#work-a-conversation-carries) is never
 selected, so no run reports anything about it, and its thread used to show the run
 that could not carry it and then nothing for the rest of the item's life. Three
 messages carry that journey now: the item being handed to a role's conversation,

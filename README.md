@@ -448,10 +448,11 @@ is dropped.
 - How work flows after you approve an item:
   [how a run carries an approved item](docs/guides/work/running-an-item.md),
   [what the reviewer is shown](docs/guides/work/what-the-reviewer-is-shown.md),
-  and [landing an approved change](docs/guides/work/landing-a-change.md)
-  (integration, publishing and merge queues);
-  [docs/work.md](docs/work.md) still has how a run ends and letting the
-  harness choose the work.
+  [landing an approved change](docs/guides/work/landing-a-change.md)
+  (integration, publishing and merge queues),
+  [letting the harness choose the work](docs/guides/work/choosing-the-work.md)
+  and [carrying out decisions and keeping a session watching](docs/guides/work/decisions-and-watching.md);
+  [docs/work.md](docs/work.md) still has how a run ends.
 - [What comes back to you](docs/guides/reporting/README.md) — cost, reports, and Slack.
 - [Artifacts, goals, and invariants](docs/artifacts.md) — the documents work
   traces to.
