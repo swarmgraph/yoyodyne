@@ -2,33 +2,25 @@
 id: claude-only-v1-execution
 kind: decision
 title: V1 first ran every role on Claude Code; that scope ended when the goals admitted more than one provider
+built: built
+parent: provider-adapters
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-08-23T16:39:19Z
-      reason: recording the operator's 2026-08-22 decision during the multi-model promotion
-    - action: amended
-      by: architect
-      at: 2026-10-14T06:48:37.51649Z
-      reason: 'yoyodyne-ema: the record still said, as if current, that every role runs on Claude Code and that Codex is parked at priority 4, while the approved goals clause of 2026-09-07 and the provider adapter design let both providers serve all six roles. The record now states its scope as historical, names where current eligibility and routing are decided, keeps the protections it relied on, and says that a priority orders work while only parking with a release condition defers it. Execution routing already withdrew its own Claude-only statements on 2026-10-05 and needs no change.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T21:37:16.033511Z
-      reason: 'yoyodyne-ihd7.8: this decision describes no code. It is a historical record of the operator''s August 22 choice to run every role on Claude Code, and it names the provider adapters design and the execution routing design as the places that now decide which provider serves a role and how runs are routed; those designs name the code. The text is unchanged; this revision records that the decision covers no code, as the work on naming covered code asks of every decision.'
-approvals:
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-10-14T06:48:37.51649Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 907, for document-907.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-12-03T21:37:16.033511Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4919, for document-4919.1 under the automatic approval policy
+revision: 3
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-07T11:40:52.324713Z
+    reason: 'yoyodyne-okuj: places this record in the document tree under the provider adapters part, where the question of which provider may serve a role now lives, and marks it built, since what it says holds now is carried out by the existing adapters. Checked against main 580b246d. One sentence was wrong: it said execution routing still refers to this record, which it no longer does; it now names the documents that do link to it (the v1 harness design, the default backend record and the documents pass design). The decision itself is unchanged and it still covers no code.'
+approved:
+    policy: approvals.designs
+    revision: 3
+    by: harness
+    at: 2026-12-07T11:40:52.324713Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5352, for document-5352.1 under the automatic approval policy
 ---
 # V1 first ran every role on Claude Code; that scope ended when the goals admitted more than one provider
+
+Part of: provider-adapters
 
 **Status:** Historical scope. The decision below was the operator's on 2026-08-22 and governed V1 until 2026-09-07. On that date the operator approved the clause in [the v1 goals](../product/goals/v1-goals.md) that the harness supports more than one provider behind one adapter contract, and [provider adapters and execution endpoints](../designs/provider-adapters-and-endpoints.md) took over which roles a provider may serve. This record is kept so the earlier decision stays readable; it no longer says what may run where.
 
@@ -52,5 +44,5 @@ The 2026-08-22 decision said the Codex adapter and the plugin contract were "par
 
 ## Alternatives rejected
 
-- **Retiring or deleting this record** was rejected because the operator's 2026-08-22 decision is history a reader tracing provider choices needs, and execution routing still refers to it.
+- **Retiring or deleting this record** was rejected because the operator's 2026-08-22 decision is history a reader tracing provider choices needs, and [the v1 harness design](../designs/v1-harness-design.md), the [default backend record](claude-code-default-backend.md) and [the documents pass design](../designs/documents-pass.md) still link to it.
 - **Adding a note at the top and leaving the rest** was rejected because the old sentences below the note, written as though still current, would read as the current rule to anyone who skimmed past it.
