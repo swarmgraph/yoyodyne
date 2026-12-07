@@ -8216,7 +8216,7 @@ head and the resolved head apart, and nothing calls the resolved head approved
 until that review approves the candidate. Any other resolution is reviewed
 before it rejoins, and so is every later one of a run whose resolution the
 candidate's review refused, or whose project has a person approve integration (`merge-queue-behind` in
-[run stops](run-stops.md)); while every developer slot is taken, the queue
+[run stops](guides/run-stops/causes-and-refusals.md)); while every developer slot is taken, the queue
 gives it at a later pass. A run that already used all three, or cannot take
 one, is handed back the way a replay conflict is, saying why, so the repair
 continuation moves the change onto the target and asks its developer to
@@ -8816,7 +8816,7 @@ Two limits stay the harness's whatever is set here. A provider session that
 produces no output for five minutes is stopped, however long its turn or call
 may take, and the harness carries on a run whose session went silent only
 once. A longer limit lets a session that is working run longer; it never lets
-a silent one sit. [What stops a run](run-stops.md) lists both.
+a silent one sit. [What stops a run](guides/run-stops/what-stops-a-run.md) lists both.
 
 A role may apply `agents.<name>.time_limits` to the configuration, as it may
 the check time limits: it changes how long work may take and never what an

@@ -5763,7 +5763,7 @@ that step exactly, so she can pass it on as it stands. Where the change cannot
 be brought up to date from the run — a local promotion, a closed pull request,
 or a branch, worktree, approval or developer session gone — the line says so
 and names the re-run, and a repair decided on it is refused once, on the item,
-with cause `merge-dropped` ([run stops](run-stops.md)). A sweep that cannot read the forge's state for the request at all
+with cause `merge-dropped` ([run stops](guides/run-stops/causes-and-refusals.md)). A sweep that cannot read the forge's state for the request at all
 decides nothing: the merge stays queued and the failed read is reported for the
 run. A merge that lands before the limit is settled exactly as before.
 
@@ -8895,7 +8895,7 @@ comes from a small fixed set:
 
 Beside the status and blocker, `stop_class` names the one cause that ended a run
 without landing. It uses the existing closed list, extended with the bounds in
-[the run-stop inventory](run-stops.md): `check-timeout`, `check-stage-bound`, `check-time-limit`,
+[the run-stop inventory](guides/run-stops/causes-and-refusals.md): `check-timeout`, `check-stage-bound`, `check-time-limit`,
 `provider-idle`, `provider-budget`, `repair-budget`, `integration-budget`,
 `relaunch-budget`, `promotion-wait`, `usage-pause`, `operator-stop`, `manager-stop`,
 `redeploy-drain`, `dead-claim`, `developer-account`, `review-account`,

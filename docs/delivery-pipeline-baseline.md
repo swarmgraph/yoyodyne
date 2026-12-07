@@ -417,7 +417,7 @@ record arrived late).
 Beside the status and the outcome a stopped run records **`stop_class`**, the gate
 or bound that stopped it. The closed vocabulary in `runstate` extends the older
 gate names with the specific clocks, budgets, requests, and causes outside the work
-in [the run-stop inventory](run-stops.md). It is written where the run ends,
+in [the run-stop inventory](guides/run-stops/what-stops-a-run.md). It is written where the run ends,
 including reconciliation and the dead-claim audit. Old records without it read
 as `unknown`, with their prose preserved and no inferred classification.
 The representative traces cover gate and bound endings; the exhaustive terminal

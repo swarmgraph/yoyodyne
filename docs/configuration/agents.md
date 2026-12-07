@@ -232,7 +232,7 @@ Two limits stay the harness's whatever is set here. A provider session that
 produces no output for five minutes is stopped, however long its turn or call
 may take, and the harness carries on a run whose session went silent only
 once. A longer limit lets a session that is working run longer; it never lets
-a silent one sit. [What stops a run](../run-stops.md) lists both.
+a silent one sit. [What stops a run](../guides/run-stops/what-stops-a-run.md) lists both.
 
 A role may apply `agents.<name>.time_limits` to the configuration, as it may
 the check time limits: it changes how long work may take and never what an
