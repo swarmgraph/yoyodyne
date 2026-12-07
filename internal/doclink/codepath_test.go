@@ -63,10 +63,10 @@ func TestAPathInCodeFormattingNamingAMissingHeadingIsReported(t *testing.T) {
 	t.Parallel()
 
 	root := codePathRepository(t)
-	write(t, root, "README.md", "# Readme\n\nSee `docs/configuration.md#recurring-tasks`.\n")
+	write(t, root, "README.md", "# Readme\n\nSee `docs/configuration.md#layout`.\n")
 
 	problems := check(t, root)
-	if len(problems) != 1 || problems[0].Target != "docs/configuration.md#recurring-tasks" {
+	if len(problems) != 1 || problems[0].Target != "docs/configuration.md#layout" {
 		t.Fatalf("problems = %v", problems)
 	}
 	if !strings.Contains(problems[0].Reason, "carries no heading") {

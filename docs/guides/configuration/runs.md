@@ -3517,7 +3517,7 @@ preempted by any of it.
 An idle session costs one local tracker read per `work_poll` and asks no provider
 anything, so a queue that is empty overnight spends nothing — unless it has a
 stopped run to [deliver](../../work.md#letting-the-harness-choose-the-work), or a
-[recurring task](../../configuration.md#recurring-tasks) that has come due. Each of those is a turn and
+[recurring task](agents.md#recurring-tasks) that has come due. Each of those is a turn and
 is charged as one, so a project with an hourly task and an empty queue spends a
 turn an hour rather than nothing.
 
@@ -3598,7 +3598,7 @@ the detail limit repeating the condition.
 from that cooldown: it is aimed at a broken machine rather than a broken item.
 That many runs blocking one after another, with nothing landing between them,
 holds intake — the same hold you would place — and the same poll summons the
-development manager's [sweep](../../configuration.md#recurring-tasks) out of its cadence, with the
+development manager's [sweep](agents.md#recurring-tasks) out of its cadence, with the
 runs that blocked and the reason each blocked in the message that wakes her.
 Any run that lands clears the count, and `0` turns the brake off, leaving you as
 the only thing that holds intake. Only verdicts and check failures on a change
@@ -3832,7 +3832,7 @@ is a command you are waiting on the return of.
 **`--budget <usd>`** caps what one session spends, and everything it spends
 counts against it: the runs it starts, priced from the same recorded run evidence
 `yoyo cost` prices items from; the turns it takes delivering stopped work; and
-the turns a [recurring task](../../configuration.md#recurring-tasks) takes when its cadence comes due.
+the turns a [recurring task](agents.md#recurring-tasks) takes when its cadence comes due.
 The last two are turns the session takes rather than runs it started, and they
 are counted for exactly that reason — a bound that quietly excluded what a quiet
 session spends would be the cap disappearing on the nights it matters most. It is

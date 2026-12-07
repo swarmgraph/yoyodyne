@@ -279,7 +279,7 @@ for, so neither costs a reinstall. **The names are not configurable** — only t
 picture is: who speaks is a claim about who did the work, and that stays the
 harness's to make. The product each name carries is not a choice either; it is
 read from `product.id`.
-[`docs/configuration.md`](../../configuration.md#avatars) has the whole of it.
+[`docs/configuration.md`](../configuration/agents.md#avatars) has the whole of it.
 
 Who may steer the harness from a thread is not part of this block. It comes from
 the top-level `operators` mapping, which is where the project says which humans

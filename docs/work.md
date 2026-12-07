@@ -1003,7 +1003,7 @@ item yourself is not held either, and the run records in why it was started that
 your naming overrode the label. Adding the label wakes the architect's
 conversation with the item named, whichever path added it, and once a day
 she is woken again for every item still carrying it
-([the recurring tasks](configuration.md#recurring-tasks) say how).
+([the recurring tasks](guides/configuration/agents.md#recurring-tasks) say how).
 
 Each item waiting on her design is shown among the dashboard's factory problems
 and on `yoyo status` as hers: its priority, **waiting on the architect's design
@@ -1517,7 +1517,7 @@ docketed and held like any undecided one: her decision, not the harness's
 carry-out, is what it waits on, and the entry names the stop she asked for
 beside what actually stopped the run.
 
-**A pass also fires whichever [recurring task](configuration.md#recurring-tasks)
+**A pass also fires whichever [recurring task](guides/configuration/agents.md#recurring-tasks)
 is due**, where a project has configured any — a role woken on a cadence to look
 at its own domain, rather than because something happened. Its turns are taken
 beside the pass rather than inside it, in the role's own conversation, so a long

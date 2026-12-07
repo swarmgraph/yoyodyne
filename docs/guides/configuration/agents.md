@@ -21,12 +21,6 @@ revisions:
       at: 2026-12-07T00:30:00Z
       reason: "Moved from docs/configuration/agents.md into the guides folder (configuration move, first half of the agents guide, yoyodyne-fxc0.1). The text is moved, with an opening paragraph added, links corrected for the new folder, and three uses of a retired word reworded in plain words."
 ---
-<!--
-The sections from Reporting to Slack to the end of this guide are still also in
-docs/configuration.md, word for word apart from their links and one
-rewording, until the second half of this move deletes them there; until then a
-change to one of them is made in both places. The sections before Reporting to Slack are held here alone.
--->
 # Configuring the agents, operators, personas, and reporting
 
 This guide is for an operator setting up or changing how the agents and the
