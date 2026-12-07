@@ -981,7 +981,9 @@ writes a revision, and is described with the scheduled pass below):
   `yoyo document uncovered` names.
 - `yoyo document due` lists the documents due in the order the scheduled pass
   takes them, needs update first and then needs review, the longest waiting
-  first in each, with what each one's last check found, and closes with the
+  first in each, except that a document due only because its header does not
+  say whether it is built comes after every other document due for review,
+  with what each one's last check found, and closes with the
   week's budget for document upkeep. While epic mode is on it marks each
   document inside none of the open epics as outside them: it stays on the list
   and the scheduled pass does not settle it until epic mode ends.
@@ -1045,7 +1047,11 @@ that log.
 
 Once a day the supervisor takes the documents due, needs update first and then
 needs review, the longest waiting first in each, and settles each one against
-the code as the target branch holds it. Each is one session on the cheaper
+the code as the target branch holds it. A document due for review only because
+its header does not say whether it is built comes after every document due for
+review for any other reason, such as commits to the code it covers, and those
+go oldest last change first, so the many documents that lack the value never
+take the week's budget from documents whose code changed. Each is one session on the cheaper
 model of the architect's provider (`execution.model_kinds`), never the
 strongest, handed the document whole and the change to the code it covers
 since its last check (the landing a check found it untrue or could not tell
@@ -1060,6 +1066,15 @@ document check` does the same. A document that covers no code, one whose
 change since its last check is over 64 KiB, one too large to cut into four
 parts of 64 KiB, and one already settled by the pass with nothing it covers
 changed since, are left for the architect and not asked again.
+
+For a document whose header does not say whether it is built, the session is
+also asked how much of it the code does: `proposed`, `partly built` or `built`.
+Where it finds the document still true and gives a value, the value is kept
+with the check in the record of document checks, no revision is written, and
+the weekly header landing below writes it into the header. Where it finds the
+document untrue, the writing turn is told to set `built` in the revision it
+writes, and a writing turn that finds the document still true after all may
+give the value on a line beginning `Built:`, which is kept the same way.
 
 A document found untrue is then revised in a conversation of the architect's
 own kept for document upkeep, beside her ordinary one. A document whose latest
@@ -1128,25 +1143,36 @@ due wait until the next week begins, and when.
 
 ### The weekly header landing
 
-The first scheduled pass of each week that finds anything to move makes one
-landing that moves `checked_at` in the header of every document whose latest
-check in the record found it still true at a later commit on the target branch
-than its header names, made after its last revision. It moves that one header
-line to the commit the check was made at and changes nothing else; a document
-whose header records no `checked_at`, and an invariant, are left as they are.
+The first scheduled pass of each week that finds anything to change makes one
+landing that brings document headers up to date, and changes three things and
+nothing else:
+
+- `checked_at`, in the header of every document whose latest check in the
+  record found it still true at a later commit on the target branch than its
+  header names, made after its last revision, moves to the commit the check
+  was made at; a header that records no `checked_at` keeps none;
+- `built` is written into a header that has none, where that check recorded
+  the value an upkeep turn gave (above), under `checked_at`;
+- the `Part of` line under a document's title is written afresh where it no
+  longer matches the chain of parents, as when a document was placed under a
+  part description before that part was placed itself, so its owner does not
+  have to write it again. No revision is recorded for it.
+
+An invariant is left as it is.
 The landing is the harness's own run: no role wrote it, no conversation holds
 it, nothing is confirmed, and no document's revision log gains an entry. It
 holds one of the document landings (`execution.document_landings`) and never a
 developer seat, runs the declared document checks, and is reviewed
 independently. Before any check runs, the harness refuses it where any file
-differs from the target's copy in more than its `checked_at` line, or where it
-changes a file it names no move for, and its reviewer, and the merge queue's
-reviewer of its candidate, are told to refuse the same. In the merge queue it
+differs from the target's copy in more than those three changes named for it,
+including any change to a `built` line already there, or where it changes a
+file it names no move for, and its reviewer, and the merge queue's reviewer of
+its candidate, are told to refuse the same. In the merge queue it
 is a document, so it never starts ahead of code already waiting.
 
 What became of it is added to the record of document checks: that it started,
-with its moves; once it lands, each file and the commit its `checked_at` moved
-to; or that it was handed back, with why, in which case every header stays as
+with its moves; once it lands, each file with the commit its `checked_at` moved
+to, the `built` value written and the `Part of` chain written; or that it was handed back, with why, in which case every header stays as
 it was and the next week's first pass works its moves out afresh. A week with
 nothing to move is recorded as such, so the landing is made at most once a
 week. A landing waiting for a free document landing records nothing and is

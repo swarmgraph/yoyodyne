@@ -29,6 +29,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/budget"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
@@ -328,6 +329,46 @@ func readReply(text string) (doccoverage.Answer, string, error) {
 		why = "the check gave no reason"
 	}
 	return answer, bound(why, maxReasonBytes), nil
+}
+
+// readBuilt is the built value the reply gives beside its answer, where the
+// check was asked for one: "proposed", "partly built" or "built", and empty for
+// a reply that gives none, or any other value.
+func readBuilt(text string) string {
+	start, end := strings.Index(text, "{"), strings.LastIndex(text, "}")
+	if start < 0 || end < start {
+		return ""
+	}
+	var decoded struct {
+		Built string `json:"built"`
+	}
+	if json.Unmarshal([]byte(text[start:end+1]), &decoded) != nil {
+		return ""
+	}
+	built := artifact.Built(strings.ToLower(strings.TrimSpace(decoded.Built)))
+	if !built.Valid() {
+		return ""
+	}
+	return string(built)
+}
+
+// joinBuilt is one built value for a document checked section by section:
+// the value every part gave where they agree, "partly built" where they
+// differ, and none where any part gave none.
+func joinBuilt(values []string) string {
+	if len(values) == 0 {
+		return ""
+	}
+	joined := values[0]
+	for _, value := range values {
+		switch {
+		case value == "":
+			return ""
+		case value != joined:
+			joined = string(artifact.BuiltPartly)
+		}
+	}
+	return joined
 }
 
 func bound(text string, limit int) string {

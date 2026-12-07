@@ -39,6 +39,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/budget"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/maystart"
@@ -201,6 +202,10 @@ type Written struct {
 	// or, where it neither wrote nor found it true, what it said instead.
 	StillTrue bool
 	Reason    string
+	// Built is the built value the turn gave where it found the document still
+	// true and its header does not say, empty where it gave none. A revision the
+	// turn wrote carries built itself.
+	Built string
 	// EpicRefusal is what epic mode said where the turn wrote no revision
 	// because the one it wrote was inside no open epic.
 	EpicRefusal string
@@ -266,7 +271,7 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 				inScope = append(inScope, document)
 			}
 		}
-		if result.Headers, err = p.landHeaders(ctx, result.Budget.WeekStart, head, inScope, latest); err != nil {
+		if result.Headers, err = p.landHeaders(ctx, result.Budget.WeekStart, head, inScope, documents, latest); err != nil {
 			return result, fmt.Errorf("the weekly header landing: %w", err)
 		}
 	}
@@ -506,6 +511,9 @@ func WritingCheck(id string, document doccoverage.Document, head string, at time
 		check.Reason = fmt.Sprintf("revision %s was written in the architect's document upkeep conversation %s and waits to land", written.WriteID, written.ConversationID)
 	case written.StillTrue:
 		check.Answer, check.Reason = doccoverage.AnswerStillTrue, "the document upkeep conversation found it still true: "+oneLine(written.Reason)
+		if document.BuiltMissing() && artifact.Built(written.Built).Valid() {
+			check.Built = written.Built
+		}
 	case written.EpicRefusal != "":
 		// The refusal is what is found, and the document stays due without
 		// another turn until its covered code changes.
@@ -551,6 +559,13 @@ func (p UpkeepPass) settle(ctx context.Context, permit func(calls int) (budget.P
 		ID: id, DocumentID: document.ID, Path: document.Path, Commit: head, At: p.now(), Scheduled: true,
 		Spent: true, Model: got.Model, CostUSD: got.CostUSD, CostKnown: got.CostKnown,
 		Answer: got.Answer, Reason: got.Reason,
+	}
+	if document.BuiltMissing() && got.Answer == doccoverage.AnswerStillTrue {
+		// A document whose header does not say whether it is built, found true
+		// with nothing to change but that, keeps the value with the check and
+		// gets no revision: the weekly header landing writes it
+		// (docs/designs/documents-pass.md, decision 3).
+		check.Built = got.Built
 	}
 	return check, got.Calls, false, nil
 }
@@ -615,7 +630,12 @@ func (p UpkeepPass) now() time.Time {
 // DueInOrder is the documents due in the order the pass takes them: needs
 // update first, then needs review, the longest waiting first in each. A
 // document due since no known moment counts as waiting longest, as
-// doccoverage.Oldest counts it.
+// doccoverage.Oldest counts it. Within needs review, a document due only
+// because its header does not say whether it is built comes after every
+// document due for any other reason, and those go oldest last change first,
+// so the many documents that became due at once for want of the value never
+// take the budget from documents whose code changed
+// (docs/designs/documents-pass.md, decision 3).
 func DueInOrder(standings []doccoverage.Standing) []doccoverage.Standing {
 	var due []doccoverage.Standing
 	for _, standing := range standings {
@@ -626,6 +646,12 @@ func DueInOrder(standings []doccoverage.Standing) []doccoverage.Standing {
 	sort.SliceStable(due, func(i, j int) bool {
 		if due[i].State != due[j].State {
 			return due[i].State == doccoverage.StateNeedsUpdate
+		}
+		if due[i].BuiltOnly != due[j].BuiltOnly {
+			return due[j].BuiltOnly
+		}
+		if due[i].BuiltOnly {
+			return due[i].Document.Revised.Before(due[j].Document.Revised)
 		}
 		return due[i].DueSince.Before(due[j].DueSince)
 	})
@@ -695,14 +721,23 @@ You have no tools. Everything you may read is in the message: the document, whol
 
 Answer "still true" where nothing the document states about the code is false of it now. Answer "untrue" where something it states is false now, and say what, so the architect can revise it. Answer "cannot tell" where what you were handed does not settle it.
 
+Where the message says the document's header does not say whether it is built, also say how much of what it describes the code does, in "built": "proposed" where none of it is built, "partly built" where some of it is, or "built" where the code does what it says. Leave "built" out where what you were handed does not settle it.
+
 Reply with exactly one JSON object and nothing else:
 {"answer": "still true", "why": "at most three sentences, in plain words"}`
+
+// passBuiltNote is what the pass's message says of a document whose header
+// does not say whether it is built, so the session says so too.
+const passBuiltNote = "Its header does not say whether it is built: give \"built\" in your answer where you can tell.\n\n"
 
 // passPrompt is the document, what was last found of it, and its evidence.
 func passPrompt(standing doccoverage.Standing, head string, part documentPart, change string) string {
 	document := standing.Document
 	var out strings.Builder
 	fmt.Fprintf(&out, "# The document: %s (%s)\n\nIt covers %s. It is listed as %s: %s.\n\n", document.Path, document.Title, strings.Join(document.Covers, ", "), standing.State, standing.Finding)
+	if document.BuiltMissing() {
+		out.WriteString(passBuiltNote)
+	}
 	out.WriteString(part.note())
 	out.WriteString(part.Text)
 	if standing.CheckedAt == "" {
@@ -792,7 +827,7 @@ func (w *PassWatch) Look(ctx context.Context, now time.Time) {
 			w.log("left %d document(s) due on the list because they are inside none of the epics the operator named", result.Outside)
 		}
 		if result.Headers.Started {
-			w.log("the weekly header landing moves checked_at in %d document header(s)", len(result.Headers.Moves))
+			w.log("the weekly header landing brings %d document header(s) up to date", len(result.Headers.Moves))
 		}
 		for _, settled := range result.Headers.Settled {
 			w.log("the weekly header landing of run %s %s", settled.RunID, settled.Outcome)

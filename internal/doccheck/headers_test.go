@@ -2,6 +2,7 @@ package doccheck
 
 import (
 	"context"
+	"reflect"
 	"testing"
 	"time"
 
@@ -91,7 +92,7 @@ func TestTheFirstPassOfTheWeekLandsTheHeaderMovesAndRecordsThem(t *testing.T) {
 		t.Fatalf("landings asked for = %d, want 1", len(land.asked))
 	}
 	want := []runstate.HeaderMove{{DocumentID: "queue", Path: "docs/designs/queue.md", From: first, To: second}}
-	if got := land.asked[0].Moves; len(got) != 1 || got[0] != want[0] {
+	if got := land.asked[0].Moves; !reflect.DeepEqual(got, want) {
 		t.Fatalf("moves = %+v, want %+v", got, want)
 	}
 	if !result.Headers.Started || len(result.Headers.Settled) != 1 || result.Headers.Settled[0].Outcome != HeaderLanded {

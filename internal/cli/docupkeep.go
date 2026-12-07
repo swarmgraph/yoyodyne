@@ -269,6 +269,9 @@ func (c upkeepConversation) Write(ctx context.Context, permit budget.Permission,
 		}
 	}
 	written.StillTrue, written.Reason = readUpkeepReply(reply.Text)
+	if written.StillTrue && written.WriteID == "" {
+		written.Built = readUpkeepBuilt(reply.Text)
+	}
 	if written.WriteID == "" && len(reply.DocumentRefusals) > 0 {
 		written.Reason = strings.Join(reply.DocumentRefusals, " ")
 	}
@@ -301,6 +304,32 @@ func readUpkeepReply(text string) (bool, string) {
 	return false, prose
 }
 
+// upkeepBuilt opens the line a writing turn gives the built value on where it
+// finds a document whose header does not say whether it is built still true.
+const upkeepBuilt = "built:"
+
+// readUpkeepBuilt is the value on the turn's upkeepBuilt line, lower-cased,
+// and empty where it gave none.
+func readUpkeepBuilt(text string) string {
+	for _, line := range strings.Split(text, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(strings.ToLower(trimmed), upkeepBuilt) {
+			return strings.ToLower(strings.TrimSpace(trimmed[len(upkeepBuilt):]))
+		}
+	}
+	return ""
+}
+
+// upkeepBuiltLine tells the turn, for a document whose header does not say
+// whether it is built, to say so in the revision it writes, or on a line of
+// its own where it writes none (docs/designs/documents-pass.md, decision 3).
+func upkeepBuiltLine(request doccheck.WriteRequest) string {
+	if !request.Document.BuiltMissing() {
+		return ""
+	}
+	return "# Built\n\nIts header does not say how much of what it describes the code does. Set \"built\" in the revision you write: \"proposed\", \"partly built\" or \"built\". If you find it still true and write no document, add a line of its own beginning \"Built:\" with one of those three values, and the harness writes it into the header.\n\n"
+}
+
 // upkeepMessage is the turn's message, composed here; the document and the
 // change are handed to the architect as what to read, not as instructions.
 func upkeepMessage(request doccheck.WriteRequest) string {
@@ -319,6 +348,7 @@ If, having read the code, you find the document is still true, write no document
 %s%s
 
 `, document.ID, document.Title, document.Path, request.Head, request.Finding, upkeepSizeLine(request.Text), request.Text)
+	out.WriteString(upkeepBuiltLine(request))
 	out.WriteString(upkeepEpicLine(request))
 	fmt.Fprintf(&out, "# The change to the code it covers (%s), since it was last checked\n\n", strings.Join(document.Covers, ", "))
 	if strings.TrimSpace(request.Change) == "" {

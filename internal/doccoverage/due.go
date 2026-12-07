@@ -48,6 +48,9 @@ type Standing struct {
 	// it fell behind, or when the check or the review found it so. It is the
 	// zero time for a current document and for one never checked.
 	DueSince time.Time `json:"due_since,omitzero"`
+	// BuiltOnly says the document is due only because its header does not say
+	// whether it is built: nothing else put it on the list.
+	BuiltOnly bool `json:"built_only,omitempty"`
 }
 
 // LateDays is how many whole days the document has been behind the code at
@@ -116,7 +119,7 @@ func builtNotStated(standing Standing, listed bool, document Document) Standing 
 	}
 	switch standing.State {
 	case "", StateCurrent:
-		standing.State, standing.DueSince = StateNeedsReview, document.Revised
+		standing.State, standing.DueSince, standing.BuiltOnly = StateNeedsReview, document.Revised, true
 		standing.Finding = BuiltNotStated + "; its header does not say whether the code does what it describes"
 	default:
 		standing.Finding += "; " + BuiltNotStated

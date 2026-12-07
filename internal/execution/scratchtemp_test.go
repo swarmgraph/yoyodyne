@@ -53,8 +53,31 @@ func runMktemp(t *testing.T, temporary ScratchTemporary, directory string, argum
 	return runMktempIn(t, temporary.Environment(os.Environ()), directory, arguments...)
 }
 
+// textFileBusyTries bounds how often runMktempIn starts mktemp again after
+// Linux refused to run a freshly written program as busy.
+const textFileBusyTries = 5
+
 // runMktempIn is runMktemp in the environment given, within mktempLimit.
+//
+// On Linux, running a program that was just written can fail with "Text file
+// busy" while a test running beside this one is starting a process: the new
+// process holds a copy of the file still open for writing until it has
+// started. The fixtures write the mktemp program moments before it runs, so
+// that refusal says nothing about the program, and the call is made again.
 func runMktempIn(t *testing.T, environment []string, directory string, arguments ...string) (string, error) {
+	t.Helper()
+
+	for try := 1; ; try++ {
+		output, err := runMktempOnce(t, environment, directory, arguments...)
+		if err == nil || try == textFileBusyTries || !strings.Contains(strings.ToLower(output), "text file busy") {
+			return output, err
+		}
+		time.Sleep(time.Duration(try) * 50 * time.Millisecond)
+	}
+}
+
+// runMktempOnce is one call of mktemp for runMktempIn.
+func runMktempOnce(t *testing.T, environment []string, directory string, arguments ...string) (string, error) {
 	t.Helper()
 
 	script := "mktemp"
