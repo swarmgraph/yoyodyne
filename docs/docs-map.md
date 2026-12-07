@@ -622,7 +622,7 @@ it), which no link follows.
 | The bounds' "none of them act without you" and "nothing decomposes a design on its own" | Replaced: both were false. The bounds now say the development manager decides stopped work, `yoyo work` carries it out, and recurring tasks and program managers can be configured. |
 | "Days of merged work pass between them" | Replaced by what the harness brings to you. |
 | The long `yoyo run` / `review` / `status` / … command sentence | `yoyo help`. |
-| `yoyo setup`'s idempotence, `--yes` / `--json` detail | Kept in one sentence; the rest is `docs/operations.md#setting-up-with-yoyo-setup`, new in this change. |
+| `yoyo setup`'s idempotence, `--yes` / `--json` detail | Kept in one sentence; the rest is `docs/guides/setting-up.md#setting-up-with-yoyo-setup`, new in this change. |
 | The artifact-home index paragraph | One sentence in step 2; the detail is `docs/artifacts.md#the-index-at-the-door-of-each-home`, new in this change. |
 | Tracker-sync consequences (repository size, `refs/dolt/data`, team caveat) | `docs/configuration.md#where-the-tracker-syncs`. |
 | The three headings `init` writes beside `checks` | One sentence in step 2; the table is `docs/guides/configuration/runs.md#what-init-proposes-for-checks`. |
