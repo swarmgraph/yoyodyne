@@ -6,7 +6,7 @@ re-express it. Part of [yoyo's documentation](../README.md#further-reading).*
 The pipeline in `internal/orchestrator` is the only thing that turns an approved
 work item into a promoted change. What it promises has never been written down
 in one place: it is spread across five thousand lines of Go, a few hundred
-assertions, and [what work flows through](work.md), which describes the path an
+assertions, and [what work flows through](guides/work/running-an-item.md), which describes the path an
 operator sees rather than the boundaries the code actually holds.
 
 This document is that enumeration — the delivery paths, the step boundaries, the

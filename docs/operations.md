@@ -4075,7 +4075,7 @@ merge GitHub will not make — is an answer and is handled as it always was.
 A Git remote refusing the harness's key or login in words the harness
 recognizes, such as `Permission denied (publickey)`, is an answer too: it stops
 the pass rather than being waited out, and
-[three such stops in a row are yours](work.md#merge-queues-on-yoyo-status-and-the-dashboard).
+[three such stops in a row are yours](guides/work/landing-a-change.md#merge-queues-on-yoyo-status-and-the-dashboard).
 GitHub refusing the login can also look like no answer at all, so a wait that has failed fifteen tries in a row, about half an hour, files one warning
 for the development manager and says on status that something other than the
 network may be wrong. It goes on waiting all the same.
@@ -4510,7 +4510,7 @@ code, and a stderr holding nothing but the checkout's progress meter, one
 stopped at 87% of 1099 files — each leaving a half-written registration, holding
 a developer slot until the claim audit gave the item back half an hour later,
 and one of them spending a recorded re-run on a run no developer ever saw. A
-creation that is ended anyway is [a round refused from outside the work](work.md): the run's
+creation that is ended anyway is [a round refused from outside the work](guides/work/running-an-item.md#when-the-reviewer-asks-for-repair): the run's
 record says so in one sentence naming the tree and the budget rather than
 reprinting the progress, the item is charged neither a round nor the re-run that
 started it, and the stoppage is docketed like any other.
@@ -6418,7 +6418,7 @@ passed with no process serving the wait is the one the sweep
 [continues itself](#waiting-out-a-provider-usage-limit), as the last thing it
 does, and a run paused for work its item depends on is continued by a watching
 `yoyo work` session at the first pull after that work closes
-([how work flows](work.md#how-work-flows-once-you-approve-it)).
+([how work flows](guides/work/running-an-item.md)).
 
 **A run whose process vanished is settled here, and nobody edits its record by
 hand.** A run whose provider [the harness stopped on time](#when-a-provider-stalls-or-runs-out-of-budget)
@@ -9963,7 +9963,7 @@ slowly or not at all`.
    it is yours, and for a stop that repeats how many passes, since when, and
    the reason. A change reads as landed only once the queue
    confirmed it on the target.
-   [Merge queues on `yoyo status` and the dashboard](work.md#merge-queues-on-yoyo-status-and-the-dashboard)
+   [Merge queues on `yoyo status` and the dashboard](guides/work/landing-a-change.md#merge-queues-on-yoyo-status-and-the-dashboard)
    says the same for the terminal. While shown it is ready, or says what could
    not be read; it is never shown loading or empty.
 9. **Spend** — opening with each account's provider usage as plain
@@ -10550,7 +10550,7 @@ as a bearer to this origin.
 ## Following a run, a conversation, or a branch review
 
 `yoyo status --follow` follows the normalized event stream a run, a
-conversation, or a [branch review](work.md#reviewing-what-a-branch-adds-up-to)
+conversation, or a [branch review](guides/work/what-the-reviewer-is-shown.md#reviewing-what-a-branch-adds-up-to)
 records, which is the closest thing there is to watching an agent work. It is
 the other half of the verb above: the recorded mode reads back what the records
 hold now — a run still in flight as readily as one that finished — and these
@@ -10742,7 +10742,7 @@ TOTAL (3 of 402)                             ≥ $72.55    19d05h     3h01m     
 Ten items unless a number says otherwise, and `0` lists every one; `--limit`
 bounds it too, because it is a listing. An item is shipped when a run of it
 recorded promoting its work — the durable evidence a
-[promotion](work.md#publishing-and-the-merge-that-follows-it) leaves on the
+[promotion](guides/work/landing-a-change.md#publishing-and-the-merge-that-follows-it) leaves on the
 run — so an item closed as evidence, or closed by
 hand, is not in it, and the tracker is not consulted at all: the ledger answers
 from the run records wherever they are. `--json` carries the same rows, each
