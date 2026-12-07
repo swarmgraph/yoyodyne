@@ -15,20 +15,20 @@ covers:
     - internal/dashboard
     - internal/orchestrator/headerlanding.go
     - internal/staleness
-checked_at: e2db83a85a462f4ac02ae8d30d3cfd29c1074d55
+checked_at: ba79c42f60f883f0e6c6543375111ad8208393d1
 status: active
-revision: 10
+revision: 11
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T05:26:01.648613Z
-    reason: yoyodyne-ill2, answering the reviewer's reports 8cd3b952 and 452c1673. The stale report gives how many revisions an upstream document has had in all, because a short header cannot say how many came after the downstream document last spoke; the design said 'since' and now says what the code does. A revision is a placement only where parent or built changes, so sending a document again unchanged still records that its owner checked it; that rule lands as a follow-up after the build in progress.
+    at: 2026-12-07T07:34:50.894708Z
+    reason: 'Answers the developer''s report fb60bb07 from the tree check (yoyodyne-q18r): four pairs of part descriptions cover the same code and six documents are over 60 KB. Rules that a covers entry may name files by pattern with the most specific entry winning (new build piece 18), names which part covers each shared folder, and says how each over-limit document is brought under its limit before the last placement.'
 approved:
     policy: approvals.designs
-    revision: 10
+    revision: 11
     by: harness
-    at: 2026-12-07T05:26:01.648613Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5291, for document-5291.1 under the automatic approval policy
+    at: 2026-12-07T07:34:50.894708Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5302, for document-5302.1 under the automatic approval policy
 ---
 # One pass over the whole document set
 
@@ -251,12 +251,29 @@ A new check runs in `make test` and calls no model. It checks:
 - each parent links to each of its children;
 - each document within its level's limit;
 - each child's covers inside its parent's covers;
-- no file covered by two part descriptions;
+- no file covered by two part descriptions, read by the rule on the most specific entry below;
 - nothing under `docs/history` edited or deleted (decision 13);
 - every link in `docs/` outside `docs/history` resolves, as the link check already does;
 - each `Part of` line matches its parent chain.
 
 **When it refuses.** While any document in the tree has no parent, the check reports what it found and fails nothing new, so placing documents can go on one landing at a time. From the landing that places the last one, every rule above fails `make test`, with two exceptions that stay reported only. Code no part covers stays a reported count until the parts reach it. The history rule and the link rule refuse from the start, as links do today.
+
+A document over its level's limit is never placed (decision 4), so the last placement cannot come before every document is within its limit, and the strict rules cannot switch on by surprise. Everything the check reports has to be settled before that landing, in this order: the covers of the part descriptions first, then the documents over the limit, then the last placements.
+
+**A covers entry may name files by a pattern, and the most specific entry wins.** A covers entry is a folder, a file, or a pattern: a folder followed by a file name holding `*`, matched against the names of the files directly in that folder and not in folders below it, as Go's `path.Match` matches, such as `internal/orchestrator/mergequeue*.go`. Where entries in two part descriptions both match a file, the more specific one covers it: a file beats a pattern, a pattern beats a folder, and a deeper folder beats a shallower one. Two entries equally specific that match the same file fail the rule. The same reading decides which part covers a file everywhere the harness asks, in the upkeep map, `yoyo document covers` and the documents handed to a run, so every place names the same part. The document write refuses a pattern that matches no file, as it refuses a path that names nothing.
+
+Rejected: moving the merge queue's code out of `internal/orchestrator` into a folder of its own, which would change about a hundred files to satisfy a check about documents. Rejected: listing each file by path, because a covers list takes at most 50 paths and the merge queue alone has more files than that. Rejected: letting a folder be covered twice, because then a change there would be checked against two descriptions that need not agree, which is what the rule exists to stop.
+
+This is build piece 18, about 200 lines with tests, in `internal/doccoverage` and the document write's covers check in `internal/artifact`. Needs piece 5.
+
+**Which part covers the code shared today.** The tree check found four overlaps on main at ba79c42f. Each is settled by an ordinary revision of the part descriptions concerned, written by the architect before the last placement:
+
+- `internal/developerslot` is covered by the backlog order and scheduler part, which says how slots are chosen; the developer runs part drops it and links sideways.
+- `internal/maystart` is covered by the epic mode part, because most of its rules are the check of what lies inside an open epic; the backlog order and scheduler part drops it and links sideways.
+- `internal/orchestrator` stays with the developer runs part. The merge queue part replaces its folder entry with `internal/orchestrator/mergequeue*.go` and the few queue files not so named, which it names one by one. This waits for piece 18.
+- `internal/runstate/stopclass.go` stays with the stopped runs part, and the merge queue part keeps `internal/runstate`; under piece 18 the file entry is the more specific and covers it. Until piece 18 lands this stays reported.
+
+**The documents over their limit.** Six were over 60 KB on main at ba79c42f. Four are designs that decision 5 merges: epic-mode-second-part, integration-through-a-merge-queue, observability-and-dashboard and stopped-run-recovery, each placed only as part of its merged design. The configuration guide on agents (`docs/guides/configuration/agents.md`, about 132 KB) is split under piece 11, as decision 6 already requires of every configuration file. The v1 harness design (v1-harness-design) is split by the architect: it keeps, under 60 KB, every section that another file links to by heading, among them the design invariants, artifact ownership and what is deferred beyond v1, and a level 3 design with it as parent takes the rest. Rejected: retiring it, because the goals documents link into it and a retire is refused while any file links to the document.
 
 **A `Part of` line that no longer matches.** This is reported, never refused, and the harness mends it: the weekly header landing rewrites the line to the current chain of parents, with no revision, as decision 4 says (build piece 16). The document is not put on the list of documents due for it, because its owner has nothing to decide: the parent is already chosen and recorded, and only the line the harness writes from it is out of date. The rule stays reported only because moving a document that has children leaves its descendants' lines wrong until the next weekly landing, and a document landing carries one file. Until piece 16 lands, the check reports the mismatch and nothing mends it, which costs a reader a wrong line under a title and nothing else.
 
