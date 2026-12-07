@@ -11,8 +11,9 @@ package orchestrator
 // assertion cannot: a field added, dropped, or written at a different step
 // changes a trace whether or not anybody thought to assert about it.
 //
-// It is the executable half of docs/guides/work/delivery-pipeline-baseline.md. The document
-// enumerates what the pipeline guarantees; the traces are the same guarantees in
+// It is the executable half of docs/guides/work/delivery-pipeline-baseline.md and
+// docs/guides/work/delivery-pipeline-outcomes.md. The two guides
+// enumerate what the pipeline guarantees; the traces are the same guarantees in
 // a form a later executor can be diffed against mechanically, which is what a
 // parity harness needs and what a prose specification could never give it.
 //
@@ -95,10 +96,16 @@ func TestBaselineCoversEveryRecordedScenario(t *testing.T) {
 	}
 }
 
-// baselineDocument is the enumeration these traces are the executable half of.
-const baselineDocument = "../../docs/guides/work/delivery-pipeline-baseline.md"
+// baselineDocuments are the enumeration these traces are the executable half of,
+// in reading order. The enumeration is one document split across two guides to
+// keep each under the guide size limit, so the check reads them joined: the gap
+// list closes the second, and it answers for every field either states.
+var baselineDocuments = []string{
+	"../../docs/guides/work/delivery-pipeline-baseline.md",
+	"../../docs/guides/work/delivery-pipeline-outcomes.md",
+}
 
-// baselineGapHeading opens the section where the document names what it states
+// baselineGapHeading opens the section where the documents name what they state
 // and no trace holds. The check below reads it as data, so moving or renaming
 // the heading is a change to the check as much as to the document.
 const baselineGapHeading = "## What this baseline does not yet cover"
@@ -138,22 +145,28 @@ var baselineFieldName = regexp.MustCompile(`^[a-z][a-z0-9]*(_[a-z0-9]+)+$`)
 func TestBaselineDocumentDisclosesEveryFieldNoTraceHolds(t *testing.T) {
 	t.Parallel()
 
-	document, err := os.ReadFile(baselineDocument)
-	if err != nil {
-		t.Fatalf("ReadFile(%s) error = %v", baselineDocument, err)
+	var document strings.Builder
+	for _, path := range baselineDocuments {
+		content, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("ReadFile(%s) error = %v", path, err)
+		}
+		document.Write(content)
+		document.WriteString("\n")
 	}
-	undisclosed, named, err := baselineUndisclosedFields(string(document), baselineRecordedNames(t))
+	documents := strings.Join(baselineDocuments, " and ")
+	undisclosed, named, err := baselineUndisclosedFields(document.String(), baselineRecordedNames(t))
 	if err != nil {
-		t.Fatalf("%s: %v", baselineDocument, err)
+		t.Fatalf("%s: %v", documents, err)
 	}
 	for _, field := range undisclosed {
-		t.Errorf("%s states %q and no trace holds it: record a trace that carries the field, or name it under %q.\nThe sentence stating it: %s",
-			baselineDocument, field.name, baselineGapHeading, field.sentence)
+		t.Errorf("%s state %q and no trace holds it: record a trace that carries the field, or name it under %q.\nThe sentence stating it: %s",
+			documents, field.name, baselineGapHeading, field.sentence)
 	}
-	// A document naming no fields at all would pass every assertion above while
+	// Documents naming no fields at all would pass every assertion above while
 	// measuring nothing, which is the way this check could quietly stop working.
 	if named == 0 {
-		t.Errorf("%s named no durable fields, so this check compared nothing", baselineDocument)
+		t.Errorf("%s named no durable fields, so this check compared nothing", documents)
 	}
 }
 
