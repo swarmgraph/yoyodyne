@@ -6,48 +6,26 @@ supports:
     - v1-goals
 covers:
     - internal/execution/services.go
-checked_at: db6d930cf627977f97be135ae3d754a4f280d6bf
+checked_at: c52a45caa1cb4dd0446a1a4c59a22caa40287a48
+built: partly built
+parent: developer-runs
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-11-22T20:25:39.847715Z
-      reason: 'yoyodyne-ifd.428.126.4.32: rules that a developer run never reaches a service the harness runs for itself. Services listen on a socket file in a folder every developer sandbox denies, or on 127.0.0.1 with a credential kept only there. Local listening for tests stays on. The two parked server mode pieces may be released once the folder lands, with conditions. Four build pieces are named.'
-    - action: amended
-      by: architect
-      at: 2026-11-23T23:33:28.386088Z
-      reason: 'A developer''s warning (report b803259a, from the local services folder build, yoyodyne-ifd.428.126.4.33) asked whether the denial covers every role. It does: a reviewer or management role that reads the password could repeat it. Adds build piece 5, says piece 1 is built, holds a tracker server that needs a password (not one on a socket file) until piece 5, and moves the standing rule to after piece 5. Codex adapter read whole at main 1998757b3508; the Claude Code adapter was not read.'
-    - action: amended
-      by: architect
-      at: 2026-11-25T17:45:37.847148Z
-      reason: 'yoyodyne-ifd.428.126.4.30: amendment-221b2708064ca2f283e1e6e69836634d, approved. Its developer found dolt 2.7.6 always opens its TCP port, so the tracker server takes the password condition, and that dolt writes a secret of its own beside the data. That secret is a credential and lives in services/. Server mode stays off until piece 5 covers both providers; a Codex half alone does not finish it.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T14:48:35.874996Z
-      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this decision covers, the file in internal/execution that keeps the harness''s services folder, listed at main ff67eb230966. The section is resent word for word; nothing the decision says changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-11-22T20:25:39.847715Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3537, for document-3537.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-11-23T23:33:28.386088Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3763, for document-3763.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-11-25T17:45:37.847148Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4038, for document-4038.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-12-03T14:48:35.874996Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4573, for document-4573.1 under the automatic approval policy
+revision: 4
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-07T13:16:47.063407Z
+    reason: 'Placement pass (yoyodyne-okuj): places this record under the developer runs part, which covers internal/execution, marked partly built. It also says what main at e0e441e0 holds. The denial for every role is built on both providers (yoyodyne-ifd.435.98), so build piece 5 is done. The tracker''s server is switched on. The dashboard move (piece 2) and the list of listeners (piece 3) are not built. Point 2 is corrected under the approved amendments amendment-fdae067e3bd14e41db52a4196c591c01, amendment-0d81bfdcbfcc00d0244d1ebd07d1f3a9 and amendment-9ac15ae53a0410cd83328ca625963034: a Claude Code session with no tools still reads a file its prompt names, so it gets the deny rules too. The ruling itself does not change.'
+approved:
+    policy: approvals.designs
+    revision: 4
+    by: harness
+    at: 2026-12-07T13:16:47.063407Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5391, for document-5391.1 under the automatic approval policy
 ---
 # No role the harness starts reaches a service the harness runs for itself, while a developer run's own tests keep their local servers
+
+Part of: developer-runs
 
 ## What was asked
 
@@ -56,7 +34,7 @@ The measurement of the tracker's server mode (yoyodyne-ifd.428.126.4.28) found t
 - every Claude Code developer run can connect to any port on this machine's own address, 127.0.0.1, including ports opened by programs outside the run, because the developer settings let a sandboxed command listen on that address (`allowLocalBinding`, in the Claude Code adapter);
 - a run can read the harness's state folder, where a local server's password would be kept.
 
-So any service on this machine, such as the dashboard or a tracker server, is protected only by its own password or token, and the token may be readable. Server mode was fast enough (median one item read 0.10 seconds, slowest listing 0.25 seconds, under load), so this decision alone settles whether its two parked pieces are ever released: setup installing dolt (yoyodyne-ifd.428.126.4.29) and the supervisor running bd's server (yoyodyne-ifd.428.126.4.30).
+So any service on this machine, such as the dashboard or a tracker server, is protected only by its own password or token, and the token may be readable. Server mode was fast enough (median one item read 0.10 seconds, slowest listing 0.25 seconds, under load), so this decision alone settled whether its two parked pieces were ever released: setup installing dolt (yoyodyne-ifd.428.126.4.29) and the supervisor running bd's server (yoyodyne-ifd.428.126.4.30).
 
 This decision was first made for developer runs only. The developer who built the folder (yoyodyne-ifd.428.126.4.33) then reported that a reviewer or a management role on Codex reads every file on the machine, so it could still read a password kept there. The same rule now covers every role.
 
@@ -68,28 +46,41 @@ This serves the goal that safety invariants hold whatever the configuration says
 
 Read at main caed7e958 for the first version: the item and the two reports it covers, [repository-confined writes](../designs/repository-confined-writes.md), and [one owner for each guarantee](../designs/one-owner-for-each-guarantee.md).
 
-Read at main 1998757b3508 for the second version: the Codex adapter, `internal/backend/codex/backend.go`, whole. Its developer sessions are given the services folder with the access `deny`. Its sessions for every other role are given no such entry and may read the whole machine. Every Codex session has its network switched off, which its comments say refuses a socket file too.
+Read at main 1998757b3508 for the second version: the Codex adapter, `internal/backend/codex/backend.go`, whole.
 
-Read for this version, on November 25, 2026: the record of the run building the server, run-4a18e36656f4bd5a35ee0d8867b93e38, whose change had not landed. Its developer reports, from trying the real programs:
+Read for the third version, on November 25, 2026: the record of the run building the server, run-4a18e36656f4bd5a35ee0d8867b93e38. Its developer reported, from trying the real programs, that bd 1.1.2 can use a socket file but dolt 2.7.6 always opens its TCP port as well, and that dolt writes a secret for a local superuser in `.dolt/sql-server.info`, beside the data it serves, which passes the server's password check.
 
-- bd 1.1.2 can use a socket file, but dolt 2.7.6 always opens its TCP port as well. Asked for a socket file with its port already taken, it stops, saying the port is in use;
-- dolt writes a secret for a local superuser in `.dolt/sql-server.info`, beside the data it serves, and that secret passes the server's password check.
+Read for this version, at main e0e441e0, on December 7, 2026:
 
-The architect has not repeated either trial, and the reviewer said dolt's behaviour could not be verified from the review.
+- `internal/backend/services.go` and the parts of both adapters that call it. Every session, whatever its role, is given the services folder to refuse. A session with no run folder finds it under the harness's state directory, and one that cannot find it is not started.
+- `internal/backend/claudecode/services_test.go`. It shows the deny rules for every role other than the developer, fresh, resumed and as a helper with no tools. It also asks the installed Claude Code what it sends when a prompt names a file in the folder.
+- `internal/beads/trackerserver.go`. The server's hold is empty, so the server is switched on. The check with the real dolt is recorded in [the real dolt check](../diagnoses/yoyodyne-real-dolt-check.md).
+- How the dashboard keeps its token: [REDACTED] and the opening comment of `internal/dashboard/server.go`.
 
-Not read: the code of that change, the Claude Code adapter's settings for a reviewer, a conversation or a helper session, and the dashboard's code. Each build piece below reads its part first, and where the code differs from what is said here, the piece stops and the architect is asked.
+Not read: the rest of the dashboard's code, and the code of the tracker server beyond its hold. The architect has not repeated the dolt trials.
 
 ## The decision
 
 No session the harness starts for a role reaches a service the harness runs for itself: not by connecting to it, and not by reading the credential or the socket file it would need to connect. This covers a developer run, a reviewer, a conversation or recurring pass of any management role, and any helper session started on a role's behalf. The boundary is drawn at the harness's own services, not at every port on this machine.
 
 1. **One folder holds what a service needs to be reached.** The harness keeps one folder under its state directory, `services/`, created with access for its owner only. Every socket file a harness service listens on, and every password or token a harness service checks, lives there and nowhere else. That includes a secret the service's own program makes for itself, whoever asked for it: if it opens the service, it is a credential. Where such a program insists on a place of its own, the harness makes that place lead into `services/` before the program starts, and does not start the program if it cannot.
-2. **Every session that can read files or run commands refuses that folder.** For each provider, the settings the harness writes for such a session deny reading any file under `services/` and deny connecting to any socket file under it. A session given no tools that read files or run commands meets this without a setting of its own. This is a rule the adapter writes; no configuration removes it, and a provider that cannot hold a role to it does not fill that role until it can.
+2. **Every session refuses that folder.** For each provider, the settings the harness writes for every session deny reading any file under `services/` and deny connecting to any socket file under it. A session given no tools is not left out: Claude Code still reads a file whose path its prompt names, so the deny rules are written for that session too. This is a rule the adapter writes; no configuration removes it, and a provider that cannot hold a role to it does not fill that role until it can.
 3. **A harness service listens in one of two ways, and no other.** Either it listens on a socket file in `services/`, which no session can open; or it listens on 127.0.0.1 only and refuses every connection without a credential kept only in `services/`. A socket file is preferred wherever the program can listen on one and on nothing else. A service listening on any other address, or on 127.0.0.1 with no credential, is a defect.
 4. **A developer run's own tests keep their local servers.** The setting that lets a sandboxed command listen on 127.0.0.1 stays on for developer runs. A test that starts a server on a port the system chooses, and connects to it, works as before.
 5. **Other programs the person runs on this machine are not the harness's to protect.** A database or web server the person started for their own work is reached or not as their own sandbox settings say. This decision covers what the harness itself starts.
 
-The folder and the denial for developer runs are built (yoyodyne-ifd.428.126.4.33). The denial for the other roles is build piece 5, not yet built.
+## What is built and what is not
+
+Built, at main e0e441e0:
+
+- the folder, and its denial for developer runs (yoyodyne-ifd.428.126.4.33);
+- the denial for every other role, on Codex and on Claude Code, including sessions with no tools and helper sessions (yoyodyne-ifd.435.98);
+- the tracker's server, with its password and dolt's own secret in `services/`, switched on.
+
+Not built:
+
+- the dashboard. It listens on 127.0.0.1 and refuses reads without its token, but it keeps that token in its own folder under the product's state, not in `services/` (build piece 2);
+- the list of every listener the harness opens (build piece 3).
 
 ## Why the boundary is drawn there
 
@@ -105,21 +96,21 @@ What the sandbox can refuse reliably is a file path. A socket file is reached th
 - **A separate network for each run.** Linux can give a run its own network with its own 127.0.0.1. macOS, where this harness runs today, cannot. It is recorded as a later strengthening for Linux, not as the answer.
 - **A password alone, kept in the readable state folder.** That is the gap the measurement found.
 - **A fixed range of ports for each run, with the sandbox allowing only those.** Tests that ask the system for any free port get one outside the range.
-- **Leaving server mode parked for good.** It is fast enough, and the gap exists for the dashboard already, so refusing server mode would not close it.
+- **Leaving server mode parked for good.** It is fast enough, and the gap existed for the dashboard already, so refusing server mode would not have closed it.
 - **Denying the folder to developer runs only, because other roles do not write code.** The password could still be read and passed on in what those roles write.
-- **Holding every piece until the other roles are denied too.** A socket file needs no password, and moving the dashboard only narrows what is open today, so neither has a reason to wait.
+- **Leaving out sessions with no tools.** A prompt that names a file is enough for Claude Code to read it.
+- **Holding every piece until the other roles were denied too.** A socket file needs no password, and moving the dashboard only narrows what is open, so neither had a reason to wait.
 - **Counting only the password the supervisor creates as a credential.** Dolt's own secret opens the same server, and beside the store every run could read it.
 - **Giving dolt a socket file and treating its port as unused.** The port is open whether or not the harness connects through it.
 
-## What becomes of the two parked server mode pieces
+## What became of the two parked server mode pieces
 
-Both were released once build piece 1 below had landed. The supervisor running bd's server (yoyodyne-ifd.428.126.4.30) carries these conditions, which its reviewer checks:
+Both were released once build piece 1 had landed. The supervisor running bd's server (yoyodyne-ifd.428.126.4.30) carries these conditions:
 
 - dolt 2.7.6 cannot listen on a socket file alone, so the server takes the password condition: it listens on 127.0.0.1 only, with a password the supervisor creates, readable by its owner only, in `services/`, and refuses every connection without it;
-- the secret dolt writes for its local superuser is kept in `services/` too, by making the place dolt writes it lead there before dolt starts. A test with the real dolt shows that no secret is left under the store;
-- the server is built but not switched on until build piece 5 has landed for both providers, because until then a role other than a developer could read the password. Landing only the Codex half does not lift this;
-- the harness reaches the server only through its tracker client, as before, and developer runs still never run the tracker's command;
-- if these conditions cannot be met, server mode stays off, and the piece records which condition failed on the item.
+- the secret dolt writes for its local superuser is kept in `services/` too, by making the place dolt writes it lead there before dolt starts, and a test with the real dolt shows that no secret is left under the store;
+- the server was not switched on until build piece 5 had landed for both providers. It has, and the server's hold in `internal/beads/trackerserver.go` is now empty. Setting a reason there again turns the server off on every machine;
+- the harness reaches the server only through its tracker client, and developer runs still never run the tracker's command.
 
 A later dolt that can listen on a socket file and nothing else may move to that instead, under point 3 of the decision, with the same care for any secret it writes.
 
@@ -129,22 +120,21 @@ Setup installing dolt (yoyodyne-ifd.428.126.4.29) needs nothing more from this d
 
 Each is bounded and verified on its own. Turning them into work items and their dependencies is the development manager's; their order is the Lead Product Manager's.
 
-1. **The folder and the denial for developer runs.** Built (yoyodyne-ifd.428.126.4.33). The harness creates `services/` under the state directory with access for its owner only, and the settings for a developer run on each provider deny it. The live check that a developer run is refused is a separate item (yoyodyne-ifd.428.126.4.38).
-2. **The dashboard.** The piece reads how the dashboard listens and whether its acts on the operator's behalf require a credential. It then moves the dashboard to one of the two ways in point 3 of the decision, with any credential in `services/`. An act on the operator's behalf that a request without the credential can take is fixed in this piece. It does not wait for piece 5.
-3. **A list of every listener the harness opens.** A check in `make test` lists each file, not a test, that opens a network listener or a socket file. The list is kept in the repository and may only shrink: a file added to it fails the check unless the change also names, in the list, which of the two ways in it uses. This is the same kind of check [one owner for each guarantee](../designs/one-owner-for-each-guarantee.md) uses.
-4. **Server mode's conditions.** They are carried by the supervisor running bd's server (yoyodyne-ifd.428.126.4.30), as written above, not by a new item.
-5. **The denial for every other role.** The Codex adapter names the services folder with the access `deny` for every session, starting with `servicesDenied` and `profileArgs`. A conversation is not a developer run and has no run folder, so the piece first reads how such a session is to find the folder. The Claude Code adapter does the same for every session that can read files or run commands, after the piece reads which can. A session whose folder cannot be found is not started, as for a developer run today. Tests for each provider show the denial for a developer, a reviewer, a management conversation and a helper session, or show that the session holds no tool that reads files or runs commands. The item for the Codex half is yoyodyne-ifd.435.98; the piece is finished only when the Claude Code half is done too.
+1. **The folder and the denial for developer runs.** Built (yoyodyne-ifd.428.126.4.33). The live check that a developer run is refused is a separate item (yoyodyne-ifd.428.126.4.38).
+2. **The dashboard.** Not built. The dashboard already listens on 127.0.0.1 and refuses reads without its token. The piece moves the stored token into `services/`, and fixes any act on the operator's behalf that a request without the token can take.
+3. **A list of every listener the harness opens.** Not built. A check in `make test` lists each file, not a test, that opens a network listener or a socket file. The list is kept in the repository and may only shrink: a file added to it fails the check unless the change also names, in the list, which of the two ways in point 3 it uses. This is the same kind of check [one owner for each guarantee](../designs/one-owner-for-each-guarantee.md) uses.
+4. **Server mode's conditions.** Carried by the supervisor running bd's server (yoyodyne-ifd.428.126.4.30), as written above. Built.
+5. **The denial for every other role.** Built (yoyodyne-ifd.435.98). Both adapters find the services folder for every session, from the run folder where there is one and the harness's state directory where there is not, and do not start a session whose folder cannot be found. Tests on each provider show the denial for a developer, a reviewer, a management conversation and a helper session. One test asks the installed Claude Code and shows that a session with no tools sends nothing from a file in the folder that its prompt names.
 
 ## What a reviewer can check
 
 - No harness service listens anywhere but a socket file in `services/` or 127.0.0.1 with a credential kept only in `services/`.
 - No secret that opens a harness service, including one its program writes for itself, is a file anywhere but `services/`.
-- The settings written for every developer run, on every provider, deny reading and connecting under `services/`.
-- Once piece 5 lands, the same holds for every session that can read files or run commands, whatever its role.
-- The tracker server cannot be switched on before piece 5 has landed for both providers.
+- The settings written for every session, on every provider and of every role, including a session with no tools, deny reading and connecting under `services/`.
+- A session whose services folder cannot be found is not started.
 - A developer run's own test that starts a local server on a port the system chooses still passes.
-- The list of listeners only shrinks.
+- Once piece 3 lands, the list of listeners only shrinks.
 
 ## A standing rule to follow
 
-A service added later, by a change that never mentions this decision, could open a port with no credential. That is the case a standing rule exists for, so the architect records it as an invariant once build piece 5 lands, worded from what was built for every role.
+A service added later, by a change that never mentions this decision, could open a port with no credential. That is the case a standing rule exists for. Build piece 5 has landed, so the architect records it as an invariant next, worded from what was built for every role.
