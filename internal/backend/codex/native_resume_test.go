@@ -65,7 +65,7 @@ func developerSandboxRefusedCodex(environment []string, reports ...string) bool 
 // where the test output says it.
 const developerRunSkip = "skipped inside a developer run: %s, so this test cannot run here. " +
 	"It is not skipped anywhere else. The harness's own check `make codex-resume` runs it outside any developer run, " +
-	"with the real Codex on its search path (docs/configuration/runs.md)"
+	"with the real Codex on its search path (docs/guides/configuration/runs.md)"
 
 // The provider is a local scripted Responses server, not a paid model. It asks
 // the real CLI to execute one shell command, then ends the turn. The CLI creates

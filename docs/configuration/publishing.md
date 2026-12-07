@@ -825,7 +825,7 @@ target branch and ends.** Its gate is the same — the protected-path gate, the
 configured checks, and an independent review of the change — and is read off
 the run's record before anything is admitted. What the run no longer does is
 check its approved change whole a second time where the change goes to the
-harness's own queue ([where the whole suite runs](runs.md#where-the-whole-suite-runs)),
+harness's own queue ([where the whole suite runs](../guides/configuration/runs.md#where-the-whole-suite-runs)),
 promote the change, or replay it: the change is committed as it was approved,
 admitted as the queue's next entry, and the run ends succeeded with its item
 still claimed and its branch and worktree kept, because the queue may hand the
@@ -846,7 +846,7 @@ merged onto it. That candidate is what would land, so it is what is judged:
   `YOYODYNE_CHANGED_GO_PACKAGES=./...`, so a race check among them is the full
   race check on the change combined with the target; a confirmed document's
   candidate runs `document_checks` instead, where you declare any
-  ([the document checks](runs.md#the-document-checks));
+  ([the document checks](../guides/configuration/runs.md#the-document-checks));
 - an independent reviewer, under the run's account and charged to the run and
   its item as review spend, is asked whether the change combined with what the
   target now carries still does what the item asks. It is given the

@@ -221,7 +221,7 @@ spending the rest of its context against a wall, and one that ran and failed say
 the environment works and something else is red — so the run carries on and the
 configured checks report it. The check half is asked only of a change the
 declared checks would read, and
-[what a developer has to have run](../../configuration.md#what-a-developer-has-to-have-run)
+[what a developer has to have run](../configuration/runs.md#what-a-developer-has-to-have-run)
 says how that line is drawn. What the developer executed is part of the
 reviewer's evidence either way.
 

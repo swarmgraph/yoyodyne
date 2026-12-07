@@ -1139,7 +1139,7 @@ four hours by default, and only when the branch has moved since the last run.
 It works in a worktree of its own under the product's state directory and never
 touches your checkout. Its checks run at a lower priority than the harness's
 own work, so the tracker and the roles are served first while they fill the
-machine ([the checks run on main](configuration.md#the-checks-run-on-main)).
+machine ([the checks run on main](guides/configuration/runs.md#the-checks-run-on-main)).
 `yoyo status` says when the branch last passed them on a
 run's first try. A
 check that fails has its failing tests run once more on the same commit. A test
@@ -1154,8 +1154,8 @@ waits for it to finish before it moves onto a new build.
 For a project that lists `main_forge_checks`, the supervisor also reads the
 forge's result for those checks on the branch's head every ten minutes instead
 of running them here, and `yoyo status` shows a line for each source in use
-([reading the forge's result instead](configuration.md#reading-the-forges-result-instead)).
-[The checks run on main](configuration.md#the-checks-run-on-main) has the rest.
+([reading the forge's result instead](guides/configuration/runs.md#reading-the-forges-result-instead)).
+[The checks run on main](guides/configuration/runs.md#the-checks-run-on-main) has the rest.
 
 ### The supervisor's forge check
 
@@ -1379,7 +1379,7 @@ instead run one server that keeps the store open (`dolt sql-server`, from the
 harness's own dolt), and every tracker command the harness makes is then answered
 through it. dolt always opens a network port on this machine, so the server is
 reached with a password, kept in a folder every session the harness starts is
-refused ([runs](configuration/runs.md)). That a real dolt 2.7.6 refuses a
+refused ([runs](guides/configuration/runs.md)). That a real dolt 2.7.6 refuses a
 connection without the password and leaves no secret under the store is
 recorded in [the check against a real dolt](diagnoses/yoyodyne-real-dolt-check.md).
 No configuration key turns the server off; until the harness's own dolt is
@@ -1640,7 +1640,7 @@ variable names under `provider_keys` in its `--json`. And `yoyo slack` says it
 once when the sink starts — the shell that starts a sink is usually the shell the
 harness was started from, and that process is the one an operator leaves running.
 All three name the variables and never their values.
-[The environment a check runs in](configuration.md#the-environment-a-check-runs-in)
+[The environment a check runs in](guides/configuration/runs.md#the-environment-a-check-runs-in)
 is where the allowlist itself is stated.
 
 ### Where the state is, and moving it
@@ -2938,7 +2938,7 @@ what reaches you when you ask, and this is what reaches you when it happens.
 `yoyo gate record` are a person's, and a process an agent started is refused
 them.** Every process the harness launches for a role carries the role it was
 launched for in its environment, as
-`YOYODYNE_AGENT_ROLE`, on top of [the explicit environment](configuration.md#the-environment-a-check-runs-in)
+`YOYODYNE_AGENT_ROLE`, on top of [the explicit environment](guides/configuration/runs.md#the-environment-a-check-runs-in)
 every invocation is built from; the variable is under the harness's own
 prefix, so a shell the agent opens and every `yoyo` that shell runs carry it
 too. `yoyo pause`, `yoyo resume` in both its forms, `yoyo release`,
@@ -4708,7 +4708,7 @@ went with it.
 The reviewer is shown a copy of the change with three limits, which the project
 sets under `review_limits`: by default 256 KiB of diff for the whole change, 64
 KiB for one new file, and 200 new files
-([configuration](configuration.md#how-large-a-change-the-reviewer-is-shown)
+([configuration](guides/configuration/runs.md#how-large-a-change-the-reviewer-is-shown)
 says how, and within what bounds). Every source and test file has to fit in that
 copy whole, because a review cannot approve a file it was not shown; test data
 and generated files are not held to the limits. The developer is told the
@@ -4749,7 +4749,7 @@ bound in force is it scaled for the machine's one-minute load average exactly
 as a local Git command's budget is, multiplied by how far the load is above the
 number of cores and capped at ten times, read again as each check begins and
 never lowered. [What a whole check stage may
-cost](configuration.md#what-a-whole-check-stage-may-cost) says why. The second exists because the first says
+cost](guides/configuration/runs.md#what-a-whole-check-stage-may-cost) says why. The second exists because the first says
 nothing about the list: on 2026-09-19 a run on this repository sat in its
 checks for over two hours under load, every check inside its own budget and
 `make race` alone past ninety minutes, holding a developer seat and the watch
@@ -4960,8 +4960,8 @@ settled the same way: the sweep closes the stage as interrupted, naming the
 check it was on, so `yoyo status` stops saying the checks are running under a
 run that has ended.
 
-[What a whole check stage may cost](configuration.md#what-a-whole-check-stage-may-cost)
-and [where the whole suite runs](configuration.md#where-the-whole-suite-runs)
+[What a whole check stage may cost](guides/configuration/runs.md#what-a-whole-check-stage-may-cost)
+and [where the whole suite runs](guides/configuration/runs.md#where-the-whole-suite-runs)
 in the configuration guide are the settings and the arithmetic.
 
 ## A session draining to restart into a deployed build
@@ -5187,7 +5187,7 @@ attempt, as the point on promotions below says:
   run started, for the session that comes back, whose first pull lands it. The
   role is told once, and the document does not need writing again.
 - A run that has already landed and is running its
-  [landing checks](configuration.md#where-the-whole-suite-runs) is stopped at
+  [landing checks](guides/configuration/runs.md#where-the-whole-suite-runs) is stopped at
   the bound too. The run is over and its item settled, so nothing is preserved
   for re-adoption: the stopped check judged nothing, the landing is recorded as
   unverified with its reason naming the redeploy, and nothing is filed. The
@@ -7813,7 +7813,7 @@ attention line.
 Where nothing pauses the harness on the provider, the same place says why **no
 new work is starting because pull requests are waiting for a person to merge**,
 once as many are waiting as
-[`execution.max_waiting_pull_requests`](configuration/runs.md#pull-requests-waiting-for-a-person-to-merge)
+[`execution.max_waiting_pull_requests`](guides/configuration/runs.md#pull-requests-waiting-for-a-person-to-merge)
 allows, naming each one by number and by its work item:
 
 ```text
@@ -9513,7 +9513,7 @@ change, one series per model; and check times: for each heavy check, how many
 times it ran and passed, the median time of the runs that passed, the median
 wait for a free place to run it, and how many runs were told to run the whole
 module and why, read from every run's event log whether its change merged or
-not ([how long the heavy checks took](configuration.md#how-long-the-heavy-checks-took-week-by-week)).
+not ([how long the heavy checks took](guides/configuration/runs.md#how-long-the-heavy-checks-took-week-by-week)).
 Durations are in hours on the charts and in words in the tables, except the
 check times, which are in minutes and to the second, and shares are
 percentages. Each panel names the records its measure was read from.

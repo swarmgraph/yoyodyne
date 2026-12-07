@@ -105,7 +105,7 @@ side by side, the package as one binary took 1,395 seconds at one-minute load
 averages of 10 to 50, and split in three its parts took 839, 940 and 963
 seconds at load averages of 10 to 319. `RACE_PARTS=1` is the single run. The
 figure stays under
-[`execution.check_timeout`](../../configuration.md#how-long-a-check-may-take), which
+[`execution.check_timeout`](../configuration/runs.md#how-long-a-check-may-take), which
 load only ever lengthens, so a hang is still reported by `go test` with its dump
 of every goroutine before the harness ends the check. This project's
 configuration raises that limit from its thirty-minute default to forty-five
@@ -165,7 +165,7 @@ figure does, and it sits under `TEST_TIMEOUT`, so the hang is reported as the
 command it was. [The record](../../diagnoses/yoyodyne-ifd-429-11-git-budget-under-load.md)
 has the reports this came from and the suite passing with the load between 34
 and 54 on sixteen cores. What a suite is held to in total is still
-[`execution.check_timeout`](../../configuration.md#how-long-a-check-may-take), which
+[`execution.check_timeout`](../configuration/runs.md#how-long-a-check-may-take), which
 is the operator's to set against the concurrency they run.
 
 The rule was checked the way the failures arrived: `make race` ten times in a

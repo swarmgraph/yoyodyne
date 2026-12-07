@@ -43,7 +43,7 @@ func TestTheCodexResumeCheckRunsOnlyForTheCodexAdapter(t *testing.T) {
 		{changed: "internal/backend/backend.go", runs: true},
 		{changed: "internal/backend/claude/args.go", runs: false},
 		{changed: "internal/cli/status.go", runs: false},
-		{changed: "docs/configuration/runs.md", runs: false},
+		{changed: "docs/guides/configuration/runs.md", runs: false},
 	} {
 		if _, runs := checks.Touching(patterns, []string{test.changed}); runs != test.runs {
 			t.Errorf("a change to %s runs make codex-resume = %v, want %v", test.changed, runs, test.runs)

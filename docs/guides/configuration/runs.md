@@ -1,74 +1,41 @@
+---
+id: runs
+kind: guide
+title: Configuring checks, scheduling, and what a run may spend
+covers:
+    - internal/config
+    - internal/checks
+    - internal/orchestrator
+    - internal/developerslot
+    - internal/execution
+    - internal/backend
+checked_at: 89d49d65825bacbe782aec0f7abe861956a26dbc
+built: built
+status: active
+revisions:
+    - action: created
+      by: architect
+      at: 2026-12-07T06:30:00Z
+      reason: "Moved from docs/guides/configuration/runs.md into the guides folder (configuration move, first half of the runs guide, yoyodyne-fxc0.3). The text is moved, with an opening paragraph added, links corrected for the new folder, and each use of a retired word reworded in plain words."
+---
 <!--
-Landed by yoyodyne-ifd.117.3, tranche 3 of the configuration.md split, with
-docs/configuration.md left intact. The links below into ../configuration.md
-resolve today, and each points at a section this tranche did not move:
-
-  #recurring-tasks                    -> no row in docs/docs-map.md; it stays
-                                         in configuration.md until the map
-                                         gives it a home
-  #a-developer-slot-that-prefers-a-label
-                                      -> this guide's own section, linked back
-                                         deliberately (117.4): the replay test
-                                         const configurationGuide in
-                                         internal/orchestrator/scheduleslots_test.go
-                                         reads the developer-slot yaml out of
-                                         configuration.md, which still carries
-                                         the section, so the sentence under
-                                         that heading names that copy rather
-                                         than this one. The tranche that
-                                         reduces configuration.md to an index
-                                         takes the block with it and must
-                                         repoint the test at this file, or the
-                                         test fails on a heading that is gone.
-
-117.3 retargeted setup.md's #what-init-proposes-for-checks to this guide when
-it landed.
-
-"The configuration index ... lists the other guides" below is a forward claim:
-configuration.md becomes the index in 117.4.
-
-Scope against docs/docs-map.md: both sections the map's disposition table
-assigns this guide — Checks and Scheduling ready work — with their children.
-Four of those children have no row of their own, because the table was last
-reconciled on 2026-08-24 and the file has grown since: What a developer has to
-have run, What a check leaves running, The environment a check runs in, and A
-developer slot that prefers a label each sit under a section that has a row, so
-each goes where its parent goes, and the map already names the third among the
-nine headings it has never seen. Running a work item against the workflow
-definition, which follows Scheduling ready work in configuration.md, has no row
-and is nobody's child, so it stays there.
-
-Extracted from the docs/configuration.md beside this file, section for section.
-Most edits are to links: a relative path out of docs/configuration/ gains a ../
-prefix, and a link into a section the split has moved into a guide — one of
-this tranche's siblings or an earlier tranche's — is retargeted at that guide. One sentence of prose differs, and it is the
-replay-test sentence under A developer slot that prefers a label: in
-configuration.md it says the test reads the block "out of this document", which
-is true there and false here, so this copy names docs/configuration.md as the
-file the test actually reads.
-
-Both files were edited after that extraction, so yoyodyne-ifd.117.7 brought
-this guide up to configuration.md's Checks and Scheduling ready work sections
-again (lines 2793-6101 of that file as it then stood), adding every child
-section and paragraph the guide lacked and taking that file's wording where the
-two differed. Four passages keep this guide's wording instead: the developer
-probe paragraph under What a developer has to have run and the epic paragraph
-that opens the ready-work order, both edited here later than there; the
-replay-test sentence above; and the comment above the numbered rules, which names
-configuration.md as the other copy. Sections edited only here, such as
-Installing a project's dependencies and the Codex sandbox under The environment
-a check runs in, are kept.
-
-Size: about 4,100 lines against the map's 343-line budget; the sections
-themselves grew after the map's counts were taken.
+The sections from Naming a failed check's failing tests to the end of this
+guide are still also in docs/configuration.md, word for word apart from their
+links and some rewording, until the second half of this move deletes them
+there; until then a change to one of them is made in both places. The sections
+before Naming a failed check's failing tests are held here alone.
 -->
 # Configuring checks, scheduling, and what a run may spend
 
-The gate every run passes before it reaches review or integration, the
-environment those commands are given and what they may leave behind, and how
-ready work is picked up and how much of it runs at once.
+This guide is for an operator setting up or changing, in
+`.yoyodyne/config.yaml`, what every change has to pass and how work is run. It
+answers which checks a run executes and in what environment, what those checks
+may leave behind and how long they may take, how a project's dependencies are
+installed, which environments a work item may ask for, where the whole suite
+runs, how ready work is picked up and how much of it runs at once, and which
+model each run is given.
 
-[The configuration index](../configuration.md) lists the other guides.
+[The configuration reference](../../configuration.md) holds the settings this guide does not.
 
 ## Checks
 
@@ -110,14 +77,15 @@ checks:
 ```
 
 Note the shape of the Go formatting check. `gofmt -l` exits 0 even when it
-lists unformatted files, so `gofmt -l .` on its own is not a gate: it reports a
+lists unformatted files, so `gofmt -l .` on its own is not a check that can fail: it reports a
 problem and then passes. A check has to turn that output into a non-zero exit,
 as above or in a Makefile target. This repository learned it the ordinary way,
 by integrating an unformatted file through a green check run.
 
 Prefer the non-interactive, non-daemon, pinned-install form of each tool. A
 check that prompts, starts a watcher, or resolves dependencies differently
-between runs makes the integration gate nondeterministic.
+between runs makes the checks a change must pass before it is integrated
+nondeterministic.
 
 ### What a run keeps of a check's output
 
@@ -167,7 +135,7 @@ What belongs in the `detail` of anything but a pass is the message the command
 itself printed, rather than a paraphrase of it, because a tool that refuses
 often says how to stop refusing and that sentence is the whole value of the
 record. The Go build cache defaults under the user's home, which a run's sandbox
-does not grant. The harness points `GOCACHE` at `.git/yoyodyne/go-build` and
+does not grant. The harness points `GOCACHE` at the `yoyodyne/go-build` folder inside `.git` and
 explicitly admits that path for Codex developers — the developer's own probe
 included, as
 [the environment a check runs in](#the-environment-a-check-runs-in) describes.
@@ -192,7 +160,7 @@ The reviewer is shown a copy of the change held to three limits, and the size
 check in front of the checks measures the change against the same three, so a
 change the check lets through is the change the reviewer is shown whole. A merge
 queue candidate's own review is rendered under them too
-([work](../guides/work/what-the-reviewer-is-shown.md) says what each does). The developer is told the same three
+([work](../work/what-the-reviewer-is-shown.md) says what each does). The developer is told the same three
 numbers when its run starts. A project sets them under
 `review_limits`; each one left out keeps its default:
 
@@ -228,14 +196,14 @@ a change of a great many small files also carries long lists of its files. A
 review that does not fit is stopped before the reviewer is asked. A test in
 `internal/review` rebuilds the largest review this repository would send and
 reports its figures; it does not require them to fit. [The ruling on the
-reviewer's size limits](../decisions/review-size-limits.md) says what is to be
+reviewer's size limits](../../decisions/review-size-limits.md) says what is to be
 built so that no review is stopped that way.
 
 The limits are the project's, never one run's. Nothing gives a single run
 larger limits, and a change to them applies to runs that start after it lands;
 a run the size check stopped can then be run again under the new limits. They
 are among the values the development manager may apply under
-[section 6 of the portable agent configuration design](../designs/portable-agent-configuration.md#6-values-the-harness-recommends-applied-by-a-role),
+[section 6 of the portable agent configuration design](../../designs/portable-agent-configuration.md#6-values-the-harness-recommends-applied-by-a-role),
 by the same reviewed change to this file.
 
 ### What a check leaves running
@@ -303,7 +271,7 @@ project's own commands. What a check sees is:
   environment configuration (`GIT_CONFIG_*`), which is also where the
   maintenance fence every harness-launched process carries lives
 - the harness's own `YOYODYNE_*`
-- `GOCACHE`, pointed at `.git/yoyodyne/go-build` inside the repository being
+- `GOCACHE`, pointed at the `yoyodyne/go-build` folder in `.git` inside the repository being
   checked, replacing whatever the harness's own environment said. Every run the
   harness makes is given the same redirect, so a developer's own execution of
   the checks and the harness's run of them afterwards share one cache.
@@ -312,7 +280,7 @@ And whatever that list admits, a name that reads as a credential — anything
 `yoyo` would redact from a process's output: `*TOKEN*`, `*PASSWORD*`,
 `*API_KEY*`, `*_SECRET`, and the rest — is dropped. The list exists so that no
 run's subprocess tree ever holds a Slack token, which
-[`docs/guides/slack/slack-setup.md`](../guides/slack/slack-setup.md#where-the-tokens-go-and-what-the-harness-guarantees-about-where-they-do-not)
+[`docs/guides/slack/slack-setup.md`](../slack/slack-setup.md#where-the-tokens-go-and-what-the-harness-guarantees-about-where-they-do-not)
 states as the guarantee it is; a check is a process the harness launches for a
 run, so it is held to the same rule. A check whose tooling reads a variable not
 on the list does not see it, and the place to set one is the command itself —
@@ -330,7 +298,7 @@ The harness also holds that folder to a size, `execution.build_cache_limit_gib`
 the limit, the files in it are removed oldest last change first until it is at
 80% of it. A file changed in the last two hours is never removed, folders and
 the files standing directly in the cache folder are left, and a link is removed
-as a link. [The maintenance pass](../operations.md#the-supervisors-maintenance-pass) says what each trim came to.
+as a link. [The maintenance pass](../../operations.md#the-supervisors-maintenance-pass) says what each trim came to.
 
 On the network, a developer's sandbox permits this much and no more:
 
@@ -366,7 +334,7 @@ reaches a developer the same way any other host does: through its shell and
 the filtering proxy above, which this changes nothing about.
 
 No session the harness starts for a role reaches a service the harness runs for itself
-([the ruling](../decisions/developer-runs-and-local-services.md)). Every socket
+([the ruling](../../decisions/developer-runs-and-local-services.md)). Every socket
 file such a service listens on, and every password or token one checks, is kept
 in one folder, `services/` in the harness's state directory, which the harness
 makes with access for its owner only. Every session is refused it, whatever its
@@ -454,7 +422,7 @@ to. The temporary directories stay writable because a project's tests write to
 them, as they did under `workspace-write`. A read-only role is additionally
 launched from an empty directory outside the repository, with user
 configuration, execution rules, and external integrations switched off
-([provider plugins](../provider-plugins.md#capability-validation)).
+([provider plugins](../../provider-plugins.md#capability-validation)).
 
 The adapter resolves the cache path against the harness's checkout, refuses
 escaping worktree pointers and a redirected cache path, creates the cache
@@ -464,7 +432,7 @@ to the same resolved cache path. The run's scratch folder is
 and its `.git` directory, cut by the harness before the run starts and removed
 with the run's worktree; the adapter grants it only after confirming it is that
 one folder, reached through no link, and refuses to start the run otherwise
-([the ruling](../decisions/developer-run-scratch-outside-git.md)). It does not
+([the ruling](../../decisions/developer-run-scratch-outside-git.md)). It does not
 grant the whole Git directory, anything else in the state directory, another
 run's scratch, or an inherited cache path. A Claude Code developer is given the
 same folder as its sandbox's one added write path,
@@ -552,7 +520,7 @@ it spends no repair attempt and the change goes on. Only a test that ran and
 failed fails the check. Signing in to Codex and its usage limits cannot stop
 it, because the test talks only to a stand-in model server it starts on the
 same machine. It is a path check for a change touching what
-[`scripts/codex-resume.paths`](../../scripts/codex-resume.paths) lists — the
+[`scripts/codex-resume.paths`](../../../scripts/codex-resume.paths) lists — the
 Codex adapter, its test, and what it runs in — and on every other change the
 run's record names it as not run because the change touches nothing that list
 covers. This repository's `.yoyodyne/config.yaml` names it with the provider
@@ -578,7 +546,7 @@ A provider invocation is given the same list with one thing more:
 `YOYODYNE_AGENT_ROLE`, naming the role the process was launched for —
 `developer`, `reviewer`, and so on. It is under the harness's own prefix so the
 allowlist carries it into everything the agent starts, and it is what
-[the verbs that record a person's decision](../operations.md#pausing-everything-and-resuming-it)
+[the verbs that record a person's decision](../../operations.md#pausing-everything-and-resuming-it)
 — `yoyo pause`, `yoyo resume`, `yoyo release`, `yoyo artifact approve` — read
 to refuse a shell an agent opened. A check the harness runs itself does not
 carry it: a check is the project's command, launched by the harness rather
@@ -626,8 +594,8 @@ allowlist drops it from every process the harness launches, exactly as it drops
 the Slack tokens. An installation that had been authenticating that way does not
 degrade: the provider refuses its next run.
 
-Three things say so before that run happens, and none of them is a gate.
-[`yoyo doctor`](../operations.md#which-provider-authentication-is-supported) reports
+Three things say so before that run happens, and none of them stops a run.
+[`yoyo doctor`](../../operations.md#which-provider-authentication-is-supported) reports
 it under `provider-authentication`, as a warning, with the login for this
 project's own provider as the remedy; `yoyo config validate` says it beside the
 validity answer, on standard error, and carries the variable names under
@@ -665,7 +633,7 @@ first asks for anything:
 
 | Heading | What it means | What you owe |
 | --- | --- | --- |
-| `YOU MUST CHOOSE` | detection could not tell which command is the gate, and `checks` is empty | a choice: a run is refused until there is one |
+| `YOU MUST CHOOSE` | detection could not tell which command is the project's check, and `checks` is empty | a choice: a run is refused until there is one |
 | `ALSO FOUND, AND NOT DECIDED` | the same, except `checks` was written from something else and works | nothing; the question is open, not blocking |
 | `ALSO FOUND, AND NOT NEEDED` | commands detection read and decided against, because what it wrote covers them | nothing |
 
@@ -680,7 +648,7 @@ the reason it is where it is.
 **A Makefile supersedes the language-native commands**, which is the ordinary way
 into the third heading. A project with a `check` target and a `go.mod` gets
 `make check`, and `go test ./...` and `go vet ./...` appear under
-`ALSO FOUND, AND NOT NEEDED` rather than being added, because two gates running
+`ALSO FOUND, AND NOT NEEDED` rather than being added, because two checks running
 the same suite is the suite run twice. Nothing about that is undecided, so
 nothing about it demands a decision.
 
@@ -688,7 +656,7 @@ nothing about it demands a decision.
 cases that reach them today are:
 
 - Python tests with no runner named anywhere. unittest discovery over
-  pytest-style tests collects nothing and exits 0, which is a gate that passes
+  pytest-style tests collects nothing and exits 0, which is a check that passes
   everything, so neither runner is written.
 - A `package.json` with no lockfile beside it, or with more than one, which
   leaves how the project installs unsettled.
@@ -764,7 +732,7 @@ check the harness runs: a developer run's or a document run's checks, a
 landing's, and the merge queue's.
 
 **A check stopped at its own limit is unfinished, not failed.** It neither
-passed nor failed, so it earns the change nothing at the gate and hands the
+passed nor failed, so it earns the change nothing toward its checks and hands the
 developer nothing to repair; the run stops for a cause outside the work,
 `check-time-limit`, keeping its branch, worktree, and developer session. The
 harness then runs the checks again from the start on the same change, but load
@@ -921,7 +889,7 @@ fetches from the network and runs what it fetched decides what reaches the
 machine. A role may recommend a step; you write it once, when you set the
 project up, beside the checks `yoyo init` proposed, and a role's attempt to
 write it is refused with that reason.
-[Installing a project's dependencies before a developer run](../designs/project-dependencies-in-runs.md)
+[Installing a project's dependencies before a developer run](../../designs/project-dependencies-in-runs.md)
 is the design the rest follows.
 
 ### Declaring the environments a work item's criteria need
@@ -1106,7 +1074,7 @@ simctl spawn "$device" launchctl print system >/dev/null
 ```
 
 The device is kept in the run's own throwaway folder (`--set`), so nothing is
-added to the machine's own list of simulators. `scripts/integration-ios.sh`
+added to the machine's own list of simulators. The `test` script named above
 creates and boots a device of its own, runs the app's tests on it, and deletes
 the device when it exits, whether the tests passed or not.
 
@@ -1151,11 +1119,11 @@ adb install -r -t scripts/android/ready.apk
 adb shell am start -W -n com.example.ready/.MainActivity | grep 'Status: ok'
 ```
 
-`scripts/android/ready.apk` is any small app the project keeps for this check;
+The `ready.apk` the check installs is any small app the project keeps for this check;
 the check passes only once the emulator has started, the app is installed and
 its first screen has opened. The emulator's own ports and its adb server's port
 are fixed in the script, so two runs checking it at once on one machine need
-different ones. `scripts/integration-android.sh` starts the emulator the same
+different ones. The `test` script, `integration-android.sh`, starts the emulator the same
 way, installs the app built from the checkout, runs its tests, and stops the
 emulator when it exits.
 
@@ -1203,7 +1171,7 @@ secrets removed.
 - **Every named environment passes.** The run goes on as before.
 - **None passes.** The run ends before any developer turn, with no developer
   or repair attempt spent, and stops as `environments-missing`
-  ([what stops a run](../guides/run-stops/causes-and-refusals.md)). The item is held for the development
+  ([what stops a run](../run-stops/causes-and-refusals.md)). The item is held for the development
   manager, naming each environment, the criteria it blocks and the end of its
   check's output. For a `machine` environment the hold quotes `how_to_install`
   and says a person has to run it on this machine; the harness never runs it.
@@ -1269,7 +1237,7 @@ review and nothing integrated, because there is no change. Where any does not,
 the run goes on as an ordinary run to repair it from that head, and the
 developer is told, before its first turn, what failed there.
 
-[Checking a run's environment before implementation starts](../designs/checking-a-run-environment.md)
+[Checking a run's environment before implementation starts](../../designs/checking-a-run-environment.md)
 is the design all of this follows.
 
 ### What a whole check stage may cost
@@ -1297,7 +1265,7 @@ multiplied by how far above — twice the cores is twice the bound — up to ten
 times the configured figure. It is the same reading and the same cap the Git
 budget uses (one function, `gitworktree.ScaleForLoad`), because the two were
 stopping working commands under the same load: on 2026-09-26 a stage with the
-gate already narrowed to three packages was stopped in `make race` at a load
+checks already narrowed to three packages was stopped in `make race` at a load
 average of 40 to 55 on 16 cores. The load is read as each check begins rather
 than once, because the load a stage starts under is not the load three suites
 beside each other build up, and the bound only ever grows: a check already
@@ -1322,7 +1290,7 @@ session; and it counts toward nothing — not the
 [failure-storm brake](#watching-instead-of-draining), and not the item's review
 rounds, repair grant, or re-run. Because a stage the bound stopped judged
 nothing, the harness [continues it at its checks by
-itself](../operations.md#what-a-check-stage-may-cost-and-where-the-whole-suite-runs)
+itself](../../operations.md#what-a-check-stage-may-cost-and-where-the-whole-suite-runs)
 — on the change the run already has, at a pull with a slot free, ahead of
 fresh work at equal or lower priority, spending nothing, within the bounds
 [a check stopped at its own limit](#how-long-a-check-may-take) shares with it —
@@ -1336,14 +1304,14 @@ bare phase, with the configured figure beside a bound the load raised:
 
 ```text
 Running (1 developer run):
-  yoyodyne-ifd.389 (Timing-bound tests do not fail the gate under machine load) — checks: 14m of 30m, on make race, 1h02m elapsed, $4.10 so far
+  yoyodyne-ifd.389 (Timing-bound tests do not fail the checks under machine load) — checks: 14m of 30m, on make race, 1h02m elapsed, $4.10 so far
   yoyodyne-ifd.432.13 (…) — checks: 41m of 90m (30m configured, scaled for a one-minute load average of 48.0 on 16 cores), on make race, 1h20m elapsed, $6.75 so far
 ```
 
 The same figures reach the item: the run's notes carry `Check stage: 14m0s of
 the 30m0s execution.check_stage_timeout bound` above the per-check lines — with
 `(the configured 30m0s scaled for a one-minute load average of …)` after the
-bound where the load raised it — and what the gate was narrowed to beside it, and a stage the bound stopped says so
+bound where the load raised it — and what the checks were narrowed to beside it, and a stage the bound stopped says so
 there in the same words `yoyo status` uses for the run. The Slack thread's
 "checks passed" line says what the stage spent of its bound, for the same
 reason the per-check pair is recorded on every run: a stage walking toward its
@@ -1351,7 +1319,7 @@ bound is visible run after run, before the run the bound stops.
 
 The default is thirty minutes on purpose, and in minutes on purpose. It is the
 per-check default rather than something above it, because the bound is what
-makes the per-run gate worth narrowing: with the race suite narrowed to the
+makes the per-run checks worth narrowing: with the race suite narrowed to the
 packages a change touches — [below](#where-the-whole-suite-runs) — this
 repository's whole stage fits it with two runs contending, and the load scaling
 is what keeps it fitting when a third suite beside them loads the machine past
@@ -1362,10 +1330,10 @@ positive; a stage with no bound would be every check's budget added up again.
 
 ### Where the whole suite runs
 
-A per-run gate that runs the whole suite on every attempt spends the suite's
+Per-run checks that run the whole suite on every attempt spend the suite's
 cost several times per change and pays it in wall clock under contention, which
 is what the stage bound above then stops. The arrangement that fits inside the
-bound is three parts: the per-run gate runs the expensive suite **narrowed to
+bound is three parts: the per-run checks run the expensive suite **narrowed to
 what the change touches** on every attempt before review, the approved change
 is checked **whole as the merge candidate** once before it is promoted, and
 the whole suite can also run **once per landing** over what actually landed.
@@ -1388,7 +1356,7 @@ constraints; a package whose tests alone import a changed one is named, and
 does not carry the change on to the packages importing it. Where those imports
 cannot be read, the variable is `./...` and the record says why. A check that
 never mentions the variable runs exactly as it always has; a check written to
-read it runs over that and nothing else. The run's record says what the gate was
+read it runs over that and nothing else. The run's record says what the checks were
 narrowed to, naming which packages the change touches and which are there
 because they import one, and so do the item's notes; each check's start in the run's event
 log says whether it was told the whole module and why, which is what
@@ -1408,20 +1376,20 @@ failing check before review is, spending a repair attempt; the approval is
 cleared with it, so the repaired change is checked, reviewed, and checked whole
 again. A run whose integration a person approves is checked whole the same
 way, once its change is approved and before its pull request is opened or its
-branch handed over. A gate already told the whole module — a change to
+branch handed over. Checks already told the whole module — a change to
 `go.mod`, a repository that is no Go module — runs nothing more. Two kinds of
 run have their checks told the whole module from the start, because nothing
 later checks them whole: a confirmed document's landing, which runs the project's
 [document checks](#the-document-checks) where it declares them and otherwise
 the configured checks over the whole module; and a run of the harness's own
-that brings in a [pinned outside file](../guides/configuration/agents.md#pinned-outside-files). Its heavy checks are let start ahead of every run's gate, as a
+that brings in a [pinned outside file](agents.md#pinned-outside-files). Its heavy checks are let start ahead of every run's own checks, as a
 landing's are. The stage's record says `the whole module (the merge candidate
-is checked whole before it is promoted); before review: ` and what the gate was
+is checked whole before it is promoted); before review: ` and what the checks were
 narrowed to, so the two passes are never read as one. Every configured check
 runs again, not only the ones that read the variable, because the harness
 cannot tell which checks read it.
 
-With [integration through a merge queue](../configuration.md#integrating-through-a-merge-queue)
+With [integration through a merge queue](../../configuration.md#integrating-through-a-merge-queue)
 switched on (`execution.merge_queue: true`), the run leaves that whole pass to
 the queue where its change goes to the harness's own queue. The queue builds
 the merge candidate from the target as it then stands, runs every configured
@@ -1484,8 +1452,8 @@ execution:
   landing_check_timeout: 2h   # per landing check; the list has no stage bound
 ```
 
-The budget is the landing's rather than the gate's on purpose. What is moved
-to the landing is exactly the suite the gate's stage bound cannot hold, so a
+The budget is the landing's rather than the per-run checks' on purpose. What is moved
+to the landing is exactly the suite the per-run checks' stage bound cannot hold, so a
 landing held to `check_stage_timeout` would be stopped on every landing of the
 repository that needed it; each landing check gets `landing_check_timeout`
 whole, and the list may take the sum. The default is two hours, which is what
@@ -1511,7 +1479,7 @@ shortens the list; it does not hold a seat, a claim, or the queue.
 **One landing at a time, per target branch.** Landings on one target branch
 queue on a lease of their own, so at most one landing suite runs at a time
 however many runs land back to back: with two developer seats, the most the
-checks put on the machine is one landing suite beside two narrowed gates, not
+checks put on the machine is one landing suite beside two runs' narrowed checks, not
 two whole suites beside them. The lease is an advisory file lock beside the
 branch's promotion lease in the run state directory, dropped by the operating
 system when its holder dies, and it is not the promotion lease — a landing
@@ -1530,14 +1498,14 @@ check fails on its own exit is **red**; one whose checks did not run to a
 verdict — no checkout could be cut, a check was stopped at its budget, the
 landing waited out its turn behind another, the process running them died — is
 **unverified**. A stopped check judged nothing,
-which is the rule the per-run gate already applies to a check it stops on
+which is the rule the per-run checks already apply to a check it stops on
 time, so a landing it happened in files nothing and says why instead. All
 three are recorded on the run, said on the item's notes, and said in the run's
 Slack thread, and a red or unverified landing reaches the channel because it is
 the one fact about a landed change that the run's own ending does not carry.
 
 **A red landing files its own item and blocks nothing.** The run that landed
-the change succeeded on the gate it was given and was approved; a red landing
+the change passed the checks it was given and was approved; a red landing
 is news about the target branch, not a verdict on that run, so nothing is
 reopened, failed, or blocked. What happens instead is that the harness admits a
 bug at priority 0 — the front of the queue, where this project puts an
@@ -1546,7 +1514,7 @@ and the run and item that landed it, under the goal the landed item served,
 because every run after it is cut from that commit and a red target branch is
 the thing to fix first. What the check printed goes in that item's notes and
 nowhere else: the title and the description are fields the
-[protected-path gate](artifacts.md#protected-paths-in-a-developers-change) reads grants
+[check on protected paths](../../configuration/artifacts.md#protected-paths-in-a-developers-change) reads grants
 from, and check output is text a change can shape, so the harness keeps those
 two to its own words. In the notes it is quoted, a `> ` on every line, because
 the notes are read line by line for the item's `Goal served:` and for the
@@ -1561,10 +1529,10 @@ A red landing the tracker would not take an item for is still recorded and
 said as red, with the refusal beside it. This is the operator's standing order of 2026-09-19, and it
 is the one place the harness admits work on its own account: it goes straight
 to the tracker under either `approvals.work_items` value, which
-[what reaches the queue](goals.md#what-reaches-the-queue) states as the exception it
+[what reaches the queue](../../configuration/goals.md#what-reaches-the-queue) states as the exception it
 is.
 
-For this repository the narrowed gate is written as, with the Makefile's `test`
+For this repository the narrowed checks are written as, with the Makefile's `test`
 and `race` targets taking the packages as `CHANGED_GO_PACKAGES`:
 
 ```yaml
@@ -1577,7 +1545,7 @@ checks:
 
 The variable says only where the changed Go files are, and this repository's
 tests also read its documents, scripts, Makefile, and configuration, so
-[`scripts/check-scope.sh`](../../scripts/check-scope.sh) reads the change from Git.
+[`scripts/check-scope.sh`](../../../scripts/check-scope.sh) reads the change from Git.
 A named list runs those packages and only those: a package the change touches
 that the variable leaves out is added to them, and a file outside every
 package -- the Makefile, a script, the configuration, a document -- does not
@@ -1597,7 +1565,7 @@ the same four checks on every pull request as separate jobs: `test`, `race` and
 `vet`, which `execution.ci_checks.required` names, and formatting in the `build`
 job. The exception is a pull request made only of Markdown under `docs/product`,
 `docs/designs`, `docs/decisions` and `docs/parts`: [its jobs pass without running the
-checks](../guides/developing-yoyo/running-the-checks.md#what-github-skips-for-a-documents-only-change).
+checks](../developing-yoyo/running-the-checks.md#what-github-skips-for-a-documents-only-change).
 
 **Read the variable with the shell's unset-only default, `${…-./...}`.** The
 variable is set only by the harness's check runner, and the declared checks
@@ -1612,7 +1580,7 @@ written directly against the Go command wants the same shape:
 `set -- ${YOYODYNE_CHANGED_GO_PACKAGES-./...}; [ $# -eq 0 ] || go test -race "$@"`.
 
 A project that names no landing checks lands exactly as it did before they
-existed, and a check list that never reads the variable is a gate that runs
+existed, and a check list that never reads the variable is a set of checks that runs
 whole on every attempt, bounded by the stage. Each entry is a shell line like
 the checks above, non-interactive and non-zero on failure, and an empty one is
 refused when the configuration loads. The landing checks are run by the process
@@ -1621,7 +1589,7 @@ integration `yoyo reconcile` settled afterwards lands without them, and its
 record carries no landing rather than a green one. So does a run whose merge the
 forge queued rather than performed: its change is on no target branch when the
 run ends, and the sweep that settles the merge later runs no landing checks. On a
-[protected target](publishing.md#a-protected-target-lands-through-its-pull-request) whose
+[protected target](../../configuration/publishing.md#a-protected-target-lands-through-its-pull-request) whose
 merge the forge performs at once, the checkout is of the promoted commit the
 pull request carried, which is the tree the merge put on the target. A process that dies inside
 the landing checks leaves a run that is over with a landing the record says is
@@ -1634,7 +1602,7 @@ holds the run's lease and is left alone.
 Some checks are heavy enough that two of them at once slow every run on the
 machine: a race detector over the whole module, a full test run. Name those
 under `execution.heavy_checks`, each with how many may run at once, and every
-run of every project under the same [state root](../configuration.md#where-the-harness-keeps-its-state-state_root) counts
+run of every project under the same [state root](../../configuration.md#where-the-harness-keeps-its-state-state_root) counts
 against the same places:
 
 ```yaml
@@ -1720,7 +1688,7 @@ beside it, and a run that died while waiting keeps its place in the order — it
 holds nobody up meanwhile — and takes it up again when it comes back. Nothing
 resets the count.
 
-[What limiting heavy checks costs, and what it saves](../experiments/yoyodyne-ifd-429-47-heavy-check-permits.md)
+[What limiting heavy checks costs, and what it saves](../../experiments/yoyodyne-ifd-429-47-heavy-check-permits.md)
 records what a place costs — about a sixth of a second per heavy check — and
 what a limit of one did to wall time, CPU time, and waiting on a busy machine.
 
@@ -1774,7 +1742,7 @@ machine, so the figures that show the effect of a change to the checks over
 weeks are read from every run's event log instead, which go back as far as the
 runs do. `yoyo status --checks` prints them week by week, Monday to Sunday in
 the machine's time zone, which it names, and the dashboard's
-[delivery page](../operations.md#the-delivery-page) shows them day by day and week
+[delivery page](../../operations.md#the-delivery-page) shows them day by day and week
 by week. For each heavy check and each period it gives:
 
 - how many times the check ran, and how many of those passed;
@@ -1823,15 +1791,15 @@ path_checks:
     paths: scripts/walk-adoption.paths
 ```
 
-The per-run gate runs every entry in `checks` and then each path check whose
+The per-run checks stage runs every entry in `checks` and then each path check whose
 list covers a path the change touches, in the order written, under the same
 stage bound, in the same environment, and to the same effect: a path check that
 fails is a failing check, handed to the developer to repair like any other, and
 one that passes is a check result the review is shown beside the rest. A change
 that touches nothing on a path check's list does not run it. The run's record
-and the item's notes say which path check the gate added and which changed
+and the item's notes say which path check the stage added and which changed
 path added it, and name each one it did not run as touching nothing its list
-covers, where they say what the gate was narrowed to.
+covers, where they say what the checks were narrowed to.
 
 The list lives beside the thing it describes rather than in this file, and a
 change that edits it runs the check whatever the edited list says. Otherwise
@@ -1845,7 +1813,7 @@ no `/` matches any component of a path, so `*_test.go` is every Go test file; a
 and everything under it; and a leading `!` takes back what an earlier line
 covered, the last matching line deciding. A list that cannot be read — missing,
 or carrying a line that is not a pattern — runs its check rather than passing it
-over, because the gate has no declaration to skip it on, and the record says so.
+over, because the checks stage has no declaration to skip it on, and the record says so.
 
 A path check runs with the provider CLIs hidden from its search path, like
 every other check, unless it sets `needs_provider_clis: true`. That is for a
@@ -1869,7 +1837,7 @@ absolute or leaves the repository, is refused when the configuration loads.
 
 A design, a decision record, a part description, or the goals a role writes
 and the harness confirms lands through a reviewed run of its own, a document landing, with no
-developer in it ([documents written in conversation](../artifacts.md)). Those runs
+developer in it ([documents written in conversation](../../artifacts.md)). Those runs
 are counted apart from the developer slots: at most
 `execution.document_landings` of them go at once, two unless you say otherwise,
 and none of them takes or waits for a developer slot, so a document is never
@@ -2339,7 +2307,7 @@ stop the same way. The session that started the run therefore says so once and
 starts no new work.
 
 Where the harness recognises the cause, the hold waits on a follow-up
-(see [the follow-ups design](../designs/follow-ups.md)). The causes it recognises
+(see [the follow-ups design](../../designs/follow-ups.md)). The causes it recognises
 are an Xcode license nobody has accepted and a tool missing from the search
 path. The follow-up carries a check the harness runs itself:
 `xcodebuild -license check` passing, or the tool being found on the search path.
@@ -2449,7 +2417,7 @@ The example above is the reading for `go test`. It prints `--- FAIL: TestName`
 for each failing test, with a subtest counted under its test. It then prints
 lines such as `    cart_test.go:12: ...` naming the file the test failed in,
 and then `FAIL<tab>example.com/shop/internal/cart` for the package. Taking the
-module path off the package gives `internal/cart/cart_test.go`. A runner that
+module path off the package gives internal/cart/cart_test.go. A runner that
 prints the test and its file on one line needs only `test`. For pytest:
 
 ```yaml
@@ -2526,7 +2494,7 @@ one that does not read it runs whole again. This repository's `make test`,
 The run on the base commit after a second failure, and the dashboard's count of
 tests that failed and then passed, are later work (see [the design for failures
 in tests a change does not
-touch](../designs/recoverable-and-terminal-failures.md#a-check-that-fails-only-in-tests-the-change-does-not-touch)).
+touch](../../designs/recoverable-and-terminal-failures.md#a-check-that-fails-only-in-tests-the-change-does-not-touch)).
 A reading by itself only describes a failure: a check no reading names, or one
 whose failing tests could not be named, fails or passes exactly as before.
 
@@ -2555,10 +2523,10 @@ stays stopped, the attempt to repair a change the merge queue handed back stays
 owed, a run already begun waits before its next call to a provider with
 its slot given back, and a run you name is refused with the command that
 adds the item to an open epic. Adding the item, its [joining the
-epic](../operations.md#what-joins-a-named-epic), or turning epic mode off, lets
+epic](../../operations.md#what-joins-a-named-epic), or turning epic mode off, lets
 the same start go ahead. Being in a named epic lifts
 no other check: a member held for its design still waits for it. [Which epics the
-factory works on](../operations.md#which-epics-the-factory-works-on) has every
+factory works on](../../operations.md#which-epics-the-factory-works-on) has every
 start that asks.
 
 `yoyo work` reads the admitted work in the order you set — highest priority first — takes
@@ -2577,7 +2545,7 @@ happens at a time, and a change whose target moved while it was being reviewed i
 replayed onto where the target went and promoted by fast-forward — or, on a
 target the forge protects, replayed the same way and then landed through its
 pull request rather than by a local fast-forward
-([a protected target lands through its pull request](publishing.md#a-protected-target-lands-through-its-pull-request)).
+([a protected target lands through its pull request](../../configuration/publishing.md#a-protected-target-lands-through-its-pull-request)).
 A replay that conflicts is handed back to a developer to reconcile on top of
 the target, and the result is checked and reviewed again. Each of the first
 three conflicts is one of the run's reconciliation attempts, made in a new
@@ -2588,7 +2556,7 @@ Thirteen things keep an item out of a pass, reported at two different grains. Th
 first ten are named against the item, because nothing else would report that
 this item was passed over; the last three are facts about the pass rather than
 about any one item.
-[How work flows](../work.md#letting-the-harness-choose-the-work) lists the same
+[How work flows](../../work.md#letting-the-harness-choose-the-work) lists the same
 thirteen in the same order, and a test fails when the two lists differ:
 
 <!-- selection-rules: the same names, in the same order, as docs/work.md and docs/configuration.md; internal/doclink/selectionrules_test.go holds them together -->
@@ -2673,8 +2641,8 @@ a surface invented out of prose would hold unrelated work back. An item the tree
 is not ready for — one that pinpoints a `file:line` or a package-qualified
 symbol the repository no longer has, or that says in its own authored words that
 something must land before it starts — is named with the unmet prerequisite and
-routed to the [triage docket](recovery.md#triage-thresholds) rather than
-to a run; [how work flows](../work.md#letting-the-harness-choose-the-work) says what
+routed to the [triage docket](../../configuration/recovery.md#triage-thresholds) rather than
+to a run; [how work flows](../../work.md#letting-the-harness-choose-the-work) says what
 the two readings are, and what the executor, parking, and hold rules each
 record. An item every free
 [developer slot](#a-developer-slot-that-prefers-a-label) walked past for its
@@ -2685,10 +2653,10 @@ its own, in those same authored fields — is passed over with that step and wha
 records it both named, until somebody has recorded taking it with `yoyo gate
 record <name> --for <item>`. That one is neither a wait nor something any run
 clears: closing a work item does not pass it, which is the whole reason it
-exists. The act is recorded against the item that declared the gate and passes it
+exists. The act is recorded against the item that declared the step and passes it
 there and nowhere else, so a name a later item declares again is a step somebody
 still has to take. See
-[a step only a person can take](../work.md#letting-the-harness-choose-the-work) for
+[a step only a person can take](../../work.md#letting-the-harness-choose-the-work) for
 what it replaced. The last three
 rules are reported as facts about the pass — the
 stop reason names which of them ended the choosing, and a pass that got as far as
@@ -2713,13 +2681,13 @@ developer slot at all: it is counted against `execution.document_landings`
 rather than `max_concurrent_developers`, and starts as soon as a document
 landing frees, whatever the developer slots hold; nothing already running is
 stopped for it.
-[How work flows](../work.md#letting-the-harness-choose-the-work) has the whole
-rule; it changes no gate and nothing a decision costs.
+[How work flows](../../work.md#letting-the-harness-choose-the-work) has the whole
+rule; it changes no check and nothing a decision costs.
 
 A fourteenth thing deliberately keeps nothing out: an item whose goal was amended
 after it was admitted is pulled exactly as it would have been, and what changed
 goes into the run's recorded reason instead. See
-[what a change upstream leaves stale](goals.md#what-a-change-upstream-leaves-stale) for
+[what a change upstream leaves stale](../../configuration/goals.md#what-a-change-upstream-leaves-stale) for
 why staleness reports rather than decides.
 
 `max_concurrent_developers` cannot exceed the number of developer `instances` you
@@ -2739,7 +2707,7 @@ same lock. Writes to different items do not wait for each other.
 A write that waits longer than the tracker command limit for the one ahead of
 it fails with an error rather than going ahead unqueued. The queue covers the
 harness's own writes only: a `bd update` typed by hand is not in it.
-[The diagnosis](../diagnoses/yoyodyne-ifd-433-23-concurrent-writes-to-one-item.md)
+[The diagnosis](../../diagnoses/yoyodyne-ifd-433-23-concurrent-writes-to-one-item.md)
 has the measurements.
 
 ### A developer slot that prefers a label
@@ -2752,12 +2720,12 @@ pulls the ready work carrying that label first, wherever that sits in the
 order below priority 0, and the rest of the backlog only when none of its
 label's work is ready.
 On 2026-09-19 the operator directed that one of Yoyodyne's own developer
-[seats](../terms.md#the-register) — one running developer, as against the slot,
+[seats](../../terms.md#the-register) — one running developer, as against the slot,
 which is the capacity it fills — be dedicated to the `reliability` label, and
 this is the block that does it, by giving the slot that seat fills a preference
 for the label. The block is the operator's to paste into the project's
 configuration by hand, because `.yoyodyne/` is a
-[protected path](artifacts.md#protected-paths-in-a-developers-change) no run may write, so
+[protected path](../../configuration/artifacts.md#protected-paths-in-a-developers-change) no run may write, so
 a project whose file does not yet carry it has a reliability seat that is
 directed and not yet configured:
 
@@ -2775,7 +2743,7 @@ mistakes. The admission practice that goes with it, from the same day: every
 item admitted under the reliability directive, every bug, and every stall or
 mistake fix carries the `reliability` label from admission, put on by the
 Lead Product Manager's `labels` field in the same write that admits the item, so the
-item never exists unlabelled. The [conversation guide](../guides/conversation/proposals-and-the-backlog.md#backlog-state-that-has-stopped-being-true)
+item never exists unlabelled. The [conversation guide](../conversation/proposals-and-the-backlog.md#backlog-state-that-has-stopped-being-true)
 states the same practice where it describes the `labels` and `label` actions,
 in the section on an item's tracker state.
 
@@ -2812,7 +2780,7 @@ Three things follow from a preference, in the order a pull applies them:
   slot once none of its own label's work is ready. While every free slot has
   its own labelled work instead, the pass reports the item as waiting for a
   developer slot with none of its own labelled work ready, naming it and what
-  the slot took, and [`yoyo status`](../operations.md#where-the-harness-stands-the-four-lines)
+  the slot took, and [`yoyo status`](../../operations.md#where-the-harness-stands-the-four-lines)
   says how long it has waited.
 - **A slot with no preference leaves labelled work to a preferring slot that is
   free to take it.** With slots 1 and 2 both free, the reliability item goes to
@@ -2830,7 +2798,7 @@ A replay test in `internal/orchestrator` reads that block, loads it as a
 configuration, and drives the scheduler over it, so the example is held to doing
 what these three points say rather than described as doing it. The copy it reads
 is the one in
-[`docs/configuration.md`](../configuration.md#a-developer-slot-that-prefers-a-label)
+[`docs/configuration.md`](../../configuration.md#a-developer-slot-that-prefers-a-label)
 and not the one above, because the split has not reduced that document to an
 index yet and both still carry the section; the two blocks are identical, and
 the tranche that makes it an index points the test here.
@@ -2861,7 +2829,7 @@ A run the scheduler pulled into a slot records that slot in every project, or
 the first free one, in the order below, where that was taken by the time the run recorded it, and
 then its selection reason names the slot it runs in. The recorded slot is also
 where the run's sub-agent setting is read from
-([developer sub-agents](../configuration.md#developer-sub-agents-on-a-cheaper-model)). A run started with no slot named — a re-run or
+([developer sub-agents](../../configuration.md#developer-sub-agents-on-a-cheaper-model)). A run started with no slot named — a re-run or
 fresh run a development manager's decision started, or a run started by name —
 records the first free slot in the order the slots' preferences place it: a
 slot preferring one of its labels, then a slot preferring nothing, then any
@@ -2875,10 +2843,10 @@ preference first and in a preferring slot only once those are full — which is
 that slot having fallen back. Labels are read from what each run recorded at
 its claim, so a run started by `yoyo run` counts against the slots exactly as a
 scheduled one does. Where any slot prefers a label, the running line of
-[`yoyo status`](../operations.md#where-the-harness-stands-the-four-lines) says which slot each run is in and what that slot
+[`yoyo status`](../../operations.md#where-the-harness-stands-the-four-lines) says which slot each run is in and what that slot
 prefers, and names each free slot with its preference under the runs; where
 none does, the line reads as it always did. [The dashboard's Running now
-section](../operations.md#watching-from-a-browser-the-dashboard) names every slot whatever it prefers: each run's
+section](../../operations.md#watching-from-a-browser-the-dashboard) names every slot whatever it prefers: each run's
 slot with its preferred labels, a slot with none said to prefer no label, and
 each idle slot listed under the runs. An item the only free slots walked
 past for their label — an unlabelled item ranked above the reliability item
@@ -2949,7 +2917,7 @@ primary and moves to its alternate once per operation on a usage limit, as that
 section describes. Label preferences keep their existing behavior. An entry may
 also carry `subagents`, which turns the developer's sub-agents on or off for
 that slot and names their model
-([developer sub-agents](../configuration.md#developer-sub-agents-on-a-cheaper-model)).
+([developer sub-agents](../../configuration.md#developer-sub-agents-on-a-cheaper-model)).
 
 ### Developer slot endpoints
 
@@ -3159,7 +3127,7 @@ developer runs on Opus were 64% of $1,431: the largest spend line is developer
 runs that do not all need the developer's model, and the label already says
 which do. The block is the operator's to paste into the project's own
 configuration by hand, because `.yoyodyne/` is a
-[protected path](artifacts.md#protected-paths-in-a-developers-change) no run may write, so
+[protected path](../../configuration/artifacts.md#protected-paths-in-a-developers-change) no run may write, so
 a project whose file does not yet carry it runs every item on the developer's
 configured model.
 
@@ -3177,14 +3145,14 @@ run already records; the model it chose and **why it chose that one** are
 recorded beside them. Every developer invocation the run goes on to make — the
 first attempt, each repair, and anything a later process resumes — reads the
 model back off that record rather than resolving the mapping again, for the
-reason [the account](../guides/configuration/agents.md#pooling-work-across-several-accounts) is read back: a run
+reason [the account](agents.md#pooling-work-across-several-accounts) is read back: a run
 that resolved it per invocation would move mid-flight the first time the file
 was edited under it. The reason is recorded for an unmapped item too, because
 an item nothing mapped and a mapping nobody read are two accounts of one model
 and only the record tells them apart.
 
 `yoyo status` names the model each running run is on as it always did, and the
-[cost log](../guides/configuration/agents.md#provider-accounts) records it per invocation, so what a kind of work
+[cost log](agents.md#provider-accounts) records it per invocation, so what a kind of work
 costs is read off the same surfaces as before — a mapped run simply says
 `sonnet` where it used to say `opus`.
 
@@ -3194,7 +3162,7 @@ property rather than a spend decision, and a reviewer's model follows the kind
 of change it reviews rather than the labels on an item. That has a setting of
 its own, [`reviewer_models`](#the-reviewers-model-by-kind-of-change), which
 never lets a review of code be made below the stronger model. The
-[account pool and the failover rules](recovery.md#serving-a-turn-from-a-permitted-alternate-model)
+[account pool and the failover rules](../../configuration/recovery.md#serving-a-turn-from-a-permitted-alternate-model)
 apply to a mapped run unchanged, and so does everything else — a run on a
 mapped model is claimed, developed, checked, reviewed, and promoted exactly as
 any run is, under the same contract and the same authority table. Configuration
@@ -3210,7 +3178,7 @@ the configuration loads, before anything is claimed.
 
 ### Developers that start on the cheaper model
 
-[Reducing what the factory costs](../designs/reducing-what-the-factory-costs.md),
+[Reducing what the factory costs](../../designs/reducing-what-the-factory-costs.md),
 sections 4 and 8. Three settings, all off or at their defaults for a project
 that states nothing, and all the development manager's to set:
 
@@ -3290,7 +3258,7 @@ them refuses a file that carries them until it moves onto a newer build.
 
 ### The reviewer's model by kind of change
 
-[Reducing what the factory costs](../designs/reducing-what-the-factory-costs.md),
+[Reducing what the factory costs](../../designs/reducing-what-the-factory-costs.md),
 sections 5 and 8. The development manager's to set:
 
 ```yaml
@@ -3339,7 +3307,7 @@ lands is the stronger reviewer's verdict alone, and a second review that fails
 is recorded as reaching no verdict without stopping the run. What it costs is
 recorded in the cost log against the run and its item as a review, on a line
 marked as a comparison. It is not counted as one of the run's review rounds, and
-[what the spend accomplished](../guides/reporting/what-the-work-cost.md#what-the-spend-accomplished) does not
+[what the spend accomplished](../reporting/what-the-work-cost.md#what-the-spend-accomplished) does not
 count it as a review. It is in the run's price, which `yoyo cost` reads, as
 review spend. It is not made while you have paused the harness, or once a stop
 of the run was requested: it is skipped, recorded as reaching no verdict with
@@ -3370,7 +3338,7 @@ send it back or hold it, is the counting review's verdict alone, and a shadow
 that fails is recorded as reaching no verdict. What it costs is recorded in the
 cost log against the run and its item as a review, on a line marked as a
 comparison, so it is in the reviewer's spend and the run's, and
-[what the spend accomplished](../guides/reporting/what-the-work-cost.md#what-the-spend-accomplished) does not
+[what the spend accomplished](../reporting/what-the-work-cost.md#what-the-spend-accomplished) does not
 count it as a review. A candidate gets at most one shadow verdict; a counting
 review that ends with no verdict stops its shadow, and both are asked again
 together. The queue waits for the slower of the two, which is usually the
@@ -3397,7 +3365,7 @@ moves onto a newer build.
 
 ### The model a small first conflict is resolved on
 
-[Getting an approved change that no longer merges back onto main](../designs/approved-changes-that-no-longer-merge.md),
+[Getting an approved change that no longer merges back onto main](../../designs/approved-changes-that-no-longer-merge.md),
 decision 5. The development manager's to set:
 
 ```yaml
@@ -3469,7 +3437,7 @@ newer build.
 
 ### The reading helper
 
-[Reducing what the factory costs](../designs/reducing-what-the-factory-costs.md),
+[Reducing what the factory costs](../../designs/reducing-what-the-factory-costs.md),
 sections 7 and 8. The Lead Product Manager, the architect and the program
 manager may ask the reading helper one question about the repository, with
 optional path prefixes, in a `yoyodyne-reading-helper` block. The harness runs
@@ -3516,7 +3484,7 @@ does not offer because it waits on other work, and on each decided repair
 or re-run it left unstarted, the reason it gave, as one value in the item's
 tracker metadata that a changed reason replaces and the run starting the item
 clears. `yoyo status` and the dashboard read it back
-([operations](../operations.md#reading-why-the-scheduler-has-not-started-an-item)).
+([operations](../../operations.md#reading-why-the-scheduler-has-not-started-an-item)).
 `scheduling_wait_problem_after` is how long one reason may stand unchanged
 before the wait is shown as a problem, with whose move ends it; a wait on other
 work is never shown as a problem for its age. It must not be
@@ -3548,8 +3516,8 @@ preempted by any of it.
 
 An idle session costs one local tracker read per `work_poll` and asks no provider
 anything, so a queue that is empty overnight spends nothing — unless it has a
-stopped run to [deliver](../work.md#letting-the-harness-choose-the-work), or a
-[recurring task](../configuration.md#recurring-tasks) that has come due. Each of those is a turn and
+stopped run to [deliver](../../work.md#letting-the-harness-choose-the-work), or a
+[recurring task](../../configuration.md#recurring-tasks) that has come due. Each of those is a turn and
 is charged as one, so a project with an hourly task and an empty queue spends a
 turn an hour rather than nothing.
 
@@ -3577,7 +3545,7 @@ is claimed and nothing is recorded, so the item is left exactly as ready as it
 was: a drain tries it once and returns, and a watch with no memory would retry it
 every interval forever. A provider that is not authenticated used to be one of
 these and is not any more: that dispatch is
-[a wait](../operations.md#waiting-out-a-provider-nobody-can-reach) the session
+[a wait](../../operations.md#waiting-out-a-provider-nobody-can-reach) the session
 holds the item through rather than an attempt it remembers, so the item is
 started when the login is renewed.
 
@@ -3615,7 +3583,7 @@ log, `yoyo status`, and the Slack heartbeat carry the cause, including
 `runs cannot start: uncommitted changes in the primary checkout (<file>); commit or stash to release`.
 Once you commit or stash, the next poll can start the queued work without a
 session restart or an edit to the item. The harness's own short-lived files in the tracker's directory, its write locks
-and the tickets its tracker calls hold under `.beads/yoyodyne-writes/`, are never counted as
+and the tickets its tracker calls hold in the `yoyodyne-writes` folder under `.beads`, are never counted as
 uncommitted changes. Every way the harness takes a run up again asks about the
 checkout before the run takes a developer slot: a run waiting for its pause to
 end, such as a wait for GitHub's checks, and a stopped run the harness
@@ -3630,14 +3598,14 @@ the detail limit repeating the condition.
 from that cooldown: it is aimed at a broken machine rather than a broken item.
 That many runs blocking one after another, with nothing landing between them,
 holds intake — the same hold you would place — and the same poll summons the
-development manager's [sweep](../configuration.md#recurring-tasks) out of its cadence, with the
+development manager's [sweep](../../configuration.md#recurring-tasks) out of its cadence, with the
 runs that blocked and the reason each blocked in the message that wakes her.
 Any run that lands clears the count, and `0` turns the brake off, leaving you as
 the only thing that holds intake. Only verdicts and check failures on a change
 that was present count: a stop the environment made — a dirty checkout, a
 tracker or a forge that did not answer, a sandbox that would not spawn, a
 target branch that has
-[diverged from the forge](../operations.md#unwedging-a-target-branch-that-diverged-from-the-forge)
+[diverged from the forge](../../operations.md#unwedging-a-target-branch-that-diverged-from-the-forge)
 so the harness will not catch it up — is a verdict on nothing and counts
 toward nothing, and neither does a dispatch or a run the provider turned away
 because nobody is logged into it or nobody can reach it, nor any run whose
@@ -3664,7 +3632,7 @@ build does not recognise, which the session's log also names each time it meets
 one. A paused run never
 counts, even when the note saying so on its work item could not be written:
 the session says the note failed instead. That is
-[a wait](../operations.md#waiting-out-a-provider-nobody-can-reach) no run can end,
+[a wait](../../operations.md#waiting-out-a-provider-nobody-can-reach) no run can end,
 and a brake tripped on it prescribes a decision about a change nobody judged —
 which is what happened on 2026-09-17 over an expired login, again on
 2026-09-19 when two of the three stops that tripped it came from outside the
@@ -3705,7 +3673,7 @@ nothing about it got louder unless she escalated it. `brake_escalation_cycles`
 is how many of those summons-and-probe cycles the harness goes round before it
 escalates the hold to the Lead Product Manager itself: the cycle that reaches
 it is not put to her again, no further probe starts, and you are sent
-[one direct message](../reporting.md#a-brake-hold-the-harness-escalates), tagged
+[one direct message](../../reporting.md#a-brake-hold-the-harness-escalates), tagged
 by member id, naming the cycles spent and what stopped the last probe. It is a
 count of cycles rather than a length of time because the loop is what it
 bounds; what it comes to in hours is the cooldown times it, and the default of
@@ -3734,7 +3702,7 @@ summons the development manager and never the operator — and you are told: the
 hold is sent to you as escalated once, directly and tagged by member id, the
 moment the first escalation is recorded — one message for the hold whichever of
 the two escalated it, and none more if the other follows. It is not
-[a finding for you](../operations.md#where-a-finding-that-needs-your-hand-goes),
+[a finding for you](../../operations.md#where-a-finding-that-needs-your-hand-goes),
 and the hourly line that carries it afterwards stays in the channel.
 The trip itself is sent to you directly too, once and tagged, the moment it is
 recorded, naming the runs it counted and `yoyo release`: it is not yours to
@@ -3773,7 +3741,7 @@ either kind of pass on a pull that assembles and is unusable — a capacity of
 zero, or a `--budget` with nothing to price it — because that is a decision about
 the configuration rather than a reading that failed.
 
-**Beyond the three: a watching session takes up a build deployed over it.** It begins its move as soon as a newer build is installed, with no least time between moves, so the scheduler moves onto a new build together with Slack, the dashboard and the supervisor. It moves onto the newest build installed at the moment it restarts, so builds that land while it winds down are never moved onto one by one. It must be running on the newest build within 15 minutes of when the supervisor first recorded it behind, or within the time limit of a merge queue check it waits out while winding down and 15 minutes past that; a newer build landing meanwhile never starts that count again. A session that has not begun its move by then is restarted by the supervisor, which pauses its runs with their work kept, as the restart below does; one still winding down past it is named on `yoyo status` and by the factory health check with what holds it, and nothing ends a run to meet the limit. A machine that slept has the 15 minutes counted again from its wake ([moving onto a deployed build](../operations.md#starting-the-product-and-stopping-it)). The limit is held in code; `execution.build_move_interval`, which once set a least time between moves, is still accepted and does nothing, and `yoyo doctor` says so.
+**Beyond the three: a watching session takes up a build deployed over it.** It begins its move as soon as a newer build is installed, with no least time between moves, so the scheduler moves onto a new build together with Slack, the dashboard and the supervisor. It moves onto the newest build installed at the moment it restarts, so builds that land while it winds down are never moved onto one by one. It must be running on the newest build within 15 minutes of when the supervisor first recorded it behind, or within the time limit of a merge queue check it waits out while winding down and 15 minutes past that; a newer build landing meanwhile never starts that count again. A session that has not begun its move by then is restarted by the supervisor, which pauses its runs with their work kept, as the restart below does; one still winding down past it is named on `yoyo status` and by the factory health check with what holds it, and nothing ends a run to meet the limit. A machine that slept has the 15 minutes counted again from its wake ([moving onto a deployed build](../../operations.md#starting-the-product-and-stopping-it)). The limit is held in code; `execution.build_move_interval`, which once set a least time between moves, is still accepted and does nothing, and `yoyo doctor` says so.
 When a newer `yoyo` is installed — you rebuild it, you
 install it — the session drains: it restarts into what you deployed the moment it hosts no run
 and no recurring pass is taking its turns — past the bound, a run it has
@@ -3826,7 +3794,7 @@ one still held by a run stopped for the restart, with nothing else holding the
 restart back. Then the run is stopped part-way through its check, and a merge
 queue candidate's checks likewise, and the session restarts at its next look,
 so the new build fills that slot and runs the check again; see
-[Operations](../operations.md#a-session-draining-to-restart-into-a-deployed-build). A run waiting for a heavy check's place or
+[Operations](../../operations.md#a-session-draining-to-restart-into-a-deployed-build). A run waiting for a heavy check's place or
 between checks is stopped at the bound. Every check that
 passed before the stop keeps its result, so the session that comes back runs
 only the checks that had not finished — and only when the change is exactly the
@@ -3846,7 +3814,7 @@ configured or ten minutes past the bound, whichever comes first. What a run the 
 minutes its current phase had spent, and a developer attempt and a review
 resume where they were. Set it longer if that trade is wrong for your project, and never to
 nothing — a drain with no bound is the wait this exists to end, and the
-configuration refuses it. [Operations](../operations.md#a-session-draining-to-restart-into-a-deployed-build)
+configuration refuses it. [Operations](../../operations.md#a-session-draining-to-restart-into-a-deployed-build)
 says what a drain does and does not stop.
 
 What deploys cost is one restart for each build found installed: every build
@@ -3864,7 +3832,7 @@ is a command you are waiting on the return of.
 **`--budget <usd>`** caps what one session spends, and everything it spends
 counts against it: the runs it starts, priced from the same recorded run evidence
 `yoyo cost` prices items from; the turns it takes delivering stopped work; and
-the turns a [recurring task](../configuration.md#recurring-tasks) takes when its cadence comes due.
+the turns a [recurring task](../../configuration.md#recurring-tasks) takes when its cadence comes due.
 The last two are turns the session takes rather than runs it started, and they
 are counted for exactly that reason — a bound that quietly excluded what a quiet
 session spends would be the cap disappearing on the nights it matters most. It is
@@ -4021,7 +3989,7 @@ run and in which files, and are asked to judge those resolutions closely. The
 run records the development manager as the one who chose it, with her reason, the
 conversation and the round, and it starts nothing while the operator's hold on
 the work the harness chooses stands, or while the item is outside
-[the epics you named](../operations.md#which-epics-the-factory-works-on); the round
+[the epics you named](../../operations.md#which-epics-the-factory-works-on); the round
 is not spent in either case, and the decision stands.
 
 **Three rounds, kept beside the update.** The runs decided on for one update are
@@ -4043,7 +4011,7 @@ and the dashboard show when the target was last brought up to date and
 any update that is waiting.
 
 The reasoning is in
-[integrating to a local branch](../designs/integrating-to-a-local-branch.md).
+[integrating to a local branch](../../designs/integrating-to-a-local-branch.md).
 
 ### The batch pull request
 
@@ -4066,7 +4034,7 @@ execution:
     merge_method: merge    # merge or squash
 ```
 
-A complete example to copy is [`examples/batch-pull-request.yaml`](../examples/batch-pull-request.yaml); a test loads it through the ordinary configuration loading, so it stays valid.
+A complete example to copy is [`examples/batch-pull-request.yaml`](../../examples/batch-pull-request.yaml); a test loads it through the ordinary configuration loading, so it stays valid.
 
 This is the harness's own batch pull request: it gathers the work landed on the target branch into one pull request into the team's branch, and the batching rules are these settings. It runs only when `execution.upstream_branch` is set and `enabled` is true; with either off nothing of it runs. Turning it on is the development manager's decision. Each value is checked against its bounds when the configuration loads, and one outside them refuses the configuration, naming the setting and the bound.
 
@@ -4086,7 +4054,7 @@ With the route on, `yoyo status`, the dashboard and each item's notes say where 
 Adding this section's key to a file means every part of the product still running a build from before it goes on without it until it moves onto a newer build, so restart the product after setting it; `yoyo config validate` and `yoyo doctor` name any part that cannot read it.
 
 The reasoning is in
-[integrating to a local branch](../designs/integrating-to-a-local-branch.md#5-the-harnesss-own-batch-pull-request).
+[integrating to a local branch](../../designs/integrating-to-a-local-branch.md#5-the-harnesss-own-batch-pull-request).
 
 ### When a configuration change takes effect
 

@@ -163,7 +163,7 @@ one it never wrote judges the delivery blind, and an absence it is told about is
 one it can hold the change to.
 
 The three limits are the project's to set, inside bounds held in code, and
-[configuration](../../configuration.md#how-large-a-change-the-reviewer-is-shown) says
+[configuration](../configuration/runs.md#how-large-a-change-the-reviewer-is-shown) says
 how. They are never one run's: a change to them applies to runs that start
 after it lands.
 

@@ -535,7 +535,7 @@ itself, its conversation and the rounds where another role asks it something. A
 run's invocations are not among them, and neither of them asks for the pin: the
 reviewer's asks for the reviewer agent's `model`, and the developer's asks for
 whichever selector the item's own labels chose under
-[`execution.developer_models`](runs.md#a-developer-model-chosen-by-the-items-label) —
+[`execution.developer_models`](../guides/configuration/runs.md#a-developer-model-chosen-by-the-items-label) —
 which is the developer agent's `model` for an item that mapping names no label
 of, and the mapped one otherwise. `yoyo agent list` says so for every pinned
 agent rather than leaving it to be assumed. A recurring task's pass is the
@@ -568,11 +568,11 @@ it from [`yoyo config drift`](setup.md#extending-a-built-in-bundle) as an availa
 value.
 
 **The level belongs to the agent, not the model.** A model
-[`execution.developer_models`](runs.md#a-developer-model-chosen-by-the-items-label)
+[`execution.developer_models`](../guides/configuration/runs.md#a-developer-model-chosen-by-the-items-label)
 maps an item to, a model a [recurring task](../guides/configuration/agents.md#a-tasks-own-model) names, a pinned
 version's fallback to its alias, and a
 [failover alternate](#serving-a-turn-from-a-permitted-alternate-model) all serve
-the turn at the agent's level. The [run endpoint pair resolver](runs.md#developer-slot-endpoints)
+the turn at the agent's level. The [run endpoint pair resolver](../guides/configuration/runs.md#developer-slot-endpoints)
 also accepts an explicit alternate effort and refuses incompatible inherited
 levels. For existing conversation failover, the one exception is a failover that crosses onto
 a provider that does not accept the agent's level: that turn is asked with none, and its record
@@ -1034,14 +1034,14 @@ The rule is the operator's, and what produced it is four runs killed in one day
 on 2026-09-03, each at its final publish or integrate step, each by one
 connection reset, each with the work already completed and some of it already
 reviewed. The
-[intake hold](runs.md#watching-instead-of-draining) then held the whole line three
+[intake hold](../guides/configuration/runs.md#watching-instead-of-draining) then held the whole line three
 times, because the blocked runs came one after another.
 
 **There is nothing to configure.** The waits are Fibonacci seconds — 1s, 1s, 2s,
 3s, 5s, 8s, 13s — capped at half an hour and reaching that cap after about
 seventy minutes, and each boundary gets a two-hour window of its own, which is
 about twenty attempts. The numbers are the harness's and the same for every
-product, exactly as the [watching session's](runs.md#watching-instead-of-draining)
+product, exactly as the [watching session's](../guides/configuration/runs.md#watching-instead-of-draining)
 retry of a tracker it could not read is: what they measure is how long a
 connection that comes back takes rather than anything about a project. Each
 boundary has its own window because a network that dropped a push says nothing
