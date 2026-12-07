@@ -15,73 +15,20 @@ covers:
     - internal/dashboard
     - internal/orchestrator/headerlanding.go
     - internal/staleness
-checked_at: ff237867fec2a5a99627527c1e7aef950fb7b8d2
+checked_at: 18f95d67367043e143bf63425b25a8c62379d7df
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-06T18:02:13.776277Z
-      reason: 'yoyodyne-lssw.1: the design pass the operator''s documents epic asks for, checked against main at bd27c9c554. Guides become a governed kind in docs/guides with covers and the last check, developers still edit them; a check of paths in code formatting adds to the link check that already runs in make test; headers keep only the latest change and approval; a built field beside status; one design per subject; ten build pieces in order, the guide check and path check first. Resent with two phrases reworded after the word check refused the first copy.'
-    - action: amended
-      by: architect
-      at: 2026-12-06T19:15:09.203209Z
-      reason: 'yoyodyne-l5ek: adds the document tree the operator decided on December 6 (one parent per document, docs/overview.md as the top, size limits by level, a history folder outside the tree that is never edited, contradictions counted and never refused, the tree page with the held label he added at 11:00 PST); reshapes the docs README piece (yoyodyne-ouh4) and the piece that shortens headers (yoyodyne-qrsk); replaces the history value of the built field and the deletion of uncited failure accounts with the history folder; and sizes the moving pieces by the operator''s rule as it stands, counting lines added plus deleted, after the reviewer refused the work item size revision that departed from it. Resent with one compound word reworded after the word check refused the first copy.'
-    - action: amended
-      by: architect
-      at: 2026-12-06T19:36:45.91527Z
-      reason: 'yoyodyne-lssw.1: puts back the name of the test that runs the existing link check, TestThisRepositoryOwnDocumentationLinksResolve, which the tree revision dropped while the item for this design still quotes it; nothing else in the section changes.'
-    - action: amended
-      by: architect
-      at: 2026-12-06T20:06:52.191325Z
-      reason: 'yoyodyne-8qsr: answers who approves the overview, the question the overview-and-history piece was held for (reviewer report 103db294). The operator approves its first version once; later revisions follow the design approval setting because the overview adds no intent; a disagreement with the brief or goals marks the overview, never the product document.'
-    - action: amended
-      by: architect
-      at: 2026-12-06T21:20:05.580572Z
-      reason: 'yoyodyne-qrsk: the developer reported (report d2f6abab) that about a hundred existing documents become due for review at once when built is added, and today''s ordering puts them ahead of documents whose code changed. This revision puts them last within needs review and carries their built values in the weekly header landing instead of one reviewed run each. Nothing else in the design changes.'
-    - action: amended
-      by: architect
-      at: 2026-12-06T21:53:48.643668Z
-      reason: 'yoyodyne-qrsk: the reviewer reported (report 11ea53f8) that with short headers the stale report would see only each document''s latest change, so a revision that only gave goals identifiers would hide the amendment before it and make the document read as never revised. The same loss reaches the approval state, which counts revisions since the approval. This revision keeps in the header the latest amendment and the count since approval, so both read as they do today, rejects reading git history, and says what the stale report shows only in git. Checked against main at b99149498e.'
-    - action: amended
-      by: architect
-      at: 2026-12-07T01:22:22.543851Z
-      reason: 'yoyodyne-okuj: records the operator''s decision of December 6 at about 16:50 PST to place the existing documents in one pass as soon as short headers land, in place of the line saying they move over one per upkeep turn. Checked against the change that shortens headers, in the merge queue at c3178ac064: its store records every revision but a goals-identifier one as saying something, so a placement would read as an amendment and flag everything downstream. This revision adds a placement record that does not, the harness rewriting a Part of line that no longer matches, the order of the pass, and what is left unplaced and why. Resent with one compound word reworded after the word check refused the first copy.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-12-06T18:02:13.776277Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5222, for document-5222.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-12-06T19:15:09.203209Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5232, for document-5232.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-12-06T19:36:45.91527Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5233, for document-5233.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-12-06T20:06:52.191325Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5241, for document-5241.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-12-06T21:20:05.580572Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5249, for document-5249.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 5
-      by: harness
-      at: 2026-12-06T21:53:48.643668Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5251, for document-5251.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 6
-      by: harness
-      at: 2026-12-07T01:22:22.543851Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5259, for document-5259.1 under the automatic approval policy
+revision: 7
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-07T02:02:12.218701Z
+    reason: 'yoyodyne-okuj: names the build pieces the placement pass in decision 4 needs (revision 6, in the merge queue as pull request 3980): the placement record (piece 15), one piece for the weekly header landing writing built and the Part of line, combined because each part alone is under about 150 lines (piece 16), and the guides already within the limit (piece 17); piece 13 now takes every guide over 60 KB. Marks pieces 1 and 3 as on main at ff237867fe. Existing numbers are kept so items citing them still resolve.'
+approved:
+    policy: approvals.designs
+    revision: 7
+    by: harness
+    at: 2026-12-07T02:02:12.218701Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5261, for document-5261.1 under the automatic approval policy
 ---
 # One pass over the whole document set
 
@@ -342,9 +289,11 @@ Whether text that is only moved or deleted should count the same as new writing 
 
 ## Build pieces
 
-1. **Guides under the document check (about 550 lines, Go).** The `guide` kind and its home; the loader and the upkeep map reading guides; the check after each landing and the upkeep run including them; a developer's change allowed to edit a guide; the reviewer and runs handed covering guides; tests. It moves no guide.
+Pieces 1 and 3 are on main: guides under the document check (yoyodyne-r67g) and the piece that shortens headers (yoyodyne-qrsk), both read at ff237867fe. The numbers below stay as they were when the pieces were first named, so items and other sections that cite them still find them; pieces 15 to 17 were added for the placement pass of decision 4.
+
+1. **Guides under the document check (about 550 lines, Go).** The `guide` kind and its home; the loader and the upkeep map reading guides; the check after each landing and the upkeep run including them; a developer's change allowed to edit a guide; the reviewer and runs handed covering guides; tests. It moves no guide. On main.
 2. **Checking paths written in code formatting (about 300 lines, Go).** Decision 2 in `internal/doclink`, under `make test`, with the broken paths it finds on main mended in the same change.
-3. **Short headers, the built field and the parent line (about 600 lines, Go; the piece that shortens headers, yoyodyne-qrsk, reshaped).** Decisions 3 and 4, the `parent` field of the document write and the `Part of` line the harness writes under each title, in the artifact loader, the write action, the upkeep map, the page and `yoyo document`, with tests. A revision of [the artifact contract](artifact-contract.md) follows it.
+3. **Short headers, the built field and the parent line (about 600 lines, Go; the piece that shortens headers, yoyodyne-qrsk, reshaped).** Decisions 3 and 4, the `parent` field of the document write and the `Part of` line the harness writes under each title, in the artifact loader, the write action, the upkeep map, the page and `yoyo document`, with tests. A revision of [the artifact contract](artifact-contract.md) follows it. On main.
 4. **The overview kind, the history folder and retiring (about 450 lines, Go).** The `overview` kind at `docs/overview.md`, owned by the architect with the operator's approval; the loader reading `docs/history` so retired ids resolve; the retire action of the document write with its refusal while links remain; tests. Needs piece 3.
 5. **The tree check and yoyo document tree (about 600 lines, Go).** Decision 14 under `make test`, reporting until every document is placed, the history rule and the chain printed by `yoyo document covers`. Needs piece 4.
 6. **Moving history (about 350 lines; the docs README piece, yoyodyne-ouh4, reshaped).** Decisions 7 and 9: delete `docs/docs-map.md`, link the overview first from `README.md`, move `docs/diagnoses` and `docs/releases` under `docs/history`, repoint the Go comments and the release cut, name the overview in `internal/contextbundle/product.go`. The moved files count only their changed lines. Needs piece 5.
@@ -352,12 +301,15 @@ Whether text that is only moved or deleted should count the same as new writing 
 8. **Contradictions counted (about 600 lines, Go).** Decision 15: the added question in the quick check, the finding on the upkeep record, and the count in every turn, developer runs, status, the dashboard summary and the page. Needs piece 5.
 9. **The tree page (about 550 lines, Go and the page).** Decision 17 with its browser tests. Needs piece 5.
 10. **Held until epic mode ends (about 300 lines, Go).** Decision 16 on the tree page, `yoyo document due`, status and the turn's count, with the page's switch and the held counts. Needs pieces 8 and 9.
-11. **The configuration moves,** one item per file, split further as the section on size says. Needs piece 1.
-12. **The operations.md split,** about 19 items as the section on size says. Needs piece 1.
-13. **The other long guides,** one item per guide over 100 KB, split further where a trim passes about 1,200 changed lines. Needs piece 1.
+11. **The configuration moves,** one item per file, split further as the section on size says. Each moved file names its parent. Needs piece 1.
+12. **The operations.md split,** about 19 items as the section on size says. Each new guide names its parent. Needs piece 1.
+13. **The other long guides,** one item per guide over 60 KB, the level 2 limit, split further where a trim passes about 1,200 changed lines. Each guide names its parent in the change that moves it. Needs piece 1.
 14. **The small things (about 200 lines),** decision 10.
+15. **Placements recorded as saying nothing new (about 150 lines, Go).** Decision 4's placement record in `internal/artifact` and `internal/staleness`: a revision whose text below the header is unchanged apart from the `Part of` line, and whose header differs only in `parent`, `built` and its form, raises `revision` and does not replace `changed` or `amended` or count in `since`. A test shows that a placed design leaves a part description that supports it, and a work item admitted against it, not stale. Needs piece 3. The architect's placement pass starts when it lands.
+16. **The weekly header landing writes built and the Part of line (about 250 to 350 lines, Go).** Decision 3's carrying of a recorded `built` value into a header that has none, the ordering that puts documents due only for a missing `built` last within needs review, and decision 4's rewriting of a `Part of` line that no longer matches the chain of parents, in `internal/orchestrator/headerlanding.go`, the check record, `internal/doccheck` and the landing's check and review instruction, which refuse any other change to the file. One piece, because each part alone is under about 150 lines and all change the same landing. Needs piece 3.
+17. **The guides already within the limit (about 300 lines).** Moves into `docs/guides` every guide not moved by pieces 11 to 13, such as `epic-mode.md`, `mcp.md`, `multi-account-quickstart.md`, `team-mode-scope.md`, `delivery-pipeline-baseline.md` and the small files under `docs/examples`, `docs/experiments` and `docs/slack`, each with its header and parent, and repoints every link to them. The moved files count only their changed lines. `docs/terms.md` and `docs/vocabulary-inventory.md` stay where they are. Needs piece 1; split by folder if it passes about 600 changed lines.
 
-The architect's own items, not build pieces: writing the overview once piece 4 lands, for the operator's approval; the part descriptions taking on the code no part covers, one part per write; giving each of her documents its parent as she moves its header; the six merged designs of decision 5, in order; and retiring the two ended decisions once piece 4 lands. The Lead Product Manager gives the product home its parent lines.
+The architect's own items, not build pieces: the placement pass of decision 4 once piece 15 lands; writing the overview once piece 4 lands, for the operator's approval; placing the part descriptions under it once it is approved; the part descriptions taking on the code no part covers, one part per write; the six merged designs of decision 5, in order; and retiring the two ended decisions once piece 4 lands. The Lead Product Manager places the product home.
 
 ## Who owns it, restarts, and what anyone can see
 
