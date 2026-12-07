@@ -38,7 +38,8 @@ field holds X" questions are answered in `internal/runstate/state.go`.
    worktree), `Outcome` (what `Run` returns; mirrors much of `runstate.State`),
    `ExistingRunError`, `EnvironmentRefusedError` / `refusedByEnvironment`.
 4. **Starting a run.** `Pipeline.Run` — the whole start sequence, in order:
-   `validateDispatch`, `operatorHold`, `resolvePublishing`, `readWorkItem`,
+   `validateDispatch`, `operatorHold`, `resolvePublishingAtStart` (`resolvePublishing`,
+   asking again a login check GitHub did not answer, `publish.go`), `readWorkItem`,
    `pausingDirectives`, `blockingDependencies` (an item that waits gives a
    workerless run in flight a durable wait, `waitInFlightOnDependencies`), `Store.Adopt` (resume an
    in-flight run via `resumeRun`, or refuse with `ExistingRunError`),

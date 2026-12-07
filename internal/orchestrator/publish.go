@@ -101,11 +101,54 @@ func (p Pipeline) resolvePublishing(ctx context.Context) (bool, string, error) {
 	return true, "", nil
 }
 
+// startLoginRetryPauses are the pauses a run's start takes between asking the
+// GitHub command line tool again whether it is logged in, where it failed
+// without saying it is not (resolvePublishingAtStart). Three more asks over
+// about a quarter of a minute ride out a login check that timed out once while
+// many runs started together, and keep a start that cannot reach GitHub from
+// holding its developer slot for longer than that.
+var startLoginRetryPauses = []time.Duration{2 * time.Second, 4 * time.Second, 8 * time.Second}
+
+// resolvePublishingAtStart is resolvePublishing for a run's start, fresh or
+// continued, made before anything is claimed. A login check that failed
+// without the tool saying it is not logged in (publish.ErrLoginUnanswered) is
+// asked again after each of startLoginRetryPauses. If it still cannot say, the
+// start is refused as the machine's rather than the item's
+// (EnvironmentRefusedError): nothing has been claimed, so the scheduler puts
+// the item back and tries it again at its next poll, and says that runs cannot
+// start because GitHub could not be reached, with no request to log in. Only
+// the tool answering that it is not logged in ends the start with the
+// instruction to log in (gitHubNotLoggedIn), and every other failure ends it
+// as it did before.
+func (p Pipeline) resolvePublishingAtStart(ctx context.Context) (bool, string, error) {
+	started := p.clock().Now()
+	asked := 1
+	publishing, skipped, err := p.resolvePublishing(ctx)
+	for _, pause := range startLoginRetryPauses {
+		if !errors.Is(err, publish.ErrLoginUnanswered) {
+			return publishing, skipped, err
+		}
+		if p.sleep(ctx, pause) != nil {
+			break
+		}
+		asked++
+		publishing, skipped, err = p.resolvePublishing(ctx)
+	}
+	if !errors.Is(err, publish.ErrLoginUnanswered) {
+		return publishing, skipped, err
+	}
+	waited := p.clock().Now().Sub(started).Round(time.Second)
+	return false, "", fmt.Errorf("could not reach GitHub: %w", refusedByEnvironment(
+		"GitHub could not be reached to check that the GitHub command line tool is logged in, so nothing was claimed and the item is tried again at the next poll",
+		fmt.Errorf("asked %d times over %s, and the last time %w", asked, waited, err)))
+}
+
 // gitHubNotLoggedIn is the GitHub command line tool answering that it is not
 // logged in, with its own words where it gave any. A login check that failed
 // without that answer is not this: it is an error wrapping
 // publish.ErrLoginUnanswered, and the merge queue waits for GitHub on it
-// rather than asking anybody to log in (queuePromotion.path).
+// rather than asking anybody to log in (queuePromotion.path), and a run's
+// start asks again and is then put back (resolvePublishingAtStart).
 type gitHubNotLoggedIn struct {
 	said string
 }

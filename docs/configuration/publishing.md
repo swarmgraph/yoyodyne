@@ -481,7 +481,13 @@ on the work item.
 - The GitHub CLI, installed and authenticated (`gh auth login`). If a project
   asked to publish and `gh` is missing or logged out, the run **fails before it
   claims anything** — a harness that quietly stopped publishing would look the
-  same as one with nothing to publish.
+  same as one with nothing to publish. Only `gh` answering that it is not
+  logged in counts as logged out. A login check that fails without that
+  answer, such as `gh` timing out while it reaches GitHub, is asked again three
+  times over about a quarter of a minute; if it still cannot say, nothing is
+  claimed and the item is put back and tried again at the next poll, with the
+  session saying runs cannot start because GitHub could not be reached, and
+  nobody is asked to log in.
 - Permission to merge the pull request. The target branch itself is never
   pushed, so a branch protected against direct pushes — requiring a pull
   request, a build check, or a review — is merged into normally, provided the
