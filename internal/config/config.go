@@ -78,6 +78,22 @@ const DefaultParts = "docs/parts"
 // reader names it.
 const DefaultGuides = "docs/guides"
 
+// DefaultHistory is where documents that were true at a time are kept once
+// they stop applying: retired decisions, replaced designs and every other
+// governed document its owner retires, each under the folder of its kind
+// (docs/history/designs, docs/history/decisions and so on). A change may add a
+// file there and never edit one (docs/designs/documents-pass.md, decision 13).
+// It is one fixed folder rather than a setting, like the parts and guides
+// folders. Product.HistoryHome is how a reader names it.
+const DefaultHistory = "docs/history"
+
+// DefaultOverview is the one overview document: what the product is, who it
+// serves, its main goals and every part, at the top of the document tree
+// (docs/designs/documents-pass.md, decision 11). It is a fixed file rather
+// than a setting, and its file name is its id. Product.OverviewPath is how a
+// reader names it.
+const DefaultOverview = "docs/overview.md"
+
 type Config struct {
 	Version int `yaml:"version" json:"version"`
 	// Extends names the built-in bundle this configuration inherits from, and

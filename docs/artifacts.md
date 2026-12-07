@@ -538,15 +538,17 @@ architect cannot write the goals and the Lead Product Manager cannot write a
 design — each proposes to the other instead. Each kind also has one home and is
 written only there: the brief, the goals, the non-goals, and the operating
 rules go under `product.specifications`, designs and specifications under `product.designs`,
-and decision records under `product.decisions`. A role is told which of those its
+decision records under `product.decisions`, and the overview at
+`docs/overview.md`. A role is told which of those its
 own kinds go in rather than being handed the list, so a design filed under the
 Lead Product Manager's home is refused even though that is an artifact home — it
 is not the one a design is filed in.
 
 A kind the role does not own, a document filed anywhere but its kind's home, a
 revision of a document that belongs to another role, a revision of one that was
-superseded or retired, and a block the harness cannot read are all refused before
-anything is written, and you are never asked to approve one. A revision naming a
+superseded or retired, a retire of a document other files still link to, and a
+block the harness cannot read are all refused before anything is written, and
+you are never asked to approve one. A revision naming a
 document nothing records is refused the same way, saying that a document which
 does not exist yet is created rather than revised — and a creation over an id
 something already answers to is refused for the mirror of that reason. A role
@@ -1233,6 +1235,53 @@ carry no header. Neither are release notes, experiments, the accounts of past
 failures in `docs/diagnoses`, examples, or the Slack setup files. A guide
 still filed elsewhere is checked for its links only, until it moves into
 `docs/guides` with its header.
+
+## The overview
+
+The overview is the one document at the top of the document tree: what the
+product is, who it serves, its main goals, and every part in a paragraph or
+two, each linking down. It is a document of the kind `overview`, filed at
+`docs/overview.md` with the id `overview`, and owned by the architect. A second
+document of the kind, or one filed anywhere else, is refused when the
+documents are read, and so is a creation filed anywhere else; any other kind of
+document at `docs/overview.md` is refused too. It names no parent and covers no
+code, because the part descriptions under it are what cover the code.
+
+Its first version waits for your approval whatever `approvals.designs` says,
+once. Every revision after that follows `approvals.designs`, like any document
+the architect owns: the overview restates the brief and the goals and adds no
+intent of its own, so a revision cannot change what the product is for.
+
+## Retiring a document into the history folder
+
+`docs/history` keeps what was true at a time. A document that has stopped
+applying is retired rather than revised: its owner writes
+`{"action":"retire","id":"artifact-id","reason":"why it stopped applying, and what replaces it"}`
+in the same block a revision is written in, with nothing else. The harness
+moves the file into `docs/history`, under the folder named after the home it
+was filed in (`docs/history/designs`, `docs/history/decisions`,
+`docs/history/parts`, `docs/history/guides`, `docs/history/product`), sets its
+status to retired, clears its `covers`, its `checked_at` and its `parent`, and
+records the reason as its `changed` line. It lands like any other document,
+through a reviewed run, as one change that removes the file from its home and
+adds it to the history folder; it is confirmed under the approval setting of
+the home it was filed in, so retiring a goals document waits on you.
+
+A retired document's id still resolves: an approval, a note or a work item that
+names it still finds it. It is never revised or approved again, never handed to
+a run, and never asked about after a landing, because it is no longer in force
+and covers nothing. Only the folders named after the homes are read as
+documents there; accounts of past failures and release notes kept in the
+history folder are not. A document in those folders that has not stopped
+applying is refused when the documents are read, and nothing new is created
+there.
+
+A retire is refused while any Markdown file outside `docs/history` links to the
+document, and the refusal names each file, so the owner points them at what
+replaces it first. Links inside `docs/history` are not checked, because a file
+there is never edited and rightly points at what was there. The overview is
+never retired; it is revised. An invariant is retired with
+`yoyo invariant retire`, below.
 
 ## What a change upstream leaves stale
 

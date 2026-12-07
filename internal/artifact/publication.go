@@ -19,10 +19,38 @@ import (
 // operator approved, its last revision carrying that approval. Content
 // includes generated metadata and the owner's prose; Before names the file it
 // replaces so a later target cannot silently overwrite another revision.
+//
+// From is set only on a retire: the file the document moves from, which the
+// run publishing it removes as it writes Content at the artifact's path in the
+// history folder. Before is then the identity of the file at From.
 type ConfirmedDocument struct {
 	Artifact Artifact `json:"artifact"`
 	Content  string   `json:"content"`
 	Before   string   `json:"before,omitempty"`
+	From     string   `json:"from,omitempty"`
+}
+
+// Source is the file Before names: the file a retire moves from, and the
+// artifact's own path for every other write.
+func (d ConfirmedDocument) Source() string {
+	if d.From != "" {
+		return d.From
+	}
+	return d.Artifact.Path
+}
+
+// Changes is every file publishing the document changes, in sorted order: the
+// file a retire moves from and the file it moves to, or the one file any
+// other write lands.
+func (d ConfirmedDocument) Changes() []string {
+	if d.From == "" {
+		return []string{d.Artifact.Path}
+	}
+	changes := []string{d.From, d.Artifact.Path}
+	if changes[1] < changes[0] {
+		changes[0], changes[1] = changes[1], changes[0]
+	}
+	return changes
 }
 
 func DocumentIdentity(content []byte) string {
@@ -63,11 +91,25 @@ func (s Store) PrepareConfirmation(role domain.AgentRole, write Write, policy Po
 		confirmed, err := s.invariantCandidate(prepared, Approval{By: ApproverHarness, Policy: name, At: now.UTC(), Reason: reason})
 		return confirmed, err == nil, err
 	}
-	recorded, body, err := s.prepareCandidate(role, write, now)
+	recorded, body, from, err := s.prepareCandidate(role, write, now)
 	if err != nil {
 		return ConfirmedDocument{}, false, err
 	}
-	name, mode, governed := policy.SettingFor(recorded)
+	// The overview's first version waits on the operator whatever the designs
+	// setting says, once; every revision after it follows that setting, since
+	// it restates the brief and the goals and adds no intent
+	// (docs/designs/documents-pass.md, decision 11).
+	if write.Action == WriteCreate && recorded.Kind == KindOverview {
+		return ConfirmedDocument{}, false, nil
+	}
+	// A retire is governed by where the document was filed, not where it is
+	// going: a goals document retired into the history folder is still the
+	// product's intent ending.
+	governing := recorded
+	if from != "" {
+		governing.Path = from
+	}
+	name, mode, governed := policy.SettingFor(governing)
 	if IntentPolicy(name) {
 		revision := recorded.RevisionNumber()
 		overruled, err := s.markOverruled(role, write, recorded, body)
@@ -78,7 +120,7 @@ func (s Store) PrepareConfirmation(role domain.AgentRole, write Write, policy Po
 			return ConfirmedDocument{}, false, nil
 		}
 		recorded.Approvals = append(recorded.Approvals, Approval{Revision: revision, By: ApproverProductManager, At: now.UTC(), Reason: DelegatedApprovalReason(latestRevision(recorded))})
-		confirmed, err := s.renderCandidate(recorded, body)
+		confirmed, err := s.renderCandidate(recorded, body, from)
 		if err != nil {
 			return ConfirmedDocument{}, false, err
 		}
@@ -88,7 +130,7 @@ func (s Store) PrepareConfirmation(role domain.AgentRole, write Write, policy Po
 		return ConfirmedDocument{}, false, nil
 	}
 	recorded.Approvals = append(recorded.Approvals, Approval{Revision: recorded.RevisionNumber(), By: ApproverHarness, Policy: name, At: now.UTC(), Reason: reason})
-	confirmed, err := s.renderCandidate(recorded, body)
+	confirmed, err := s.renderCandidate(recorded, body, from)
 	if err != nil {
 		return ConfirmedDocument{}, false, err
 	}
@@ -110,7 +152,7 @@ func (s Store) ConsistentMarkOverruled(role domain.AgentRole, write Write, now t
 	if isInvariant, err := s.writesInvariant(write); err != nil || isInvariant {
 		return "", err
 	}
-	recorded, body, err := s.prepareCandidate(role, write, now)
+	recorded, body, _, err := s.prepareCandidate(role, write, now)
 	if err != nil {
 		return "", err
 	}
@@ -187,40 +229,40 @@ func (s Store) PrepareApproval(role domain.AgentRole, write Write, reason string
 		}
 		return s.invariantCandidate(prepared, Approval{By: ApproverOperator, At: now.UTC(), Reason: strings.TrimSpace(reason)})
 	}
-	recorded, body, err := s.prepareCandidate(role, write, now)
+	recorded, body, from, err := s.prepareCandidate(role, write, now)
 	if err != nil {
 		return ConfirmedDocument{}, err
 	}
 	recorded.Approvals = append(recorded.Approvals, Approval{Revision: recorded.RevisionNumber(), By: ApproverOperator, At: now.UTC(), Reason: strings.TrimSpace(reason)})
-	return s.renderCandidate(recorded, body)
+	return s.renderCandidate(recorded, body, from)
 }
 
 // prepareCandidate checks the role's authority over a write and records the
-// revision it would make, returning the document and its body without writing
-// either.
-func (s Store) prepareCandidate(role domain.AgentRole, write Write, now time.Time) (Artifact, string, error) {
+// revision it would make, returning the document, its body and, for a retire,
+// the file it moves from, without writing any of them.
+func (s Store) prepareCandidate(role domain.AgentRole, write Write, now time.Time) (Artifact, string, string, error) {
 	if err := s.CheckWrite(role, write); err != nil {
 		// An older waiting creation can already have been transcribed by hand.
 		// Only the same owner-authored document can be confirmed in that case;
 		// different content must return to its owner rather than be overwritten.
 		if write.Action != WriteCreate {
-			return Artifact{}, "", err
+			return Artifact{}, "", "", err
 		}
 		set, loadErr := s.Load()
 		if loadErr != nil {
-			return Artifact{}, "", loadErr
+			return Artifact{}, "", "", loadErr
 		}
 		existing, found := set.Find(write.ID)
 		if !found || existing.Kind != write.Kind || existing.Title != write.Title || path.Dir(existing.Path) != path.Clean(write.Directory) || !reflect.DeepEqual(existing.Supports, trimmedList(write.Supports)) {
-			return Artifact{}, "", err
+			return Artifact{}, "", "", err
 		}
 		_, body, readErr := s.loadOne(existing.ID)
 		if readErr != nil || strings.TrimSpace(body) != strings.TrimSpace(write.Body) {
-			return Artifact{}, "", err
+			return Artifact{}, "", "", err
 		}
 		write.Action, write.Kind, write.Directory = WriteRevise, "", ""
 		if err := s.CheckWrite(role, write); err != nil {
-			return Artifact{}, "", err
+			return Artifact{}, "", "", err
 		}
 	}
 	var recorded Artifact
@@ -229,6 +271,8 @@ func (s Store) prepareCandidate(role domain.AgentRole, write Write, now time.Tim
 	switch write.Action {
 	case WriteCreate:
 		recorded, _, err = s.prepareCreate(role, write.Draft(), now)
+	case WriteRetire:
+		return s.prepareRetire(role, write.ID, write.Reason, now)
 	default:
 		var amended string
 		recorded, amended, err = s.prepareAmend(role, write.ID, write.Amendment(), now)
@@ -240,14 +284,15 @@ func (s Store) prepareCandidate(role domain.AgentRole, write Write, now time.Tim
 		}
 	}
 	if err != nil {
-		return Artifact{}, "", err
+		return Artifact{}, "", "", err
 	}
-	return recorded, body, nil
+	return recorded, body, "", nil
 }
 
 // renderCandidate is the file a prepared document with its approval recorded
-// would be, bound to the file it replaces.
-func (s Store) renderCandidate(recorded Artifact, body string) (ConfirmedDocument, error) {
+// would be, bound to the file it replaces: the file at its own path, or, for a
+// retire, the file at from that it moves.
+func (s Store) renderCandidate(recorded Artifact, body, from string) (ConfirmedDocument, error) {
 	if err := recorded.Validate(); err != nil {
 		return ConfirmedDocument{}, err
 	}
@@ -262,8 +307,8 @@ func (s Store) renderCandidate(recorded Artifact, body string) (ConfirmedDocumen
 	if len(content) > MaxFileBytes {
 		return ConfirmedDocument{}, fmt.Errorf("confirmed document exceeds %d bytes", MaxFileBytes)
 	}
-	confirmed := ConfirmedDocument{Artifact: recorded.Short(), Content: content}
-	prior, err := os.ReadFile(filepath.Join(s.RepositoryRoot, recorded.Path))
+	confirmed := ConfirmedDocument{Artifact: recorded.Short(), Content: content, From: from}
+	prior, err := os.ReadFile(filepath.Join(s.RepositoryRoot, confirmed.Source()))
 	if err == nil {
 		confirmed.Before = DocumentIdentity(prior)
 	} else if !errors.Is(err, os.ErrNotExist) {
@@ -370,6 +415,14 @@ func (d ConfirmedDocument) Validate() error {
 	}
 	if path.Clean(d.Artifact.Path) != d.Artifact.Path || strings.HasPrefix(d.Artifact.Path, "../") || path.IsAbs(d.Artifact.Path) || path.Base(d.Artifact.Path) != d.Artifact.ID+".md" {
 		return errors.New("confirmed document has an invalid path")
+	}
+	if d.From != "" {
+		switch {
+		case path.Clean(d.From) != d.From || strings.HasPrefix(d.From, "../") || path.IsAbs(d.From) || path.Base(d.From) != d.Artifact.ID+".md" || d.From == d.Artifact.Path:
+			return errors.New("confirmed retire moves from an invalid path")
+		case d.Artifact.Status != StatusRetired || d.Before == "":
+			return errors.New("only a retired document moves, and it moves from a file that exists")
+		}
 	}
 	approval, ok := d.Artifact.LatestApproval()
 	if !ok || !approval.By.Valid() || approval.Revision != d.Artifact.RevisionNumber() {

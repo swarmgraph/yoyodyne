@@ -32,6 +32,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"path"
 	"slices"
 	"strings"
 	"time"
@@ -65,21 +66,26 @@ const (
 )
 
 // WriteAction is what one action does to a document: bring it into existence,
-// or replace what an existing one says. They are the two the store performs
-// under an owning role's authority, named as the role thinks of them.
+// replace what an existing one says, or retire it into the history folder.
+// They are the three the store performs under an owning role's authority,
+// named as the role thinks of them.
 //
-// Ending a document is deliberately absent. Superseding and retiring say that
-// intent stopped applying, which is a decision about the product rather than a
-// document to transcribe, and neither is what this exists to close.
+// Superseding a document in place is deliberately absent: a document that
+// stopped applying is retired into the history folder, naming what replaces it
+// in its reason (docs/designs/documents-pass.md, decision 13; history.go).
 type WriteAction string
 
 const (
 	WriteCreate WriteAction = "create"
 	WriteRevise WriteAction = "revise"
+	// WriteRetire moves a document into the history folder, clearing what it
+	// covers and its parent and recording the reason. It carries an id and a
+	// reason and nothing of the document, which is kept as it was.
+	WriteRetire WriteAction = "retire"
 )
 
 func (a WriteAction) Valid() bool {
-	return a == WriteCreate || a == WriteRevise
+	return a == WriteCreate || a == WriteRevise || a == WriteRetire
 }
 
 // Write is one document exactly as its owning role wrote it: what the document
@@ -190,13 +196,16 @@ func (w Write) Validate() error {
 		problems = append(problems, fmt.Errorf("intent %q must be %q or %q, or left out", w.Intent, IntentConsistent, IntentFundamental))
 	}
 	if !w.Action.Valid() {
-		problems = append(problems, fmt.Errorf("action %q must be %q or %q", w.Action, WriteCreate, WriteRevise))
+		problems = append(problems, fmt.Errorf("action %q must be %q, %q or %q", w.Action, WriteCreate, WriteRevise, WriteRetire))
 	}
 	if err := domain.ValidateIdentifier("id", strings.TrimSpace(w.ID)); err != nil {
 		problems = append(problems, err)
 	}
 	problems = append(problems, w.perActionProblems()...)
 	switch body := strings.TrimSpace(w.Body); {
+	case w.Action == WriteRetire:
+		// A retire keeps the document exactly as it was; its refusal of a body
+		// is perActionProblems'.
 	case body == "":
 		problems = append(problems, errors.New("body is required; an artifact is an identity attached to a document, and there is nothing to identify without one"))
 	case len(body) > MaxWriteBodyBytes:
@@ -224,6 +233,16 @@ func (w Write) Validate() error {
 	}
 	if w.Action == WriteCreate && w.Built != "" && w.Kind.Valid() && !CarriesBuilt(w.Kind) {
 		problems = append(problems, fmt.Errorf("built is recorded on designs, specifications, decisions, part descriptions and guides, and is refused on a %s", w.Kind))
+	}
+	if w.Action == WriteCreate && w.Kind == KindOverview {
+		// The overview links down to the part descriptions, which cover the
+		// code, and is the top of the tree; the store refuses both again.
+		if w.Covers != nil && len(trimmedList(*w.Covers)) > 0 {
+			problems = append(problems, errors.New("covers is refused on the overview, which describes the parts rather than covering code"))
+		}
+		if strings.TrimSpace(w.Parent) != "" {
+			problems = append(problems, errors.New("parent is refused on the overview, which is the top of the document tree"))
+		}
 	}
 	if parent := strings.TrimSpace(w.Parent); parent != "" {
 		if err := domain.ValidateIdentifier("parent", parent); err != nil {
@@ -324,6 +343,36 @@ func (w Write) perActionProblems() []error {
 			problems = append(problems, fmt.Errorf("section is %d bytes, limit is %d", len(section), MaxSectionHeadingBytes))
 		case strings.ContainsAny(section, "\r\n"):
 			problems = append(problems, errors.New("section names one heading, on one line"))
+		}
+	case WriteRetire:
+		// A retire names the document and why, and the harness does the rest:
+		// it moves the file, clears what it covers and its parent, and keeps
+		// every word of it. Anything else would be a revision made on the way
+		// out, which the history folder never takes.
+		var carried []string
+		for _, field := range []struct {
+			name string
+			set  bool
+		}{
+			{"intent", w.Intent != ""},
+			{"kind", strings.TrimSpace(string(w.Kind)) != ""},
+			{"title", title != ""},
+			{"supports", len(w.Supports) > 0},
+			{"covers", w.Covers != nil},
+			{"built", w.Built != ""},
+			{"parent", strings.TrimSpace(w.Parent) != ""},
+			{"directory", strings.TrimSpace(w.Directory) != ""},
+			{"body", strings.TrimSpace(w.Body) != ""},
+			{"section", strings.TrimSpace(w.Section) != ""},
+			{"established_by", len(w.EstablishedBy) > 0},
+			{"scope", w.Scope != nil},
+		} {
+			if field.set {
+				carried = append(carried, field.name)
+			}
+		}
+		if len(carried) > 0 {
+			problems = append(problems, fmt.Errorf("a retire carries only the id and the reason, and refuses %s: the document is kept exactly as it was", strings.Join(carried, ", ")))
 		}
 	}
 	return problems
@@ -601,6 +650,8 @@ func (w Write) Describe() string {
 	switch w.Action {
 	case WriteCreate:
 		return fmt.Sprintf("create %s (%s) in %s", strings.TrimSpace(w.ID), w.Kind, strings.TrimSpace(w.Directory))
+	case WriteRetire:
+		return "retire " + strings.TrimSpace(w.ID) + " into the history folder"
 	default:
 		if section := strings.TrimSpace(w.Section); section != "" {
 			return fmt.Sprintf("revise %s, replacing the section %q", strings.TrimSpace(w.ID), section)
@@ -687,12 +738,20 @@ func (s Store) CheckWrite(role domain.AgentRole, write Write) error {
 	if isInvariant, err := s.writesInvariant(write); err != nil {
 		return err
 	} else if isInvariant {
+		if write.Action == WriteRetire {
+			return fmt.Errorf("invariant %q is retired in the invariants folder's own form, which this block does not write", strings.TrimSpace(write.ID))
+		}
 		_, err := s.prepareInvariant(role, write, time.Now())
 		return err
 	}
 	id := strings.TrimSpace(write.ID)
 	if write.Action == WriteCreate {
 		if err := s.checkFiling(write.Kind, write.Directory); err != nil {
+			return err
+		}
+		if _, relative, err := s.path(id, write.Directory); err != nil {
+			return err
+		} else if err := s.overviewFiling(write.Kind, relative); err != nil {
 			return err
 		}
 	}
@@ -720,6 +779,13 @@ func (s Store) CheckWrite(role domain.AgentRole, write Write) error {
 			id, strings.Join(set.Homes, ", "))
 	}
 	if err := Authorize(role, found.Kind); err != nil {
+		return err
+	}
+	if write.Action == WriteRetire {
+		// Every refusal a retire meets — the document already ended or already
+		// in the history folder, the overview, and files still linking to it —
+		// is one that will not change by being asked again.
+		_, _, _, err := s.prepareRetire(role, id, write.Reason, time.Now())
 		return err
 	}
 	if len(write.EstablishedBy) > 0 || write.Scope != nil {
@@ -821,6 +887,21 @@ func (s Store) WritePath(write Write) (string, error) {
 // on such a store, so reaching here means something asked for one anyway, and
 // filing it on a guess is the outcome this whole path exists to prevent.
 func (s Store) checkFiling(kind Kind, directory string) error {
+	if kind == KindOverview {
+		// The overview is filed in the folder holding its one file, which is
+		// no artifact home; overviewFiling holds it to that file.
+		targets, err := resolveDirectories("artifact directory", []string{directory})
+		if err != nil {
+			return err
+		}
+		switch {
+		case s.Overview == "":
+			return s.overviewFiling(kind, "")
+		case targets[0] != path.Dir(s.Overview):
+			return fmt.Errorf("artifact directory %q is not where the overview is filed; it is one document, at %s", directory, s.Overview)
+		}
+		return nil
+	}
 	target, err := s.resolveDirectory(directory)
 	if err != nil {
 		return err
@@ -900,10 +981,13 @@ func WriteContract(role domain.AgentRole, filing []KindHome) string {
 	// What a document of the product's intent answers to is said only to the
 	// role that writes one; to any other it is a rule about documents it is
 	// refused.
-	intent, intentField, invariants := "", "", ""
+	intent, intentField, invariants, overview := "", "", "", ""
 	for _, filed := range filing {
 		if filed.Kind == KindInvariant {
 			invariants = invariantContract(filed.Directory)
+		}
+		if filed.Kind == KindOverview {
+			overview = ` The overview is one document, filed in ` + filed.Directory + ` with the id "overview"; a second one, or one filed anywhere else, is refused. Its first version waits for the operator's approval whatever the setting for designs says; every revision after that follows the setting for designs, because it restates the brief and the goals and adds no intent of its own. It names no parent, being the top of the document tree, and covers no code.`
 		}
 	}
 	for _, kind := range Owned(role) {
@@ -924,7 +1008,9 @@ To write one, end your reply with exactly one block of this shape:
 
 A revision replaces what an existing document says: ` + "`" + `{"action":"revise","id":"artifact-id","body":"the whole document","reason":"why it is changing"}` + "`" + `.` + intentField + ` It carries the document whole rather than the part that changed, and it takes "title" and "supports" only where those change too. A design, specification or decision that describes code names it in "covers": a list of repository paths, each a file or a folder, such as ` + "`" + `"covers":["internal/publish","cmd/yoyo/main.go"]` + "`" + `. A revision that leaves "covers" out keeps what the document already covers, and "covers":[] removes it. A design, specification, decision, part description or guide says how much of it the code does in "built": "proposed", "partly built" or "built", and no other value; a revision that leaves it out keeps it. "parent" names the id of the one existing document this one sits under; a revision that leaves it out keeps it, and the harness writes the chain of parents under the title as a "Part of" line, so never write that line yourself. The header keeps the latest revision that said something, the latest amendment, the latest approval and the count since it; earlier ones are in the file's Git history. The harness records the commit the document was checked against when it publishes it; never write one. A document longer than you can read whole is revised one section at a time: add "section":"the heading, as the document writes it", and the body is then the new text under that heading, its subsections included, without the heading line itself. The rest of the document is left exactly as it is; a heading the document does not have, or has twice, is refused. "kind" and "directory" are refused on a revision — the kind decides who owns the document, and the file has already been referred to by where it is.
 
-The kinds you may write, and where this project files each of them, are ` + strings.Join(kinds, ", ") + `. Any other kind is refused and nothing is written, and so is a document filed anywhere but the directory its own kind belongs in — being inside one of this project's ` + strings.Join(directories, " or ") + ` is not enough. The id is the file name without its extension, so it also has to be one: an id that already answers to a document is a revision rather than a creation.
+A document that has stopped applying is retired rather than revised: ` + "`" + `{"action":"retire","id":"artifact-id","reason":"why it stopped applying, and what replaces it"}` + "`" + `, with nothing else. The harness moves its file into the history folder, under the folder of its kind, clears what it covers and its parent, and records your reason; it is never revised again, and its id still answers for whatever names it. A retire is refused while any file outside the history folder links to the document, and the refusal names each one: point them at what replaces it first, in their own revisions.
+
+The kinds you may write, and where this project files each of them, are ` + strings.Join(kinds, ", ") + `. Any other kind is refused and nothing is written, and so is a document filed anywhere but the directory its own kind belongs in — being inside one of this project's ` + strings.Join(directories, " or ") + ` is not enough. The id is the file name without its extension, so it also has to be one: an id that already answers to a document is a revision rather than a creation.` + overview + `
 ` + invariants + `
 When you write it, the body is checked for a coined word or compound the project's register of terms does not define, and for a link to a file or heading that is not there. Either refuses the document back to you in the same message, naming each one and its line in the body; reword or register it, mend the link, and write the document again.
 

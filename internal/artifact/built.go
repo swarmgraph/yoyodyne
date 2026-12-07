@@ -64,5 +64,8 @@ func (a Artifact) parentProblems() []error {
 	if parent == strings.TrimSpace(a.ID) {
 		return []error{errors.New("parent names this document itself; a document is never its own parent")}
 	}
+	if a.Kind == KindOverview {
+		return []error{errors.New("parent is refused on the overview, which is the top of the document tree")}
+	}
 	return nil
 }

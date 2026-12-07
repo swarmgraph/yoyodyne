@@ -72,10 +72,11 @@ func (p ReferenceProblem) String() string {
 //
 // A part description is the third: it says how a part of the code works now,
 // and the code it covers is what it answers to, not a goal. A guide is the
-// fourth, for the same reason, and supports nothing at all.
+// fourth, for the same reason, and supports nothing at all. The overview is the
+// fifth: it restates the brief and the goals rather than serving one of them.
 func mustTraceToTheBrief(kind Kind) bool {
 	switch kind {
-	case KindBrief, KindDecision, KindPart, KindGuide:
+	case KindBrief, KindDecision, KindPart, KindGuide, KindOverview:
 		return false
 	default:
 		return true
