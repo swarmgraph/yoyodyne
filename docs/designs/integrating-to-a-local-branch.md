@@ -15,86 +15,28 @@ covers:
     - internal/orchestrator/teammergesettle.go
     - internal/orchestrator/teampullrequest.go
     - internal/orchestrator/teampullrequestfeedback.go
-checked_at: dca0ff361fdc1d6763cc5eb0a11e4877d0848f9f
+checked_at: 0f45a3e32847b21b13c686c5a2af54335af213c7
+built: partly built
+parent: merge-queue
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-11-07T19:44:19.303564Z
-      reason: 'yoyodyne-ifd.429.127: the design for integrating to a branch other than the team''s main and handing landed work to the team through a pull request the harness tracks. Items stay open until the team merges them; an outside pull request is tracked by an explicit, forge-checked record; the local branch is kept current by a merge that earns checks and independent review; and an outside tool can hold landing for a bounded time. A separate document because the contributors design is close to the read limit; it extends that design''s sections 1 to 3 and changes none of them.'
-    - action: amended
-      by: architect
-      at: 2026-11-15T04:46:30.240554Z
-      reason: 'yoyodyne-ifd.429.169: records in section 3 the ruling of November 12, 2026 that the harness''s own merge of the team''s branch, bound by its recorded parents and a tree identical to the merge the harness builds again under the landing lease, stands as acceptance on protected paths; anything a run writes keeps the ordinary check, checks and review still run, and the evidence invariant keeps no list of exceptions so it needs no pointer.'
-    - action: amended
-      by: architect
-      at: 2026-11-17T02:17:03.413365Z
-      reason: 'yoyodyne-ifd.429.176 and yoyodyne-ifd.429.198: records the architect''s ruling of November 13, 2026, extended November 16, on how the development manager''s decision to repair an item whose run has ended is recorded, paid for and run. It is a decision of its own kind bound to the list entry it answers, refused once the item has closed; it starts a new run, from the target branch''s head for an item waiting on the team''s merge and from the kept branch for an item waiting on a pull request the harness opened (the case from yoyodyne-ifd.429.120); it spends one of the item''s attempts, except a conflict repair, which spends one of the update''s three rounds. Section 2, section 3''s conflict paragraph, the enforced list, the reviewer checks and build items 3 and 4 change; the rest is copied unchanged from main 668e95f1.'
-    - action: amended
-      by: architect
-      at: 2026-11-20T18:57:51.760645Z
-      reason: 'yoyodyne-ifd.429.127.1: records the operator''s November 19, 2026 narrowing of the November 7 ruling. A batch pull request becomes a fourth delivery route the harness opens, grows, tracks and merges under a few bounded settings, and no outside code holds push or merge rights. Adds section 5, rewrites the rejected alternative about the harness opening the batch, maps the seven asks to build items, and adds build items 7 to 14. Sections 1 to 4 are unchanged from main 18d599c6.'
-    - action: amended
-      by: architect
-      at: 2026-11-21T20:32:41.401529Z
-      reason: 'amendment-3f15bd62, approved Nov 21: a repair of an item waiting on a pull request the harness opened applies the kept branch''s change onto the target branch''s current head and replaces the kept branch''s head by compare and swap against the head the harness last wrote; a refused push keeps the change and goes to the development manager''s list. Adds one rejected alternative. The rest of section 2 is copied unchanged from main 0d6453a6.'
-    - action: amended
-      by: architect
-      at: 2026-11-21T21:18:03.568316Z
-      reason: 'Follows amendment-3f15bd62, landed in section 2 on Nov 21: build item 3 now says a repair of an item waiting on a pull request the harness opened applies the kept branch''s change onto the target branch''s head, replaces the kept branch''s head by compare and swap, and keeps a refused push for the development manager''s list. Drops the closing line saying the contributors design should point here. The rest of the section is copied unchanged from main a99aedc98.'
-    - action: amended
-      by: architect
-      at: 2026-11-21T22:06:04.391207Z
-      reason: 'Follows amendment-3f15bd62, landed in section 2 on Nov 21: the reviewer check for a repair of an item waiting on a pull request the harness opened now says the run starts from the kept branch''s change applied onto the target branch''s head, replaces the kept branch''s head by compare and swap, and keeps a refused push for the development manager''s list. The rest of the section is copied unchanged from main 936110b14.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T22:41:15.85359Z
-      reason: 'yoyodyne-ihd7.8: adds the code this design covers, so its part description can be checked against the code. The design named no covered code. Listing the orchestrator folder at main dca0ff361fdc found files whose names match this design''s parts: the team''s branch, its merge, pull request, feedback and repair, the landing hold, and the batch pull request route. Their content was not read. The landing hold section is copied unchanged; only the list of covered code is new.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-11-07T19:44:19.303564Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2448, for document-2448.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-11-15T04:46:30.240554Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2777, for document-2777.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-11-17T02:17:03.413365Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2922, for document-2922.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-11-20T18:57:51.760645Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3206, for document-3206.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-11-21T20:32:41.401529Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3343, for document-3343.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 5
-      by: harness
-      at: 2026-11-21T21:18:03.568316Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3346, for document-3346.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 6
-      by: harness
-      at: 2026-11-21T22:06:04.391207Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3348, for document-3348.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 7
-      by: harness
-      at: 2026-12-03T22:41:15.85359Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4976, for document-4976.1 under the automatic approval policy
+revision: 8
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-07T13:51:19.577501Z
+    reason: 'yoyodyne-okuj: places the design under the merge queue''s part description, beside the design on working alongside other contributors, and marks it partly built. It repoints the link to the team-mode scope guide, which moved to docs/guides/team-mode, and adds a section saying build items 1 to 7 have landed and items 8 to 14 have no code, checked against the commit history and the batch route''s code at main 1d59b149. The link is in the opening text under the top heading, so the document is written whole; everything else is copied unchanged from main 1d59b149.'
+approved:
+    policy: approvals.designs
+    revision: 8
+    by: harness
+    at: 2026-12-07T13:51:19.577501Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5409, for document-5409.1 under the automatic approval policy
 ---
 # Integrating to a local branch and handing landed work to the team
 
-Serves the team goal: a team can run Yoyodyne against one shared repository, with collaborators each running their own harness without losing work, splitting the tracker, or weakening any safety invariant. It answers the design item for integrating to a branch that is not the team's main (yoyodyne-ifd.429.127), from a user's setup the operator passed on on November 7, 2026, and the item revising it for batch pull requests the harness opens itself (yoyodyne-ifd.429.127.1), and stays inside [the team-mode scope](../team-mode-scope.md).
+Part of: merge-queue
+
+Serves the team goal: a team can run Yoyodyne against one shared repository, with collaborators each running their own harness without losing work, splitting the tracker, or weakening any safety invariant. It answers the design item for integrating to a branch that is not the team's main (yoyodyne-ifd.429.127), from a user's setup the operator passed on on November 7, 2026, and the item revising it for batch pull requests the harness opens itself (yoyodyne-ifd.429.127.1), and stays inside [the team-mode scope](../guides/team-mode/team-mode-scope.md).
 
 In that setup the factory lands its work on a branch of the project's own, such as `staging`, and a batch of landed items goes to the team's branch, such as `main`, in one pull request. Which items go into a batch, and when, is that project's policy. A project can keep that policy in a script of its own, which opens the pull request and tells the harness about it (sections 2 and 4). Or, since the operator narrowed the November 7 ruling on November 19, 2026 (recorded on yoyodyne-ifd.429.128), it can state the policy as a few settings and have the harness open, grow, track and merge the batch pull request itself (section 5). That is a fourth delivery route beside a pull request for each change, the merge queue, and landing on a local branch alone. On that route no outside code holds push or merge rights.
 
@@ -433,6 +375,14 @@ Rejected for this route:
 - The batch merges only with a person's approval on its head commit; an approval on an older commit leaves a comment naming it, and no merge.
 - An automated reviewer finding reaches the Lead Product Manager's list naming the items that touched its files, and her answer is posted as a reply to it.
 - One review request is sent for each head; the command sees none of the harness's credentials; after three failures the development manager's list gets one entry.
+
+## How much of it is built
+
+Checked on December 7, 2026 against main at 1d59b149, from the commit history and the batch route's own code. The code of the earlier pieces was not read line by line.
+
+- Build items 1 to 6 have landed: the team's branch setting and the state of waiting for the team's merge, tracking a pull request, feedback and the decided repair of an item whose run has ended, bringing the target branch up to date with its conflict runs, the landing hold, and the validation of the whole flow on a scratch repository.
+- Build item 7 has landed: the batch settings with their bounds, the batch record, and each item's batch state on status, the dashboard and its notes.
+- Build items 8 to 14 are not built. Nothing yet opens, grows, brings up to date or merges the batch pull request, asks the Lead Product Manager for its description, handles the automated reviewer's findings, or sends the review request, and the batch route's code says so at its top.
 
 ## Build items, for the Lead Product Manager to admit under `team-development`
 
