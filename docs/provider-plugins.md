@@ -384,7 +384,7 @@ credential, or the project's MCP folder. A server the provider's own files list
 may be named only where the adapter turns it off. The test also checks that the
 check itself fails on each way a server could get in.
 
-An agent filling a [role definition](configuration.md#protected-role-definitions)
+An agent filling a [role definition](guides/configuration/setup.md#protected-role-definitions)
 is checked against the access its definition holds it to. That is its shipped
 role's, except that a developer whose definition removed `worktree.mutate` is
 held `read-only` — so a provider declaring only `worktree-write` is refused for

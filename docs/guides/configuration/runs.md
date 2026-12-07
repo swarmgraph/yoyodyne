@@ -1602,7 +1602,7 @@ holds the run's lease and is left alone.
 Some checks are heavy enough that two of them at once slow every run on the
 machine: a race detector over the whole module, a full test run. Name those
 under `execution.heavy_checks`, each with how many may run at once, and every
-run of every project under the same [state root](../../configuration.md#where-the-harness-keeps-its-state-state_root) counts
+run of every project under the same [state root](setup.md#where-the-harness-keeps-its-state-state_root) counts
 against the same places:
 
 ```yaml

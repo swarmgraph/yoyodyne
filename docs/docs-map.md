@@ -62,7 +62,7 @@ document whose reader needs it, not to the one whose subsystem it names.
 | `docs/developing-yoyo.md` | Someone changing yoyo itself | 30 lines |
 | [`docs/provider-plugins.md`](provider-plugins.md) | Someone running yoyo on a fork, proxy, or variant of a provider it already speaks | 288 lines |
 | [`docs/configuration.md`](configuration.md) | Anyone arriving at a configuration link — an index and the frozen anchors | 120 lines |
-| `docs/configuration/setup.md` | Someone writing, inheriting, or validating a project configuration | 524 lines |
+| `docs/guides/configuration/setup.md` | Someone writing, inheriting, or validating a project configuration | 524 lines |
 | `docs/configuration/artifacts.md` | Someone configuring artifact homes, approval, and ownership | 549 lines |
 | `docs/configuration/goals.md` | Someone configuring admission, attribution, and staleness | 440 lines |
 | `docs/guides/configuration/runs.md` | Someone configuring checks, scheduling, and what a run costs | 343 lines |

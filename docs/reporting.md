@@ -69,7 +69,7 @@ unattended pass every few minutes meets a running sink and does nothing — and 
 is safe on a machine running several harnesses, because whether a sink is
 running is asked of this product's lease rather than of the process table, where
 one project's `yoyo slack` answers for every project's. With the Slack service
-enabled in the [`services`](configuration.md#services) section, the product's
+enabled in the [`services`](guides/configuration/setup.md#services) section, the product's
 supervisor makes that same start for you:
 [`yoyo start`](operations.md#starting-the-product-and-stopping-it) starts the
 sink with the rest of the product and starts it again whenever it dies, within
@@ -842,7 +842,7 @@ answered as one.
 has the whole of it.
 
 The last of those is the comparison
-[`yoyo config drift`](configuration.md#extending-a-built-in-bundle)
+[`yoyo config drift`](guides/configuration/setup.md#extending-a-built-in-bundle)
 prints and `doctor` and `config validate` say as an aside — every one of which is
 a command somebody has to run. A harness left running for a fortnight runs none
 of them, so a fix the template has since made to a persona sits unheard while the

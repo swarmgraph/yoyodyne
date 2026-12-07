@@ -450,7 +450,7 @@ long nothing happened whatever the noticing cost.
 
 **And one thing is not about the work at all.** A project generated from a
 built-in template records what that template supplied, and
-[`yoyo config drift`](../../configuration.md#extending-a-built-in-bundle) reports
+[`yoyo config drift`](../configuration/setup.md#extending-a-built-in-bundle) reports
 every value the template has improved since that this project never edited.
 `doctor` and `config validate` say the same thing as an aside — but all three are
 commands somebody runs, and a harness left running for a fortnight runs none of

@@ -1619,7 +1619,7 @@ refused nothing: what this refuses is a second session that stays open.
 
 The same lease is how the product's supervisor keeps a session watching. With
 the scheduler enabled in the configuration's
-[`services`](configuration.md#services) section,
+[`services`](guides/configuration/setup.md#services) section,
 [`yoyo start`](operations.md#starting-the-product-and-stopping-it) starts
 `yoyo work --watch` as one part of the product and starts it again if it dies,
 within the supervisor's bounds; a session you started by hand before that is
