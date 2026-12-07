@@ -403,7 +403,7 @@ architect, the development manager, or a program manager — can ask for the
 tools on its own agent's list, and a developer run can ask for the read tools
 on its own agent's list.** A project that
 says nothing has no servers and no lists, and runs exactly as it did before the
-keys existed. [Using MCP servers](../../mcp.md) is the setup guide, in order, with a
+keys existed. [Using MCP servers](mcp-servers.md) is the setup guide, in order, with a
 worked example to copy, and says what a result sent to an AI provider means for
 private data.
 
@@ -938,7 +938,7 @@ exhausted, and no amount of waiting makes one of those accounts able to sign thi
 agent in.
 
 **Setting the second account up** is [the multi-account quick
-start](../../multi-account-quickstart.md), and `bin/yoyo-account`
+start](several-claude-accounts.md), and `bin/yoyo-account`
 asks the questions and runs the login. `yoyo doctor` then reports each configured
 alias by name — `account:second` — saying which provider's authentication it
 holds, whether it is authenticated, and which half of the pool it is in.

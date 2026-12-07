@@ -1,12 +1,26 @@
+---
+id: team-mode-scope
+kind: guide
+title: 'Team mode scope'
+built: partly built
+parent: merge-queue
+status: active
+revision: 0
+changed:
+    action: created
+    by: architect
+    at: 2026-12-07T06:00:00Z
+    reason: 'Moved from docs/team-mode-scope.md into the guides folder for the documents pass, under the merge-queue part description, with every link to it repointed; its opening paragraph now says where it is filed, and the rest of the text is unchanged.'
+---
 # Team mode scope
 
-Drafted by the Lead Product Manager; approved by the operator in conversation on
-2026-08-19. This document is deliberately plain prose for now, and it lives outside
-the artifact homes because the contract there is strict: every document inside
-one carries identity frontmatter, and no governed kind exists yet for a
-scoping document. Inventing one belongs to the artifact-contract specification
-the architect owns (yoyodyne-ifd.87's delivery); when it exists, this document
-moves into `docs/product` under it.
+Part of: merge-queue
+
+Drafted by the Lead Product Manager and approved by the operator. It is filed
+with the guides, under the merge queue's part description, because no document
+kind exists for a scoping statement; the goal it serves is stated in the
+product's goals, and this page describes what the product promises a team as
+built.
 
 This bounds the team-mode epic: what Yoyodyne promises a team, who counts as an
 operator when several humans hold intent, and what is supported before the
@@ -16,7 +30,7 @@ collaborators each run their own harness without losing work, splitting the
 tracker, or weakening any safety invariant."
 
 The cross-machine work this document left open is now designed:
-[working alongside other contributors](designs/working-alongside-other-contributors.md)
+[working alongside other contributors](../../designs/working-alongside-other-contributors.md)
 is the architect's design for it, and it replaces the earlier draft in
 `docs/team-mode-coordination.md`. It answers the question below on a team-wide
 pause and the gap below on per-item budgets. Designed is not shipped: what v1
@@ -61,7 +75,7 @@ decides how a human is proven; this document decides what a proven human may do
 
 Team-wide pause is a design question, not a first-cut promise; the pause switch
 pauses the machine it is on. The design answers it with
-[the team pause](designs/working-alongside-other-contributors.md#the-team-pause).
+[the team pause](../../designs/working-alongside-other-contributors.md#the-team-pause).
 
 ## A recorded gap: per-item budgets are per machine
 
@@ -89,7 +103,7 @@ counters are one more piece of state that has to travel for the tracker to be
 one tracker. It is recorded here rather than fixed there because fixing it
 without the identity and coordination design would mean inventing where a shared
 counter lives and who breaks a tie on it. The design answers it in
-[each item's budgets across machines](designs/working-alongside-other-contributors.md#8-each-items-budgets-across-machines).
+[each item's budgets across machines](../../designs/working-alongside-other-contributors.md#8-each-items-budgets-across-machines).
 
 ## What v1 supports meanwhile
 

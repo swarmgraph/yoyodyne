@@ -107,7 +107,7 @@ Size: 41 KB. Last changed: 2026-11-15.
 - MATCHES with caveat: "Every adapter launches every role with no MCP server" (line 232), `docs/configuration.md:6990` says no MCP server, no connector; I did not read the containment test.
 
 ### Missing from the document
-- `docs/mcp.md` exists as the operator's setup guide; the design says the guides "gain the setup" (line 329) without saying it is built.
+- `docs/guides/configuration/mcp-servers.md` exists as the operator's setup guide; the design says the guides "gain the setup" (line 329) without saying it is built.
 - Read model counts for MCP calls (`internal/readmodel/mcpcalls.go`, named in record.go header) are not described in the design beyond "counts".
 - `refusedToAgentProcess` also guards `yoyo mcp calls --entry` and `--json`, which print content (`internal/cli/mcp.go:231`); the design says only that login is refused.
 - The record is kept in `mcp-calls/` beside `mcp/` under the state directory, one file per process per day (`record.go:11-16, 52-55`), not "one entry" in a single file.

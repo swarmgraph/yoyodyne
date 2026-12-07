@@ -11,7 +11,7 @@ package orchestrator
 // assertion cannot: a field added, dropped, or written at a different step
 // changes a trace whether or not anybody thought to assert about it.
 //
-// It is the executable half of docs/delivery-pipeline-baseline.md. The document
+// It is the executable half of docs/guides/work/delivery-pipeline-baseline.md. The document
 // enumerates what the pipeline guarantees; the traces are the same guarantees in
 // a form a later executor can be diffed against mechanically, which is what a
 // parity harness needs and what a prose specification could never give it.
@@ -96,7 +96,7 @@ func TestBaselineCoversEveryRecordedScenario(t *testing.T) {
 }
 
 // baselineDocument is the enumeration these traces are the executable half of.
-const baselineDocument = "../../docs/delivery-pipeline-baseline.md"
+const baselineDocument = "../../docs/guides/work/delivery-pipeline-baseline.md"
 
 // baselineGapHeading opens the section where the document names what it states
 // and no trace holds. The check below reads it as data, so moving or renaming

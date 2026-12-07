@@ -148,7 +148,7 @@ tracks — one repository, one permission model, and nothing to stand up.
 A synced tracker is one operator's backlog surviving their machine, and not yet a
 team sharing one: two people each running their own harness against one
 repository is
-[not supported](../team-mode-scope.md#what-v1-supports-meanwhile), because the
+[not supported](../guides/team-mode/team-mode-scope.md#what-v1-supports-meanwhile), because the
 coordination around the backlog — claims, reports, directives, and the
 [triage budgets](recovery.md#triage-thresholds) — stays on the machine that made it.
 
