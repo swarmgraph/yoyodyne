@@ -119,8 +119,8 @@ Into the work item's thread, as they happen:
   per window rather than again while one stands, where a window is the provider's
   own reset time or, for a refusal the provider never dated and for every missing
   version, `execution.usage_limit_unknown_reset_pause`. See
-  [serving a turn from a permitted alternate model](../../configuration.md#serving-a-turn-from-a-permitted-alternate-model)
-  and [pinning an agent to a model version](../../configuration.md#pinning-an-agent-to-a-model-version)
+  [serving a turn from a permitted alternate model](../configuration/recovery.md#serving-a-turn-from-a-permitted-alternate-model)
+  and [pinning an agent to a model version](../configuration/recovery.md#pinning-an-agent-to-a-model-version)
 - the blocker that stopped a run, if one did, said at the severity whoever moves
   next and whatever stopped it warrant — `critical` only where that is you: a
   cause somebody has to fix on the machine, such as a target branch that
