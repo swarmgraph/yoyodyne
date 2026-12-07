@@ -51,7 +51,7 @@ never left half-configured.
 
 The one thing `init` derives from the project rather than from the template is
 `checks`, which it proposes by reading what the repository already declares about
-its toolchain. See [What `init` proposes for `checks`](runs.md#what-init-proposes-for-checks)
+its toolchain. See [What `init` proposes for `checks`](../guides/configuration/runs.md#what-init-proposes-for-checks)
 for what it reads and what it does with an answer it cannot settle. A run with
 nothing to verify has no gate to integrate behind, so `yoyo run` refuses one
 whatever `init` found; read what it proposed before running work.
@@ -307,8 +307,8 @@ services:           # the parts of the product, each on or off; see Services
 checks: []          # yours to write; a run with none is refused
 landing_checks: []  # what runs whole, once per landing; see "Where the whole suite runs"
 path_checks: []     # checks a change runs only when it touches what they vouch for
-install: []         # what installs the project's dependencies; see configuration/runs.md
-environments: []    # what a run needs to judge an item's criteria; see configuration/runs.md
+install: []         # what installs the project's dependencies; see guides/configuration/runs.md
+environments: []    # what a run needs to judge an item's criteria; see guides/configuration/runs.md
 document_checks: [] # what a confirmed document's landing runs; see "The document checks"
 main_checks: []     # what runs whole on the branch's head every four hours; see "The checks run on main"
 main_forge_checks: [] # the forge's checks whose result for the branch's head is read instead; same section
@@ -578,7 +578,7 @@ agents:
 ```
 
 - **`lane`** is the tracker label the instance owns: one identifier-shaped word,
-  held to the rule a [slot's preferred label](runs.md#a-developer-slot-that-prefers-a-label)
+  held to the rule a [slot's preferred label](../guides/configuration/runs.md#a-developer-slot-that-prefers-a-label)
   is — letters, digits, dots, underscores, and hyphens, up to 64 bytes, compared
   exactly. **Two instances naming one lane are refused when the file loads**, and
   the refusal names both agents and the lane: a lane has one owner or it is not a
@@ -879,7 +879,7 @@ Four things are worth knowing about it:
   run.** A design confirmed under `approvals.designs: automatic`, and a document
   you approve, are written by a run cut from that repository's target branch,
   checked with [the companion intent repository's
-  checks](../configuration.md#the-companion-intent-repositorys-checks), reviewed by the independent
+  checks](../guides/configuration/runs.md#the-companion-intent-repositorys-checks), reviewed by the independent
   reviewer — who is also shown the project's code at a commit the run records —
   and promoted into that repository's target branch under the one-at-a-time
   promotion rule. No pull request is opened, because the forge access is the

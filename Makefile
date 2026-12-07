@@ -558,7 +558,7 @@ validate-machine-home:
 # apply its own. A skip checked nothing, so it never reads as a pass: this
 # target exits non-zero with the line that tells the harness the check could
 # not run, carrying the test's own reason, so it spends no repair attempt. Only
-# a test that ran and failed is a failure. docs/configuration/runs.md says
+# a test that ran and failed is a failure. docs/guides/configuration/runs.md says
 # where the test runs.
 codex-resume: cachecheck
 	@result=$$($(GO) test -count=1 -v -run '^TestNativeResumeReplacesSavedDirectoryGrants$$' ./internal/backend/codex 2>&1); \

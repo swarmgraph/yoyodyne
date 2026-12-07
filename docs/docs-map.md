@@ -65,7 +65,7 @@ document whose reader needs it, not to the one whose subsystem it names.
 | `docs/configuration/setup.md` | Someone writing, inheriting, or validating a project configuration | 524 lines |
 | `docs/configuration/artifacts.md` | Someone configuring artifact homes, approval, and ownership | 549 lines |
 | `docs/configuration/goals.md` | Someone configuring admission, attribution, and staleness | 440 lines |
-| `docs/configuration/runs.md` | Someone configuring checks, scheduling, and what a run costs | 343 lines |
+| `docs/guides/configuration/runs.md` | Someone configuring checks, scheduling, and what a run costs | 343 lines |
 | `docs/configuration/publishing.md` | Someone configuring pull requests, branches, and merges | 226 lines |
 | `docs/configuration/recovery.md` | Someone configuring triage thresholds and provider-refusal waits | 513 lines |
 | `docs/configuration/agents.md` | Someone configuring the agents and the humans: accounts, operators, personas, exchanges, research sources, and Slack | 370 lines |
@@ -625,8 +625,8 @@ it), which no link follows.
 | `yoyo setup`'s idempotence, `--yes` / `--json` detail | Kept in one sentence; the rest is `docs/operations.md#setting-up-with-yoyo-setup`, new in this change. |
 | The artifact-home index paragraph | One sentence in step 2; the detail is `docs/artifacts.md#the-index-at-the-door-of-each-home`, new in this change. |
 | Tracker-sync consequences (repository size, `refs/dolt/data`, team caveat) | `docs/configuration.md#where-the-tracker-syncs`. |
-| The three headings `init` writes beside `checks` | One sentence in step 2; the table is `docs/configuration.md#what-init-proposes-for-checks`. |
-| Check budgets and the stage bound | `docs/configuration.md#how-long-a-check-may-take` and the sections after it. |
+| The three headings `init` writes beside `checks` | One sentence in step 2; the table is `docs/guides/configuration/runs.md#what-init-proposes-for-checks`. |
+| Check budgets and the stage bound | `docs/guides/configuration/runs.md#how-long-a-check-may-take` and the sections after it. |
 | "If you ignored it" warning detail | `docs/configuration.md#when-the-repository-ignores-the-configuration`. |
 | The `.beads/` README aside | Removed; it described a redirect that no longer needs saying. |
 | "What the Lead Product Manager can see" and its eight-document list | `docs/configuration.md#what-the-lead-product-manager-sees-besides-them-and-what-it-does-not`. |
