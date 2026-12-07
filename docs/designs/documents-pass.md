@@ -15,20 +15,20 @@ covers:
     - internal/dashboard
     - internal/orchestrator/headerlanding.go
     - internal/staleness
-checked_at: b0525bce40a9bf72ad8e8e5d97cc6dc17acdcdee
+checked_at: a53ed040fe313e5035b57726a78c1e989f10089d
 status: active
-revision: 8
+revision: 9
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T03:02:46.846297Z
-    reason: 'yoyodyne-okuj: decision 4 (revision 6) says the weekly header landing rewrites a Part of line that no longer matches the chain of parents, and build piece 16 (revision 7) builds that; decision 14 still said such a line puts the document on the list of documents due. This makes decision 14 agree with decision 4: the mismatch is reported, never refused, and mended by the header landing with no revision. Nothing else in the design changes.'
+    at: 2026-12-07T03:21:26.322353Z
+    reason: 'yoyodyne-oaq3: the developer moving the developing-yoyo guide found the path check passes a path under .git in a worktree, where .git is a file, and fails it only on the forge''s clone, where .git is a folder (report f7cc2352). This rules that a path whose first folder is one the link check already skips is passed over in every checkout, so the answer is the same everywhere.'
 approved:
     policy: approvals.designs
-    revision: 8
+    revision: 9
     by: harness
-    at: 2026-12-07T03:02:46.846297Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5273, for document-5273.1 under the automatic approval policy
+    at: 2026-12-07T03:21:26.322353Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5275, for document-5275.1 under the automatic approval policy
 ---
 # One pass over the whole document set
 
@@ -69,6 +69,10 @@ Rejected: giving the guides a header where they stand, because a kind has one ho
 ### 2. Paths in code formatting are checked
 
 In a guide, a part description, the overview or `README.md`, a span in code formatting that is a repository path must name a file or folder that exists. A span counts as a path only when it contains a slash, its first segment is a folder at the repository root, and it contains no space, `<`, `*` or `$`, so a placeholder or a pattern is passed over. Designs, decisions and everything under `docs/history` are not held to this, because they rightly name paths that have since moved. A broken path fails `make test` like a broken link.
+
+A span whose first segment is one of the folders the link check already skips when it walks the repository (`.git`, `.dolt`, `dist` and `node_modules`) is passed over too, whatever that folder looks like in the checkout at hand. Git tracks nothing under them, so no checkout can show whether such a path names something, and their shape differs between checkouts: in a developer's worktree `.git` is a file, so the check passed such a path over, while in the forge's fresh clone it is a folder, so the same path failed there and only there. The check must give the same answer in every checkout of the same commit.
+
+Rejected: always checking paths under `.git`, because a worktree would then fail on paths that are fine. Also rejected: judging existence against the files Git tracks, because it makes the check run Git for a case no document has needed yet.
 
 ### 3. A built field beside status
 
