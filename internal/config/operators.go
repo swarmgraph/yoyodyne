@@ -66,7 +66,7 @@ const (
 	// brief, the goals, and the non-goals, and approving them. At most one human
 	// holds it, because the coordination design assumes intent that cannot
 	// conflict with itself — several humans amending goals concurrently is
-	// conflict machinery nobody has designed (docs/team-mode-scope.md).
+	// conflict machinery nobody has designed (docs/guides/team-mode/team-mode-scope.md).
 	//
 	// Only the dashboard checks it, on the human a session's own token resolves
 	// to, before it approves or declines anything there. `yoyo artifact approve`
