@@ -457,10 +457,39 @@ func ending(result checks.Result) runstate.MainCheckResult {
 		check.Outcome = runstate.MainCheckFailed
 		check.FailingTests = runstate.BoundMainCheckFailingTests(checks.FailingNames(result))
 		if len(check.FailingTests) == 0 {
-			check.Detail = runstate.BoundMainCheckText(fmt.Sprintf("it ended %s with exit code %d and named no failing test", result.Process.Status, result.Process.ExitCode))
+			check.Detail = runstate.BoundMainCheckText(endedNamingNoTest(result))
 		}
 	}
 	return check
+}
+
+// endedNamingNoTest says how a check that failed naming no failing test ended:
+// what stopped it, where something did, and its exit code only where it
+// exited by itself. A stopped process's exit code is -1 whatever stopped it,
+// so the code alone tells a reader nothing.
+func endedNamingNoTest(result checks.Result) string {
+	ran := max(result.Elapsed(), 0).Round(time.Second)
+	if of, limit, ok := result.TimeLimit(); ok {
+		switch of {
+		case checks.LimitOfStage:
+			return fmt.Sprintf("it was stopped after %s because the checks together reached their time limit of %s, and named no failing test", ran, limit)
+		case checks.LimitOfRun:
+			return fmt.Sprintf("it was stopped after %s because the work that started the checks reached its deadline, which left it %s, and named no failing test", ran, limit)
+		default:
+			return fmt.Sprintf("it was stopped after %s because it reached its time limit of %s, and named no failing test", ran, limit)
+		}
+	}
+	switch {
+	case result.StoppedByCaller:
+		return fmt.Sprintf("it was stopped after %s because the work that started the checks was stopped, as the harness stops its work when it stops or restarts, and named no failing test", ran)
+	case result.Process.Status == execution.ProcessStalled:
+		return fmt.Sprintf("it was stopped after %s because it printed nothing for longer than a check may stay silent, and named no failing test", ran)
+	case result.Process.Status == execution.ProcessCancelled:
+		return fmt.Sprintf("it was cancelled after %s, though neither a time limit nor the work that started the checks stopped it, and named no failing test", ran)
+	case result.Process.Status == execution.ProcessTimedOut:
+		return fmt.Sprintf("it was reported out of time after %s, before any time limit it was given had run out, and named no failing test", ran)
+	}
+	return fmt.Sprintf("it ended %s with exit code %d and named no failing test", result.Process.Status, result.Process.ExitCode)
 }
 
 // overall is the run's ending: failed where any check failed, could not run
