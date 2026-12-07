@@ -6,28 +6,21 @@ supports:
     - design-document-upkeep
 covers:
     - internal/config
-checked_at: 1647b949be6e0738acba63ec42ceb7f71caed861
+checked_at: 48e797b13c72bf0e1aca06b9fb536b27cf602369
+built: built
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-03T21:31:43.992725Z
-      reason: 'The last part description owed for the part descriptions work (yoyodyne-ufy5): how the configuration part loads, checks, and defaults a project''s settings, written from the first 96 KiB of the main configuration file at main d0d048791f0d. It says plainly what was not read. An earlier attempt was refused for two undefined words; this one avoids them.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T20:56:30.436767Z
-      reason: 'Reviewer''s report 024dba53 on the build that reads GitHub''s result for main''s head (yoyodyne-ifd.429.306): rules 5 and 6 did not name execution.main_forge_wait_limit. Rule 5 now lists it among the settings where zero reads as the default (2 hours), and rule 6 among the limits held in code (at least 30 minutes). Rules 1 to 4 and 7 to 11 are unchanged from main 233d0496.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-12-03T21:31:43.992725Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4913, for document-4913.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-12-04T20:56:30.436767Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5152, for document-5152.1 under the automatic approval policy
+revision: 2
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-04T20:56:30.436767Z
+    reason: 'Reviewer''s report 024dba53 on the build that reads GitHub''s result for main''s head (yoyodyne-ifd.429.306): rules 5 and 6 did not name execution.main_forge_wait_limit. Rule 5 now lists it among the settings where zero reads as the default (2 hours), and rule 6 among the limits held in code (at least 30 minutes). Rules 1 to 4 and 7 to 11 are unchanged from main 233d0496.'
+approved:
+    policy: approvals.designs
+    revision: 2
+    by: harness
+    at: 2026-12-07T11:26:07.096104Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5344, for document-5344.1 under the automatic approval policy
 ---
 # Configuration
 
