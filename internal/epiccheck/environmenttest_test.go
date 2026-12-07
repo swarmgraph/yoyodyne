@@ -72,7 +72,7 @@ func TestAnEnvironmentWhosePassStandsIsNotRunAgain(t *testing.T) {
 	}
 }
 
-// Where no member's pass stands for the commit read, the test is run once on that
+// Where no recorded pass stands for the commit read, the test is run once on that
 // commit before the session, reserved in the epic's progress and charged to it,
 // and its pass is given to the session as a pass on that commit.
 func TestAnEnvironmentWhosePassDoesNotStandIsRunOnceOnTheCommitRead(t *testing.T) {
@@ -88,7 +88,7 @@ func TestAnEnvironmentWhosePassDoesNotStandIsRunOnceOnTheCommitRead(t *testing.T
 		t.Fatalf("with a pass that does not stand the check did %q", got)
 	}
 	prompt := (*requests)[0].Prompt
-	want := "# The environment tests the harness ran for this check\n\nNo member's pass of these tests stands for the commit read, so the harness ran each on it, after the install steps it needs.\n\n" +
+	want := "# The environment tests the harness ran for this check\n\nNo recorded pass of these tests stands for the commit read, so the harness ran each on it, after the install steps it needs.\n\n" +
 		"- the test of environment dashboard browser (make dashboard-browser), run by the harness on commit " + commit + " for this check: passed. Count it as passing on commit " + commit + ".\n"
 	if !strings.Contains(prompt, want) {
 		t.Errorf("the session is not given the pass:\nwant %q\n%s", want, prompt)
@@ -174,22 +174,90 @@ func TestAnEnvironmentTestThatCouldNotRunIsRunOnceMore(t *testing.T) {
 	}
 }
 
-// An environment whose test no member's run passed is not run: a check alone, or
-// a test passed only in a run of an item the operator took out, asks for none.
-func TestAnEnvironmentNoMembersRunPassedIsNotRun(t *testing.T) {
+// An environment whose test no run passed is not run: a passing check of the
+// environment alone asks for none.
+func TestAnEnvironmentWhoseTestNoRunPassedIsNotRun(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	naming := named(t, root)
 	c, _, order := testedWith(t, root)
 	given := givenAt(t, root)
-	checked := EnvironmentsPassed(member, []runstate.State{{RunID: "run-check", Environments: []runstate.EnvironmentCheck{browser("harness", runstate.EnvironmentPassed, namedAt)}}})
-	out := memberBrowserPass("aaaaaaa")
-	out[0].WorkItemID, out[0].TakenOut = removed, removed
-	given.Environments = append(checked, out...)
+	given.Environments = EnvironmentsPassed(member, []runstate.State{{RunID: "run-check", Environments: []runstate.EnvironmentCheck{browser("harness", runstate.EnvironmentPassed, namedAt)}}})
 	_, _, err := c.Check(context.Background(), naming, "check-1", given)
 	must(t, err)
 	if got := strings.Join(*order, ", "); got != "run "+commit+", judge" {
-		t.Fatalf("with no member's test passed the check did %q", got)
+		t.Fatalf("with no test passed the check did %q", got)
+	}
+}
+
+// takenOutBrowserPass is the dashboard epic's case: the environment's check and
+// its test passed where the harness runs them in a run of an item the operator
+// later took out of the epic, and the test's record names commit ran, or none
+// where ran is empty, as a record from before tests named their commit does.
+func takenOutBrowserPass(ran string) []Environment {
+	test := browser("harness", runstate.EnvironmentPassed, namedAt.Add(time.Hour))
+	test.Commit = ran
+	passed := EnvironmentsPassed(removed, []runstate.State{{RunID: "run-9659dc82",
+		Environments:     []runstate.EnvironmentCheck{browser("harness", runstate.EnvironmentPassed, namedAt.Add(time.Hour))},
+		EnvironmentTests: []runstate.EnvironmentCheck{test}}})
+	for index := range passed {
+		passed[index].TakenOut = removed
+	}
+	return passed
+}
+
+// The dashboard epic's case: the only pass of the browser test is in a run of an
+// item taken out of the epic, on no commit or on one whose pass does not stand
+// for the commit read. The test is run once on the commit read and its result is
+// given to the session; where it could not run the session is told so and why.
+func TestAnEnvironmentWhoseOnlyPassIsATakenOutItemsIsRunOnTheCommitRead(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		ran     string
+		endings []runstate.MainCheckResult
+		want    string
+	}{
+		"naming no commit, passes":     {"", []runstate.MainCheckResult{browserPassed}, ": passed. Count it as passing on commit " + commit + "."},
+		"on an earlier commit, passes": {"aaaaaaa", []runstate.MainCheckResult{browserPassed}, ": passed. Count it as passing on commit " + commit + "."},
+		"naming no commit, fails":      {"", []runstate.MainCheckResult{browserFailed}, ": FAILED; " + browserFailed.Detail},
+		"naming no commit, cannot run": {"", []runstate.MainCheckResult{browserCannot, browserCannot}, ": could not run, twice: " + browserCannot.Detail},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			root := t.TempDir()
+			naming := named(t, root)
+			c, requests, order := testedWith(t, root, tc.endings...)
+			given := givenAt(t, root)
+			given.Environments = takenOutBrowserPass(tc.ran)
+			_, _, err := c.Check(context.Background(), naming, "check-1", given)
+			must(t, err)
+			if got := strings.Count(strings.Join(*order, ", "), "test "+commit+" dashboard browser"); got != len(tc.endings) {
+				t.Fatalf("the test ran %d times, not %d: %v", got, len(tc.endings), *order)
+			}
+			prompt := (*requests)[0].Prompt
+			if want := "- the test of environment dashboard browser (make dashboard-browser), run by the harness on commit " + commit + " for this check" + tc.want; !strings.Contains(prompt, want) {
+				t.Errorf("the prompt does not say %q:\n%s", want, prompt)
+			}
+			if _, found := entryOf(t, root, naming).Reservation(epicprogress.EnvironmentTestRun("check-1", commit, "dashboard browser")); !found {
+				t.Error("the test's run is not reserved on the epic")
+			}
+		})
+	}
+}
+
+// A taken-out item's pass that stands for the commit read is given as it is, as
+// a member's is, and nothing is run.
+func TestATakenOutItemsPassThatStandsIsNotRunAgain(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	naming := named(t, root)
+	c, _, order := testedWith(t, root)
+	given := givenAt(t, root)
+	given.Environments = takenOutBrowserPass(commit)
+	_, _, err := c.Check(context.Background(), naming, "check-1", given)
+	must(t, err)
+	if got := strings.Join(*order, ", "); got != "run "+commit+", judge" {
+		t.Fatalf("with a taken-out item's pass that stands the check did %q", got)
 	}
 }
 
