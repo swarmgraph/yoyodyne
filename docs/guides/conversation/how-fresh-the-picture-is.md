@@ -109,6 +109,16 @@ it is not a provider refusal, so nothing waits and asks again. A session recorde
 before the harness measured sessions is compacted on its next turn, since
 nobody knows how large it is.
 
+**A request too large for the provider is shortened, and refused only as a last
+resort.** Before a turn is sent, the harness measures what it will send against
+the provider's limit and, where a rebuilt session is over it, leaves out the
+oldest earlier messages first, telling the role how many were left out; the
+role's instructions, its memories and the current turn are kept whole. A
+provider that still refuses the request for its size is asked once more with a
+shorter rebuild, and a second refusal for size ends that turn. Where even the
+parts that are never left out are over the limit, the turn is refused before the
+provider is started, naming the size of each part.
+
 **A recurring turn starts a provider session of its own.** Everything above
 is about a turn the operator opens, which resumes the conversation's session
 and is unchanged. A turn a [recurring task](../../configuration.md#recurring-tasks)
@@ -124,7 +134,10 @@ the record (`session_aside_for_pass`). It is put back when the turn ends, so
 the next turn you open resumes the session it always has. If the process dies
 mid-turn, the next process to open the conversation puts it back. The picture
 the recurring turn carried went to its own session, so a refresh it carried is
-still given to your next turn.
+still given to your next turn. What it starts from is held to a
+third of the serving provider's context window, at about four bytes a token,
+so the rest is left for the turn's own work; a start over that is refused before
+the provider is asked, and the error names the size of each part.
 
 **What one recurring turn said reaches the next.** The role's memory holds its
 judgment, and the previous turn's account holds what it did and what it said it

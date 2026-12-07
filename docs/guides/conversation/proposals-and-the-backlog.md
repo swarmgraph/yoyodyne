@@ -86,9 +86,9 @@ you are being asked printed on the card. A created item records which of the two
 it was, because an item claiming an approval you never gave is the one record
 this arrangement cannot afford.
 
-**Or keep the gate and carve one class out of it.**
+**Or keep your approval and carve one class out of it.**
 [`approvals.work_item_exemptions`](../../configuration.md#what-reaches-the-queue)
-lists classes of work the per-item gate is not asking about, and there is one:
+lists classes of work the approval of each item is not asking about, and there is one:
 `diagnosis`, work that only reads what is already there and produces findings
 rather than a change. It is empty until you write it, the Lead Product Manager is told
 about a class only where you have exempted it, and work admitted under one still
@@ -194,6 +194,17 @@ so the pass that corrects it is the pass that was already looking.
 None of this takes work out of the backlog. A repair is state hygiene and never a
 decision: work that should leave is closed or retired in the open, exactly as
 before.
+
+An item also carries the tracker's own labels, and they are how an admission
+practice is written where it can be checked. Under the reliability directive,
+every item admitted under it, every bug, and every stall or mistake fix carries
+a `reliability` label, and a
+[developer slot that prefers the label](../../configuration.md#a-developer-slot-that-prefers-a-label)
+pulls that work first. `labels` on a creation applies them in the same write as
+the admission, so the item never exists unlabelled, and `label` puts one on an
+item already in the queue with `add` or takes one off with `remove`, one label
+per action, with the reason recorded on the item. A child created under a
+labelled parent inherits the parent's labels.
 
 An item also says whether it is to be started at all. Work you still want and do
 not want picked up yet — deferred by a scope decision, waiting on something

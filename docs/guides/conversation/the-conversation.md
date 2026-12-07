@@ -112,8 +112,8 @@ Manager says so, offers to draft both from your answers, and starts asking what
 only you can answer — what this is, who it is for, what finished looks like. It
 asks them one at a time. The opening reply says there are three, says which order
 they come in and why that order, and then asks the first, because a paragraph
-holding three questions gets one answer and loses the other two. It is a question
-and not a gate. Nothing is blocked, nothing is written, later means later, and a
+holding three questions gets one answer and loses the other two. It is a question,
+and nothing waits on your answer. Nothing is blocked, nothing is written, later means later, and a
 repository whose goals are already written gets no such prompt. The asking is
 persona guidance, so a project that wants a different opening
 [replaces it](../../configuration.md#personas) like any other part of the
@@ -287,11 +287,11 @@ moves what the goals admit or refuse is still yours to decide, and it says so.
 
 ## The rest of this guide
 
-- [Proposals, and keeping the backlog true](proposals-and-the-backlog.md): for an operator deciding what the Lead Product Manager proposes.
-- [Steering the work, and directives](steering-the-work.md): for an operator steering work from inside `yoyo chat`.
-- [Talking to the other agents](the-other-agents.md): for an operator who talks to a role other than the Lead Product Manager, or wants to know what each role may do.
-- [Program managers](program-managers.md): for an operator who runs program managers.
-- [The triage docket](the-triage-docket.md): for an operator who wants to know how stopped work reaches the development manager.
-- [Deciding what becomes of stopped work](deciding-stopped-work.md): for an operator who reads the development manager's decisions about stopped work, or carries one out by hand.
-- [The conversation from Slack and on a terminal](slack-and-the-terminal.md): for an operator typing in `yoyo chat` or talking to the Lead Product Manager from Slack.
-- [How fresh the conversation's picture is](how-fresh-the-picture-is.md): for an operator who wonders whether a conversation knows about what landed since it opened.
+- [Proposals, and keeping the backlog true](proposals-and-the-backlog.md)
+- [Steering the work, and directives](steering-the-work.md)
+- [Talking to the other agents](the-other-agents.md)
+- [Program managers](program-managers.md)
+- [The triage docket](the-triage-docket.md)
+- [Deciding what becomes of stopped work](deciding-stopped-work.md)
+- [The conversation from Slack and on a terminal](slack-and-the-terminal.md)
+- [How fresh the conversation's picture is](how-fresh-the-picture-is.md)

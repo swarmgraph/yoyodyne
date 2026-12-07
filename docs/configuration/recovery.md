@@ -447,7 +447,7 @@ documentation first and specifications last, and the role is told which and how
 to read them; the role's instructions, the standing goals, the current work and
 the turn's own evidence never do. These bounds belong to the adapters and add
 no configuration key.
-See [request size protection](../guides/conversation/the-conversation.md) for the
+See [request size protection](../guides/conversation/how-fresh-the-picture-is.md#how-fresh-the-conversations-picture-is-and-how-to-refresh-it) for the
 compaction and refusal behavior.
 ### Pinning an agent to a model version
 

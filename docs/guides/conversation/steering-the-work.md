@@ -201,7 +201,7 @@ it reaches every run of every item, in this process and in any other. That is
 what `yoyo directive`, `/directive`, and a reply in a work item's
 [Slack thread](../../reporting.md#reporting-into-slack) write, and it is the same
 record every run reads before it starts, before it resumes, and before it puts a
-change through the gate that would integrate it. Which of the three it arrived
+change through the step that would integrate it. Which of the three it arrived
 through changes nothing about it downstream.
 
 Most directives are operational. They take effect from the moment they are
@@ -239,7 +239,7 @@ unresolved.
 
 `/resolve <id> <how it was settled>` lifts the pause. The release is the record
 changing rather than anything done to a run: the next time the item is started,
-in whichever process, the same run continues from the gate it stopped at.
+in whichever process, the same run continues from the step it stopped at.
 `/directives` lists what is recorded, the active ones first and the ones that
 no longer apply after them. An identifier may be shortened to any prefix that
 names exactly one directive.

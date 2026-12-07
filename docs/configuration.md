@@ -1282,7 +1282,7 @@ which it identifies by the Go module that repository declares, and every other
 project is shown what it names and nothing else.
 
 **What Yoyodyne itself carries**, from that set, is `README.md`; the six
-operator documents the README split put beside it — [the conversation guide](guides/conversation/the-conversation.md), every file of it,, [how work flows](work.md), [what comes back to
+operator documents the README split put beside it — [the conversation guide](guides/conversation/the-conversation.md), every file of it, [how work flows](work.md), [what comes back to
 you](reporting.md), [artifacts, goals, and invariants](artifacts.md),
 [operations and recovery](operations.md), and [working on yoyo
 itself](developing-yoyo.md) — and this file. It lives in
@@ -7237,7 +7237,7 @@ documentation first and specifications last, and the role is told which and how
 to read them; the role's instructions, the standing goals, the current work and
 the turn's own evidence never do. These bounds belong to the adapters and add
 no configuration key.
-See [request size protection](guides/conversation/the-conversation.md) for the
+See [request size protection](guides/conversation/how-fresh-the-picture-is.md#how-fresh-the-conversations-picture-is-and-how-to-refresh-it) for the
 compaction and refusal behavior.
 
 ### Pinning an agent to a model version

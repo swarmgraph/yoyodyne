@@ -122,8 +122,8 @@ project rewrites any persona it likes and the boundaries do not move:
 The Lead Product Manager's admitting is the one row a setting moves, and it moves in
 one direction only. `approvals.work_items` decides what may reach the queue
 without you, and at `human` — the shipped value — it refuses the direct
-admission as well as the automatic one, because a gate the proposals held while
-this door stood open would be no gate at all: the Lead Product Manager reaches both,
+admission as well as the automatic one, because an approval the proposals waited on
+while this door stood open would be no approval at all: the Lead Product Manager reaches both,
 and work would arrive through whichever asked less. So a project that leaves the
 setting alone has a Lead Product Manager that proposes work rather than admitting it,
 and nothing reaches the backlog that you did not approve. Set `work_items` to

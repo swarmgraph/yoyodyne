@@ -63,7 +63,7 @@ tracker writes is refused.
 
 A tool is a registered action the harness performs on a role's behalf from a
 typed reply block. It is described once in trusted code: its parameters, bounds,
-scope, gates and evidence framing. Each role's contract includes a generated
+scope, checks and evidence framing. Each role's contract includes a generated
 list of its granted tools before its configured persona and remit. Neither a
 persona nor a remit grants a tool, and existing handler authority and admission
 checks still apply. These are harness actions; provider inspection access stays
@@ -87,6 +87,17 @@ with `repository.search`.
 ```
 ````
 
+`record` is `pass`, `watch`, `docket`, `run` (with the run's identifier in
+`name`), `usage-limit`, `provider-outage`, or `intervention`, and
+`"name":"output"` on a watch read returns the scheduler's output. Every request
+gives `max_bytes`, from 1 to 49152, and either a byte `cursor` at a record
+boundary, a `since` and `until` window of at most 24 hours, or both; a pass
+read may name one recurring task in `task`. A reply may name six records and
+return at most 96 KiB, in at most two rounds of one message. A read returns
+whole entries and, wherever it stopped before the end, a `next` request that
+carries on from there. The records come back with secrets removed, as untrusted
+evidence, and every request is audited.
+
 ## Looking at one run, and checking a recovery's effect
 
 `run.inspect` shows one run of this product as it stands, and `run.verify`
@@ -101,6 +112,23 @@ requests a reply and two rounds a message:
 {"requests":[{"action":"inspect","run":"run-1a2b3c4d"},{"action":"verify","run":"run-1a2b3c4d","expect":"worker live"}]}
 ```
 ````
+
+An inspection hands back the run record, cut at 48 KiB with the cut declared;
+the run's worker, the process holding its lease, and whether that worker is
+live, absent, or uncertain; whether the run's branch and worktree are there;
+whether the run still holds its work item and a developer slot; any wait and
+what releases it; the last continuation and the last refusal to continue; and,
+for a run that stopped, the whole reason it stopped. A worker reads as live only
+when the process that took the run is still running the program that took it;
+anything that cannot be confirmed reads as uncertain, never live.
+
+A verification names one expected state from a closed list and no other:
+worker live, wait recorded, reservation released, continuation started, repair
+started, rerun holds the item, integration completed, item given back, question
+recorded, or unresolved hold recorded. It answers met, not met, or unknown, with
+what was read and when; anything that could not be read makes the answer
+unknown, never met. A continuation, repair or re-run counts only if it was taken
+up after the run's latest stop.
 
 Neither tool takes the run's lease: a reading is never a second owner of the
 run. What comes back is redacted, handed back as untrusted evidence in the same
@@ -120,6 +148,22 @@ requests a reply and three rounds a message:
 {"requests":[{"action":"observe"},{"action":"follow","observation":"health-…","cursor":"20"}]}
 ```
 ````
+
+An observation is read from the records as they stand when it is taken, and may
+be restricted to at most twenty runs. It hands back an identifier, the time it
+was taken, every source it read and whether it read it whole, each read failure,
+and every condition it found: those needing a decision or an action first, then
+the waits, then finished runs whose checkout the harness kept. The sources are
+the runs in flight and whether a process is behind each, work held after a
+stopped run, the factory problems `yoyo status` lists, the services the
+supervisor hosts and the build each runs, the merge queues' entries and the step
+each is on, and the pass records. Each condition says whose it is, what it
+needs, which for a wait is what releases it, and when it was first and last
+seen. At most twenty conditions are rendered; the totals are exact, the rest
+are named, and `health.follow` with the observation and the cursor it handed
+back returns the next twenty. An observation can be followed for fifteen
+minutes; after that, observe again. One with a source not read whole says so
+first, and is never said to be healthy.
 
 A developer slot the scheduler left empty while ready work waited is a
 condition too, needing an action: it carries the reason the scheduler recorded
@@ -151,6 +195,21 @@ rounds a message:
 {"requests":[{"request":"dm-1016-1","run":"run-1a2b3c4d","observation":"health-…","expect_status":"running","expect_phase":"developing","action":"wait","reason":"a dependency was added while the developer worked","wait":{"on":"dependencies"}}]}
 ```
 ````
+
+A request names an identifier she makes up and never reuses, the run, the
+`health.observe` observation the decision rests on, the status and phase she
+expects the run to have, one action, and why. The actions are one closed list:
+continue, repair, rerun, finish the merge, wait, give the item back, record an
+unresolved hold, ask the lead product manager, and release the reservation. A
+hold also says who moves next and when it is looked at again, and names a
+managing role, never the operator.
+
+The harness takes the run's lease and reads its record under it before deciding
+anything, and acts only if no other process holds the lease: a live or uncertain
+worker keeps its run. It then refuses the request where the run is not at the
+status and phase she expected, where a later stop has replaced the one she
+answered, where the observation is more than fifteen minutes old, and where the
+action does not fit the run as it stands. Each action:
 
 - **continue** records a request for the work session to take the same run up
   from its recorded phase, in its own branch, worktree and session. It is

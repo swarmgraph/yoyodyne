@@ -183,7 +183,7 @@ which it identifies by the Go module that repository declares, and every other
 project is shown what it names and nothing else.
 
 **What Yoyodyne itself carries**, from that set, is `README.md`; the six
-operator documents the README split put beside it — [the conversation guide](../guides/conversation/the-conversation.md), every file of it,, [how work flows](../work.md), [what comes back to
+operator documents the README split put beside it — [the conversation guide](../guides/conversation/the-conversation.md), every file of it, [how work flows](../work.md), [what comes back to
 you](../reporting.md), [artifacts, goals, and invariants](../artifacts.md),
 [operations and recovery](../operations.md), and [working on yoyo
 itself](../developing-yoyo.md) — and [the configuration reference](../configuration.md). It lives in

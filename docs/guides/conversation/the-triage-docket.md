@@ -160,11 +160,11 @@ its approved change: the harness's own closure replaces the wait, so
 a merge finished on her request does not return to her when the wait would have
 run out. **A repair or
 a re-run the harness tried to carry out and could not comes back the same way**:
-the entry is listed again carrying the decision she made and the gate that
-stopped it — which gate, what it said, and what would clear it — so a decision
+the entry is listed again carrying the decision she made and the check that
+stopped it — which check, what it said, and what would clear it — so a decision
 she recorded that is not happening is read as exactly that rather than as a
-stoppage nobody has looked at. What it asks of her is the gate; deciding the
-same stoppage again is what the budgets refuse. One waiting on a gate that
+stoppage nobody has looked at. What it asks of her is that check; deciding the
+same stoppage again is what the budgets refuse. One waiting on a check that
 clears by itself — your pause, your intake hold, a full harness — is listed
 worded as waiting, and it leaves the docket again the moment the decision
 fires, whichever hand fires it. [Recording a decision is what causes
@@ -230,6 +230,27 @@ stoppage to decide about — where every decision she could record spent somethi
 for it. A repair was refused outright, because the run recorded no findings,
 failing check, or refused paths to hand back; a re-run spent the item's re-run
 budget and bought a fresh run and a fresh review of a change nobody disputed.
+
+So the harness records such a stop for what it is. Where the change was approved
+and nothing was promoted, it writes an *integration stop* on the run: the cause
+and the step. The docket entry, the channel line for the stop, and the refusal
+`yoyo triage repair` gives for such a run each say the change is approved, what
+stopped it, and that `yoyo triage resume` is what it needs, while the run's
+branch is there; once the branch is gone they say so and name a re-run instead.
+The resume makes the run live again at exactly that step, with the approval it
+already has, and the pipeline promotes it without invoking anybody: no
+developer attempt, no review round, no repair grant and no re-run. It is
+recorded on the run as a continuation rather than an attempt, `/status` says
+**approved, resuming integration** while it promotes, and the item's notes
+carry the harness's account of the stop, with any `--reason` you gave.
+
+Asking for a resume is refused, with nothing written, where the run's record
+does not show an approving verdict standing, no promotion, an integration stop,
+its branch still there and fewer than sixteen resumptions; where the primary
+checkout still cannot be promoted from; where the item is closed or waiting on
+other work; and where the preserved worktree is not as the harness left it or
+no longer holds the approved change. Your hold on intake and a full harness make
+it wait rather than refuse.
 
 Two causes are resumed by the harness itself, with nobody typing the command.
 The first is the tracker, GitHub, or the network not answering — a reset

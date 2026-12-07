@@ -230,7 +230,7 @@ pass makes it itself through `yoyo triage rearm`'s own action, on every pull,
 outside the developer slots since it is one merge request rather than a run, and
 not while your pause or intake hold stands, which is written onto the item as
 what it waits on. Every refusal is written onto the item's own triage record and shown on the
-docket entry the development manager reads, naming which gate refused and what
+docket entry the development manager reads, naming which check refused and what
 would clear it, so a decision that cannot be carried out says so where she is
 already looking. A re-run of a run the docket holds no stoppage
 of, such as a re-run the harness cancelled on its way out, is carried out as
