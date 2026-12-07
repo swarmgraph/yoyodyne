@@ -576,9 +576,8 @@ const stableSystemPromptFlag = "--exclude-dynamic-system-prompt-sections"
 // briefing again. Measured over the morning after that marker went live, every
 // pass whose briefing was unchanged read it back when the checkout had not moved
 // since the role's previous pass and wrote it again when it had, with no
-// exception (docs/conversation.md, "The rest of the briefing is cached as a
-// block of its own"). A management role has no tools and reads the repository
-// only through the harness, so the snapshot told it nothing it acts on.
+// exception. A management role has no tools and reads the repository only
+// through the harness, so the snapshot told it nothing it acts on.
 //
 // Set to 1 it turns the snapshot off, replacing any value the harness's own
 // environment carried through (Claude Code 2.1.322, read from its shipped code:

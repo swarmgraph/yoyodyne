@@ -417,7 +417,7 @@ bd ready
 
 `/work <beads-id>` runs an item in the background; `/status` says where it got
 to, `/diff` shows what it changed, and `/stop` ends it and cleans up. [The
-conversation](docs/conversation.md) covers the rest.
+conversation](docs/guides/conversation/the-conversation.md) covers the rest.
 
 ### Optional: publishing and auto-merge
 
@@ -443,7 +443,7 @@ is dropped.
 
 ## Further reading
 
-- [The conversation](docs/conversation.md) — proposals, steering, directives,
+- [The conversation](docs/guides/conversation/the-conversation.md) — proposals, steering, directives,
   and the other agents.
 - [How work flows](docs/work.md) — after you approve an item, and publishing.
 - [What comes back to you](docs/reporting.md) — cost, reports, and Slack.

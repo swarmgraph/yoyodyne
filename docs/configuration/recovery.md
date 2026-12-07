@@ -447,7 +447,7 @@ documentation first and specifications last, and the role is told which and how
 to read them; the role's instructions, the standing goals, the current work and
 the turn's own evidence never do. These bounds belong to the adapters and add
 no configuration key.
-See [request size protection](../conversation.md) for the
+See [request size protection](../guides/conversation/the-conversation.md) for the
 compaction and refusal behavior.
 ### Pinning an agent to a model version
 
@@ -1147,7 +1147,7 @@ merge request the forge dropped. A fourth action carries out no decision:
 `yoyo triage resume` promotes an approved change the environment stopped short
 of the target branch, spending nothing and asking nobody, because nothing about
 such a stop is a verdict —
-[the conversation guide](../conversation.md#resuming-an-approved-change-the-environment-stopped)
+[the conversation guide](../guides/conversation/the-triage-docket.md#resuming-an-approved-change-the-environment-stopped)
 says what it records and what refuses it.
 
 `yoyo triage rerun <run-id>` starts a fresh run of the item whose stopped run the
@@ -1616,7 +1616,7 @@ it will ever change to bring it back. Until then the development manager's
 docket still lists it, after every entry nobody has decided, saying until when.
 A wait that names the admitted work item it depends on takes no window from this
 age at all: it lasts until that item is closed or retired
-([how a wait names its item](../conversation.md#deciding-what-becomes-of-stopped-work)).
+([how a wait names its item](../guides/conversation/deciding-stopped-work.md#deciding-what-becomes-of-stopped-work)).
 
 `review_rounds_cap` bounds the review rounds one work item may accumulate in
 total — across repairs, across runs — past which triage may no longer hand it

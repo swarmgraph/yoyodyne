@@ -173,8 +173,8 @@ found. The list is replaced wholesale rather than merged, as `checks` is.
 **There is no default, and that is the point.** A project that names none is
 shown none, and the section says so — that what the product ships is not
 written down here, rather than that the repository holds no documentation.
-Yoyodyne's own documentation layout is eight generic paths (`docs/work.md`,
-`docs/reporting.md`, `docs/operations.md`, and five more), and a repository
+Yoyodyne's own documentation layout is sixteen generic paths (`docs/work.md`,
+`docs/reporting.md`, `docs/operations.md`, and thirteen more), and a repository
 that happens to hold a file at one of them means something else by it. Handing
 those to an adopting project's Lead Product Manager labeled "what the product
 ships" is a stranger's prose arriving as description of your product, so the
@@ -183,8 +183,7 @@ which it identifies by the Go module that repository declares, and every other
 project is shown what it names and nothing else.
 
 **What Yoyodyne itself carries**, from that set, is `README.md`; the six
-operator documents the README split put beside it — [the
-conversation](../conversation.md), [how work flows](../work.md), [what comes back to
+operator documents the README split put beside it — [the conversation guide](../guides/conversation/the-conversation.md), every file of it,, [how work flows](../work.md), [what comes back to
 you](../reporting.md), [artifacts, goals, and invariants](../artifacts.md),
 [operations and recovery](../operations.md), and [working on yoyo
 itself](../developing-yoyo.md) — and [the configuration reference](../configuration.md). It lives in
@@ -198,7 +197,7 @@ Manager — the set has to name it, and a test holds the set to documents this
 repository actually has, because a path that stops resolving is a surface the
 Lead Product Manager silently stops being given.
 
-**The set has a ceiling, and a margin under it that warns.** The eight
+**The set has a ceiling, and a margin under it that warns.** The
 documents are carried in full — that is the Lead Product Manager's decision, taken
 on yoyodyne-ifd.240 and kept on yoyodyne-ifd.403 — and what they add up to is
 measured against `ShippedDocumentationCeiling` in the same file, which is set

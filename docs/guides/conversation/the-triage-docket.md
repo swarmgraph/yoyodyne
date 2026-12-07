@@ -1,0 +1,261 @@
+---
+id: the-triage-docket
+kind: guide
+title: The triage docket
+covers:
+    - internal/triage
+    - internal/chat
+    - internal/orchestrator
+checked_at: 13f2b3178cce64ae49da0fd220e9cc69a8697e31
+built: built
+status: active
+revisions:
+    - action: created
+      by: architect
+      at: 2026-12-06T23:30:00Z
+      reason: moved from docs/conversation.md into the guides folder and split by reader, so no file is over about 60 KB
+---
+
+# The triage docket
+
+For an operator who wants to know how stopped work reaches the development
+manager. It answers what puts an entry on her triage docket, what an entry
+carries, how entries close, and three decisions she takes outside it: the
+brake's hold on intake, which of two machines' versions stands, and resuming an
+approved change. What she decides about each entry is in [deciding what becomes
+of stopped work](deciding-stopped-work.md).
+
+The development manager is given one more thing: the **triage docket**, the work
+that has stopped moving. It reaches that conversation the way the backlog
+reaches the Lead Product Manager's — carried in the context rather than by you
+noticing something went quiet. What she is shown is a window onto it, described
+below: the live entries, one per stopped run, every stoppage nobody has decided
+before any she has, oldest first with anything critical ahead, and a count of
+what did not fit.
+
+**A scheduled sweep carries it too.** The context is built when her conversation
+opens, and a [recurring task](../../configuration.md#recurring-tasks)'s pass
+resumes that conversation rather than opening it, so the docket she held was the
+one from whenever the conversation began. So every firing of a development
+manager's task — a summons from the intake brake included — builds the docket
+again and puts it in the message that wakes her, in the same listing her
+conversation carries, whether or not anything was delivered since her last turn.
+
+Four things put an item on it. A run stops with
+its change still there, an approved publication does not finish, dispatch
+declines to start an item whose stated prerequisites the tree does not meet, and
+a developer or a reviewer says the item cannot be met as it stands.
+
+The last is the only entry that is a judgement rather than an observation, and
+the only one raised before anything has been spent failing. Either role can say
+it in the round it reached — the developer as a landing outcome, the reviewer as
+a verdict — and the run ends there with nothing integrated and the item parked
+until its owner amends it and releases it, or she retires the raise. What she is
+being asked for is a decision about the item rather than about a change: replan,
+park, resequence, or redirect, and then what becomes of the raising run's change
+once the item is amended — [deciding what becomes of stopped
+work](deciding-stopped-work.md#deciding-what-becomes-of-stopped-work) says how a raise is decided.
+`docs/work.md` says what each role writes to raise one.
+
+A stopped run reaches the docket by either of two routes. Most of them end on a
+durable blocker, which dockets itself as the run stops, or which a `yoyo
+reconcile` sweep records and dockets for a run whose process died. The rest died
+before anything could record one — a push the remote refused, a backend that
+broke mid-attempt — and those are docketed on the reason they gave for dying,
+once the run is terminal and the change it made is still on its branch or in its
+worktree. The two are one class because they are one fact to whoever reads them:
+the work is still there and nothing is going to pick it up on its own.
+
+An unfinished publication is docketed too: one the harness already recorded as
+outstanding — a merge the forge dropped, or one it performed that could not be
+confirmed — and one that has simply been sitting unmerged past
+`triage.stuck_merge_age`, unless an update of it is due and
+[the epics the operator named](../../operations.md#which-epics-the-factory-works-on)
+refuse that update. A merge the forge is still holding is never docketed
+as only that: its entry carries the checks the last reconcile sweep read — which
+failed and on what files, and how far behind its target the head is — or says
+that no sweep has read them yet. A red one rarely stays queued long enough to
+be docketed at all, because the sweep brings a head that fell behind its target
+up to date and hands back one whose own change fails
+([operations](../../operations.md#recovering-interrupted-runs)). Nor does any other
+merge stay queued past that age: the sweep then asks the forge why it has not
+merged, withdraws it, and dockets the run as a stopped run whose line says what
+the forge reports holding it and what would let it land. A repair decided on it
+brings the kept change up to date with the target and queues the merge again,
+where the run can be replayed; the line names the re-run where it cannot.
+
+Each entry carries the evidence rather than a summary of it: the blocker in the
+words it was recorded in — or, for a death that recorded none, the failure the
+run gave, labelled as what it is so nobody goes to the item for words nobody
+wrote there — the reviewer's own findings, the check that was
+failing and what it printed, the branch and worktree that were preserved and
+whether they still exist, the developer session the run was working in, what the
+forge says about the merge, and the counters
+saying how many review rounds the item has accumulated against the configured
+cap and what a repair grant would be worth. A decision made without those last
+ones is a decision the cap then contradicts. The session is on the entry because
+a decision turns on it: a repair carries it on, and a re-run discards it along
+with whatever it left uncommitted — which is most of what there is to decide
+about a run [a stall stopped](deciding-stopped-work.md#deciding-what-becomes-of-stopped-work), where the
+entry says outright that the session is resumable and what continuing it costs.
+
+An entry states that something stopped; it decides nothing, and nothing decides
+it for the development manager. Docketing is keyed to what stopped, so a run
+that dockets its own ending and a sweep that settles it afterwards produce one
+entry between them, and a run that is merely parked — waiting out a usage limit,
+held by a directive, or paused by you — is never docketed at all, because it is
+owed a continuation rather than a decision.
+
+**A decision closes the entry it settled**, which is the other half of that
+lifecycle: an entry is created where work stops and closed where somebody
+decides. The docket is rebuilt from the durable records at every scan, so an
+entry nothing closed came back on every docket after it — and four of the seven
+decisions that settle a stoppage spend no budget, so nothing the harness reads could tell a stoppage
+somebody had settled from one nobody had looked at. The decision is recorded
+beside the entry rather than over it: the entry stays on the log, which is what
+stops the same stoppage being docketed a second time from the same records, and
+what a reader is shown is the join of the two. So the docket in that
+conversation is the stoppages nobody has decided about, and a settled one is
+neither listed there nor delivered again.
+
+**An entry closes with its item.** Every entry is about a work item, and a
+closed item asks nobody anything, so when the item is closed or retired the
+harness closes the entries standing for it, recording the decision
+`item-closed`, who closed the item and how, and when. That is every class but
+one: an unfinished publication asks about a merge the forge holds rather than
+about the item, which closes as its change is integrated while the merge can
+still be dropped or stuck afterwards. So that entry stays until the publication
+settles or the development manager decides it, `rearm` included. A run whose
+change lands, and the Lead Product Manager's `close` and `retire`, close the
+item's entries in the same act, and the Lead Product Manager is told how many.
+Every `yoyo reconcile` sweep lists the items the tracker holds as closed and
+closes any entry still standing for one. That catches an item closed by some
+other hand, the merge a sweep settles among them, and the entries left standing
+from before this existed. The sweep reports how many it closed
+(`closed_with_item` in `--json`). Nothing did this before.
+
+**What closing does not do is silence the same work stopping again.** A repair
+continues the run that stopped, so a repaired run that dies again is a fresh
+stoppage under the identifier the settled entry carries — and it is docketed,
+because what the decision settled was the stoppage rather than the run. The scan
+compares the two: work that stopped after the decision about it goes back on the
+docket with the blocker it stopped on this time — and is delivered into her
+conversation by the watching pass as the first stoppage was, since the record of
+that delivery is about the stoppage it delivered and not the run — and work
+nothing has happened to since stays settled. **A decision to `wait` is the one that lapses rather than
+settling anything**: it says nothing is to be done yet — the forge still has the
+merge, or the stopped run is waiting on something that moves without her — so
+the entry comes back once it has been sitting there for another
+[`triage.stuck_merge_age`](../../configuration.md#triage-thresholds), carrying what
+was decided last time so whoever gets it knows they have seen it. Until it comes
+back it is still listed, last, after every entry nobody has decided, saying until
+when, and the line counting what the docket could not list says how many of
+those are waits; once the wait runs out it is among the undecided again, at the
+age it had when it first stopped. A wait that names the work it waits on has no
+such window, and comes back when that work is closed instead, as the next
+section says. Neither kind comes back once the harness has taken the stopped
+work on itself — resumed its integration, continued it at its checks or after a
+stall, or confirmed its merge — or a later run of the item has held or landed
+its approved change: the harness's own closure replaces the wait, so
+a merge finished on her request does not return to her when the wait would have
+run out. **A repair or
+a re-run the harness tried to carry out and could not comes back the same way**:
+the entry is listed again carrying the decision she made and the gate that
+stopped it — which gate, what it said, and what would clear it — so a decision
+she recorded that is not happening is read as exactly that rather than as a
+stoppage nobody has looked at. What it asks of her is the gate; deciding the
+same stoppage again is what the budgets refuse. One waiting on a gate that
+clears by itself — your pause, your intake hold, a full harness — is listed
+worded as waiting, and it leaves the docket again the moment the decision
+fires, whichever hand fires it. [Recording a decision is what causes
+it](deciding-stopped-work.md#deciding-what-becomes-of-stopped-work) says what fires one.
+
+## Deciding the brake's hold on intake
+
+Two decisions of hers are about no run at all: this one, and which of two
+machines' versions of an item stands, described next. When the failure-storm brake holds
+intake — that many runs blocked in a row, with nothing landing between them —
+the poll that trips it summons her sweep out of its cadence with the runs that
+blocked and the reason each blocked in the message that wakes her, and what it
+asks first is what happens to the hold. She records that as a `brake` action,
+which names no item and takes one of three decisions: `release`, because the
+stops were verdicts on three changes rather than on the machine, and the
+watching session lifts the hold at its next poll; `probe`, to keep the hold and
+have the session start one probe run now, which reopens intake if it lands and
+keeps it held — and summons her again, with the probe's own stoppage — if it
+blocks; or `escalate`, to keep the hold and hand it to the Lead Product
+Manager, who decides whether intake reopens, which she makes with a report at
+`warning` severity so it reaches her. You are told and may release it, and it
+never waits on you: the brake summons the development manager, never you. The
+other way it is escalated is the harness's: the summons names which cycle of
+the loop it is and at what cycle the harness stops asking, and at
+`execution.brake_escalation_cycles` blocked probes with no escalation of hers
+the harness escalates the hold to the Lead Product Manager itself, after which
+a `probe` decision is refused and a `release` still lifts it. The decision lands on the hold's own
+record, naming her conversation and turn, and it lifts and starts nothing from
+the conversation: the watching session reads it at its next poll and acts. A
+`brake` decision aimed at a hold you placed is refused, because that switch is
+yours. The runs themselves are triaged as above, entry by entry, and neither
+kind of decision decides the other. Where she records no brake decision by
+`execution.brake_cooldown`, the session probes by itself; the whole of that is
+in [operations](../../operations.md#pausing-everything-and-resuming-it).
+
+## Deciding which of two machines' versions stands
+
+With team mode on, each forge check merges the tracker's export from the shared
+branch into this machine's tracker. Where two machines changed one item in ways
+that cannot be merged, the harness changes neither version, holds the item so
+nothing it chooses starts it, and puts a report on the development manager's
+list naming both versions ([the tracker between
+machines](../../operations.md#the-tracker-between-machines)). She settles it with a
+`keep_version` action naming the item and one of two decisions: `here`, to keep
+this machine's version, or `shared`, to keep the version in the shared export.
+The decision is recorded on the hold, naming her conversation and turn, and the
+conversation changes nothing else: the next forge check carries it out and ends
+the hold. Where the shared export removed the item, `shared` is refused, because
+the harness cannot remove an item from the tracker, and the hold stands; she keeps
+`here`, and asks the Lead Product Manager to retire the item if it should not go
+on. With team mode off, `keep_version` is refused, because no check would carry it
+out.
+
+## Resuming an approved change the environment stopped
+
+`yoyo triage resume <run-id>` is the one action here that carries out no
+decision, because the stoppage it answers asks for none. A change the reviewer
+approved can still stop short of the target branch for reasons that are not
+about the change: the primary checkout carrying an edit you had not committed, a
+tracker read that timed out under load, a forge or a network that went away.
+Each of those ends the run, and each used to reach the development manager as a
+stoppage to decide about — where every decision she could record spent something
+for it. A repair was refused outright, because the run recorded no findings,
+failing check, or refused paths to hand back; a re-run spent the item's re-run
+budget and bought a fresh run and a fresh review of a change nobody disputed.
+
+Two causes are resumed by the harness itself, with nobody typing the command.
+The first is the tracker, GitHub, or the network not answering — a reset
+connection, a tracker call killed at its time limit, a forge that went away. A dropped
+connection is waited out under the operating rules, and an approved change it
+stopped is waited out the same way. At each pull the harness's own pass over
+stopped work tries the same resume: it lists the target on the remote and reads
+the item from the tracker before it writes anything, and while either still
+does not answer it writes onto the run what it is waiting for and when it last
+tried, and tries again at the next pull. Once both answer it resumes the run
+exactly as the command would, charging nothing, and the change lands. The
+second is an approved change the merge queue let go without landing it, for
+something that says nothing about the change: the same pass resumes the run from
+its kept commit in the next free developer slot, ahead of fresh work, and the
+commit is admitted to the queue again. For both, `yoyo
+status`, the docket entry, the hold the pull reads, the factory health check,
+and the item's notes all say the harness resumes it by itself and name no
+command; `yoyo status` and the health check add what the last try was waiting
+for and when. A try that meets anything else — a worktree that is not as the
+harness left it, an item closed meanwhile — stops the harness trying: it writes
+why onto the run and the item, and the stop is then the development manager's
+like any other, with `yoyo triage resume` still the way to finish it once that
+is settled. A decision she records about such a stop is carried out instead of
+the harness's own try. Every other cause is resumed only when asked, as above.
+
+Everything you type as a command — `/status`, `/backlog`, `/show`, `/work`,
+`/reports`, `/refresh` — means the same thing in every conversation, because
+those are your authority carried out by the harness rather than anything the
+agent did.

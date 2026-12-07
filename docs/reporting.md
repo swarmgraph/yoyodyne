@@ -112,7 +112,7 @@ item* is runs: the conversations that steer them cost money too and are recorded
 just as durably, but attributing a conversation that discussed five items to any
 one of them is a judgement rather than a join, so it is left out here and said
 to be left out. The same holds for an
-[exchange](conversation.md#roles-asking-each-other-things): its record names the
+[exchange](guides/conversation/the-other-agents.md#roles-asking-each-other-things): its record names the
 product, the repository, the two roles in it, and the conversation the asker
 spoke from, and nothing that identifies a piece of work, so there is nothing to
 attribute it to rather than a judgement declined. Neither is left out of
@@ -994,7 +994,7 @@ outlives them: a run is settled and its worktree and branch are removed, and
 what it reported is still there for you to read.
 
 One entry in the pile is filed by the harness rather than by an agent: an
-[inter-role ask exchange](conversation.md#roles-asking-each-other-things) that reached the
+[inter-role ask exchange](guides/conversation/the-other-agents.md#roles-asking-each-other-things) that reached the
 round limit it was opened with closes as unresolved and escalates itself here, at
 `warning` severity, naming the two roles, the question, the rounds it spent, and
 what it cost. It is a report rather than a blocker for the same reason everything
@@ -1211,7 +1211,7 @@ admission citing the same report is checked against, and where one is found
 nothing is created and the result names the item that report already produced.
 `yoyodyne-ifd.274` and the closed `yoyodyne-ifd.229` were both admitted from one
 developer report, the second after the first had landed, and it cost a run that
-could not have succeeded — see [the conversation](conversation.md) for what else
+could not have succeeded — see [the conversation](guides/conversation/the-conversation.md) for what else
 a creation is refused for.
 
 That is what `/reports` and `yoyo reports` are showing you when they count the
@@ -2446,7 +2446,7 @@ where the pair was exported in the shell that started the harness.
 Replies go the other way, and what a reply is for is read before anything is
 written down. An instruction in a work item's thread, from somebody this project
 granted `direct-work` with a bound Slack member id, is recorded as a
-[directive](conversation.md#directives-and-the-work-they-pause) against that item
+[directive](guides/conversation/steering-the-work.md#directives-and-the-work-they-pause) against that item
 — the same record `yoyo directive record` writes, with the same pause semantics
 and the same resolution, so a run meets it whichever way it arrived. A question
 in the same thread — one ending with a question mark — is recorded as nothing
@@ -2478,7 +2478,7 @@ opened, or in a direct message with the app outside the thread of an ask, where
 it is answered as a question rather than as a decision typed in the wrong place. A question about where things stand
 is answered with the same four lines `yoyo status` prints, read from the same
 place rather than assembled a second way. Everything else reaches **the Lead Product
-Manager**, in the [same durable conversation](conversation.md) `yoyo chat` holds
+Manager**, in the [same durable conversation](guides/conversation/the-conversation.md) `yoyo chat` holds
 rather than in one this channel keeps of its own: a conversation begun at a
 terminal carries on in Slack and back, because both are clients of one record.
 The answer comes back in the Lead Product Manager's own name, in the thread it was

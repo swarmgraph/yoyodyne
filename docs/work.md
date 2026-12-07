@@ -232,7 +232,7 @@ not break. They supplement the standing goals, which apply to every item.
 Every admission also records a kind, `bug` or `feature`, as the item's tracker
 type; an admission that states neither is refused, and an item carrying the
 `bug` label reads as a bug. A survey names the open items with no kind, and an
-`update` gives one. See [the conversation guide](conversation.md) for the field.
+`update` gives one. See [the conversation guide](guides/conversation/the-conversation.md) for the field.
 
 An independent reviewer —
 its own provider invocation, able to read the worktree under review and to
@@ -527,7 +527,7 @@ A verdict of `repair` returns the findings to the same developer, up to
 records a blocker. That budget is not always the last word: a development
 manager who decides the change is worth another go can hand the item a grant of
 further attempts, and [`yoyo triage
-repair`](conversation.md#deciding-what-becomes-of-stopped-work) re-enters that
+repair`](guides/conversation/deciding-stopped-work.md#deciding-what-becomes-of-stopped-work) re-enters that
 run's repair loop on the change it already has rather than starting the item
 over. Its opposite is `yoyo triage rerun`, which starts a fresh run of the item
 for a change whose ground moved, from the change the stopped run kept where its
@@ -724,7 +724,7 @@ GitHub, or network that did not answer needs nobody: the harness tries the
 resume itself at each pull and resumes the run once they answer, as it does an
 approved change the merge queue let go for something that says nothing about the
 change, once a developer slot is free
-([the conversation guide](conversation.md#resuming-an-approved-change-the-environment-stopped)
+([the conversation guide](guides/conversation/the-triage-docket.md#resuming-an-approved-change-the-environment-stopped)
 says how). A refused credential needs nobody to say it is settled either: the
 harness asks GitHub with the same identity on its regular look at held work,
 never on a clock, and resumes the run itself at its promotion the first time
@@ -1222,7 +1222,7 @@ did not stop: `rerun` starts the item again from that change once the owner has
 released the parking, and `retire-raise` ends the raise where the amendment made
 the change moot. The owner's release ends the raise and clears any blocked
 status left while it stood, so a pull can select the item.
-[Deciding what becomes of stopped work](conversation.md#deciding-what-becomes-of-stopped-work)
+[Deciding what becomes of stopped work](guides/conversation/deciding-stopped-work.md#deciding-what-becomes-of-stopped-work)
 is the whole of it.
 
 An escalation takes no `blocked_by`. A developer that can name the impediment as
@@ -1546,7 +1546,7 @@ dependencies on work that closed and attributions the goals no longer state. She
 is refused by the same holds and reads them from the same records, so an item
 held after a stopped run is reported with its reason and left alone there too. What that
 looks like from the conversation is
-[backlog state that has stopped being true](conversation.md#backlog-state-that-has-stopped-being-true).
+[backlog state that has stopped being true](guides/conversation/proposals-and-the-backlog.md#backlog-state-that-has-stopped-being-true).
 
 Capacity is enforced where a run is reserved rather than by the scheduler, so two
 of these, or one of these and a `yoyo run` beside it, share one limit rather than
@@ -2344,7 +2344,7 @@ closed item, and the refusal says the item has to be reopened first or another
 decision recorded.
 
 [Deciding what becomes of stopped
-work](conversation.md#deciding-what-becomes-of-stopped-work) is the decision
+work](guides/conversation/deciding-stopped-work.md#deciding-what-becomes-of-stopped-work) is the decision
 side of it.
 
 **A run in flight can be stopped by the development manager as well as by
@@ -2354,7 +2354,7 @@ should never have been dispatched is one she records a `stop` decision about, in
 her sweep or her triage conversation, with her reason and the superseding item
 where there is one. Recording it is what stops the run, and nothing waits for a
 pass: the harness writes beside the run the same request your
-[`/stop`](conversation.md#steering-the-work-from-the-conversation) writes, naming her rather than you,
+[`/stop`](guides/conversation/steering-the-work.md#steering-the-work-from-the-conversation) writes, naming her rather than you,
 and the run honors it at its next step exactly as it honors yours — before
 its next developer attempt, before its checks, or before its review — ending
 cancelled with its branch and worktree preserved, and its developer slot free
@@ -2410,7 +2410,7 @@ pass holds neither the queue nor another role's firing, and every firing ends in
 a durable report that
 [`yoyo sweeps`](operations.md#reading-what-the-recurring-tasks-found) reads. A
 firing of a development manager's task carries the [triage
-docket](conversation.md#roles-asking-each-other-things) as it stands, read for
+docket](guides/conversation/the-other-agents.md#roles-asking-each-other-things) as it stands, read for
 that firing, in the message that wakes her. A
 project that schedules nothing has none of this and its passes are unchanged.
 
@@ -2418,7 +2418,7 @@ project that schedules nothing has none of this and its passes are unchanged.
 A tracker block it cannot read is refused whole, so nothing in it happens,
 while the rest of the reply is carried out. Most refusals
 never reach a pass: the refusal is
-[handed back inside the message that earned it](conversation.md#the-conversation),
+[handed back inside the message that earned it](guides/conversation/the-conversation.md#the-conversation),
 and the role reissues the block before its reply ends. What reaches a pass is a
 refusal on a message's last round, or one whose hand-back round never came back.
 That refusal opens the role's next turn in the harness's own words, but nothing
