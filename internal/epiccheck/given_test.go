@@ -285,6 +285,54 @@ func TestARestartBetweenReservingTheChecksAndTheirResultStartsThemOnce(t *testin
 	}
 }
 
+// Checks the harness stops part way, as it does when it restarts onto a new
+// build, are not a result: nothing is kept, no session is asked, and the check
+// stays under way, so made again it runs the checks again on the same commit and
+// gives the session only that run. A check that genuinely failed, naming no
+// failing test, is a result and is given as it is.
+func TestChecksStoppedByARestartRunAgainAndAreNeverGiven(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	naming := named(t, root)
+	cut := []runstate.MainCheckResult{{Command: "make test", Outcome: runstate.MainCheckFailed, Detail: "it ended cancelled with exit code -1 and named no failing test"}, {Command: "make vet", Outcome: runstate.MainCheckPassed}}
+	c, requests, order := withChecks(t, root, nil)
+	ctx, stop := context.WithCancel(context.Background())
+	c.RunChecks = func(context.Context, string, []string) ([]runstate.MainCheckResult, error) {
+		*order = append(*order, "run "+commit)
+		stop()
+		return cut, nil
+	}
+	_, _, err := c.Check(ctx, naming, "check-1", givenAt(t, root))
+	if !errors.Is(err, ErrChecksStopped) {
+		t.Fatalf("stopped part way the check answered %v", err)
+	}
+	if len(*requests) != 0 {
+		t.Fatalf("a session was asked about checks the harness stopped:\n%s", (*requests)[0].Prompt)
+	}
+	entry := entryOf(t, root, naming)
+	if id, underway := entry.CheckUnderway(); !underway || id != "check-1" || len(entry.Checks) != 0 {
+		t.Fatalf("after the stop the check is under way %t as %q, with %d kept", underway, id, len(entry.Checks))
+	}
+	if runs := entry.ChecksRunsReserved(); len(runs) != 1 || runs[0].Result != nil {
+		t.Fatalf("the stopped checks kept %+v", runs)
+	}
+	genuine := []runstate.MainCheckResult{{Command: "make test", Outcome: runstate.MainCheckFailed, Detail: "it ended failed with exit code 2 and named no failing test"}, {Command: "make vet", Outcome: runstate.MainCheckPassed}}
+	c, requests, order = withChecks(t, root, nil, genuine)
+	if _, _, err := c.Check(context.Background(), naming, "check-1", givenAt(t, root)); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(*order, ", "); got != "run "+commit+", judge" {
+		t.Fatalf("made again it did %q", got)
+	}
+	prompt := (*requests)[0].Prompt
+	if !strings.Contains(prompt, "- make test: failed; it ended failed with exit code 2 and named no failing test") || strings.Contains(prompt, "cancelled") {
+		t.Fatalf("the session is not given the run made after the restart alone:\n%s", prompt)
+	}
+	if _, underway := entryOf(t, root, naming).CheckUnderway(); underway {
+		t.Fatal("a check that was kept is still under way")
+	}
+}
+
 // A check that is owed is made even where the epic's budget refuses its next new
 // start, and its checks run.
 func TestACheckThatIsOwedIsMadePastTheBudget(t *testing.T) {
