@@ -8,66 +8,27 @@ supports:
 covers:
     - internal/developerslot/slot.go
     - internal/config/config.go
-checked_at: 4ad2dadc57753874226a2a8929dd52623affca2b
+    - internal/orchestrator/scheduleslots.go
+checked_at: 3331b9faec6fee865e9be38e6315d18def2415a3
+built: partly built
+parent: backlog-order-and-scheduler
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-10-29T02:40:20.979266Z
-      reason: 'yoyodyne-jsml: the operator asked on October 28 for a developer slot that works on its label. Rules that a slot may be dedicated to its label ahead of priority 0 work elsewhere. With nothing on its label it takes the ordinary order. Work on a change already written still goes first, under the operating rule. The status line says what the slot does, and a configuration with every slot dedicated is refused. Names one build piece. Rewritten from the refused draft, with the label name marked as a name.'
-    - action: amended
-      by: architect
-      at: 2026-11-19T05:37:16.004949Z
-      reason: 'yoyodyne-ifd.437.74: step 3 of the order for a freed dedicated slot now says that, within a priority, items the Lead Product Manager placed first come first, earliest placement first, then the rest oldest admitted, pointing to the design for placing an item first (reviewer report 5dca189a). One clause and one sentence; the decision is otherwise unchanged.'
-    - action: amended
-      by: architect
-      at: 2026-11-21T23:07:16.703833Z
-      reason: 'yoyodyne-ifd.428.189: the operator asked on Nov 21 to remove the rule letting priority 0 work go ahead of a labelled slot''s own work. Every slot that prefers labels now takes its labelled work first. A ready priority 0 item no slot prefers is taken by the next freed slot once it has waited a bounded time, one hour by default, 15 minutes to 24 hours. The refusal of a file with every slot dedicated is removed. Written work still goes first. Two build pieces named.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T00:14:59.727805Z
-      reason: 'Records the order among work on a change already written that the Lead Product Manager decided for runs whose checks have passed (one list by label, priority, longest wait), which existed only in code with repairs ahead of paused runs whatever their priority. Corrects how the settings are applied: the typed configuration write is not built (design review group 8, finding G8-16), so until it is they change by a reviewed change to the configuration file. Written from main fa4be0f71108.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T00:56:38.683041Z
-      reason: 'The operator declined the one hour wait on Nov 21 at 16:55 PST: no bounded wait for priority 0 work no slot prefers; the Lead Product Manager tells him when such work is not moving and she thinks it should, and may label it. Removes the setting, its record, the order step and the two waiting status lines; keeps one plain status line. A file with every slot dedicated stays accepted. Written from main 87c2de1e.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T14:55:24.32173Z
-      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this decision covers, the developer slot record and the configuration check on dedicated slots, both listed at main 4ad2dadc5775. The scheduler''s slot order file is not named because its folder listing was cut before it. The section is resent word for word; nothing the decision says changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-10-29T02:40:20.979266Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1928, for document-1928.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-11-19T05:37:16.004949Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3040, for document-3040.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-11-21T23:07:16.703833Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3350, for document-3350.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-11-22T00:14:59.727805Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3359, for document-3359.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-11-22T00:56:38.683041Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3364, for document-3364.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 5
-      by: harness
-      at: 2026-12-03T14:55:24.32173Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4580, for document-4580.1 under the automatic approval policy
+revision: 6
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-07T12:26:29.877292Z
+    reason: 'Placing every existing document in the document tree (yoyodyne-okuj): puts this decision under the backlog order and scheduler part, marks it partly built, and adds the scheduler file that carries out piece 1 to the code it covers. Checked at main d6b2537e: piece 1 (the scheduler''s order) is built; piece 2 is not, because the configuration still refuses a file with every slot dedicated. The section gains one paragraph saying so; the decision is unchanged.'
+approved:
+    policy: approvals.designs
+    revision: 6
+    by: harness
+    at: 2026-12-07T12:26:29.877292Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5375, for document-5375.1 under the automatic approval policy
 ---
 # A developer slot that prefers a label takes that label's work first
+
+Part of: backlog-order-and-scheduler
 
 This record answers three things the operator asked. On October 28, 2026 he asked for a developer slot that works on the `team-development` label (yoyodyne-jsml). On November 21, 2026 he asked that the rule letting any ready priority 0 item go ahead of a labelled slot's own work be removed outright (yoyodyne-ifd.428.189). Later that day he declined the bounded wait this record first added for priority 0 work no slot prefers, and asked instead that the Lead Product Manager tell him when such work is not moving and she thinks it should. It also records the order among work on a change a run has already written, which the Lead Product Manager decided for runs whose checks have passed (yoyodyne-ifd.428.188) and which until now existed only in code. It serves the goal that development runs nearly autonomously, and the goal that spend follows the work. It keeps whole the goal on configuration that leaves the safety rules in place, the goal on plain language, and the milestone goal that no hour passes with ready work waiting and a developer slot idle.
 
@@ -135,6 +96,8 @@ The typed configuration write that section 6 of [portable agent configuration](.
 - **Waiting for the typed configuration write before applying these settings.** The settings would then wait on unbuilt work; a reviewed change to the file is the path that exists today.
 
 ## Build pieces, for the development manager to carry out
+
+What the code does today, checked at main d6b2537e: piece 1 is built. The scheduler in `internal/orchestrator/scheduleslots.go` lets no priority 0 work go ahead of a slot's own labelled work, and its report names a priority 0 item that no slot's labels cover. Piece 2 is not built: `internal/config/config.go` still refuses a file with every developer slot dedicated, and its test still expects that refusal. The decision below is unchanged.
 
 **Piece 1: the scheduler's order.** It covers:
 

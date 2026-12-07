@@ -8,22 +8,26 @@ covers:
     - internal/config
     - internal/backend/claudecode
     - internal/runstate/install.go
-checked_at: 9cbba6d8bedfd7d437ed8d45261630e5b3a90867
+checked_at: d6b2537e6fad15bc9fa31a4da458e17010e73fd1
+built: partly built
+parent: configuration
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T02:16:49.188706Z
-    reason: The run-stops guide move (yoyodyne-9gtg) removes docs/run-stops.md, which the opening paragraph linked to (reviewer report c309020f). This record quotes the guide as it stood at commit eaa9f53c, so it now names the guide and that commit in plain words instead of linking to a file that moves. Nothing else changes.
+    at: 2026-12-07T12:23:43.185198Z
+    reason: 'yoyodyne-okuj: places this record in the document tree under the configuration part, where a project''s settings and their bounds now live, and marks it partly built. Checked against main 74d42959: the rule holds and the limits kept in code are still in code, but none of the new settings in build pieces 1, 2, 3 and 5 exist in internal/config, and the silence limit is still fixed in the adapters. A short section under Build pieces says so; the pieces themselves and the rest of the record are unchanged. The covers list is given whole and is unchanged.'
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-07T02:16:49.188706Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5268, for document-5268.1 under the automatic approval policy
+    at: 2026-12-07T12:23:43.185198Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5372, for document-5372.1 under the automatic approval policy
 ---
 # Which limits stay in code and which a project sets
+
+Part of: configuration
 
 Decided by the architect on November 11, 2026 at 10:25 PST and recorded on November 13, 2026, for the ruling on limits held in code (yoyodyne-ifd.429.157). On November 11 the operator learned that the reviewer's 256 KiB limit is fixed in code. He asked whether other values like it are. This record answers limit by limit, from the run stops guide, what stops a run, as it stood at commit eaa9f53c.
 
@@ -130,3 +134,7 @@ The run stops guide is the only list of these limits, and nobody has searched th
 5. Work item context size is read from configuration. The work item context and the reviewer's diff limit are refused past 512 KiB together, when either is written and when the configuration loads, naming both values and the 512 KiB; the rule reads the configured size in place of the fixed 256 KiB. A test measures the largest work item context this repository has sent against the lower bound.
 
 Each piece updates the run stops guide row it changes, from fixed in code to its setting, and the configuration guide entry giving the key, its default and its bounds. Tests cover the default, a set value, and the refusal at each bound.
+
+### What the code does today
+
+Checked against main at commit 74d42959 on December 7, 2026. The rule above is followed: the limits listed as already set by the project are settings, and the limits listed as staying in code are still in code, such as the merge queue batch bounds, whose comment in the configuration code points to this record. Pieces 1, 2, 3 and 5 are not built: the configuration code has no setting for the command times, the dead claim, the parked run grace, the promotion lease wait, the transport recovery window, provider silence or the work item context size. The five-minute silence limit is still held in each provider adapter, as the configuration's time limits file says. Whether piece 4's search was done has not been checked. That is why this record is marked partly built.
