@@ -1,30 +1,38 @@
-<!--
-Landed by yoyodyne-ifd.117.2, tranche 2 of the configuration.md split, and
-brought up to date with docs/configuration.md by yoyodyne-ifd.117.9, which left
-that file unchanged. 117.9 carried across the old file's current wording for
-every section here and added the two sections written under Product
-specifications since the split: Where the code is, and
-documents.upkeep_weekly_budget. Where this guide had been edited after the
-split and the old file had not, the newer wording here was kept.
-
-"What Yoyodyne itself carries" names ../configuration.md rather than this
-guide: HarnessShippedDocumentation in internal/contextbundle/product.go still
-lists docs/configuration.md and none of the guides.
-
-"The configuration index ... lists the other guides" below is a forward claim:
-configuration.md becomes the index in a later piece of the split.
-
-Links: a relative path out of docs/configuration/ gains a ../ prefix, and a
-link into a section a guide now holds points at that guide.
--->
+---
+id: artifacts
+kind: guide
+title: Configuring artifact homes, identity, and ownership
+covers:
+    - internal/config
+    - internal/artifact
+    - internal/artifacthome
+    - internal/amendment
+    - internal/protectedpath
+    - internal/contextbundle
+checked_at: d04f66e57504ebf6c8c3cc71a6eff96fd7a6dd35
+built: built
+parent: configuration
+status: active
+revision: 0
+changed:
+    action: created
+    by: architect
+    at: 2026-12-07T10:00:00Z
+    reason: "Moved from docs/configuration/artifacts.md into the guides folder (configuration move, the artifacts guide, yoyodyne-fxc0.7), and the sections it duplicated deleted from docs/configuration.md. The text is moved, with an opening paragraph added, links corrected for the new folder, and each use of a retired word reworded in plain words."
+---
 # Configuring artifact homes, identity, and ownership
 
-Where every role reads the product's intent from, which files count as code,
-what keeping documents true may spend in a week, what identifies a document, how
-an approval is recorded, who may change which document, and what a developer's
-change is refused from touching.
+Part of: configuration
 
-[The configuration index](../configuration.md) lists the other guides.
+This guide is for an operator setting up or changing, in
+`.yoyodyne/config.yaml`, where the product's documents live and who may change
+them. It answers where every role reads the product's intent from, which files
+count as code, what keeping documents true may spend in a week, what identifies
+a document, how an approval is recorded, who may change which document, which
+paths a developer's change is refused from touching, and how a role proposes a
+change to a document it does not own.
+
+[The configuration reference](../../configuration.md) holds the settings this guide does not.
 
 ## Product specifications
 
@@ -61,7 +69,7 @@ the identity and the approval the goals have: one that is neither the brief nor
 the goals is governed by `approvals.goals` rather than by `approvals.designs`,
 because it is product intent by where it is filed. And two documents there that
 contradict each other are reported by
-[`yoyo stale`](../guides/configuration/goals.md#what-a-change-upstream-leaves-stale), naming both.
+[`yoyo stale`](goals.md#what-a-change-upstream-leaves-stale), naming both.
 
 A **specification** is one Markdown file that opens with an introduction saying
 what the thing is and why it exists, and states the goals that serve it after
@@ -132,7 +140,7 @@ section count as the goals when there is no goals document — that is where the
 shape above already puts them, and a project that wrote them there has written
 them; once a goals document exists, that document is what the goals are read
 from and the brief's section is not named beside it. What the Lead Product Manager
-does with that signal is the [persona's](../guides/configuration/agents.md#personas) — the built-in one opens a
+does with that signal is the [persona's](agents.md#personas) — the built-in one opens a
 project with no brief or goals by asking what the product is for and offering to
 draft them, and a project that wants something else replaces that guidance like
 any other part of the persona.
@@ -145,7 +153,7 @@ and the help every command prints. It is carried in a section of its own,
 labeled as description of the implementation as built and never as authority
 about intent. That is the whole of what is delivered in its context: no source
 and no design document arrives there, and nothing runs a command. What it may
-additionally do is [read one named path at a recorded commit](../guides/configuration/agents.md#reading-the-repository-from-a-conversation)
+additionally do is [read one named path at a recorded commit](agents.md#reading-the-repository-from-a-conversation)
 — a source file or a design among them — which arrives under the same
 description-not-intent label, one path at a time, and only when it asks.
 
@@ -184,17 +192,17 @@ which it identifies by the Go module that repository declares, and every other
 project is shown what it names and nothing else.
 
 **What Yoyodyne itself carries**, from that set, is `README.md`; the six
-operator documents the README split put beside it — [the conversation guide](../guides/conversation/the-conversation.md), every file of it, [how work flows](../work.md) with the guides moved out of it under
+operator documents the README split put beside it — [the conversation guide](../conversation/the-conversation.md), every file of it, [how work flows](../../work.md) with the guides moved out of it under
 `docs/guides/work`, [what comes back to
-you](../guides/reporting/README.md), every file of it and what is still in `docs/reporting.md`, [artifacts, goals, and invariants](../artifacts.md),
-[operations and recovery](../operations.md), and the four guides to [working on yoyo
-itself](../guides/developing-yoyo/running-the-checks.md): running the checks,
-[what the checks hold](../guides/developing-yoyo/what-the-checks-hold.md), [cutting a
-release](../guides/developing-yoyo/cutting-a-release.md) and [the tracker version CI
-pins](../guides/developing-yoyo/the-tracker-ci-pins.md) — and [the configuration reference](../configuration.md). It lives in
+you](../reporting/README.md), every file of it and what is still in `docs/reporting.md`, [artifacts, goals, and invariants](../../artifacts.md),
+[operations and recovery](../../operations.md), and the four guides to [working on yoyo
+itself](../developing-yoyo/running-the-checks.md): running the checks,
+[what the checks hold](../developing-yoyo/what-the-checks-hold.md), [cutting a
+release](../developing-yoyo/cutting-a-release.md) and [the tracker version CI
+pins](../developing-yoyo/the-tracker-ci-pins.md) — and [the configuration reference](../../configuration.md). It lives in
 `HarnessShippedDocumentation` in `internal/contextbundle/product.go`, and it is
 deliberately narrower than the README's [further-reading
-index](../../README.md#further-reading): the provider-plugin format, the
+index](../../../README.md#further-reading): the provider-plugin format, the
 coined-term register, the Slack setup, the release notes, the setup skill, and
 the design are all reachable from there and none of them is carried here. So
 adding a document to that index does not thereby show it to the Lead Product
@@ -218,7 +226,7 @@ its standing: the briefing states it, the conversation's record keeps it with
 the picture it was taken for (`yoyo agent list` prints it beside the picture's
 commit), and a refresh records it on the event. Over the three weeks to
 2026-09-19 the ceiling was a budget the set was always within bytes of, raised
-four times, and every documentation edit failed the gate on a sentence
+four times, and every documentation edit failed that test on a sentence
 unrelated to it; a reported margin under a distant ceiling is what replaced
 that.
 
@@ -236,7 +244,7 @@ Manager saw the specifications and the tracker and nothing else, narrowed on
 statement about the product. What that bought is real and is kept: description
 does not arrive labeled as intent, and it never will again while the section
 carries its label. What it cost was underestimated. On 2026-08-18 the Lead Product
-Manager did not know `bin/yoyo-status` or `yoyo cost` existed until the operator
+Manager did not know bin/yoyo-status or `yoyo cost` existed until the operator
 described them, drafted a work item that mis-assumed which surfaces existed, and
 could not evaluate a formatting question about two real outputs it had never
 seen — three failures in one day of the operator's routine interface needing the
@@ -250,7 +258,7 @@ half of `docs/` that made description reachable as intent in the first place.
 Reconciling accumulated documentation against the code belongs to a role that
 reads the code, and the harness still does not have one. What it has since
 gained is narrower: a management role can [read one named path at a recorded
-commit](../guides/configuration/agents.md#reading-the-repository-from-a-conversation), which lets the Lead Product
+commit](agents.md#reading-the-repository-from-a-conversation), which lets the Lead Product
 Manager check a document before it advises about it rather than sweep the tree
 for contradictions. Point `specifications` at a wider directory if you would
 rather have the breadth than the authority; the confinement rule is the only
@@ -286,7 +294,7 @@ setting is read each time the question is asked, so a change needs no restart.
 **`documents.upkeep_weekly_budget`** is the most, in dollars, the harness
 spends on keeping documents true of the code in one week: the quick check after
 each landing, the scheduled document pass and the revisions it writes, and
-`yoyo document update`, together, by provider reported cost ([the scheduled document pass and the weekly budget](../artifacts.md#the-scheduled-document-pass-and-the-weekly-budget)):
+`yoyo document update`, together, by provider reported cost ([the scheduled document pass and the weekly budget](../../artifacts.md#the-scheduled-document-pass-and-the-weekly-budget)):
 
 ```yaml
 documents:
@@ -321,7 +329,7 @@ Each home is walked to any depth, and every `.md` file inside one is an
 artifact. Two names are not: a `README.md`, which is a directory index rather
 than intent anything refers to, and everything inside the invariants directory,
 which sits inside the decisions home by default and carries
-[its own identity scheme](../guides/configuration/goals.md#architectural-invariants). A home that does not exist
+[its own identity scheme](goals.md#architectural-invariants). A home that does not exist
 is not an error — a project that has not written its designs down yet records no
 design artifacts.
 
@@ -335,7 +343,7 @@ the owner proposes an amendment and waits, per the [ownership table](#who-may-ch
 own edit is never refused, and what it is is reported — a revision recorded under
 a role that does not own the document is an unauthorized revision every load
 names, and what a change leaves stale downstream is
-[`yoyo stale`](../guides/configuration/goals.md#traceability-references-and-orphans)'s to report. An index that is
+[`yoyo stale`](goals.md#traceability-references-and-orphans)'s to report. An index that is
 already there is left alone, `--force` included, because it is the project's own
 prose rather than something `init` generated; `yoyo doctor` reports one that is
 missing or has stopped stating the three things, and `yoyo setup` offers to write
@@ -381,7 +389,7 @@ owner's.
 | Field | Meaning |
 | --- | --- |
 | `id` | The stable identity, and the file's own name: `v1-goals` lives in `v1-goals.md`. Lower-case letters, digits, and hyphens. |
-| `kind` | `brief`, `goals`, `non-goals`, `rules`, `design`, `specification`, `decision`, `part`, or `guide`. A `rules` document records the standing rules the operator gave as directives, so every role reads them as product intent. A `part` is a part description, filed in `docs/parts` ([part descriptions](../artifacts.md#part-descriptions)). A `guide` is written for a person using or running the product, filed in `docs/guides`. |
+| `kind` | `brief`, `goals`, `non-goals`, `rules`, `design`, `specification`, `decision`, `part`, or `guide`. A `rules` document records the standing rules the operator gave as directives, so every role reads them as product intent. A `part` is a part description, filed in `docs/parts` ([part descriptions](../../artifacts.md#part-descriptions)). A `guide` is written for a person using or running the product, filed in `docs/guides`. |
 | `title` | One line naming what the document is. |
 | `supports` | The artifacts upstream of this one, by id: the goal a design serves, the brief a goal serves. Optional — the brief is the root and supports nothing. |
 | `built` | How much of what it describes the code does: `proposed`, `partly built`, or `built`, and no other value. Carried by designs, specifications, decisions, part descriptions and guides, and refused on any other kind. A revision that leaves it out keeps it. A document of those kinds without it is listed by `yoyo document due` as needs review, "built not stated". |
@@ -389,7 +397,7 @@ owner's.
 | `status` | `draft` (written, not yet active), `active` (what the product currently intends), `superseded` (replaced by a later artifact), or `retired` (stopped applying, not replaced). |
 | `revision` | The number of the latest revision, counting from zero. Revision numbers are never reused, so an approval names one for good. |
 | `changed` | The latest revision that said something: what changed (`created`, `amended`, `superseded`, `retired`), the role it was recorded under, when, and why. A revision that only gives a goals document's goals their identifiers raises `revision` and leaves `changed` as it was. The role must be the one that [owns the kind](#who-may-change-an-artifact). A creation or an amendment may also say what it did to the product's intent — `intent: consistent` or `intent: fundamental` — which on a document of the product's intent decides [whether it is approved without you](#approving-a-document). |
-| `amended` | Written only where the latest amendment, supersession or retirement is not the revision `changed` names: that revision, with who, when, why and the intent. [`yoyo stale`](../artifacts.md#what-a-change-upstream-leaves-stale) reads it, so a later revision never hides an amendment upstream. |
+| `amended` | Written only where the latest amendment, supersession or retirement is not the revision `changed` names: that revision, with who, when, why and the intent. [`yoyo stale`](../../artifacts.md#what-a-change-upstream-leaves-stale) reads it, so a later revision never hides an amendment upstream. |
 | `approved` | Optional: the latest [approval of the document](#approving-a-document), naming the revision it was given for. |
 | `since` | Written beside `approved`: how many revisions after the approved one changed what the document says without being delegated to the Lead Product Manager. The harness counts it as it records each revision, and the approval state reads it. |
 
@@ -401,7 +409,7 @@ document replaces it with the form above. A header carrying both forms, or a
 Everything below the frontmatter is the document, and nothing about it is
 prescribed here: a brief, a goals document, and a decision record have nothing in
 common structurally. The one exception is a part description, which has six
-sections and a size limit ([part descriptions](../artifacts.md#part-descriptions)). A specification's own prose contract is the
+sections and a size limit ([part descriptions](../../artifacts.md#part-descriptions)). A specification's own prose contract is the
 [introduction-then-goals shape](#product-specifications), which is checked
 separately.
 
@@ -432,7 +440,7 @@ There is no `yoyo artifact create` or `amend`, unlike the invariant commands: an
 artifact's content is written by the role that owns it — by hand, or from its
 conversation as a typed write, which the harness files with the frontmatter
 generated and confirms as the document's approval policy says ([writing a document from a
-conversation](../artifacts.md#writing-a-document-from-a-conversation)). What the harness owns is refusing a
+conversation](../../artifacts.md#writing-a-document-from-a-conversation)). What the harness owns is refusing a
 document whose identity is missing, malformed, or claimed by something else,
 [reporting a change recorded by a role that does not own it](#who-may-change-an-artifact),
 and [recording your approval](#approving-a-document).
@@ -469,7 +477,7 @@ directory included — is never confirmed by the harness, whatever those setting
 say: it is approved by the Lead Product Manager where she records the creation
 or revision as consistent with intent with its directing work item, and is yours
 to approve otherwise, as below — a new goals document or brief, and a revision
-of either that adds or removes a goal or was not approved as it stood before it, among them however it is marked. [Writing a document from a conversation](../artifacts.md#writing-a-document-from-a-conversation)
+of either that adds or removes a goal or was not approved as it stood before it, among them however it is marked. [Writing a document from a conversation](../../artifacts.md#writing-a-document-from-a-conversation)
 describes restart recovery and failures returned to the owner.
 
 `at` is when the approval was **recorded**, which is not always when it was given
@@ -514,7 +522,7 @@ process the harness launches for a role carries `YOYODYNE_AGENT_ROLE`, and
 `approve` refuses a process that carries it before it opens the store —
 `yoyo artifact approve is refused from a process the harness launched for the
 developer: a person approves an artifact, and an agent's process is not one` —
-as [`yoyo pause`, `yoyo resume`, and `yoyo release`](../operations.md#pausing-everything-and-resuming-it)
+as [`yoyo pause`, `yoyo resume`, and `yoyo release`](../../operations.md#pausing-everything-and-resuming-it)
 do. Behind that, the write it would have made is to a protected path, which the
 harness refuses in a run's change whatever ran the command — tested end to end
 by a developer run whose change carries a forged approval in
@@ -571,7 +579,7 @@ the Lead Product Manager as `intent: consistent`, with a reason that opens with
 the work item that directed it, leaves the document approved: work naming its
 goals is admitted exactly as before, `yoyo artifact show` says the approval
 stands through that many rewordings, and
-[`yoyo stale`](../artifacts.md#what-a-change-upstream-leaves-stale) lists it as a
+[`yoyo stale`](../../artifacts.md#what-a-change-upstream-leaves-stale) lists it as a
 rewording rather than an amendment. One she writes from her conversation is
 recorded as approved by her, not by you and not by a setting:
 
@@ -617,7 +625,7 @@ and `approvals.goals` are `human` by default and `approvals.designs` is
 `automatic`, deliberately rather than by inheritance: the brief and the goals are
 what you state and what everything else traces back to, while a design serving an
 approved goal is the architect's judgement about how, and approving each one is
-the per-change gate autonomy is the absence of. Approving the goals is the one
+the routine approval of each change that autonomy is the absence of. Approving the goals is the one
 approval that then carries weight elsewhere, because it is what work is admitted
 against. `approvals.goals` covers the
 non-goals with the goals, because a bound on intent nobody approved is as much
@@ -635,11 +643,11 @@ consistent with intent as above, whatever the setting says, and `yoyo artifact
 list` and `show` say it is yours to approve while it waits on you, naming the
 setting they set aside.
 
-**Recording an approval gates one thing: what reaches the work queue.** An
+**Recording an approval decides one thing: what reaches the work queue.** An
 unapproved document still loads, still governs what is downstream of it, and
 stops nothing that reads it. What your approval of the goals decides is whether
 work serving them is admitted without asking you — see
-[what reaches the queue](../guides/configuration/goals.md#what-reaches-the-queue). Everywhere else, an
+[what reaches the queue](goals.md#what-reaches-the-queue). Everywhere else, an
 amendment after approval changes what is reported about the document rather than
 what is allowed, and what `human` buys you is that the difference is visible — in
 the document, in the listings, and in `--json`, where each artifact's `state` is
@@ -654,7 +662,7 @@ weaken.
 | Kind | Owner | Every other role |
 | --- | --- | --- |
 | `brief`, `goals`, `non-goals`, `rules` | Lead Product Manager | Asks questions and [proposes amendments](#proposing-a-change-to-a-document-you-do-not-own) |
-| `design`, `specification`, `decision`, `part` | Architect | Identifies risks, asks questions, and [proposes amendments](#proposing-a-change-to-a-document-you-do-not-own); a developer whose change makes a part description untrue corrects it in that change, all but its rules ([part descriptions](../artifacts.md#part-descriptions)) |
+| `design`, `specification`, `decision`, `part` | Architect | Identifies risks, asks questions, and [proposes amendments](#proposing-a-change-to-a-document-you-do-not-own); a developer whose change makes a part description untrue corrects it in that change, all but its rules ([part descriptions](../../artifacts.md#part-descriptions)) |
 
 The development manager appears in neither row, because it owns no repository
 document: its decomposition is Beads work rather than Markdown. Nothing here
@@ -679,7 +687,7 @@ either that was not approved as it stood before it, which wait for you however
 they are marked. A new or revised document of any other kind, and a
 change of the product's intent, still waits for your confirmation, and once you give it lands through the same reviewed run; nothing
 is left in your checkout for you to commit — see [writing a document from a
-conversation](../artifacts.md#writing-a-document-from-a-conversation). A role that
+conversation](../../artifacts.md#writing-a-document-from-a-conversation). A role that
 names a kind it does not own, or a home its kind is not filed in, is refused
 before anything is confirmed and before you are asked about it. There is still no `yoyo artifact create`: a
 command would need the document's prose typed at a shell, which is the
@@ -687,7 +695,7 @@ transcription the typed action exists to end.
 
 **Reading.** A document whose header records a change by a role that does
 not own it is **reported every time the artifacts are loaded**, as an
-`unauthorized-revision` beside the [broken relationships](../guides/configuration/goals.md#traceability-references-and-orphans),
+`unauthorized-revision` beside the [broken relationships](goals.md#traceability-references-and-orphans),
 naming the file and which entries crossed: the `changed` line of a short header,
 or every entry of a header in the older long form. It is the half that catches a
 hand-edited header, wherever it came from.
@@ -701,7 +709,7 @@ report stands until the owner's next write, which records the owner on the
 
 **A third place, and the one that catches an editor.** Both halves above are
 about the document — who wrote it, and what its log says. Neither notices a
-developer that simply opens the file. That is what the protected-path gate below
+developer that simply opens the file. That is what the check on protected paths below
 is for, and it is why an agent with an editor in its worktree is no longer the
 open case it was: the edit is refused before anybody reviews it, whatever the
 revision log does or does not say about it.
@@ -727,21 +735,21 @@ rewrite.
 
 **The tracker's export is refused the same way.** A worktree is given your
 checkout's own `.beads/issues.jsonl` and that copy is
-[held out of the run's change](../guides/work/running-an-item.md) with Git's skip-worktree bit — which
+[held out of the run's change](../work/running-an-item.md) with Git's skip-worktree bit — which
 lives in the worktree's index under `.git`, a directory the developer's sandbox
 grants writes to. One `git update-index --no-skip-worktree` inside the run would
 turn the refreshed export into a modification the harness commits, promotes, and
-conflicts every other run against, so the export joins this gate: a diff
+conflicts every other run against, so the export joins this check: a diff
 containing it is refused, and the refusal names what the file is and how it got
 there rather than only the path. The paths refused are the exports the harness
 refreshes, so the two never drift apart.
 
-**How it behaves.** The gate runs in front of the deterministic checks, on every
+**How it behaves.** The check runs in front of the deterministic checks, on every
 attempt, over every path the change touches — tracked, untracked, and both sides
 of a move. A change that touches one of these paths without a grant is refused
 and handed back to the same developer inside the same repair loop a failing check
 uses, spending from the same budget, and the refusal names how a grant is made.
-Where the product [reports to Slack](../guides/slack/slack-setup.md), each refusal handed back
+Where the product [reports to Slack](../slack/slack-setup.md), each refusal handed back
 is also said in the item's thread, in the developer's voice, naming the refused
 paths, what the item grants, and the grant line that would admit them — so a
 repair round spent on it is a round with a stated reason rather than one only
@@ -769,14 +777,14 @@ phrase an item could produce by accident.
 
 **Which fields count, and why it is not "whoever wrote it".** A grant is read
 from the item's **title, description, design guidance, and acceptance criteria**,
-and **not from its notes**. The gate does not ask who typed a grant — it cannot,
+and **not from its notes**. The check does not ask who typed a grant — it cannot,
 because the tracker records no authorship the harness could check. What it relies
 on instead is *when*: those four fields exist before the run starts and no part of
 the harness writes to them, so a grant in one of them predates the change it
 admits. The notes are the opposite — the harness appends each run's own record
 there, including the reviewer's summary and findings — so a grant read from the
 notes could be an agent's own prose, admitted to the next run of the same item.
-That is the case this gate exists to stop, so the notes do not count.
+That is the case this check exists to stop, so the notes do not count.
 
 The practical consequence: **a grant written into the notes silently does not
 count.** A run refused despite an item that plainly names the path is usually
@@ -793,9 +801,9 @@ against it. One item spent three rounds there before this was recorded anywhere.
 
 | Beyond any grant | Refused by |
 | --- | --- |
-| `.claude/settings.json` | Claude Code |
-| `.claude/settings.local.json` | Claude Code |
-| `.yoyodyne/roles/` | Yoyodyne, absolutely |
+| .claude/settings.json | Claude Code |
+| .claude/settings.local.json | Claude Code |
+| .yoyodyne/roles/ | Yoyodyne, absolutely |
 
 So the harness refuses a creation, an update, or a proposal whose text grants one
 of these, and the refusal names who refuses it: what is wrong is not the item's
@@ -810,20 +818,20 @@ one could widen its own authority — the one thing
 `configuration-never-grants-authority` forbids. The rest of `.yoyodyne/` is
 default-deny with the item as the way out; this directory has no way out at
 all, decided change or not
-([configurable workflows](../designs/configurable-workflows.md#the-authority-model)).
-A grant naming `.yoyodyne/roles` or anything inside it is refused at the same
+([configurable workflows](../../designs/configurable-workflows.md#the-authority-model)).
+A grant naming .yoyodyne/roles or anything inside it is refused at the same
 three doors and by the run before it claims the item, and a change touching the
-directory is refused by the diff gate **whatever the item grants** — a grant of
+directory is refused by the check on protected paths **whatever the item grants** — a grant of
 `.yoyodyne`, which is still how an item admits the rest of the configuration,
 does not reach inside it. The comparison folds case, because on a
-case-insensitive filesystem `.yoyodyne/Roles/` is the same directory. A person
+case-insensitive filesystem .yoyodyne/Roles/ is the same directory. A person
 changes a role definition by hand, and the operator's activation is what makes
 it effective.
 
 **The `intake` section of the configuration is beyond a grant too, though the
 file around it is not.** It says where the harness reads messages from, which
 rules decide what they start, and who is asked about them, and it is the
-operator's alone ([scheduled message intake](../designs/scheduled-message-intake.md),
+operator's alone ([scheduled message intake](../../designs/scheduled-message-intake.md),
 section 1). A grant of `.yoyodyne/config.yaml` or of `.yoyodyne` still lets a run
 change the file's other settings. Wherever the change touches that file (or the
 older `.yoyodyne.yaml`), the harness reads the `intake` section from the copy at
@@ -845,8 +853,8 @@ reach an item through the tracker's own command. So the run asks the same
 question itself, over all four fields, before the item is claimed: a run that
 would start on such an item refuses to start, which is the same refusal one step
 later and still before a single repair round is spent. That is also what covers
-an item admitted before this gate existed. The developer contract names the same
-paths for the case no gate can catch — an item that describes the work without
+an item admitted before this check existed. The developer contract names the same
+paths for the case no check can catch — an item that describes the work without
 granting anything, whose developer would otherwise spend attempts looking for a
 way in.
 
@@ -857,7 +865,7 @@ something meets the wall and reports it. The role-definitions row is not one of
 them: it is this harness's own refusal, decided in the design rather than met by a
 run, and it is absolute by that decision.
 
-**A done-condition is never written against one of these homes.** The gate
+**A done-condition is never written against one of these homes.** The check
 above refuses a diff; what it cannot refuse is an item whose *done-condition*
 lives in a document the run may not write — "the design's query list marks the
 query as existing", "reconcile the design document's `yoyo status` entry", "her
@@ -900,8 +908,8 @@ question of the item it is handed, over the acceptance criteria as well, before
 it claims the item, and refuses to start rather than parking on the condition
 afterwards — which is what covers an item whose criteria were written with the
 tracker's own command, and an item admitted before this existed. Neither check
-reaches `.claude/settings.json`, `.claude/settings.local.json`, or
-`.yoyodyne/roles/`, which stay beyond any grant as above. [How work flows](../guides/work/running-an-item.md#what-an-item-may-ask-of-a-run)
+reaches .claude/settings.json, .claude/settings.local.json, or
+.yoyodyne/roles/, which stay beyond any grant as above. [How work flows](../work/running-an-item.md#what-an-item-may-ask-of-a-run)
 states the rule from the item's side.
 
 **The configuration directory is read the same way, by path alone.** A
@@ -912,7 +920,7 @@ reverted and every repair attempt goes on it. The fixes are the grant, where the
 change is already decided, or an executor naming the conversation of the role
 whose work the change is, which keeps the item from ever being selected for a run.
 Naming the directory itself or a folder inside it names no file and is not read,
-and the role definitions under `.yoyodyne/roles/` stay beyond every grant: they
+and the role definitions under .yoyodyne/roles/ stay beyond every grant: they
 are refused exactly as before.
 
 **What a grant does not do.** It admits the path; it does not decide what is
@@ -920,7 +928,7 @@ written into it. The legitimate use of the exception is recording a change
 somebody already decided — an approved amendment, an operator's decision — never
 delegating the deciding, so a grant should name that decision, and the reviewer
 is instructed to look for it: a granted path whose item names no decided change
-behind the grant is a finding at major severity or higher. The gate is a string
+behind the grant is a finding at major severity or higher. The check is a string
 comparison and cannot ask this question; the reviewer can, which is why the two
 halves sit where they do. A branch review is not asked it at all, because it
 reads commits rather than the items their grants live in.
@@ -930,7 +938,7 @@ genuinely needs one says so in its summary and
 [proposes the change](#proposing-a-change-to-a-document-you-do-not-own); the
 grant goes into the item, which is not a developer's to write. Which role
 maintains an item's text is a question about the fixed set of roles rather than
-about this gate, and this document does not answer it.
+about this check, and this document does not answer it.
 
 ### Proposing a change to a document you do not own
 
@@ -1026,7 +1034,7 @@ the proposal — and are not asked. An owner may write its own documents, which
 is how an approved change is made: it writes the revision as a typed action,
 confirmation follows the document's policy, and the harness performs the write
 — see [writing a document from a
-conversation](../artifacts.md#writing-a-document-from-a-conversation).
+conversation](../../artifacts.md#writing-a-document-from-a-conversation).
 
 **What stays yours is a change of fundamental intent.** A proposal against the
 brief or the goals is the operator's to decide unless it says
@@ -1043,7 +1051,7 @@ with, because a proposal refused silently is one the same argument arrives to
 make again.
 
 The argument is made on a cadence as well as when you open the conversation: a
-[recurring task](../guides/configuration/agents.md#working-the-amendment-queue-on-a-cadence) wakes the owner
+[recurring task](agents.md#working-the-amendment-queue-on-a-cadence) wakes the owner
 with the undecided proposals, oldest first and bounded. It decides the ones
 that are its own, and records what it recommends on the ones you decide —
 approve, decline, or merge with another, with the reason — as one batch on the

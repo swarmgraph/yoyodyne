@@ -134,7 +134,7 @@ without you having to tell it. Where that description and a specification
 disagree, the Lead Product Manager reports the conflict rather than settling it.
 The set is named one document at a time, so adding a document to the README's
 index does not show it to the Lead Product Manager; the
-[configuration guide](../../configuration.md#what-the-lead-product-manager-sees-besides-them-and-what-it-does-not)
+[configuration guide](../configuration/artifacts.md#what-the-lead-product-manager-sees-besides-them-and-what-it-does-not)
 says what the set holds and why.
 
 It changes nothing itself. On Claude Code it has no tools: no filesystem, no
