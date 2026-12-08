@@ -9,57 +9,26 @@ covers:
     - internal/backend/subagents.go
     - internal/config/subagents.go
     - internal/backend/claudecode
-checked_at: b2829a118d26c0618adb5b59f55c2542856b2a9c
+checked_at: f8a23a55aad914b72d841368e1783b9fd727a7ac
+built: built
+parent: provider-adapters
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-10-14T15:49:46.162794Z
-      reason: 'yoyodyne-t4w: the design for developer runs that plan on the main model and hand coding to sub-agents on a cheaper configured model, answering the build yoyodyne-23o. Filed as its own design because the provider design has a pending revision and the execution routing design is near the size limit; it extends both.'
-    - action: amended
-      by: architect
-      at: 2026-10-27T18:59:34.397641Z
-      reason: 'yoyodyne-wj4l.2: a run with sub-agents on is now told to plan on the main model, hand the writing of code to sub-agents, and verify the whole change before submitting. The instruction is one Markdown file in the harness''s source, added only to such runs and owned by the development manager. The developer persona is unchanged, and the trial runs with the instruction on.'
-    - action: amended
-      by: architect
-      at: 2026-11-15T09:51:34.311772Z
-      reason: 'yoyodyne-wj4l.3: carries amendment-33f44efa, approved by the architect on November 15. The instruction is chosen from the run''s main and sub-agent models: Opus main with cheaper sub-agents gets brief, bounded hand-offs with fixed short reports and diff reading; Sonnet main with Opus sub-agents consults Opus for planning and hard decisions and never hands it the writing; every other pair keeps the general four-point instruction. Every arrangement keeps reading what each sub-agent changed and the developer''s own verification. Also folds in one correction from the five corrections item (hs28, part 4): sub-agent settings are settled before a run''s first launch in a slot and again from a new slot that takes it up. Read whole at main 252e349b.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T11:10:25.94603Z
-      reason: 'Review against the code, execution group: the instruction table now matches the built family reading (Haiku recognised; a sub-agent model of unrecognised family gets the general instruction), repository sub-agent definitions are refused when called, and the trial section records that Opus main with Sonnet sub-agents ended at higher cost with no quality gain, so sub-agents are off on every slot. No new build. Read whole at main d83037d02c03 with the second reading at 848d86190.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T15:33:26.670365Z
-      reason: 'Design headers item (yoyodyne-ihd7.8), sent again: the earlier copy was kept while every place was full and reached review without its covers list, so the reviewer rightly refused it. This copy records the code this design covers: the provider''s sub-agent declaration, the sub-agent settings, and the Claude Code adapter. The section is resent word for word; nothing the design says changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-10-14T15:49:46.162794Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 945, for document-945.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-10-27T18:59:34.397641Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1862, for document-1862.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-11-15T09:51:34.311772Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2817, for document-2817.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-11-22T11:10:25.94603Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3441, for document-3441.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-12-03T15:33:26.670365Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4619, for document-4619.1 under the automatic approval policy
+revision: 5
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-03T15:33:26.670365Z
+    reason: 'Design headers item (yoyodyne-ihd7.8), sent again: the earlier copy was kept while every place was full and reached review without its covers list, so the reviewer rightly refused it. This copy records the code this design covers: the provider''s sub-agent declaration, the sub-agent settings, and the Claude Code adapter. The section is resent word for word; nothing the design says changes.'
+approved:
+    policy: approvals.designs
+    revision: 5
+    by: harness
+    at: 2026-12-08T06:55:38.021958Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5600, for document-5600.1 under the automatic approval policy
 ---
 # Developer runs that hand coding to sub-agents on a cheaper model
+
+Part of: provider-adapters
 
 yoyodyne-t4w. A developer run today is one session on one model. The operator directed on October 14 that a run should plan on the main model and hand the writing of code to sub-agents on a cheaper model, configurably. This design says how, so that the build (yoyodyne-23o) can be implemented and reviewed against it. Revised for yoyodyne-wj4l.2: a run with sub-agents on is told to delegate, rather than left to decide whether to. Revised for yoyodyne-wj4l.3: the instruction a run receives fits the models it runs on, because the trial found that about 95% of an Opus run's cost was the main session reading its own context again, and the operator agreed on November 14 to fit the instruction to each arrangement of models. Revised for the review of every design against the code (yoyodyne-ifd.437.84), from the second reading of the execution, providers and cost designs taken against main at 848d86190: the choice of instruction now says how the built code reads model families, the containment rule says repository definitions are refused when used, and the trial section records the trial's result.
 
