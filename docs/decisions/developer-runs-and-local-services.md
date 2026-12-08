@@ -6,22 +6,22 @@ supports:
     - v1-goals
 covers:
     - internal/execution/services.go
-checked_at: 450bafb05722085129314387ea73f6d570fa8e96
+checked_at: e273419069bbe743dbfc3e1e33f4239a752a3aad
 built: partly built
 parent: developer-runs
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T21:36:58.063366Z
-    reason: 'Repointing the links to failure accounts at docs/history/diagnoses (yoyodyne-ezq6): the real dolt check moved there with the other failure accounts (yoyodyne-ouh4). This also puts back the file name, internal/dashboard/token.go, that an earlier write replaced with [REDACTED]. Read at main 450bafb0. The ruling does not change.'
+    at: 2026-12-08T22:10:06.617958Z
+    reason: 'Reviewer finding, condition 5 of the architect''s design-corrections item (yoyodyne-ny8m): this section still said the standing rule would be recorded as an invariant next, but the invariant harness-services-are-out-of-every-session-reach has held it since December 7. The section now links it. No other section changes.'
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-08T21:36:58.063366Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5724, for document-5724.1 under the automatic approval policy
+    at: 2026-12-08T22:10:06.617958Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5741, for document-5741.1 under the automatic approval policy
 ---
 # No role the harness starts reaches a service the harness runs for itself, while a developer run's own tests keep their local servers
 
@@ -139,4 +139,4 @@ Each is bounded and verified on its own. Turning them into work items and their 
 
 ## A standing rule to follow
 
-A service added later, by a change that never mentions this decision, could open a port with no credential. That is the case a standing rule exists for. Build piece 5 has landed, so the architect records it as an invariant next, worded from what was built for every role.
+A service added later, by a change that never mentions this decision, could open a port with no credential, or leave its secret outside the `services` folder. That is the case a standing rule exists for. The rule is recorded as the invariant [no session the harness starts reaches a service the harness runs for itself](invariants/harness-services-are-out-of-every-session-reach.md), worded from what was built for every role once build piece 5 landed. Every change is held to it, whether or not the change mentions this decision. The dashboard token, still kept outside the `services` folder until build piece 2 lands, is work this decision tracks rather than a breach of that rule.
