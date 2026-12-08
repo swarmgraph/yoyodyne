@@ -10,97 +10,26 @@ covers:
     - internal/repositoryread/search.go
     - internal/chat/tool.go
     - internal/chat/toolhandlers.go
-checked_at: 16d93ff4e7eafd5300b11de1c2a8689d2547ade8
+checked_at: 5a142ff6a21c451d1e9088b6000826c6e1f0a56e
+built: partly built
+parent: conversations
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-09-26T14:00:00Z
-      reason: the operator's 2026-09-26 direction for a general interface for tools, defined once and granted per persona, designed over the existing action registry and role bundles; the per-persona widening question named as the operator's, with the read-only early-opening option stated
-    - action: amended
-      by: architect
-      at: 2026-10-13T16:52:11.69944Z
-      reason: 'yoyodyne-ifd.430.19.1 - the log reader''s reach and limits are stated here and nowhere else: the six kinds the first build reads, what it never reads, the repository read''s bounds, and that a kind is added only by revising this design; the four further kinds the program manager design defers move to this design''s deferred list, so the two designs agree. It adds repository.search, which the technical-health program manager section (yoyodyne-ifd.430.13.19) points here for. Per the role rename ruling (yoyodyne-ifd.437.10), the role is named the Lead Product Manager where a person reads it. Two coined words in sentences this revision touches are replaced with plain wording; the rest of the vocabulary is left to yoyodyne-ifd.437.21.'
-    - action: amended
-      by: architect
-      at: 2026-10-20T20:34:56.567705Z
-      reason: 'Approved amendment-0b8a52db from the developer building the reading of pass records in parts (yoyodyne-bvr): the log reader''s bounds now say a record longer than one read returns comes back in successive parts, each naming where it starts, how much it returned and how much remains, and giving the next read; a pass record read may be narrowed to one recurring task; secrets are removed from every part. The first build applies parts to pass records, and other kinds keep the single declared cut until they gain it. Nothing else changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-07T06:37:58.112805Z
-      reason: The MCP tools design landed and is an operator-supplied tool source this list still deferred. The first line now excepts it beside research and links that design; the other three lines are unchanged.
-    - action: amended
-      by: architect
-      at: 2026-11-19T06:06:35.781773Z
-      reason: 'Point 1 of the five design corrections (yoyodyne-hs28), from the reviewer''s report 399c215d: the log reader section named only the program manager as holding the tool, while the development manager now holds it too. A short paragraph saying both roles hold it, at the same bounds and reading the same kinds, is added before the closing paragraph; nothing else in the section changes. Read whole at main 3396a1a9. The development manager''s grant is taken from the reviewer''s report; the reviewer of this revision should confirm it against the role bundles. The program-manager half of this point waits until that design can be read whole.'
-    - action: amended
-      by: architect
-      at: 2026-11-20T07:36:22.967144Z
-      reason: 'Replacing the coined vocabulary in the governed documents, the tool interface design (part of yoyodyne-ifd.437.21). The retired word is replaced in five places: the descriptor''s bullet becomes standing checks; gate evidence becomes the evidence a change carries for its checks; the human gate, written with a space and so not an exempt stored name, becomes the record of a step only a person can take; the protected-path gate becomes the protected-path comparison, as the terms register words it. Two metaphors become plain words: load-bearing and one-off. Nothing else changes. Read whole at main b8562a78. The register''s row naming this document is left for the register''s owner; the terms check logs it as ready to remove and passes.'
-    - action: amended
-      by: architect
-      at: 2026-11-20T11:04:06.992199Z
-      reason: 'Answers the reviewer''s report-dec48893 and part of the Lead Product Manager''s report-43b00544: the MCP design said the command for a server comes from the operator''s own file, as research''s does, and this design did not say so. The section on research as the model now names MCP calls as the second tool of that shape and says where the command comes from and who may change it. The deferred line already excepts MCP since the November 7 revision. Read whole at main 49141b43; nothing else changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-23T02:37:16.148141Z
-      reason: 'Design review against the code: the log reader at main 68222082 reads a seventh kind, the record of the operator''s interventions, which this design did not name although it says a kind is added only by revising it. The section now names all seven kinds, how a request gives a byte position or a window of at most 24 hours, the most-bytes figure, the 8 KiB block and the 8 MiB read limit, and the summary a long pass entry carries. Nothing else changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-23T15:44:36.62227Z
-      reason: 'Design review against the code, answering report 0bd5c3bf and the two findings that returned document-3680.1. Read from internal/logread at main fb616f0bf961: a window read with no position looks for its own start only for a record past 8 MiB, at an entry older than 24 hours before the window; omitted counts the window''s entries left for the next read, never what was passed over; the 8 MiB counts from the read''s start.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T01:54:49.144742Z
-      reason: 'Naming the code each design covers (yoyodyne-ihd7.8): the tool interface design named none of its code. Checked at main 16d93ff4: the tool catalog, the log reader, the repository search, and the chat package''s tool wrapper that records, limits and checks the grant for every tool call. The capability list and role bundles are left to the authority decision, configurable workflows and the program manager decision, which already name them. This section''s text is unchanged; only the list of code is added.'
-approvals:
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-10-13T16:52:11.69944Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 821, for document-821.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-10-20T20:34:56.567705Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1356, for document-1356.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-11-07T06:37:58.112805Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2412, for document-2412.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-11-19T06:06:35.781773Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3050, for document-3050.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 5
-      by: harness
-      at: 2026-11-20T07:36:22.967144Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3162, for document-3162.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 6
-      by: harness
-      at: 2026-11-20T11:04:06.992199Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3172, for document-3172.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 7
-      by: harness
-      at: 2026-11-23T02:37:16.148141Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3627, for document-3627.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 8
-      by: harness
-      at: 2026-11-23T15:44:36.62227Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3682, for document-3682.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 9
-      by: harness
-      at: 2026-12-04T01:54:49.144742Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5033, for document-5033.1 under the automatic approval policy
+revision: 10
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-04T01:54:49.144742Z
+    reason: 'Naming the code each design covers (yoyodyne-ihd7.8): the tool interface design named none of its code. Checked at main 16d93ff4: the tool catalog, the log reader, the repository search, and the chat package''s tool wrapper that records, limits and checks the grant for every tool call. The capability list and role bundles are left to the authority decision, configurable workflows and the program manager decision, which already name them. This section''s text is unchanged; only the list of code is added.'
+approved:
+    policy: approvals.designs
+    revision: 10
+    by: harness
+    at: 2026-12-08T06:13:55.411893Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5596, for document-5596.1 under the automatic approval policy
 ---
 # Tools: one interface for what the harness does on a role's behalf
+
+Part of: conversations
 
 ## What this is for
 
