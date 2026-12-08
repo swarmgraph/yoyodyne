@@ -12,14 +12,22 @@ covers:
     - internal/repositoryread
     - internal/slack
     - internal/sweep
-checked_at: b0525bce40a9bf72ad8e8e5d97cc6dc17acdcdee
+checked_at: be3a44b283cc100c914173623223d37aa4cc9e91
 built: built
+parent: configuration
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-07T00:30:00Z
-      reason: "Moved from docs/configuration/agents.md into the guides folder (configuration move, first half of the agents guide, yoyodyne-fxc0.1). The text is moved, with an opening paragraph added, links corrected for the new folder, and three uses of a retired word reworded in plain words."
+revision: 1
+changed:
+    action: created
+    by: architect
+    at: 2026-12-07T00:30:00Z
+    reason: Moved from docs/configuration/agents.md into the guides folder (configuration move, first half of the agents guide, yoyodyne-fxc0.1). The text is moved, with an opening paragraph added, links corrected for the new folder, and three uses of a retired word reworded in plain words.
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-08T03:01:44.366491Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5551, for document-5551.1 under the automatic approval policy
 ---
 <!--
 The sections from Reporting to Slack to the end of this guide are still also in
@@ -28,6 +36,8 @@ rewording, until the second half of this move deletes them there; until then a
 change to one of them is made in both places. The sections before Reporting to Slack are held here alone.
 -->
 # Configuring the agents, operators, personas, and reporting
+
+Part of: configuration
 
 This guide is for an operator setting up or changing how the agents and the
 people of a project are configured in `.yoyodyne/config.yaml`. It answers how
