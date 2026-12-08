@@ -30,22 +30,22 @@ covers:
     - internal/orchestrator/docketnothingkept.go
     - internal/orchestrator/docketredispatch.go
     - internal/orchestrator/docketsupersededruns.go
-checked_at: 8e6d9b569e743256fc37bff4fe0670df180317c5
+checked_at: 0f791140aea15009705a1352e00c307642bd884e
 built: partly built
 parent: stopped-runs
 status: active
-revision: 17
+revision: 18
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T02:11:23.685894Z
-    reason: 'yoyodyne-52z4 (documents epic yoyodyne-lssw): the design measured about 60.5 KB below its header, over the 60 KB limit for its level, so it could not be placed. This replaces the paragraph listing which reports each step answered, an account of the design''s past that Git keeps, with one sentence pointing there. That brings the design under the limit without splitting it, and places it under the stopped runs part, partly built, as its own list of what is built says. No rule, step or slice changes.'
+    at: 2026-12-08T21:56:50.049904Z
+    reason: 'yoyodyne-ezq6 (moving links to failure accounts): the two November 21 readings this section names moved from docs/diagnoses to docs/history/diagnoses; Git lists them there on main at f09a906e. Only those two paths change; the subsection under this heading is carried unchanged, and the design''s code list is given whole so the section revision keeps it.'
 approved:
     policy: approvals.designs
-    revision: 17
+    revision: 18
     by: harness
-    at: 2026-12-08T02:11:23.685894Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5525, for document-5525.1 under the automatic approval policy
+    at: 2026-12-08T21:56:50.049904Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5734, for document-5734.1 under the automatic approval policy
 ---
 # Stopped run recovery: every step from the stop to the run going on, and what each step may never do
 
@@ -59,7 +59,7 @@ It replaces the design written on October 9 (document-642.1), which review refus
 
 ## What it rests on, and what was not read
 
-Read at commit fac5822d: recoverable-and-terminal-failures, fresh-factory-health-and-preserved-run-recovery, and [management-and-supervision](management-and-supervision.md). Read at commit 46bbf9eb for the October 19 revision of step 1: recoverable-and-terminal-failures again, and `internal/runstate/stopcause.go`, which names the stop causes a run record prints. Read at commit 25ddd3dd for the first October 24 revision: follow-ups and forward progress. Read at commit 48d4541a for the second October 24 revision: fewer lifecycle states, forward progress again, and this design. Read at commit e78f63e889a3 for the November 23 revision of this section: this design, recoverable-and-terminal-failures, the part of `internal/runstate/stopcause.go` that sorts a stop's cause, and the two readings of these designs against the code made on November 21, `docs/diagnoses/yoyodyne-ifd-437-84-2.md` and `docs/diagnoses/yoyodyne-ifd-437-84-2b.md`. Not read for this design: the code in `internal/orchestrator` (`triage.go`, the carry out files, `rerun.go`, `repaircontinue.go`, `schedule.go`, `pipeline.go`) and `internal/triage/window.go`. Where this design names how the code behaves as it ships and does not name a commit the code was read at, it takes that from tracker notes, reports and those two readings. A developer building a slice reads the code it changes first. Where the code does something this design does not account for, the slice stops and the architect is asked, rather than the design being bent around it.
+Read at commit fac5822d: recoverable-and-terminal-failures, fresh-factory-health-and-preserved-run-recovery, and [management-and-supervision](management-and-supervision.md). Read at commit 46bbf9eb for the October 19 revision of step 1: recoverable-and-terminal-failures again, and `internal/runstate/stopcause.go`, which names the stop causes a run record prints. Read at commit 25ddd3dd for the first October 24 revision: follow-ups and forward progress. Read at commit 48d4541a for the second October 24 revision: fewer lifecycle states, forward progress again, and this design. Read at commit e78f63e889a3 for the November 23 revision of this section: this design, recoverable-and-terminal-failures, the part of `internal/runstate/stopcause.go` that sorts a stop's cause, and the two readings of these designs against the code made on November 21, `docs/history/diagnoses/yoyodyne-ifd-437-84-2.md` and `docs/history/diagnoses/yoyodyne-ifd-437-84-2b.md`. Not read for this design: the code in `internal/orchestrator` (`triage.go`, the carry out files, `rerun.go`, `repaircontinue.go`, `schedule.go`, `pipeline.go`) and `internal/triage/window.go`. Where this design names how the code behaves as it ships and does not name a commit the code was read at, it takes that from tracker notes, reports and those two readings. A developer building a slice reads the code it changes first. Where the code does something this design does not account for, the slice stops and the architect is asked, rather than the design being bent around it.
 
 ### What is built and what is not
 
