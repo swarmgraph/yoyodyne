@@ -1,11 +1,15 @@
 package cli
 
 import (
+	"bytes"
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/mason-bryant/yoyodyne/internal/maystart"
 )
 
 // gitIn runs Git in dir for a test, under a fixed identity and no user
@@ -111,5 +115,54 @@ func TestArtifactCheckRefusesAHeaderCoveringAPathThatDoesNotExist(t *testing.T) 
 	_, stderr, code := runCLI(t, "artifact", "check", "--config", configPath)
 	if code != 1 || !strings.Contains(stderr, `covers "internal/queueing"`) {
 		t.Fatalf("check code = %d, stderr = %q", code, stderr)
+	}
+}
+
+// While epic mode is on, `yoyo document due` labels a document no open epic
+// covers as held until epic mode ends, says how it is released, and counts
+// what can be worked now apart from what is held
+// (docs/designs/documents-pass.md, decision 16).
+func TestDocumentDueLabelsADocumentOutsideEveryOpenEpicHeld(t *testing.T) {
+	t.Parallel()
+
+	configPath := writeConfig(t, validConfig)
+	project := filepath.Dir(configPath)
+	gitIn(t, project, "init", "-q", "-b", "main")
+	writeArtifact(t, project, "internal/queue/order.go", "package queue\n")
+	writeArtifact(t, project, "internal/lease/lease.go", "package lease\n")
+	gitIn(t, project, "add", "-A")
+	gitIn(t, project, "commit", "-q", "-m", "code")
+	checked := gitIn(t, project, "rev-parse", "HEAD")
+	writeArtifact(t, project, "docs/designs/queue.md", coveringDesign("queue", []string{"internal/queue"}, checked))
+	writeArtifact(t, project, "docs/designs/lease.md", coveringDesign("lease", []string{"internal/lease"}, checked))
+	gitIn(t, project, "add", "-A")
+	gitIn(t, project, "commit", "-q", "-m", "designs")
+	writeArtifact(t, project, "internal/queue/order.go", "package queue\n\nfunc Next() {}\n")
+	writeArtifact(t, project, "internal/lease/lease.go", "package lease\n\nfunc Take() {}\n")
+	gitIn(t, project, "commit", "-q", "-am", "change both")
+
+	loaded, err := loadDocumentMap(configPath)
+	if err != nil {
+		t.Fatalf("loadDocumentMap() error = %v", err)
+	}
+	scope := maystart.Scope{On: true, Epics: []maystart.ScopeEpic{{ID: "yoyodyne-epic", Members: []maystart.ScopeMember{
+		{ID: "yoyodyne-m1", Touches: []string{"internal/queue/order.go"}},
+	}}}}
+	var stdout, stderr bytes.Buffer
+	if code := listDocumentsDue(context.Background(), loaded, scope, "", false, &stdout, &stderr); code != 0 {
+		t.Fatalf("listDocumentsDue() = %d, stderr = %q", code, stderr.String())
+	}
+	said := stdout.String()
+	for _, want := range []string{
+		"lease: needs review, 0 days late, held until epic mode ends",
+		"released when the operator runs `yoyo document update lease`, or when an epic covering its code is named or extended",
+		"epic mode is on: 1 can be worked now and 1 document is held until epic mode ends",
+	} {
+		if !strings.Contains(said, want) {
+			t.Fatalf("due does not say %q:\n%s", want, said)
+		}
+	}
+	if strings.Contains(said, "queue: needs review, 0 days late, held") || strings.Contains(said, "outside the open epics") {
+		t.Fatalf("due labels the document inside an open epic, or uses the old words:\n%s", said)
 	}
 }

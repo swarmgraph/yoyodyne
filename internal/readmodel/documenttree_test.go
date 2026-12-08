@@ -110,6 +110,19 @@ func TestReadDesignDocumentsDrawsTheTreeAtTheReadingsCommit(t *testing.T) {
 			if want := document.ID != "lease"; document.WorkableNow != want {
 				t.Fatalf("state %q: %s can be worked now: %v, want %v", copied, document.ID, document.WorkableNow, want)
 			}
+			// The held one carries its label and how it is released (decision 16).
+			if held := document.ID == "lease"; (document.HeldSays != "") != held ||
+				held && (!strings.Contains(document.HeldSays, "held until epic mode ends") || !strings.Contains(document.HeldSays, "`yoyo document update lease`")) {
+				t.Fatalf("state %q: %s says %q", copied, document.ID, document.HeldSays)
+			}
+		}
+		// The held documents are counted apart with their sizes.
+		if want := len("# The queue\n\nPart of: overview") + 100; reading.WorkableBytes != want || reading.HeldBytes != len("the lease") {
+			t.Fatalf("state %q: sizes workable %d, held %d; want %d and %d", copied, reading.WorkableBytes, reading.HeldBytes, want, len("the lease"))
+		}
+		if line := reading.Line(); !strings.Contains(line, "2 can be worked now and 1 is held until epic mode ends, because no open epic covers it") ||
+			!strings.Contains(line, "`yoyo document update <name>`") {
+			t.Fatalf("state %q: the status line does not count the held document apart: %s", copied, line)
 		}
 
 		// The page for one document reads the same commit, from Git.

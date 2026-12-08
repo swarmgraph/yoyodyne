@@ -1,8 +1,10 @@
 // The Design Documents page's script: hold the token, read /api/documents with
 // it, and draw the document tree (docs/designs/documents-pass.md, decision
 // 17). Every branch opens and closes with a caret and starts closed below
-// level 1; a summary at the top says how much needs work and how much of that
-// can be worked now; filters show only documents needing review, needing an
+// level 1; a summary at the top says how much needs work, how much of that
+// can be worked now and how much is held until epic mode ends, each with its
+// size; each branch counts what needs work under it and how much of that is
+// held; a held document says how it is released; filters show only documents needing review, needing an
 // update, or either, and a switch shows only what can be worked now. Each line
 // shows the document's built value first, then its state, then its size
 // against its level's limit. Its name is a link to the dashboard's own page
@@ -200,10 +202,14 @@
       : plural(due, "document needs", "documents need") + " work: " +
         reading.needs_update + " an update and " + reading.needs_review + " a review";
     if (due > 0 && reading.epic_mode) {
-      summary += ". " + reading.workable_now + " of them can be worked now, and " +
+      // Held documents are counted apart, each count with the size of the
+      // documents in it (decision 16).
+      summary += ". " + reading.workable_now + " of them can be worked now (" + bytes(reading.workable_bytes) + "), and " +
         (reading.waiting_for_epics === 1
           ? "1 is held until epic mode ends because no open epic covers it"
-          : reading.waiting_for_epics + " are held until epic mode ends because no open epic covers them");
+          : reading.waiting_for_epics + " are held until epic mode ends because no open epic covers them") +
+        " (" + bytes(reading.held_bytes) + ")" +
+        (reading.held_release ? "; " + reading.held_release : "");
     } else if (due > 0) {
       summary += ", and all of them can be worked now";
     }
@@ -270,6 +276,14 @@
     return line.standing ? line.standing.state : noCode;
   }
 
+  // isHeld is whether a document due is held until epic mode ends: epic mode
+  // is on and no open epic covers it (decision 16).
+  function isHeld(line) {
+    var state = stateOf(line);
+    return !!line.standing && (state === "needs update" || state === "needs review") &&
+      !!reading.epic_mode && !line.standing.workable_now;
+  }
+
   // matches is whether a document's line passes the filter and the switch.
   function matches(line) {
     var state = stateOf(line);
@@ -325,6 +339,8 @@
       line.kept = matches(line) || line.children.some(function (child) { return child.kept; });
       line.due = line.children.reduce(function (count, child) { return count + child.due; },
         stateOf(line) === "needs update" || stateOf(line) === "needs review" ? 1 : 0);
+      line.held = line.children.reduce(function (count, child) { return count + child.held; },
+        isHeld(line) ? 1 : 0);
       return line;
     }
     var roots = [];
@@ -349,6 +365,7 @@
     if (unplaced.children.length > 0) {
       unplaced.kept = unplaced.children.some(function (child) { return child.kept; });
       unplaced.due = unplaced.children.reduce(function (count, child) { return count + child.due; }, 0);
+      unplaced.held = unplaced.children.reduce(function (count, child) { return count + child.held; }, 0);
       roots.push(unplaced);
     }
     var any = false;
@@ -401,7 +418,8 @@
     var body = line.document ? entry(line) : make("p", "tree-branch", line.label);
     if (line.children.length > 0) {
       body.appendChild(make("p", "tree-count", plural(line.children.length, "document", "documents") + " directly under it" +
-        (line.due > 0 ? "; " + line.due + " here and below " + (line.due === 1 ? "needs" : "need") + " work." : ".")));
+        (line.due > 0 ? "; " + line.due + " here and below " + (line.due === 1 ? "needs" : "need") + " work" +
+          (line.held > 0 ? ", of which " + line.held + " " + (line.held === 1 ? "is" : "are") + " held until epic mode ends." : ".") : ".")));
     }
     head.appendChild(body);
     item.appendChild(head);
@@ -428,7 +446,7 @@
       title.appendChild(document.createTextNode(" "));
     }
     title.appendChild(make("span", "document-state", state));
-    if (line.standing && state !== "current" && reading.epic_mode && !line.standing.workable_now) {
+    if (isHeld(line)) {
       title.appendChild(make("span", "document-state", "held until epic mode ends"));
     }
     // The name opens the document's own page in a tab of its own. Nothing here
@@ -446,6 +464,10 @@
     var standing = line.standing;
     if (!standing) {
       return item;
+    }
+    // A held document says how it is released, in the words the server gives.
+    if (isHeld(line) && standing.held_says) {
+      item.appendChild(make("p", "document-held", "This document is " + standing.held_says + "."));
     }
     if (standing.late_days > 0 || standing.changes > 0) {
       item.appendChild(make("p", "", plural(standing.late_days, "day", "days") + " late, with " +
@@ -472,6 +494,11 @@
       item.appendChild(actions);
     }
     return item;
+  }
+
+  // bytes is a size in words.
+  function bytes(count) {
+    return Number(count || 0).toLocaleString("en-US") + " bytes";
   }
 
   // size is the document's text below its header against its level's limit,
