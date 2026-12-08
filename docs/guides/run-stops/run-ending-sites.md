@@ -5,16 +5,26 @@ title: Where the code ends a run
 covers:
     - internal/orchestrator
     - internal/runstate
-checked_at: 23c9ddfb85aaddea1240ff6c42d897d469f1aec6
+checked_at: 5559ad44b7d276b833d8eed062168fc438ee9b3a
 built: built
+parent: developer-runs
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-06T23:40:00Z
-      reason: "Moved from docs/run-stops.md into the guides folder and split by reader so each file is under about 60 KB (documents pass, piece 5, yoyodyne-9gtg). The text is moved, with an opening paragraph added, links corrected for the new folder, and one retired word and one date taken out of the running text."
+revision: 1
+changed:
+    action: created
+    by: architect
+    at: 2026-12-06T23:40:00Z
+    reason: Moved from docs/run-stops.md into the guides folder and split by reader so each file is under about 60 KB (documents pass, piece 5, yoyodyne-9gtg). The text is moved, with an opening paragraph added, links corrected for the new folder, and one retired word and one date taken out of the running text.
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-08T16:18:24.369384Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5681, for document-5681.1 under the automatic approval policy
 ---
 # Where the code ends a run
+
+Part of: developer-runs
 
 This guide is for a developer or reviewer changing code that ends a run, or
 that adds a cause or stop class, whose `make test` has failed on the run-stop
