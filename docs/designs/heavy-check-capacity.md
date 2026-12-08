@@ -9,66 +9,26 @@ covers:
     - internal/orchestrator/heavychecks.go
     - internal/orchestrator/heavychecksqueued.go
     - internal/config/heavychecks.go
-checked_at: b2829a118d26c0618adb5b59f55c2542856b2a9c
+checked_at: fa63483e587d9bb99f403d02dbec7af06fd29646
+built: partly built
+parent: checks
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-10-13T13:00:28.052475Z
-      reason: 'yoyodyne-ifd.429.43: the first copy (document-779.1) was refused by the word check for two words I wrote, a joined name for the measurement build and a figurative word for a run never granted a permit. This copy writes both in plain words, states that a run holds one permit at a time, and records the alternatives rejected. The rules are unchanged from the ruling already recorded on the permits build (yoyodyne-ifd.429.47) and the measurement build (yoyodyne-ifd.429.48).'
-    - action: amended
-      by: architect
-      at: 2026-10-14T21:50:12.195604Z
-      reason: 'yoyodyne-ifd.437.51: the configuration example named the heavy checks race and test, which the configuration loader refuses because they match no declared check. The example now names them make race and make test, as this repository declares them, quoted because each contains a space; the setting section says in one sentence that the keys are the declared check commands written exactly as the project declares them; the reviewer''s first check uses the same name. No rule changes.'
-    - action: amended
-      by: architect
-      at: 2026-10-27T01:23:53.921609Z
-      reason: Brings the capacity design into line with the guarantees design. Permits are taken through the same reservation and lock as developer slots, as a separate count, keeping their own record and lock until migration item 6 lands. Only the runner in internal/checks asks for a permit. No lock is held while waiting. A waiting run keeps its slot, so a slot and a permit are never asked for in the same act. Measured limits apply on every path through the runner. The full race check on main is in the third group. The states, the release rule, the order of granting and recovery are unchanged. Written from a read at main 6640e265.
-    - action: amended
-      by: architect
-      at: 2026-11-16T18:21:24.636498Z
-      reason: 'yoyodyne-naoj and yoyodyne-ifd.429.195: while the merge queue holds an entry that needs a heavy check, one place for that check, and one place of the total, is kept free for the landing check, except where the check''s count is one. A new setting caps heavy checks of all kinds at once, defaulting to the sum of the counts. This repository is set to two race checks, two test checks and three in total, so ordinary race checks stop waiting hours for one place. Written from a read at main 279b89fc; every other rule is unchanged.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T06:29:48.28271Z
-      reason: 'Brings the capacity design into line with the code read at main 848d86190: the total, the shared store and the long wait listing are marked not built; the kept place is read from the merge queue before the permits lock, which is now the rule, with the reason; the narrowed race check on the GitHub path is named; release is decided from the inherited lock file; keys may match any declared command. One build item added for the long wait listing. Written from a read at main cf4fb292a833.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T15:35:14.495333Z
-      reason: 'Design headers item (yoyodyne-ihd7.8), sent again: the earlier copy was kept while every place was full and reached review without its covers list, so the reviewer rightly refused it. This copy records the code this design covers: the check runner, the permits and the place kept for a landing check, and the setting. The section is resent word for word; nothing the design says changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-10-13T13:00:28.052475Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 797, for document-797.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-10-14T21:50:12.195604Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 964, for document-964.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-10-27T01:23:53.921609Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1825, for document-1825.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-11-16T18:21:24.636498Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2901, for document-2901.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-11-22T06:29:48.28271Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3415, for document-3415.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 5
-      by: harness
-      at: 2026-12-03T15:35:14.495333Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4620, for document-4620.1 under the automatic approval policy
+revision: 6
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-03T15:35:14.495333Z
+    reason: 'Design headers item (yoyodyne-ihd7.8), sent again: the earlier copy was kept while every place was full and reached review without its covers list, so the reviewer rightly refused it. This copy records the code this design covers: the check runner, the permits and the place kept for a landing check, and the setting. The section is resent word for word; nothing the design says changes.'
+approved:
+    policy: approvals.designs
+    revision: 6
+    by: harness
+    at: 2026-12-08T04:47:45.289642Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5579, for document-5579.1 under the automatic approval policy
 ---
 # Capacity for heavy checks: one count per machine home, durable waiting, and recovery
+
+Part of: checks
 
 Some of a project's declared checks are heavy: in this repository `make race` and `make test` each take most of the machine for many minutes. When several developer runs reach their checks at once, those checks run side by side, each takes longer than its time limit allows, and runs stop for reasons that have nothing to do with their work. This design bounds how many of each heavy check, and how many heavy checks in all, run at once on one machine, separately from how many developer runs there are. It says how a run waits, how a place is kept free for a landing check, how a place is released, and how all of it survives a restart.
 
