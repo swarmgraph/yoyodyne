@@ -14,16 +14,26 @@ covers:
     - internal/beads
     - internal/chat
     - internal/mcpcall
-checked_at: 23c9ddfb85aaddea1240ff6c42d897d469f1aec6
+checked_at: aa5c8b6ba441842137bbda77e3a4e76fd5dd18cd
 built: built
+parent: developer-runs
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-06T23:40:00Z
-      reason: "Moved from docs/run-stops.md into the guides folder and split by reader so each file is under about 60 KB (documents pass, piece 5, yoyodyne-9gtg). The text is moved, with an opening paragraph added, links corrected for the new folder, and one retired word and one date taken out of the running text."
+revision: 1
+changed:
+    action: created
+    by: architect
+    at: 2026-12-06T23:40:00Z
+    reason: Moved from docs/run-stops.md into the guides folder and split by reader so each file is under about 60 KB (documents pass, piece 5, yoyodyne-9gtg). The text is moved, with an opening paragraph added, links corrected for the new folder, and one retired word and one date taken out of the running text.
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-08T16:02:50.605533Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5678, for document-5678.1 under the automatic approval policy
 ---
 # What stops a run
+
+Part of: developer-runs
 
 This guide is for an operator or development manager looking at a run that
 stopped, or at work that will not start, and asking which limit stopped it,
