@@ -32,10 +32,10 @@ discharge the item, or an approval the reviewer gave to evidence rather than to
 the work. An honest "not doable yet" lands its evidence like any other change and
 puts the item back in the backlog parked, with the account recorded on it, rather
 than closing an item against the evidence that says the work was not done.
-[What a landing claims](../../work.md#what-a-landing-claims) and
-[what an approval approves](../../work.md#what-an-approval-approves) are the whole of that.
+[What a landing claims](how-a-run-ends.md#what-a-landing-claims) and
+[what an approval approves](how-a-run-ends.md#what-an-approval-approves) are the whole of that.
 A run that never gets that far because either role found the item unmeetable is
-[an escalation](../../work.md#saying-the-item-cannot-be-met), which integrates nothing. A
+[an escalation](how-a-run-ends.md#saying-the-item-cannot-be-met), which integrates nothing. A
 freshly generated configuration says `human` instead, so a new project preserves
 the worktree for external integration until it opts in.
 Either way the harness refuses `automatic` unless deterministic checks and a
