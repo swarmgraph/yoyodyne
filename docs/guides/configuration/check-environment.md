@@ -372,7 +372,7 @@ A provider invocation is given the same list with one thing more:
 `YOYODYNE_AGENT_ROLE`, naming the role the process was launched for —
 `developer`, `reviewer`, and so on. It is under the harness's own prefix so the
 allowlist carries it into everything the agent starts, and it is what
-[the verbs that record a person's decision](../../operations.md#pausing-everything-and-resuming-it)
+[the verbs that record a person's decision](../choosing-what-the-factory-works-on.md#pausing-everything-and-resuming-it)
 — `yoyo pause`, `yoyo resume`, `yoyo release`, `yoyo artifact approve` — read
 to refuse a shell an agent opened. A check the harness runs itself does not
 carry it: a check is the project's command, launched by the harness rather

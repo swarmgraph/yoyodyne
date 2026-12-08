@@ -423,7 +423,7 @@ whole backlog through a failed run overnight — and the same poll summons the
 development manager to decide what happens to the hold, with the blocked runs
 in front of her, and probes the line by itself with one run if she has not
 decided by `execution.brake_cooldown`, so a hold the brake placed
-[waits on nobody unless it is escalated](../../operations.md#pausing-everything-and-resuming-it)
+[waits on nobody unless it is escalated](../choosing-what-the-factory-works-on.md#pausing-everything-and-resuming-it)
 — by her, or by the harness itself once that summons-and-probe loop has gone
 round `execution.brake_escalation_cycles` times.
 Stops the environment made count toward nothing. What reports that hold

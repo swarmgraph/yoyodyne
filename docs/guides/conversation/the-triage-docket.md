@@ -199,7 +199,7 @@ the conversation: the watching session reads it at its next poll and acts. A
 yours. The runs themselves are triaged as above, entry by entry, and neither
 kind of decision decides the other. Where she records no brake decision by
 `execution.brake_cooldown`, the session probes by itself; the whole of that is
-in [operations](../../operations.md#pausing-everything-and-resuming-it).
+in [pausing everything, and resuming it](../choosing-what-the-factory-works-on.md#pausing-everything-and-resuming-it).
 
 ## Deciding which of two machines' versions stands
 

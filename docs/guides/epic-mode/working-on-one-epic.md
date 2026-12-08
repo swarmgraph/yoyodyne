@@ -27,9 +27,9 @@ the factory to work on that epic's items and nothing else until you say otherwis
 This is epic mode. While it is on, work outside every epic you named does not start.
 
 This page takes you from naming an epic to seeing it delivered. It says what to
-type and what to expect. The full rules are in the operations guide, under
-[working only on the epics you name](../../operations.md#working-only-on-the-epics-you-name)
-and [which epics the factory works on](../../operations.md#which-epics-the-factory-works-on),
+type and what to expect. The full rules are in the guide to choosing what the factory works on, under
+[working only on the epics you name](../choosing-what-the-factory-works-on.md#working-only-on-the-epics-you-name),
+and in the operations guide, under [which epics the factory works on](../../operations.md#which-epics-the-factory-works-on),
 and each step below links to the part that covers it.
 
 Every `yoyo epic` command except `list` is yours alone: no role can run one.
@@ -49,7 +49,7 @@ Two things have to be true before an epic can be named.
   refusal names each such item, the one it could hold up, and how. It ends with
   one `yoyo epic start` command that names the epic with all of them added. Run
   that, or change the links first so the work is not needed. See
-  [the refusal](../../operations.md#working-only-on-the-epics-you-name).
+  [the refusal](../choosing-what-the-factory-works-on.md#working-only-on-the-epics-you-name).
 
 The items the epic will work on are the open items below it, so file them under it
 first.
@@ -97,7 +97,7 @@ carries on meanwhile.
 At most twelve pieces join one epic without you, counting split pieces, corrections and
 findings together, and `yoyo status` shows each one, where it came from, the reviewer's
 reason, and how many of the twelve are used. See
-[what joins a named epic](../../operations.md#what-joins-a-named-epic).
+[what joins a named epic](../choosing-what-the-factory-works-on.md#what-joins-a-named-epic).
 
 To take an item out, or to keep out one you were asked about, give your reason:
 
@@ -144,7 +144,7 @@ the limit, to raise it or lower it. Once the epic has spent its limit, nothing n
 starts in it, but work already started finishes its repairs, review and landing, so
 the epic can end a little above its limit. `yoyo status` shows what it has spent,
 warns at four fifths of the limit, and says by how much a finished epic went over.
-See [the budget](../../operations.md#working-only-on-the-epics-you-name).
+See [the budget](../choosing-what-the-factory-works-on.md#working-only-on-the-epics-you-name).
 
 ## 6. End it
 

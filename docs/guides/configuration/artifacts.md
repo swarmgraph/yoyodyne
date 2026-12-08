@@ -522,7 +522,7 @@ process the harness launches for a role carries `YOYODYNE_AGENT_ROLE`, and
 `approve` refuses a process that carries it before it opens the store —
 `yoyo artifact approve is refused from a process the harness launched for the
 developer: a person approves an artifact, and an agent's process is not one` —
-as [`yoyo pause`, `yoyo resume`, and `yoyo release`](../../operations.md#pausing-everything-and-resuming-it)
+as [`yoyo pause`, `yoyo resume`, and `yoyo release`](../choosing-what-the-factory-works-on.md#pausing-everything-and-resuming-it)
 do. Behind that, the write it would have made is to a protected path, which the
 harness refuses in a run's change whatever ran the command — tested end to end
 by a developer run whose change carries a forged approval in
