@@ -7,9 +7,11 @@ supports:
 covers:
     - internal/dashboard/fixtureserver
     - internal/dashboard/testdata
-checked_at: 64ca3838303fe224cc036f7ff8ac6417d1e304ca
+checked_at: 90b121161820f7885915a18c7e86d6d3a9b78629
+built: built
+parent: dashboard
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
@@ -17,12 +19,14 @@ changed:
     reason: 'Reviewer report 168f2dd8 on moving the recovery configuration guide (yoyodyne-fxc0.5): the link to the runs guide still pointed at docs/configuration/runs.md, which moved to docs/guides/configuration/runs.md. Only the link changes; the section''s text is otherwise as it was.'
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-07T10:09:12.853818Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5339, for document-5339.1 under the automatic approval policy
+    at: 2026-12-08T02:19:58.607228Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5532, for document-5532.1 under the automatic approval policy
 ---
 # Browser tests for the dashboard
+
+Part of: dashboard
 
 The dashboard is tested today by running its script under Node against an imitation of a browser written for these tests, and comparing what it draws with saved copies under `internal/dashboard/testdata/renders`. Nothing in that path loads the stylesheet or lays the page out, so it cannot see the problems the operator reported on December 3, 2026: lists that fold in four different ways, lists that never shorten, columns too narrow to read, and text running off the page. The saved copies even show closed lists as open.
 
