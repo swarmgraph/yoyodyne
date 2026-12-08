@@ -10,16 +10,26 @@ covers:
     - internal/forgecheck
     - internal/teamclaim
     - internal/teamrecords
-checked_at: 48e797b13c72bf0e1aca06b9fb536b27cf602369
+checked_at: f406a69842f92c46f36649519332c43a106e4f2a
 built: built
+parent: configuration
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-07T12:00:00Z
-      reason: "Moved from docs/configuration/publishing.md into the guides folder (configuration move, the publishing guide, yoyodyne-fxc0.8). The text is moved, with an opening paragraph added, links corrected for the new folder, and each use of a retired word reworded in plain words; the sections it held are no longer repeated in docs/configuration.md."
+revision: 1
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-08T04:33:17.290306Z
+    reason: 'Placement work for the documents epic (yoyodyne-okuj): the publishing configuration guide had no parent on main at bfb4b7e4. Under the December 7 ruling every guide in the configuration folder sits under the configuration part, so this sets that parent and keeps it marked built. The section ''What publishing needs'' is sent again word for word, with the full list of covered code; nothing the guide says changes.'
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-08T04:33:17.290306Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5572, for document-5572.1 under the automatic approval policy
 ---
 # Configuring publishing, branches, and promotion
+
+Part of: configuration
 
 This guide is for an operator setting up or changing, in
 `.yoyodyne/config.yaml`, how a finished change leaves this machine and lands.
@@ -512,6 +522,7 @@ on the work item.
   fall back to a method that would replace the reviewed commit with a rewritten
   copy your local branch does not have. A protection rule requiring linear
   history has the same effect.
+
 ## Working one repository from more than one machine: `team`
 
 Team mode is for a repository worked by more than one copy of the harness, each
