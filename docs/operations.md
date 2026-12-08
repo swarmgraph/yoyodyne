@@ -1108,7 +1108,7 @@ next `yoyo reconcile` or status reading records that.
   handle as yours, and the finding is the decision rather than the report,
   so it is named once.)
 - **An owning role's batch of recommendations on the changes you decide.** A
-  [recurring pass](configuration.md#working-the-amendment-queue-on-a-cadence)
+  [recurring pass](guides/configuration/agents.md#working-the-amendment-queue-on-a-cadence)
   of the architect, or of the Lead Product Manager, decides the undecided
   proposals against its own documents with its `amendment` action, and you are
   told each decision afterwards. A change to the brief or the goals that does not say it is consistent with their intent is yours, and
@@ -1252,7 +1252,7 @@ until somebody noticed — on the last of them for about two hours, with a free
 developer slot idle. The operator's decision that day, recorded as a directive,
 was that the brake may trip so long as the development manager is always
 invoked at once to sort it out and nothing waits. So the poll that trips the
-brake also summons her [sweep](configuration.md#recurring-tasks) out of its
+brake also summons her [sweep](guides/configuration/agents.md#recurring-tasks) out of its
 cadence, with the runs that blocked and the reason each blocked in the message
 that wakes her, and she decides what happens to the hold: release it, keep it
 and probe the line, or keep it and escalate it to the Lead Product Manager,
@@ -5772,7 +5772,7 @@ has the rule.
   escalates it, and names the probe run while one is in flight — an unresolved
   directive, each [finding that needs your hand](#where-a-finding-that-needs-your-hand-goes)
   by name — among them each batch of recommendations an owning role argued on a
-  [recurring pass](configuration.md#working-the-amendment-queue-on-a-cadence),
+  [recurring pass](guides/configuration/agents.md#working-the-amendment-queue-on-a-cadence),
   one per pass, as one decision list that is yours — a
   proposed change nobody has decided, a run that ended still owing a step, a
   promotion the forge has not published, work
@@ -8923,14 +8923,14 @@ money was; `yoyo cost` carries the side threads into its total on a `SIDE
 THREADS` row, with each one's cost listed under the table against that
 conversation.
 
-A [recurring task](configuration.md#recurring-tasks)'s passes are turns of the
+A [recurring task](guides/configuration/agents.md#recurring-tasks)'s passes are turns of the
 role's own conversation, so their cost is already in the conversations figure.
 What the spend report adds under its totals, whenever it covers conversations
 and names nothing in particular, is that figure's recurring part: each task's
 passes, turns, and cost by the model the passes ran on, read from the passes'
 own records over the same window. It is a split rather than an addition, and it
 is how a sweep moved onto a cheaper model with
-[`model`](configuration.md#a-tasks-own-model) is told from the decisions beside
+[`model`](guides/configuration/agents.md#a-tasks-own-model) is told from the decisions beside
 it on the role's own. The JSON carries it as `sweeps`.
 
 An [exchange](guides/conversation/the-other-agents.md#roles-asking-each-other-things) is priced beside the
@@ -9102,7 +9102,7 @@ repository.
 
 ## Reading what the recurring tasks found
 
-A [recurring task](configuration.md#recurring-tasks) wakes a role on a cadence to
+A [recurring task](guides/configuration/agents.md#recurring-tasks) wakes a role on a cadence to
 look at its own domain. Nobody is watching those turns, so each firing ends in a
 durable report, and `yoyo sweeps` is where they are read:
 
@@ -9175,7 +9175,7 @@ available. A recovered report ends the count; a conversation already replaced
 by another task or by the operator is reused.
 
 Each pass's header names the model its turns ran on — the task's own
-[`model`](configuration.md#a-tasks-own-model) where it names one, the role's
+[`model`](guides/configuration/agents.md#a-tasks-own-model) where it names one, the role's
 configured model where it does not, and the alternate where a failover answered
 — and `--json` carries it as `model`. A pass recorded before passes named their
 model, or one that took no turn, has none.
@@ -9252,7 +9252,7 @@ keeps a memory, on a recurring task's pass as on a program manager instance's.
 It is told of every pass since the last one that completed, so two failures in a
 row are both named, and once a pass completes the one after it is told nothing
 of them.
-[A program manager instance's passes](configuration.md#a-program-manager-instances-passes)
+[A program manager instance's passes](guides/configuration/agents.md#a-program-manager-instances-passes)
 says what wakes one.
 
 **A pass whose findings left no trace is marked `UNTRACED`.** A finding has to
@@ -9277,7 +9277,7 @@ does — it closes nothing — and each request is stated once, on the first pas
 that finds it, rather than once an hour. The `--json` form carries them a second
 time as `pull_requests` on the record, by number, which is what the next pass
 reads to know what was already said. [Recurring
-tasks](configuration.md#recurring-tasks) says when the reading is taken.
+tasks](guides/configuration/agents.md#recurring-tasks) says when the reading is taken.
 
 **Every development manager pass, and every factory-flow program manager
 pass, opens with a fresh health observation.** Before the pass's first turn the
@@ -9375,7 +9375,7 @@ goal audits the closed work in its lane on its own passes and records those
 audits the same way, and her sweep is handed them under **Audits the program
 managers already made** rather than auditing those items against that goal
 again. `yoyo init` writes the sweep as the commented `product-manager-sweep`
-example; [recurring tasks](configuration.md#recurring-tasks) says how to turn it
+example; [recurring tasks](guides/configuration/agents.md#recurring-tasks) says how to turn it
 on. A listing the tracker would not give is said in the pass's message and on
 its record, and the next pass is handed the same range.
 
@@ -9424,7 +9424,7 @@ batch of what you decide is [a finding that needs your
 hand](#where-a-finding-that-needs-your-hand-goes): sent to you once and named by
 [`yoyo status`](#where-the-harness-stands-the-four-lines) while it waits on you —
 derived from these records, and dropping any proposal decided since. [Working the amendment queue on a
-cadence](configuration.md#working-the-amendment-queue-on-a-cadence) says how
+cadence](guides/configuration/agents.md#working-the-amendment-queue-on-a-cadence) says how
 the pass is configured.
 
 These outcomes look similar in a listing and are not the same thing:
@@ -9440,7 +9440,7 @@ These outcomes look similar in a listing and are not the same thing:
   when the task fell due and ending when the miss was noticed, and naming what
   kept the task from firing, under a `MISSED PASS` line naming the trigger that
   owed it. It is recorded once a task has gone a whole interval
-  unfired; see [recurring tasks](configuration.md#recurring-tasks) for which
+  unfired; see [recurring tasks](guides/configuration/agents.md#recurring-tasks) for which
   causes are also reported to the operator. **A program manager instance's
   passes are covered by the same detection**, keyed by the instance and the
   trigger: its schedule is missed once it has gone a whole `every` unfired, as a
@@ -9498,7 +9498,7 @@ These outcomes look similar in a listing and are not the same thing:
   and it counts as that window's firing. `--json` carries it as `skipped`, and
   every pass that was started carries the `fingerprints` the next scheduled
   firing is compared with. See [skipping a pass with nothing
-  new](configuration.md#skipping-a-pass-with-nothing-new).
+  new](guides/configuration/agents.md#skipping-a-pass-with-nothing-new).
 - **A pass whose reply carried more than one block** shows the last block as its
   account and says beside it that more than one was sent. It is an account, not
   a lost pass: the role slipped on the one-block contract, and the decisions it

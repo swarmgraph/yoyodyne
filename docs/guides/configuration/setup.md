@@ -612,7 +612,7 @@ agents:
   Editing the file moves the [configuration revision](#inspection) as editing a
   persona does.
 - **`triggers`** is what wakes the instance for a pass over its lane: `every`, a
-  duration floored at the [recurring-task](../../configuration.md#recurring-tasks) minimum of `5m` for
+  duration floored at the [recurring-task](agents.md#recurring-tasks) minimum of `5m` for
   the same reason — every pass is a conversation turn — and `on`, a list drawn
   from the closed set `landings`, `admissions`, and `stoppages`. An `every` under
   the floor, an `on` entry outside the set, and an entry named twice are refused
@@ -630,7 +630,7 @@ are [a program manager's lane](../conversation/program-managers.md#a-program-man
 instance configured with no `lane` has nothing inside one, so all of its tracker
 writes are refused. A `yoyo work --watch` session reads the triggers and takes
 the instance's passes as recurring-task firings —
-[a program manager instance's passes](../../configuration.md#a-program-manager-instances-passes) says
+[a program manager instance's passes](agents.md#a-program-manager-instances-passes) says
 how `every` and `on` wake one. Configuration selects which lane and what wakes
 it, and never widens what the role may do.
 
@@ -1570,7 +1570,7 @@ runs `yoyo reconcile`, answers the restart requests program managers made, and
 takes up a build deployed over the supervisor, restarting nothing while the
 provider cannot be reached or is not logged in. Each pass is recorded in the
 sweep log under the name `maintenance`, which is why a
-[recurring task](../../configuration.md#recurring-tasks) may not take that name.
+[recurring task](agents.md#recurring-tasks) may not take that name.
 [The maintenance pass](../supervisor-passes.md#the-supervisors-maintenance-pass) says what
 each step does and what it never does. With the part off, `yoyo reconcile` is
 yours to schedule.
