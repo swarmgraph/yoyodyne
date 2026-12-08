@@ -6,16 +6,26 @@ covers:
     - internal/workref
     - internal/terms
     - internal/readmodel/titles.go
-checked_at: 23c9ddfb85aaddea1240ff6c42d897d469f1aec6
+checked_at: 5691dcde075d30744696e561b3ee8eade9f39682
 built: built
+parent: status-and-factory-health
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-06T22:00:00Z
-      reason: moved from docs/reporting.md into the guides folder and split by reader so each part is under 60 KB, with work item identifiers, dates and UTC times taken out of the running text
+revision: 1
+changed:
+    action: created
+    by: architect
+    at: 2026-12-06T22:00:00Z
+    reason: moved from docs/reporting.md into the guides folder and split by reader so each part is under 60 KB, with work item identifiers, dates and UTC times taken out of the running text
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-08T16:32:31.99174Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5685, for document-5685.1 under the automatic approval policy
 ---
 # How work items and wording are shown to you
+
+Part of: status-and-factory-health
 
 For an operator reading what the harness and its roles put in front of them:
 why every work item is shown with its priority, labels and title, how a
