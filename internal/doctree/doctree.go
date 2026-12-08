@@ -286,7 +286,10 @@ func Check(tree Tree, tracked []string, history History) Report {
 			report.Findings = append(report.Findings, Finding{Rule: RuleChildLink, Path: parent.Path,
 				Detail: fmt.Sprintf("it does not link to its child %s at %s", node.ID, node.Path)})
 		}
-		if parent.ID != tree.Overview {
+		// A guide's covers may reach past its parent's: they say which guides
+		// are read again after a landing and handed to a run touching that
+		// code, not which part a file belongs to (documents-pass, decision 11).
+		if parent.ID != tree.Overview && node.Kind != string(artifact.KindGuide) {
 			for _, cover := range node.Covers {
 				if !within(cover, parent.Covers) {
 					report.Findings = append(report.Findings, Finding{Rule: RuleCovers, Path: node.Path,
