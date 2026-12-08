@@ -3,18 +3,18 @@ id: brief
 kind: brief
 title: Product brief
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: product-manager
-    at: 2026-11-09T06:14:58.159694Z
-    reason: 'yoyodyne-v3cy: intent: consistent. One sentence changes: ''routine per-change gates'' becomes ''routine approval of each change'', replacing a term of art with plain words under the plain-language goal. No goal is added, removed or reworded, so the goals admit and refuse exactly the work they did before.'
+    at: 2026-12-08T15:32:04.506489Z
+    reason: 'yoyodyne-ja9v: intent: consistent. Adds a ''Documents under this brief'' section linking the six goals and rules documents that name the brief as their parent, so the document tree''s parent-links rule holds for the product home (architect''s ruling, Dec 8). No goal is added, removed or reworded; the goals admit and refuse exactly the work they did before.'
     intent: consistent
 approved:
-    revision: 3
+    revision: 4
     by: product-manager
-    at: 2026-12-07T13:33:29.40783Z
-    reason: yoyodyne-q75i - approved by the Lead Product Manager, who recorded this placement as consistent with intent; a change consistent with the goals is hers to approve under the operator's ruling of 2026-09-26, so he was not asked
+    at: 2026-12-08T15:32:04.506489Z
+    reason: yoyodyne-ja9v - approved by the Lead Product Manager, who recorded this amendment as consistent with intent; a change consistent with the goals is hers to approve under the operator's ruling of 2026-09-26, so he was not asked
 ---
 # Product brief
 
@@ -84,3 +84,12 @@ stops, not limits on what the product is for.
 - **The system can operate what it ships.** For products that enable it, an
   operations role watches the running software, performs bounded recovery within
   recorded runbooks, and deploys only with the operator's explicit approval.
+
+## Documents under this brief
+
+- [The v1 goals](goals/v1-goals.md): what the first version commits to, including the standing goals every role applies to its own work.
+- [The v1 non-goals](goals/v1-non-goals.md): where the first version deliberately stops.
+- [The operations goals](goals/operations-goals.md): what the product promises about running the software it ships.
+- [The milestone goals](milestone-goals.md): the goals that mark each milestone on the way to general use.
+- [The project groups goals](project-groups-goals.md): what running several projects together must deliver.
+- [The operating rules](operating-rules.md): the standing rules every role follows while it works.
