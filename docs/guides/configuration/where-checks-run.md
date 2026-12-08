@@ -93,7 +93,7 @@ narrowed to, so the two passes are never read as one. Every configured check
 runs again, not only the ones that read the variable, because the harness
 cannot tell which checks read it.
 
-With [integration through a merge queue](publishing.md#integrating-through-a-merge-queue)
+With [integration through a merge queue](merge-queue-integration.md#integrating-through-a-merge-queue)
 switched on (`execution.merge_queue: true`), the run leaves that whole pass to
 the queue where its change goes to the harness's own queue. The queue builds
 the merge candidate from the target as it then stands, runs every configured

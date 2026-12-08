@@ -77,6 +77,8 @@ The guides for someone changing a project's configuration sit under this descrip
   - [Configuring triage thresholds and what one work item may spend](../guides/configuration/triage-thresholds.md)
   - [Carrying out a triage decision: re-runs, repairs, and re-armed merges](../guides/configuration/triage-decisions.md)
 - [Configuring publishing, branches, and promotion](../guides/configuration/publishing.md)
+- [Losing a race for the target branch](../guides/configuration/target-branch-races.md)
+- [Integrating through a merge queue](../guides/configuration/merge-queue-integration.md)
 - [Configuring artifact homes, identity, and ownership](../guides/configuration/artifacts.md)
 - [Configuring admission, attribution, and staleness](../guides/configuration/goals.md)
 
