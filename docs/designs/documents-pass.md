@@ -16,22 +16,22 @@ covers:
     - internal/orchestrator/headerlanding.go
     - internal/staleness
     - internal/doctree
-checked_at: 5757b624c84f918fe363b384d9d1152dfe6ddc2b
+checked_at: 55470d45d467b50e991e3b1764f0461f8ac1952f
 built: partly built
 parent: documents
 status: active
-revision: 19
+revision: 20
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T02:52:43.939053Z
-    reason: 'The reviewer''s report on the runs configuration guide split (yoyodyne-nsx2) asked where the configuration guides sit in the tree: the runs guide names the configuration part as parent, but covers code outside internal/config, and that part links to none of its guides. Ruling: every guide in docs/guides/configuration sits under the configuration part description; a guide''s covers may reach past its parent''s, because they choose which guides are checked again after a landing, not which part a file belongs to; the tree check skips the covers rule for kind guide (about 40 lines in internal/doctree, named here); the configuration part links down to its guides in a following revision. Also says where a guide split from a longer guide is placed. internal/doctree is added to covers because this decision now changes it; the rest of the covers list is unchanged.'
+    at: 2026-12-08T12:53:25.804694Z
+    reason: 'yoyodyne-okuj: placing documents in the document tree. Done-condition 1 is already met: decision 4''s section ''Placing the existing documents in one pass'' records the operator''s December 6 decision, and the line about moving documents over one per turn is gone. This revision adds the ruling owed from the report on the tree page change (yoyodyne-e749): the read model works out the tree''s shape, the branch not placed yet and every per-branch count, through internal/doctree, and the page, yoyo status and yoyo document tree only show them. Pieces 8, 9 and 10 move their parts out of documents.js. The rest of the section is unchanged, and the covers list is restated in full without change.'
 approved:
     policy: approvals.designs
-    revision: 19
+    revision: 20
     by: harness
-    at: 2026-12-08T02:52:43.939053Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5546, for document-5546.1 under the automatic approval policy
+    at: 2026-12-08T12:53:25.804694Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5640, for document-5640.1 under the automatic approval policy
 ---
 # One pass over the whole document set
 
@@ -331,11 +331,13 @@ Held documents are counted apart: the page summary says how many need work, how 
 
 The Design Documents page shows the tree. Every branch opens and closes with a caret, closed below level 1 at first. A summary at the top says at a glance how much needs work, split as in decision 16. Filters show only documents needing review, only those needing update, or either, and a switch beside them shows only what can be worked now. Each line shows the document's built value first, then its state, its size against its limit and its contradictions. The page reads the open epics' scope for the inside test of decision 16 from the same read model status uses.
 
+**Where the tree's shape and counts are worked out.** The read model works out the tree, and the page only shows it. That covers which documents are children of which, the branch of documents not placed yet, and every count shown on a branch: how many need work, how many contradict another document, and how many are held until epic mode ends. It reads parents the same way the tree check does, through `internal/doctree`. The Design Documents page, `yoyo status` and `yoyo document tree` all show what the read model hands them, so the three can never disagree about a count. On main at 55470d45 the page still builds the tree and its counts in its own script (`internal/dashboard/assets/documents.js`), from the flat list of documents. Each piece that touches these counts moves its part into the read model: piece 9 moves the tree's shape and the branch not placed yet, piece 8 the count of contradictions, and piece 10 the held counts. None of them adds counting to the script. Rejected: leaving the counting in the script, because then `yoyo status` and `yoyo document tree` would each need a second copy of the same rules, and the copies would drift apart.
+
 **Where a line's name leads (yoyodyne-e749).** A document's name on a tree line is a link that opens, in a tab of its own, the dashboard's own page for that one document: `/documents/<id>`, where the id is the document's file name without its extension. That page shows the document as the target branch holds it, at the same commit the tree page's reading was taken at and names, so the two never disagree. It reads the file through the same Git read the tree page's reading already uses, never from the project's checkout. It shows the header fields, the whole text as it is written, and that commit; it does not turn the Markdown into formatted text. The page itself is served without the token, as `/documents` is today, and its content is read from `/api/documents/<id>`, which the token guards like every other reading. Because the token is kept in the browser's local storage, a new tab already has it. An id that names no active document gets the same answer the dashboard gives for any path it does not serve. The editor link (Open) and the comparison link (Compare) the line has today stay beside the name, unchanged.
 
 Rejected: linking the name to GitHub's view of the file, because a project with no GitHub remote, or one that lands work on a local branch, would get a dead link, and it needs the network. Rejected: leaving the editor link as the only way in, because it depends on an editor being set up on the machine reading the page. Rejected: showing the Markdown formatted, because that needs either a pinned outside library or a renderer of our own to keep up, and the text as written is readable; that can be decided later without changing the address.
 
-A reviewer can check, from the change alone: the name on every tree line links to `/documents/<id>` in a new tab; the document page and the tree page name the same commit; nothing on the document page reads the project's checkout; `/api/documents/<id>` refuses a request without the token; an unknown id gets the answer for a path the dashboard does not serve; and the Open and Compare links are unchanged. This is about 250 changed lines with its tests, sized as one item on its own.
+A reviewer can check, from the change alone: the name on every tree line links to `/documents/<id>` in a new tab; the document page and the tree page name the same commit; nothing on the document page reads the project's checkout; `/api/documents/<id>` refuses a request without the token; an unknown id gets the answer for a path the dashboard does not serve; and the Open and Compare links are unchanged. This is about 250 changed lines with its tests, sized as one item on its own. For the counts, a reviewer can check that the change adds no counting of children, contradictions or held documents to `documents.js`, and that status and the page show the same figures for the same commit.
 
 ## Size of the moving pieces
 
