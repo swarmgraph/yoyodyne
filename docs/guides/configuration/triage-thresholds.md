@@ -70,7 +70,7 @@ anything about.
 
 The docket is built when something scans: `yoyo reconcile`, the moment a
 development manager conversation opens, and every firing of a
-[recurring task](agents.md#recurring-tasks) of hers, which carries the docket in the
+[recurring task](recurring-tasks.md) of hers, which carries the docket in the
 message that wakes her — and beside it the "Needs a human" entries whose move is
 the operator's, each with its age
 ([operations](../../operations.md#where-the-harness-stands-the-four-lines)). Only that last is scheduled, and only where a project

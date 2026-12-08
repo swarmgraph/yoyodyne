@@ -98,9 +98,9 @@ it.
 
 ### [Provider accounts](guides/configuration/agents.md#provider-accounts)
 
-### [Recurring tasks](guides/configuration/agents.md#recurring-tasks)
+### [Recurring tasks](guides/configuration/recurring-tasks.md)
 
-### [A program manager instance's passes](guides/configuration/agents.md#a-program-manager-instances-passes)
+### [A program manager instance's passes](guides/configuration/program-manager-passes.md)
 
 ### [Checks](guides/configuration/runs.md#checks)
 
