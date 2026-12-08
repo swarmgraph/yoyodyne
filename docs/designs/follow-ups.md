@@ -7,22 +7,22 @@ supports:
 covers:
     - internal/followup
     - internal/orchestrator/followups.go
-checked_at: 9ee6bb8bb8c465ec4ed41ef26fbee7c6d98ea434
+checked_at: 450bafb05722085129314387ea73f6d570fa8e96
 built: partly built
 parent: stopped-runs
 status: active
-revision: 8
+revision: 9
 changed:
     action: amended
     by: architect
-    at: 2026-12-04T06:33:48.410222Z
-    reason: 'Answers the developer''s report on giving back a waiting review''s developer slot (yoyodyne-wyr7): the hold on reviewers and reading architects lifts only when a reading session happens to start, so runs waiting on it can stay waiting after the fix. Adds the reading guard to the environment checks the harness supplies, and says the hold writes a follow-up carrying it and is one the harness may lift. Read at main 7977f88427d8; the rest of the section is unchanged.'
+    at: 2026-12-08T21:41:17.624525Z
+    reason: 'Repointing links to failure accounts (yoyodyne-ezq6): the account of the license step said only once moved to docs/history/diagnoses, so this section''s link now points there. Read at main 450bafb; nothing else in the section changes. The second link, in ''A step only a person can take, when it stops the factory'', follows in a separate revision.'
 approved:
     policy: approvals.designs
-    revision: 8
+    revision: 9
     by: harness
-    at: 2026-12-08T08:24:34.054859Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5612, for document-5612.1 under the automatic approval policy
+    at: 2026-12-08T21:41:17.624525Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5727, for document-5727.1 under the automatic approval policy
 ---
 # Follow-ups: every wait has an owner, a check the harness runs, and two deadlines
 
@@ -35,7 +35,7 @@ Serves the autonomy goal: the operator states intent and answers what only he ca
 - the development manager waited to hear how a trial run of the hold on new work went, and nothing told her;
 - the conditions on scoped local race checks (yoyodyne-ifd.429.46) waited six days for her confirmation;
 - asks to the operator went unanswered and nothing came back to the role that asked;
-- the Xcode license on the operator's Mac was not accepted from about 17:36 PDT on October 23 to 11:49 PDT on October 24, every check failed, and the factory stood still for about 19 hours. The step he had to take was posted in the channel and sent to him directly once, at about 17:40 PDT, among hundreds of other messages. It was never said again, every message that did repeat named the hold on new work rather than the step, and nothing checked whether the step had been done. The [diagnosis of that stop](../diagnoses/yoyodyne-ifd-432-25-18-license-step-said-once.md) records what Slack carried in those hours.
+- the Xcode license on the operator's Mac was not accepted from about 17:36 PDT on October 23 to 11:49 PDT on October 24, every check failed, and the factory stood still for about 19 hours. The step he had to take was posted in the channel and sent to him directly once, at about 17:40 PDT, among hundreds of other messages. It was never said again, every message that did repeat named the hold on new work rather than the step, and nothing checked whether the step had been done. The [diagnosis of that stop](../history/diagnoses/yoyodyne-ifd-432-25-18-license-step-said-once.md) records what Slack carried in those hours.
 
 The operator asked on October 24 for follow-ups that work mechanically (yoyodyne-ifd.432.25.20). This design says what a follow-up is, what creates one, what ends one, what happens when one is late, and how the waits that exist today are brought in.
 
