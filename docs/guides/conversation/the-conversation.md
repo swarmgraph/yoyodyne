@@ -116,7 +116,7 @@ holding three questions gets one answer and loses the other two. It is a questio
 and nothing waits on your answer. Nothing is blocked, nothing is written, later means later, and a
 repository whose goals are already written gets no such prompt. The asking is
 persona guidance, so a project that wants a different opening
-[replaces it](../../configuration.md#personas) like any other part of the
+[replaces it](../configuration/agents.md#personas) like any other part of the
 persona.
 
 One more section sits below those, and it is a different kind of thing: **what
