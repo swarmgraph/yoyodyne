@@ -7,57 +7,26 @@ supports:
 covers:
     - internal/maystart
     - internal/epicscope
-checked_at: 31bc2917a17933a0c113c4b8c65f0f07e1c45e45
+checked_at: 2b636a983a12fb337aba4dee3638cfeb9c4e83af
+built: built
+parent: epic-mode
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-11-25T07:47:45.114564Z
-      reason: Replaces document-3919.1 whole, for yoyodyne-9k1y.7.1. Point 6 on role passes now says a refused summons after an automatic hold is kept only by the watching session and lost when it starts again. Adds the ruling that delivering a stopped run to the development manager is a prompted pass that asks first and stays outstanding when refused, built in yoyodyne-9k1y.7.2. The other rulings are unchanged; the checks are written afresh because the earlier closing sections could not be read.
-    - action: amended
-      by: architect
-      at: 2026-11-25T08:38:01.115992Z
-      reason: 'yoyodyne-9k1y: adds the rulings on the team branch update, yoyo review and repeated merge requests, checked against the code (reports 1308f3b6 and 97a88ba2); says a queued change is left off the list of unpublished pull requests only while an update is due and epic mode refuses it (report c4106115); replaces the out of date line on when yoyo epic start stops being refused. The other rulings are unchanged.'
-    - action: amended
-      by: architect
-      at: 2026-11-25T10:08:33.901255Z
-      reason: 'yoyodyne-9k1y: corrects point 5. Turning epic mode off does not itself clear a refused team branch update; it clears when the update begins or none is due, as internal/maystart/refusals.go at 9e1fc663f6b1 does and as the published first part says. The other points are unchanged.'
-    - action: amended
-      by: architect
-      at: 2026-11-25T21:05:24.201896Z
-      reason: 'yoyodyne-9k1y.19: rules that the refused start, naming its run, is the saved fact showing the list of unpublished pull requests that an update is due, and when a check takes it away. Corrects the version handed back: a queued check that hosts no runs does ask and record its refusal; only the check of a person''s merge stops first. Says what each outcome of a check does to the entry, and which version the closing account speaks of. The other paths are unchanged.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T14:47:16.889439Z
-      reason: 'Design headers item (yoyodyne-ihd7.8): records the code these rulings cover, the one decision with its record of refused starts and the record of named epics, both confirmed on main at b9e0675fdbb8. The section is resent word for word; nothing the rulings say changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-11-25T07:47:45.114564Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3957, for document-3957.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-11-25T08:38:01.115992Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4008, for document-4008.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-11-25T10:08:33.901255Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4017, for document-4017.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-11-25T21:05:24.201896Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4060, for document-4060.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-12-03T14:47:16.889439Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4572, for document-4572.1 under the automatic approval policy
+revision: 5
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-03T14:47:16.889439Z
+    reason: 'Design headers item (yoyodyne-ihd7.8): records the code these rulings cover, the one decision with its record of refused starts and the record of named epics, both confirmed on main at b9e0675fdbb8. The section is resent word for word; nothing the rulings say changes.'
+approved:
+    policy: approvals.designs
+    revision: 5
+    by: harness
+    at: 2026-12-08T05:05:36.701208Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5580, for document-5580.1 under the automatic approval policy
 ---
 # Epic mode rulings: naming an epic again, turning epic mode back on, and how the remaining paths ask the one decision
+
+Part of: epic-mode
 
 Epic mode (yoyodyne-9k1y) lets the operator name the epics the factory works on. This record rules on questions the first part of its design leaves open. It serves the autonomy goal: the operator's act is the authorization, it must be possible to give it again, and nothing may start outside it.
 

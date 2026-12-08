@@ -10,39 +10,25 @@ covers:
     - internal/dashboard/assets/dashboard.css
     - internal/dashboard/browser
     - internal/readmodel/mergequeues.go
-checked_at: 9ec6d02c8db9b667b15f3ea90c5d97a9fc85e9b1
+checked_at: f406a69842f92c46f36649519332c43a106e4f2a
+parent: dashboard
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-04T03:39:42.309462Z
-      reason: 'yoyodyne-9515.2: the one design pass over the whole dashboard page the operator''s dashboard epic asks for, from his assistant''s eight-point review of December 3, 2026, checked against the page and read model code at 37f55be494cf. It sets the section order, one home for each figure, one folding control, ten rows on load, handed back merge queue entries leaving the waiting list, plain labels, one time format, and four ordered fix pieces sized to the work item size rule. Resent with one compound word reworded after the word check refused the first copy.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T07:14:23.798769Z
-      reason: 'Reviewer report 733ad3f5 on yoyodyne-le39: piece 3 said it makes the section order check pass, but that check already passes on main because sections.json records today''s order. Piece 3 now says it changes the page and sections.json together and has no expected failure mark to remove. No other fix changes.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T22:27:50.185815Z
-      reason: 'Reviewer report 5a8a0097 on the words-and-times fix (yoyodyne-jkn5): problem row headings open with an identifier because they show the read model''s sentence, and the report asked which design''s rule wins. This rules that the page design pass''s rule decides the heading: the heading is the item''s name from work_item_names, title first, and the read model''s sentence follows unchanged on the line under it, so the observability design''s rule that no page changes the read model''s words still holds. Only the paragraph on naming items by title changes; the rest of the Rules section is copied from main at 9ec6d02c.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-12-04T03:39:42.309462Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5061, for document-5061.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-12-04T07:14:23.798769Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5084, for document-5084.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-12-04T22:27:50.185815Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5165, for document-5165.1 under the automatic approval policy
+revision: 3
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-04T22:27:50.185815Z
+    reason: 'Reviewer report 5a8a0097 on the words-and-times fix (yoyodyne-jkn5): problem row headings open with an identifier because they show the read model''s sentence, and the report asked which design''s rule wins. This rules that the page design pass''s rule decides the heading: the heading is the item''s name from work_item_names, title first, and the read model''s sentence follows unchanged on the line under it, so the observability design''s rule that no page changes the read model''s words still holds. Only the paragraph on naming items by title changes; the rest of the Rules section is copied from main at 9ec6d02c.'
+approved:
+    policy: approvals.designs
+    revision: 3
+    by: harness
+    at: 2026-12-08T04:41:01.203207Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5576, for document-5576.1 under the automatic approval policy
 ---
 # One design pass over the dashboard's main page
+
+Part of: dashboard
 
 ## What this is for
 

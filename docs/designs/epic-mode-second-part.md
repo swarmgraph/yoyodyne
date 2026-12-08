@@ -18,9 +18,11 @@ covers:
     - internal/cli/epicwake.go
     - internal/cli/epicdocuments.go
     - internal/readmodel/epicstate.go
-checked_at: f52e5822d79accf109389ff72dc46a133a9c5dad
+checked_at: 2b636a983a12fb337aba4dee3638cfeb9c4e83af
+built: partly built
+parent: epic-mode
 status: active
-revision: 32
+revision: 33
 changed:
     action: amended
     by: architect
@@ -28,12 +30,14 @@ changed:
     reason: 'Splitting the over-limit epic-mode design (yoyodyne-7428): piece 11, review comments and questions about scope, is already word for word in the design for checking the whole epic at main f52e5822. This replaces its text here with a pointer under each heading, kept because code comments cite them, and brings this design to about 55 KB. The covers list is given whole and unchanged.'
 approved:
     policy: approvals.designs
-    revision: 32
+    revision: 33
     by: harness
-    at: 2026-12-08T04:12:08.375433Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5562, for document-5562.1 under the automatic approval policy
+    at: 2026-12-08T05:08:53.689566Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5587, for document-5587.1 under the automatic approval policy
 ---
 # Epic mode, second part
+
+Part of: epic-mode
 
 Epic mode (yoyodyne-9k1y) lets the operator name the epics the factory works on, and starts nothing outside them. The first part of the design covers naming an epic, the one decision asked before anything starts, and what status says is held out. It was not published when this was written; what it settled is built, and [the operations guide](../operations.md) describes it. This part covers the rest: what the harness remembers about an epic, how an epic ends, what may join it, how it is checked whole, what happens to review comments, what it costs, and when each role runs. It serves the autonomy goal, because the operator's one act of naming is enough to see an epic through, and the goal that spend follows the work.
 
