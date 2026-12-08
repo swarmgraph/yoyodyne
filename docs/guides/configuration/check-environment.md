@@ -354,7 +354,7 @@ CLIs left on its search path; a project adding the same entry restarts every
 running part of the product onto a build that reads `needs_provider_clis`
 first, because a part that cannot read a key goes on without it, or on a build
 from before parts could do that, refuses the whole file
-([a setting a running build does not know](runs.md#a-setting-a-running-build-does-not-know)):
+([a setting a running build does not know](scheduling.md#a-setting-a-running-build-does-not-know)):
 
 ```yaml
 path_checks:

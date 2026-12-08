@@ -726,7 +726,7 @@ harness does at the bound on its loop, it is the Lead Product Manager's to
 decide, never yours, and you are told so directly once more — once for the hold,
 whichever of the two escalated it and however many times — and may release it.
 Its one line on `yoyo status` names her as the one to move.
-[The configuration guide](guides/configuration/runs.md#watching-instead-of-draining) says
+[The configuration guide](guides/configuration/watching-and-waiting.md#watching-instead-of-draining) says
 what the brake counts, what it does not, and how it is worked.
 
 A report is not one of these, whatever its severity. A critical report nobody
@@ -4928,7 +4928,7 @@ has the rule.
 - **Running** is the developer runs in flight, each with its item, the phase it
   reached, how long it has been going, and what it has spent so far. A run whose
   evidence cannot be priced says so; it is never reported as free. Where any
-  [developer slot prefers a label](guides/configuration/runs.md#a-developer-slot-that-prefers-a-label),
+  [developer slot prefers a label](guides/configuration/scheduling.md#a-developer-slot-that-prefers-a-label),
   each run also says which slot it is in and what that slot prefers — `, in
   developer slot 1 (prefers the dashboard label)` — and each free slot is named
   under the runs with its preference, `developer slot 3 is free and prefers no
@@ -5661,7 +5661,7 @@ attention line.
 Where nothing pauses the harness on the provider, the same place says why **no
 new work is starting because pull requests are waiting for a person to merge**,
 once as many are waiting as
-[`execution.max_waiting_pull_requests`](guides/configuration/runs.md#pull-requests-waiting-for-a-person-to-merge)
+[`execution.max_waiting_pull_requests`](guides/configuration/watching-and-waiting.md#pull-requests-waiting-for-a-person-to-merge)
 allows, naming each one by number and by its work item:
 
 ```text

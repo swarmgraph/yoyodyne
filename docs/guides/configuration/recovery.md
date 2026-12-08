@@ -569,14 +569,14 @@ The rule is the operator's, and what produced it is four runs killed in one day
 on 2026-09-03, each at its final publish or integrate step, each by one
 connection reset, each with the work already completed and some of it already
 reviewed. The
-[intake hold](runs.md#watching-instead-of-draining) then held the whole line three
+[intake hold](watching-and-waiting.md#watching-instead-of-draining) then held the whole line three
 times, because the blocked runs came one after another.
 
 **There is nothing to configure.** Each wait is the sum of the two before it —
 1s, 1s, 2s, 3s, 5s, 8s, 13s — capped at half an hour and reaching that cap after
 about seventy minutes, and each boundary gets a two-hour window of its own, which
 is about twenty attempts. The numbers are the harness's and the same for every
-product, exactly as the [watching session's](runs.md#watching-instead-of-draining)
+product, exactly as the [watching session's](watching-and-waiting.md#watching-instead-of-draining)
 retry of a tracker it could not read is: what they measure is how long a
 connection that comes back takes rather than anything about a project. Each
 boundary has its own window because a network that dropped a push says nothing

@@ -9,7 +9,7 @@ import (
 )
 
 // batchExample is the worked example the operator guide ships
-// (docs/guides/configuration/runs.md, "The batch pull request").
+// (docs/guides/configuration/watching-and-waiting.md, "The batch pull request").
 var batchExample = filepath.Join("..", "..", "docs", "examples", "batch-pull-request.yaml")
 
 func TestTheBatchWorkedExampleLoadsThroughOrdinaryConfigurationLoading(t *testing.T) {

@@ -4,7 +4,7 @@
 # branch is gathered into one pull request into the team's branch, opened and
 # grown by the harness only on weekdays in office hours, held back for a review
 # tool's review, and merged by the forge once a person has approved it.
-# docs/guides/configuration/runs.md#the-batch-pull-request explains each setting.
+# docs/guides/configuration/watching-and-waiting.md#the-batch-pull-request explains each setting.
 execution:
   upstream_branch: main
   batch_pull_request:

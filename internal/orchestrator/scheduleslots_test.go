@@ -154,12 +154,12 @@ func TestAPreferringSlotPullsItsLabelFirstAndFallsBackOnceItIsExhausted(t *testi
 
 // configurationGuide is the operator guide whose developer-slot example is
 // this project's own configuration: one slot preferring the reliability label.
-const configurationGuide = "../../docs/guides/configuration/runs.md"
+const configurationGuide = "../../docs/guides/configuration/scheduling.md"
 
 // configurationGuideSlotsHeading opens the section that example sits in. The
 // test below reads the first fenced YAML block under it as data, so renaming the
 // heading or moving the block is a change to the test as much as to the guide.
-const configurationGuideSlotsHeading = "### A developer slot that prefers a label"
+const configurationGuideSlotsHeading = "## A developer slot that prefers a label"
 
 // guideDeveloperSlots reads the guide's developer-slot example and loads it as a
 // project configuration, so what the replay drives is the block the operator is
