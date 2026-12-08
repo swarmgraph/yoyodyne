@@ -1902,7 +1902,7 @@ func (a *activeRun) claim(ctx context.Context) error {
 		return fmt.Errorf("assemble claimed work item context: %w", err)
 	}
 	a.state.IntentCommit = intentCommit
-	bundle, err := contextbundle.Assemble(contextbundle.Request{RepositoryRoot: a.pipeline.Repository, WorkItem: item, Specifications: a.pipeline.Config.Product.Specifications, IntentRoot: a.pipeline.Config.Product.IntentRoot(a.pipeline.Repository), IntentRevision: intentRevision, Withheld: a.pipeline.Config.Intake.RulesPaths(), Covering: a.pipeline.itemCovering(a.pipeline.Repository, item)})
+	bundle, err := contextbundle.Assemble(contextbundle.Request{RepositoryRoot: a.pipeline.Repository, WorkItem: item, Specifications: a.pipeline.Config.Product.Specifications, IntentRoot: a.pipeline.Config.Product.IntentRoot(a.pipeline.Repository), IntentRevision: intentRevision, Withheld: a.pipeline.Config.Intake.RulesPaths(), Covering: a.pipeline.itemCovering(a.pipeline.Repository, item), Contradictions: a.pipeline.coveringContradictions(a.pipeline.Repository)})
 	if err != nil {
 		return fmt.Errorf("assemble claimed work item context: %w", err)
 	}
@@ -1916,7 +1916,7 @@ func (a *activeRun) claim(ctx context.Context) error {
 // assembled from, with the files the intake section holds back withheld. A run
 // that does not claim its item (teambranchresolve.go) assembles it the same way.
 func (p Pipeline) contextRequest(item beads.WorkItem) contextbundle.Request {
-	return contextbundle.Request{RepositoryRoot: p.Repository, WorkItem: item, Specifications: p.Config.Product.Specifications, IntentRoot: p.Config.Product.IntentRoot(p.Repository), Withheld: p.Config.Intake.RulesPaths(), Covering: p.itemCovering(p.Repository, item)}
+	return contextbundle.Request{RepositoryRoot: p.Repository, WorkItem: item, Specifications: p.Config.Product.Specifications, IntentRoot: p.Config.Product.IntentRoot(p.Repository), Withheld: p.Config.Intake.RulesPaths(), Covering: p.itemCovering(p.Repository, item), Contradictions: p.coveringContradictions(p.Repository)}
 }
 
 // recordedContextTruncation carries what an item's notes lost to the context
@@ -2312,7 +2312,7 @@ func (p Pipeline) resumeRun(ctx context.Context, state runstate.State, item bead
 		return Outcome{}, ended(fmt.Errorf("assemble resumed work item context: %w", err))
 	}
 	state.IntentCommit = intentCommit
-	bundle, err := contextbundle.Assemble(contextbundle.Request{RepositoryRoot: p.Repository, WorkItem: item, Specifications: p.Config.Product.Specifications, IntentRoot: p.Config.Product.IntentRoot(p.Repository), IntentRevision: intentRevision, Withheld: p.Config.Intake.RulesPaths(), Covering: p.itemCovering(p.Repository, item)})
+	bundle, err := contextbundle.Assemble(contextbundle.Request{RepositoryRoot: p.Repository, WorkItem: item, Specifications: p.Config.Product.Specifications, IntentRoot: p.Config.Product.IntentRoot(p.Repository), IntentRevision: intentRevision, Withheld: p.Config.Intake.RulesPaths(), Covering: p.itemCovering(p.Repository, item), Contradictions: p.coveringContradictions(p.Repository)})
 	if err != nil {
 		return Outcome{}, ended(fmt.Errorf("assemble resumed work item context: %w", err))
 	}

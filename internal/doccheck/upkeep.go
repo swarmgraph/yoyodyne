@@ -276,7 +276,7 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 		}
 	}
 	lastCost := lastCosts(checks)
-	writing := latestWriting(checks)
+	turns := writingTurns{writes: p.Writer != nil, writing: latestWriting(checks), lastWritten: lastWritten(checks)}
 	free, waitingHere := 0, map[string]bool{}
 	if p.Writer != nil {
 		if free, waitingHere, err = p.Writer.Room(); err != nil {
@@ -298,32 +298,36 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 			return result, ctx.Err()
 		}
 		id := standing.Document.ID
-		if !standing.Document.DescribesCode() || waitingHere[id] {
+		contradicted := turns.contradicted(standing)
+		if !standing.Document.DescribesCode() && !contradicted || waitingHere[id] {
 			result.Left++
 			continue
 		}
-		straight := p.Writer != nil && untrueUnchanged(standing, latest) && !writing[id]
+		straight := turns.straight(standing, latest)
 		if !straight && settledAlready(standing, latest) {
 			result.Left++
 			continue
 		}
 		if straight && free <= 0 {
-			result.Full, result.Waiting = true, waitingFrom(due[index:], latest, p.Writer != nil, writing)
+			result.Full, result.Waiting = true, waitingFrom(due[index:], latest, turns)
 			return result, nil
 		}
 		allowed, ok := permit(id, 0)
 		if !ok {
-			result.Waiting = waitingFrom(due[index:], latest, p.Writer != nil, writing)
+			result.Waiting = waitingFrom(due[index:], latest, turns)
 			return result, nil
 		}
 		finding := standing.Finding
+		if contradicted {
+			finding = contradictionFinding(standing)
+		}
 		if !straight {
 			recorded, calls, noRoom, err := p.settle(ctx, func(calls int) (budget.Permission, bool) { return permit(id, calls) }, head, standing)
 			if err != nil {
 				return result, err
 			}
 			if noRoom {
-				result.Waiting = waitingFrom(due[index:], latest, p.Writer != nil, writing)
+				result.Waiting = waitingFrom(due[index:], latest, turns)
 				return result, nil
 			}
 			if calls == 0 {
@@ -341,11 +345,11 @@ func (p UpkeepPass) Run(ctx context.Context) (PassResult, error) {
 			}
 			finding = recorded.Reason
 			if free <= 0 {
-				result.Full, result.Waiting = true, waitingFrom(due[index:], latest, p.Writer != nil, writing)
+				result.Full, result.Waiting = true, waitingFrom(due[index:], latest, turns)
 				return result, nil
 			}
 			if allowed, ok = permit(id, 0); !ok {
-				result.Waiting = waitingFrom(due[index:], latest, p.Writer != nil, writing)
+				result.Waiting = waitingFrom(due[index:], latest, turns)
 				return result, nil
 			}
 		}
@@ -662,15 +666,79 @@ func DueInOrder(standings []doccoverage.Standing) []doccoverage.Standing {
 
 // waitingFrom counts the documents left in due the pass would have settled or
 // written had the budget, or the upkeep conversation's places, covered them.
-func waitingFrom(due []doccoverage.Standing, latest map[string]doccoverage.CheckResult, writes bool, writing map[string]bool) int {
+func waitingFrom(due []doccoverage.Standing, latest map[string]doccoverage.CheckResult, turns writingTurns) int {
 	waiting := 0
 	for _, standing := range due {
-		straight := writes && untrueUnchanged(standing, latest) && !writing[standing.Document.ID]
-		if standing.Document.DescribesCode() && (straight || !settledAlready(standing, latest)) {
+		if turns.contradicted(standing) || standing.Document.DescribesCode() && (turns.straight(standing, latest) || !settledAlready(standing, latest)) {
 			waiting++
 		}
 	}
 	return waiting
+}
+
+// writingTurns is what the record says of the writing turns already taken,
+// which decides whether a document goes straight to one.
+type writingTurns struct {
+	// writes says the pass has a conversation to write in.
+	writes bool
+	// writing says, by document id, whether its latest check is a writing
+	// turn's, and lastWritten when its latest writing turn was taken.
+	writing     map[string]bool
+	lastWritten map[string]time.Time
+}
+
+// straight says the document goes to a writing turn with no quick check
+// first: it is already found untrue and unchanged since, or it contradicts
+// another document in the tree (contradicted).
+func (w writingTurns) straight(standing doccoverage.Standing, latest map[string]doccoverage.CheckResult) bool {
+	if w.contradicted(standing) {
+		return true
+	}
+	return w.writes && untrueUnchanged(standing, latest) && !w.writing[standing.Document.ID]
+}
+
+// contradicted says the document stands contradicted by another document in
+// the document tree (docs/designs/documents-pass.md, decision 15) and no
+// writing turn has been taken on it since the latest contradiction was found.
+// A check against the code says nothing about a contradiction, so the quick
+// check is not asked first: it would find such a document still true and
+// leave it due for ever. Once a turn has been taken the document waits for
+// its revision to land, which answers the contradiction, or for a later
+// question to find it again.
+func (w writingTurns) contradicted(standing doccoverage.Standing) bool {
+	if !w.writes || len(standing.Contradictions) == 0 {
+		return false
+	}
+	found := standing.Contradictions[0].At
+	for _, contradiction := range standing.Contradictions[1:] {
+		if contradiction.At.After(found) {
+			found = contradiction.At
+		}
+	}
+	written, ok := w.lastWritten[standing.Document.ID]
+	return !ok || written.Before(found)
+}
+
+// contradictionFinding is what a writing turn on a contradicted document is
+// handed: each contradiction, quoting both passages.
+func contradictionFinding(standing doccoverage.Standing) string {
+	says := make([]string, 0, len(standing.Contradictions))
+	for _, contradiction := range standing.Contradictions {
+		says = append(says, contradiction.Says())
+	}
+	return "it contradicts another document in the document tree, and as the lower of the two it is the one to bring into line: " + strings.Join(says, "; ")
+}
+
+// lastWritten is when each document's latest writing turn was taken, by
+// document id.
+func lastWritten(checks []Check) map[string]time.Time {
+	written := map[string]time.Time{}
+	for _, check := range checks {
+		if check.Writing && check.Contradiction == nil && check.At.After(written[check.DocumentID]) {
+			written[check.DocumentID] = check.At
+		}
+	}
+	return written
 }
 
 // settledAlready says nothing a pass could learn of the document is new: its
@@ -699,6 +767,9 @@ func untrueUnchanged(standing doccoverage.Standing, latest map[string]doccoverag
 func latestWriting(checks []Check) map[string]bool {
 	writing := map[string]bool{}
 	for _, check := range checks {
+		if check.Contradiction != nil {
+			continue
+		}
 		writing[check.DocumentID] = check.Writing
 	}
 	return writing
@@ -708,7 +779,7 @@ func latestWriting(checks []Check) map[string]bool {
 func lastCosts(checks []Check) map[string]float64 {
 	costs := map[string]float64{}
 	for _, check := range checks {
-		if check.Spent && check.CostKnown {
+		if check.Spent && check.CostKnown && check.Contradiction == nil {
 			costs[check.DocumentID] = check.CostUSD
 		}
 	}

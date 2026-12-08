@@ -23,12 +23,15 @@ import (
 
 func documentsFixture() readmodel.DesignDocuments {
 	return readmodel.DesignDocuments{
-		Commit: strings.Repeat("a", 40), Due: 1, NeedsReview: 1, Current: 1, Editor: "vscode",
+		Commit: strings.Repeat("a", 40), Due: 2, NeedsUpdate: 1, NeedsReview: 1, Current: 1, Contradicted: 1, Editor: "vscode",
 		Documents: []readmodel.DesignDocument{
 			{ID: "merge-queue", Title: "The merge queue", Kind: "design", Path: "docs/designs/merge-queue.md", State: doccoverage.StateNeedsReview,
 				LateDays: 4, Changes: 3, Finding: "3 commits to the code it covers since it was last checked",
 				CompareURL: "https://github.com/o/r/compare/b...a", OpenURL: "vscode://file/state/document-reading-copy/a/docs/designs/merge-queue.md"},
 			{ID: "lease", Title: "The lease", Kind: "design", Path: "docs/designs/lease.md", State: doccoverage.StateCurrent},
+			{ID: "queue-part", Title: "The queue part", Kind: "part", Path: "docs/parts/queue.md", State: doccoverage.StateNeedsUpdate,
+				Finding:        "queue-part contradicts merge-queue",
+				Contradictions: []doccoverage.Contradiction{{Lower: "queue-part", Upper: "merge-queue", LowerPassage: "No queue.", UpperPassage: "Every run is queued.", Commit: strings.Repeat("a", 40)}}},
 		},
 		Overview: "overview",
 		Tree: []readmodel.TreeDocument{
@@ -81,8 +84,9 @@ func TestServesTheDocumentsPageWithoutTheTokenAndLinksItFromTheMainPage(t *testi
 		t.Fatalf("the main page does not carry one link to the documents page with its count:\n%s", main)
 	}
 	_, script := w.get("/assets/dashboard.js", nil)
-	if !strings.Contains(script, `read("/api/documents", current,`) || !strings.Contains(script, `"(" + reading.due + " due)"`) {
-		t.Fatal("the main page's script does not put the number due beside the link")
+	if !strings.Contains(script, `read("/api/documents", current,`) || !strings.Contains(script, `"(" + reading.due + " due" +`) ||
+		!strings.Contains(script, `reading.contradicted + " contradicting another document"`) {
+		t.Fatal("the main page's script does not put the number due, and the number contradicting another document, beside the link")
 	}
 }
 
@@ -94,7 +98,7 @@ func TestServesTheDocumentsReadingToTheTokenAlone(t *testing.T) {
 	if response.StatusCode != http.StatusOK || !strings.HasPrefix(response.Header.Get("Content-Type"), "application/json") {
 		t.Fatalf("documents with the token: %d %s", response.StatusCode, body)
 	}
-	for _, expected := range []string{`"due":1`, `"held":[{"document_id":"a-design"`, `"says":"A design (a-design), written by the architect`, `"state":"needs review"`, `"state":"current"`, `"late_days":4`, `"changes":3`, `"compare_url":"https://github.com/o/r/compare/b...a"`, `"open_url":"vscode://file/`, `"snapshot":`} {
+	for _, expected := range []string{`"due":2`, `"contradicted":1`, `"contradictions":[{"lower":"queue-part","upper":"merge-queue","lower_passage":"No queue.","upper_passage":"Every run is queued."`, `"held":[{"document_id":"a-design"`, `"says":"A design (a-design), written by the architect`, `"state":"needs review"`, `"state":"current"`, `"late_days":4`, `"changes":3`, `"compare_url":"https://github.com/o/r/compare/b...a"`, `"open_url":"vscode://file/`, `"snapshot":`} {
 		if !strings.Contains(body, expected) {
 			t.Fatalf("the documents reading lacks %s: %s", expected, body)
 		}
@@ -155,6 +159,13 @@ func TestTheDocumentsPageLoadsNothingFromAnywhereElseAndNamesEveryStateInWords(t
 	drawn, tree := strings.Index(script, "drawHeld();"), strings.Index(script, "drawTree();")
 	if drawn < 0 || tree < 0 || drawn > tree {
 		t.Fatal("documents.js does not draw the documents kept waiting above the tree")
+	}
+	// Each contradiction is quoted beside its document, both passages, and
+	// counted in the summary.
+	for _, words := range []string{`standing.contradictions || []`, `found.lower_passage`, `found.upper_passage`, `reading.contradicted > 0`} {
+		if !strings.Contains(script, words) {
+			t.Fatalf("documents.js does not carry %s", words)
+		}
 	}
 	for _, words := range []string{`make("span", "document-state", "kept waiting")`, `make("span", "document-state", "kept by your answer")`, `make("p", "", each.says + ".")`, "reading.held_problem"} {
 		if !strings.Contains(script, words) {

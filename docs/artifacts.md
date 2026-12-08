@@ -1065,8 +1065,10 @@ architect's provider (`execution.model_kinds`) the document whole and the
 change to the code it covers, with no tools, and the session answers **still
 true**, **untrue**, or **cannot tell**, with at most three sentences saying
 why. The check runs after the landing and nothing waits on it. A landing that
-changes only documents is not checked, nor is a document against the landing
-that revised it. A document over 64 KiB is checked section by section: it is
+changes only documents is not checked against the code, nor is a document
+against the landing that revised it; a document a landing changed is asked
+instead whether it contradicts the documents above and below it, as the next
+section says. A document over 64 KiB is checked section by section: it is
 cut at its headings into at most four parts of at most 64 KiB each, and each
 part is one session handed that part and the same change, told which part it
 holds. The document is still true only where every part is; one untrue part
@@ -1095,6 +1097,39 @@ landing no longer counts as behind. A check older than the document's latest
 revision says nothing about it. What each check cost is in the cost log under
 the phase `document-upkeep`, named by the check, and counts in every total of
 that log.
+
+### Contradictions between a document and the documents above and below it
+
+When a landing changes a document that has a parent or children in the
+document tree, the supervisor asks one more question on the same lightest
+model, before any check against the code: does this document contradict any
+document above it (its parent, its parent's parent, and so on), and does any
+document directly below it contradict it? The session is handed the landed
+document, those above it and those directly below it, with no tools, and names
+each contradiction with the two passages. A landing of documents alone is
+asked this too. A document over 64 KiB, or one past 256 KiB of documents in
+all, is left out of the question and so out of what it settles, and the
+answer says which were left out.
+
+A contradiction marks the lower of the two documents as **needs update** on
+the record of document checks, quoting both passages and naming the commit
+they were read at; where the overview and a product document (the brief, the
+goals, the non-goals or the operating rules) disagree, the overview is the
+one marked. It is a finding on the same record, not a new list of waiting
+work, and nothing refuses a change or a landing for it. It stands until the
+marked document is revised, or until a later question about the same two
+documents finds they no longer contradict. A reply that cannot be read
+settles nothing. Each question counts as one check against the landing's
+limit of 12 and spends from the week's budget like any other check; its line
+on the record is written at a version of its own, so a build from before the
+question skips it.
+
+The count is shown in every place a document's standing is shown: one line at
+the top of every role's turn, naming those covering code and what each
+contradicts; under each covering document in a developer run's briefing,
+quoting both passages; on `yoyo status`'s documents due line; beside the
+number due on the dashboard's main page; and on the Design Documents page,
+in its summary and beside each document.
 
 ### The scheduled document pass and the weekly budget
 
@@ -1132,7 +1167,12 @@ give the value on a line beginning `Built:`, which is kept the same way.
 A document found untrue is then revised in a conversation of the architect's
 own kept for document upkeep, beside her ordinary one. A document whose latest
 answer is untrue, with nothing it covers changed since, goes straight there
-with no further quick check. Each document is one turn of that conversation,
+with no further quick check. So does a document found to contradict another
+document in the document tree, whether or not it covers code, with no writing
+turn taken on it since the contradiction was found: a check against the code
+says nothing about the contradiction, so the turn is handed both passages as
+what was found wrong, and once it has been taken the document waits for its
+revision to land, which ends the contradiction. Each document is one turn of that conversation,
 started in a fresh provider session, on the same cheaper model, handed the
 document whole, what was found wrong, and the change to its code; a document
 over 64 KiB is not handed to a turn, and stays at needs update for the

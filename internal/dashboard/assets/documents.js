@@ -209,6 +209,10 @@
     }
     summary += ". " + plural(reading.current, "document that covers code is", "documents that cover code are") +
       " current. Read at commit " + String(reading.commit).slice(0, 12) + "." +
+      (reading.contradicted > 0
+        ? " " + plural(reading.contradicted, "document contradicts", "documents contradict") +
+          " another document in the document tree, and needs an update; nothing is refused for it."
+        : "") +
       (reading.uncovered_code > 0
         ? " " + plural(reading.uncovered_code, "code file has", "code files have") +
           " no part description; yoyo document uncovered lists them."
@@ -447,6 +451,12 @@
       item.appendChild(make("p", "", plural(standing.late_days, "day", "days") + " late, with " +
         plural(standing.changes, "commit", "commits") + " to the code it covers since it was last checked."));
     }
+    // Each contradiction is quoted, both passages, beside the document.
+    (standing.contradictions || []).forEach(function (found) {
+      item.appendChild(make("p", "document-contradiction", "Contradicts " + found.upper +
+        ": this document says \u201c" + found.lower_passage + "\u201d, where " + found.upper +
+        " says \u201c" + found.upper_passage + "\u201d (read at " + String(found.commit).slice(0, 12) + ")."));
+    });
     item.appendChild(make("p", "", "Last check: " + standing.finding + "."));
     var actions = make("p");
     if (standing.compare_url) {

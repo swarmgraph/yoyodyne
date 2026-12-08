@@ -78,6 +78,11 @@ type DesignDocuments struct {
 	// UncoveredCode is how many code files no part description covers. Each
 	// is due a part description, and `yoyo document uncovered` lists them.
 	UncoveredCode int `json:"uncovered_code"`
+	// Contradicted is how many documents were found, after a landing, to
+	// contradict another document in the document tree, and so need an update
+	// (docs/designs/documents-pass.md, decision 15). They are counted among
+	// NeedsUpdate too.
+	Contradicted int `json:"contradicted"`
 	// Documents is every document that covers code, or that a check or the
 	// review of every design put on the list: needs update first, then needs
 	// review, then current, the latest first within each.
@@ -150,6 +155,9 @@ type DesignDocument struct {
 	// WorkableNow says a document due can be worked now: epic mode is off, or
 	// the document is inside an open epic. It is false for a current one.
 	WorkableNow bool `json:"workable_now,omitempty"`
+	// Contradictions are what the document was found to contradict, each with
+	// both passages and the commit they were read at; empty for most.
+	Contradictions []doccoverage.Contradiction `json:"contradictions,omitempty"`
 }
 
 // ReadDesignDocuments takes the reading. An error is the documents or the
@@ -253,6 +261,11 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 			DueSince: standing.DueSince,
 			Finding:  standing.Finding,
 			Changes:  len(standing.Changes),
+			// What the document contradicts is shown beside it.
+			Contradictions: standing.Contradictions,
+		}
+		if len(standing.Contradictions) > 0 {
+			reading.Contradicted++
 		}
 		if standing.Behind() {
 			document.CompareURL = doccoverage.CompareURL(web, standing.CheckedAt, head)
@@ -349,8 +362,9 @@ func (d DesignDocuments) UpkeepLine() string {
 }
 
 // Line is the reading in one line for `yoyo status`: how many documents need
-// an update and how many a review, the one that has waited longest, and how
-// many code files no part description covers.
+// an update and how many a review, the one that has waited longest, how many
+// contradict another document in the tree, and how many code files no part
+// description covers.
 func (d DesignDocuments) Line() string {
 	var said string
 	switch {
@@ -368,6 +382,9 @@ func (d DesignDocuments) Line() string {
 			said += fmt.Sprintf("; the longest waiting is %s, %s (%s)", d.Oldest.ID, d.Oldest.State, since)
 		}
 		said += "; `yoyo document behind` lists them"
+	}
+	if d.Contradicted > 0 {
+		said += fmt.Sprintf("; %d of them contradict another document in the document tree, which nothing refuses", d.Contradicted)
 	}
 	switch d.UncoveredCode {
 	case 0:

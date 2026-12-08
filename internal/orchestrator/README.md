@@ -475,7 +475,9 @@ and `repairContext`, `repaircontext.go`), and a change the merge queue's reviewe
 sent back carries every finding (`writeQueueReview`, `mergequeuefindings.go`). Relevant goals and the
 context bundle come from `internal/contextbundle`. The documents covering the
 code an item names (`itemCovering`) or a change touches (`changeCovering`,
-for `reviewedContext`) are chosen in `coveringdocuments.go`.
+for `reviewedContext`) are chosen in `coveringdocuments.go`, and so is what
+each was found to contradict in the document tree (`coveringContradictions`),
+which a developer's briefing quotes under it.
 
 ## Sibling files these questions lead to
 

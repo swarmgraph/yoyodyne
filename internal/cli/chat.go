@@ -1063,6 +1063,9 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 		// The open epics and their members, which a document written while epic
 		// mode is on has to answer or cover the code of.
 		EpicDocuments: conversationEpicDocuments(parts, chatTracker(processRunner, repository)),
+		// The documents found contradicting another document in the document
+		// tree, which every turn opens by counting.
+		DocumentContradictions: conversationContradictions(repository, cfg.Product, parts.stateRoot),
 		// Where she records which version of an item stands when two machines'
 		// versions of it could not be merged.
 		TrackerMerge: conversationTrackerMerge(parts),

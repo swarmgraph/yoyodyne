@@ -24,6 +24,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/doccheck"
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/invariant"
 )
@@ -69,6 +70,37 @@ func (a *activeRun) changeCovering(ctx context.Context) []string {
 		return nil
 	}
 	return documentPaths(doccoverage.ForPaths(documents, changed))
+}
+
+// coveringContradictions is, by document path, what each document in force at
+// root was found to contradict in the document tree, read from the record of
+// document checks in the state folder, so a developer run touching code such
+// a document covers is told both passages (docs/designs/documents-pass.md,
+// decision 15). A record that cannot be read hands none, as covering
+// documents that cannot be read do.
+func (p Pipeline) coveringContradictions(root string) map[string][]string {
+	if p.StateRoot == "" {
+		return nil
+	}
+	documents, ok := p.coveringDocuments(root)
+	if !ok {
+		return nil
+	}
+	record, err := doccheck.NewRecord(p.StateRoot, p.Config.Product.ID)
+	if err != nil {
+		return nil
+	}
+	found, err := doccheck.Contradicted(documents, record)
+	if err != nil || len(found) == 0 {
+		return nil
+	}
+	byPath := make(map[string][]string, len(found))
+	for _, each := range found {
+		for _, contradiction := range each.Contradictions {
+			byPath[each.Document.Path] = append(byPath[each.Document.Path], contradiction.Says())
+		}
+	}
+	return byPath
 }
 
 func documentPaths(documents []doccoverage.Document) []string {
