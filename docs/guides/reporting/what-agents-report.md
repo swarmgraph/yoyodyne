@@ -5,16 +5,26 @@ title: What agents report, and what they propose changing
 covers:
     - internal/report
     - internal/amendment
-checked_at: 23c9ddfb85aaddea1240ff6c42d897d469f1aec6
+checked_at: 77c8a518bd216ce7df3a9bb0b5bc4dca7406d4f2
 built: built
+parent: reports-and-asks
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-06T22:00:00Z
-      reason: moved from docs/reporting.md into the guides folder and split by reader so each part is under 60 KB, with work item identifiers, dates and UTC times taken out of the running text
+revision: 1
+changed:
+    action: created
+    by: architect
+    at: 2026-12-06T22:00:00Z
+    reason: moved from docs/reporting.md into the guides folder and split by reader so each part is under 60 KB, with work item identifiers, dates and UTC times taken out of the running text
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-08T17:02:22.877714Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5692, for document-5692.1 under the automatic approval policy
 ---
 # What agents report, and what they propose changing
+
+Part of: reports-and-asks
 
 For an operator, or a role, asking what the agents noticed while their work
 succeeded and what became of it: the report pile, whom each report is for,
