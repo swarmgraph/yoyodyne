@@ -9,14 +9,22 @@ covers:
     - internal/developerslot
     - internal/execution
     - internal/backend
-checked_at: 89d49d65825bacbe782aec0f7abe861956a26dbc
+checked_at: be3a44b283cc100c914173623223d37aa4cc9e91
 built: built
+parent: configuration
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-07T06:30:00Z
-      reason: "Moved from docs/guides/configuration/runs.md into the guides folder (configuration move, first half of the runs guide, yoyodyne-fxc0.3). The text is moved, with an opening paragraph added, links corrected for the new folder, and each use of a retired word reworded in plain words."
+revision: 1
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-08T03:05:53.262296Z
+    reason: Places the runs configuration guide under the configuration part description, following the December 7 ruling recorded on the runs configuration guide split (yoyodyne-nsx2) that every guide in docs/guides/configuration sits under that part. The section's only change is rewording 'whose move ends it' to 'who has to act to end it', which the word check refused as an unregistered term; the full list of covered code is given again so none is lost.
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-08T03:05:53.262296Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5553, for document-5553.1 under the automatic approval policy
 ---
 <!--
 Every section of this guide is held here alone, apart from A developer slot
@@ -25,6 +33,8 @@ internal/orchestrator/scheduleslots_test.go reads its example from there; until
 that test reads this guide, a change to that section is made in both places.
 -->
 # Configuring checks, scheduling, and what a run may spend
+
+Part of: configuration
 
 This guide is for an operator setting up or changing, in
 `.yoyodyne/config.yaml`, what every change has to pass and how work is run. It
@@ -3485,8 +3495,8 @@ tracker metadata that a changed reason replaces and the run starting the item
 clears. `yoyo status` and the dashboard read it back
 ([operations](../../operations.md#reading-why-the-scheduler-has-not-started-an-item)).
 `scheduling_wait_problem_after` is how long one reason may stand unchanged
-before the wait is shown as a problem, with whose move ends it; a wait on other
-work is never shown as a problem for its age. It must not be
+before the wait is shown as a problem, with who has to act to end it; a wait on
+other work is never shown as a problem for its age. It must not be
 negative; zero takes the default. It changes no priority, reservation, budget,
 or scheduling rule: it says when a wait is reported, and nothing else.
 
