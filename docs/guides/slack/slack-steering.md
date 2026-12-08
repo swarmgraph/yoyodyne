@@ -397,7 +397,7 @@ conversation, the sink checks every ten seconds whether it has ended.
 
 **The wait is bounded.** A turn gets ten minutes, or what the Lead Product
 Manager's agent sets as `time_limits.slack_turn`
-([configuration](../configuration/agents.md#how-long-an-agents-turns-and-calls-may-take)), and then the thread is told what
+([configuration](../configuration/conversations-and-reach.md#how-long-an-agents-turns-and-calls-may-take)), and then the thread is told what
 happened — the wait running out, or the provider's own reason, which for an
 exhausted usage limit is that limit in its own words. Nothing hangs silently; a run steered from a conversation can wait on
 capacity for hours, and that is a choice you make at a terminal rather than

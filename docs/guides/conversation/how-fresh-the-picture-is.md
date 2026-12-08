@@ -152,7 +152,7 @@ in landings rather than hours, and writes the answer to the conversation's log
 as a `context.measured` event: when the picture was gathered, against which
 commit, how many landings and tracker changes since, the threshold, and what
 was done about it. Past the threshold — `conversation.refresh_after_landings`,
-20 unless [you set it](../configuration/agents.md#how-far-behind-a-conversations-picture-may-fall)
+20 unless [you set it](../configuration/conversations-and-reach.md#how-far-behind-a-conversations-picture-may-fall)
 — the harness re-reads the repository and the tracker before the turn is
 answered, exactly as `/refresh` does and with the same framing to the role, and
 the transcript and `--json` (`picture`) tell you afterwards:

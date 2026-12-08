@@ -68,7 +68,7 @@ the same Lead Product Manager without you closing anything. What they take turns
 is the turn itself.
 
 The exception is an agent configured to
-[hold side threads](../configuration/agents.md#queueing-a-question-or-holding-it-on-a-side-thread).
+[hold side threads](../configuration/conversations-and-reach.md#queueing-a-question-or-holding-it-on-a-side-thread).
 A `--message` that finds such an agent mid-turn is answered beside that turn
 rather than after it, on a side thread with its own record and its own lease, and
 the answer says so. What comes back is the agent's judgment and never an action:
@@ -359,7 +359,7 @@ for a program manager or the architect — and the rest of its reply is carried
 out.
 
 **Every exchange is opened with a hard limit on rounds**, which is
-[`exchange.max_rounds`](../configuration/agents.md#how-long-one-role-may-ask-another) and defaults
+[`exchange.max_rounds`](../configuration/conversations-and-reach.md#how-long-one-role-may-ask-another) and defaults
 to ten. The limit is copied onto the exchange as it opens and is durable with it,
 so neither a process dying nor an edit to the configuration lengthens a thread
 that is already running long. Reaching it is not a silent cutoff: the exchange
