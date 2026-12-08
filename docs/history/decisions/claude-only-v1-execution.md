@@ -3,24 +3,21 @@ id: claude-only-v1-execution
 kind: decision
 title: V1 first ran every role on Claude Code; that scope ended when the goals admitted more than one provider
 built: built
-parent: provider-adapters
-status: active
-revision: 3
+status: retired
+revision: 4
 changed:
-    action: amended
+    action: retired
     by: architect
-    at: 2026-12-07T11:40:52.324713Z
-    reason: 'yoyodyne-okuj: places this record in the document tree under the provider adapters part, where the question of which provider may serve a role now lives, and marks it built, since what it says holds now is carried out by the existing adapters. Checked against main 580b246d. One sentence was wrong: it said execution routing still refers to this record, which it no longer does; it now names the documents that do link to it (the v1 harness design, the default backend record and the documents pass design). The decision itself is unchanged and it still covers no code.'
+    at: 2026-12-08T00:58:22.358969Z
+    reason: 'yoyodyne-rmud: the ruling that version 1 runs only on Claude has ended. Codex and more providers now run behind one adapter contract, as the provider adapters design and part description say. No file outside the history folder links to it any more (the documents-pass revision removed the last link), and the identity check now skips the history folder (yoyodyne-yz3z), which is what refused this retirement before. Nothing replaces it; the provider-adapters design is the current account.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-07T11:40:52.324713Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5352, for document-5352.1 under the automatic approval policy
+    at: 2026-12-08T00:58:22.358969Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5517, for document-5517.1 under the automatic approval policy
 ---
 # V1 first ran every role on Claude Code; that scope ended when the goals admitted more than one provider
-
-Part of: provider-adapters
 
 **Status:** Historical scope. The decision below was the operator's on 2026-08-22 and governed V1 until 2026-09-07. On that date the operator approved the clause in [the v1 goals](../product/goals/v1-goals.md) that the harness supports more than one provider behind one adapter contract, and [provider adapters and execution endpoints](../designs/provider-adapters-and-endpoints.md) took over which roles a provider may serve. This record is kept so the earlier decision stays readable; it no longer says what may run where.
 
