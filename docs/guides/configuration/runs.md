@@ -27,10 +27,10 @@ approved:
     reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5553, for document-5553.1 under the automatic approval policy
 ---
 <!--
-Every section of this guide is held here alone, apart from A developer slot
-that prefers a label, which docs/configuration.md also carries because
-internal/orchestrator/scheduleslots_test.go reads its example from there; until
-that test reads this guide, a change to that section is made in both places.
+Every section of this guide is held here alone.
+internal/orchestrator/scheduleslots_test.go reads the example under A developer
+slot that prefers a label, so renaming that heading or moving its first YAML
+block breaks the test.
 -->
 # Configuring checks, scheduling, and what a run may spend
 
@@ -50,7 +50,7 @@ Two guides beside it hold what this one used to say about where checks run:
 - [Where the whole suite runs](where-checks-run.md): the merge candidate's
   checks, heavy checks, the checks run on main, and checks on CI.
 
-[The configuration reference](../../configuration.md) holds the settings this guide does not.
+[The configuration index](../../configuration.md) lists the other configuration guides.
 
 ## Checks
 
@@ -1223,14 +1223,10 @@ Three things follow from a preference, in the order a pull applies them:
   slot with no preference, and its recorded reason says it fell back. The next
   reliability item admitted is pulled the next time slot 1 is free.
 
-A replay test in `internal/orchestrator` reads that block, loads it as a
-configuration, and drives the scheduler over it, so the example is held to doing
-what these three points say rather than described as doing it. The copy it reads
-is the one in
-[`docs/configuration.md`](../../configuration.md#a-developer-slot-that-prefers-a-label)
-and not the one above, because that document still carries this section for the
-test alone; the two blocks are identical, and the change that reduces that
-document to an index points the test here.
+A replay test in `internal/orchestrator` reads the block above out of this
+guide, loads it as a configuration, and drives the scheduler over it, so the
+example is held to doing what these three points say rather than described as
+doing it.
 
 A run's record can name the slot it occupies. Where it does, that is the run's
 slot and no other: a change of labels, a different start order, a restart, or a

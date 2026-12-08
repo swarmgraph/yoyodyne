@@ -47,8 +47,28 @@ Three guides split from this one hold the rest of what it used to say:
   the `services` section, when the factory is said to have stalled, and the
   dashboard's entry.
 
-[The configuration reference](../../configuration.md) holds the settings this
-guide does not, and lists the other guides.
+[The configuration index](../../configuration.md) lists the other configuration
+guides.
+
+**A Yoyodyne project owns its configuration outright.** `yoyo init` writes a
+complete `.yoyodyne/config.yaml` — every agent, backend, model selector,
+provider account, instance count, and persona reference stated in the file — and copies the
+personas themselves into `.yoyodyne/personas/`. Nothing is inherited at load
+time, so what the file says is what runs, and an edit to it is an edit to the
+harness's behavior with nothing in between.
+
+The executable still contains a versioned, read-only bundle of agent definitions
+and personas. It is the **template `init` generates from**, not a layer
+underneath your project. A project therefore never needs access to the Yoyodyne
+source checkout, and nobody reading its configuration has to be told where a
+value came from.
+
+**What owning your defaults costs.** A later Yoyodyne that improves a persona or
+corrects a model selector does not change a project that already has its own
+copy — nothing is inherited, so nothing arrives. It does say so, and moving a
+value stays yours. That report, and inheritance for projects wanting the other
+half of the trade, are both under
+[Extending a built-in bundle](#extending-a-built-in-bundle).
 
 ## Creating a project configuration
 

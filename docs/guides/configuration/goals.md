@@ -39,7 +39,7 @@ approval, how work is traced back to the brief, how a goal claims the work
 attributed to it, what a change upstream leaves stale, how a release is judged
 ready, and the invariants a change is held to.
 
-[The configuration reference](../../configuration.md) holds the settings this guide does not.
+[The configuration index](../../configuration.md) lists the other configuration guides.
 
 ## What reaches the queue
 

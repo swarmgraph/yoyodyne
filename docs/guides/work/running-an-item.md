@@ -393,7 +393,7 @@ counts for a candidate carrying a different list. A candidate of one change is
 reviewed exactly as before, and `yoyo status` lists every change a candidate of
 several carries, saying which its reviewer refused. For now the queue still
 builds every candidate from one change
-([configuration](../../configuration.md)), so this applies once it builds candidates
+([the merge queue](../configuration/merge-queue-integration.md#integrating-through-a-merge-queue)), so this applies once it builds candidates
 of several.
 
 ## What an item may ask of a run

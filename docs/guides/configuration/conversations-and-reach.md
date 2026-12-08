@@ -37,8 +37,8 @@ reading the repository at a recorded commit.
 
 [The agents configuration guide](agents.md) holds the provider accounts, the
 operators, reporting to Slack, the recurring tasks, and the personas, and
-[the configuration reference](../../configuration.md) holds the settings
-neither guide does.
+[the configuration index](../../configuration.md) lists the
+other configuration guides.
 
 ## How long one role may ask another
 

@@ -784,7 +784,7 @@ type Execution struct {
 	//
 	// Setting it to `false` is the rollback to the legacy path, which is the
 	// same delivery with nothing observing it. It is one key and it is the whole
-	// of the rollback; docs/configuration.md says so where the default is
+	// of the rollback; docs/guides/configuration/publishing.md says so where the default is
 	// described.
 	//
 	// It is read once per run, when the run is created. A run already in flight

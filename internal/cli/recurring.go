@@ -276,7 +276,7 @@ func recurringTrigger(parts components, configPath string, stderr io.Writer) orc
 	// request under — orchestrator.Pipeline.publishes, which is exactly
 	// `approvals.publishing: automatic` and no other value: the only other mode,
 	// `human`, pushes nothing and opens nothing, as the approvals table in
-	// docs/configuration.md says. A project under it has no requests of the
+	// docs/guides/configuration/publishing.md says. A project under it has no requests of the
 	// harness's on any forge, and a forge it may not even have is not read.
 	// The factory-flow program manager's view of what she cannot read herself:
 	// the harness's open pull requests, read through the same client, and the
