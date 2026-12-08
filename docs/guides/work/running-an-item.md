@@ -19,7 +19,7 @@ revisions:
 ---
 # How a run carries an approved item
 
-This guide is for an operator who has approved a work item and wants to know what happens to it next: how a run claims the item and cuts its worktree, what it reads the item as waiting on, which checks the change has to pass before a reviewer sees it, what a repair round costs, and what an item may ask of a run. [What the reviewer is shown](what-the-reviewer-is-shown.md), [how a run ends](../../work.md#what-a-landing-claims) and [landing an approved change](landing-a-change.md) carry on from where it stops.
+This guide is for an operator who has approved a work item and wants to know what happens to it next: how a run claims the item and cuts its worktree, what it reads the item as waiting on, which checks the change has to pass before a reviewer sees it, what a repair round costs, and what an item may ask of a run. [What the reviewer is shown](what-the-reviewer-is-shown.md), [how a run ends](how-a-run-ends.md) and [landing an approved change](landing-a-change.md) carry on from where it stops.
 
 `/work <beads-id>` and `yoyo run <beads-id>` execute the same thing. The run
 claims the item, creates a branch and an isolated worktree outside your primary

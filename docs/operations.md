@@ -2752,7 +2752,7 @@ lasts, `yoyo status` and the dashboard show the run as `reply written, waiting
 for background processes: 2m of 5m` instead of `developing`. A developer turn
 that ended this way is then sent back once rather than taken as a finished
 attempt, without spending a repair attempt; [a turn left running background
-work](work.md#a-turn-left-running-background-work) says why and what follows.
+work](guides/work/how-a-run-ends.md#a-turn-left-running-background-work) says why and what follows.
 Nothing is recorded as a stall, so
 the harness does not spend its one resumption of a stalled run on it, and no
 decision is asked of the development manager. Until yoyodyne-ifd.435.6 that state was read as silence: on

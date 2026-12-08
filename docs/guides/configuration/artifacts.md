@@ -181,8 +181,8 @@ found. The list is replaced wholesale rather than merged, as `checks` is.
 **There is no default, and that is the point.** A project that names none is
 shown none, and the section says so — that what the product ships is not
 written down here, rather than that the repository holds no documentation.
-Yoyodyne's own documentation layout is twenty-two generic paths (`docs/work.md`,
-`docs/guides/reporting/what-the-work-cost.md`, `docs/operations.md`, and nineteen
+Yoyodyne's own documentation layout is thirty-one generic paths (`docs/work.md`,
+`docs/guides/reporting/what-the-work-cost.md`, `docs/operations.md`, and twenty-eight
 more), and a repository
 that happens to hold a file at one of them means something else by it. Handing
 those to an adopting project's Lead Product Manager labeled "what the product
@@ -192,8 +192,8 @@ which it identifies by the Go module that repository declares, and every other
 project is shown what it names and nothing else.
 
 **What Yoyodyne itself carries**, from that set, is `README.md`; the six
-operator documents the README split put beside it — [the conversation guide](../conversation/the-conversation.md), every file of it, [how work flows](../../work.md) with the guides moved out of it under
-`docs/guides/work`, [what comes back to
+operator documents the README split put beside it — [the conversation guide](../conversation/the-conversation.md), every file of it, [how work flows](../../work.md), now a list of the guides under
+`docs/guides/work`, and six of those guides, [what comes back to
 you](../reporting/README.md), every file of it and what is still in `docs/reporting.md`, [artifacts, goals, and invariants](../../artifacts.md),
 [operations and recovery](../../operations.md), and the four guides to [working on yoyo
 itself](../developing-yoyo/running-the-checks.md): running the checks,

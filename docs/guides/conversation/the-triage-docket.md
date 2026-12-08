@@ -55,7 +55,8 @@ being asked for is a decision about the item rather than about a change: replan,
 park, resequence, or redirect, and then what becomes of the raising run's change
 once the item is amended — [deciding what becomes of stopped
 work](deciding-stopped-work.md#deciding-what-becomes-of-stopped-work) says how a raise is decided.
-`docs/work.md` says what each role writes to raise one.
+[Saying the item cannot be met](../work/how-a-run-ends.md#saying-the-item-cannot-be-met)
+says what each role writes to raise one.
 
 A stopped run reaches the docket by either of two routes. Most of them end on a
 durable blocker, which dockets itself as the run stops, or which a `yoyo
