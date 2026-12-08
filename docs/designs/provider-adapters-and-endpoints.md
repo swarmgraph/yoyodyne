@@ -11,22 +11,22 @@ covers:
     - internal/config/endpoints.go
     - internal/spend
     - internal/cost
-checked_at: d941adcaa2d91c346f403009860d136c3e5d8314
+checked_at: 6e6fcd5bda6c75389154659e6276f94a278cf50e
 built: partly built
 parent: provider-adapters
 status: active
-revision: 9
+revision: 10
 changed:
     action: amended
     by: architect
-    at: 2026-12-03T22:30:05.575817Z
-    reason: 'Architect read access grant piece (yoyodyne-eslc), on the reviewer''s report 3ef0f6b7 and the refusal of the previous revision: the design said Claude Code management roles get no tools, but the decision on the architect reading a clean checkout of main gives the architect the reviewer''s reading tools there, and none on Codex until a sandbox profile confines reads (its point 6). The grant piece''s approved change was waiting in the merge queue when this was written, so sending is held until that piece closes. The role list, the table under Where this stands, the failover paragraph and the reviewer''s check line now say so; how tool results count toward summarizing is left to that decision. Hyphenated words are replaced with plain phrases.'
+    at: 2026-12-08T21:51:29.179091Z
+    reason: 'Moving links to failure accounts (yoyodyne-ezq6): the second reading for execution, providers and cost moved from docs/diagnoses to docs/history/diagnoses when history was moved (yoyodyne-ouh4); the file is present there on main at 6e6fcd5b. Only that one path changes.'
 approved:
     policy: approvals.designs
-    revision: 9
+    revision: 10
     by: harness
-    at: 2026-12-07T21:24:07.433006Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5485, for document-5485.1 under the automatic approval policy
+    at: 2026-12-08T21:51:29.179091Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5731, for document-5731.1 under the automatic approval policy
 ---
 # Provider adapters and execution endpoints
 
@@ -169,7 +169,7 @@ As the review of designs against code found it on main at 848d86190, on November
 ## Evidence
 
 - **Read on main at 597d03516883, on December 3, 2026:** this design, and the decision that the architect reads a clean checkout of main, including its point 6 on Codex. The architect's rows in the table rest on that decision and on the architect read access grant piece (yoyodyne-eslc), whose approved change was waiting in the merge queue for main when this revision was written; it was sent only once that piece closed. The code of that piece was not read.
-- **Read on main at 55b3261d24d2, on November 22, 2026:** this design, and the review's second reading for execution, providers and cost (`docs/diagnoses/yoyodyne-ifd-437-84-6b.md`). That reading was taken against main at 848d86190 on November 21 and outranks the first reading where the two differ. The other rows of the table and the build pieces rest on it.
+- **Read on main at 55b3261d24d2, on November 22, 2026:** this design, and the review's second reading for execution, providers and cost (`docs/history/diagnoses/yoyodyne-ifd-437-84-6b.md`). That reading was taken against main at 848d86190 on November 21 and outranks the first reading where the two differ. The other rows of the table and the build pieces rest on it.
 - **Not read for this revision:** the adapter code and `internal/cost`. Each build piece reads them first.
 - **Earlier sources:**
   - The rules on cost and on returning the best result with any error come from guarantee 5 and migration item 9 of [one owner for each guarantee](one-owner-for-each-guarantee.md), read whole at dba8cf1f on October 26.
