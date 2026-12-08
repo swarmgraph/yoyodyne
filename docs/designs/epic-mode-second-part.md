@@ -18,30 +18,30 @@ covers:
     - internal/cli/epicwake.go
     - internal/cli/epicdocuments.go
     - internal/readmodel/epicstate.go
-checked_at: 2b636a983a12fb337aba4dee3638cfeb9c4e83af
+checked_at: 747cbc239c2f468ef4104e3495f2a068d309d0e5
 built: partly built
 parent: epic-mode
 status: active
-revision: 33
+revision: 34
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T04:12:08.375433Z
-    reason: 'Splitting the over-limit epic-mode design (yoyodyne-7428): piece 11, review comments and questions about scope, is already word for word in the design for checking the whole epic at main f52e5822. This replaces its text here with a pointer under each heading, kept because code comments cite them, and brings this design to about 55 KB. The covers list is given whole and unchanged.'
+    at: 2026-12-08T06:00:09.416412Z
+    reason: 'Splitting the epic-mode second part (yoyodyne-7428): three sentences no longer matched main at 747cbc23. The opening said the first part was not published and that this part covers checking the whole epic and review comments; it now links to the first part, the joining design and the design for checking the whole epic. The second paragraph said nothing here is built against the header''s partly built; it now says pieces 7 to 14 are built and some later rulings may not be. The rest of piece 8 said status calls the check of the whole epic not built; that check is built (internal/epiccheck), so it now says what status shows. Sent whole because the first two sit above the first heading; nothing else changes and the covers list is kept.'
 approved:
     policy: approvals.designs
-    revision: 33
+    revision: 34
     by: harness
-    at: 2026-12-08T05:08:53.689566Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5587, for document-5587.1 under the automatic approval policy
+    at: 2026-12-08T06:00:09.416412Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5595, for document-5595.1 under the automatic approval policy
 ---
 # Epic mode, second part
 
 Part of: epic-mode
 
-Epic mode (yoyodyne-9k1y) lets the operator name the epics the factory works on, and starts nothing outside them. The first part of the design covers naming an epic, the one decision asked before anything starts, and what status says is held out. It was not published when this was written; what it settled is built, and [the operations guide](../operations.md) describes it. This part covers the rest: what the harness remembers about an epic, how an epic ends, what may join it, how it is checked whole, what happens to review comments, what it costs, and when each role runs. It serves the autonomy goal, because the operator's one act of naming is enough to see an epic through, and the goal that spend follows the work.
+Epic mode (yoyodyne-9k1y) lets the operator name the epics the factory works on, and starts nothing outside them. The first part of the design, [Epic mode, first part](epic-mode-first-part.md), covers naming an epic, the one decision asked before anything starts, and what status says is held out. This part covers the rest: what the harness remembers about an epic, how an epic ends, what it costs, and when each role runs. What may join an epic is in [the joining design](epic-mode-joining.md), and how an epic is checked whole and what happens to review comments are in [the design for checking the whole epic](epic-mode-whole-check.md); the headings for them are kept here as pointers. It serves the autonomy goal, because the operator's one act of naming is enough to see an epic through, and the goal that spend follows the work.
 
-The pieces are numbered from 7, after the six pieces of the first part, which are built. Nothing here is built when this is written.
+The pieces are numbered from 7, after the six pieces of the first part. Pieces 7 to 14 are built. Some rulings added since, each dated where it is stated, may not be built yet, which is why this design is marked partly built.
 
 ## What it rests on
 
@@ -182,7 +182,7 @@ A record without removals is written exactly as today. A build older than this p
 
 ### The rest of piece 8
 
-Until piece 10b (yoyodyne-9k1y.12.2) lands, an epic whose members are all done shows Working and says the check of the whole epic is not built yet. Once it lands, status names that check as owed or under way instead.
+Once every member is done, status names the check of the whole epic as owed or under way.
 
 The delivered entry in the progress record is evidence, and the state is still worked out from all the records. An epic opens again when the operator adds a member after it was delivered, or when a person closes one of its pull requests unmerged. The old delivered entry is then kept as history and no longer counts.
 
