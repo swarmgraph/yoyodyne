@@ -1051,7 +1051,7 @@ with, because a proposal refused silently is one the same argument arrives to
 make again.
 
 The argument is made on a cadence as well as when you open the conversation: a
-[recurring task](agents.md#working-the-amendment-queue-on-a-cadence) wakes the owner
+[recurring task](recurring-tasks.md#working-the-amendment-queue-on-a-cadence) wakes the owner
 with the undecided proposals, oldest first and bounded. It decides the ones
 that are its own, and records what it recommends on the ones you decide —
 approve, decline, or merge with another, with the reason — as one batch on the

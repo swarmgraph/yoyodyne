@@ -258,7 +258,7 @@ runs `yoyo reconcile`, answers the restart requests program managers made, and
 takes up a build deployed over the supervisor, restarting nothing while the
 provider cannot be reached or is not logged in. Each pass is recorded in the
 sweep log under the name `maintenance`, which is why a
-[recurring task](agents.md#recurring-tasks) may not take that name.
+[recurring task](recurring-tasks.md) may not take that name.
 [The maintenance pass](../supervisor-passes.md#the-supervisors-maintenance-pass) says what
 each step does and what it never does. With the part off, `yoyo reconcile` is
 yours to schedule.
