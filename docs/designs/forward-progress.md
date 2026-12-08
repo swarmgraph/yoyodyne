@@ -12,22 +12,22 @@ covers:
     - internal/developerslot
     - internal/cli/schedule.go
     - internal/cli/status.go
-checked_at: 50b516ffff4c52590a6cad0635c6f9a8f11c2bf6
+checked_at: 450bafb05722085129314387ea73f6d570fa8e96
 built: partly built
 parent: status-and-factory-health
 status: active
-revision: 6
+revision: 7
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T07:40:06.83254Z
-    reason: 'Two things in one section. First, a ruling on a developer''s warning (report-43e58b00) for the fix to runs whose continuation is retried forever (yoyodyne-obeq): the limit on retrying a continuation that ends with no result, or that the pipeline turns away, applies to every path where a maintenance pass continues a run. That is continuing after a usage limit, bringing a queued change up to date with main, and repairing from pull request feedback. It is one count with one owner, not three. Second, this places the design in the document tree under the status and factory health part, which also covers the factory health folder, as part of placing every in-limit document (yoyodyne-okuj). It is marked partly built because its Build section says most pieces are built only in part or not at all. Read at main 50b516ff.'
+    at: 2026-12-08T21:39:20.029153Z
+    reason: 'Repointing the links to failure accounts at docs/history/diagnoses (yoyodyne-ezq6): the second reading of the design review moved there with the other failure accounts (yoyodyne-ouh4), and the Build section''s link now points at it. Read at main 450bafb0. Nothing else in the section changes.'
 approved:
     policy: approvals.designs
-    revision: 6
+    revision: 7
     by: harness
-    at: 2026-12-08T07:40:06.83254Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5605, for document-5605.1 under the automatic approval policy
+    at: 2026-12-08T21:39:20.029153Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5726, for document-5726.1 under the automatic approval policy
 ---
 # Forward progress: every admitted item moves or stops with an owner, slots fill when work and capacity exist, recovery ends, and the harness repairs within bounds when management cannot
 
@@ -301,7 +301,7 @@ No invariant is added. Every rule here goes through the read model, the schedule
 
 These are the pieces; turning them into work items is the development manager's.
 
-The points above say what this design asks for, and most of it is not built. Each piece below says what is built and what remains. The empty slot causes, the report of an empty slot, the release of a hold by a follow-up check, the recovery tool and the harness's continue of a silent run were read in the code at commit d09aba1e586b on November 23, 2026, after the list under "What it rests on, and what was not read" was written. The rest is taken from the comparison of this design with the code at commit 848d86190, in [its second reading](../diagnoses/yoyodyne-ifd-437-84-2b.md), and was not read again. A developer building a piece still reads its code first.
+The points above say what this design asks for, and most of it is not built. Each piece below says what is built and what remains. The empty slot causes, the report of an empty slot, the release of a hold by a follow-up check, the recovery tool and the harness's continue of a silent run were read in the code at commit d09aba1e586b on November 23, 2026, after the list under "What it rests on, and what was not read" was written. The rest is taken from the comparison of this design with the code at commit 848d86190, in [its second reading](../history/diagnoses/yoyodyne-ifd-437-84-2b.md), and was not read again. A developer building a piece still reads its code first.
 
 1. **Each item's state, and the problem of an item in none.** The read model works out the state of every admitted item. `health.observe` reports an item in no state, with the counts on `yoyo status` and on the dashboard. Items done by a conversation get their follow-up when admitted. Depends on piece 1 of [follow-ups](follow-ups.md). Not built.
 2. **Why ready work was not started.** The closed list of reasons, recorded at each pull, the problem of a slot empty beside ready work, and the bug filed or noted. Depends on nothing new. Built in part: the scheduler records one cause for an empty slot beside ready work, `yoyo status` and the health observation show it with its age and its owner, and it names items it passed over with why. Not built: a reason from the closed list for every ready item not started, `execution.idle_slot_after`, and the bug.

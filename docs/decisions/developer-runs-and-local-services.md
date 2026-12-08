@@ -6,22 +6,22 @@ supports:
     - v1-goals
 covers:
     - internal/execution/services.go
-checked_at: c52a45caa1cb4dd0446a1a4c59a22caa40287a48
+checked_at: 450bafb05722085129314387ea73f6d570fa8e96
 built: partly built
 parent: developer-runs
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T13:16:47.063407Z
-    reason: 'Placement pass (yoyodyne-okuj): places this record under the developer runs part, which covers internal/execution, marked partly built. It also says what main at e0e441e0 holds. The denial for every role is built on both providers (yoyodyne-ifd.435.98), so build piece 5 is done. The tracker''s server is switched on. The dashboard move (piece 2) and the list of listeners (piece 3) are not built. Point 2 is corrected under the approved amendments amendment-fdae067e3bd14e41db52a4196c591c01, amendment-0d81bfdcbfcc00d0244d1ebd07d1f3a9 and amendment-9ac15ae53a0410cd83328ca625963034: a Claude Code session with no tools still reads a file its prompt names, so it gets the deny rules too. The ruling itself does not change.'
+    at: 2026-12-08T21:36:58.063366Z
+    reason: 'Repointing the links to failure accounts at docs/history/diagnoses (yoyodyne-ezq6): the real dolt check moved there with the other failure accounts (yoyodyne-ouh4). This also puts back the file name, internal/dashboard/token.go, that an earlier write replaced with [REDACTED]. Read at main 450bafb0. The ruling does not change.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-07T13:16:47.063407Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5391, for document-5391.1 under the automatic approval policy
+    at: 2026-12-08T21:36:58.063366Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5724, for document-5724.1 under the automatic approval policy
 ---
 # No role the harness starts reaches a service the harness runs for itself, while a developer run's own tests keep their local servers
 
@@ -50,14 +50,16 @@ Read at main 1998757b3508 for the second version: the Codex adapter, `internal/b
 
 Read for the third version, on November 25, 2026: the record of the run building the server, run-4a18e36656f4bd5a35ee0d8867b93e38. Its developer reported, from trying the real programs, that bd 1.1.2 can use a socket file but dolt 2.7.6 always opens its TCP port as well, and that dolt writes a secret for a local superuser in `.dolt/sql-server.info`, beside the data it serves, which passes the server's password check.
 
-Read for this version, at main e0e441e0, on December 7, 2026:
+Read for the fourth version, at main e0e441e0, on December 7, 2026:
 
 - `internal/backend/services.go` and the parts of both adapters that call it. Every session, whatever its role, is given the services folder to refuse. A session with no run folder finds it under the harness's state directory, and one that cannot find it is not started.
 - `internal/backend/claudecode/services_test.go`. It shows the deny rules for every role other than the developer, fresh, resumed and as a helper with no tools. It also asks the installed Claude Code what it sends when a prompt names a file in the folder.
-- `internal/beads/trackerserver.go`. The server's hold is empty, so the server is switched on. The check with the real dolt is recorded in [the real dolt check](../diagnoses/yoyodyne-real-dolt-check.md).
-- How the dashboard keeps its token: [REDACTED] and the opening comment of `internal/dashboard/server.go`.
+- `internal/beads/trackerserver.go`. The server's hold is empty, so the server is switched on. The check with the real dolt is recorded in [the real dolt check](../history/diagnoses/yoyodyne-real-dolt-check.md).
+- How the dashboard keeps the token it checks, in `internal/dashboard/token.go`, and the opening comment of `internal/dashboard/server.go`.
 
 Not read: the rest of the dashboard's code, and the code of the tracker server beyond its hold. The architect has not repeated the dolt trials.
+
+Read for this version, at main 450bafb0, on December 8, 2026: where the failure accounts now live. The real dolt check moved to docs/history/diagnoses when the failure accounts were moved there, and the link above now points at it. The line on how the dashboard keeps its token had lost the file it named when an earlier write was masked as if it held a secret; it names that file again. Nothing in the decision changes.
 
 ## The decision
 
