@@ -19,13 +19,6 @@ revisions:
       at: 2026-12-07T09:00:00Z
       reason: "Moved from docs/configuration/recovery.md into the guides folder (configuration move, first half of the recovery guide, yoyodyne-fxc0.5). The text is moved, with an opening paragraph added, links corrected for the new folder, and each use of a retired word reworded in plain words."
 ---
-<!--
-The sections from Triage thresholds to the end of this guide are still also in
-docs/configuration.md, word for word apart from their links and some
-rewording, until the second half of this move deletes them there; until then a
-change to one of them is made in both places. The sections before Triage
-thresholds are held here alone.
--->
 # Configuring triage thresholds and provider waits
 
 This guide is for an operator setting up or changing, in

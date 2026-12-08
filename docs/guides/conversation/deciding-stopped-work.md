@@ -117,7 +117,7 @@ run.
 **A wait can name the work it depends on.** Some stoppages can only wait on
 admitted work that is days away — a fix that has to merge first, or a recovery
 still being built — and a wait that came back every
-[`triage.stuck_merge_age`](../../configuration.md#triage-thresholds) put the same
+[`triage.stuck_merge_age`](../configuration/recovery.md#triage-thresholds) put the same
 stoppages back in front of her undecided, with nothing changed, so every sweep
 recorded the same decisions again. So a `wait` may carry `waits_on`, naming the
 work item it depends on:
@@ -132,7 +132,7 @@ refused once it is gone — the refusal names every budget that refused, what ea
 has spent, and the ceiling that would permit the decision.
 A repair and a re-run are each once per item, and a re-arm once per publication
 — a second of any of them is an escalation rather than a larger budget — and past the
-[review-round cap](../../configuration.md#what-one-work-item-has-been-given) even
+[review-round cap](../configuration/recovery.md#what-one-work-item-has-been-given) even
 the first is refused.
 
 **The eighth decision is `cross`, and it is what she does about that refusal
@@ -147,7 +147,7 @@ justification is refused outright, which is the condition the delegation rests
 on.
 
 What is still yours is
-[`yoyo triage override`](../../configuration.md#crossing-a-cap-the-operator-decides-to-cross),
+[`yoyo triage override`](../configuration/recovery.md#crossing-a-cap-the-operator-decides-to-cross),
 in your name and with your reason: any ceiling, any budget, and lifting one
 entirely. **Nothing crosses a cap except a recorded crossing**, and the refusal
 prints her own crossing with the budget already in it, because naming the remedy

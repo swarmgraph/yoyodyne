@@ -320,7 +320,7 @@ nothing, and a reviewer's hands nothing back, so it costs no repair attempt — 
 no review round against the item's cap either, because the cap counts only a
 verdict requiring repair and an escalation is the reviewer saying the item cannot
 be met rather than arguing with the change (see
-[what spends a round and what does not](configuration.md#what-spends-a-round-and-what-does-not)).
+[what spends a round and what does not](guides/configuration/recovery.md#what-spends-a-round-and-what-does-not)).
 The run is recorded as having succeeded,
 because it did what it was for — recording it as a failure would count honesty
 about an unmeetable item in the same tally as a broken toolchain, and the
