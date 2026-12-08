@@ -16,22 +16,22 @@ covers:
     - internal/review/mcpcalls.go
     - internal/readmodel/mcpcalls.go
     - internal/backend/conformance/mcp_test.go
-checked_at: bcb3e8a0dbbfc657a922a8c227f58ee265577abe
+checked_at: 27c62a6eb713f509758cbb5ba867018fda3ac99f
 built: partly built
 parent: conversations
 status: active
-revision: 7
+revision: 8
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T09:07:12.398966Z
-    reason: 'Places this design in the document tree for placing every in-limit document (yoyodyne-okuj): under the conversations part description, which already lists MCP calls among what a conversation carries out when a role asks, and marked partly built, because its own check against the code says sections 1 to 7 are built while section 8 and build piece 13 are not. The one wording change links the MCP servers guide that landed under build piece 7, and says the signing-in guide waits for build pieces 10 and 11. The code it covers is unchanged, and every path was checked at main bcb3e8a0.'
+    at: 2026-12-08T21:49:31.454094Z
+    reason: 'Moving links to failure accounts (yoyodyne-ezq6): this section named the second reading for tools and message intake by its old path under docs/diagnoses, which no longer exists on main; it now names docs/history/diagnoses/yoyodyne-ifd-437-84-9b.md, checked present at main 27c62a6e. Nothing else in the section changes, and the code list is restated unchanged.'
 approved:
     policy: approvals.designs
-    revision: 7
+    revision: 8
     by: harness
-    at: 2026-12-08T09:07:12.398966Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5617, for document-5617.1 under the automatic approval policy
+    at: 2026-12-08T21:49:31.454094Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5730, for document-5730.1 under the automatic approval policy
 ---
 # MCP tools through the harness
 
@@ -329,7 +329,7 @@ Pieces 1 and 2 can start at once and side by side. Pieces 4, 5 and 7 can go side
 
 ## What is enforced in code
 
-Checked against the code by the second reading of the review of every design, for tools and message intake (`docs/diagnoses/yoyodyne-ifd-437-84-9b.md`), taken on November 21, 2026 at main 848d86190 and read for this revision at main f50f9e66. Sections 1 to 7 are built, as build pieces 1 to 9, the containment test and the first real server included. Section 8 and build pieces 10 to 12 are a plan and are not built; the item building the Slack route (yoyodyne-ifd.435.60) is blocked.
+Checked against the code by the second reading of the review of every design, for tools and message intake (`docs/history/diagnoses/yoyodyne-ifd-437-84-9b.md`), taken on November 21, 2026 at main 848d86190 and read for this revision at main f50f9e66. Sections 1 to 7 are built, as build pieces 1 to 9, the containment test and the first real server included. Section 8 and build pieces 10 to 12 are a plan and are not built; the item building the Slack route (yoyodyne-ifd.435.60) is blocked.
 
 **Enforced in code today:**
 
