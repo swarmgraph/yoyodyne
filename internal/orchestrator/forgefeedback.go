@@ -673,6 +673,12 @@ type FeedbackContinuation struct {
 	Detail    string   `json:"detail,omitempty"`
 	Outcome   *Outcome `json:"outcome,omitempty"`
 	Failure   string   `json:"failure,omitempty"`
+	// Stopped reports a run this pass stopped for the development manager
+	// because its continuations kept coming back without taking it up
+	// (boundContinuation). Detail then says why.
+	Stopped bool `json:"stopped,omitempty"`
+	// seen is the run's UpdatedAt as this pass listed it.
+	seen time.Time
 }
 
 // ContinueFeedbackRepairs hosts every repair round TakeUpFeedback started and
@@ -696,7 +702,7 @@ func (r Reconciler) ContinueFeedbackRepairs(ctx context.Context) ([]FeedbackCont
 			continue
 		}
 		results = append(results, FeedbackContinuation{RunID: recorded.RunID, WorkItemID: recorded.WorkItemID, Continued: true,
-			Detail: fmt.Sprintf("answering the feedback on pull request %d", recorded.ForgeFeedback.PullRequest)})
+			Detail: fmt.Sprintf("answering the feedback on pull request %d", recorded.ForgeFeedback.PullRequest), seen: recorded.UpdatedAt})
 	}
 	var wait sync.WaitGroup
 	for index := range results {
@@ -724,5 +730,16 @@ func (r Reconciler) ContinueFeedbackRepairs(ctx context.Context) ([]FeedbackCont
 		}(&results[index])
 	}
 	wait.Wait()
+	for index := range results {
+		result := &results[index]
+		// A continuation that never took the run up is held to the one limit on
+		// continuations that get nowhere (boundContinuation).
+		if result.Continued {
+			r.boundContinuation(ctx, continuationTried{
+				RunID: result.RunID, Seen: result.seen, Tried: "repair it for the feedback on its pull request",
+				Owed: runstate.State.AnsweringForgeFeedback, Outcome: result.Outcome, Failure: result.Failure,
+			}).apply(&result.Detail, &result.Failure, &result.Stopped)
+		}
+	}
 	return results, nil
 }

@@ -6,10 +6,13 @@ import (
 	"time"
 )
 
-// MaxUnrecordedContinuations is how many continuations in a row a sweep may
-// hand a run's pipeline that come back having written nothing to the run
-// before the sweep stops trying and stops the run for the development manager.
-// Three sweeps is about half an hour at the maintenance cadence: long enough
+// MaxUnrecordedContinuations is how many continuations in a row the
+// maintenance pass may hand a run's pipeline that come back without the
+// pipeline taking the run up, on any of the three paths that continue a run
+// with no process (after a usage limit's wait, to bring a queued change up to
+// date, and to answer feedback on a pull request), before the pass stops the
+// run for the development manager. It is a limit held in code, not a setting.
+// Three passes is about half an hour at the maintenance cadence: long enough
 // for a refusal that clears on its own, such as a store that did not answer
 // once, and short enough that a run nothing is working on does not keep ready
 // work behind it for an evening.
@@ -23,9 +26,11 @@ const MaxUnrecordedContinuations = 3
 // process, count the row between them.
 //
 // A row is only those endings with nothing else written to the run between
-// them: Last is the moment the sweep wrote this record, which is also the run's
-// UpdatedAt at that write, so a run anything else has written to since starts a
-// new row (Current).
+// them. Last is the moment the pass wrote this record, which is also the run's
+// UpdatedAt at that write. The next ending joins the row only where the pass
+// that saw it read the run with that same UpdatedAt before writing anything of
+// its own, so a continuation that took the run up, or any other write between
+// two endings, starts a new row.
 type UnrecordedContinuations struct {
 	// Count is how many endings the row holds, from one.
 	Count int `json:"count"`
@@ -61,13 +66,16 @@ func (u UnrecordedContinuations) Validate() error {
 type UnrecordedContinuationRecorded struct {
 	Says string
 	At   time.Time
+	// Seen is the run's UpdatedAt as the pass first read it, before the pass
+	// wrote anything of its own to the run.
+	Seen time.Time
 }
 
 func (u UnrecordedContinuationRecorded) apply(state *State) (bool, error) {
 	if !state.Status.InFlight() {
 		return false, nil
 	}
-	state.RecordUnrecordedContinuation(u.Says, u.At)
+	state.RecordUnrecordedContinuation(u.Says, u.At, u.Seen)
 	return true, nil
 }
 
@@ -83,14 +91,15 @@ func (s State) CurrentUnrecordedContinuations() (UnrecordedContinuations, bool) 
 }
 
 // RecordUnrecordedContinuation adds one ending to the run's row, or starts a
-// row where the standing one has been broken by a later write, and stamps the
-// record as written at that moment. It returns the row as it now stands.
-func (s *State) RecordUnrecordedContinuation(says string, at time.Time) UnrecordedContinuations {
+// row where the standing one was broken by a write before seen, the run's
+// UpdatedAt as the pass first read it. It stamps the record as written at that
+// moment, and returns the row as it now stands.
+func (s *State) RecordUnrecordedContinuation(says string, at, seen time.Time) UnrecordedContinuations {
 	at = at.UTC()
 	next := UnrecordedContinuations{Count: 1, Since: at, Last: at, Says: says}
-	if current, ok := s.CurrentUnrecordedContinuations(); ok {
-		next.Count = current.Count + 1
-		next.Since = current.Since
+	if previous := s.UnrecordedContinuations; previous != nil && previous.Last.Equal(seen) {
+		next.Count = previous.Count + 1
+		next.Since = previous.Since
 	}
 	s.UnrecordedContinuations = &next
 	s.UpdatedAt = at
@@ -104,7 +113,7 @@ func (s State) UnrecordedContinuationsSays() string {
 	if !ok {
 		return ""
 	}
-	says := fmt.Sprintf("%d of the sweep's continuations in a row, since %s, ended without taking the run up or writing anything to it",
+	says := fmt.Sprintf("%d of the maintenance pass's continuations in a row, since %s, ended without taking the run up or writing anything to it",
 		current.Count, current.Since.Local().Format("2006-01-02 15:04 MST"))
 	if current.Says != "" {
 		says += " (the latest: " + current.Says + ")"

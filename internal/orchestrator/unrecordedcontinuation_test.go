@@ -6,7 +6,11 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/backend"
+	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -68,7 +72,7 @@ func TestAnUpdateWhoseContinuationsKeepEndingUnrecordedIsStoppedForTheDevelopmen
 	if stopped.Environmental == nil || stopped.Environmental.Cause != runstate.CauseProcessVanished || !strings.Contains(stopped.Environmental.Detail, "came back without taking it up") {
 		t.Errorf("stop outside the work = %#v, want it named as a run nothing was carrying on", stopped.Environmental)
 	}
-	if record := fixture.tracker.Record(); !record.Blocked || !strings.Contains(record.BlockReason, "tried 3 times in a row") {
+	if record := fixture.tracker.Record(); !record.Blocked || !strings.Contains(record.BlockReason, "tried 3 times in a row, from") {
 		t.Errorf("blocked = %t; want the item handed back with the reason:\n%s", record.Blocked, record.BlockReason)
 	}
 	if _, err := os.Stat(stopped.WorktreePath); err != nil {
@@ -140,3 +144,59 @@ func TestOnlyAContinuationThatTookNothingUpEndsUnrecorded(t *testing.T) {
 }
 
 func ptr[T any](value T) *T { return &value }
+
+// The same limit holds on the path that carries a run on after its usage
+// limit's wait has passed. That path records its own continuation on the run
+// before handing it over, and the row still counts across passes, because what
+// joins a row is what each pass first read of the run.
+func TestAUsageLimitWaitWhoseContinuationsKeepEndingUnrecordedIsStopped(t *testing.T) {
+	t.Parallel()
+	repository, worktreeRoot, store := restartableFixture(t)
+	tracker := &orchestratortest.Tracker{Item: beads.WorkItem{ID: "yoyodyne-task", Title: "Task", Status: "open"}}
+	resetsAt := baseTime.Add(2 * time.Hour)
+	limit := &backend.UsageLimit{Kind: "five_hour", ResetsAt: resetsAt}
+	first := usageLimitBackend(1, limit, approveVerdict)
+	firstPipeline := waiting(automatic(newSharedPipeline(t, repository, worktreeRoot, store, tracker, first, []string{"exit 0"}), first),
+		&pausingClock{now: baseTime}, 6*time.Hour, time.Minute)
+	paused, err := firstPipeline.Run(context.Background(), tracker.Item.ID)
+	if err != nil || !paused.Paused {
+		t.Fatalf("Run() error = %v, paused = %t", err, paused.Paused)
+	}
+
+	clock := &pausingClock{now: resetsAt.Add(time.Minute)}
+	calls := 0
+	reconciler := Reconciler{
+		Tracker:   tracker,
+		Worktrees: newObserver(t, repository, worktreeRoot),
+		Store:     store,
+		Clock:     clock,
+		Continue: func(_ context.Context, workItemID, _ string) (Outcome, error) {
+			calls++
+			return pauseWorkItemForDependencies(workItemID, []string{"yoyodyne-blocker"}), nil
+		},
+	}
+	for pass := 1; pass <= runstate.MaxUnrecordedContinuations; pass++ {
+		continuations, err := reconciler.ContinueWaits(context.Background())
+		if err != nil || len(continuations) != 1 || !continuations[0].Continued || continuations[0].Failure != "" {
+			t.Fatalf("pass %d: ContinueWaits() = %#v, %v; want the run continued", pass, continuations, err)
+		}
+		stopped := continuations[0].Stopped
+		if stopped != (pass == runstate.MaxUnrecordedContinuations) {
+			t.Fatalf("pass %d: stopped = %t, detail %q", pass, stopped, continuations[0].Detail)
+		}
+		clock.now = clock.now.Add(sweepContinuationEntry)
+	}
+	settled, err := store.Load(paused.RunID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if settled.Status.InFlight() || settled.Blocker == "" || !strings.Contains(settled.Blocker, "after its wait for") {
+		t.Fatalf("record = status %q, blocker %q; want the run stopped naming what the pass tried", settled.Status, settled.Blocker)
+	}
+	if again, err := reconciler.ContinueWaits(context.Background()); err != nil || len(again) != 0 {
+		t.Errorf("ContinueWaits() after the stop = %#v, %v; want nothing", again, err)
+	}
+	if calls != runstate.MaxUnrecordedContinuations {
+		t.Errorf("continuations handed over = %d, want %d", calls, runstate.MaxUnrecordedContinuations)
+	}
+}

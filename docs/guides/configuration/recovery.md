@@ -140,7 +140,11 @@ interrupted run, it is a run that is owed the attempt it was refused. Once the
 deadline has passed with no process serving the wait — the process that was
 asleep on it exited on `usage_limit_in_process_pause` — the sweep continues the
 run itself, in its own worktree and developer session, and the run's record
-says the sweep did; see
+says the sweep did. A continuation that comes back without taking the run up,
+such as one turned away because the item now waits on unfinished work, is
+counted on the run, and the third in a row stops the run for the development
+manager with its branch and worktree kept, as on every path the sweep continues
+a run by; see
 [Waiting out a provider usage limit](../../operations.md#waiting-out-a-provider-usage-limit).
 
 A reset time that is unreadable or already in the past stops the run with a

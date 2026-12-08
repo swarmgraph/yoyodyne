@@ -190,14 +190,15 @@ var pauseMarkersTakenUp = map[string]string{
 // carrying one is continued somewhere else, or the field is a history of what
 // already happened rather than a pause of its own.
 var pauseMarkersNotTakenUp = map[string]string{
-	"IntegrationStop":     "an integration stop is resumed by the integration resumer (integrationresume.go), not by a new dispatch",
-	"IdentityStop":        "a run stopped publishing because GitHub would not answer the harness's identity is taken up at its checks by GitHubIdentityStops (githubidentity.go) once GitHub answers, not by a new dispatch",
-	"RecoveryHold":        "a hold the development manager left standing waits on that decision; what it orders is a continuation (recoveryContinuationDue)",
-	"ContinuedUnderHold":  "why a run was taken up from its wait for the forge's checks while new work was held; the wait itself is CIWait",
-	"LateStop":            "the record of a stop that reached the run after its checks passed; the run was not paused, it went on to review",
-	"Readopted":           "not a marker but the redeploy stop a resumed run cleared, kept for reading later stalls",
-	"RepairContinuations": "the history of repair grants; a run re-entered in its repair loop is resumed by resumableRepair",
-	"SweepContinuations":  "the history of the sweep continuing a usage-limit wait; the wait itself is UsageLimitResetsAt",
+	"IntegrationStop":         "an integration stop is resumed by the integration resumer (integrationresume.go), not by a new dispatch",
+	"IdentityStop":            "a run stopped publishing because GitHub would not answer the harness's identity is taken up at its checks by GitHubIdentityStops (githubidentity.go) once GitHub answers, not by a new dispatch",
+	"RecoveryHold":            "a hold the development manager left standing waits on that decision; what it orders is a continuation (recoveryContinuationDue)",
+	"ContinuedUnderHold":      "why a run was taken up from its wait for the forge's checks while new work was held; the wait itself is CIWait",
+	"LateStop":                "the record of a stop that reached the run after its checks passed; the run was not paused, it went on to review",
+	"Readopted":               "not a marker but the redeploy stop a resumed run cleared, kept for reading later stalls",
+	"RepairContinuations":     "the history of repair grants; a run re-entered in its repair loop is resumed by resumableRepair",
+	"SweepContinuations":      "the history of the sweep continuing a usage-limit wait; the wait itself is UsageLimitResetsAt",
+	"UnrecordedContinuations": "a count of the maintenance pass's continuations that came back without taking the run up, not a pause: the run is continued by whichever of those paths owes it, and stopped for the development manager at the bound (unrecordedcontinuation.go)",
 }
 
 // A pause kind is recorded as a field on the run's state and recognized by a

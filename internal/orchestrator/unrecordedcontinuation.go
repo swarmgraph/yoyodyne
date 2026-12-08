@@ -42,57 +42,88 @@ func describeUnrecordedEnding(outcome Outcome) string {
 	}
 }
 
-// settleUnrecordedUpdate records one continuation of a run's update that came
-// back without the pipeline taking the run up, and stops the run once
-// runstate.MaxUnrecordedContinuations of them have come back in a row.
+// continuationTried is one continuation a maintenance pass handed to a run's
+// pipeline, as the shared limit on continuations reads it (boundContinuation).
+type continuationTried struct {
+	RunID string
+	// Seen is the run's UpdatedAt as the pass first read it, before the pass
+	// wrote anything of its own to the run.
+	Seen time.Time
+	// Tried says what the pass was trying to do for the run, in words: "carry
+	// it on after its usage limit's wait passed", and the like.
+	Tried string
+	// Owed reports whether the run still owes the pass's continuation, read
+	// again under the run's lease.
+	Owed    func(runstate.State) bool
+	Outcome *Outcome
+	Failure string
+}
+
+// continuationBounded is what the shared limit did about one continuation:
+// nothing, where the continuation took the run up or failed; Counted with
+// Detail saying so, where it came back without taking the run up; and Stopped
+// with Detail giving the reason, where that ending reached the limit.
+type continuationBounded struct {
+	Counted bool
+	Stopped bool
+	Detail  string
+	Failure string
+}
+
+// boundContinuation is the one limit on how often the maintenance pass may
+// continue a run that gets nowhere. Every path that hands a run with no
+// process to Pipeline.Continue calls it with what came back: carrying a run
+// on after a usage limit's wait (ContinueWaits), bringing a queued change up
+// to date with its target (ContinueUpdates), and repairing it for feedback on
+// its pull request (ContinueFeedbackRepairs).
 //
-// Before this, such a run was handed to its pipeline again by every sweep,
-// each time with the same answer and nothing written, while it still counted
-// as in flight: it held its item, and the race guard kept ready work that
-// shared its files waiting behind a run nothing was working on. Counting the
-// endings on the run's own record is what lets one sweep see what the sweeps
-// before it saw, and the stop is the same one the sweep gives a run whose
-// process vanished (settleVanished): the item blocked with the reason, the run
-// terminal, its branch and worktree left exactly as they are, and the
-// stoppage docketed for the development manager.
+// A continuation that came back without taking the run up (endedUnrecorded)
+// is counted on the run's own record, so a later pass, in another process,
+// reads the same count; one that took the run up writes to the run, and that
+// starts the count again. At runstate.MaxUnrecordedContinuations in a row the
+// run is stopped the way the sweep stops a run whose process vanished
+// (settleVanished): the item blocked with the reason, the run ended, its
+// branch and worktree left exactly as they are, and the stop put on the
+// development manager's list. Before this, such a run was handed over again
+// by every pass with nothing written, while it still counted as in flight,
+// held its item, and kept ready work that shared its files waiting behind it.
 //
-// It writes under the run's lease. A run something else has taken up since, or
-// that no longer owes the continuation, is left as it stands.
-func (r Reconciler) settleUnrecordedUpdate(ctx context.Context, result *UpdateContinuation) {
-	says := describeUnrecordedEnding(*result.Outcome)
-	state, lease, err := r.Store.AdoptRun(ctx, result.RunID)
+// It writes under the run's lease. A run something else holds, or that no
+// longer owes the continuation, is left as it stands.
+func (r Reconciler) boundContinuation(ctx context.Context, tried continuationTried) continuationBounded {
+	if tried.Failure != "" || !endedUnrecorded(tried.Outcome) {
+		return continuationBounded{}
+	}
+	says := describeUnrecordedEnding(*tried.Outcome)
+	state, lease, err := r.Store.AdoptRun(ctx, tried.RunID)
 	switch {
 	case errors.Is(err, runstate.ErrRunHeld):
-		return
+		return continuationBounded{}
 	case err != nil:
-		result.Failure = fmt.Errorf("record the continuation of run %s that took nothing up: %w", result.RunID, err).Error()
-		return
+		return continuationBounded{Failure: fmt.Errorf("record the continuation of run %s that took nothing up: %w", tried.RunID, err).Error()}
 	}
 	defer lease.Release()
-	if !owedUpdateContinuation(state) {
-		return
+	if tried.Owed != nil && !tried.Owed(state) {
+		return continuationBounded{}
 	}
 	now := r.clock().Now().UTC()
-	state, err = r.Store.Update(ctx, state.RunID, runstate.UnrecordedContinuationRecorded{Says: says, At: now})
+	state, err = r.Store.Update(ctx, state.RunID, runstate.UnrecordedContinuationRecorded{Says: says, At: now, Seen: tried.Seen})
 	if err != nil {
-		result.Failure = fmt.Errorf("record the continuation of run %s that took nothing up: %w", result.RunID, err).Error()
-		return
+		return continuationBounded{Failure: fmt.Errorf("record the continuation of run %s that took nothing up: %w", tried.RunID, err).Error()}
 	}
 	row, counted := state.CurrentUnrecordedContinuations()
 	if !counted {
-		return
+		return continuationBounded{}
 	}
 	if row.Count < runstate.MaxUnrecordedContinuations {
-		result.Detail = fmt.Sprintf("%s; this is %d of %d such endings in a row, after which the harness stops the run for the development manager",
-			says, row.Count, runstate.MaxUnrecordedContinuations)
-		return
+		return continuationBounded{Counted: true, Detail: fmt.Sprintf("%s; this is %d of %d such endings in a row, after which the harness stops the run for the development manager",
+			says, row.Count, runstate.MaxUnrecordedContinuations)}
 	}
 	observation, err := r.observeArtifacts(ctx, state)
 	if err != nil {
-		result.Failure = err.Error()
-		return
+		return continuationBounded{Counted: true, Failure: err.Error()}
 	}
-	reason := unrecordedStopReason(state, row)
+	reason := unrecordedStopReason(state, row, tried.Tried)
 	refusal := vanishedRefusal(&state, observation, recordedPark{since: row.Since}, now)
 	refusal.Detail = singleLine(fmt.Sprintf(
 		"no live process held run %s, and %d continuations of it in a row, since %s, came back without taking it up: %s",
@@ -101,21 +132,30 @@ func (r Reconciler) settleUnrecordedUpdate(ctx context.Context, result *UpdateCo
 	clearRecordedParks(&state)
 	settled, err := r.abandonFor(ctx, state, observation, reason)
 	if err != nil {
-		result.Failure = err.Error()
-		return
+		return continuationBounded{Counted: true, Failure: err.Error()}
 	}
-	result.Stopped = true
-	result.Detail = reason
-	if settled.DocketProblem != "" {
-		result.Failure = settled.DocketProblem
-	}
+	return continuationBounded{Counted: true, Stopped: true, Detail: reason, Failure: settled.DocketProblem}
 }
 
-// unrecordedStopReason is the sweep's account of stopping a run whose
-// continuations kept coming back without taking it up. It is what the item,
-// the run's record and the development manager's list all carry.
-func unrecordedStopReason(state runstate.State, row runstate.UnrecordedContinuations) string {
+// unrecordedStopReason is the account of stopping a run whose continuations
+// kept coming back without taking it up: what the pass tried, how many times,
+// and what came back. It is what the item, the run's record and the
+// development manager's list all carry.
+func unrecordedStopReason(state runstate.State, row runstate.UnrecordedContinuations, tried string) string {
 	return fmt.Sprintf(
-		"the run was recorded as running in the %s phase with no live process behind it, and the harness's sweep tried %d times in a row, from %s, to carry it on; each time the continuation came back without taking the run up (the latest: %s), so the harness stopped the run rather than try again for good. The cause was outside the work, so nothing about the change was judged, and the change was kept: the branch and worktree are left exactly as the run left them. The development manager decides what happens to it",
-		nonEmpty(string(state.Phase), "unrecorded"), row.Count, row.Since.Local().Format("2006-01-02 15:04 MST"), row.Says)
+		"the run was recorded as running in the %s phase with no live process behind it, and the harness's maintenance pass tried %d times in a row, from %s, to %s; each time the continuation came back without taking the run up (the latest: %s), so the harness stopped the run rather than try again for good. The cause was outside the work, so nothing about the change was judged, and the change was kept: the branch and worktree are left exactly as the run left them. The development manager decides what happens to it",
+		nonEmpty(string(state.Phase), "unrecorded"), row.Count, row.Since.Local().Format("2006-01-02 15:04 MST"), nonEmpty(tried, "carry it on"), row.Says)
+}
+
+// apply puts what the limit did onto a path's own result: its detail where it
+// counted or stopped the run, a failure where one happened, and whether it
+// stopped.
+func (b continuationBounded) apply(detail, failure *string, stopped *bool) {
+	if b.Counted && b.Detail != "" {
+		*detail = b.Detail
+	}
+	if b.Failure != "" {
+		*failure = b.Failure
+	}
+	*stopped = *stopped || b.Stopped
 }

@@ -4223,7 +4223,7 @@ pulling:
 		// out: no process is behind it and nothing has carried it on since, so
 		// there is no work going for anything to race, and the sweep stops it for
 		// the development manager once the row reaches its bound
-		// (settleUnrecordedUpdate). Should it go on after all, the promotion lease
+		// (boundContinuation). Should it go on after all, the promotion lease
 		// and the replay keep the two changes apart, as they always do.
 		flight := newInFlight()
 		for id, run := range occupied {
