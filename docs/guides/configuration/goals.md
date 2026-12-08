@@ -11,16 +11,26 @@ covers:
     - internal/conformance
     - internal/workflow
     - internal/invariant
-checked_at: 1bc80bed07b2f05c767e831555808743f4dfd6a2
+checked_at: 5f5f02590be855bda561ccbd92000fea65b3cc61
 built: built
+parent: configuration
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-07T12:00:00Z
-      reason: "Moved from docs/configuration/goals.md into the guides folder (configuration move, the goals guide, yoyodyne-fxc0.9). The text is moved, with an opening paragraph added, links corrected for the new folder, and each use of a retired word reworded in plain words. The sections it holds were deleted from docs/configuration.md in the same change."
+revision: 1
+changed:
+    action: created
+    by: architect
+    at: 2026-12-07T12:00:00Z
+    reason: Moved from docs/configuration/goals.md into the guides folder (configuration move, the goals guide, yoyodyne-fxc0.9). The text is moved, with an opening paragraph added, links corrected for the new folder, and each use of a retired word reworded in plain words. The sections it holds were deleted from docs/configuration.md in the same change.
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-08T02:59:17.507151Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5550, for document-5550.1 under the automatic approval policy
 ---
 # Configuring admission, attribution, and staleness
+
+Part of: configuration
 
 This guide is for an operator setting up or changing, in
 `.yoyodyne/config.yaml` and the product's documents, how work comes to be done
