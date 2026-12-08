@@ -6,10 +6,11 @@ supports:
     - v1-harness-design
 covers:
     - internal/artifact
-checked_at: 7f15352d0c500bcfd8e71a91772cdc6c0096805e
+checked_at: f8a23a55aad914b72d841368e1783b9fd727a7ac
 built: built
+parent: documents
 status: active
-revision: 18
+revision: 19
 changed:
     action: amended
     by: architect
@@ -17,12 +18,14 @@ changed:
     reason: 'yoyodyne-175t: point 2 and the list of what the harness enforces now say that a document held until a work item closes is not refused for a link that leads nowhere, and that its links are checked again against the target branch when the hold lifts, handing it back with no run where one still fails. Read from the change''s code at commit 82f0dd7a9a. The rest of the contract is unchanged.'
 approved:
     policy: approvals.designs
-    revision: 18
+    revision: 19
     by: harness
-    at: 2026-12-08T00:56:04.169543Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5494, for document-5494.1 under the automatic approval policy
+    at: 2026-12-08T07:10:16.074323Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5602, for document-5602.1 under the automatic approval policy
 ---
 # The artifact contract: specification shape and identity
+
+Part of: documents
 
 This is the normative statement of what the harness checks of governed documents, and of how a document written from a conversation reaches the repository. It was previously taught only in a goals-directory index, which is ungoverned by design — indexes link and describe, and normative prose lives in governed artifacts. The configuration guide describes this contract for operators; this document defines it.
 
