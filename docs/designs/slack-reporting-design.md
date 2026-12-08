@@ -8,84 +8,25 @@ covers:
     - internal/slack
     - internal/cli/slack.go
     - internal/doctor/slack.go
-checked_at: 06b04e05c617be8b9d15928b469ce9787daa068d
+checked_at: b682de2e608ef26e285b2aabc4cdffb4989ae4a3
+parent: slack
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-08-19T14:55:09Z
-      reason: commissioned as yoyodyne-ifd.68.1, the design child of the Slack reporting epic; decided in conversation with the operator on 2026-08-19 and transcribed under the architect's role verbatim from conversation chat-11558d32
-    - action: amended
-      by: architect
-      at: 2026-08-19T19:08:06Z
-      reason: approved amendment-c255fbec from the developer on yoyodyne-ifd.68.2 - the design was explicit about topics and silent about speakers; the attribution rule is recorded ahead of the table so new event kinds are attributed by it, and run-started follows the recorded selector rather than being fixed to the development manager
-    - action: amended
-      by: architect
-      at: 2026-08-19T19:08:06Z
-      reason: approved amendment-7b47ac9b from the developer on yoyodyne-ifd.68.3's first run - the design specified catch-up from cursors and not the no-cursor case, and the two readings diverge sharply; the non-replaying reading is now the design's own, with the stream-beginning refinement so the cutoff is when reporting was enabled rather than when each message is posted
-    - action: amended
-      by: architect
-      at: 2026-09-01T19:15:00Z
-      reason: approved amendments fb92f7a7, 3b9126c6, and e3d3c8e9 from yoyodyne-ifd.68.25 - the prose ruling answers which prose posts, its attribution, every role's voice, and @role answering, with decision 1 unamended; and decision 2's token claim now names both mechanisms, enforced by construction for agents and stated honestly for the harness process, with setup moved off shell export
-    - action: amended
-      by: architect
-      at: 2026-09-03T16:45:00Z
-      reason: yoyodyne-ifd.68.25.1 - the operator's direction that agents appear to speak in threads with their own identity, formalized over the fb92f7a7 ruling; the durable-record source rule and the reporter's no-provider rule are restated unchanged as what makes the proxy safe
-    - action: amended
-      by: architect
-      at: 2026-09-03T16:45:00Z
-      reason: approved amendments 2a89bb4b and fb58a54c (3cb3ca45 declined as duplicate) - the direct-message tier's admitting rule is two named classes, degraded and advisory-once, with the shipped states listed and the bundle-improvement notice admitted as the first advisory-once member with durable dedup; rules yoyodyne-ifd.241.1 and 241.3
-    - action: amended
-      by: architect
-      at: 2026-09-07T00:30:00Z
-      reason: yoyodyne-ifd.313 - the operator-approved communication rule recorded as binding on every communicator, final text from the item with the operator's three amendments applied verbatim; governs the recurring-loop reports from their first posts, with yoyodyne-ifd.314's reach rule implementing placement beneath it
-    - action: amended
-      by: architect
-      at: 2026-09-25T04:00:00Z
-      reason: approved amendment 8eb60865 from yoyodyne-ifd.441 - the degraded class stops enumerating shipped states, which had gone stale at two while five shipped; the admitting rule is what the design owns
-    - action: amended
-      by: architect
-      at: 2026-09-25T04:00:00Z
-      reason: approved amendment ee80baf9 from yoyodyne-ifd.363 - the 2026-09-07 entry's reason reworded from a gendered pronoun to 'the operator's', no other word of it changed and nothing in the prose changed; shipped documents say nothing about the operator's pronouns
-    - action: amended
-      by: architect
-      at: 2026-10-14T22:36:45.771217Z
-      reason: 'yoyodyne-ifd.431.7: names what has to be built before roles answer in Slack threads - how a thread question reaches the named role''s own conversation through the interaction service and its recorded reply is posted under the role''s name, what is already designed and built, and the two items the Lead Product Manager admits before yoyodyne-ifd.68.25 runs again; the default receiver is written as the Lead Product Manager, and the setup line says the tokens go in the project''s secret store as decision 2 already requires'
-    - action: amended
-      by: architect
-      at: 2026-10-18T15:48:54.367086Z
-      reason: 'approved amendment-386bbb56 from the developer on yoyodyne-ifd.68.20 and amendment-6e9f6b10 from the developer on yoyodyne-ifd.168: the app manifest''s permissions gain opening and reading a direct message, the section on where messages go says a message the direct-message classes admit goes to a person and its replies are held to the same operator list, and the reply to an inbound message is one of four kinds, with a carried-out operational directive never reported as resolved; nothing else in the design changed'
-    - action: amended
-      by: architect
-      at: 2026-11-20T11:57:41.639888Z
-      reason: 'Replacing coined vocabulary in the governed documents (part of yoyodyne-ifd.437.21), with approved amendment-9edf8903 from October 18. The retired word ''gate'' is replaced in its three places in the body: decision 3''s title, the direct-message rule, and the inbound section''s pausing of work. The sentence saying an exchange closing unresolved at its round limit escalates to the operator now says it ends with a warning report the Lead Product Manager handles, and that the operator is asked to act only for a reason on the operator''s closed list. Written from a read of the whole design at main efd26b880edb; nothing else changes.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T01:38:06.965036Z
-      reason: 'yoyodyne-ihd7.8: names the code this design covers, the Slack package, its command and its setup check, as read at main 06b04e05; the Status section is copied unchanged and nothing else in the design changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 9
-      by: harness
-      at: 2026-10-14T22:36:45.771217Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 967, for document-967.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 10
-      by: harness
-      at: 2026-10-18T15:48:54.367086Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1225, for document-1225.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 11
-      by: harness
-      at: 2026-11-20T11:57:41.639888Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3174, for document-3174.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 12
-      by: harness
-      at: 2026-12-04T01:38:06.965036Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5018, for document-5018.1 under the automatic approval policy
+revision: 13
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-08T11:06:11.635036Z
+    reason: 'yoyodyne-okuj, placing designs in the document tree: the Slack part description landed at main b682de2e and covers the same three code paths as this design, so the design is placed under it. The section is unchanged except for one added sentence that points to the part. The covers list is restated in full and does not change.'
+approved:
+    policy: approvals.designs
+    revision: 13
+    by: harness
+    at: 2026-12-08T11:06:11.635036Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5631, for document-5631.1 under the automatic approval policy
 ---
 # Slack reporting: events out, directives in, one thread per topic
+
+Part of: slack
 
 ## Status
 
@@ -94,6 +35,8 @@ This design serves epic yoyodyne-ifd.68 and is the deliverable of yoyodyne-ifd.6
 ## What this is for
 
 Work the harness runs on its own is acceptable only while it is visible, and today visibility means a terminal an operator is sitting at. This design puts the same account of the work into a Slack workspace: one message per reportable event, in the reporting persona's own voice, one thread per topic, and — when yoyodyne-ifd.68.4 lands — a thread reply reaching the persona as a durable directive. It serves the autonomy goal (visibility is what makes unattended work tolerable, and thread replies are the override clause reaching a new channel), the legibility goal (one thread per topic is boundaries between topics; one voice per speaker is boundaries between speakers), and, for the inbound half, the directives goal verbatim: durable, discoverable, and enforceable regardless of which agent received them.
+
+How the Slack code works today is described in [the Slack part](../parts/slack.md); this design records why it was built that way.
 
 ## Design decisions
 
