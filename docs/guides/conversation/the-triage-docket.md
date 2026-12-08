@@ -6,17 +6,27 @@ covers:
     - internal/triage
     - internal/chat
     - internal/orchestrator
-checked_at: 13f2b3178cce64ae49da0fd220e9cc69a8697e31
+checked_at: b0ffac9be8c6ef25d3d514e9a2a6fc421cd4133f
 built: built
+parent: stopped-runs
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-06T23:30:00Z
-      reason: moved from docs/conversation.md into the guides folder and split by reader, so no file is over about 60 KB
+revision: 1
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-08T15:24:20.787072Z
+    reason: 'Document placement (yoyodyne-fq4h): places the triage docket guide under the stopped-runs part, whose subject is the development manager''s decisions on stopped work; the conversations part says it does not cover those. The section text is from main at 21a9c9e3 with one wording change the word check required (''out of its cadence'' becomes ''ahead of its usual schedule''), and the covered code paths are restated so none drop.'
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-08T15:24:20.787072Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5668, for document-5668.1 under the automatic approval policy
 ---
 
 # The triage docket
+
+Part of: stopped-runs
 
 For an operator who wants to know how stopped work reaches the development
 manager. It answers what puts an entry on her triage docket, what an entry
@@ -176,7 +186,7 @@ it](deciding-stopped-work.md#deciding-what-becomes-of-stopped-work) says what fi
 Two decisions of hers are about no run at all: this one, and which of two
 machines' versions of an item stands, described next. When the failure-storm brake holds
 intake — that many runs blocked in a row, with nothing landing between them —
-the poll that trips it summons her sweep out of its cadence with the runs that
+the poll that trips it summons her sweep ahead of its usual schedule with the runs that
 blocked and the reason each blocked in the message that wakes her, and what it
 asks first is what happens to the hold. She records that as a `brake` action,
 which names no item and takes one of three decisions: `release`, because the

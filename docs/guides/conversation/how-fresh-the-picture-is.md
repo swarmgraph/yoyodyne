@@ -6,17 +6,26 @@ covers:
     - internal/chat
     - internal/contextbundle
     - internal/backend
-checked_at: 13f2b3178cce64ae49da0fd220e9cc69a8697e31
+checked_at: 05873d5efb9b8eb2d99bc251f31bb0408c57d626
 built: built
+parent: conversations
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-06T23:30:00Z
-      reason: moved from docs/conversation.md into the guides folder and split by reader, so no file is over about 60 KB
+revision: 1
+changed:
+    action: created
+    by: architect
+    at: 2026-12-06T23:30:00Z
+    reason: moved from docs/conversation.md into the guides folder and split by reader, so no file is over about 60 KB
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-08T15:37:38.763092Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5671, for document-5671.1 under the automatic approval policy
 ---
-
 # How fresh the conversation's picture is, and how to refresh it
+
+Part of: conversations
 
 For an operator who wonders whether a conversation knows about what landed since
 it opened. It answers how old the picture a role reasons from may be, when the
