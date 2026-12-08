@@ -70,7 +70,8 @@ export GOTOOLCHAIN
 # The figure is set by the check's limit rather than by those measurements,
 # because what the bound buys is a dump of every goroutine instead of a hang,
 # and that is bought only while go test's timeout ends first. A check is given
-# `execution.check_timeout`, which is not scaled for load (docs/configuration.md)
+# `execution.check_timeout`, which is not scaled for load
+# (docs/guides/configuration/runs.md, "How long a check may take")
 # and which this project's configuration raises from its 30-minute default to
 # 45 minutes as a stopgap. `make race` spends about a minute compiling before
 # the package starts, so 43 minutes leaves that minute and a margin under 45: a
@@ -275,7 +276,7 @@ test: cachecheck
 # "./..." over the approved merge candidate before it is promoted -- by the run
 # itself, or with the merge queue switched on by the queue over the candidate
 # it lands -- so nothing reaches the forge on narrowed checks alone
-# (docs/configuration.md, "Where the whole suite runs").
+# (docs/guides/configuration/where-checks-run.md, "Where the whole suite runs").
 #
 # The shell's unset-only default is the point of that line. The variable is set
 # only by the harness's check runner, so the same line run anywhere else -- a

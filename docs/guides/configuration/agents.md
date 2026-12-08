@@ -44,7 +44,7 @@ covers how long one role may ask another, side threads, turn time limits,
 research sources, pinned outside files, MCP servers, message intake, Slack
 review threads, and reading the repository from a conversation.
 
-[The configuration reference](../../configuration.md) holds the settings neither guide does.
+[The configuration index](../../configuration.md) lists the other configuration guides.
 
 ## Provider accounts
 

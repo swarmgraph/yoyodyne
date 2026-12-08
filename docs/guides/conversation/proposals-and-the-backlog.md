@@ -209,7 +209,7 @@ An item also carries the tracker's own labels, and they are how an admission
 practice is written where it can be checked. Under the reliability directive,
 every item admitted under it, every bug, and every stall or mistake fix carries
 a `reliability` label, and a
-[developer slot that prefers the label](../../configuration.md#a-developer-slot-that-prefers-a-label)
+[developer slot that prefers the label](../configuration/runs.md#a-developer-slot-that-prefers-a-label)
 pulls that work first. `labels` on a creation applies them in the same write as
 the admission, so the item never exists unlabelled, and `label` puts one on an
 item already in the queue with `add` or takes one off with `remove`, one label

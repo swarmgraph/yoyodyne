@@ -285,7 +285,7 @@ func TestARunStoppedWhilePublishingForARestartKeepsItsInstanceAtThePublication(t
 	// The resumed run earns its checks and review again, and the definition has
 	// no way from the publication back to the checks, so the run records that
 	// as its divergence, as it does for a run stopped while its reviewer was
-	// asked (docs/configuration.md). What it never does is read `abandoned`.
+	// asked (docs/guides/configuration/publishing.md#running-a-work-item-against-the-workflow-definition). What it never does is read `abandoned`.
 	if !strings.Contains(state.WorkflowDivergence, `stands in "publish"`) {
 		t.Fatalf("the resumed run recorded the divergence %q, want the known one from the publication back to the checks", state.WorkflowDivergence)
 	}

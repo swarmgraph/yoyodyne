@@ -4928,7 +4928,7 @@ has the rule.
 - **Running** is the developer runs in flight, each with its item, the phase it
   reached, how long it has been going, and what it has spent so far. A run whose
   evidence cannot be priced says so; it is never reported as free. Where any
-  [developer slot prefers a label](configuration.md#a-developer-slot-that-prefers-a-label),
+  [developer slot prefers a label](guides/configuration/runs.md#a-developer-slot-that-prefers-a-label),
   each run also says which slot it is in and what that slot prefers — `, in
   developer slot 1 (prefers the dashboard label)` — and each free slot is named
   under the runs with its preference, `developer slot 3 is free and prefers no

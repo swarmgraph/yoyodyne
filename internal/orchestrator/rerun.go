@@ -51,7 +51,7 @@ package orchestrator
 // The pipeline is also the route `yoyo run <id>` takes, and an item the operator
 // names is exempt from every hold on the harness's own choosing — naming it is
 // them deciding it is the exception, and the gate is their own step to take or to
-// waive. A re-run is not that: docs/configuration.md classes it as the harness
+// waive. A re-run is not that: docs/guides/configuration/triage-decisions.md classes it as the harness
 // choosing the work, which is why the intake hold applies, and the same
 // classification is why the gate does. The scheduler refuses a gated item at the
 // pull; this refuses it before the claim. What is left is the operator's own

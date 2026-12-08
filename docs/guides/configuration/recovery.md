@@ -48,7 +48,7 @@ Three guides beside it hold what this one used to say as well:
 - [Carrying out a triage decision](triage-decisions.md): what `yoyo triage
   rerun`, `repair` and `rearm` do, and what refuses each.
 
-[The configuration reference](../../configuration.md) holds the settings this guide does not.
+[The configuration index](../../configuration.md) lists the other configuration guides.
 
 ## Waiting out a provider that refuses
 

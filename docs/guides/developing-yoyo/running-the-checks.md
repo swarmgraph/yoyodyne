@@ -69,7 +69,7 @@ waits for, and `fmtcheck` in the `build` job. A pull request that changes only
 governed documents is the exception: [its jobs pass without running
 them](#what-github-skips-for-a-documents-only-change).
 
-This project declares six [checks](../../configuration.md): those four, `make build`
+This project declares six [checks](../configuration/runs.md#checks): those four, `make build`
 and `make test-macos`. It also turns on `execution.ci_checks`, so a run does not
 apply all six before review. It applies the short local check named in
 `execution.ci_checks.local` (`make fmtcheck`, `make vet`, `make build` and
@@ -400,7 +400,7 @@ several times slower.
 | `internal/contextbundle` | `TestShippedDocumentationNamesDocumentsThisRepositoryHas`, `TestShippedDocumentationFitsTheBriefingBesideEverythingElse` | the shipped documentation's size against its ceiling, and `docs/product` beside it in the briefing |
 | `internal/composition` | `TestThisRepositoryIsAllAccountedFor`, `TestShippedDocumentationNamesEveryGuideInTheListedFolders` | every file the repository carries, the homes' included, held to a content class, so a file in a home that is not Markdown is caught; and `product.shipped_documentation` in `.yoyodyne/config.yaml` naming every Markdown guide under `docs/guides/work`, `docs/guides/providers` and `docs/guides/configuration`, and nothing that does not exist |
 | `internal/beads` | `TestEveryBeadsHomeThisRepositoryNamesIsTheCanonicalOne`, `TestTheReadmeAndTheInstallScriptAgreeOnTheBeadsHome`, `TestTheDocumentsStateTheRemedyDoctorPrints` | every file the repository tracks, the homes' included, for the address of the tracker's home; the README and `docs/operations.md` |
-| `internal/orchestrator` | `TestNonGoFixtureVerifiesTheLanguageAgnosticInvariant`, `TestThisRepositoryDeliversThePromotionInvariantToEveryRoleThatCouldBreakIt`, `TestRunAgainstAProjectRepositoryWithNoneOfTheHarnessFiles`, `TestTheReliabilitySlotPullsReliabilityWorkFirstAndFallsBackWhenNoneRemains` | a sentence of `docs/designs/v1-harness-design.md`, the one-promotion invariant under `docs/decisions/invariants`, and an example in `docs/configuration.md` |
+| `internal/orchestrator` | `TestNonGoFixtureVerifiesTheLanguageAgnosticInvariant`, `TestThisRepositoryDeliversThePromotionInvariantToEveryRoleThatCouldBreakIt`, `TestRunAgainstAProjectRepositoryWithNoneOfTheHarnessFiles`, `TestTheReliabilitySlotPullsReliabilityWorkFirstAndFallsBackWhenNoneRemains` | a sentence of `docs/designs/v1-harness-design.md`, the one-promotion invariant under `docs/decisions/invariants`, and an example in `docs/guides/configuration/runs.md` |
 
 The `DOCCHECK_TESTS` list in the `Makefile` is where they are named, by package
 and `-run` pattern, and it is the only list:

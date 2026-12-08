@@ -16,8 +16,8 @@ import (
 // were not asked, so the two are labelled apart and the count of the second is
 // said under them.
 //
-// docs/configuration.md quotes these lines as an example of what `yoyo status`
-// prints, so this is also what keeps that document from going stale silently.
+// docs/guides/configuration/triage-thresholds.md describes these lines as what
+// `yoyo status` prints, so this is also what keeps that document from going stale silently.
 func TestStatusSaysWhichCrossingsWereTheDevelopmentManagersOwn(t *testing.T) {
 	t.Parallel()
 
