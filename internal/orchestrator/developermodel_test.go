@@ -26,13 +26,13 @@ import (
 
 // runsGuide is the operator guide whose developer-model example these replays
 // load.
-const runsGuide = "../../docs/guides/configuration/runs.md"
+const runsGuide = "../../docs/guides/configuration/run-models.md"
 
 // configurationGuideModelsHeading opens the section the documented mapping sits
 // in. The helper below reads the first fenced YAML block under it as data, so
 // renaming the heading or moving the block is a change to the test as much as to
 // the guide.
-const configurationGuideModelsHeading = "### A developer model chosen by the item's label"
+const configurationGuideModelsHeading = "## A developer model chosen by the item's label"
 
 // guideDeveloperModels reads the guide's docs-on-sonnet example and loads it as
 // a project configuration, so what these replays drive is the block the operator

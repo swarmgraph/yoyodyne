@@ -250,10 +250,10 @@ Thirteen things keep an item out of a pass, and the pass accounts for them at tw
 different grains. The first ten are named against the item, because nothing
 else would report that this particular item was passed over; the last three are
 facts about the pass rather than about any one item. The
-[runs configuration guide](../configuration/runs.md#scheduling-ready-work) lists the same
+[scheduling guide](../configuration/scheduling.md#scheduling-ready-work) lists the same
 thirteen in the same order, and a test fails when the two lists differ:
 
-<!-- selection-rules: the same names, in the same order, as docs/guides/configuration/runs.md; internal/doclink/selectionrules_test.go holds them together -->
+<!-- selection-rules: the same names, in the same order, as docs/guides/configuration/scheduling.md; internal/doclink/selectionrules_test.go holds them together -->
 1. **An unresolved directive** withholds the item until a person resolves the
    directive, and is named in the directive's own words.
 2. **Unfinished children that carry its execution** withhold a container while
@@ -366,7 +366,7 @@ take it — is passed over as **left for another developer slot** rather than as
 deferred, naming the slot and what it pulled ahead of the item: it waits on
 nothing about itself, and the next slot with no preference to come free takes
 it in the order, or the preferring slot does once its label's work is exhausted.
-[A developer slot that prefers a label](../configuration/runs.md#a-developer-slot-that-prefers-a-label)
+[A developer slot that prefers a label](../configuration/scheduling.md#a-developer-slot-that-prefers-a-label)
 is how a slot comes to prefer one. And an item **held by a step only a person
 can take** is passed over with that step named and with what records it, which
 the last of the paragraphs below is about. The other
@@ -808,4 +808,4 @@ The configuration is re-read before every pull for the same reason: a capacity
 you raise or a priority you reorder mid-pass is picked up the next time it
 chooses, rather than at the next restart. Runs already in flight keep the
 configuration they started under.
-[The runs configuration guide](../configuration/runs.md#scheduling-ready-work) has the rest.
+[The scheduling guide](../configuration/scheduling.md#scheduling-ready-work) has the rest.

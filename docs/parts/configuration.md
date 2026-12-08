@@ -71,7 +71,7 @@ The guides for someone changing a project's configuration sit under this descrip
 - [Configuring the agents' conversations, and what they may read and call](../guides/configuration/conversations-and-reach.md)
 - [Running on several Claude accounts: quick start](../guides/configuration/several-claude-accounts.md)
 - [Using MCP servers](../guides/configuration/mcp-servers.md)
-- [Configuring checks, scheduling, and what a run may spend](../guides/configuration/runs.md)
+- [Configuring the checks a change has to pass](../guides/configuration/runs.md)
 - [Configuring provider waits](../guides/configuration/recovery.md), and the guides split from it:
   - [Configuring each agent's model version, effort, sub-agents, and what its provider session is given](../guides/configuration/agent-models.md)
   - [Configuring triage thresholds and what one work item may spend](../guides/configuration/triage-thresholds.md)

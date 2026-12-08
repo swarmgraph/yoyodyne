@@ -699,7 +699,7 @@ reads every pull request into the team's branch recorded with
 `yoyo pull-request track`, and closes, gives back, or adds items as that pull
 request merged, closed, or still carries them, and puts what people asked for on
 one still open on the development manager's list without starting anything
-([waiting for the team's branch](configuration/runs.md#waiting-for-the-teams-branch)).
+([waiting for the team's branch](configuration/watching-and-waiting.md#waiting-for-the-teams-branch)).
 `yoyo reconcile` no longer reads these, so a maintenance pass that is slow, or
 keeps failing at one of its steps, never delays the check: a
 check falls due every interval whether a pass is under way or not.
