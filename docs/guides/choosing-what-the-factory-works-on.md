@@ -14,6 +14,9 @@ covers:
     - internal/epicjoin
     - internal/epicwake
     - internal/epicprogress
+    - internal/cli/landing.go
+    - internal/runstate/landinghold.go
+    - internal/readmodel/landingholds.go
 checked_at: d1d8d60c1373c180dd7b8ecac91ac6361eaed89e
 built: built
 parent: epic-mode
@@ -35,7 +38,7 @@ approved:
 
 Part of: epic-mode
 
-This guide is for someone choosing what the factory works on, by pausing it, by naming the epics it may work on, or by holding landing on one branch. It answers how `yoyo pause` and `yoyo resume` stop and restart everything the harness would spend on a provider, and what a paused run keeps; how the team pause and the narrow hold on choosing new work differ from that pause, and how `yoyo release` lifts the hold; how naming epics with `yoyo epic` limits the factory to them; which pieces of work join a named epic; and what the harness does with a change request or a comment left on a pull request of an epic's member. Holding landing on one branch is still in [the operations guide](../operations.md#holding-landing-on-one-branch) until it moves here.
+This guide is for someone choosing what the factory works on, by pausing it, by naming the epics it may work on, or by holding landing on one branch. It answers how `yoyo pause` and `yoyo resume` stop and restart everything the harness would spend on a provider, and what a paused run keeps; how the team pause and the narrow hold on choosing new work differ from that pause, and how `yoyo release` lifts the hold; how naming epics with `yoyo epic` limits the factory to them; which pieces of work join a named epic; and what the harness does with a change request or a comment left on a pull request of an epic's member. It also says how `yoyo landing hold` keeps the harness from landing anything on one branch for a while, and how `yoyo landing release` ends that sooner.
 
 ## Pausing everything, and resuming it
 
@@ -477,3 +480,28 @@ unparks it; where it needs nothing she closes it.
 An epic whose standing status cannot work out is skipped for that reading: what was said
 on its members' merged pull requests is neither acted on nor recorded, and is read again
 by the next check.
+
+## Holding landing on one branch
+
+Your own script may need the harness to land nothing on a branch for a while: a
+release being cut from it, or a migration that must not see new commits.
+`yoyo landing hold` says so for one target branch:
+
+```bash
+./bin/yoyo landing hold staging --for 2h --reason "cutting release 1.2"
+./bin/yoyo landing release staging   # ends it sooner
+```
+
+`--for` and `--reason` are both required, and the duration may not be more than
+four hours. The hold ends on its own at the time it names, so a script that
+stops before it releases cannot leave landing stopped for good. While it stands,
+checks and reviews carry on, and a change that is ready to land on that branch
+waits with its evidence kept, then lands once the hold ends. Releasing a branch
+that is not held is not an error.
+
+`yoyo status` names each hold under its four lines: the branch, the reason, when
+it was set, and when it ends. This is not [`yoyo pause`](#pausing-everything-and-resuming-it),
+which stops everything the harness spends on a provider, and it is not the
+intake hold, which stops the harness choosing new work. It holds landing on one
+branch, and only on the machine it was placed on. Like `yoyo pause`, it is
+refused from a process the harness launched for a role.
