@@ -17,7 +17,7 @@ package runstate
 // and the dashboard say a run has no process behind it rather than printing it
 // as running: on 2026-09-26 run-3b94404c read as running, in developer slot 1,
 // for twenty hours after its process exited
-// (docs/diagnoses/yoyodyne-ifd-428-49-dead-run-held-its-slot.md).
+// (docs/history/diagnoses/yoyodyne-ifd-428-49-dead-run-held-its-slot.md).
 
 import (
 	"errors"

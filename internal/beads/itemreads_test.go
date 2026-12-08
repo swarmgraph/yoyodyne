@@ -50,7 +50,7 @@ func TestShowManyReadsSeveralItemsInOneCall(t *testing.T) {
 // item a show names, so a show of twenty held every other tracker call, the
 // listings of open and ready work among them, for over ten seconds; a listing
 // narrowed to the same items holds it once
-// (docs/diagnoses/yoyodyne-ifd-428-126-4-24-slow-listings.md).
+// (docs/history/diagnoses/yoyodyne-ifd-428-126-4-24-slow-listings.md).
 func TestShowManyNeverShowsSeveralItems(t *testing.T) {
 	t.Parallel()
 

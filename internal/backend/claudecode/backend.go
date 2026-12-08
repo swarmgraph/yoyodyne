@@ -329,7 +329,7 @@ var readOnlyTools = []string{}
 // and wrote its tool calls out as text, which runs nothing; it then reported
 // that every read returned nothing and judged from what it was handed, and a
 // long enough block of such calls kept the session silent past the idle bound
-// (docs/diagnoses/yoyodyne-ifd-428-89-reviewer-silences.md). Codex's reviewer
+// (docs/history/diagnoses/yoyodyne-ifd-428-89-reviewer-silences.md). Codex's reviewer
 // has had read-only inspection all along; this is the same posture on Claude
 // Code, held tighter.
 //
@@ -622,7 +622,7 @@ const attachmentsVariable = "CLAUDE_CODE_DISABLE_ATTACHMENTS"
 // double to a quarter over and keeps the prefix read where the next review
 // follows inside five minutes, which one in five does; modelled over the 638
 // reviews of that window it is a seventh of the review phase's cost
-// (docs/diagnoses/yoyodyne-ifd-424-one-shot-cache-reads.md).
+// (docs/history/diagnoses/yoyodyne-ifd-424-one-shot-cache-reads.md).
 //
 // It is the reviewer's alone. The developer's session re-reads its own
 // transcript on every turn, and nothing here sets a lifetime for it, so it keeps

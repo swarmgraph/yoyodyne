@@ -13,7 +13,7 @@ package orchestrator
 // of a dropped merge does (replaysDroppedMerge): the promotion finds the target
 // moved, replays the change onto it, and the whole gate is earned again on the
 // replayed change before it lands. See
-// docs/diagnoses/yoyodyne-gle-repair-left-the-change-on-its-old-base.md.
+// docs/history/diagnoses/yoyodyne-gle-repair-left-the-change-on-its-old-base.md.
 
 import (
 	"fmt"

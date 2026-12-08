@@ -712,7 +712,7 @@ func rankAll(candidates []rankedEntry, lastDocument, waitsOnItem bool) []runstat
 // minute (mergeQueueAgainEvery). Reading each entry's item with a `bd show` of
 // its own made a queue of ten entries twenty reads a pass, one after another,
 // and on bd's one-command-at-a-time store every listing waited behind them
-// (docs/diagnoses/yoyodyne-ifd-428-126-4-24-slow-listings.md). Read together,
+// (docs/history/diagnoses/yoyodyne-ifd-428-126-4-24-slow-listings.md). Read together,
 // a choice asks once.
 //
 // failed is the error of a batch that went unanswered: every entry is then

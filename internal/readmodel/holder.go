@@ -5,7 +5,7 @@ package readmodel
 // The tracker's assignee cannot say this on its own. A harness claim sets it to
 // this machine's Git name, which reads as a person having taken the work, and
 // until claims recorded theirs nothing told the two apart
-// (docs/diagnoses/yoyodyne-ifd-433-35-assignees-left-by-claims.md). So the
+// (docs/history/diagnoses/yoyodyne-ifd-433-35-assignees-left-by-claims.md). So the
 // answer is read from what is known beside it: whether a run is working on the
 // item, whether any run ever claimed it, whether the assignee is one a claim
 // recorded setting, and the item's status. A name nothing marks is said to be

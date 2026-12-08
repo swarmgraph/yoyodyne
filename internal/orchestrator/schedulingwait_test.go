@@ -60,7 +60,7 @@ func TestSchedulerKeepsTheReasonOnEarlierReadyWork(t *testing.T) {
 // for the wait rather than once for every start. The pull's own report still
 // names what the slot took each time. Naming it in the kept reason was the
 // largest single cause of the tracker store's regrowth after its November 19
-// rebuild (docs/diagnoses/yoyodyne-ifd-428-238-store-regrowth.md).
+// rebuild (docs/history/diagnoses/yoyodyne-ifd-428-238-store-regrowth.md).
 func TestKeptReasonStaysTheSameWhileAPreferringSlotTakesOtherWork(t *testing.T) {
 	t.Parallel()
 

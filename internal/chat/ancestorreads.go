@@ -20,7 +20,7 @@ const ancestorReadsMaxAge = time.Minute
 //
 // It exists because bd lets one command into its store at a time, so every
 // single-item read costs the wait to be let in
-// (docs/diagnoses/yoyodyne-ifd-428-126-4-24-slow-listings.md). One read of an
+// (docs/history/diagnoses/yoyodyne-ifd-428-126-4-24-slow-listings.md). One read of an
 // item walks its whole ancestry, and the walk is made twice and once more for
 // each parent's blocker; a pass that reads dozens of items under the same few
 // parents then made hundreds of `bd show` calls an hour for the same handful of

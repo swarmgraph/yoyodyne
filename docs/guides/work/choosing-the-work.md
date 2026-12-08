@@ -468,7 +468,7 @@ mistake is caught before a run is spent on it rather than by the run. An item �
 merge-back", done when "the design is recorded in the governed documents" — was
 admitted with no executor; nothing refused it, the tracker called it ready, and
 a developer run was handed it after its design had already merged.
-[The diagnosis](../../diagnoses/yoyodyne-ifd-367-conversation-item-dispatched.md)
+[The diagnosis](../../history/diagnoses/yoyodyne-ifd-367-conversation-item-dispatched.md)
 traces it. So admission refuses a creation or update whose done-means says a
 design or a ruling is recorded, published, promoted, or ratified, or whose title
 has the architect as its subject, when the item names no executor — with the

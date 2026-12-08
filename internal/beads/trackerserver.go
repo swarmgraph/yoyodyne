@@ -52,7 +52,7 @@ import (
 // (docs/decisions/developer-runs-and-local-services.md), kept in a folder every
 // session on both providers is refused (backend.ServicesDirectory). That a
 // real dolt 2.7.6 refuses a connection without the password and leaves no
-// secret under the store is recorded in docs/diagnoses/yoyodyne-real-dolt-check.md.
+// secret under the store is recorded in docs/history/diagnoses/yoyodyne-real-dolt-check.md.
 // Setting a reason here again turns the server off on every machine.
 const ServerHold = ""
 

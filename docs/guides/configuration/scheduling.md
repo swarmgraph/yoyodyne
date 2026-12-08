@@ -241,7 +241,7 @@ same lock. Writes to different items do not wait for each other.
 A write that waits longer than the tracker command limit for the one ahead of
 it fails with an error rather than going ahead unqueued. The queue covers the
 harness's own writes only: a `bd update` typed by hand is not in it.
-[The diagnosis](../../diagnoses/yoyodyne-ifd-433-23-concurrent-writes-to-one-item.md)
+[The diagnosis](../../history/diagnoses/yoyodyne-ifd-433-23-concurrent-writes-to-one-item.md)
 has the measurements.
 
 ## A developer slot that prefers a label

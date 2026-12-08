@@ -11,7 +11,7 @@ package orchestrator
 // yoyodyne-ifd.282 at turn 440, yoyodyne-ifd.330 at turn 512, after a developer
 // run had been spent on it. On the day this was written five more architect
 // items (209.21, 294, 306, 313, 348) stood open with their revisions already in
-// the designs; docs/diagnoses/yoyodyne-ifd-367-conversation-item-dispatched.md
+// the designs; docs/history/diagnoses/yoyodyne-ifd-367-conversation-item-dispatched.md
 // lists them.
 //
 // So the pass reads the landing. An item whose executor is a role's
@@ -253,7 +253,7 @@ func (l ConversationLander) Settle(ctx context.Context, entries []backlog.Entry,
 		// was refused, and took the record back off again, three writes to the store
 		// at every pull for as long as the blocker stood, which in the hour from
 		// 03:00 on November 21 was one tracker call in five
-		// (docs/diagnoses/yoyodyne-ifd-428-126-4-24-slow-listings.md). The next pull
+		// (docs/history/diagnoses/yoyodyne-ifd-428-126-4-24-slow-listings.md). The next pull
 		// after the blocker closes closes it.
 		if waiting := landingWaitsOn(entry, item, unfinished); len(waiting) > 0 {
 			sweep.Problems = append(sweep.Problems, fmt.Sprintf("%s landed as the %s revision of %s and was not closed, because it waits on unfinished work (%s) and the tracker closes nothing that does; it closes at the first pull after that work is closed",

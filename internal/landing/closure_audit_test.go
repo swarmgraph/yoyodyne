@@ -35,7 +35,7 @@ package landing_test
 // through `Update`. Those are not hypothetical categories to guard here; they
 // are what a reader of this file should know it is not watching for.
 //
-// `docs/diagnoses/yoyodyne-ifd-209-26-closure-routes.md` is the audit written
+// `docs/history/diagnoses/yoyodyne-ifd-209-26-closure-routes.md` is the audit written
 // out, with how yoyodyne-ifd.284 came to be closed.
 
 import (

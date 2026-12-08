@@ -33,7 +33,7 @@ exec "$@"`
 // without its password and with a wrong one, takes one with it, and leaves
 // neither the password nor dolt's own secret in any file under the store. No
 // tracker command is run. The results it logs are recorded in
-// docs/diagnoses/yoyodyne-real-dolt-check.md.
+// docs/history/diagnoses/yoyodyne-real-dolt-check.md.
 func TestARealDoltServerRefusesAConnectionWithoutItsPasswordAndLeavesNoSecret(t *testing.T) {
 	dolt, err := exec.LookPath("dolt")
 	if err != nil {

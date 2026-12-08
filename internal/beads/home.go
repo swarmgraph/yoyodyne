@@ -6,7 +6,7 @@ package beads
 // under gastownhall, its installer fetches from there, and its own documents
 // say the repository moved there from steveyegge/beads -- which GitHub still
 // redirects, so the old name resolves, and still sends a newcomer to a name
-// nothing is released under. `docs/diagnoses/yoyodyne-ifd-125-6-beads-home.md`
+// nothing is released under. `docs/history/diagnoses/yoyodyne-ifd-125-6-beads-home.md`
 // is the evidence. TestEveryBeadsHomeThisRepositoryNamesIsTheCanonicalOne holds
 // every tracked file to this constant, so a second spelling cannot creep back
 // into the install path.

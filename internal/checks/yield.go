@@ -16,7 +16,7 @@ import (
 // minutes and more, and while it ran every tracker call took about seven times
 // as long as at any other hour, so the harness's line of calls filled and
 // listings of open and ready work waited past their 10-second bound
-// (docs/diagnoses/yoyodyne-ifd-428-126-4-24-slow-listings.md, "What was left:
+// (docs/history/diagnoses/yoyodyne-ifd-428-126-4-24-slow-listings.md, "What was left:
 // the run of checks on main"). A check of a developer's change is not run this
 // way: its time is part of the run waiting on it.
 //

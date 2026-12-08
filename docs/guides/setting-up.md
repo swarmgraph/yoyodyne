@@ -125,7 +125,7 @@ tracker moved to that home from `steveyegge/beads` and its released modules
 still declare the old path, so `go install` of a path under the new home fails
 on the mismatch, and a bare `go install` of the old one takes a build its own
 documentation calls unsupported — which is what turned every pull request here
-red on 2026-09-05. [The diagnosis](../diagnoses/yoyodyne-ifd-125-6-beads-home.md)
+red on 2026-09-05. [The diagnosis](../history/diagnoses/yoyodyne-ifd-125-6-beads-home.md)
 has the evidence. `yoyo setup` hands you the same command, since setup does not
 install `bd`.
 
@@ -155,7 +155,7 @@ through it. dolt always opens a network port on this machine, so the server is
 reached with a password, kept in a folder every session the harness starts is
 refused ([the environment a check runs in](configuration/check-environment.md#the-environment-a-check-runs-in)). That a real dolt 2.7.6 refuses a
 connection without the password and leaves no secret under the store is
-recorded in [the check against a real dolt](../diagnoses/yoyodyne-real-dolt-check.md).
+recorded in [the check against a real dolt](../history/diagnoses/yoyodyne-real-dolt-check.md).
 No configuration key turns the server off; until the harness's own dolt is
 installed, the supervisor starts none and records why.
 

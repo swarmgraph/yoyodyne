@@ -4,7 +4,7 @@ package orchestrator
 //
 // Every bd command opens the whole store under one exclusive lock, reads
 // included, and what a command costs is opening the store rather than the size
-// of its answer (docs/diagnoses/yoyodyne-ifd-428-99-11-clean-up-closed-items-read.md).
+// of its answer (docs/history/diagnoses/yoyodyne-ifd-428-99-11-clean-up-closed-items-read.md).
 // A watch pulls on every poll, and each pull used to make four commands one
 // after another: the claimed items for the claim audit, the open and the
 // blocked items for the queue, and the tracker's account of what is ready.

@@ -2,7 +2,7 @@
 // package's unexported identifiers out into packages of their own, so that
 // go test runs them as separate binaries rather than as one binary nearing the
 // Makefile's TEST_TIMEOUT
-// (docs/diagnoses/yoyodyne-ifd-429-12-orchestrator-binary-under-load.md).
+// (docs/history/diagnoses/yoyodyne-ifd-429-12-orchestrator-binary-under-load.md).
 //
 // Run from the repository root, without -trimpath, which hides the Go source
 // this checks types against. With no -target it prints the census: each

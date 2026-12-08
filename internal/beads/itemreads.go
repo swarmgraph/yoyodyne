@@ -28,7 +28,7 @@ const itemsByID = "--id="
 // `bd show` holds the store for about half a second for each item it names: a
 // show of twenty items held it for over ten seconds, and every listing waited
 // behind it, where a listing of the same twenty holds it for under half a
-// second (docs/diagnoses/yoyodyne-ifd-428-126-4-24-slow-listings.md). A listing
+// second (docs/history/diagnoses/yoyodyne-ifd-428-126-4-24-slow-listings.md). A listing
 // states each link as an edge, naming the item linked but not its status or
 // title, so the items linked to are read the same way in one more call and each
 // link is given what `bd show` gives it (asShown).
@@ -89,7 +89,7 @@ func (c Client) ShowMany(ctx context.Context, ids []string) (map[string]WorkItem
 // items a merge withdrawn for a red target waits on are closed, every pass; read
 // one at a time with Show, that was a call per item each pass, and in the hour
 // from 03:00 on November 21 those reads were one tracker call in six
-// (docs/diagnoses/yoyodyne-ifd-428-126-4-24-slow-listings.md).
+// (docs/history/diagnoses/yoyodyne-ifd-428-126-4-24-slow-listings.md).
 func (c Client) Statuses(ctx context.Context, ids []string) (map[string]string, error) {
 	wanted := make([]string, 0, len(ids))
 	seen := make(map[string]bool, len(ids))
