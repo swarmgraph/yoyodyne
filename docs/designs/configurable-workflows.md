@@ -12,123 +12,26 @@ covers:
     - internal/authority
     - internal/separation
     - internal/agentcontext
-checked_at: d0d048791f0d1315572c90f33cde8f683b27c2da
+checked_at: 3172fa666150afa3a279032410a44b114518c961
+built: partly built
+parent: configuration
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-08-31T15:56:14Z
-      reason: promoted from the operator's configurable-workflows brief (yoyodyne-ifd.210) with the twenty open questions settled; the authority model's reconciliation with the fixed-roles ruling is recorded in the authority-by-capability decision record
-    - action: amended
-      by: architect
-      at: 2026-09-01T19:15:00Z
-      reason: approved amendment 8f75545e from yoyodyne-ifd.209.10 - the question the developer had to decide alone is answered in the design; a capability is harness-exercised on the role's behalf, and call-site conversion proceeds on that reading
-    - action: amended
-      by: architect
-      at: 2026-09-01T19:15:00Z
-      reason: approved amendment 2268eabc from yoyodyne-ifd.209.15 - settled question 19 now distinguishes agent-judged gate evidence, which needs an assessor contract, from deterministic action outputs, which do not; the release-readiness gate is complete under this reading
-    - action: amended
-      by: architect
-      at: 2026-09-05T17:40:00Z
-      reason: yoyodyne-ifd.209.21 - recurring tasks recorded in the reserved trigger seat, yaml selects what and when and never authority, shim behavior (skip-in-flight, dated reports, carry-outs through existing typed actions) adopted as the contract; also carries approved amendment 0b6465dc, the human gate recorded as runtime envelope
-    - action: amended
-      by: architect
-      at: 2026-09-05T17:40:00Z
-      reason: yoyodyne-ifd.282 - agent memory recorded as the existing agent-context mechanism with the deltas decided, no fourth store, db-backed with bolt as an option at implementation, agent-authored writes budgeted, redacted, and audited through owned typed actions
-    - action: amended
-      by: architect
-      at: 2026-09-07T20:00:00Z
-      reason: yoyodyne-ifd.348 - the operator's direction that the management roles act rather than only record, stated as capability additions to the shipped default bundles enforced in Go per the authority-by-capability parity guard; scopes, durable counters incremented before the act, and the excluded capabilities named
-    - action: amended
-      by: architect
-      at: 2026-09-18T21:40:00Z
-      reason: 'operator design question of 2026-09-18 ruled: a harness-mediated read-only repository read for the management bundles, at a recorded commit, bounded, redacted, recorded, evidence-framed, product-manager content labeled as description, reviewer excluded; a distinct action from research; freshness discipline retained and recommended mechanical for yoyodyne-ifd.382'
-    - action: amended
-      by: architect
-      at: 2026-09-25T04:00:00Z
-      reason: yoyodyne-ifd.430.6 companion - the authority model names the program manager as the sixth shipped bundle and the first specialist, with its lane as a scope on existing tracker-action capabilities; the Sentinel becomes the second specialist
-    - action: amended
-      by: architect
-      at: 2026-09-26T19:54:03Z
-      reason: tool-interface companion - a conversation-invoked action is a tool, per the tool-interface design; one registry, two invokers
-    - action: amended
-      by: architect
-      at: 2026-09-25T09:00:00Z
-      reason: yoyodyne-ifd.209.19 - the interrupted-review path is a transition the built-in definitions carry, review to check on the outcome interrupted with a trace behind it, rather than an expected divergence; the killed-integration class stays recorded until reconciliation converts
-    - action: amended
-      by: architect
-      at: 2026-09-25T04:56:31Z
-      reason: yoyodyne-ifd.339 companion - the architect's pass named as the third recurring-task consumer, pointing at its design
-    - action: amended
-      by: architect
-      at: 2026-09-26T16:00:00Z
-      reason: yoyodyne-ifd.432.7 companion - the operators mapping's fourth namespace and the decide-amendments grant recorded beside the bundles they never reach
-    - action: amended
-      by: architect
-      at: 2026-10-14T09:39:02.047187Z
-      reason: 'Part 3 of renaming the product manager role to Lead Product Manager where a person reads it (yoyodyne-ifd.437.10): four places in the authority model and the recurring tasks now say Lead Product Manager. The revision log is history and is unchanged, and nothing else in the design changes.'
-    - action: amended
-      by: architect
-      at: 2026-10-21T05:07:16.02005Z
-      reason: 'Configurable-workflows half of scheduled-pass concurrency (yoyodyne-ifd.428.75.1), agreeing with the architect-loop revision of October 19: a recurring pass runs in its own conversation beside the scheduler''s pull; turns in one conversation run one at a time and passes of different conversations run at once up to a bound the harness sets; the lease, skipping a busy conversation, durable duplicate prevention, the intake hold, the spending pause, budgets committed before spend and durable pass records are unchanged; this is concurrency between conversations, not parallel steps inside a workflow. The program-manager design''s one task per scheduler pull is superseded here and is revised once that design is split. The architect''s pass is no longer called daily.'
-    - action: amended
-      by: architect
-      at: 2026-10-25T17:10:01.920525Z
-      reason: 'yoyodyne-ifd.428.123: the declarative workflow graph will run the delivery pipeline and is not retired. Until the switch, the run record alone decides a run''s next step, and a lifecycle change keeps the graph in step only through one comparison in make test. The graph becomes the default for new runs after four tests recorded in the design are met. Nine build pieces are named for the development manager. Only this section changes; written from main at bd060907. Resent after the word check refused three joined words.'
-    - action: amended
-      by: architect
-      at: 2026-11-19T16:42:24.315135Z
-      reason: Replaces every use of the retired word for a required check in this design's prose with the check or the step it means, as the register of terms asks of the documents on its retired-word row; part of the item replacing coined vocabulary in the architect's documents (yoyodyne-ifd.437.21). Written whole from main 0bf2289a. No decision in the design changes.
-    - action: amended
-      by: architect
-      at: 2026-11-23T11:11:55.95629Z
-      reason: 'yoyodyne-y06u: the workflow visualizer design (workflow-diagrams) is on main; this design now points to it and states that a fixed description of Go code is not a workflow, is refused by the runnable loader and drives nothing, and that drawing a definition is not the visual authoring left for later. No decision changes. Written from main e22b582a.'
-    - action: amended
-      by: architect
-      at: 2026-11-24T01:24:05.281487Z
-      reason: 'yoyodyne-ifd.428.204: rules what the workflow record says when a run''s checks reach a time limit. The record stays at its checks step, a continued run carries on from there, only the run record says whether a run is going, and one build piece is named with its tests. Nothing else in the section changes. Written from main b7991bace3a0.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T21:41:28.618678Z
-      reason: 'yoyodyne-ihd7.8: names the code this design covers: workflow definitions and their loader, registered actions, the permissions each role holds and how they are checked, the rules keeping a role from approving or vouching for its own work, and agent memory. The folders were chosen from the code folder listing at main d0d048791f0d and what the design describes; the code inside them was not read. Recurring tasks are left out because no folder clearly holds them. The section text is unchanged; only the header and revision log change.'
-approvals:
-    - policy: approvals.designs
-      revision: 12
-      by: harness
-      at: 2026-10-14T09:39:02.047187Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 922, for document-922.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 13
-      by: harness
-      at: 2026-10-21T05:07:16.02005Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1387, for document-1387.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 14
-      by: harness
-      at: 2026-10-25T17:10:01.920525Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1725, for document-1725.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 15
-      by: harness
-      at: 2026-11-19T16:42:24.315135Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3104, for document-3104.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 16
-      by: harness
-      at: 2026-11-23T11:11:55.95629Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3663, for document-3663.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 17
-      by: harness
-      at: 2026-11-24T01:24:05.281487Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3788, for document-3788.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 18
-      by: harness
-      at: 2026-12-03T21:41:28.618678Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4927, for document-4927.1 under the automatic approval policy
+revision: 19
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-03T21:41:28.618678Z
+    reason: 'yoyodyne-ihd7.8: names the code this design covers: workflow definitions and their loader, registered actions, the permissions each role holds and how they are checked, the rules keeping a role from approving or vouching for its own work, and agent memory. The folders were chosen from the code folder listing at main d0d048791f0d and what the design describes; the code inside them was not read. Recurring tasks are left out because no folder clearly holds them. The section text is unchanged; only the header and revision log change.'
+approved:
+    policy: approvals.designs
+    revision: 19
+    by: harness
+    at: 2026-12-08T09:12:29.429525Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5619, for document-5619.1 under the automatic approval policy
 ---
 # Configurable workflows: a declarative runtime over trusted actions
+
+Part of: configuration
 
 ## What this is for
 
