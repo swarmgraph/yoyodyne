@@ -1,7 +1,7 @@
 ---
 id: setting-up
 kind: guide
-title: 'Setting up, and checking the installation'
+title: Setting up, and checking the installation
 covers:
     - internal/cli/setup.go
     - internal/cli/doctor.go
@@ -13,16 +13,26 @@ covers:
     - internal/beads/trackerserver.go
     - internal/supervise/trackerserver.go
     - internal/runstate/homemigrate.go
-checked_at: d69e5f90314b548fc8c558ad7e612d42b53b397c
+checked_at: 4623f8889600829d92dfd079cac049f459b66805
 built: built
+parent: supervisor
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-07T04:30:31Z
-      reason: moved out of docs/operations.md into the guides folder, the first piece of splitting the operations guide by reader; the text is moved as it was, with only its relative links fixed for the new folder and this opening paragraph added
+revision: 1
+changed:
+    action: created
+    by: architect
+    at: 2026-12-07T04:30:31Z
+    reason: moved out of docs/operations.md into the guides folder, the first piece of splitting the operations guide by reader; the text is moved as it was, with only its relative links fixed for the new folder and this opening paragraph added
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-08T20:02:40.185071Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5712, for document-5712.1 under the automatic approval policy
 ---
 # Setting up, and checking the installation
+
+Part of: supervisor
 
 This guide is for someone installing the product, or finding out why it cannot run work. It answers what `yoyo setup` does and that running it again is safe; what `yoyo doctor` looks at, how to read its findings, and which of them stop work; where the harness's own dolt and the tracker's server come from; which provider login the harness accepts; and where the harness keeps its state, how to move it, and how to move it into the machine home.
 
