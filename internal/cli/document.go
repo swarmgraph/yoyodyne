@@ -13,6 +13,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -341,6 +342,13 @@ func documentBehind(ctx context.Context, loaded documentMap, _ []string, jsonOut
 // upkeep. While epic mode is on it marks each document inside none of the open
 // epics, which stays listed and is not settled until epic mode ends.
 func documentDue(ctx context.Context, loaded documentMap, _ []string, jsonOutput bool, stdout, stderr io.Writer) int {
+	scope, scopeProblem := documentEpicScope(ctx, loaded.configPath)
+	return listDocumentsDue(ctx, loaded, scope, scopeProblem, jsonOutput, stdout, stderr)
+}
+
+// listDocumentsDue is documentDue with the open epics already read, so a
+// test can hand it epic mode without a tracker.
+func listDocumentsDue(ctx context.Context, loaded documentMap, scope maystart.Scope, scopeProblem string, jsonOutput bool, stdout, stderr io.Writer) int {
 	head, err := loaded.git.Head(ctx)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
@@ -359,12 +367,14 @@ func documentDue(ctx context.Context, loaded documentMap, _ []string, jsonOutput
 	} else {
 		week, budgetLine = &read, read.Line()
 	}
-	scope, scopeProblem := documentEpicScope(ctx, loaded.configPath)
 	type dueDocument struct {
 		doccoverage.Standing
 		// OutsideEpics says epic mode is on and the document is inside none of
-		// the open epics, so the scheduled pass does not settle it.
-		OutsideEpics bool `json:"outside_epics,omitempty"`
+		// the open epics, so it is held until epic mode ends and the scheduled
+		// pass does not settle it; HeldSays is that label and how it is
+		// released, in the words the Design Documents page uses.
+		OutsideEpics bool   `json:"outside_epics,omitempty"`
+		HeldSays     string `json:"held_says,omitempty"`
 	}
 	listed := make([]dueDocument, 0, len(due))
 	for _, standing := range due {
@@ -372,6 +382,9 @@ func documentDue(ctx context.Context, loaded documentMap, _ []string, jsonOutput
 		if scope.On {
 			_, inside := scope.Inside(standing.Document.Answers, standing.Document.Covers)
 			entry.OutsideEpics = !inside
+			if entry.OutsideEpics {
+				entry.HeldSays = doccoverage.HeldSays(standing.Document.ID)
+			}
 		}
 		listed = append(listed, entry)
 	}
@@ -392,12 +405,13 @@ func documentDue(ctx context.Context, loaded documentMap, _ []string, jsonOutput
 		if entry.Behind() {
 			late = fmt.Sprintf(", %s late", plural(entry.LateDays(now), "day", "days"))
 		}
-		mark := ""
+		mark, release := "", ""
 		if entry.OutsideEpics {
 			outside++
-			mark = ", outside the open epics"
+			mark = ", " + doccoverage.HeldLabel
+			release = "\n  " + doccoverage.HeldRelease(entry.Document.ID)
 		}
-		fmt.Fprintf(stdout, "%s%s: %s%s%s\n  %s\n  %s\n", builtFirst(entry.Document), entry.Document.ID, entry.State, late, mark, entry.Document.Path, entry.Finding)
+		fmt.Fprintf(stdout, "%s%s: %s%s%s\n  %s\n  %s%s\n", builtFirst(entry.Document), entry.Document.ID, entry.State, late, mark, entry.Document.Path, entry.Finding, release)
 	}
 	if len(listed) == 0 {
 		fmt.Fprintln(stdout, "no document is due")
@@ -406,12 +420,12 @@ func documentDue(ctx context.Context, loaded documentMap, _ []string, jsonOutput
 		fmt.Fprintf(stdout, "\n%d need an update and %d need a review\n", counts[doccoverage.StateNeedsUpdate], counts[doccoverage.StateNeedsReview])
 	}
 	if outside > 0 {
-		verb := "are"
+		verb, pronoun := "are", "them"
 		if outside == 1 {
-			verb = "is"
+			verb, pronoun = "is", "it"
 		}
-		fmt.Fprintf(stdout, "epic mode is on: %s outside the open epics %s listed and not settled by the scheduled pass until epic mode ends; `yoyo document check <id>` still checks one\n",
-			countOf(outside, "document"), verb)
+		fmt.Fprintf(stdout, "epic mode is on: %d can be worked now and %s %s %s, because no open epic covers %s; the scheduled pass does not settle %s, and %s; `yoyo document check <id>` still checks one\n",
+			len(listed)-outside, countOf(outside, "document"), verb, doccoverage.HeldLabel, pronoun, pronoun, doccoverage.HeldReleaseAny)
 	}
 	if scopeProblem != "" {
 		fmt.Fprintf(stdout, "which documents are inside the open epics could not be read: %s\n", scopeProblem)
@@ -449,6 +463,18 @@ func documentEpicScope(ctx context.Context, configPath string) (maystart.Scope, 
 		return maystart.Scope{}, err.Error()
 	}
 	return scope, ""
+}
+
+// documentDueScope is documentEpicScope as the reading of the documents due
+// takes it, for the Design Documents page and `yoyo status`.
+func documentDueScope(configPath string) func(context.Context) (maystart.Scope, error) {
+	return func(ctx context.Context) (maystart.Scope, error) {
+		scope, problem := documentEpicScope(ctx, configPath)
+		if problem != "" {
+			return maystart.Scope{}, errors.New(problem)
+		}
+		return scope, nil
+	}
 }
 
 // documentCheckOne makes the quick check of the one document named, against

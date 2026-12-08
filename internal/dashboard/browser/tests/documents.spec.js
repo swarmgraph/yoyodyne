@@ -24,8 +24,14 @@ async function openTree(page) {
 test("the page sums up what needs work and draws the tree closed below level 1", async ({ page }) => {
   await openTree(page);
 
+  // Held documents are counted apart from what can be worked now, each count
+  // with its size, and the summary says how a held one is released.
   await expect(page.locator("#documents-summary")).toContainText(
-    "3 documents need work: 1 an update and 2 a review. 2 of them can be worked now, and 1 is held until epic mode ends because no open epic covers it");
+    "3 documents need work: 1 an update and 2 a review. 2 of them can be worked now (14,839 bytes), and 1 is held until epic mode ends because no open epic covers it (40,211 bytes); each is released when the operator runs");
+  await expect(page.locator("#documents-summary")).toContainText("or when an epic covering its code is named or extended");
+  // Each branch's count says how many of its documents are held.
+  await expect(line(page, "Dashboard").locator(".tree-count")).toHaveText(
+    "2 documents directly under it; 3 here and below need work, of which 1 is held until epic mode ends.");
   // Level 0 and level 1 are shown; level 2 waits behind its branch's caret.
   await expect(page.getByRole("link", { name: "Yoyodyne", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Dashboard", exact: true })).toBeVisible();
@@ -57,6 +63,8 @@ test("each line shows built first, then its state, then its size against its lim
   expect(first.indexOf("[partly built]"), "built is shown first").toBe(0);
   expect(first.indexOf("needs update"), "the state follows built").toBeGreaterThan(first.indexOf("[partly built]"));
   expect(first.indexOf("held until epic mode ends"), "a document outside the open epics says it waits").toBeGreaterThan(0);
+  await expect(design.locator(".document-held")).toContainText("`yoyo document update documents-pass`, or when an epic covering its code is named or extended");
+  await expect(line(page, "How the tree page draws a branch").locator(".document-held")).toHaveCount(0);
   await expect(design.locator(".document-size")).toHaveText("40,211 of the 61,440 bytes a level 2 document may hold below its header.");
   await expect(line(page, "Working on yoyo itself").locator(".document-size")).toContainText("it is over its limit");
   await expect(line(page, "Working on yoyo itself").locator(".document-state")).toHaveText("covers no code");
