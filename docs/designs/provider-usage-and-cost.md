@@ -11,22 +11,22 @@ covers:
     - internal/pricing
     - internal/backend/claudecode
     - internal/backend/codex
-checked_at: 3979ee45b1865c239276c97f803dce93b667a944
+checked_at: f09a906e924d89eaa29460faa7439995aae8ca70
 built: partly built
 parent: cost
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-03T15:09:18.982775Z
-    reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers, taken from its own table of what is built: the spend ledger, the shared cost code, the pricing service, and the two provider adapters, each confirmed by listing this morning. The section is resent word for word; nothing the design says changes.'
+    at: 2026-12-08T21:53:50.375439Z
+    reason: 'Moving links to failure accounts (yoyodyne-ezq6): the reading this section names moved from docs/diagnoses to docs/history/diagnoses when history was moved (yoyodyne-ouh4), and the file is present there on main at f09a906e. Only the path changes; the covers list is restated unchanged.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-07T22:04:00.68144Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5501, for document-5501.1 under the automatic approval policy
+    at: 2026-12-08T21:53:50.375439Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5732, for document-5732.1 under the automatic approval policy
 ---
 # Provider usage and cost
 
@@ -172,4 +172,4 @@ These are for the development manager to turn into work items. The parked item o
 
 ## Evidence and limits
 
-This revision was written from this design as main held it at commit 63128145fe40 and from the second reading of the review of every design against the code, for execution, providers and cost (`docs/diagnoses/yoyodyne-ifd-437-84-6b.md`), read at the same commit. That reading was itself taken on November 21 against main at 848d86190 and ran nothing. The file paths and behaviour in the table under Where this stands are taken from that reading; the code itself was not read for this revision. The five counters, the billing mode, and the partial and reset marks were not checked against the code, and the table says so rather than guessing.
+This revision was written from this design as main held it at commit 63128145fe40 and from the second reading of the review of every design against the code, for execution, providers and cost (`docs/history/diagnoses/yoyodyne-ifd-437-84-6b.md`), read at the same commit. That reading was itself taken on November 21 against main at 848d86190 and ran nothing. The file paths and behaviour in the table under Where this stands are taken from that reading; the code itself was not read for this revision. The five counters, the billing mode, and the partial and reset marks were not checked against the code, and the table says so rather than guessing.
