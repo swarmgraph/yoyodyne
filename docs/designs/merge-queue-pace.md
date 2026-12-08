@@ -15,66 +15,26 @@ covers:
     - internal/orchestrator/mergequeuecheckstart.go
     - internal/orchestrator/mergequeuedriver.go
     - internal/maincheck
-checked_at: 11140936a4ce784d38de7d55a7fe30a08c7628ec
+checked_at: fa63483e587d9bb99f403d02dbec7af06fd29646
+built: partly built
+parent: merge-queue
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-11-09T17:52:13.891049Z
-      reason: 'yoyodyne-ifd.429.132: rules on the operator''s proposal of November 8 to move the race check out of the merge queue, and on what else raises the queue''s landing rate, keeping every landing commit checked whole by its declared list and independently reviewed. Names five build pieces. Written from reads at main 06f384c0.'
-    - action: amended
-      by: architect
-      at: 2026-11-19T20:09:55.758998Z
-      reason: 'Brings decision 1''s run on main every four hours into line with the November 19 ruling that a failure there runs only its failing tests once more on the same commit: a pass the second time files a warning with both results and leaves the last clean commit where it was; a second failure, tests that cannot be named, or a second run that cannot run files the critical report at priority 0; the same test doing this twice in seven days files the critical report. Written from a read of the whole design at main 6df1c6caf; nothing else in the section changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T03:53:17.775361Z
-      reason: 'Writes in three approved but unwritten changes: amendment-25324898 and amendment-097450b4 (the queue passes on its own every minute while it waits on GitHub, reads only, lease unchanged, stops when the watch session drains or ends, waits recorded for the weekly figures) and amendment-cec9c712 (checking ahead gives nothing on the GitHub path, so it is off there). Adds build piece 6 and two reviewer lines. Whole revision from main 3220fd777.'
-    - action: amended
-      by: architect
-      at: 2026-11-24T04:06:39.271504Z
-      reason: Resends the revision the review returned, whole from main 585539c6ef62. The reviewer checklist now separates a queue that runs its whole list on this machine from one using GitHub's required checks, the list of what was read is corrected, and decisions 1, 2 and 3 and the closing sentence say the same as the build section. Says piece by piece what is built, from the November 21 comparison and a read of the code at 9cde11a1e429. Part of the review of every design against the code.
-    - action: amended
-      by: architect
-      at: 2026-11-29T05:42:39.599684Z
-      reason: 'Rules on the reviewer''s report for the item on cutting the wait before a candidate''s checks start (yoyodyne-ifd.429.321): on the GitHub path the candidate is pushed for GitHub''s checks when its quick local checks start, not after they pass, because about 4 of 18 minutes per candidate went to waiting for GitHub to start. The review still starts only after the quick checks pass, and a failing quick check ends the candidate as a failed required check does. Adds build piece 7, reviewer lines and the rejected order. Whole revision from main e8970254b63d.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T23:05:50.33867Z
-      reason: 'yoyodyne-ihd7.8: adds the list of code this design describes, read at main 11140936a4: the queue''s declared checks and checks on GitHub in configuration, adding the race check a change owes, the worker that runs checks and review side by side, checking the next candidate ahead, the quick checks beside GitHub''s required checks, asking again for a required check that never started, the driver''s pass every minute while waiting on GitHub, and the check on main every four hours. The Documents section is copied word for word, so nothing else changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-11-09T17:52:13.891049Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2540, for document-2540.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-11-19T20:09:55.758998Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3133, for document-3133.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-11-22T03:53:17.775361Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3396, for document-3396.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-11-24T04:06:39.271504Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3810, for document-3810.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-11-29T05:42:39.599684Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4413, for document-4413.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 5
-      by: harness
-      at: 2026-12-03T23:05:50.33867Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4988, for document-4988.1 under the automatic approval policy
+revision: 6
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-03T23:05:50.33867Z
+    reason: 'yoyodyne-ihd7.8: adds the list of code this design describes, read at main 11140936a4: the queue''s declared checks and checks on GitHub in configuration, adding the race check a change owes, the worker that runs checks and review side by side, checking the next candidate ahead, the quick checks beside GitHub''s required checks, asking again for a required check that never started, the driver''s pass every minute while waiting on GitHub, and the check on main every four hours. The Documents section is copied word for word, so nothing else changes.'
+approved:
+    policy: approvals.designs
+    revision: 6
+    by: harness
+    at: 2026-12-08T04:45:32.82661Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5578, for document-5578.1 under the automatic approval policy
 ---
 # How the harness's merge queue lands more than one change an hour
+
+Part of: merge-queue
 
 ## What this is for
 
