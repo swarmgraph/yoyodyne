@@ -16,75 +16,26 @@ covers:
     - internal/review/mcpcalls.go
     - internal/readmodel/mcpcalls.go
     - internal/backend/conformance/mcp_test.go
-checked_at: 11140936a4ce784d38de7d55a7fe30a08c7628ec
+checked_at: bcb3e8a0dbbfc657a922a8c227f58ee265577abe
+built: partly built
+parent: conversations
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-11-07T01:05:29.109979Z
-      reason: 'yoyodyne-ifd.435.40: Mason''s direction of November 6 that agents ask the harness to use specific configured MCP tools and never hold a server themselves. Settles the configuration, the action a conversation role writes, how a developer run asks without opening its sandbox, what is recorded and bounded, how the reviewer stays independent, and how grants and the unexpected tool use check account for these calls. The call path also takes a scheduled caller, for the later design on message intake. Names nine build pieces. Written from reads at main 88bff330.'
-    - action: amended
-      by: architect
-      at: 2026-11-07T05:27:21.973046Z
-      reason: 'Makes this design agree with the landed scheduled message intake design (yoyodyne-ifd.435.41), read at main 52f8379d: the role table gains the message reader, holding neither class; a run of an item started from a message holds no MCP tools; section 4 gains two exceptions, that an intake query''s call record keeps no result and that a link and one line of at most 300 bytes may reach the operator by direct message; section 7 points to that design. Also corrects the configuration example: the credential line on main held a masking marker in place of a value, and it now shows the value `file`, with the other choice named in the comment and the bullet below. The refused document-2397.1 wrongly said the line would show the other choice; the harness''s masking of a value that long is why it did not.'
-    - action: amended
-      by: architect
-      at: 2026-11-10T06:56:57.220875Z
-      reason: 'yoyodyne-ifd.435.59: adds section 8 on signing in to a remote server with OAuth: sign_in stated per url server, client id from configuration or self-registration only where offered, PKCE, a 127.0.0.1 listener for one answer, tokens stored only on success, where each token may go, renewal under a lock, a refused renewal told once under the credential reason, the command shown on status, doctor and the dashboard, and Slack''s case (the operator''s own internal app; the Claude Code Slack client as a stopgap declined). Section 1 names sign_in, section 5 drops the word the operating rule retires, build pieces 10 and 11 are added. Written from a read at main 78786b3a.'
-    - action: amended
-      by: architect
-      at: 2026-11-13T09:38:35.945083Z
-      reason: 'yoyodyne-ifd.435.64: Mason directed on November 9 that Slack calls post as him and that he register no Slack app. Slack gives a desktop client a user token only through a registered app, so while he has none, section 8 routes each Slack call through one Claude Code session the harness starts on his account''s approved Slack connector, for one call already checked and recorded, in an empty directory with only that tool on, posting only the harness''s own wording, with its output checked against the decided call. Declared as sign_in: connector, Slack only. Narrows the no-MCP-server invariant in that one way; the route (yoyodyne-ifd.435.60) is not integrated until the invariant''s own revision lands. Replaces the declined-alternative paragraph and line, the adapter line under what is enforced, and piece 10''s Slack check; adds piece 12. Written from a whole read at main ba7e1114.'
-    - action: amended
-      by: architect
-      at: 2026-11-15T19:17:00.400736Z
-      reason: 'yoyodyne-ifd.435.64: the Slack bullet no longer says the operator''s workplace approved the Slack connector, which the operator ruled out on November 13; it now says the session works through a Slack connection on the operator''s Claude account. The closing paragraph now says plainly that this route holds only while he has no Slack app, as the item asks. The rest of the section is unchanged. The earlier revision entry''s wording is left as recorded. Read whole at main 7639c9c2.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T22:15:50.167118Z
-      reason: 'Brings the list of what is enforced into line with the code, from the second reading of the design review for tools and intake: signing in, renewal and the Slack route move to not built, as does the rule for runs started from a message; the record is two lines; and the claim that a developer cannot touch .yoyodyne is corrected, with the decision that a change may not alter mcp or mcp_tools even under a grant, as new build piece 13.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T23:03:41.163482Z
-      reason: 'yoyodyne-ihd7.8: adds the list of code this design describes, read at main 11140936a4: the MCP package and credential stores, the configuration loading, the conversation and developer-run ways of asking, the reviewer''s copy of call records, the status read of them, the MCP commands, and the test that no role is launched with a server. The section''s text is unchanged.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-11-07T01:05:29.109979Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2376, for document-2376.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-11-07T05:27:21.973046Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2400, for document-2400.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-11-10T06:56:57.220875Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2551, for document-2551.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-11-13T09:38:35.945083Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2751, for document-2751.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-11-15T19:17:00.400736Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2832, for document-2832.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 5
-      by: harness
-      at: 2026-11-22T22:15:50.167118Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3597, for document-3597.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 6
-      by: harness
-      at: 2026-12-03T23:03:41.163482Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4986, for document-4986.1 under the automatic approval policy
+revision: 7
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-08T09:07:12.398966Z
+    reason: 'Places this design in the document tree for placing every in-limit document (yoyodyne-okuj): under the conversations part description, which already lists MCP calls among what a conversation carries out when a role asks, and marked partly built, because its own check against the code says sections 1 to 7 are built while section 8 and build piece 13 are not. The one wording change links the MCP servers guide that landed under build piece 7, and says the signing-in guide waits for build pieces 10 and 11. The code it covers is unchanged, and every path was checked at main bcb3e8a0.'
+approved:
+    policy: approvals.designs
+    revision: 7
+    by: harness
+    at: 2026-12-08T09:07:12.398966Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5617, for document-5617.1 under the automatic approval policy
 ---
 # MCP tools through the harness
+
+Part of: conversations
 
 ## What this is for
 
@@ -357,7 +308,7 @@ This route is not meant to last. It holds only while Mason has no Slack app. If 
 - [The tool interface](tool-interface.md): its deferred line on operator tools gains this design as the answer for MCP, with the command coming from the operator's own file, as research's does.
 - [Portable agent configuration](portable-agent-configuration.md): section 6's refused list names `mcp` and `mcp_tools`.
 - The invariant [no agent session holds an MCP server](../decisions/invariants/no-agent-session-holds-an-mcp-server.md): narrowed for section 8's Slack route, in its own revision, before piece 12 is integrated.
-- The operator's guides gain the setup, under build piece 7, and signing in, under build piece 11.
+- The operator's guides: the setup landed under build piece 7 as [using MCP servers](../guides/configuration/mcp-servers.md), filed under the configuration part description. The guide on signing in to a remote server is written under build piece 11, once pieces 10 and 11 are built; neither is built yet.
 
 ## Build pieces, for the Lead Product Manager to admit
 
