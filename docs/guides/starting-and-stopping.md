@@ -58,7 +58,7 @@ The dashboard is counted as started only once it has accepted a request
 carrying its token, and its line says where it serves, whether it is ready,
 and where a person reads its token — never the token itself; [the dashboard
 under the product](../operations.md#the-dashboard-under-the-product) says how. The maintenance pass is no process at all: it is
-[the supervisor's own periodic pass](../operations.md#the-supervisors-maintenance-pass), and its
+[the supervisor's own periodic pass](supervisor-passes.md#the-supervisors-maintenance-pass), and its
 line says its cadence and what its last pass came to.
 
 **A second start while the product is running says so and does nothing.**
@@ -111,7 +111,7 @@ refused naming the first. While it is open the request is carried in
 `yoyo status --json` under `standing.program_managers` as the instance's open
 `restart_requests`.
 
-The [maintenance pass](../operations.md#the-supervisors-maintenance-pass) answers every open
+The [maintenance pass](supervisor-passes.md#the-supervisors-maintenance-pass) answers every open
 request at its next pass, and appends what it did to the request as its
 `answer`. It treats a requested restart as a death: the part is stopped,
 counted against the same five-in-two-minutes bound, and started again after the
@@ -268,7 +268,7 @@ moves. What takes the build up is the paragraph below: a deploy reaches every
 part the supervisor hosts. The job's other steps are not carried: its
 bounce-when-idle compared a process's start time with the binary's, which is
 wrong for a watch that re-executes itself in place. What the job did for
-reconcile is [the supervisor's maintenance pass](../operations.md#the-supervisors-maintenance-pass),
+reconcile is [the supervisor's maintenance pass](supervisor-passes.md#the-supervisors-maintenance-pass),
 and what it did for the dashboard is the supervisor's dashboard child.
 
 **A deploy reaches every part, with nobody restarting anything.** Every thirty

@@ -116,7 +116,7 @@ drafted, curated, and stamped. Its change lands them on `main` like any other.
 Under `approvals.releases: automatic` the supervisor's maintenance pass then
 runs this same verb, with `YOYODYNE_RELEASE_CUT=automatic`, as the checks of a
 cut it makes itself, and pushes the tag under the harness's identity.
-[Cutting a decided release](../../operations.md#cutting-a-decided-release) says what
+[Cutting a decided release](../supervisor-passes.md#cutting-a-decided-release) says what
 it checks, what it refuses, and how an interrupted cut is finished. In that
 mode the verb prepares nothing and tags nothing. Notes that are missing, or a
 readiness result that is not current, make it exit 3, writing no draft, no

@@ -436,7 +436,7 @@ the architect's and the development manager's turns list the ones that role
 recorded itself. Tell her, or the role that recorded it, when the change is
 made, and that role handles the same report once more, without `needs`.
 
-For a [repeatedly failing product pass](../../operations.md#the-supervisors-maintenance-pass),
+For a [repeatedly failing product pass](../supervisor-passes.md#the-supervisors-maintenance-pass),
 the handling also requires `person_only` with a closed reason, a specific
 target, and the exact physical step. For example:
 

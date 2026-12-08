@@ -476,7 +476,7 @@ agents:
   folders that runs from before this were given under `.git` are removed by
   the supervisor's maintenance pass, in its `scratch` step, once each
   folder's run has ended
-  ([the maintenance pass](../../operations.md#the-supervisors-maintenance-pass)); a folder whose run is still going
+  ([the maintenance pass](../supervisor-passes.md#the-supervisors-maintenance-pass)); a folder whose run is still going
   is left until it ends.
 - `yoyo config show` reports each agent's MCP tools beside its other tools, and
   `yoyo doctor` reports each server whose credential is missing, naming the

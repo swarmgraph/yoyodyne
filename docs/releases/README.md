@@ -32,7 +32,7 @@ commit's whole name>`", so that work landing while they wait in review cannot
 make them wrong, and the tag is cut at that commit, which the notes landed
 after. The harness's cut reads the commit from the notes on `main` and refuses
 notes that name none, or one `main` does not hold
-([cutting a decided release](../operations.md#cutting-a-decided-release)).
+([cutting a decided release](../guides/supervisor-passes.md#cutting-a-decided-release)).
 The tagged commit's tree has no notes, or an earlier draft that names another
 commit or none, so the release workflow reads them from `main` and publishes them as the page's text, taking them only where
 they name the tagged commit. To see the body a page will carry, from a
@@ -189,6 +189,6 @@ naming the commit the tag names and the checks that passed on it. Under either
 `approvals.releases` setting, the maintenance pass's release step closes the
 item once origin holds the tag, recording the tag and the commit it names; a
 release item parked for any other reason is left for the Lead Product Manager.
-[Cutting a decided release](../operations.md#cutting-a-decided-release) is the
+[Cutting a decided release](../guides/supervisor-passes.md#cutting-a-decided-release) is the
 harness's path, and [cutting a release](../guides/developing-yoyo/cutting-a-release.md#cutting-a-release)
 is the manual one.
