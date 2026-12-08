@@ -59,8 +59,9 @@ type Document struct {
 	Title string `json:"title"`
 	Kind  string `json:"kind"`
 	Path  string `json:"path"`
-	// Covers is the repository paths the document describes, each a file or a
-	// folder. Empty is a document that describes no code.
+	// Covers is the repository paths the document describes, each a file, a
+	// folder, or a pattern naming files directly in one folder
+	// (artifact.CoverSpecificity). Empty is a document that describes no code.
 	Covers []string `json:"covers,omitempty"`
 	// CheckedAt is the commit the document was last checked against, empty
 	// where no check was ever recorded for it.
@@ -165,21 +166,30 @@ func within(file, entry string) bool {
 	return file == entry || strings.HasPrefix(file, entry+"/")
 }
 
-// nearest is how closely a document covers file: the length of the longest of
-// its entries that holds the file, or -1 when none does.
-func nearest(document Document, file string) int {
+// specificity is how specifically a document covers file: the highest
+// artifact.CoverSpecificity of its entries, or -1 when none matches. A file
+// entry beats a pattern, a pattern beats a folder, and a deeper folder beats a
+// shallower one (docs/designs/documents-pass.md, decision 14).
+func specificity(document Document, file string) int {
 	best := -1
 	for _, entry := range document.Covers {
-		if within(file, entry) && len(entry) > best {
-			best = len(entry)
+		if rank := artifact.CoverSpecificity(entry, file); rank > best {
+			best = rank
 		}
 	}
 	return best
 }
 
-// Covering returns every document that covers file, nearest first: a document
-// naming the file itself before one naming its folder, and that before one
-// naming a folder above it. Documents equally near are in id order.
+// Covering returns every document that covers file, most specific first: a
+// document naming the file itself before one whose pattern matches it, that
+// before one naming its folder, and that before one naming a folder above it.
+// Documents equally specific are in id order.
+//
+// Of the part descriptions, only those covering the file by the most specific
+// entry any part description has for it are listed, because that is the part
+// that covers it; two are listed only where they are equally specific, which
+// the tree check refuses. Every other kind is listed whenever it covers the
+// file.
 func Covering(documents []Document, file string) []Document {
 	file = path.Clean(strings.TrimSpace(file))
 	type match struct {
@@ -187,9 +197,13 @@ func Covering(documents []Document, file string) []Document {
 		depth    int
 	}
 	var matches []match
+	partBest := -1
 	for _, document := range documents {
-		if depth := nearest(document, file); depth >= 0 {
+		if depth := specificity(document, file); depth >= 0 {
 			matches = append(matches, match{document: document, depth: depth})
+			if document.Kind == kindPart && depth > partBest {
+				partBest = depth
+			}
 		}
 	}
 	sort.SliceStable(matches, func(i, j int) bool {
@@ -200,9 +214,25 @@ func Covering(documents []Document, file string) []Document {
 	})
 	covering := make([]Document, 0, len(matches))
 	for _, each := range matches {
+		if each.document.Kind == kindPart && each.depth < partBest {
+			continue
+		}
 		covering = append(covering, each.document)
 	}
 	return covering
+}
+
+// CoveringParts returns the part descriptions that cover file, by the rule on
+// the most specific entry: usually one, none where no part description covers
+// it, and more than one only where their entries are equally specific.
+func CoveringParts(documents []Document, file string) []Document {
+	var parts []Document
+	for _, document := range Covering(documents, file) {
+		if document.Kind == kindPart {
+			parts = append(parts, document)
+		}
+	}
+	return parts
 }
 
 // Uncovered returns the code files no part description covers, in the order
@@ -224,7 +254,7 @@ func Uncovered(documents []Document, files, codeFolders, documentHomes []string)
 		}
 		covered := false
 		for _, part := range parts {
-			if nearest(part, file) >= 0 {
+			if specificity(part, file) >= 0 {
 				covered = true
 				break
 			}
@@ -251,16 +281,36 @@ func inAny(file string, folders []string) bool {
 
 // ForPaths returns the documents that cover any of paths, in the order a run
 // or a reviewer is handed them: part descriptions first, then guides, then
-// every other document, each nearest the paths first and then in id order. A path may be a
-// file or a folder. A document covers a folder it names, one inside it, or one
-// holding it, so an item that names a whole folder is handed what describes
-// the code inside it. Invariants are left out: every run is handed those
-// already, whatever it touches.
+// every other document, each most specific to the paths first and then in id
+// order. A path may be a file or a folder. A document covers a path one of its
+// entries holds, or a folder holding one of its entries, so an item that names
+// a whole folder is handed what describes the code inside it. Invariants are
+// left out: every run is handed those already, whatever it touches.
 //
-// The nearness of a document is the longest of its entries that holds one of
-// the paths, or of the paths that holds one of its entries; a longer entry is
-// a narrower one, describing that code more closely.
+// For a path an entry holds, its specificity is artifact.CoverSpecificity, and
+// a part description is handed for that path only where no other part
+// description holds it more specifically, by the same rule Covering reads. For
+// a folder holding an entry, it is the folder's depth.
 func ForPaths(documents []Document, paths []string) []Document {
+	var touched []string
+	for _, each := range paths {
+		each = path.Clean(strings.TrimSpace(each))
+		if each != "" && each != "." {
+			touched = append(touched, each)
+		}
+	}
+	partBest := make([]int, len(touched))
+	for index, each := range touched {
+		partBest[index] = -1
+		for _, document := range documents {
+			if document.Kind != kindPart {
+				continue
+			}
+			if rank := specificity(document, each); rank > partBest[index] {
+				partBest[index] = rank
+			}
+		}
+	}
 	type match struct {
 		document Document
 		depth    int
@@ -272,16 +322,18 @@ func ForPaths(documents []Document, paths []string) []Document {
 		}
 		best := -1
 		for _, entry := range document.Covers {
-			for _, touched := range paths {
-				touched = path.Clean(strings.TrimSpace(touched))
-				if touched == "" || touched == "." {
-					continue
-				}
-				switch {
-				case within(touched, entry) && len(entry) > best:
-					best = len(entry)
-				case within(entry, touched) && len(touched) > best:
-					best = len(touched)
+			for index, each := range touched {
+				if rank := artifact.CoverSpecificity(entry, each); rank >= 0 {
+					if document.Kind == kindPart && rank < partBest[index] {
+						continue
+					}
+					if rank > best {
+						best = rank
+					}
+				} else if !artifact.CoverIsPattern(each) && artifact.CoverHolds(each, entry) {
+					if depth := strings.Count(each, "/") + 1; depth > best {
+						best = depth
+					}
 				}
 			}
 		}

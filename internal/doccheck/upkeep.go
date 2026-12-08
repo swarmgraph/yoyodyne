@@ -610,10 +610,12 @@ func coveredFiles(ctx context.Context, git doccoverage.Git, head string, covers 
 	return out.String(), nil
 }
 
+// underAny reports a file one of covers holds: the file itself, a file in a
+// folder it names, or a file directly in a pattern's folder that the pattern
+// matches (artifact.CoverSpecificity).
 func underAny(file string, covers []string) bool {
 	for _, covered := range covers {
-		covered = strings.Trim(covered, "/")
-		if file == covered || strings.HasPrefix(file, covered+"/") {
+		if artifact.CoverSpecificity(strings.Trim(covered, "/"), file) >= 0 {
 			return true
 		}
 	}

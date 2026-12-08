@@ -2,9 +2,11 @@ package goal
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -1274,15 +1276,69 @@ func TestNoDocumentUnderDocsCarriesIdentityOutsideAConfiguredHome(t *testing.T) 
 	// check that makes it so.
 	root := repositoryRoot(t)
 	store := configuredStore(t, root)
-	homes := append([]string(nil), store.Homes...)
+	outside, err := documentsWithIdentityOutsideEveryHome(root, store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, slashed := range outside {
+		t.Errorf("%s carries artifact frontmatter but is inside none of the configured homes (%s), so nothing reads its identity",
+			slashed, strings.Join(store.Homes, ", "))
+	}
+}
 
+func TestARetiredDocumentInTheHistoryFolderIsNotIdentityOutsideAHome(t *testing.T) {
+	t.Parallel()
+
+	// Retiring moves a document into the history folder, where the set still
+	// reads it, so the check above must take it as read rather than as identity
+	// nothing reads. A document with identity in neither a home nor the history
+	// folder must still be found.
+	root := newRepository(t)
+	store := artifact.Store{
+		RepositoryRoot: root,
+		Homes:          []string{"docs/designs", "docs/decisions"},
+		Overview:       "docs/overview.md",
+		History:        "docs/history",
+	}
+	frontmatter := "---\nid: %s\nkind: decision\ntitle: A decision\nstatus: retired\n---\n# A decision\n"
+	write(t, root, "docs/decisions/standing.md", fmt.Sprintf(frontmatter, "standing"))
+	write(t, root, "docs/history/decisions/retired.md", fmt.Sprintf(frontmatter, "retired"))
+	write(t, root, "docs/overview.md", "---\nid: overview\nkind: overview\ntitle: Overview\nstatus: active\n---\n# Overview\n")
+	write(t, root, "docs/history/diagnoses/account.md", "# An account of a past failure\n")
+
+	outside, err := documentsWithIdentityOutsideEveryHome(root, store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(outside) != 0 {
+		t.Fatalf("outside = %v, want none: a retired document and the overview are read by the store", outside)
+	}
+
+	write(t, root, "docs/stray/loose.md", fmt.Sprintf(frontmatter, "loose"))
+	outside, err = documentsWithIdentityOutsideEveryHome(root, store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"docs/stray/loose.md"}; !reflect.DeepEqual(outside, want) {
+		t.Fatalf("outside = %v, want %v", outside, want)
+	}
+}
+
+// documentsWithIdentityOutsideEveryHome lists, repository-relative and with
+// forward slashes, each Markdown file under docs that opens with frontmatter
+// and that the store never reads: inside none of its homes, not its overview,
+// and not in the history folder retired documents are moved into. Whether a
+// path is in the history folder is the store's own answer (Store.InHistory),
+// so this never keeps a second copy of where that folder is.
+func documentsWithIdentityOutsideEveryHome(root string, store artifact.Store) ([]string, error) {
 	documents := filepath.Join(root, "docs")
 	// A project that has written nothing down carries identity nowhere, which is
 	// the same legitimate state as a home nobody has created: there is nothing
 	// here to be outside a home.
 	if _, err := os.Stat(documents); errors.Is(err, os.ErrNotExist) {
-		return
+		return nil, nil
 	}
+	var outside []string
 	err := filepath.WalkDir(documents, func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil || entry.IsDir() || !strings.EqualFold(filepath.Ext(entry.Name()), ".md") {
 			return walkErr
@@ -1299,18 +1355,21 @@ func TestNoDocumentUnderDocsCarriesIdentityOutsideAConfiguredHome(t *testing.T) 
 			return err
 		}
 		slashed := filepath.ToSlash(relative)
-		for _, home := range homes {
+		for _, home := range store.Homes {
 			if strings.HasPrefix(slashed, home+"/") {
 				return nil
 			}
 		}
-		t.Errorf("%s carries artifact frontmatter but is inside none of the configured homes (%s), so nothing reads its identity",
-			slashed, strings.Join(homes, ", "))
+		if slashed == store.Overview || store.InHistory(slashed) {
+			return nil
+		}
+		outside = append(outside, slashed)
 		return nil
 	})
 	if err != nil {
-		t.Fatalf("walk %s: %v", documents, err)
+		return nil, fmt.Errorf("walk %s: %w", documents, err)
 	}
+	return outside, nil
 }
 
 // setLinkedToBrief is a repository whose brief states the goals a goals document
