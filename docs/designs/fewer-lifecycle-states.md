@@ -7,75 +7,26 @@ supports:
 covers:
     - internal/followup
     - internal/runstate
-checked_at: b0a00f9fd2ce89318abed5d5d40a7eff3eded9d8
+checked_at: bcb3e8a0dbbfc657a922a8c227f58ee265577abe
+built: proposed
+parent: stopped-runs
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-10-24T23:11:21.548245Z
-      reason: 'yoyodyne-ifd.428.113: the operator''s direction of October 24, from the product leadership review, that recovery stop growing special cases. Inventories the item and run states, waits, holds, recovery paths and stores; sets a target where every wait and hold is one follow-up record, the unresolved hold is a wait that keeps a stop listed, tracker progress fields are display only, and each store has one writer; orders the folding starting with this week''s brake and hold additions; states the test for future fixes and the invariant it warrants; names the build pieces.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T16:41:12.483636Z
-      reason: Checked against the code at main 939bc805 on Nov 22. The brake on new work was never folded and has grown its own pieces, now mapped onto the follow-up's deadlines; the landing hold is ruled the one exception; the operator's pause is one file at the state root; the development manager's wait is kept on her list, with a sweep of its own; about twenty holds known only by file name are listed for an inventory that goes first, and the invariant is recorded after it.
-    - action: amended
-      by: architect
-      at: 2026-12-03T21:58:51.325505Z
-      reason: 'yoyodyne-ihd7.8: names the code this design describes, so it is checked against that code as it changes: the follow-up records and the run state records where its holds and waits are kept, both folders confirmed present on main at e53acf2d0fc5 by listing. The reviewer''s checklist is resent word for word; nothing the design says changes.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T01:23:01.57304Z
-      reason: 'yoyodyne-jque: rules where the stall alarm finds when ready work began waiting (no new file, nothing in the stall log; the scheduler''s existing records hold it), and names the one-poll gap the reviewer found (report 96e9029c) and the moment that closes it. Resends the Dec 3 ruling, which was refused for want of a publishing place and never reached main.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T02:12:31.700816Z
-      reason: 'yoyodyne-jque: the reviewer asked (report 46839d8e) whether a pull that finds every developer slot taken should still count as leaving no work waiting. It should; this adds one paragraph saying why, and that a slot held by a run whose process has died is a fault in counting taken slots rather than in when the wait began. The rest of the section is unchanged.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T16:33:38.117048Z
-      reason: Checked against the code at main e00d7336. A third wait that gives the developer slot back (the wait on the reading guard hold) and a second hold, kept in its own file by the launch settings hold's store, now exist with no follow-up, and a check of that hold's cause runs outside the follow-up check runner. The inventory said the only slot-releasing waits were two and listed no such hold. This revision records them, rules that both fold into follow-ups like the other holds and are not new exceptions, and names the check runner's list entry as one to remove. Everything else is unchanged. Resent with plain wording for the phrase the term check refused.
-    - action: amended
-      by: architect
-      at: 2026-12-04T19:17:48.838677Z
-      reason: 'Point 12 of the design corrections item (yoyodyne-jaxl). The reviewer (report 71b6b5ef) read internal/readmodel/factorystall.go and judged the section''s ''already'' false. At main cdd64b82 it is true: the scheduler''s loop passes the previous pull''s start to its stall check before pulling, and ReadyWaitingSince in internal/readmodel/emptyslots.go uses it; both landed with yoyodyne-jque on Dec 3. factorystall.go is the separate alarm for a factory that has stopped altogether. This revision keeps the ruling unchanged, says which half is built and where, says the holder stamp''s pull-time field is not built, and names the other alarm so it is not read as this one.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-10-24T23:11:21.548245Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1661, for document-1661.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-11-22T16:41:12.483636Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3483, for document-3483.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-12-03T21:58:51.325505Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4938, for document-4938.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-12-04T01:23:01.57304Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5015, for document-5015.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-12-04T02:12:31.700816Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5038, for document-5038.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 5
-      by: harness
-      at: 2026-12-04T16:33:38.117048Z
-      reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 5, for document-5.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 6
-      by: harness
-      at: 2026-12-04T19:17:48.838677Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5143, for document-5143.1 under the automatic approval policy
+revision: 7
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-08T08:52:02.59749Z
+    reason: 'Places this design under the stopped-runs part description, beside the follow-ups design it extends, for placing every in-limit document in the tree (yoyodyne-okuj). Marked proposed: no build piece of it has landed at main bcb3e8a0, the inventory that goes first included. The one change is in this section: it now points to the invariant recorded on December 4, which carries the test to every change, and says the fuller rule still waits for the inventory. The rest of the document is unchanged from main bcb3e8a0.'
+approved:
+    policy: approvals.designs
+    revision: 7
+    by: harness
+    at: 2026-12-08T08:52:02.59749Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5615, for document-5615.1 under the automatic approval policy
 ---
 # Fewer lifecycle states: one record for every wait and hold, one meaning for each recovery decision, one writer for each store
+
+Part of: stopped-runs
 
 ## What this is for
 
@@ -389,11 +340,15 @@ A fix that adds any of these needs an architect ruling before it is built, namin
 
 A reviewer refuses a change that adds one without that ruling.
 
-This test did not hold between October 24 and December 4. Most of the holds known only by file name were added in that time, and so was the wait on the reading guard hold, and none came with a ruling. A rule in one design is delivered only to work that names that design; a change to the scheduler, a surface, the merge queue or a provider adapter can add its own wait while being correct in everything it set out to do. That is why the rule belongs in an invariant:
+This test did not hold between October 24 and December 4. Most of the holds known only by file name were added in that time, and so was the wait on the reading guard hold, and none came with a ruling. A rule in one design is delivered only to work that names that design; a change to the scheduler, a surface, the merge queue or a provider adapter can add its own wait while being correct in everything it set out to do.
+
+Since December 4 the test itself is an invariant, [a change that adds a record of waiting work carries the architect's ruling first](../decisions/invariants/new-waiting-records-need-a-ruling.md), so it reaches every change, including one that never names this design. It needs no list of exceptions, which is why it could be recorded before the inventory.
+
+The fuller rule is not yet an invariant:
 
 > Nothing waits outside the follow-up store. Every record that holds work, an item, a run or intake back until something becomes true, and that outlives the process that wrote it, is a follow-up with an owner, a check from the closed list, and deadlines. The only exceptions are the retries a live run's worker takes at a boundary, the run record's own saved step, the operator's pause file, and the landing hold.
 
-The invariant is recorded once build piece 8 has listed every existing hold and wait, so that it can name every exception it allows. Recording it before then would have reviewers judging changes to waits nobody has listed. Until then this design and the reviewer's check hold it.
+It is recorded once build piece 8 has listed every existing hold and wait, so that it can name every exception it allows. Recording it before then would have reviewers judging changes to waits nobody has listed. Until then this design and the reviewer's check hold it.
 
 ## Designs this changes
 
