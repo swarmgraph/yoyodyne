@@ -6,21 +6,21 @@ supports:
     - v1-harness-design
 covers:
     - internal/artifact
-checked_at: 8144d940ec786905bd6e02ea6515c1596337654a
+checked_at: 7f15352d0c500bcfd8e71a91772cdc6c0096805e
 built: built
 status: active
-revision: 17
+revision: 18
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T16:00:49.222344Z
-    reason: 'Approved amendment-68ef85a0: the follow-up yoyodyne-2da2 makes a revision a placement only where parent or built moves, so the interim sentence about unchanged resends is dropped. Held until that follow-up closes so the contract never describes code main lacks.'
+    at: 2026-12-08T00:56:04.169543Z
+    reason: 'yoyodyne-175t: point 2 and the list of what the harness enforces now say that a document held until a work item closes is not refused for a link that leads nowhere, and that its links are checked again against the target branch when the hold lifts, handing it back with no run where one still fails. Read from the change''s code at commit 82f0dd7a9a. The rest of the contract is unchanged.'
 approved:
     policy: approvals.designs
-    revision: 17
+    revision: 18
     by: harness
-    at: 2026-12-07T16:00:49.222344Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5426, for document-5426.1 under the automatic approval policy
+    at: 2026-12-08T00:56:04.169543Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5494, for document-5494.1 under the automatic approval policy
 ---
 # The artifact contract: specification shape and identity
 
@@ -96,7 +96,9 @@ An earlier revision of this contract listed a `guidance` kind for advice that st
 ## How a document reaches the repository
 
 1. **Written by its owner.** A role writes a document only of a kind it owns, as a typed write from its conversation: the whole document, or, when revising one, the new text of one section named by its heading, with the rest left exactly as it is. The harness generates the frontmatter and records the revision under the owning role. Any other role proposes an amendment to the owner and waits.
-2. **Checked before it is recorded.** The body is checked for a coined word or joined word the register of terms does not define, and for a link to a file or heading that is not there. Either refuses the write back to the writer in the same message, naming each one and its line; nothing is recorded.
+2. **Checked before it is recorded.** The body is checked for a coined word or joined word the register of terms does not define, and for a link to a file or heading that is not there. Either refuses the write back to the writer in the same message, naming each one and its line; nothing is recorded. A check that cannot be run at all lets the write through with a notice to the writer, and the run landing it still runs every check.
+
+   A document held until a work item closes is the one exception for links. It may link to what that item lands, so a link that leads nowhere does not refuse it: the writer is told each such link and its line in the answer to its write, while it still holds the reasoning, and a coined word still refuses it. When the hold lifts, its links are checked again against the target branch as it stands then, not the checkout it was written from. The check reads the local target branch where it holds the commit the item's change landed on, and otherwise the last copy fetched from GitHub where that holds it. Where neither does yet, the document stays held, the writer is told why, and it is checked at a later message; it is never handed back because a branch was behind. An item closed with no recorded landing is checked against the local branch as it stands. A link that still leads nowhere hands the document back to its writer naming each one and its line, gives back its place among the held documents, and opens no run, so it is not one of the three returned runs in point 5. A check that cannot be run at that point, as in a project that keeps its documents in a repository of their own, lets the document go on with a notice to the writer. Why, and what was rejected, is rule 8 of [the route for landing documents](document-landing-route.md#the-rules).
 3. **Confirmed as its kind's approval policy says.** An approval is never recorded by editing a document by hand.
    - **The architect's documents** — design, specification, decision, part description, guide and invariant. Where the designs approval policy is automatic, the harness confirms the revision without asking the operator and records, under its own name, the policy that confirmed it. Otherwise the operator approves it with the harness's approve command, recorded against that revision.
    - **The Lead Product Manager's documents** — brief, goals, non-goals and rules, whether she creates the document or revises it. Each is confirmed by one of three cases, and no approval setting confirms one on its own:
@@ -126,7 +128,8 @@ Enforced in code, whatever a configuration or a role's instructions say:
 - the short header on every write, with revision numbers that only rise and approvals that name a revision the document has had;
 - the three `built` values, and `built` only on the kinds that carry it;
 - a `parent` that names an existing document, not the document itself, and no loop; and the `Part of:` line written by the harness from the parents as they stand;
-- the word and link checks, before anything is recorded;
+- the word and link checks, before anything is recorded, except that a link leading nowhere does not refuse a document held until a work item closes;
+- for such a held document, its links checked again against the target branch when its hold lifts, keeping it held while no copy of the branch holds the item's landing, and handing it back with no run where a link still leads nowhere;
 - for the architect's documents, confirmation by the designs approval policy, recorded under the harness with the policy that confirmed it;
 - for every document the Lead Product Manager owns, created or revised, the three cases in point 3: confirmed without the operator only when she marked it consistent with intent with its directing item opening the reason, that approval recorded as hers naming her and the item and refused on any other revision; and held for the operator, whatever the kind's approval setting, when it is marked fundamental or not marked;
 - that a landing run changes only the one document;
