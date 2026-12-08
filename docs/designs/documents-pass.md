@@ -16,22 +16,22 @@ covers:
     - internal/orchestrator/headerlanding.go
     - internal/staleness
     - internal/doctree
-checked_at: 55470d45d467b50e991e3b1764f0461f8ac1952f
+checked_at: 0987fe097e4e00b81a124bd1d59113f4aeec6768
 built: partly built
 parent: documents
 status: active
-revision: 20
+revision: 21
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T12:53:25.804694Z
-    reason: 'yoyodyne-okuj: placing documents in the document tree. Done-condition 1 is already met: decision 4''s section ''Placing the existing documents in one pass'' records the operator''s December 6 decision, and the line about moving documents over one per turn is gone. This revision adds the ruling owed from the report on the tree page change (yoyodyne-e749): the read model works out the tree''s shape, the branch not placed yet and every per-branch count, through internal/doctree, and the page, yoyo status and yoyo document tree only show them. Pieces 8, 9 and 10 move their parts out of documents.js. The rest of the section is unchanged, and the covers list is restated in full without change.'
+    at: 2026-12-08T17:44:44.058839Z
+    reason: 'yoyodyne-fq4h: giving every guide a parent. Three guides split from the operations guide (setting up, starting and stopping, and the supervisor''s maintenance pass) have no part description that fits their readers, and no part description covers the supervisor, the maintenance pass, the launch agent, setup or yoyo doctor. This rules that a new part description, supervisor, takes that code and those three guides, written by the architect from the code before the guides name it. It also corrects the count of part descriptions, which has grown past 17. The rest of the section is unchanged, and the covers list is restated in full without change.'
 approved:
     policy: approvals.designs
-    revision: 20
+    revision: 21
     by: harness
-    at: 2026-12-08T12:53:25.804694Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5640, for document-5640.1 under the automatic approval policy
+    at: 2026-12-08T17:44:44.058839Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5701, for document-5701.1 under the automatic approval policy
 ---
 # One pass over the whole document set
 
@@ -216,7 +216,7 @@ Decided on December 7, 2026, approving the developer's proposed change raised wh
 The documents form one tree. Every document in it but the top names exactly one parent, in a `parent` line in its header beside `supports`, `covers` and `built`, giving the parent's id.
 
 - **Level 0, the overview.** `docs/overview.md`, a new kind, `overview`, with exactly one document of it. It says what Yoyodyne is, who it serves, its main goals, and every part in a paragraph or two, each linking down. The architect writes it and owns it. `README.md` links to it first.
-- **Level 1.** The 17 part descriptions, each with the overview as parent, and the product home: the brief with the overview as parent, and every other product document with the brief as parent. The product home stays the Lead Product Manager's, and she adds its parent lines.
+- **Level 1.** The part descriptions in `docs/parts`, each with the overview as parent, and the product home: the brief with the overview as parent, and every other product document with the brief as parent. The product home stays the Lead Product Manager's, and she adds its parent lines. There were 17 part descriptions when this was decided; the architect adds one where code no part description covers, or a guide no part description fits, needs a home, as the supervisor part below does.
 - **Level 2.** Designs, decisions and guides, each under the part description it is about. A design that spans two parts takes the one holding most of its covered code and links sideways to the other. A guide is placed by what its reader came to do, not by where the code it describes lives: every guide in `docs/guides/configuration` sits under the configuration part description, because its reader is changing `.yoyodyne/config.yaml` and walks down from the overview through configuration to find the setting.
 - **Level 3 and below.** Detail split out of a level 2 document that outgrew its size, with that document as parent. A guide split from a longer guide takes that guide as parent; where the longer guide is replaced whole by its pieces, each piece takes the longer guide's parent instead.
 - **Outside the tree.** Invariants, because each binds the whole repository by the paths it names rather than one part; the overview links to their index. Directory indexes, `README.md`, the two guide indexes of decision 6, the release notes in `docs/releases` (decision 9), and everything under `docs/history`.
@@ -242,6 +242,12 @@ Rejected: placing each configuration guide under the part that holds most of its
 The change to the tree check is about 40 lines with a test in `internal/doctree`: the covers rule in `Check` skips a node whose kind is `guide`, and a test shows a guide under the configuration part covering `internal/orchestrator` raises no finding while a design placed the same way still does. It is under the size a work item should be, so it goes with the next change admitted to `internal/doctree`, or alone if none is admitted before the configuration guides are placed. Until it lands, the tree check reports a configuration guide's covers outside its parent; that is expected and does not hold up any guide's split or placement.
 
 The configuration part description links down to each configuration guide with one line, in a revision the architect makes after this one, so that the configuration part links to every guide that names it as parent, as the tree check requires, whether the guide was placed by the architect or by the developer change that split it.
+
+**The guides for running the product sit under a part of their own.** Three guides split from the operations guide are for someone running the product rather than changing its configuration or reading one part's behaviour: setting up and checking the installation (`setting-up`), starting and stopping the product (`starting-and-stopping`), and the supervisor's maintenance pass and its checks (`supervisor-passes`). No part description fits their reader, and no part description covers the code they describe most: the supervisor in `internal/supervise`, the maintenance pass in `internal/maintain`, the launch agent in `internal/launchd`, the retired maintenance job's clean-up in `internal/maintenancejob`, `yoyo doctor` in `internal/doctor`, and the machine home in `internal/home`. So a new part description with the id `supervisor`, titled for the supervisor, setup and the maintenance pass, with the overview as parent, covers that code, and the three guides name it as parent. It also links down to each of them with one line.
+
+The architect writes it from the code, read at a named commit, in the shape every part description has; it claims only the folders it was written from, and says which it has not read yet. The order is fixed: the part description lands first, and each guide's placement follows it, because a guide naming a parent that does not exist is refused by the tree check. Until it lands, the three guides stay without a parent and are counted in the branch not placed yet, which is expected. Which files the part covers beyond those folders, such as `internal/cli/product.go`, `internal/cli/setup.go` and `internal/cli/doctor.go`, is settled when it is written, by the rule above that every file has exactly one covering part description.
+
+Rejected: placing the three guides under the status and factory health part, because that part covers only `internal/health`, and a reader starting the product or reading what a maintenance pass did would not look under status for it. Rejected: placing them under the configuration part, because their reader is not changing `.yoyodyne/config.yaml`; the guide to the services section already sits there and links across. Rejected: splitting them by the code each step touches, such as the release cut under the releases part and the main branch check under the checks part, because the maintenance pass guide is read as one pass from start to end, and splitting it scatters one reader's question across three branches.
 
 Rejected: letting a document have several parents, because the operator decided one, and because a reader walking down would meet the same document under two branches. Also rejected: writing the parent chain in the line by title, because a title can change and the id cannot.
 
