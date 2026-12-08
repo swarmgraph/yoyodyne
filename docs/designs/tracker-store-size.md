@@ -8,22 +8,22 @@ covers:
     - internal/beads
     - internal/maintain
     - internal/dolttool
-checked_at: 1b71d9daa039a10956d93947d3222d7fccda4a6c
+checked_at: cef229ce4bff31d3da2fb40eca4ef13eee1a473d
 built: partly built
 parent: tracker
 status: active
-revision: 11
+revision: 12
 changed:
     action: amended
     by: architect
-    at: 2026-12-04T18:38:36.475641Z
-    reason: 'Design corrections item (yoyodyne-jaxl), point 5: point 4 of this section said the regrowth figures are in ''that item''s diagnosis'' without a path, so a reader could not find it; the diagnosis is on main at docs/diagnoses/yoyodyne-ifd-428-238-store-regrowth.md (landed Nov 29) and is now named by path. Read at main e2cd76fd692e; nothing else in the section changes.'
+    at: 2026-12-08T21:45:01.316738Z
+    reason: 'Moving links to failure accounts (yoyodyne-ezq6): the two accounts this section names moved from docs/diagnoses to docs/history/diagnoses when history was moved (yoyodyne-ouh4); both files are present there on main at cef229ce. Only the two paths change.'
 approved:
     policy: approvals.designs
-    revision: 11
+    revision: 12
     by: harness
-    at: 2026-12-08T06:27:47.655479Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5598, for document-5598.1 under the automatic approval policy
+    at: 2026-12-08T21:45:01.316738Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5729, for document-5729.1 under the automatic approval policy
 ---
 # Keeping the tracker store small
 
@@ -37,7 +37,7 @@ It serves the autonomy goal: a factory whose reads fail on their own needs a per
 
 The first version of this design, on October 28, ruled that old history be squashed with `bd compact --days 30`, or `bd flatten` if that was not enough, under four conditions, the fourth of which held new developer starts and waited for runs in flight up to the redeploy drain bound.
 
-The fix that brings the store under its limit (yoyodyne-ifd.428.126.4.19) then measured all three on copies of the live store, and recorded the figures in its diagnosis, `docs/diagnoses/yoyodyne-ifd-428-126-4-19-store-stays-over-limit.md`:
+The fix that brings the store under its limit (yoyodyne-ifd.428.126.4.19) then measured all three on copies of the live store, and recorded the figures in its diagnosis, `docs/history/diagnoses/yoyodyne-ifd-428-126-4-19-store-stays-over-limit.md`:
 
 - neither `bd compact --days 30` nor `bd flatten` frees disk space: a copy grew from 1,498 MB to 1,605 MB;
 - rebuilding a fresh store from the store's own export brought a copy to 14 MB;
@@ -47,7 +47,7 @@ The squash is therefore replaced by a rebuild from the export, and the wait for 
 
 The measuring step established earlier that the harness's own code never reads the store's history; the only reader is one conformance test. That is what makes a rebuild, which keeps no history, safe for the harness.
 
-The fix for slow listings (yoyodyne-ifd.428.126.4.24) then found, with the store small, that listings still ran past 10 seconds because every bd call pays for the store's change journal when it opens the store. Its figures are in `docs/diagnoses/yoyodyne-ifd-428-126-4-24-slow-listings.md`. Opening the store once, below, was ruled on November 21, 2026, on the reviewer's report 13a77d30 and the developer's report 37a0193e, for the ruling on server mode (yoyodyne-ifd.428.126.4.26).
+The fix for slow listings (yoyodyne-ifd.428.126.4.24) then found, with the store small, that listings still ran past 10 seconds because every bd call pays for the store's change journal when it opens the store. Its figures are in `docs/history/diagnoses/yoyodyne-ifd-428-126-4-24-slow-listings.md`. Opening the store once, below, was ruled on November 21, 2026, on the reviewer's report 13a77d30 and the developer's report 37a0193e, for the ruling on server mode (yoyodyne-ifd.428.126.4.26).
 
 The version of `dolt` the harness installs was chosen on November 22, 2026, on the developer's proposal amendment-162715f6, after the operator installed `dolt` 2.7.6 on this machine and bd's documentation was found to name no version.
 
