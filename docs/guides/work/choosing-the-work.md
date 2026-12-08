@@ -1,23 +1,33 @@
 ---
 id: choosing-the-work
 kind: guide
-title: 'Letting the harness choose the work'
+title: Letting the harness choose the work
 covers:
     - internal/orchestrator
     - internal/backlog
     - internal/readiness
     - internal/humangate
     - internal/beads
-checked_at: d516b22ac56c3fec42c6682233c9097035e49d24
+checked_at: d1d8d60c1373c180dd7b8ecac91ac6361eaed89e
 built: built
+parent: backlog-order-and-scheduler
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-07T00:00:00Z
-      reason: moved out of docs/work.md into the guides folder, the work guide split by reader so no file is over about 60 KB; the text is moved, with work item identifiers, dates and times taken out of its running text and headings added by subject
+revision: 1
+changed:
+    action: created
+    by: architect
+    at: 2026-12-07T00:00:00Z
+    reason: moved out of docs/work.md into the guides folder, the work guide split by reader so no file is over about 60 KB; the text is moved, with work item identifiers, dates and times taken out of its running text and headings added by subject
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-08T17:06:29.314719Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5694, for document-5694.1 under the automatic approval policy
 ---
 # Letting the harness choose the work
+
+Part of: backlog-order-and-scheduler
 
 This guide is for an operator who lets `yoyo work` pick the next item rather than naming one, and wants to know why it picked what it did: which items it reads as ready, how it claims one whose status says blocked, what holds an item back and what releases it, how free developer slots are filled, and what it records about each choice. [Carrying out decisions and keeping a session watching](decisions-and-watching.md) carries on from here with what a pass does besides choosing, and [how a run carries an approved item](running-an-item.md) is what happens to the item once it is chosen.
 

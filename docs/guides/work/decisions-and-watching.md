@@ -1,22 +1,32 @@
 ---
 id: decisions-and-watching
 kind: guide
-title: 'Carrying out decisions and keeping a session watching'
+title: Carrying out decisions and keeping a session watching
 covers:
     - internal/orchestrator
     - internal/triage
     - internal/supervise
     - internal/watchdog
-checked_at: d516b22ac56c3fec42c6682233c9097035e49d24
+checked_at: d1d8d60c1373c180dd7b8ecac91ac6361eaed89e
 built: built
+parent: developer-runs
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-07T00:00:00Z
-      reason: moved out of docs/work.md into the guides folder, the work guide split by reader so no file is over about 60 KB; the text is moved, with work item identifiers, dates and times taken out of its running text and headings added by subject
+revision: 1
+changed:
+    action: created
+    by: architect
+    at: 2026-12-07T00:00:00Z
+    reason: moved out of docs/work.md into the guides folder, the work guide split by reader so no file is over about 60 KB; the text is moved, with work item identifiers, dates and times taken out of its running text and headings added by subject
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-08T17:04:24.393125Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5693, for document-5693.1 under the automatic approval policy
 ---
 # Carrying out decisions and keeping a session watching
+
+Part of: developer-runs
 
 This guide is for an operator running `yoyo work`, and especially `yoyo work --watch`, who wants to know what a pass does besides choosing new work: how it delivers stopped runs to the development manager and carries out what she decides, when it sets a decision aside or stops a run in flight, how it gives back claims nobody is working on, and how a watching session keeps going through failed readings, stalls and new builds. [Letting the harness choose the work](choosing-the-work.md) is how a pass chooses.
 
