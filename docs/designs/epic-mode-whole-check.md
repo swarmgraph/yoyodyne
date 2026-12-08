@@ -9,22 +9,22 @@ covers:
     - internal/epiccheck
     - internal/cli/epiccheck.go
     - internal/orchestrator/epicmergedfeedback.go
-checked_at: 54173112e5c8df6674ba28bb508b4abc5c6b89ae
+checked_at: a27b63c21b0c3b89e4ecb6e8acef0172cb97fa37
 built: built
 parent: epic-mode
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-08T02:27:37.29135Z
-    reason: 'Splitting the over-limit epic-mode design (yoyodyne-7428), second step: pieces 10 and 11 move out of the epic-mode second part, which is about 111 KB against a 60 KiB limit. The text is carried as the second part holds it at main cdeb8e9e; only references to the rest of that document change. Marked built because every ruling here has landed, the last being the browser-test fix (yoyodyne-uqte).'
+    at: 2026-12-08T02:40:52.528833Z
+    reason: 'Splitting the over-limit epic-mode design (yoyodyne-7428): the rules on what may join an epic have now landed in their own design, Epic mode: what may join an epic without the operator, so the sentence saying they are in the second part until they move is out of date. Only that sentence changes; it now names the joining design and its two subsections.'
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-08T02:27:37.29135Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5536, for document-5536.1 under the automatic approval policy
+    at: 2026-12-08T02:40:52.528833Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5544, for document-5544.1 under the automatic approval policy
 ---
 # Epic mode: checking the whole epic, and review comments after it
 
@@ -134,7 +134,7 @@ Piece 11 waits for piece 10 as well as piece 9, because adding to a delivered ep
 
 The Lead Product Manager answers a question about scope first. The answer may be that the epic can be delivered without the piece, or that the piece should be rewritten to fit. The development manager then rewrites it and it is judged again. Adding what the description does not cover is the operator's. Naming an epic is a hold the operator placed on everything else, and adding an item lifts it for that item, so the reason is lifting a hold the operator placed, and the closed list does not change. For a question about scope that comes from review, as in the bullets above, the operator is asked only where the epic cannot be delivered without the piece, or where a person asked for it in review. One question is asked for one piece, with the command that adds it, and the operator may ask about it before answering. The other members carry on meanwhile. Anything else is a suggestion.
 
-Two other cases put a question to the operator directly, without asking the Lead Product Manager first, because she wrote the item being judged: a finding admitted while epic mode is on, and a build piece a member's design names. Where either is judged outside, or the reviewer cannot tell, or twelve pieces have already joined, or it reaches an open item outside the epic, the harness writes one question to him as point 6 of the joining rule for each of those two cases says, in [the second part](epic-mode-second-part.md) until those rules move to their own design. Nothing here changes either rule.
+Two other cases put a question to the operator directly, without asking the Lead Product Manager first, because she wrote the item being judged: a finding admitted while epic mode is on, and a build piece a member's design names. Where either is judged outside, or the reviewer cannot tell, or twelve pieces have already joined, or it reaches an open item outside the epic, the harness writes one question to him as point 6 of each of those two cases says, in the subsections "A finding admitted while epic mode is on" and "A build piece a member's design names" of [Epic mode: what may join an epic without the operator](epic-mode-joining.md). Nothing here changes either rule.
 
 ### Which pull requests are read, and for how long
 
