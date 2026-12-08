@@ -1,23 +1,33 @@
 ---
 id: starting-and-stopping
 kind: guide
-title: 'Starting the product, and stopping it'
+title: Starting the product, and stopping it
 covers:
     - internal/cli/product.go
     - internal/cli/forgereach.go
     - internal/supervise
     - internal/launchd
     - internal/maintenancejob
-checked_at: 1bc80bed07b2f05c767e831555808743f4dfd6a2
+checked_at: 4623f8889600829d92dfd079cac049f459b66805
 built: built
+parent: supervisor
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-07T12:00:00Z
-      reason: moved out of docs/operations.md into the guides folder, the second piece of splitting the operations guide by reader; the text is moved as it was, with only its relative links fixed for the new folder and this opening paragraph added
+revision: 1
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-08T20:09:42.018309Z
+    reason: 'Places this guide under the supervisor part description, which already links down to it, as part of placing every document that has no parent (yoyodyne-fq4h). Two sentences change: one that named a fix only by its number now says what the fix did, and ''cadence'' becomes ''how often it runs''.'
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-08T20:09:42.018309Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5716, for document-5716.1 under the automatic approval policy
 ---
 # Starting the product, and stopping it
+
+Part of: supervisor
 
 This guide is for someone starting, stopping or deploying the product. It answers how `yoyo start` and `yoyo stop` bring the product's parts up and down; how the supervisor keeps each part running and when it leaves one down; how a program manager asks for a part to be restarted; how the launch agent starts the product with the machine, and how to check it or turn it off; why `yoyo start` will not leave the product inside a sandbox that cannot reach GitHub; how the old maintenance job is retired; how a landing is rebuilt into the binary and reaches every part with nobody restarting anything; and what it means when more than one copy of a part is running.
 
@@ -59,7 +69,7 @@ carrying its token, and its line says where it serves, whether it is ready,
 and where a person reads its token — never the token itself; [the dashboard
 under the product](../operations.md#the-dashboard-under-the-product) says how. The maintenance pass is no process at all: it is
 [the supervisor's own periodic pass](supervisor-passes.md#the-supervisors-maintenance-pass), and its
-line says its cadence and what its last pass came to.
+line says how often it runs and what its last pass came to.
 
 **A second start while the product is running says so and does nothing.**
 Whether a supervisor is running is its lease's answer, an advisory lock the
@@ -391,7 +401,8 @@ binary, so exactly one copy runs and it is on the build just deployed; a stop
 whose process is still there at the end of the stop's bound says so in the
 part's `redeploy` line, except the scheduler's, which is forced at that point
 as [moving onto a deployed build](#starting-the-product-and-stopping-it) says. `yoyo stop` waits the same way for each process it
-stops. Until yoyodyne-ifd.434.19 nothing collected a stopped sink: the launcher
+stops. Until the fix that made the supervisor collect the parts it stops
+(yoyodyne-ifd.434.19), nothing collected a stopped sink: the launcher
 lets each part go without waiting on it, and the supervisor re-executes into a
 deployed build keeping its process, so every sink a deploy replaced stayed in
 the process table as an exited process, and every reading of which parts run

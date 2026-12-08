@@ -4,20 +4,24 @@ kind: decision
 title: 'How large a work item should be: 300 to 600 changed lines by default, set by each project inside bounds held in code'
 supports:
     - operations-goals
+parent: backlog-order-and-scheduler
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-11-22T18:08:40.15378Z
-      reason: 'yoyodyne-ifd.437.86: rules the operator''s November 22 direction on work item size: 300 to 600 changed lines by default, combine under 150, split over 1,200; four project settings inside bounds held in Go; the range reaches the three management roles from configuration, with how to use it in their Markdown instructions; no check refuses a change for its size, and landed sizes are recorded and counted weekly. Three build pieces.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-11-22T18:08:40.15378Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3496, for document-3496.1 under the automatic approval policy
+revision: 1
+changed:
+    action: created
+    by: architect
+    at: 2026-11-22T18:08:40.15378Z
+    reason: 'yoyodyne-ifd.437.86: rules the operator''s November 22 direction on work item size: 300 to 600 changed lines by default, combine under 150, split over 1,200; four project settings inside bounds held in Go; the range reaches the three management roles from configuration, with how to use it in their Markdown instructions; no check refuses a change for its size, and landed sizes are recorded and counted weekly. Three build pieces.'
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-08T20:23:58.784266Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5718, for document-5718.1 under the automatic approval policy
 ---
 # How large a work item should be
+
+Part of: backlog-order-and-scheduler
 
 Decided by the architect on November 22, 2026, for the operator's direction of about 09:35 PST that day (yoyodyne-ifd.437.86). It serves the goal that spend follows the work: the model, the context and the number of provider calls a task costs are chosen for that task. It must not break the goals that keep roles and policies configurable without making safety optional, that support any language, that keep surfaces in plain words, and that every change is independently reviewed.
 
