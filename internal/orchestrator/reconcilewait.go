@@ -52,6 +52,13 @@ type WaitContinuation struct {
 	// stopped is not a failure here — its stoppage is on its item and on the
 	// docket, as it would be for any run — but a continuation nothing ran is.
 	Failure string `json:"failure,omitempty"`
+	// Stopped reports a run this pass stopped for the development manager
+	// because its continuations kept coming back without taking it up
+	// (boundContinuation). Detail then says why.
+	Stopped bool `json:"stopped,omitempty"`
+	// seen is the run's UpdatedAt as this pass read it under the lease, before
+	// it recorded its own continuation on the run.
+	seen time.Time
 }
 
 // sweepContinuationEntry is how long after a sweep records a continuation the
@@ -186,6 +193,16 @@ func (r Reconciler) ContinueWaits(ctx context.Context) ([]WaitContinuation, erro
 	wait.Wait()
 	for index := range results {
 		result := &results[index]
+		// A continuation that never took the run up is held to the one limit on
+		// continuations that get nowhere (boundContinuation).
+		if result.Continued {
+			now := r.clock().Now()
+			r.boundContinuation(ctx, continuationTried{
+				RunID: result.RunID, Seen: result.seen, Tried: "carry it on after its wait for " + result.Waited + " had passed",
+				Owed:    func(state runstate.State) bool { return exitedWait(state, now) },
+				Outcome: result.Outcome, Failure: result.Failure,
+			}).apply(&result.Detail, &result.Failure, &result.Stopped)
+		}
 		if result.Continued || result.Outcome != nil || result.Failure != "" {
 			result.Finding, result.FindingProblem = r.recordReconcileFinding(ctx, result.RunID, runstate.ReconcileRun, result.Failure)
 		}
@@ -215,6 +232,7 @@ func (r Reconciler) takeUpWait(ctx context.Context, recorded runstate.State) (Wa
 		return result, false
 	}
 	defer lease.Release()
+	result.seen = state.UpdatedAt
 	// The listing is a snapshot, so the run is asked again under the lease: one
 	// that cleared its pause, or parked on a later deadline, between the two is
 	// left as it now stands.

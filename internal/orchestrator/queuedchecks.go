@@ -829,6 +829,12 @@ type UpdateContinuation struct {
 	Detail    string   `json:"detail,omitempty"`
 	Outcome   *Outcome `json:"outcome,omitempty"`
 	Failure   string   `json:"failure,omitempty"`
+	// Stopped reports a run this sweep stopped for the development manager
+	// because its continuations kept coming back without taking it up
+	// (boundContinuation). Detail then says why.
+	Stopped bool `json:"stopped,omitempty"`
+	// seen is the run's UpdatedAt as this pass read it under the lease.
+	seen time.Time
 }
 
 // ContinueUpdates hosts every run the sweep put back at its promotion to bring a
@@ -863,6 +869,7 @@ func (r Reconciler) ContinueUpdates(ctx context.Context) ([]UpdateContinuation, 
 		}
 		result := UpdateContinuation{RunID: recorded.RunID, WorkItemID: recorded.WorkItemID}
 		state, lease, err := r.Store.AdoptRun(ctx, recorded.RunID)
+		result.seen = state.UpdatedAt
 		switch {
 		case errors.Is(err, runstate.ErrRunHeld):
 			result.Detail = "a live process holds this run, so it is updating it itself"
@@ -966,6 +973,14 @@ func (r Reconciler) ContinueUpdates(ctx context.Context) ([]UpdateContinuation, 
 	wait.Wait()
 	for index := range results {
 		result := &results[index]
+		// A continuation that never took the run up is held to the one limit on
+		// continuations that get nowhere (boundContinuation).
+		if result.Continued {
+			r.boundContinuation(ctx, continuationTried{
+				RunID: result.RunID, Seen: result.seen, Tried: "bring its change up to date with its target",
+				Owed: owedUpdateContinuation, Outcome: result.Outcome, Failure: result.Failure,
+			}).apply(&result.Detail, &result.Failure, &result.Stopped)
+		}
 		if result.Continued || result.Retired || result.Failure != "" {
 			result.Finding, result.FindingProblem = r.recordReconcileFinding(ctx, result.RunID, runstate.ReconcileRun, result.Failure)
 		}

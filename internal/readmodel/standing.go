@@ -698,6 +698,12 @@ type RunningRun struct {
 	// park: runstate.DeadRunRemedy, from the sweep's own rules. It is set exactly
 	// where NoProcess is.
 	NoProcessRemedy string `json:"no_process_remedy,omitempty"`
+	// Unrecorded says that the harness's sweep has been carrying the run on and
+	// every try came back without taking it up, and that it stops the run for
+	// the development manager after runstate.MaxUnrecordedContinuations of
+	// them: runstate.State.UnrecordedContinuationsSays. Empty on nearly every
+	// run. Such a run is not being worked on, whatever its phase says.
+	Unrecorded string `json:"unrecorded,omitempty"`
 	// HoldsNoSlot is why a run whose record says it is in flight holds no
 	// developer slot: its worker's process is gone. It is read by the rule the
 	// reservation and the scheduler count by (RunSlots), so the slots this
@@ -2032,6 +2038,7 @@ func readRunning(sources Sources, now time.Time) ([]RunningRun, []RunningRun, []
 			AfterReply:          afterReplyOf(state, now),
 			Install:             installOf(state),
 			Environments:        state.EnvironmentsStillToCheckSays(),
+			Unrecorded:          state.UnrecordedContinuationsSays(),
 			StartedAt:           state.StartedAt,
 			Elapsed:             now.Sub(state.StartedAt),
 			// A run nothing has priced yet is stated as unpriced rather than as free.

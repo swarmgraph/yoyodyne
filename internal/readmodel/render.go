@@ -860,7 +860,14 @@ func unreadable(label, problem string) string {
 // A run with no process behind it says that first and in place of the phase,
 // because the phase is what the dead process last wrote and reads as work under
 // way: run-3b94404c read "checking" in slot 1 for twenty hours on 2026-09-26.
+//
+// A run whose continuations keep coming back without taking it up says that
+// before anything else: nothing is working on it and nothing will, and the
+// sweep stops it for the development manager at the bound.
 func phaseOf(run RunningRun) string {
+	if run.Unrecorded != "" {
+		return "not being worked on: " + run.Unrecorded
+	}
 	if run.NoProcess != "" {
 		recorded := strings.TrimSpace(string(run.Phase))
 		if recorded == "" {
