@@ -551,7 +551,7 @@ item yourself is not held either, and the run records in why it was started that
 your naming overrode the label. Adding the label wakes the architect's
 conversation with the item named, whichever path added it, and once a day
 she is woken again for every item still carrying it
-([the recurring tasks](../configuration/agents.md#recurring-tasks) say how).
+([the recurring tasks](../configuration/recurring-tasks.md) say how).
 
 Each item waiting on her design is shown among the dashboard's factory problems
 and on `yoyo status` as hers: its priority, **waiting on the architect's design

@@ -537,7 +537,7 @@ recurring task to do it**, the way the development manager's sweep is
 configured; the harness ships the task as a commented example in the file `yoyo
 init` writes and enables nothing by itself, because which roles are woken and
 how often is a project's judgement rather than a release's.
-[Working the report pile on a cadence](../configuration/agents.md#working-the-report-pile-on-a-cadence)
+[Working the report pile on a cadence](../configuration/recurring-tasks.md#working-the-report-pile-on-a-cadence)
 is the entry and what it should say. A project that has not added it works the
 pile only when somebody opens a conversation with the Lead Product Manager, which for
 a pile of hundreds is not often enough — that is the state this project was in
@@ -617,7 +617,7 @@ catches both failures a single reading cannot tell apart: a cadence that has
 stopped keeping up, and no cadence configured at all. The queue of proposed
 amendments has the same line as a sibling, on the same threshold and for the
 same reason — see [working the amendment queue on a
-cadence](../configuration/agents.md#working-the-amendment-queue-on-a-cadence).
+cadence](../configuration/recurring-tasks.md#working-the-amendment-queue-on-a-cadence).
 
 **`yoyo status` counts the unhandled reports for each addressee, and says
 which no pass reads.** Whenever any report stands unhandled, it prints one line

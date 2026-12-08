@@ -121,7 +121,7 @@ provider is started, naming the size of each part.
 
 **A recurring turn starts a provider session of its own.** Everything above
 is about a turn the operator opens, which resumes the conversation's session
-and is unchanged. A turn a [recurring task](../configuration/agents.md#recurring-tasks)
+and is unchanged. A turn a [recurring task](../configuration/recurring-tasks.md)
 takes does not resume it. Each one starts a fresh provider session, built from
 the role's instructions, persona and remit, its saved memories, the product
 briefing, what the previous recurring turn said, and the turn's own message.

@@ -36,9 +36,12 @@ servers and their tools, scheduled message intake, Slack review threads, and
 reading the repository at a recorded commit.
 
 [The agents configuration guide](agents.md) holds the provider accounts, the
-operators, reporting to Slack, the recurring tasks, and the personas, and
+operators, reporting to Slack, and the personas;
+[the roles' recurring tasks](recurring-tasks.md) and
+[a program manager instance's passes](program-manager-passes.md) say when
+roles are woken on a schedule; and
 [the configuration reference](../../configuration.md) holds the settings
-neither guide does.
+none of these guides does.
 
 ## How long one role may ask another
 

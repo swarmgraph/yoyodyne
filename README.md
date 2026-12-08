@@ -88,7 +88,7 @@ auto-merge](#optional-publishing-and-auto-merge) has what it needs.
 - **Some work happens without you asking.** When a run fails review after
   every repair attempt, the development manager decides whether to repair,
   re-run, or escalate it, and `yoyo work` carries that out. A project can also
-  configure [recurring tasks](docs/guides/configuration/agents.md#recurring-tasks) that wake a
+  configure [recurring tasks](docs/guides/configuration/recurring-tasks.md) that wake a
   role on a schedule, and [program managers](docs/designs/program-manager.md)
   that each watch one area of work. `yoyo agent chat <name>` talks to any agent.
 - **Claude Code and Codex can each run every role.** Roles other than the
