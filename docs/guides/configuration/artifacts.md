@@ -32,7 +32,7 @@ a document, how an approval is recorded, who may change which document, which
 paths a developer's change is refused from touching, and how a role proposes a
 change to a document it does not own.
 
-[The configuration reference](../../configuration.md) holds the settings this guide does not.
+[The configuration index](../../configuration.md) lists the other configuration guides.
 
 ## Product specifications
 
@@ -199,7 +199,7 @@ you](../reporting/README.md), every file of it, [artifacts, goals, and invariant
 itself](../developing-yoyo/running-the-checks.md): running the checks,
 [what the checks hold](../developing-yoyo/what-the-checks-hold.md), [cutting a
 release](../developing-yoyo/cutting-a-release.md) and [the tracker version CI
-pins](../developing-yoyo/the-tracker-ci-pins.md) — and [the configuration reference](../../configuration.md). It lives in
+pins](../developing-yoyo/the-tracker-ci-pins.md) — and [the configuration index](../../configuration.md). It lives in
 `HarnessShippedDocumentation` in `internal/contextbundle/product.go`, and it is
 deliberately narrower than the README's [further-reading
 index](../../../README.md#further-reading): the provider-plugin format, the

@@ -40,9 +40,11 @@ machine, and how one repository is worked from more than one machine. What
 happens when two promotions race for the same target is in
 [losing a race for the target branch](target-branch-races.md), and how a merge
 queue lands approved changes one at a time is in
-[integrating through a merge queue](merge-queue-integration.md).
+[integrating through a merge queue](merge-queue-integration.md). The last
+section here says which delivery workflow definition a run follows from claim
+to landing, how a project writes its own copy, and how to turn it off.
 
-[The configuration reference](../../configuration.md) holds the settings this guide does not.
+[The configuration index](../../configuration.md) lists the other configuration guides.
 
 ## Publishing through pull requests
 
@@ -619,3 +621,203 @@ accept references under `refs/yoyodyne/`, which doctor tests by pushing
 `refs/yoyodyne/probe/doctor` and deleting it again. A push that never reaches
 the remote is reported as a check that could not be made, not as the forge
 refusing the reference.
+
+## Running a work item against the workflow definition
+
+The delivery loop's sequence is also written down as data, in the two built-in
+workflow definitions this build ships — `delivery.yaml` for a project whose
+integration the harness takes, and `delivery-human-approval.yaml` for one where a
+person still approves it. **Every new run compiles the one its integration policy
+binds and executes it beside the run**, which is the default and takes no
+configuration at all. A project that wants its own sequence
+[writes one and owns it whole](#the-definition-is-the-projects-to-own).
+
+What "executes" means here is exact, and it is worth being plain about: the
+definition resolves where the run goes next and records it. It does not perform
+anything. What runs a work item is the same Go control flow it always was — the
+run claims the item, invokes the developer, runs the checks, buys the verdict and
+takes the promotion lease exactly as it always has — and the conversion that
+moves the performing too is a later step with its own configuration.
+
+A new run records a **workflow instance** beside its own record, standing on the
+definition's first state, and every boundary the run crosses is put to the
+definition: the state the run just performed, the outcome it produced, and the
+transition the definition resolves from them. The doors the definition holds are
+the registered delivery steps with their bodies replaced by nothing at all, so
+delivery is untouched and what the instance costs is one small file write per
+boundary.
+
+### The definition is the project's to own
+
+The built-in is the default and not the only option. A project that wants its own
+sequence writes it beside its personas, under the same configuration directory,
+named for the workflow it replaces:
+
+```
+.yoyodyne/workflows/delivery.yaml                  # automatic integration
+.yoyodyne/workflows/delivery-human-approval.yaml   # a person still approves
+```
+
+Which of the two a run reads is the
+[integration policy above](#publishing-without-automatic-integration), exactly as it is
+for the built-ins: a project whose `approvals.integration` is `automatic` binds
+`delivery`, and one where it is not binds `delivery-human-approval`. A project
+that keeps neither file runs what this build ships, which is what every project
+did before this existed and still takes no configuration at all.
+
+**Nothing is merged between the two.** A project that writes one owns the whole
+sequence from then on — the states, the transitions, the terminals — which is the
+only arrangement where reading the file tells you what its runs execute. The
+other side of that is the cost: a later Yoyodyne that improves the built-in does
+not change a project that ejected a copy, so the copy is worth a header saying
+where it came from. What it does do is say so. `yoyo config drift` compares each
+copy with the built-in this build ships and lists, under `workflow`, every
+transition the built-in routes that the copy does not route at all, as
+*available*, with both sides; `yoyo config validate` and `yoyo doctor` say the
+same in one line on standard error, naming each transition. A run of the copy
+that produces such an outcome records a divergence, so offering it takes away
+nothing the project chose. Every other difference — a transition the copy sends
+somewhere else, a summary it words differently — is listed as *yours* and never
+offered, because without a record of what the copy was made from nothing can
+tell a project's edit from a later improvement. Nothing is adopted for you:
+adopting one is an edit to the copy. Yoyodyne's own repository keeps one —
+`.yoyodyne/workflows/delivery.yaml` here was copied from the built-in verbatim,
+adopted so that this project runs the arrangement it ships, and a test holds the
+two to one sequence: any difference fails it except a transition the built-in
+has added and the copy has not yet adopted, which the test names.
+
+**What a copy can change is the sequence and nothing else.** It selects among the
+actions this build registered — `work-item.claim`, `candidate.develop`,
+`candidate.check`, `candidate.review`, `candidate.integrate`, `run.complete` and
+`run.clean-up` — and each action's authority is declared in Go, so no file can
+make a run do anything the built-in could not. A state selecting an action
+nothing registers, a transition to a destination that does not exist, an outcome
+the step it selected never produces, a file answering to another workflow's name,
+or a key the schema does not describe: each is refused, all of them are reported
+together, and the file is refused whole.
+
+The checks and the independent review are not among the things a file can
+rearrange away. A definition that can
+reach the promotion without a state that runs the checks and a state that buys an
+independent verdict between the last write of the change and the promotion is
+refused at compile, whatever order it puts its states in. Configuration selects
+the sequence; it cannot make a guarantee optional.
+
+**A copy that is wrong stops the run before it claims anything.** The refusal
+names the file and the defect, and nothing falls back to the built-in — a run
+that quietly executed a sequence nobody chose, under a name the project had
+already used for something else, is the failure this location exists to prevent.
+Refusing it costs nothing: no work item has been claimed, no worktree exists, and
+no provider has been paid.
+
+A run already in flight is treated differently, because by then the work is under
+way and what is broken is only the watching. Such a run finishes exactly as it
+would have and records a `workflow_divergence` naming the file, which is the same
+thing it records when a definition is edited under an instance already running
+it: an instance keeps the digest it pinned and is never migrated, so an edit — a
+correct one included — stops the observation of the runs already going and
+reaches the next one.
+
+**The rollback is one key.** A project that wants the legacy path — the same
+delivery with nothing observing it — writes:
+
+```yaml
+execution:
+  declarative_delivery: false   # the rollback; the default is true
+```
+
+That is the whole of it. It reaches new runs only: everything already in flight
+finishes on whatever it started on, in both directions, which is the section
+below. `yoyo config show --effective` prints the value that applies and
+`--origins` names the file it came from, so a rollback is something you can
+confirm rather than assume.
+
+Three fields on the run say what happened:
+
+- `workflow_instance_id` names the instance, and a run carrying one is a run
+  executing the definition. It is written when the run is created and never
+  afterwards.
+- `workflow_unobserved` is why a run has none although its project asked for
+  one: the definition could not be built, or the instance could not be created.
+  The run delivers as it would have and what is lost is the watching. Without
+  it, such a run reads like a rolled-back one and is counted as one the
+  definition agreed with.
+- `workflow_divergence` is why the run stopped being observed: the definition
+  sent it somewhere it did not go, refused an outcome it produced, could not be
+  stepped at all, or had no outcome for the way the run ended. A run carrying one
+  is a run to read before the definition is trusted with anything, which is still
+  ahead of it.
+
+  That last case is what keeps the record honest. A run can end by a route no
+  definition expresses — a review that ended without a verdict and without the
+  operator's stop, a `complete` that failed, a worktree that could not be cut
+  before the first attempt — and none of those is observed, deliberately, because
+  naming the nearest outcome would record the run ending somewhere it did not. So
+  the instance is left standing where the two last agreed, and a run that reaches
+  a terminal status with its instance still mid-graph records the gap itself as
+  the divergence, naming the state it stopped in.
+
+  That holds however the run reaches its terminal. A run its own process ends
+  records it there; a run whose process died and is settled by `yoyo reconcile`
+  has the same gap recorded by the sweep, in the same words, whether the
+  settlement completes it, blocks it, or fails it. The completed case is the one
+  worth naming: the work lands and the item is settled on it, so a run whose observation
+  stopped halfway would otherwise read exactly like one that walked the
+  definition to the end.
+
+  **What is recorded is the gap, not the settlement.** A process that died can
+  still have left its instance on a terminal — an ending the definition has an
+  outcome for is stepped before the process stops writing — and such a run is
+  settled carrying no divergence, on every one of those three settlements. That
+  is the recorded baseline's blocked trace:
+  `reconciliation-blocks-a-run-interrupted-while-developing` stops writing as the
+  developer's attempt ends, the developer's ending sends its instance to
+  `abandoned`, and the sweep blocks the run with nothing to record. An empty
+  divergence there is the observation having finished rather than the sweep
+  having missed it, which is why it is measured rather than left to be read off
+  an absent field.
+
+All three are on the run's summary, so `yoyo status <beads-id>` and its `--json`
+carry them like every other fact about a run, and a divergence and an unobserved
+run each get a line there. Neither is a reason a run ended: the run delivered
+exactly as it would have, and what diverged or went unwatched is the observation.
+
+Three divergences are already known and expected. The first two are
+interrupted processes rather than anything about the work. A run interrupted while its
+reviewer was being asked resumes at the checks rather than at the review, because
+a resumed run earns its checks and its review again, and no definition has a transition from
+the review back to the check; such a run records a divergence naming both. A run
+whose merge a person approves, stopped to restart onto a new build while its
+approved change was being pushed, is the same case one state later: its instance
+is left standing in `publish` rather than sent to `abandoned`, and the resumed
+run's checks record the divergence from there. A
+process killed inside integration is settled by the sweep as succeeded with its
+instance still standing in `integrate`, and records the gap that leaves. (That
+is a local promotion; a process killed while landing through a pull request is
+settled on the forge's answer instead, as
+[a protected target lands through its pull request](#a-protected-target-lands-through-its-pull-request)
+says.) Both are
+left as divergences deliberately — the definition is missing a path the pipeline
+takes, and an observation that quietly agreed with itself would be worth nothing.
+The third is a replay conflict handed back to its developer, and only where a
+project's own copy predates the transition for it: `integrate` answers
+`reconciling`, which the built-in routes back to `develop`, so a run observed
+through the built-in walks from the conflict to the developer and on without
+diverging. A copy made before that transition existed does not route the
+outcome, so a run executing it records the refusal as its divergence until the
+copy adopts the line `reconciling: develop` under `integrate`; `yoyo config
+drift` offers it, as the paragraph on copies above says. This repository's own
+copy is one of those until a change carrying it lands.
+
+**The default and the rollback both reach new runs only.** Whether a run is
+observed is settled once, when the run is reserved, and read back off the run's
+own record by every later process. So a run already in flight when you roll back
+keeps being observed to its terminal, and a run started under a rollback you have
+since undone carries on to its own terminal with no instance and nothing watching
+it. There is no migration in either direction, which is the same rule an
+in-flight instance is held to when the definition itself changes: it keeps
+running the definition it was pinned to, or it stops being stepped and says so.
+
+That is the price of the rollback, and it is worth stating plainly: writing
+`declarative_delivery: false` does not stop the runs that are already going. It
+decides what the next one does.

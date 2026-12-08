@@ -88,7 +88,7 @@ and are each made in a new developer session, given the approved change and its
 approval, the conflicts, and the target's commits to the conflicting files; the
 fourth stops the run for the development manager. Either way the result is checked
 and reviewed again before it is promoted. The
-[delivery definition](../../configuration.md#running-a-work-item-against-the-workflow-definition)
+[delivery definition](../configuration/publishing.md#running-a-work-item-against-the-workflow-definition)
 names that hand-back as the `integrate` state's `reconciling` outcome and routes
 it back to `develop`, so a run observed through the built-in definition records
 no divergence for it; a project's own copy made before the transition existed is

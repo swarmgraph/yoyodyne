@@ -349,7 +349,8 @@ install would give this build one.
 
 Custom providers go under a top-level `providers:` key in your configuration,
 keyed by the backend identifier your agents will name. See
-[the configuration guide](../../configuration.md) for where that file lives.
+[where the harness looks for the configuration](../configuration/finding-the-configuration.md#discovery)
+for where that file lives.
 
 ```yaml
 providers:

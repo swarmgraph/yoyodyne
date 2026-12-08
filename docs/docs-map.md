@@ -365,7 +365,7 @@ it had moved again.
 | `#further-reading` | `skills/yoyo-setup/SKILL.md:21`, `skills/yoyo-operator-questions/SKILL.md:21`, `skills/yoyo-epic-mode/SKILL.md:21`, `internal/doclink/doclink.go:354`, and the back-link each of `docs/conversation.md:4` (and `:94`), `work.md:4`, `artifacts.md:4`, `reporting.md:4`, `operations.md:4`, `developing-yoyo.md:4` (and `:179`), `delivery-pipeline-baseline.md:4`, `releases/README.md:4`, and `configuration.md:539` opens with | — | section stays; no move to service |
 | `#getting-started` | `.github/release-notes-preamble.md:28`; **recorded prose** in closed yoyodyne-ifd.156 and yoyodyne-ifd.159 | **1** | stays in the README — Tier 1 on the preamble alone |
 | `#3-yoyo-chat--establish-the-brief-and-the-goals` | `skills/yoyo-setup/SKILL.md:220`; **recorded prose** in closed yoyodyne-ifd.125.4 | — | section stays; no move to service |
-| `#keeping-the-configuration-out-of-the-repository` | `docs/configuration.md:153`; **recorded prose** in closed yoyodyne-ifd.76 | 2 | **retired** by the 2026-09-26 rewrite; content in `docs/configuration.md#keeping-the-configuration-outside-the-repository` |
+| `#keeping-the-configuration-out-of-the-repository` | `docs/configuration.md:153`; **recorded prose** in closed yoyodyne-ifd.76 | 2 | **retired** by the 2026-09-26 rewrite; content in `docs/guides/configuration/finding-the-configuration.md#keeping-the-configuration-outside-the-repository` |
 | `#running-several-claude-accounts` | `docs/configuration.md:3460` | 2 | **retired** by the 2026-09-26 rewrite; content in `docs/guides/configuration/several-claude-accounts.md` |
 | `#talking-to-the-other-agents` | nothing in the working tree; **recorded prose** in open yoyodyne-ifd.117.1 and closed yoyodyne-ifd.121.2 | — | **spent** — repointed by ifd.160 to `conversation.md#talking-to-the-other-agents` |
 
@@ -632,16 +632,16 @@ it), which no link follows.
 | The long `yoyo run` / `review` / `status` / … command sentence | `yoyo help`. |
 | `yoyo setup`'s idempotence, `--yes` / `--json` detail | Kept in one sentence; the rest is `docs/guides/setting-up.md#setting-up-with-yoyo-setup`, new in this change. |
 | The artifact-home index paragraph | One sentence in step 2; the detail is `docs/artifacts.md#the-index-at-the-door-of-each-home`, new in this change. |
-| Tracker-sync consequences (repository size, `refs/dolt/data`, team caveat) | `docs/configuration.md#where-the-tracker-syncs`. |
+| Tracker-sync consequences (repository size, `refs/dolt/data`, team caveat) | `docs/guides/configuration/setup.md#where-the-tracker-syncs`. |
 | The three headings `init` writes beside `checks` | One sentence in step 2; the table is `docs/guides/configuration/runs.md#what-init-proposes-for-checks`. |
 | Check budgets and the stage bound | `docs/guides/configuration/runs.md#how-long-a-check-may-take` and the sections after it. |
-| "If you ignored it" warning detail | `docs/configuration.md#when-the-repository-ignores-the-configuration`. |
+| "If you ignored it" warning detail | `docs/guides/configuration/setup.md#when-the-repository-ignores-the-configuration`. |
 | The `.beads/` README aside | Removed; it described a redirect that no longer needs saying. |
-| "What the Lead Product Manager can see" and its eight-document list | `docs/configuration.md#what-the-lead-product-manager-sees-besides-them-and-what-it-does-not`. |
-| Optional publishing's `integration: human` behaviour, dropped merges | `docs/configuration.md#publishing-through-pull-requests` and `docs/work.md`. |
+| "What the Lead Product Manager can see" and its eight-document list | `docs/guides/configuration/artifacts.md#what-the-lead-product-manager-sees-besides-them-and-what-it-does-not`. |
+| Optional publishing's `integration: human` behaviour, dropped merges | `docs/guides/configuration/publishing.md#publishing-through-pull-requests` and `docs/work.md`. |
 | `## Configuring a project` | `docs/configuration.md`, which already carried its content. |
 | `### Running several Claude accounts` (`#running-several-claude-accounts`, removed) | `docs/guides/configuration/several-claude-accounts.md`, which gained the browser-profile warning, the by-hand login, and the state directory. `docs/configuration.md` now links there. |
-| `### Keeping the configuration out of the repository` (`#keeping-the-configuration-out-of-the-repository`, removed) | `docs/configuration.md#keeping-the-configuration-outside-the-repository`, which gained the `.git/info/exclude` route and the artifact-home index exclusion. `docs/configuration.md` and `docs/configuration/setup.md` now link there. |
+| `### Keeping the configuration out of the repository` (`#keeping-the-configuration-out-of-the-repository`, removed) | `docs/guides/configuration/finding-the-configuration.md#keeping-the-configuration-outside-the-repository`, which gained the `.git/info/exclude` route and the artifact-home index exclusion. `docs/configuration.md` and `docs/configuration/setup.md` now link there. |
 
 Also corrected in the rewrite: `init` copies six personas, not five; the
 `yoyo version` example names no fixed tag; the repository's home is

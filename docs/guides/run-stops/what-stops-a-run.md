@@ -39,7 +39,7 @@ hold the tables a test checks against the code. All four are part of
 
 The figures below are harness defaults, not this project's overrides; use
 `yoyo config show --effective` to read a project's configured figures.
-[Configuration](../../configuration.md) explains the settings, and the
+[The configuration guides](../../configuration.md) explain the settings, and the
 [delivery baseline](../work/delivery-pipeline-baseline.md) records the paths through them.
 
 A **repair attempt** is another developer attempt, charged before the developer

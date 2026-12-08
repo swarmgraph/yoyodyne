@@ -69,7 +69,7 @@ waits for, and `fmtcheck` in the `build` job. A pull request that changes only
 governed documents is the exception: [its jobs pass without running
 them](#what-github-skips-for-a-documents-only-change).
 
-This project declares six [checks](../../configuration.md): those four, `make build`
+This project declares six [checks](../configuration/runs.md#checks): those four, `make build`
 and `make test-macos`. It also turns on `execution.ci_checks`, so a run does not
 apply all six before review. It applies the short local check named in
 `execution.ci_checks.local` (`make fmtcheck`, `make vet`, `make build` and
