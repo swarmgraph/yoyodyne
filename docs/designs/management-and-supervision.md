@@ -40,139 +40,26 @@ covers:
     - internal/cli/sidestream.go
     - internal/config/services.go
     - internal/agentcontext/merge.go
-checked_at: 06b04e05c617be8b9d15928b469ce9787daa068d
+checked_at: bcb3e8a0dbbfc657a922a8c227f58ee265577abe
+built: partly built
+parent: reports-and-asks
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-08-23T16:33:34Z
-      reason: promoted from the operator's management-and-supervision brief under the 2026-08-22 mandate, discharging amendments aab3b51c and 9fafa81a; reconciles yoyodyne-ifd.99 and the yoyodyne-ifd.130 work under one contract, and is the gating input for yoyodyne-ifd.142
-    - action: amended
-      by: architect
-      at: 2026-08-23T18:42:25Z
-      reason: the autonomous-management-loop brief promoted as the companion management-loop-protocol design; this contract now points at it as the owner of the protocol vocabulary, keeping one dispatcher and one contract with the detail one level down
-    - action: amended
-      by: architect
-      at: 2026-09-01T19:15:00Z
-      reason: approved amendment b52bd247 from yoyodyne-ifd.224 - restart-on-deploy owned in one place, with the takeover bounded to idle boundaries, normal lease reattachment, and pinned instances unaffected
-    - action: amended
-      by: architect
-      at: 2026-09-03T16:45:00Z
-      reason: yoyodyne-ifd.130.1 - the supervision tree recorded, one product-manager supervisor, children surviving supervisor death with reattachment by presence and lease, bounded restarts degrading visibly through the standing ladder, and the three operator verbs as the only stop paths; launchd and cutover mechanics deferred to yoyodyne-ifd.142 by name
-    - action: amended
-      by: architect
-      at: 2026-09-06T17:30:00Z
-      reason: approved amendment 97e14527 from yoyodyne-ifd.290 - liveness detection is non-model machinery immune to usage windows, and restarts belong to bounded exits and the supervisor, never to noticing surfaces; constraint named by the operator 2026-09-05 after a late page
-    - action: amended
-      by: architect
-      at: 2026-09-07T05:30:00Z
-      reason: yoyodyne-ifd.330 - side conversations designed, judgment-and-read side streams with their own leases that never take the main thread's, the merge as a budgeted redacted audited memory write the main thread's next turn ratifies, best-effort commitments per the operator's product decision, and the per-agent queue-versus-side-threads knob beside persona and memory selecting behavior never authority
-    - action: amended
-      by: architect
-      at: 2026-09-25T04:00:00Z
-      reason: yoyodyne-ifd.430.6 companion - the program manager joins the ask channel, and the supervisor takes its bounded restart request as the one role request it executes, under its own bounds and never from a noticing surface
-    - action: amended
-      by: architect
-      at: 2026-10-13T10:43:25.67514Z
-      reason: 'yoyodyne-ifd.437.44 - the dashboard is no longer described as a read-only projection: since the v1 non-goals were revised on October 11, its only acts are the operator''s own decisions, carried out by the code the command line runs; the companion revision of observability-and-dashboard lists those acts'
-    - action: amended
-      by: architect
-      at: 2026-10-14T05:56:47.374736Z
-      reason: 'yoyodyne-ifd.430.37 - an exchange between roles carries the records its question names, resolved by the harness from its own stores at each round''s delivery, bounded, redacted, stamped with when they were observed, and stating plainly what could not be supplied; an amendment''s proposed, decided and published states are reported separately, and an exchange''s closure certifies nothing. Reconciled with tool-interface: no new tool is needed, and the evidence moves with exchange.ask when that block is migrated. Built by yoyodyne-ifd.430.38.'
-    - action: amended
-      by: architect
-      at: 2026-10-14T08:07:04.65419Z
-      reason: 'Lead Product Manager rename, part 1 of 10, under yoyodyne-ifd.437.10: the role''s display name changes from product manager to Lead Product Manager where a person reads it (conflict handling, the service shape, the supervision tree, recovery). Identifiers, configuration keys and quoted history are unchanged, and no other wording changes.'
-    - action: amended
-      by: architect
-      at: 2026-10-21T02:45:40.744644Z
-      reason: 'Carries approved amendment-966ce251 from yoyodyne-ifd.412: the supervisor is the process yoyo start runs, and the triage and management-loop dispatchers run inside the scheduler''s watch loop rather than as children of their own; the residency paragraph stops calling the chat process the supervisor. Two phrases the word check now refuses are reworded (a provider''s usage limit; the intake hold). Approved amendment-97e14527 was already written on September 6. Nothing else changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-18T17:37:58.48112Z
-      reason: 'yoyodyne-ifd.428.161: records the architect''s ruling on how moves onto a new build stay within 30 minutes a day: at most one move every three hours (a project setting held in code between one and twenty-four hours) onto the newest build, a due move waits out a running queue check and the queue starts no new one, and only the restart itself holds new starts, counted from the start of the hold. Adds the rejected alternatives, three build pieces and reviewer lines; the rest of the section is copied unchanged from main 1242c9cf.'
-    - action: amended
-      by: architect
-      at: 2026-11-19T05:49:39.85583Z
-      reason: 'yoyodyne-ifd.437.71: the section on what an exchange carries no longer calls the revision optional for a document. A document (design, goals or other governed document) needs the revision the writer read and is refused without it, and a work item is stamped with when the harness read it, as the reviewer of yoyodyne-dfk reported the harness now does (report-a7d200c3). Adds verification case 11. The rest of the section is unchanged from main 049769b4.'
-    - action: amended
-      by: architect
-      at: 2026-11-19T17:01:39.308085Z
-      reason: 'Replaces the retired word for a required check in three sentences, under the operator''s rule of November 8, 2026: wakeups are held to the same conditions any invocation is held to, the spending pause and intake hold apply to a side thread, and a readiness record becomes a condition the scheduler holds work on only through a later revision. Part of replacing the coined vocabulary in the governed documents (yoyodyne-ifd.437.21). Nothing else changes; the rest is copied from main 473d3600.'
-    - action: amended
-      by: architect
-      at: 2026-11-27T21:39:22.086736Z
-      reason: 'yoyodyne-ifd.428.225: withdraws the three hour minimum between moves, which broke the rule that every part moves onto a new build together. Every part now moves together; a running queue check is still never cut off and only the restart holds starts; the scheduler''s move has a limit of the queue check''s own limit plus 15 minutes, and past it status and the health check name what holds it. Adds the supervisor''s own timing (yoyodyne-ifd.428.217). The rest of the section is copied from main 0f06c57d.'
-    - action: amended
-      by: architect
-      at: 2026-11-28T07:34:17.15648Z
-      reason: 'yoyodyne-ifd.428.225: the scheduler''s move limit counts from when the supervisor first saw it behind and a newer landing never starts the count again; the code at ae320477 counts from when the binary was written, so each landing pushes the deadline later. The scheduler reaches a point with nothing in flight by pausing its runs and continuing them on the new build. The supervisor''s own move gets a 15 minute limit and is named on status past it. Two build pieces and reviewer lines added; the rest is copied from main ae320477.'
-    - action: amended
-      by: architect
-      at: 2026-11-28T09:48:33.154907Z
-      reason: 'yoyodyne-ifd.428.225: the paragraph before the move ruling said a watch session takes up a new build between runs, never interrupting one, which a reader could take to forbid the pause part 4 requires (report-820b94a963fd0e14875535c013446448). It now says a move never ends a run, and that where runs are in flight the scheduler pauses each, keeps its work, and continues it on the new build. Nothing else in the section changes; it is copied from main 915924052928.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T01:43:41.596672Z
-      reason: 'yoyodyne-ihd7.8: name the code this design describes, checked at main 06b04e05; the Recovery section''s text is unchanged'
-approvals:
-    - policy: approvals.designs
-      revision: 7
-      by: harness
-      at: 2026-10-13T10:43:25.67514Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 775, for document-775.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 8
-      by: harness
-      at: 2026-10-14T05:56:47.374736Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 892, for document-892.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 9
-      by: harness
-      at: 2026-10-14T08:07:04.65419Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 918, for document-918.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 10
-      by: harness
-      at: 2026-10-21T02:45:40.744644Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1241, for document-1241.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 11
-      by: harness
-      at: 2026-11-18T17:37:58.48112Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3024, for document-3024.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 12
-      by: harness
-      at: 2026-11-19T05:49:39.85583Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3042, for document-3042.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 13
-      by: harness
-      at: 2026-11-19T17:01:39.308085Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3108, for document-3108.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 14
-      by: harness
-      at: 2026-11-27T21:39:22.086736Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4275, for document-4275.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 15
-      by: harness
-      at: 2026-11-28T07:34:17.15648Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4331, for document-4331.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 16
-      by: harness
-      at: 2026-11-28T09:48:33.154907Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4348, for document-4348.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 17
-      by: harness
-      at: 2026-12-04T01:43:41.596672Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5023, for document-5023.1 under the automatic approval policy
+revision: 18
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-04T01:43:41.596672Z
+    reason: 'yoyodyne-ihd7.8: name the code this design describes, checked at main 06b04e05; the Recovery section''s text is unchanged'
+approved:
+    policy: approvals.designs
+    revision: 18
+    by: harness
+    at: 2026-12-08T09:09:49.277488Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5618, for document-5618.1 under the automatic approval policy
 ---
 # Management and supervision: the typed request contract and process residency
+
+Part of: reports-and-asks
 
 ## What this is for
 
