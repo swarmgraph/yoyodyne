@@ -9,160 +9,26 @@ covers:
     - internal/runstate/stateroot.go
     - internal/runstate/homemigrate.go
     - internal/runstate/machineidentity.go
-checked_at: 0b587b60d249dd0988e5b05aae624a49668bf77f
+checked_at: 3172fa666150afa3a279032410a44b114518c961
+built: partly built
+parent: configuration
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-09-29T02:00:00Z
-      reason: 'yoyodyne-ifd.434 - Mason''s direction of 2026-09-28: one home under ~/.yoyodyne, project directories named by product id and bound to a repository, a companion intent repository allowed and not required, and a migration from the platform default with a harness running'
-    - action: amended
-      by: architect
-      at: 2026-10-14T03:32:17.478925Z
-      reason: 'yoyodyne-ifd.434.23 and yoyodyne-ifd.434.24: the move section now states what the landed move command does (the old-home warning appears once on each command''s error output and in yoyo doctor, and each moved worktree is repaired from inside it), and a new Validation section states seven checks derived from this design''s requirements, each with its requirement, setup, observed result and kept evidence, plus the first-use measurements; the earlier reference to seven checks named a list this design never held. No requirement or safety boundary is changed.'
-    - action: amended
-      by: architect
-      at: 2026-10-17T10:12:04.075342Z
-      reason: 'yoyodyne-ifd.434.28: the product moves its own state to the new home. The supervisor stops new work across the machine, lets what is running finish (and, once yoyodyne-ifd.428.99.6 lands, waits runs at a step boundary with their work kept), gives up after a bound rather than starve the factory, moves by the same steps yoyo home migrate runs, finishes an interrupted move from a record of it, and undoes a move whose step keeps failing. yoyo home migrate stays for override. Validation check 6 and the enforced list follow; the build work is listed for the development manager.'
-    - action: amended
-      by: architect
-      at: 2026-10-17T12:26:26.10179Z
-      reason: 'Answers the Lead Product Manager''s report-4a260a2e: the move section now says what a supervisor does when it starts and finds moving.json with no step of the move begun. It takes over a file left by a supervisor that is no longer running, keeps the recorded creation time and drain limit, and gives up as step 4 says once that limit has passed; an unreadable file is removed. The build list, the enforced list and validation check 6 follow. No other requirement changes.'
-    - action: amended
-      by: architect
-      at: 2026-10-22T16:23:35.35373Z
-      reason: 'Replacing a retired phrase, as the terms register''s row for it says: the list under One home now calls the file at the top of the home the operator''s pause, set by yoyo pause, and says one pause stops every project. Read at 145efe18; no other sentence and no requirement changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-05T04:05:48.441083Z
-      reason: Answers a developer's proposal to split the heavy-check permit record into one part for each project (amendment-5f451235, declined). The permits count heavy checks across the whole machine, so no project owns them. This revision names their place at the top of the home as `heavy-checks/` and says why the record is not split. Read at main c7798eda; no other sentence changes.
-    - action: amended
-      by: architect
-      at: 2026-11-06T06:32:39.13003Z
-      reason: 'Answers a developer''s proposal (amendment-30c45e98, approved): the list of what sits at the top of the home now names machine-identity.json, this machine''s identity for the factory identity in the contributors design, made once and never made again while the file is there; step 6 of the move takes it to the new home with the operator''s pause, and the enforced list says it is never made again. Read at main a59d4581; no other sentence changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-06T07:14:36.868982Z
-      reason: Step 6 of the move did not name `heavy-checks/`, which the One home list puts at the top of the home, so the old home would not have been left holding only `moving.json` and the marker as this section says. Step 6 now moves the permits for heavy checks with the rest and says why that is safe. Read at main c3762c0a; no other sentence changes.
-    - action: amended
-      by: architect
-      at: 2026-11-09T10:44:45.26264Z
-      reason: Resends the revision answering a developer's proposal (amendment-23f23731, approved), raised while fixing what rebinding a project with a configuration kept outside its repository leaves behind. The binding governs where the two disagree. Bind rewrites the kept copy and removes the unbound clone's state-root marker, and yoyo doctor reports any disagreement. The first run was withdrawn only because GitHub held its merge queued over two hours, not for any fault in the text. Read whole at main 156b3df1; no other section changes.
-    - action: amended
-      by: architect
-      at: 2026-11-10T02:28:56.344478Z
-      reason: 'Writes the change approved as amendment-705ab9d9: the sentence on how a role''s read is resolved now says a role names the intent repository on the read, the harness resolves it at the intent repository''s target-branch commit and says which repository and commit it read, and the staleness and link checks still resolve governed paths there themselves. The same section''s two uses of the word ''gate'' are reworded under the operator''s November 8 rule. Read whole at main 6f2e4b56; no requirement changes and no other section changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-19T08:09:53.089499Z
-      reason: 'Writes two approved changes. From amendment-7289128c (developer on the companion intent repository landing route): validation check 7 now says the validation project runs it, and any part whose build has not landed is still recorded as not taken. From amendment-ed80fe5a: binding with --replace refuses while the project''s worktrees hold a worktree of the clone it would unbind that is kept from a stopped run, naming each, and goes ahead once each is settled or removed; validation check 5 and the enforced list follow. The enforced list''s ''protected-path gate'' is reworded under the operator''s November 8 rule. Read whole at main fbc388af; no other sentence changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-19T13:32:12.655674Z
-      reason: 'Writes point 4 of bringing four designs into line with what was built (yoyodyne-n2t1), answering report-56713f40: machine-identity.json is the machine''s one identity, the older machine.identity field on run state is read only for older records, and the build piece stops and reports if the old field told apart more than the file does. Read whole at main f1b90a7f; no other section changes. Point 5 of that item, the check 7 wording, is still to be written.'
-    - action: amended
-      by: architect
-      at: 2026-11-19T15:50:06.910392Z
-      reason: 'yoyodyne-n2t1 point 5, with yoyodyne-ifd.437.69: validation check 7 now describes what scripts/validate-machine-home.sh runs (init with an intent repository, the intent checks, a landing through the harness''s document route, and a record naming both commits) and names the four parts it prints as not taken or not proved for want of a provider or the tracker. Answers report-a85fffa8 and report-48784e0f. Sent again after the earlier run was withdrawn when an unrelated GitHub test failed on its pull request. Read whole at main cc341fff; no other section changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-20T13:55:58.765375Z
-      reason: 'yoyodyne-n2t1, with yoyodyne-ifd.437.69: the Validation section now says which of its seven checks each of the seven checks in scripts/validate-machine-home.sh covers, read whole at main eec873b23fff. It names what the script does not run yet: parts of check 5, which are script work under the validation project (yoyodyne-ifd.434.14), and the supervisor''s own move in check 6, which waits on yoyodyne-ifd.434.29. It also says the script''s list for the top of the home has to name machine-identity.json. The section''s existing text is unchanged, and no requirement changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-21T00:00:32.750528Z
-      reason: 'yoyodyne-ob8d: the project groups design landed at 8d03f3a2c and asks this design to list groups/<group id>/intent/ at the top of the home. This adds that entry and one ruling: yoyo group init and a member configuration naming a group are refused while the state is still in the old platform home, so the move needs no step for groups. Read whole at main 8d03f3a2c; no other section changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T16:03:28.031713Z
-      reason: 'Design review against the code: the accounts line under One home now names where each Codex account keeps its own Codex home, accounts/<account>/codex-home/, which the line did not say. Read at main 828db957; no other sentence in the section changes and no requirement changes.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T01:48:23.189922Z
-      reason: 'yoyodyne-ihd7.8: adds the list of code this design describes, the home folder and the state files that resolve the state root, carry the move by hand, and keep the machine''s identity, found by listing those folders at main a19af32e15e6. The supervisor''s own move is not built, so its folder is not listed. The section''s text is unchanged.'
-approvals:
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-10-14T03:32:17.478925Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 873, for document-873.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-10-17T10:12:04.075342Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1143, for document-1143.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-10-17T12:26:26.10179Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1150, for document-1150.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-10-22T16:23:35.35373Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1498, for document-1498.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 5
-      by: harness
-      at: 2026-11-05T04:05:48.441083Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2269, for document-2269.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 6
-      by: harness
-      at: 2026-11-06T06:32:39.13003Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2331, for document-2331.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 7
-      by: harness
-      at: 2026-11-06T07:14:36.868982Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2335, for document-2335.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 8
-      by: harness
-      at: 2026-11-09T10:44:45.26264Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2523, for document-2523.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 9
-      by: harness
-      at: 2026-11-10T02:28:56.344478Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2564, for document-2564.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 10
-      by: harness
-      at: 2026-11-19T08:09:53.089499Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2809, for document-2809.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 11
-      by: harness
-      at: 2026-11-19T13:32:12.655674Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3079, for document-3079.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 12
-      by: harness
-      at: 2026-11-19T15:50:06.910392Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3084, for document-3084.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 13
-      by: harness
-      at: 2026-11-20T13:55:58.765375Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3180, for document-3180.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 14
-      by: harness
-      at: 2026-11-21T00:00:32.750528Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3271, for document-3271.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 15
-      by: harness
-      at: 2026-11-22T16:03:28.031713Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3464, for document-3464.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 16
-      by: harness
-      at: 2026-12-04T01:48:23.189922Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4983, for document-4983.1 under the automatic approval policy
+revision: 17
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-04T01:48:23.189922Z
+    reason: 'yoyodyne-ihd7.8: adds the list of code this design describes, the home folder and the state files that resolve the state root, carry the move by hand, and keep the machine''s identity, found by listing those folders at main a19af32e15e6. The supervisor''s own move is not built, so its folder is not listed. The section''s text is unchanged.'
+approved:
+    policy: approvals.designs
+    revision: 17
+    by: harness
+    at: 2026-12-08T09:14:52.386733Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5620, for document-5620.1 under the automatic approval policy
 ---
 # The machine home
+
+Part of: configuration
 
 Serves the configurability goal (roles, policies, and provider selection
 configurable without making safety invariants optional) and the autonomy goal.
