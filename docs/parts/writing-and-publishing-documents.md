@@ -11,21 +11,21 @@ covers:
     - internal/artifact/publication.go
     - internal/artifact/section.go
     - internal/orchestrator/documentpublication.go
-checked_at: 64ca3838303fe224cc036f7ff8ac6417d1e304ca
+checked_at: 7f15352d0c500bcfd8e71a91772cdc6c0096805e
 built: built
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-07T10:10:55.172652Z
-    reason: 'First half of splitting docs/parts/documents.md, which is 3 bytes under its 16 KiB limit: a new part takes writing, ownership, approval, section replacement and publishing, moved from the Documents part as it reads at c08fa110 with code names checked there. The Documents part is shortened in the next revision.'
+    at: 2026-12-08T00:49:39.71184Z
+    reason: 'Carries the approved proposal amendment-4edcf827: rule 4 lists the document write''s new refusal of a broken covers pattern, as the covers-pattern change (yoyodyne-0h6f, commit 38d6bd0ada on its branch) builds it in internal/artifact/covers.go, and says a plain covers path naming nothing is still refused only by the header check. Held until that change closes.'
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-07T10:10:55.172652Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5341, for document-5341.1 under the automatic approval policy
+    at: 2026-12-08T00:49:39.71184Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5491, for document-5491.1 under the automatic approval policy
 ---
 # Writing, approving and publishing documents
 
@@ -45,7 +45,7 @@ It does four things:
 1. Who may write a kind is decided in code. The brief, the goals, the documents bounding the goals and the operating rules belong to the Lead Product Manager's capability; designs, specifications, decision records, part descriptions and guides to the architect's; invariants to the capability for invariants. The owner is read from the registry of which role holds which capability, and a kind whose capability is held by no role or by more than one has no owner. Every create, revision and ending goes through the one authorization check. Recording the operator's approval does not, because the operator is not one of the roles.
 2. A document is unapproved, approved as it stands, or amended since it was approved, and this is read from `approved` and `since`: no `approved` line is unapproved, `since` at zero is approved as it stands, and anything else is amended. The store works out `since` as it records each revision, in one place. Revisions that only gave goals identifiers, and rewordings the Lead Product Manager recorded as consistent with intent, do not raise it; for a document stating goals, a rewording is left out of the count only where the document stood approved before it.
 3. Three approvers exist: the operator; the harness, only under a named approval setting for designs, goals or the brief; and the Lead Product Manager, only for her own change marked consistent with intent whose reason opens with the work item that directed it. A document of the product's intent, meaning any of those four kinds or anything filed in the specification folder, is never confirmed by an automatic setting. Creating the goals or the brief, adding or removing a goal, and revising a goals document that was not approved as it stood are the operator's however they are marked.
-4. A write is refused before anybody is asked about it wherever the answer cannot change: its shape, the role's authority, a new document filed anywhere but its own kind's folder (being inside some document folder is not enough, and a store not told where kinds are filed refuses), an id already taken, reviving a superseded or retired document, and a section heading the document lacks or has twice. The store repeats these checks when it writes.
+4. A write is refused before anybody is asked about it wherever the answer cannot change: its shape, the role's authority, a new document filed anywhere but its own kind's folder (being inside some document folder is not enough, and a store not told where kinds are filed refuses), an id already taken, reviving a superseded or retired document, a section heading the document lacks or has twice, and a covers pattern that cannot be read, holds pattern characters in its folder, or matches no file directly in its folder. A covers entry that is a plain file or folder naming nothing is not refused here; the header check run by the tests refuses it. The store repeats these checks when it writes.
 5. A confirmed document never becomes an uncommitted change in the main checkout. It is prepared as the file a reviewed run lands, carrying a digest of the file it replaces, so a file changed underneath it is caught. The run sets the checked commit, only for a document that covers code, and the landed copy is compared with the confirmed one allowing that difference alone. Approval from the command line writes into the checkout only where no reviewed run can carry it: no reviewer configured, or intent kept in a companion repository.
 6. Every write goes through the confined repository writer, and the limits on a write are the ones the Documents part states.
 
