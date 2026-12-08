@@ -115,7 +115,7 @@ itself, its conversation and the rounds where another role asks it something. A
 run's invocations are not among them, and neither of them asks for the pin: the
 reviewer's asks for the reviewer agent's `model`, and the developer's asks for
 whichever selector the item's own labels chose under
-[`execution.developer_models`](runs.md#a-developer-model-chosen-by-the-items-label) —
+[`execution.developer_models`](run-models.md#a-developer-model-chosen-by-the-items-label) —
 which is the developer agent's `model` for an item that mapping names no label
 of, and the mapped one otherwise. `yoyo agent list` says so for every pinned
 agent rather than leaving it to be assumed. A recurring task's pass is the
@@ -148,11 +148,11 @@ it from [`yoyo config drift`](setup.md#extending-a-built-in-bundle) as an availa
 value.
 
 **The level belongs to the agent, not the model.** A model
-[`execution.developer_models`](runs.md#a-developer-model-chosen-by-the-items-label)
+[`execution.developer_models`](run-models.md#a-developer-model-chosen-by-the-items-label)
 maps an item to, a model a [recurring task](agents.md#a-tasks-own-model) names, a pinned
 version's fallback to its alias, and a
 [failover alternate](recovery.md#serving-a-turn-from-a-permitted-alternate-model) all serve
-the turn at the agent's level. The [run endpoint pair resolver](runs.md#developer-slot-endpoints)
+the turn at the agent's level. The [run endpoint pair resolver](run-models.md#developer-slot-endpoints)
 also accepts an explicit alternate effort and refuses incompatible inherited
 levels. For existing conversation failover, the one exception is a failover that crosses onto
 a provider that does not accept the agent's level: that turn is asked with none, and its record

@@ -724,7 +724,7 @@ recurring_tasks:
 ```
 
 It is the operator's direction of 2026-09-19, off the same seven-day reading as
-[the developer mapping](runs.md#a-developer-model-chosen-by-the-items-label): the
+[the developer mapping](run-models.md#a-developer-model-chosen-by-the-items-label): the
 management roles on their own model were $317 of $1,431, and most of it was
 routine sweep passes. The lines are the operator's to paste into the project's
 own configuration by hand, because `.yoyodyne/` is a
@@ -797,7 +797,7 @@ for; on 2026-09-30 one pass that spanned a machine sleep held every pull for
 three and a half hours.
 
 **What bounds that spend is the session's own
-[`--budget`](runs.md#watching-instead-of-draining)**, which counts a firing's turns
+[`--budget`](watching-and-waiting.md#watching-instead-of-draining)**, which counts a firing's turns
 exactly as it counts a run it started or a stopped run it delivered — so a
 session given a budget stops on it rather than sweeping past it, and a session
 given none is bounded by the cadence and nothing else.
@@ -897,7 +897,7 @@ fires it, and returns to waiting. Before this, the wait ended only when the run
 did: on 2026-09-13 one run took twenty hours and the development manager's hourly
 task fired nothing in all of them. A session waiting out a redeploy goes on
 firing its tasks on their cadence for as long as it still hosts a run, because
-the [drain](runs.md#watching-instead-of-draining) is about the runs it hosts and not
+the [drain](watching-and-waiting.md#watching-instead-of-draining) is about the runs it hosts and not
 about the schedule. Once it hosts none it starts no new pass — the session that
 comes back takes it at its first pull, since the cadence is claimed durably —
 and it waits for a pass still taking its turns before it restarts, until the
@@ -991,7 +991,7 @@ no turn in flight on its conversation. See
 
 **The intake brake summons a development manager's task out of its cadence.**
 The first enabled task whose role is `development-manager` is the one the
-[failure-storm brake](runs.md#watching-instead-of-draining) fires the moment it trips,
+[failure-storm brake](watching-and-waiting.md#watching-instead-of-draining) fires the moment it trips,
 whether or not the task is due: the same conversation, the same turn bound, the
 same durable report, with the runs that blocked and the reason each blocked in
 the message that wakes her ahead of the task's own prompt. It is a firing like

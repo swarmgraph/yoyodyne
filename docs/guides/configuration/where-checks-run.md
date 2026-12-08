@@ -172,7 +172,7 @@ returning from the run: `yoyo run` prints its result only once the landing has
 ended, a `yoyo work` drain or a `--limit` returns only once every run it
 started has landed, and the restart a deployed build causes waits out every run
 the session started, landing included — up to
-[`redeploy_drain_limit`](runs.md#watching-instead-of-draining), past which the
+[`redeploy_drain_limit`](watching-and-waiting.md#watching-instead-of-draining), past which the
 landing checks are stopped and the landing is recorded as unverified. So a
 landing holds `yoyo run` and a drain or a `--limit` for up to
 `landing_check_timeout` times the number of landing checks — two hours a check

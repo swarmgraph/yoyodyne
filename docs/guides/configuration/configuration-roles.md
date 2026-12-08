@@ -170,7 +170,7 @@ agents:
 ```
 
 - **`lane`** is the tracker label the instance owns: one identifier-shaped word,
-  held to the rule a [slot's preferred label](runs.md#a-developer-slot-that-prefers-a-label)
+  held to the rule a [slot's preferred label](scheduling.md#a-developer-slot-that-prefers-a-label)
   is — letters, digits, dots, underscores, and hyphens, up to 64 bytes, compared
   exactly. **Two instances naming one lane are refused when the file loads**, and
   the refusal names both agents and the lane: a lane has one owner or it is not a

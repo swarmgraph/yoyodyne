@@ -27,9 +27,17 @@ code that loads and checks the file works.
   setting up a second account for the pool.
 - [Using MCP servers](guides/configuration/mcp-servers.md): declaring a server,
   choosing the tools each agent may ask for, and signing a server in.
-- [Configuring checks, scheduling, and what a run may spend](guides/configuration/runs.md):
-  the checks a change must pass, developer slots and models, and watching the
-  queue.
+- [Configuring the checks a change has to pass](guides/configuration/runs.md):
+  which checks a run executes, how long they may take, and a check that could
+  not run.
+- [Scheduling ready work](guides/configuration/scheduling.md): how many runs
+  start at once, developer slots that prefer a label, and when a setting takes
+  effect.
+- [The models a run is given](guides/configuration/run-models.md): developer
+  slot endpoints, and the developer's, the reviewer's and the conflict model.
+- [Watching and waiting](guides/configuration/watching-and-waiting.md):
+  watching the queue, and pull requests waiting for a person or the team's
+  branch.
 - [The environment a check runs in, the dependencies it needs, and the environments a work item asks for](guides/configuration/check-environment.md):
   what a check may see and leave behind, installing dependencies, and the
   environments a work item's criteria need.
@@ -100,9 +108,9 @@ it.
 
 ### [How long a check may take](guides/configuration/runs.md#how-long-a-check-may-take)
 
-### [Scheduling ready work](guides/configuration/runs.md#scheduling-ready-work)
+### [Scheduling ready work](guides/configuration/scheduling.md#scheduling-ready-work)
 
-### [A developer slot that prefers a label](guides/configuration/runs.md#a-developer-slot-that-prefers-a-label)
+### [A developer slot that prefers a label](guides/configuration/scheduling.md#a-developer-slot-that-prefers-a-label)
 
 ### [Running a work item against the workflow definition](guides/configuration/publishing.md#running-a-work-item-against-the-workflow-definition)
 
