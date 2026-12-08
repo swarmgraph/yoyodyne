@@ -10,39 +10,25 @@ covers:
     - internal/orchestrator/mergequeuesplit.go
     - internal/orchestrator/mergequeuelandedwith.go
     - internal/orchestrator/mergequeuecodebatch_test.go
-checked_at: b27b82b93c7c3707ebaac0147a6172284be9751d
+checked_at: f406a69842f92c46f36649519332c43a106e4f2a
+parent: merge-queue
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-11-28T02:17:36.60846Z
-      reason: 'Answers yoyodyne-ifd.429.317 and the Lead Product Manager''s report 1075017c: several approved code entries share one merge queue candidate up to a setting (default 4, bounds 1 to 8 held in code), none sharing a file and priority 0 never mixed. One review and one check bind to the combined commit. A failure is halved until one entry fails on its own candidate; every part gets fresh checks and review. It shares the several-entry record with document batching and lifts the merge queue design''s earlier rejection of landing code together.'
-    - action: amended
-      by: architect
-      at: 2026-11-29T15:29:05.38301Z
-      reason: 'Approved amendment-e6514cad30767dcc852d8403c73c418d from the developer on splitting a failing candidate (yoyodyne-ifd.429.317.3): the daily figures were said to ''add'' to figures the queue does not keep. The section now says the split piece builds them. Read at main 573dbb9aaeae.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T22:13:18.265925Z
-      reason: 'yoyodyne-ihd7.8: adds the code this design covers, so its part description can be checked against the code. The design named no covered code. Listing the code folder at main b27b82b93c7c found the merge queue''s code inside the orchestrator folder; the four files listed are those whose names match this design''s sections (choosing which entries share a candidate, splitting a failing one, recording what landed together, and the tests for code landed together). Their content was not read. The section''s text is copied unchanged; only the list of covered code is new.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-11-28T02:17:36.60846Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4311, for document-4311.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-11-29T15:29:05.38301Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4424, for document-4424.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-12-03T22:13:18.265925Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4962, for document-4962.1 under the automatic approval policy
+revision: 3
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-03T22:13:18.265925Z
+    reason: 'yoyodyne-ihd7.8: adds the code this design covers, so its part description can be checked against the code. The design named no covered code. Listing the code folder at main b27b82b93c7c found the merge queue''s code inside the orchestrator folder; the four files listed are those whose names match this design''s sections (choosing which entries share a candidate, splitting a failing one, recording what landed together, and the tests for code landed together). Their content was not read. The section''s text is copied unchanged; only the list of covered code is new.'
+approved:
+    policy: approvals.designs
+    revision: 3
+    by: harness
+    at: 2026-12-08T04:35:39.879154Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5574, for document-5574.1 under the automatic approval policy
 ---
 # Purpose
+
+Part of: merge-queue
 
 This design answers the item for landing several approved changes in one checked candidate (yoyodyne-ifd.429.317). It serves the milestone goal of a week on this repository in which no hour passes with ready work waiting and a developer slot idle ([milestone goals](../product/milestone-goals.md)), and the goal to integrate successful work automatically. On November 27, 2026 developer runs had about 33 changes approved between 08:32 and 14:41 PST while the merge queue landed 17. By evening 25 changes had landed that day, a median of 18 minutes apart, while 18 approved changes waited and all four developer slots stood empty. The queue checks and lands one code candidate at a time, so landing, not development, is now the limit.
 
