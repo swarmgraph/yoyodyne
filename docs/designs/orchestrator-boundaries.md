@@ -9,93 +9,26 @@ covers:
     - internal/runstate
     - internal/developerslot
     - internal/cli/run.go
-checked_at: d7b37999fed3cbd2d06b384cce12d32f1599ba69
+checked_at: 11b6ba6375e6e313c125e0d10a9579bc303bcae5
+built: partly built
+parent: developer-runs
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-10-15T20:04:00.548696Z
-      reason: Names the boundaries internal/orchestrator is split along, the shared continuation operations, what the run-state package owns, how the split meets configurable workflows, and the rule that makes each admitted change move its own boundary; written from reads at 348e9a43. The shared command-line constructors are left for the next revision.
-    - action: amended
-      by: architect
-      at: 2026-10-15T20:48:01.031593Z
-      reason: 'yoyodyne-ifd.437.27: finishes the orchestrator split. Names the package each remaining boundary moves to (internal/integration, internal/mergequeue, internal/documentlanding, internal/rolepass) and lists the shared command-line constructors and their owners, from reads of internal/cli/run.go and cli.go at ed48d235. The responsibilities, the owner of the shared rules, the fit with configurable workflows, the first boundary to move and the rule on admitted work were already recorded in the first revision.'
-    - action: amended
-      by: architect
-      at: 2026-10-25T18:44:56.634718Z
-      reason: 'Follows the design for one owner for each guarantee, as that design says: operation 4 reserves a developer slot through the one reservation of its guarantee 3 rather than reading whether one is free, and a run paused on unfinished work takes its slot through the same reservation. Nothing else in this section changes. Written from a read at main 22aa9a32.'
-    - action: amended
-      by: architect
-      at: 2026-10-31T05:30:49.169906Z
-      reason: 'yoyodyne-ifd.428.126.4.12: rules that run storage may take types and constants from the tracker''s package to store what the tracker client hands it, but never calls the tracker or decides about its store, and that the tracker''s package never imports run storage. Names one build piece: a check in make test with a list of exceptions that may only shrink, which first reads the three files not read here. Written from reads of trackerreading.go, trackerslowcall.go and trackerstoresquash.go at main be20dec3.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T16:31:57.846848Z
-      reason: 'Brings the design into line with main 939bc805: names internal/developerslot as the existing owner of slot assignment and retires the orchestrator''s free slot count rather than moving it; adds the GitHub identity path (githubidentity.go) as a fifth continuation path with its own closing copy and take up count; notes the planned packages do not exist yet; rewords hyphenated words. Part of the review of every design against the code.'
-    - action: amended
-      by: architect
-      at: 2026-11-23T16:52:31.888087Z
-      reason: 'Replaces the revision the reviewer returned: the rule forbade methods of the tracker''s package that run storage already calls. Calls that answer only from the values they are given are allowed by a named list, and the planned check resolves types so it sees methods and embedded types in every file. The byte count formatter meets the same test, so it joins the list. Written from reads of the code at main 4e6572cd; the files not read are named as unread. Part of the review of every design against the code.'
-    - action: amended
-      by: architect
-      at: 2026-11-23T21:42:54.578566Z
-      reason: 'Part of the review of every design against the code: brings the command line constructors into line with internal/cli/run.go at main 4e6572cd. Corrects the counts of stores and forge clients, names withTrackerRecords in place of the function that is gone, adds the intent repository''s worktree manager, the merge queue driver, the routed reviewer and team spending, says the state marker and first binding are what a first start asks for, and lists what was not read.'
-    - action: amended
-      by: architect
-      at: 2026-11-24T01:36:44.111179Z
-      reason: 'Part of the review of every design against the code: adds the repair decided from feedback on a pull request whose run has ended to the things that look like continuations and are not, with what it uses, how its slot is taken, and the early read of free slots it still has to lose. Nothing else in the section changes. Written from main 59deff3d.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T23:51:23.814401Z
-      reason: 'yoyodyne-ihd7.8: adds the list of code this design describes. At main 11140936a4 the design names the scheduler package, run storage, the developer slot package and the command line file that builds shared stores; those four exist. The five boundary packages it names are not created yet, as the design allows, so they are not listed. The section text is unchanged.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-10-15T20:04:00.548696Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1036, for document-1036.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-10-15T20:48:01.031593Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1040, for document-1040.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-10-25T18:44:56.634718Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1734, for document-1734.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-10-31T05:30:49.169906Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2026, for document-2026.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-11-22T16:31:57.846848Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3477, for document-3477.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 5
-      by: harness
-      at: 2026-11-23T16:52:31.888087Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3697, for document-3697.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 6
-      by: harness
-      at: 2026-11-23T21:42:54.578566Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3700, for document-3700.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 7
-      by: harness
-      at: 2026-11-24T01:36:44.111179Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3799, for document-3799.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 8
-      by: harness
-      at: 2026-12-03T23:51:23.814401Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4993, for document-4993.1 under the automatic approval policy
+revision: 9
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-03T23:51:23.814401Z
+    reason: 'yoyodyne-ihd7.8: adds the list of code this design describes. At main 11140936a4 the design names the scheduler package, run storage, the developer slot package and the command line file that builds shared stores; those four exist. The five boundary packages it names are not created yet, as the design allows, so they are not listed. The section text is unchanged.'
+approved:
+    policy: approvals.designs
+    revision: 9
+    by: harness
+    at: 2026-12-08T08:08:39.627347Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5609, for document-5609.1 under the automatic approval policy
 ---
 # How internal/orchestrator is split, one admitted change at a time
+
+Part of: developer-runs
 
 ## Why this exists
 
