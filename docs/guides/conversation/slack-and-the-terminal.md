@@ -6,17 +6,27 @@ covers:
     - internal/chat
     - internal/console
     - internal/slack
-checked_at: 13f2b3178cce64ae49da0fd220e9cc69a8697e31
+checked_at: 21a9c9e319a65339259703e4d5f6c47d7d1fcf5b
 built: built
+parent: conversations
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-06T23:30:00Z
-      reason: moved from docs/conversation.md into the guides folder and split by reader, so no file is over about 60 KB
+revision: 1
+changed:
+    action: created
+    by: architect
+    at: 2026-12-06T23:30:00Z
+    reason: moved from docs/conversation.md into the guides folder and split by reader, so no file is over about 60 KB
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-08T15:18:46.162052Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5666, for document-5666.1 under the automatic approval policy
 ---
 
 # The conversation from Slack and on a terminal
+
+Part of: conversations
 
 For an operator typing in `yoyo chat` or talking to the Lead Product Manager
 from Slack. It answers which keys do what, how a long paste and a reply as it is
