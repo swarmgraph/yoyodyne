@@ -10,30 +10,25 @@ covers:
     - scripts/cut-release.sh
     - scripts/cut-release-test.sh
     - scripts/release-body.sh
-checked_at: e7a1195edec4b6c06bc5a3a50b006c61dd8e34a4
+checked_at: 3117a9627569914262a3dba28b361be4967b8436
+parent: releases
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-11-20T20:11:47.8801Z
-      reason: 'yoyodyne-k3gj: the alpha releases design, written again after the first version was refused for one coined phrase. It covers alpha numbering, one notes file per version, notes kept current in the harness state after each landing with no role turn, the review list from fixed item notes, the operator''s mark as his own act, the final tag at the marked alpha''s commit, the wait that holds no slot, and seven build pieces.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T17:07:58.183101Z
-      reason: 'yoyodyne-ihd7.8: records the code this design covers, the three release scripts it rests on and the tests beside two of them, listed at main e7a1195edec4. The section is resent word for word; nothing the design says changes. The release workflow and the harness''s cut code are left out until read.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-11-20T20:11:47.8801Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3223, for document-3223.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-12-03T17:07:58.183101Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4658, for document-4658.1 under the automatic approval policy
+revision: 2
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-03T17:07:58.183101Z
+    reason: 'yoyodyne-ihd7.8: records the code this design covers, the three release scripts it rests on and the tests beside two of them, listed at main e7a1195edec4. The section is resent word for word; nothing the design says changes. The release workflow and the harness''s cut code are left out until read.'
+approved:
+    policy: approvals.designs
+    revision: 2
+    by: harness
+    at: 2026-12-08T11:25:46.539587Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5635, for document-5635.1 under the automatic approval policy
 ---
 # Releases go out first as alphas
+
+Part of: releases
 
 Today every release tag is a final version, `vX.Y.Z`, and the next release's notes are drafted once and then go stale: `docs/releases/v0.6.0.md` was drafted on September 23 and never refreshed while hundreds of items closed after it. The operator asked on November 9 for a clear list of changes to try by hand before a release goes from alpha to its final tag. This design says how releases are numbered, how their notes stay current without a role spending a turn on it, where the review list lives and who writes it, how the operator marks it done, and how the release cut reads that mark.
 
