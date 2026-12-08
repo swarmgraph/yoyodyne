@@ -199,7 +199,7 @@ A redirection is about one item. A directive is about the product: it is
 recorded for the product rather than for the agent you happened to say it to, so
 it reaches every run of every item, in this process and in any other. That is
 what `yoyo directive`, `/directive`, and a reply in a work item's
-[Slack thread](../../reporting.md#reporting-into-slack) write, and it is the same
+[Slack thread](../reporting/reporting-into-slack.md#reporting-into-slack) write, and it is the same
 record every run reads before it starts, before it resumes, and before it puts a
 change through the step that would integrate it. Which of the three it arrived
 through changes nothing about it downstream.
@@ -252,7 +252,7 @@ answers and in your words, and the directive's own record is told which item it
 became. `/directives` then shows it as carried out, with the identifier of the
 work, so what came of a directive is readable from the record rather than from
 whoever remembers. A directive you gave in a
-[Slack thread](../../reporting.md#reporting-into-slack) is answered in that thread at
+[Slack thread](../reporting/reporting-into-slack.md#reporting-into-slack) is answered in that thread at
 the same moment, tagging you, which is how a reply that turned into a work item
 tells you which one.
 

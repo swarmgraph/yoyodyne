@@ -205,7 +205,7 @@ Three steps, in this order:
 
 **`yoyo setup` does step 2 for you**, as questions: the tracker, the
 configuration, the checks, the tracker's sync remote, the artifact-home indexes,
-optionally [reporting into Slack](docs/reporting.md#reporting-into-slack), the
+optionally [reporting into Slack](docs/guides/reporting/reporting-into-slack.md#reporting-into-slack), the
 [dolt the tracker's server mode needs](docs/guides/setting-up.md#the-harnesss-own-dolt), and,
 on macOS, a [launch agent](docs/guides/starting-and-stopping.md)
 that starts the product with the machine, ending with `yoyo doctor`. It asks before each step, changes nothing already

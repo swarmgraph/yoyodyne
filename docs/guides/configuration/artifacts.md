@@ -194,7 +194,7 @@ project is shown what it names and nothing else.
 **What Yoyodyne itself carries**, from that set, is `README.md`; the six
 operator documents the README split put beside it — [the conversation guide](../conversation/the-conversation.md), every file of it, [how work flows](../../work.md), now a list of the guides under
 `docs/guides/work`, and six of those guides, [what comes back to
-you](../reporting/README.md), every file of it and what is still in `docs/reporting.md`, [artifacts, goals, and invariants](../../artifacts.md),
+you](../reporting/README.md), every file of it, [artifacts, goals, and invariants](../../artifacts.md),
 [operations and recovery](../../operations.md), and the four guides to [working on yoyo
 itself](../developing-yoyo/running-the-checks.md): running the checks,
 [what the checks hold](../developing-yoyo/what-the-checks-hold.md), [cutting a
