@@ -1,7 +1,7 @@
 ---
 id: what-the-checks-hold
 kind: guide
-title: 'What yoyo''s checks hold a change to, besides its own code'
+title: What yoyo's checks hold a change to, besides its own code
 covers:
     - internal/composition
     - internal/doclink
@@ -12,17 +12,26 @@ covers:
     - internal/rolecapability
     - CLAUDE.md
     - AGENTS.md
-checked_at: b77c8d48974c0b9132682b0235dda6782ad997ec
+checked_at: 21a9c9e319a65339259703e4d5f6c47d7d1fcf5b
 built: built
+parent: checks
 status: active
-revision: 0
+revision: 1
 changed:
     action: created
     by: architect
     at: 2026-12-07T01:48:12Z
-    reason: 'Moved from docs/developing-yoyo.md when that guide was split by reader into four guides under docs/guides/developing-yoyo, each under 60 KB.'
+    reason: Moved from docs/developing-yoyo.md when that guide was split by reader into four guides under docs/guides/developing-yoyo, each under 60 KB.
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-08T15:13:51.594106Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5662, for document-5662.1 under the automatic approval policy
 ---
 # What yoyo's checks hold a change to, besides its own code
+
+Part of: checks
 
 For someone changing yoyo itself who is writing a test, adding output an
 operator reads, or has a check failing on something other than the Go code. It

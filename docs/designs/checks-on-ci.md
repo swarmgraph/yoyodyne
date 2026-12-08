@@ -9,84 +9,25 @@ covers:
     - internal/publish/cichecks.go
     - internal/orchestrator/cichecks.go
     - internal/orchestrator/ciconflict.go
-checked_at: 1647b949be6e0738acba63ec42ceb7f71caed861
+checked_at: 21a9c9e319a65339259703e4d5f6c47d7d1fcf5b
+parent: checks
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-10-14T04:19:53.595166Z
-      reason: 'yoyodyne-ifd.429.63: Mason''s direction of October 5. An earlier copy (document-756.1) was reported published by run-2a0fffa7 but never reached main in more than a day, so this copy is written again from scratch against main at ca07798b; if the earlier pull request is found, this revision replaces it.'
-    - action: amended
-      by: architect
-      at: 2026-11-15T04:36:43.903228Z
-      reason: 'Answers the reviewer''s finding on run-f76cf179: with checks on CI, the rule that review waits for every required check governs the review before integration; a merge-queue candidate follows the merge-queue design, where the second review runs beside the wait and a failing required check stops it, and a required check cancelled, skipped or never started is asked to run once more before the local fallback. Read whole at e3b627a4.'
-    - action: amended
-      by: architect
-      at: 2026-11-18T16:42:25.905442Z
-      reason: 'yoyodyne-ifd.437.70: the short local check names exact commands from the project''s checks list, as the landed setting requires (amendment-07077ea5, report decf67ef); required check names must be the forge''s own names, and a required check that never starts on three runs in a row files a warning for the development manager (report f8a0276f, new build 9); a CI failure''s output is held to 8 KiB in total across failing checks, the run record''s limit, instead of 16 KiB each (amendment-15e93515, report 4232f3eb). Read whole at main 160942a0.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T07:10:53.165106Z
-      reason: Brought into line with the code at main 94f2620cb45e, from the second comparison reading for the checks group. The opening is no longer written as today; the queue stage names the narrowed local race check where no required check is a race check, and the capacity bullet counts its permit; the verification rule sentence is recorded as added on November 5; builds 6, 7 and 9 are marked partly or not built; CI is never narrowed by the harness, and the repository's own race skip is named.
-    - action: amended
-      by: architect
-      at: 2026-11-22T13:40:14.166821Z
-      reason: 'Answers the reviewer on run-26ba99a6: the section on a failed check whose output cannot be read said the handling was built. On main the harness still runs the full local checks when such output cannot be read. The colour code fix (yoyodyne-ifd.429.239) is only on its branch, so it is marked not yet built. A log still unreadable after it lands keeps the local rerun and is reported once. Read at main 4fb999d4, including cichecks.go.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T01:47:16.277965Z
-      reason: Answers the reviewer on run-af1419be (pull request 3622). The section on evidence bound to the reviewed revision and build 7 now say each passing CI result is recorded with its commit and the workflow digest, as cichecks.go does, and that reliance on it by integration outside the merge queue is not confirmed. The section on unreadable output now describes what the built list says, and the rejected alternative that contradicted it is reworded. 'At the look that finds it' is replaced. Nothing else changes.
-    - action: amended
-      by: architect
-      at: 2026-12-04T02:14:22.983754Z
-      reason: 'yoyodyne-ihd7.8: names the code this design describes, read at main fdaf084e: the setting (config/cichecks.go), reading the forge''s check results (publish/cichecks.go), the wait and fallback (orchestrator/cichecks.go), and the conflict check that ends the wait (orchestrator/ciconflict.go). The merge queue''s own CI files belong to the merge queue design. The section''s text is unchanged.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T20:55:06.424465Z
-      reason: 'Approved amendment-915e4b68: the line said reading main''s result from the forge waits on a ruling this design will carry. The ruling is in the main-checks-from-the-forge design, and once yoyodyne-ifd.429.306 closes the work is built. The line moves to the built list and points to that design. Nothing else changes. Read at main 7398b1fe.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-10-14T04:19:53.595166Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 878, for document-878.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-11-15T04:36:43.903228Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2757, for document-2757.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-11-18T16:42:25.905442Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3021, for document-3021.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-11-22T07:10:53.165106Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3425, for document-3425.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-11-22T13:40:14.166821Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3450, for document-3450.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 5
-      by: harness
-      at: 2026-12-04T01:47:16.277965Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4738, for document-4738.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 6
-      by: harness
-      at: 2026-12-04T02:14:22.983754Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5040, for document-5040.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 7
-      by: harness
-      at: 2026-12-04T20:55:06.424465Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5129, for document-5129.1 under the automatic approval policy
+revision: 8
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-04T20:55:06.424465Z
+    reason: 'Approved amendment-915e4b68: the line said reading main''s result from the forge waits on a ruling this design will carry. The ruling is in the main-checks-from-the-forge design, and once yoyodyne-ifd.429.306 closes the work is built. The line moves to the built list and points to that design. Nothing else changes. Read at main 7398b1fe.'
+approved:
+    policy: approvals.designs
+    revision: 8
+    by: harness
+    at: 2026-12-08T15:14:59.734676Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5664, for document-5664.1 under the automatic approval policy
 ---
 # Checks on CI: a short local check, the full suite on the forge before review, and a switch back to local checks
+
+Part of: checks
 
 Without this design every change is tested in full on this machine before review (`make fmtcheck`, `make test`, `make race`, `make vet`, 15 to 30 minutes or more when four runs go at once, and the main cause of checks stopped by their time limit), and then again by CI. The repository is public, so CI time costs nothing. Mason directed on October 5 that most of a run's testing move to CI. This design says how, and how to switch back. This repository has run with the switch on since its configuration was written (`.yoyodyne/config.yaml`, `execution.ci_checks`).
 
