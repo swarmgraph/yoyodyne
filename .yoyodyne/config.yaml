@@ -42,7 +42,9 @@ product:
   # docs/guides/configuration is listed here: a guide added to one of those
   # folders is added here too, or the Lead Product Manager is not shown it. A
   # listed path that does not exist is skipped without a word, so a guide that
-  # moves is repointed here in the same change. When the whole list is more
+  # moves is repointed here in the same change. make test fails, naming the
+  # file, on a guide in those folders missing here or a path here that does not
+  # exist (internal/composition/shippeddocs_test.go). When the whole list is more
   # than a provider accepts, the briefing leaves the longest of these out first
   # and says which, so a long list costs room rather than failing a turn.
   shipped_documentation:
@@ -60,6 +62,7 @@ product:
     - docs/guides/providers/what-a-provider-session-is-held-to.md
     - docs/guides/configuration/setup.md
     - docs/guides/configuration/agents.md
+    - docs/guides/configuration/conversations-and-reach.md
     - docs/guides/configuration/several-claude-accounts.md
     - docs/guides/configuration/artifacts.md
     - docs/guides/configuration/goals.md
