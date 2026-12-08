@@ -19,84 +19,26 @@ covers:
     - internal/readmodel/designwait.go
     - internal/readmodel/passedover.go
     - internal/chat/designhold.go
-checked_at: e2cd76fd692e750ca012eef874abe2354e30e0d2
+checked_at: 80e84103583c10237568e9f3c70d6705514b794c
+built: partly built
+parent: backlog-order-and-scheduler
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-10-12T18:47:06.923991Z
-      reason: 'yoyodyne-pdu - records the October 11 ruling on holding an item until its design is readable: Mason''s eight points of September 30, the three practices from the case of the listing that timed out, the wake while the architect''s conversation is busy, the age report for P0 items, and how a known prerequisite is held before developer selection; resent with the joined words the word check refuses written as ordinary words'
-    - action: amended
-      by: architect
-      at: 2026-11-19T16:07:41.070431Z
-      reason: Replaces the retired word 'gate' in its one place in the prose, 'The gate protects only work that is marked', with 'The hold', the design's own name for it, under the operator's November 8 rule against the word (part of the coined-vocabulary replacement, yoyodyne-ifd.437.21). The file name and id keep the word because stored names are exempt. Nothing else changes.
-    - action: amended
-      by: architect
-      at: 2026-11-22T03:11:22.563739Z
-      reason: The design said the architect removes the needs-design label and writes an item's design field; the architect's tools can change no work item, and neither action was built. The label now comes off when a document naming the item among those it answers lands, recorded by the harness, with the development manager removing it by hand until that is built. The design field route is dropped. Written whole from a read at main 2e9db6e7d; part of the design review against the code.
-    - action: amended
-      by: architect
-      at: 2026-11-22T20:33:54.438698Z
-      reason: 'States which of the hold''s builds exist, from a read of the backlog ordering, the architect''s wake and the P0 wait report at main 136bd9734: the selection rule, the wake and the report are built; removal on landing and the instruction clause are not; a developer''s raise and the display are not yet checked. Adds build 7: three harness texts still tell the architect to remove the label or write the item''s design field, which the November 22 revision dropped. Part of the design review against the code.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T22:06:37.945387Z
-      reason: 'Marks the display half of build 5 built, from a read of the read model at main f50f9e66: the factory problems section lists each item waiting on design as the architect''s, with the time first seen in local time and its age, or says no time is recorded, P0 items first then the longest waiting. The daily digest and build 2 stay unchecked. Every other build is unchanged. Part of the design review against the code.'
-    - action: amended
-      by: architect
-      at: 2026-12-02T20:28:03.898041Z
-      reason: Designs before a developer starts (yoyodyne-ihd7.6) landed on main at 7e3a225f8d94. This section now says, from the landed wake code, that held items are listed in backlog order, the architect is asked to take those nearest the front first, and an item is woken for again once each time it comes within twice the developer seats of the front. It replaces my earlier revision, which the merge queue's reviewer handed back for calling that work unfinished. Build 4 stays as written.
-    - action: amended
-      by: architect
-      at: 2026-12-03T23:07:34.815673Z
-      reason: 'yoyodyne-ihd7.8: adds the list of code this design describes, read at main 11140936a4: the backlog''s hold on labelled items, the label''s name, the pipeline''s refusal to start one, taking the label off when a design lands, the wake''s order, the wait and its P0 report, the architect''s wake, the developer''s raise in landing, the run state records, the factory problems display, and the instructions each role is given about the label. The section is copied word for word, so nothing else changes.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T18:31:51.589332Z
-      reason: 'yoyodyne-jaxl point 4: the harness already takes the needs-design label off when an architect''s document answering the item lands (internal/orchestrator/needsdesignlift.go, from yoyodyne-2kr.10), read at main 115519bdb5. The lifting section and build 3 now say so, including that a landed revision whose reason opens with the item''s identifier also counts; the development manager removes the label only where the harness''s write failed. Build 7 now says which harness texts are corrected and which still name the old route. The Builds heading becomes Build pieces. Covers adds the orchestrator''s landing messages and the read model''s text for work left behind at a pull.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-10-12T18:47:06.923991Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 761, for document-761.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-11-19T16:07:41.070431Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3091, for document-3091.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-11-22T03:11:22.563739Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3376, for document-3376.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-11-22T20:33:54.438698Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3546, for document-3546.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-11-22T22:06:37.945387Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3590, for document-3590.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 5
-      by: harness
-      at: 2026-12-02T20:28:03.898041Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4460, for document-4460.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 6
-      by: harness
-      at: 2026-12-03T23:07:34.815673Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4989, for document-4989.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 7
-      by: harness
-      at: 2026-12-04T18:31:51.589332Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5105, for document-5105.1 under the automatic approval policy
+revision: 8
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-04T18:31:51.589332Z
+    reason: 'yoyodyne-jaxl point 4: the harness already takes the needs-design label off when an architect''s document answering the item lands (internal/orchestrator/needsdesignlift.go, from yoyodyne-2kr.10), read at main 115519bdb5. The lifting section and build 3 now say so, including that a landed revision whose reason opens with the item''s identifier also counts; the development manager removes the label only where the harness''s write failed. Build 7 now says which harness texts are corrected and which still name the old route. The Builds heading becomes Build pieces. Covers adds the orchestrator''s landing messages and the read model''s text for work left behind at a pull.'
+approved:
+    policy: approvals.designs
+    revision: 8
+    by: harness
+    at: 2026-12-08T05:29:43.168678Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5592, for document-5592.1 under the automatic approval policy
 ---
 # Holding an item until its design is readable
+
+Part of: backlog-order-and-scheduler
 
 ## What this is for
 
