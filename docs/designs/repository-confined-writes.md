@@ -6,61 +6,25 @@ supports:
     - v1-goals
 covers:
     - internal/repowrite
-checked_at: eba0f22103255b649cd5cdb5d35ea5b1260c064e
+checked_at: 4623f8889600829d92dfd079cac049f459b66805
+parent: developer-runs
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-08-23T04:09:30Z
-      reason: promoted from the operator's V1 scope-reconciliation brief on repository-confined writes, under the 2026-08-22 mandate; deviations from the brief recorded in the promotion decision
-    - action: amended
-      by: architect
-      at: 2026-10-14T14:13:52.801041Z
-      reason: Rewritten whole for containment against directory moves and late hard links, because the earlier copy kept by the harness could not be sent again from this conversation. Adds the checks of the held directory on both sides of every change, publishing new files rather than writing existing ones in place, the supported platforms with a fixed list of refusal reasons, the state directory as a root, and table rows for moved directories and added links across every writer. The invariant's matching additions wait until invariants can be sent from a conversation (yoyodyne-0bj).
-    - action: amended
-      by: architect
-      at: 2026-10-20T13:01:21.273322Z
-      reason: 'Makes two changes the developer on the confined writers rebuild (yoyodyne-xdj) proposed and the architect approved on 20 October: a child process''s log is fed through a pipe the harness appends from with the batch checks, never through a descriptor handed to the child (amendment-cd567551); test hooks are compiled into the package but refuse to be set outside a test binary (amendment-7a92c2cf). The rest of the text is unchanged.'
-    - action: amended
-      by: architect
-      at: 2026-11-19T17:41:30.561837Z
-      reason: Replaces the retired word 'gate' under the operator's November 8 rule, as part of replacing the retired words in the governed documents (yoyodyne-ifd.437.21). The section 'The gate' is renamed 'When other v1 code may be built', and its five other uses become 'hold' and 'lifted'. Its meaning is unchanged, and nothing else in the document changes. Written from main 1879aa6c6.
-    - action: amended
-      by: architect
-      at: 2026-11-22T06:04:54.212799Z
-      reason: 'Brings the design into line with the code at main 62d9a16a5, from the second comparison reading of the checks designs. Adds what is built and what is not: most state stores write with plain file calls, the Slack log descriptor goes to its child, the writer cuts files in place, and none of the descriptor walk or link checks exist. The standing rule stays. Adds an eight step build order (pipe, replacement, a shrinking list of direct writers in make test, the stores, locks, then strengthening) and how review holds the rule meanwhile.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T15:50:40.661857Z
-      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers, the confined writer package and its shared test tables, listed at main eba0f2210325. The section is resent word for word; nothing the design says changes. The whole rewrite owed for the confined writes item waits until epic mode ends.'
-approvals:
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-10-14T14:13:52.801041Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 938, for document-938.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-10-20T13:01:21.273322Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1344, for document-1344.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-11-19T17:41:30.561837Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3120, for document-3120.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-11-22T06:04:54.212799Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3410, for document-3410.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 5
-      by: harness
-      at: 2026-12-03T15:50:40.661857Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4640, for document-4640.1 under the automatic approval policy
+revision: 6
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-03T15:50:40.661857Z
+    reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers, the confined writer package and its shared test tables, listed at main eba0f2210325. The section is resent word for word; nothing the design says changes. The whole rewrite owed for the confined writes item waits until epic mode ends.'
+approved:
+    policy: approvals.designs
+    revision: 6
+    by: harness
+    at: 2026-12-08T20:25:46.642584Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5719, for document-5719.1 under the automatic approval policy
 ---
 # Repository-confined writes: physical containment for every owned writer
+
+Part of: developer-runs
 
 ## What this is for
 
