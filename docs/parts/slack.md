@@ -5,22 +5,23 @@ title: 'Slack: the channel that reports the work and carries replies and questio
 supports:
     - design-document-upkeep
 covers:
-    - internal/slack/sink.go
-    - internal/slack/conversation.go
-    - internal/slack/inbound.go
-checked_at: 5c2ddeaf1bafb2ae675e3eb65f7cfd17905801f4
+    - internal/slack
+    - internal/cli/slack.go
+    - internal/doctor/slack.go
+checked_at: 73922587ea0e3c686c71460df6b51f7b6314b69b
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-03T21:10:51.656989Z
-      reason: 'Part description for Slack under the part descriptions item (yoyodyne-ufy5). Written from three files read at main 5c2ddeaf1baf: the conversation code whole, and the first parts of the sending code and the incoming message code. It covers only those three files and says what was not read, so it claims nothing about the connection, supervision or launch code.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-12-03T21:10:51.656989Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4902, for document-4902.1 under the automatic approval policy
+revision: 1
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-08T10:53:22.735432Z
+    reason: Widens what the Slack part covers from three files to the whole Slack folder, the Slack command and its doctor check, which is what the Slack reporting design covers. Under the documents design a design covers only code inside its parent's, so the design can be placed under this part only once this lands (placement work, yoyodyne-okuj). The section now says the wider code is covered but not yet described.
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-08T10:53:22.735432Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5627, for document-5627.1 under the automatic approval policy
 ---
 # Slack
 
@@ -95,13 +96,24 @@ The channel is a view of the records, never the record itself. Everything it say
 
 ## Where its code is
 
-This description was written from three files in the Slack folder, read at main commit 5c2ddeaf1baf:
+This part covers the whole Slack folder, the command that starts and stops the Slack process, and the doctor check that reports on it. The description above was written from three files in the folder, read at main commit 5c2ddeaf1baf:
 
 - **The sending code:** the process, its passes, the status marks and the pacing. Read in part.
 - **The conversation code:** carrying a message to the Lead Product Manager and bounding the wait. Read whole.
 - **The incoming message code:** turning replies into directives or questions, and who may steer. Read in part.
 
-The folder holds about thirty more code files that are not yet described here. Among them are the live connection, supervision and launch, the queue of waiting messages, catching up after a long outage, decisions asked in direct messages, messages addressed to the app, and strangers.
+The rest of the folder is covered but not yet described here. Going by the file names at main commit 73922587ea0e, it holds:
+
+- the live connection to Slack and the calls made to it;
+- supervision and launch, including the platform-specific launch code;
+- the queue of waiting messages and the shared pacing;
+- catching up after a long outage, and the feed that reads the durable records;
+- decisions asked in direct messages, messages addressed to the app, and strangers;
+- the process's saved state, its heartbeat and its presence;
+- the notices for stalls, provider outages, failing tasks, operator interventions and suggested improvements;
+- the cache of work item titles.
+
+What those files do is not described until someone reads them, and nothing in the sections above is claimed for them.
 
 ## How to test it
 
