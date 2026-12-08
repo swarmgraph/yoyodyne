@@ -4218,8 +4218,18 @@ pulling:
 		// is started beside it. It is seeded from every item in flight anywhere —
 		// this pass's own runs and another process's alike — and grows as this
 		// pull starts things.
+		//
+		// A run whose last continuations came back without taking it up is left
+		// out: no process is behind it and nothing has carried it on since, so
+		// there is no work going for anything to race, and the sweep stops it for
+		// the development manager once the row reaches its bound
+		// (settleUnrecordedUpdate). Should it go on after all, the promotion lease
+		// and the replay keep the two changes apart, as they always do.
 		flight := newInFlight()
 		for id, run := range occupied {
+			if _, unrecorded := run.CurrentUnrecordedContinuations(); unrecorded {
+				continue
+			}
 			flight.take(read.items[id], run.RunID)
 		}
 		for id, run := range waitingRuns {

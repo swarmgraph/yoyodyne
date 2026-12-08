@@ -553,8 +553,11 @@ func printUpdates(stdout, stderr io.Writer, updates []orchestrator.UpdateContinu
 		if update.Retired {
 			what = "run retired after its item merged"
 		}
+		if update.Stopped {
+			what = "stopped for the development manager"
+		}
 		fmt.Fprintf(stdout, "%s (%s): %s\n", update.RunID, update.WorkItemID, what)
-		if update.Retired || !update.Continued {
+		if update.Retired || !update.Continued || update.Stopped || (update.Outcome != nil && update.Outcome.RunID == "" && update.Detail != "") {
 			if update.Detail != "" {
 				fmt.Fprintf(stdout, "  %s\n", update.Detail)
 			}
