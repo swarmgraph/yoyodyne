@@ -10,104 +10,26 @@ covers:
     - internal/runstate/routing.go
     - internal/runstate/launch.go
     - internal/orchestrator/mergequeueworker.go
-checked_at: 695c04b3e4b5a638b18d7e676276cbd4c78615c6
+checked_at: 3172fa666150afa3a279032410a44b114518c961
+built: built
+parent: developer-runs
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-08-23T16:39:19Z
-      reason: promoted from the operator's multi-model execution and account routing brief under the 2026-08-22 mandate; deviations recorded in the promotion, with the capacity-blocked state carried as deviation-to-implement from the observability promotion
-    - action: amended
-      by: architect
-      at: 2026-09-07T00:30:00Z
-      reason: yoyodyne-ifd.306 - conversation account failover designed, turn-granular, durable-record rebuild exercising provider-independence, named-account affinity with return at window reopen, per-turn alias attribution with failover reason, cost paid in context reconstruction only while the window is closed; configuration is a pooled named endpoint plus operator-local enablement
-    - action: amended
-      by: architect
-      at: 2026-09-07T19:30:00Z
-      reason: yoyodyne-ifd.337 - the provider-general contract moves to provider-adapters-and-endpoints; this document keeps the Claude-specific configuration and capacity semantics
-    - action: amended
-      by: architect
-      at: 2026-10-05T15:03:53.470705Z
-      reason: 'Complete Design per-developer-slot endpoint selection and cross-provider run failover (yoyodyne-ifd.435.13): replace obsolete Claude-only and no-fallback restrictions; specify stable slots, endpoint precedence, bounded developer and reviewer fallback, persisted transitions, recovery and legacy behavior, attribution, acceptance cases, and narrow adoption of the operator''s four-slot mapping. Preserve provider eligibility, account boundaries, independent review, and existing recovery rules outside the explicit quota-fallback refinement.'
-    - action: amended
-      by: architect
-      at: 2026-11-01T03:06:45.359001Z
-      reason: 'amendment-5f75dcef approved: a resumed run with no explicit endpoint pair whose recorded slot is busy takes a free slot, with the move and earlier slot recorded and slot settings taken from the new slot; a run keeping an explicit pair waits for its own slot; a waiting run never keeps fresh work out of a free slot, and a decision that cannot start is not counted as carried out'
-    - action: amended
-      by: architect
-      at: 2026-11-01T03:51:58.190419Z
-      reason: 'amendment-5f75dcef follow-up: acceptance criterion 2 said restarts and capacity release do not renumber a run, which contradicts the landed slot section; it now tests that a run with an explicit pair waits for its own slot, a run without one moves to a free slot with the move recorded, a waiting run never keeps fresh work out of a free slot, and no two workers share a run''s worktree. The other criteria are unchanged.'
-    - action: amended
-      by: architect
-      at: 2026-11-19T16:38:56.879661Z
-      reason: Replaces the retired word for a required check in its two remaining places with plain words (a late event cannot count as a passed check or an approved review; adoption preserves all existing checks and approvals), and names the operator by role rather than by first name, under the item replacing retired words in the architect's documents (yoyodyne-ifd.437.21). Nothing else changes.
-    - action: amended
-      by: architect
-      at: 2026-11-21T03:38:41.723142Z
-      reason: 'amendment-b3e82c78 approved: a run taken up again whose own slot is busy takes any free slot ahead of fresh work, as the operating rules require for work on a change already written, instead of waiting while the free slot takes fresh work. A run with an explicit pair is pinned again to the new slot''s own pair, keeping its operation, budgets and any spent switch, with the move recorded. Acceptance criterion 2 is revised to match in the next revision.'
-    - action: amended
-      by: architect
-      at: 2026-11-21T10:06:16.260746Z
-      reason: 'amendment-b3e82c78 follow-up: acceptance criterion 2 still said a run with an explicit endpoint pair waits for its own slot, contradicting the slot section that landed at revision 7. It now tests that a run taken up again takes any free slot ahead of fresh work, that a run with an explicit pair is pinned again to the new slot''s pair with its operation, budgets and spent switch kept and the move recorded, and that a waiting run holds no slot. The other twelve criteria are unchanged.'
-    - action: amended
-      by: architect
-      at: 2026-11-21T13:18:51.172875Z
-      reason: 'amendment-b3e82c78 follow-up: acceptance criterion 2 now matches this section (revision 8), so the temporary paragraph saying it still disagreed and that this section governs until then is removed. Nothing else in the section changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T14:19:21.741013Z
-      reason: 'Brings the routing design in line with main at 9ce85d1e, from the second reading of it against the code: the routing machinery is built; a slot pair''s enabled setting turns only fallback on or off; a run moved to a slot with no pair is pinned to that slot''s own endpoint; the merge queue''s review switches too; the four-slot table is the authorized adoption, not the shipped configuration, and a later configuration decision stands. Resends the returned document-3439.1, whose GitHub test log could not be read.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T22:07:38.079294Z
-      reason: 'yoyodyne-ihd7.8: adds the list of code this design covers to its header, so the design is shown beside the code it describes. The five paths are the slot pair setting, the switch decision, the routing and launch records, and the merge queue worker, each named in the design''s own text and each confirmed present at main 885c53a70929. The section carried here is copied unchanged from that commit, so no wording in the design changes.'
-approvals:
-    - revision: 3
-      by: operator
-      at: 2026-10-05T15:03:53.470705Z
-      reason: approved by the operator in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 45, for the document the architect wrote there (document-45.1)
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-11-01T03:06:45.359001Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2069, for document-2069.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 5
-      by: harness
-      at: 2026-11-01T03:51:58.190419Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2071, for document-2071.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 6
-      by: harness
-      at: 2026-11-19T16:38:56.879661Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3102, for document-3102.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 7
-      by: harness
-      at: 2026-11-21T03:38:41.723142Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3293, for document-3293.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 8
-      by: harness
-      at: 2026-11-21T10:06:16.260746Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3313, for document-3313.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 9
-      by: harness
-      at: 2026-11-21T13:18:51.172875Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3321, for document-3321.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 10
-      by: harness
-      at: 2026-11-22T14:19:21.741013Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3452, for document-3452.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 11
-      by: harness
-      at: 2026-12-03T22:07:38.079294Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4952, for document-4952.1 under the automatic approval policy
+revision: 12
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-03T22:07:38.079294Z
+    reason: 'yoyodyne-ihd7.8: adds the list of code this design covers to its header, so the design is shown beside the code it describes. The five paths are the slot pair setting, the switch decision, the routing and launch records, and the merge queue worker, each named in the design''s own text and each confirmed present at main 885c53a70929. The section carried here is copied unchanged from that commit, so no wording in the design changes.'
+approved:
+    policy: approvals.designs
+    revision: 12
+    by: harness
+    at: 2026-12-08T09:17:57.019111Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5621, for document-5621.1 under the automatic approval policy
 ---
 # Execution routing: pinned invocations, developer slots, and safe provider fallback
+
+Part of: developer-runs
 
 ## Purpose and governing boundaries
 
