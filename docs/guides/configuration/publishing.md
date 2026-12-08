@@ -10,23 +10,23 @@ covers:
     - internal/forgecheck
     - internal/teamclaim
     - internal/teamrecords
-checked_at: f406a69842f92c46f36649519332c43a106e4f2a
+    - internal/workflow
+checked_at: fbc86ebd525f53a167fe302326700e8a0ba9a23b
 built: built
 parent: configuration
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T02:30:00Z
-    reason: 'Split so this guide and each guide split from it are under the 60 KB guide limit (yoyodyne-kye9). "Losing a race for the target branch" moved unchanged to target-branch-races.md and "Integrating through a merge queue" to merge-queue-integration.md; the opening paragraph says where they went, and the links into the moved sections point at their new files.'
+    at: 2026-12-08T18:20:08.058638Z
+    reason: Adds internal/workflow to the code this guide covers, because the workflow-definition section moves here in the configuration index work (yoyodyne-fxc0.11); a change to the workflow code then prompts a check of this guide. The section's wording is unchanged and every earlier covered path is restated.
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 3
     by: harness
-    at: 2026-12-08T04:33:17.290306Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5572, for document-5572.1 under the automatic approval policy
-since: 1
+    at: 2026-12-08T18:20:08.058638Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5690, for document-5690.1 under the automatic approval policy
 ---
 # Configuring publishing, branches, and promotion
 
