@@ -1,23 +1,32 @@
 ---
 id: cutting-a-release
 kind: guide
-title: 'Cutting a release of yoyo'
+title: Cutting a release of yoyo
 covers:
     - scripts/cut-release.sh
     - scripts/release-notes.sh
     - scripts/release-body.sh
     - .github/workflows/release.yml
-checked_at: b77c8d48974c0b9132682b0235dda6782ad997ec
+checked_at: 74e8965371e854fa6377eb57a1820e607b1df5d9
 built: built
+parent: releases
 status: active
-revision: 0
+revision: 1
 changed:
     action: created
     by: architect
     at: 2026-12-07T01:48:12Z
-    reason: 'Moved from docs/developing-yoyo.md when that guide was split by reader into four guides under docs/guides/developing-yoyo, each under 60 KB.'
+    reason: Moved from docs/developing-yoyo.md when that guide was split by reader into four guides under docs/guides/developing-yoyo, each under 60 KB.
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-08T14:45:15.045759Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5649, for document-5649.1 under the automatic approval policy
 ---
 # Cutting a release of yoyo
+
+Part of: releases
 
 For whoever cuts a release of yoyo by hand, and for someone changing how a
 release is cut. It answers what `make release` checks and refuses, how a
