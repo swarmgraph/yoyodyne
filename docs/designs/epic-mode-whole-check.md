@@ -9,22 +9,22 @@ covers:
     - internal/epiccheck
     - internal/cli/epiccheck.go
     - internal/orchestrator/epicmergedfeedback.go
-checked_at: a27b63c21b0c3b89e4ecb6e8acef0172cb97fa37
+checked_at: 9cd35a7dc19d49014b1c24d86eab5114c5d7278e
 built: built
 parent: epic-mode
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T02:40:52.528833Z
-    reason: 'Splitting the over-limit epic-mode design (yoyodyne-7428): the rules on what may join an epic have now landed in their own design, Epic mode: what may join an epic without the operator, so the sentence saying they are in the second part until they move is out of date. Only that sentence changes; it now names the joining design and its two subsections.'
+    at: 2026-12-08T05:45:47.272012Z
+    reason: 'Splitting the over-limit epic-mode design (yoyodyne-7428): the opening still said the rules on what may join an epic are moving to their own design and until then sit in the second part. They landed on December 7 as Epic mode: what may join an epic without the operator. The previous revision''s log said this was fixed, but it changed only text further down, so the opening is resent whole. Only that sentence changes, and it now links to the joining design.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-08T02:40:52.528833Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5544, for document-5544.1 under the automatic approval policy
+    at: 2026-12-08T05:45:47.272012Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5594, for document-5594.1 under the automatic approval policy
 ---
 # Epic mode: checking the whole epic, and review comments after it
 
@@ -32,7 +32,7 @@ Part of: epic-mode
 
 Epic mode (yoyodyne-9k1y) lets the operator name the epics the factory works on, and starts nothing outside them. This design covers two pieces of it: piece 10, the check of the whole epic once every member is done, and piece 11, what happens to review comments on a member's change and to questions about scope. Both serve the autonomy goal, because the operator's one act of naming is enough to see an epic through.
 
-The text below was moved on December 7, 2026 from [the epic-mode second part](epic-mode-second-part.md), to bring that document under the size limit for a document. It is the text the second part held at main cdeb8e9e. The only changes are to references: where the text named another part of that document, it now says so. The second part still holds the progress record (piece 7), where an epic stands (piece 8), what an epic costs (piece 12), when each role runs (pieces 13 and 14), the order of the pieces, what was rejected, and the reviewer's list for every piece. The rules on what may join an epic (piece 9), which this design calls the joining rule, are moving to a design of their own, Epic mode: what may join an epic without the operator. Until that lands they are in the second part. What the second part says it rests on applies here too.
+The text below was moved on December 7, 2026 from [the epic-mode second part](epic-mode-second-part.md), to bring that document under the size limit for a document. It is the text the second part held at main cdeb8e9e. The only changes are to references: where the text named another part of that document, it now says so. The second part still holds the progress record (piece 7), where an epic stands (piece 8), what an epic costs (piece 12), when each role runs (pieces 13 and 14), the order of the pieces, what was rejected, and the reviewer's list for every piece. The rules on what may join an epic (piece 9), which this design calls the joining rule, are in a design of their own, [Epic mode: what may join an epic without the operator](epic-mode-joining.md). What the second part says it rests on applies here too.
 
 Everything ruled here is built. The last ruling, on a pass in the run of an item the operator took out of the epic, landed for yoyodyne-uqte.
 
