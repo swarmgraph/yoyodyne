@@ -48,7 +48,7 @@
 # load the disk until nothing else on the machine finishes in time. Narrowing
 # here is safe because it is not the last word: the harness checks the approved
 # merge candidate once more with the whole module before it is promoted
-# (docs/configuration.md, "Where the whole suite runs"), so a test that reads
+# (docs/guides/configuration/where-checks-run.md), so a test that reads
 # a file outside every package and is missing from DOCUMENT_TESTS fails there
 # rather than on the target branch. The harness's list already names the
 # packages that import a changed one, directly or through others
