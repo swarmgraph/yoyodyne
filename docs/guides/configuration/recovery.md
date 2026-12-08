@@ -10,16 +10,26 @@ covers:
     - internal/execution
     - internal/runrecover
     - internal/triage
-checked_at: 357ca67dc6cbfeaf3f61593b23d79a248d8d4eed
+checked_at: 9b420e3d927995925e54f87d5f476d2915aee9f3
 built: built
+parent: configuration
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-07T09:00:00Z
-      reason: "Moved from docs/configuration/recovery.md into the guides folder (configuration move, first half of the recovery guide, yoyodyne-fxc0.5). The text is moved, with an opening paragraph added, links corrected for the new folder, and each use of a retired word reworded in plain words."
+revision: 1
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-08T04:25:47.399281Z
+    reason: 'Places the recovery configuration guide under the configuration part description, following the December 7 ruling recorded on the configuration guide split (yoyodyne-nsx2) that every guide in docs/guides/configuration sits under that part; it is one of two guides in that folder still without a parent on main at 9b420e3d. The only changes to the section are plain words: ''Fibonacci seconds'' becomes ''each wait is the sum of the two before it'', and ''recoverable-versus-terminal taxonomy'' becomes ''list of which failures are tried again and which are final''. The full list of covered code is given again so none is lost.'
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-08T04:25:47.399281Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5569, for document-5569.1 under the automatic approval policy
 ---
 # Configuring triage thresholds and provider waits
+
+Part of: configuration
 
 This guide is for an operator setting up or changing, in
 `.yoyodyne/config.yaml`, what the harness does when work stops for a reason
@@ -1042,10 +1052,10 @@ reviewed. The
 [intake hold](runs.md#watching-instead-of-draining) then held the whole line three
 times, because the blocked runs came one after another.
 
-**There is nothing to configure.** The waits are Fibonacci seconds — 1s, 1s, 2s,
-3s, 5s, 8s, 13s — capped at half an hour and reaching that cap after about
-seventy minutes, and each boundary gets a two-hour window of its own, which is
-about twenty attempts. The numbers are the harness's and the same for every
+**There is nothing to configure.** Each wait is the sum of the two before it —
+1s, 1s, 2s, 3s, 5s, 8s, 13s — capped at half an hour and reaching that cap after
+about seventy minutes, and each boundary gets a two-hour window of its own, which
+is about twenty attempts. The numbers are the harness's and the same for every
 product, exactly as the [watching session's](runs.md#watching-instead-of-draining)
 retry of a tracker it could not read is: what they measure is how long a
 connection that comes back takes rather than anything about a project. Each
@@ -1057,8 +1067,8 @@ the forge refused, a protected branch whose requirements are unmet, a conflict,
 and any 4xx all earn the identical answer next time, so they are reported as
 promptly as they always were. So is a failure whose class the harness does not
 recognize: the set is deliberately small, and anything outside it keeps exactly
-the behavior it had. The full recoverable-versus-terminal taxonomy is the
-architect's, and this does not wait on it.
+the behavior it had. The full list of which failures are tried again and which
+are final is the architect's, and this does not wait on it.
 
 **Every wait is recorded before it is taken**, on the run itself, with the
 boundary, which attempt it was, the interval, and the failure it waited out. So a
@@ -1079,6 +1089,7 @@ window reported the way it always was. Nothing about that is configured either.
 [Waiting out a network that dropped](../../operations.md#waiting-out-a-network-that-dropped)
 in the operations guide is the same thing said for an operator reading a run,
 and says what the conversation shows on screen while it waits.
+
 ## Triage thresholds
 
 Triage is what looks at work that has stopped moving. Its numbers are
