@@ -8,39 +8,25 @@ covers:
     - internal/epicscope
     - internal/maystart
     - internal/cli/epic.go
-checked_at: ff67eb230966c0e653fd5545736764b25a1378d1
+checked_at: f406a69842f92c46f36649519332c43a106e4f2a
+parent: epic-mode
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-11-25T09:23:12.344538Z
-      reason: 'yoyodyne-9k1y: sends document-4011.1 again with both review findings answered. States the decision on yoyo review here as well as pointing at the rulings, which now carry it on main; says what is kept for a refused work item and a refused team branch update, from refusals.go at 365b9591b2e9, and limits the sentence about the rulings to the kinds they cover; settles that turning epic mode off does not by itself clear a refused update.'
-    - action: amended
-      by: architect
-      at: 2026-11-26T09:15:18.468737Z
-      reason: 'yoyodyne-9k1y.11: approves amendment-fd4f3397e758a3caa03bb6cfd85d799f. Names the rule for the judgment of whether a piece joins a named epic, and the same rule for the check of the whole epic (yoyodyne-9k1y.12) and the judgment of a review comment (yoyodyne-9k1y.13), which the reviewer''s report-2dea6e6f says would meet the same gap. Read whole at 0f35eeff1e4a.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T14:44:41.960897Z
-      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers, the record of named epics, the one decision about what may start, and the operator''s epic commands, all confirmed present on main at b9e0675fdbb8. The section is resent word for word; nothing the design says changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-11-25T09:23:12.344538Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4014, for document-4014.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-11-26T09:15:18.468737Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4084, for document-4084.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-12-03T14:44:41.960897Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4570, for document-4570.1 under the automatic approval policy
+revision: 3
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-03T14:44:41.960897Z
+    reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers, the record of named epics, the one decision about what may start, and the operator''s epic commands, all confirmed present on main at b9e0675fdbb8. The section is resent word for word; nothing the design says changes.'
+approved:
+    policy: approvals.designs
+    revision: 3
+    by: harness
+    at: 2026-12-08T04:38:35.407557Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5575, for document-5575.1 under the automatic approval policy
 ---
 # Epic mode, first part
+
+Part of: epic-mode
 
 The operator directed on November 23, 2026 that the factory can work only on the epics the operator names and start nothing else (Epic mode, yoyodyne-9k1y). This document covers how an epic is named, the one decision asked before anything starts, and what status says. [The second part](epic-mode-second-part.md) covers how an epic ends, what may join it, how an item is taken out, review comments, cost, and when each role runs. [The epic mode rulings](naming-an-epic-again.md) settle questions raised while this part was built, and hold the detail of each path they rule on.
 
