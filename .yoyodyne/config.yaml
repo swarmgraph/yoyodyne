@@ -67,6 +67,8 @@ product:
     - docs/guides/configuration/check-environment.md
     - docs/guides/configuration/where-checks-run.md
     - docs/guides/configuration/publishing.md
+    - docs/guides/configuration/target-branch-races.md
+    - docs/guides/configuration/merge-queue-integration.md
     - docs/guides/configuration/recovery.md
     - docs/guides/configuration/agent-models.md
     - docs/guides/configuration/triage-thresholds.md

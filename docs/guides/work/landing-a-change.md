@@ -566,5 +566,5 @@ records it as landed at a commit the target branch contains, wherever it stands,
 and the next pass goes on.
 `yoyo status` and the dashboard
 show every queue and where each change in it stands.
-[The configuration guide](../configuration/publishing.md#integrating-through-a-merge-queue)
+[The configuration guide](../configuration/merge-queue-integration.md#integrating-through-a-merge-queue)
 has the whole of it.
