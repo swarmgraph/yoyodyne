@@ -7,84 +7,26 @@ supports:
 covers:
     - internal/checks/narrow.go
     - internal/checks/paths.go
-checked_at: e843743b672a66385272156e73f8ea6347e73a7b
+checked_at: 716ed1917a6d473c8883676512a19c76da8714e0
+built: partly built
+parent: checks
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-10-13T13:46:59.85692Z
-      reason: 'yoyodyne-ifd.429.44: the design document for the October 12 ruling on choosing checks by what a change touches, which the Lead Product Manager recorded on the item; the ruling is unchanged, with the rejected alternatives and how it fits the landed repeated-checks design added.'
-    - action: amended
-      by: architect
-      at: 2026-10-25T19:32:03.829876Z
-      reason: 'Agrees with the guarantees design''s race check ruling: the merge candidate is still always verified in full, and the revision names which run does that in each of three cases. The local full race check is dropped only once integration through the merge queue is on and both conditions are confirmed at that landing, as the Lead Product Manager decided on October 25. A condition the harness cannot confirm, including unreadable forge settings, runs it locally. Written from a read at main 08be9d12. A matching sentence in the guarantees design''s race point 3 follows in its own revision.'
-    - action: amended
-      by: architect
-      at: 2026-11-09T04:14:36.134773Z
-      reason: Answers a developer's proposal (amendment-ce54085e, approved). The harness's own merge queue was switched on here on November 8 and the forge's merge-queue rule was taken off main, so the forge conditions could never be confirmed here. The harness's own queue's whole run of the configured checks, the full race check included, over exactly the commit that lands now verifies that candidate for the race check, read from the harness's own records. Anything not shown runs the local full race check. The forge route stays for projects using the forge's queue. Read whole at main d06f03ab. The guarantees design's race point 3 follows in its own revision.
-    - action: amended
-      by: architect
-      at: 2026-11-17T07:07:41.608844Z
-      reason: 'Answers amendment-4ae0c6e2 (approved November 16), from the merge queue''s declared checks (yoyodyne-ifd.429.142): case 2 now asks for the declared list merge_queue_checks run whole and passed, and either the approved head''s full race result or the narrowed race check merge_queue_race_check, and still that the checked commit is exactly the commit that lands. The paragraph waiting on the pace design is dropped, and the design now states that case 2 accepts less than a full race check on the candidate and what that costs. Also answers report-687aa860: any changed Go file selects the tests of internal/runstate, so the check on how a run''s record is written is never narrowed away. The getting-started rename waits for yoyodyne-9f4 to land. Read whole at main 48aa6b57.'
-    - action: amended
-      by: architect
-      at: 2026-11-20T20:43:38.056438Z
-      reason: 'Point 2 of checking six designs against what has landed (yoyodyne-ifd.437.72): case 2 did not say that, with checks on CI on, GitHub''s required checks on the exact candidate commit can show the queue''s full check, as the quick local checks item (yoyodyne-ifd.429.186) built on November 18, nor that GitHub''s required race check passed on the candidate is a full race result. Case 4, the record, the reviewer lines and the fit list follow. Read whole at main 4e4f5fe9.'
-    - action: amended
-      by: architect
-      at: 2026-11-21T06:51:10.917077Z
-      reason: 'Part of rewording the designs that still call the README walk the adoption check, now that the rename to getting-started has landed (yoyodyne-ifd.437.67): the Repeated checks bullet now says the getting started check. Nothing else changes. Written against main at 96c90b9b. The v1 harness design''s mention follows last.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T06:57:28.418764Z
-      reason: 'Brings the design in line with the code at main 3b1057ae4bdf, from the second comparison reading for the checks group: says what runs today (three separate filters: Go package narrowing, path checks, the race skip script) and that the one policy, analyser, runstate rule, shadow period, switch and case 3 declarations are not built; the filters move into the policy rather than being removed first; case 3 keeps the declaration; and the queue''s local run with checks on CI can add the narrowed race check.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T18:07:23.235603Z
-      reason: 'For the coverage headers work. Read whole with the narrowing and path pattern code at main 080e2249. Corrects how narrowing works today: one environment variable every check is given, importers and test importers already added for every platform, and the whole module also for go.mod, go.sum, vendor, a root that is no module, and unreadable imports. Records the November 27 ruling that the Go reading moves behind this repository''s declared Go analyser rather than into the shared policy, with that alternative rejected. Covers the narrowing and path pattern files.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-10-13T13:46:59.85692Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 800, for document-800.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-10-25T19:32:03.829876Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1736, for document-1736.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-11-09T04:14:36.134773Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2501, for document-2501.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-11-17T07:07:41.608844Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2933, for document-2933.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-11-20T20:43:38.056438Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3228, for document-3228.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 5
-      by: harness
-      at: 2026-11-21T06:51:10.917077Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3303, for document-3303.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 6
-      by: harness
-      at: 2026-11-22T06:57:28.418764Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3421, for document-3421.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 7
-      by: harness
-      at: 2026-12-03T18:07:23.235603Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4711, for document-4711.1 under the automatic approval policy
+revision: 8
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-03T18:07:23.235603Z
+    reason: 'For the coverage headers work. Read whole with the narrowing and path pattern code at main 080e2249. Corrects how narrowing works today: one environment variable every check is given, importers and test importers already added for every platform, and the whole module also for go.mod, go.sum, vendor, a root that is no module, and unreadable imports. Records the November 27 ruling that the Go reading moves behind this repository''s declared Go analyser rather than into the shared policy, with that alternative rejected. Covers the narrowing and path pattern files.'
+approved:
+    policy: approvals.designs
+    revision: 8
+    by: harness
+    at: 2026-12-08T06:41:52.378206Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5599, for document-5599.1 under the automatic approval policy
 ---
 # Choosing checks by what a change touches, through one shared policy
+
+Part of: checks
 
 This design says how a developer run's checks may be narrowed to what a change can affect, without ever letting a change land on less verification than it needs. It serves the v1 goal of a traceable chain from the brief through work, code changes and verification: every check a run narrows or skips is recorded with the reason, so the record of what verified a change stays complete. It also serves the goal that the harness supports any language: the harness's own selection code knows only path rules and an analyser command a project declares, and nothing about Go.
 
