@@ -168,7 +168,7 @@ terminal, which lifts the same record, for when no conversation is open. A hold
 the failure-storm brake placed overnight does not need either: the brake
 summons the development manager to decide it and probes the line itself if she
 does not, and only a hold she escalated
-[waits on you](../../operations.md#pausing-everything-and-resuming-it). A held intake
+[waits on you](../choosing-what-the-factory-works-on.md#pausing-everything-and-resuming-it). A held intake
 leads `/status` with its own banner saying when it was placed, who placed it,
 and why, beneath the PAUSED banner if both are active. Who placed it is on the
 record rather than assumed: the harness's own failure-storm brake
@@ -176,7 +176,7 @@ record rather than assumed: the harness's own failure-storm brake
 places the same hold, and a banner that called that one yours would send you
 looking for a decision you never made. Who lifted a hold is recorded too, so the
 channel can say so when it announces the release. It is recorded per product, unlike
-[`yoyo pause`](../../operations.md#pausing-everything-and-resuming-it), because what a development
+[`yoyo pause`](../choosing-what-the-factory-works-on.md#pausing-everything-and-resuming-it), because what a development
 manager may pull is a fact about one backlog.
 
 `/stop-everything` is the third and bluntest: it holds intake so nothing more

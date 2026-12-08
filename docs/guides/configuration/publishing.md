@@ -420,7 +420,7 @@ out too.
   manager decides what happens next.
   While the item is in an epic you named, the change request is first judged
   against the epic, and only one judged inside it is repaired; see
-  [a change request on a member's pull request](../../operations.md#a-change-request-on-a-members-pull-request).
+  [a change request on a member's pull request](../choosing-what-the-factory-works-on.md#a-change-request-on-a-members-pull-request).
 - **An ordinary comment on the pull request** goes on the development
   manager's list as a report addressed to her, because a comment is as often a
   question as a request. No repair round starts for it.
@@ -552,7 +552,7 @@ it, so two factories never do the same work:
   (`execution.remote`) in one fetch, and pushes `refs/yoyodyne/claims/<item id>`
   with a lease that fails if the reference already exists. While the team pause
   (`refs/yoyodyne/pause`, set and cleared with
-  [`yoyo pause --team`](../../operations.md#pausing-everything-and-resuming-it)) is
+  [`yoyo pause --team`](../choosing-what-the-factory-works-on.md#pausing-everything-and-resuming-it)) is
   set, no item the harness chose is claimed; one the operator named on this
   machine still is. The tracker is claimed only after that push
   succeeds. An item another factory holds is not started this turn, and the

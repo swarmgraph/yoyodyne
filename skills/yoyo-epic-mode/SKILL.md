@@ -20,7 +20,7 @@ Then ask it to run an epic. It sits beside [the setup prompt](../yoyo-setup/SKIL
 and [the operator-questions prompt](../yoyo-operator-questions/SKILL.md), and is
 part of [yoyo's documentation](../../README.md#further-reading). Everything it
 says is drawn from
-[working only on the epics you name](../../docs/operations.md#working-only-on-the-epics-you-name),
+[working only on the epics you name](../../docs/guides/choosing-what-the-factory-works-on.md#working-only-on-the-epics-you-name),
 which has the whole of it.
 
 ---

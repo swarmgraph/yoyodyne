@@ -747,7 +747,8 @@ recorded when the epic was named and what you add to it: nothing is worked out f
 the tracker afterwards, and the epic itself is not one of them. A piece made from a
 member joins without you only where it is judged to ask for nothing beyond the epic's
 description or the member it came from, as that member read when you put it in; see
-"What joins a named epic" in the operations guide.
+"What joins a named epic" in the guide to choosing what the factory works on
+(docs/guides/choosing-what-the-factory-works-on.md).
 
 "start" is refused until every way the harness starts work asks whether it may
 start, and the refusal names each one that does not yet.
