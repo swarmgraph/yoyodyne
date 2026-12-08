@@ -321,8 +321,8 @@ services:           # the parts of the product, each on or off; see Services
 checks: []          # yours to write; a run with none is refused
 landing_checks: []  # what runs whole, once per landing; see "Where the whole suite runs"
 path_checks: []     # checks a change runs only when it touches what they vouch for
-install: []         # what installs the project's dependencies; see guides/configuration/runs.md
-environments: []    # what a run needs to judge an item's criteria; see guides/configuration/runs.md
+install: []         # what installs the project's dependencies; see guides/configuration/check-environment.md
+environments: []    # what a run needs to judge an item's criteria; see guides/configuration/check-environment.md
 document_checks: [] # what a confirmed document's landing runs; see "The document checks"
 main_checks: []     # what runs whole on the branch's head every four hours; see "The checks run on main"
 main_forge_checks: [] # the forge's checks whose result for the branch's head is read instead; same section

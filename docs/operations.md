@@ -1207,7 +1207,7 @@ what reaches you when you ask, and this is what reaches you when it happens.
 `yoyo gate record` are a person's, and a process an agent started is refused
 them.** Every process the harness launches for a role carries the role it was
 launched for in its environment, as
-`YOYODYNE_AGENT_ROLE`, on top of [the explicit environment](guides/configuration/runs.md#the-environment-a-check-runs-in)
+`YOYODYNE_AGENT_ROLE`, on top of [the explicit environment](guides/configuration/check-environment.md#the-environment-a-check-runs-in)
 every invocation is built from; the variable is under the harness's own
 prefix, so a shell the agent opens and every `yoyo` that shell runs carry it
 too. `yoyo pause`, `yoyo resume` in both its forms, `yoyo release`,
@@ -3230,7 +3230,7 @@ check it was on, so `yoyo status` stops saying the checks are running under a
 run that has ended.
 
 [What a whole check stage may cost](guides/configuration/runs.md#what-a-whole-check-stage-may-cost)
-and [where the whole suite runs](guides/configuration/runs.md#where-the-whole-suite-runs)
+and [where the whole suite runs](guides/configuration/where-checks-run.md#where-the-whole-suite-runs)
 in the configuration guide are the settings and the arithmetic.
 
 ## A session draining to restart into a deployed build
@@ -3456,7 +3456,7 @@ attempt, as the point on promotions below says:
   run started, for the session that comes back, whose first pull lands it. The
   role is told once, and the document does not need writing again.
 - A run that has already landed and is running its
-  [landing checks](guides/configuration/runs.md#where-the-whole-suite-runs) is stopped at
+  [landing checks](guides/configuration/where-checks-run.md#where-the-whole-suite-runs) is stopped at
   the bound too. The run is over and its item settled, so nothing is preserved
   for re-adoption: the stopped check judged nothing, the landing is recorded as
   unverified with its reason naming the redeploy, and nothing is filed. The
@@ -7782,7 +7782,7 @@ change, one series per model; and check times: for each heavy check, how many
 times it ran and passed, the median time of the runs that passed, the median
 wait for a free place to run it, and how many runs were told to run the whole
 module and why, read from every run's event log whether its change merged or
-not ([how long the heavy checks took](guides/configuration/runs.md#how-long-the-heavy-checks-took-week-by-week)).
+not ([how long the heavy checks took](guides/configuration/where-checks-run.md#how-long-the-heavy-checks-took-week-by-week)).
 Durations are in hours on the charts and in words in the tables, except the
 check times, which are in minutes and to the second, and shares are
 percentages. Each panel names the records its measure was read from.

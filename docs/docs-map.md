@@ -65,7 +65,9 @@ document whose reader needs it, not to the one whose subsystem it names.
 | `docs/guides/configuration/setup.md` | Someone writing, inheriting, or validating a project configuration | 524 lines |
 | `docs/guides/configuration/artifacts.md` | Someone configuring artifact homes, approval, and ownership | 549 lines |
 | `docs/guides/configuration/goals.md` | Someone configuring admission, attribution, and staleness | 440 lines |
-| `docs/guides/configuration/runs.md` | Someone configuring checks, scheduling, and what a run costs | 343 lines |
+| `docs/guides/configuration/runs.md` | Someone configuring checks, scheduling, and what a run costs | 2532 lines |
+| `docs/guides/configuration/check-environment.md` | Someone whose checks need something a fresh worktree lacks: what a check sees, installed dependencies, and environments a work item asks for | 903 lines |
+| `docs/guides/configuration/where-checks-run.md` | Someone deciding where the expensive checks run: the merge candidate, heavy checks, main's checks, and CI | 749 lines |
 | `docs/guides/configuration/publishing.md` | Someone configuring pull requests, branches, and merges | 226 lines |
 | `docs/guides/configuration/recovery.md` | Someone configuring triage thresholds and provider-refusal waits | 513 lines |
 | `docs/configuration/agents.md` | Someone configuring the agents and the humans: accounts, operators, personas, exchanges, research sources, and Slack | 370 lines |

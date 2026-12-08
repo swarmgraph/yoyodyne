@@ -100,7 +100,7 @@ only create underneath work you already admitted is building structure under a
 decision that was made, and it is unaffected by either setting.
 
 **One admission is the harness's own and is governed by neither value: the
-item a red landing files.** When the [landing checks](runs.md#where-the-whole-suite-runs)
+item a red landing files.** When the [landing checks](where-checks-run.md#where-the-whole-suite-runs)
 fail over a commit that passed every check and review before it landed, the harness files a bug for it
 directly, at priority 0, under either `work_items` setting — the operator's
 standing order of 2026-09-19, that a red landing files its own item. No role

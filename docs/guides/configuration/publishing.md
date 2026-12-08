@@ -843,7 +843,7 @@ target branch and ends.** What it must pass is the same — the protected-path c
 the configured checks, and an independent review of the change — and is read off
 the run's record before anything is admitted. What the run no longer does is
 check its approved change whole a second time where the change goes to the
-harness's own queue ([where the whole suite runs](runs.md#where-the-whole-suite-runs)),
+harness's own queue ([where the whole suite runs](where-checks-run.md#where-the-whole-suite-runs)),
 promote the change, or replay it: the change is committed as it was approved,
 admitted as the queue's next entry, and the run ends succeeded with its item
 still claimed and its branch and worktree kept, because the queue may hand the
