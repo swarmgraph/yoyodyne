@@ -77,28 +77,7 @@ Moved to [a comment on a member's merged pull request](guides/choosing-what-the-
 
 ## Holding landing on one branch
 
-Your own script may need the harness to land nothing on a branch for a while: a
-release being cut from it, or a migration that must not see new commits.
-`yoyo landing hold` says so for one target branch:
-
-```bash
-./bin/yoyo landing hold staging --for 2h --reason "cutting release 1.2"
-./bin/yoyo landing release staging   # ends it sooner
-```
-
-`--for` and `--reason` are both required, and the duration may not be more than
-four hours. The hold ends on its own at the time it names, so a script that
-stops before it releases cannot leave landing stopped for good. While it stands,
-checks and reviews carry on, and a change that is ready to land on that branch
-waits with its evidence kept, then lands once the hold ends. Releasing a branch
-that is not held is not an error.
-
-`yoyo status` names each hold under its four lines: the branch, the reason, when
-it was set, and when it ends. This is not [`yoyo pause`](guides/choosing-what-the-factory-works-on.md#pausing-everything-and-resuming-it),
-which stops everything the harness spends on a provider, and it is not the
-intake hold, which stops the harness choosing new work. It holds landing on one
-branch, and only on the machine it was placed on. Like `yoyo pause`, it is
-refused from a process the harness launched for a role.
+Moved to [holding landing on one branch](guides/choosing-what-the-factory-works-on.md#holding-landing-on-one-branch) in the choosing-what-the-factory-works-on guide.
 
 ## Which epics the factory works on
 
