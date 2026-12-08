@@ -551,7 +551,7 @@ func (r Reconciler) recordRunFindings(ctx context.Context, recorded []runstate.S
 // its turn once per run: the runs a sweep finds outstanding are largely the same
 // ones every pass, such as a finished run whose clean-up keeps refusing, and
 // their one-item reads were most of the time a timed-out pass spent
-// (docs/diagnoses/yoyodyne-ifd-428-126-4-14-1-reconcile-tracker-waits.md).
+// (docs/history/diagnoses/yoyodyne-ifd-428-126-4-14-1-reconcile-tracker-waits.md).
 type itemPrefetcher interface {
 	PrefetchItems(ctx context.Context, ids []string) (release func())
 }
@@ -713,13 +713,13 @@ func (r Reconciler) settle(ctx context.Context, state runstate.State) (Reconcili
 	// settled the same way once its record has sat still for the grace. On
 	// 2026-09-26 a run parked on a dependency held developer slot 1 for twenty
 	// hours, read as resumable by every sweep, because only a provider stop was
-	// settled here (docs/diagnoses/yoyodyne-ifd-428-49-dead-run-held-its-slot.md).
+	// settled here (docs/history/diagnoses/yoyodyne-ifd-428-49-dead-run-held-its-slot.md).
 	// A park on work its item depends on was settled here too until a watching
 	// session's pull came to continue it once that work closes
 	// (yoyodyne-ifd.428.51); it is a wait on that work now, and left to the pull.
 	// A park on a tracker read that went unanswered was settled here too, and
 	// that ended a run at its review half an hour after a cancelled dependency
-	// read (docs/diagnoses/yoyodyne-06m-tracker-read-park-ended-on-age.md); a
+	// read (docs/history/diagnoses/yoyodyne-06m-tracker-read-park-ended-on-age.md); a
 	// watching session's pull now continues it, re-reading the tracker as any
 	// dispatch does, so it is left to the pull as well.
 	//

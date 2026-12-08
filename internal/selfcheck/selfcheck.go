@@ -6,7 +6,7 @@
 // submits claims. Both halves of that were paid for. On 2026-08-23 every shell
 // a developer run could start died on the operating system's argument limit,
 // and the run discovered it at first use, after its context was spent —
-// `docs/diagnoses/yoyodyne-ifd-180-guard-absent-from-tree.md` is the reading of
+// `docs/history/diagnoses/yoyodyne-ifd-180-guard-absent-from-tree.md` is the reading of
 // it. Before that, yoyodyne-ifd.149 wrote a guard, reported it delivered, and
 // closed its item, with its shell dead the whole time and nothing it wrote ever
 // having been run; the work was rediscovered missing weeks later.

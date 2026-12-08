@@ -89,7 +89,7 @@ func WithGoBuildCache(environment []string, workingDirectory string) []string {
 // own checks had passed -- and found no crossed verdict in deliberate contention
 // against one cache. The entries are keyed by the content compiled, so two
 // worktrees at different content are two sets of entries.
-// `docs/diagnoses/yoyodyne-ifd-238-probe-verdict-crosstalk.md` is the evidence,
+// `docs/history/diagnoses/yoyodyne-ifd-238-probe-verdict-crosstalk.md` is the evidence,
 // and it is what to reopen this against rather than the suspicion alone.
 func goBuildCache(workingDirectory string) (string, bool) {
 	if strings.TrimSpace(workingDirectory) == "" {

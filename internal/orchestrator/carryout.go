@@ -1746,7 +1746,7 @@ func refusalText(err error) string {
 // had cancelled on its way out and never docketed, was refused thirty-nine times
 // over two days with "what the refusal itself names" as the only thing said about
 // what would clear it
-// (docs/diagnoses/yoyodyne-ifd-428-52-decision-on-an-undocketed-run.md).
+// (docs/history/diagnoses/yoyodyne-ifd-428-52-decision-on-an-undocketed-run.md).
 func (c CarryOut) undocketed(task CarryOutTask, err error) (refusal, clears string, undocketed bool) {
 	var missing NoDocketedStoppageError
 	if !errors.As(err, &missing) {

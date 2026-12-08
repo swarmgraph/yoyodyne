@@ -13,7 +13,7 @@ import (
 // one piece of text whose loss is a lost decision: until a role can write the
 // document it owns, the conversation's record is where its ruling lives, and at
 // 16 KiB the architect's rulings on yoyodyne-ifd.375 and 432.7 were cut off
-// before their landing text (docs/diagnoses/yoyodyne-ifd-430-20-replies-cut-in-the-record.md).
+// before their landing text (docs/history/diagnoses/yoyodyne-ifd-430-20-replies-cut-in-the-record.md).
 //
 // 128 KiB is as far as it can go and still be held whole by every reader of the
 // log: an event line is read back under a 1 MiB bound, and JSON can spend six

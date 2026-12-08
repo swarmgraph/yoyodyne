@@ -19,7 +19,7 @@ import (
 // the pull asked the drain once, near its start, and went on to start the work
 // it then found; a pull slowed by the tracker started work minutes past the
 // bound and kept the session from restarting until the supervisor stopped it
-// (docs/diagnoses/yoyodyne-ifd-428-192-scheduler-past-its-wind-down-limit.md).
+// (docs/history/diagnoses/yoyodyne-ifd-428-192-scheduler-past-its-wind-down-limit.md).
 //
 // Here the slow part is the reasons the pull keeps on items that are not ready:
 // one write takes the clock past the bound, inside the pull that first finds

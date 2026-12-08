@@ -29,7 +29,7 @@ const maxWaitAncestry = 16
 // own. bd lets one command into its store at a time, reads included, so dozens
 // of reads made one after another in every pull kept the store busy and every
 // listing waited behind them
-// (docs/diagnoses/yoyodyne-ifd-428-126-4-24-slow-listings.md). Read together,
+// (docs/history/diagnoses/yoyodyne-ifd-428-126-4-24-slow-listings.md). Read together,
 // they wait once for each level of the deepest chain.
 //
 // items holds what was read. failed is the error of a batch that went

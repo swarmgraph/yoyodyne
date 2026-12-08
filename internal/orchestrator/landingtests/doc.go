@@ -5,7 +5,7 @@
 // work item once the change lands or does not.
 // They reach nothing unexported in package orchestrator, so they run as a test
 // binary of their own rather than inside the package's
-// (docs/diagnoses/yoyodyne-ifd-429-12-orchestrator-binary-under-load.md).
+// (docs/history/diagnoses/yoyodyne-ifd-429-12-orchestrator-binary-under-load.md).
 //
 // The package has no code of its own; everything here is a test.
 package landingtests

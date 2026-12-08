@@ -331,7 +331,7 @@ const parentChildDependency = "parent-child"
 // yoyodyne-ifd.121 and the child carrying its execution be started as two
 // developer runs of one scope. Nothing keyed on parentage was in the tree when
 // that happened, in either direction. See
-// docs/diagnoses/yoyodyne-ifd-273-121-double-run-mechanism.md.
+// docs/history/diagnoses/yoyodyne-ifd-273-121-double-run-mechanism.md.
 //
 // The field wins where both are stated, because that is the tracker answering
 // the question directly. An edge the tracker attributes to some other item is
@@ -807,7 +807,7 @@ func (c Client) List(ctx context.Context, status string) ([]WorkItem, error) {
 //
 // It exists because every bd command opens the whole store under one lock, and
 // what a command costs is opening the store rather than the size of what it
-// answers (docs/diagnoses/yoyodyne-ifd-428-99-11-clean-up-closed-items-read.md):
+// answers (docs/history/diagnoses/yoyodyne-ifd-428-99-11-clean-up-closed-items-read.md):
 // a reader that needs three statuses holds the store once rather than three
 // times, and every other tracker call waits behind it once. bd takes several
 // statuses comma-separated on one flag; repeating the flag keeps only the last.
@@ -880,7 +880,7 @@ func (c Client) ListClosedSince(ctx context.Context, since time.Time) ([]WorkIte
 // a listing that arrives behind a write or two waits its turn and a bound of
 // thirty seconds killed some of those that would have answered a few seconds
 // later; DefaultTimeout is now longer for the same reason.
-// docs/diagnoses/yoyodyne-ifd-433-20-tracker-listing-timeouts.md is the
+// docs/history/diagnoses/yoyodyne-ifd-433-20-tracker-listing-timeouts.md is the
 // evidence. The waits are short on purpose: a caller of a listing is a pass, a
 // docket, or a conversation somebody is reading, and three attempts at the
 // default bound are already six minutes of it. A store that is still

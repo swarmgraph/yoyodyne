@@ -27,7 +27,7 @@ import (
 // apart redirected `make check` into $TMPDIR/probe-check.log; one of them read
 // the other's compile error back out of it and reported a broken toolchain while
 // its own check was exiting 0.
-// `docs/diagnoses/yoyodyne-ifd-238-probe-verdict-crosstalk.md` is the whole of
+// `docs/history/diagnoses/yoyodyne-ifd-238-probe-verdict-crosstalk.md` is the whole of
 // it. What stood against that afterwards was prose asking every run to put the
 // id of its work item into every scratch name, which holds exactly as far as
 // each run's reading of it.

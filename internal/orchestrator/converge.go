@@ -633,7 +633,7 @@ func (r Reconciler) recordSweptWorktree(state *runstate.State, preservedWork str
 // anywhere a person picking the item up would look. Run-48216ea9's 23 files were
 // reported destroyed for exactly that gap, while the ref that held them was two
 // commands away —
-// `docs/diagnoses/yoyodyne-ifd-275-preservation-claimed-without-a-check.md`.
+// `docs/history/diagnoses/yoyodyne-ifd-275-preservation-claimed-without-a-check.md`.
 //
 // A note that could not be written never fails the sweep, for the reason the
 // record problem beside it does not: the capture happened, the ref is a

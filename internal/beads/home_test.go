@@ -45,7 +45,7 @@ var namesTheOtherOwnerOnPurpose = map[string]string{
 // path: what the tracker itself writes, diagnoses of what was, and a release's
 // notes, which carry each closed work item's description verbatim -- the item
 // that asked for the home to be settled names both homes in its own.
-var recordsRatherThanInstallPath = []string{".beads/", "docs/diagnoses/", "docs/releases/"}
+var recordsRatherThanInstallPath = []string{".beads/", "docs/diagnoses/", "docs/history/", "docs/releases/"}
 
 // TestEveryBeadsHomeThisRepositoryNamesIsTheCanonicalOne is the gate on the
 // install path naming one Beads home. It sweeps every file this repository
@@ -77,7 +77,7 @@ func TestEveryBeadsHomeThisRepositoryNamesIsTheCanonicalOne(t *testing.T) {
 				t.Logf("%s names %s on purpose: %s", path, match[0], reason)
 				continue
 			}
-			t.Errorf("%s sends somebody to %s; the one Beads home is %s (docs/diagnoses/yoyodyne-ifd-125-6-beads-home.md says why)", path, match[0], beads.Home)
+			t.Errorf("%s sends somebody to %s; the one Beads home is %s (docs/history/diagnoses/yoyodyne-ifd-125-6-beads-home.md says why)", path, match[0], beads.Home)
 		}
 	}
 	// A sweep that matched nothing would pass while checking none of what it is

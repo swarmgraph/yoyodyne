@@ -9,7 +9,7 @@ package orchestrator
 // process that waits for and then holds the store's one exclusive lock, which
 // every other bd process on the machine is queued behind as well. A listing
 // that waits past its limit behind them is what failed the sweep
-// (docs/diagnoses/yoyodyne-ifd-428-99-11-clean-up-closed-items-read.md), so the
+// (docs/history/diagnoses/yoyodyne-ifd-428-99-11-clean-up-closed-items-read.md), so the
 // sweep asks once and both steps read the same answer.
 //
 // The answer is a few minutes old by the time the later step reads it. An item

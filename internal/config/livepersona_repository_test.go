@@ -11,7 +11,7 @@ package config
 // done, and every role here ran without them (yoyodyne-ifd.430.26). This is the
 // check that would have refused both.
 //
-// docs/diagnoses/yoyodyne-ifd-430-26-template-only-personas.md lists what each
+// docs/history/diagnoses/yoyodyne-ifd-430-26-template-only-personas.md lists what each
 // live copy lacked when the gap was found.
 
 import (

@@ -21,7 +21,7 @@ import (
 // takes it, and a call that cannot get it waits until its own limit stops it.
 // A call stopped that way used to say only that it was stopped, and when the
 // store was unavailable for over a minute and a half nothing recorded what had
-// been holding it (docs/diagnoses/yoyodyne-6u7-tracker-timeouts.md). So a call
+// been holding it (docs/history/diagnoses/yoyodyne-6u7-tracker-timeouts.md). So a call
 // stopped at a limit names the processes that had the store open when it was
 // stopped, and since when each had been running; and the store's cleanup looks
 // here first, so as not to start while another process is using the store.

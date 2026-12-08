@@ -179,7 +179,7 @@ type itemStatusReader interface {
 // itemStatuses reads the status of every item in ids. Where the reader can, it
 // reads them all in one call, because the passes that ask this ask it about the
 // same items every few seconds and a call per item was a sixth of the harness's
-// tracker calls (docs/diagnoses/yoyodyne-ifd-428-126-4-24-slow-listings.md). An
+// tracker calls (docs/history/diagnoses/yoyodyne-ifd-428-126-4-24-slow-listings.md). An
 // item that reading does not answer for is read alone with Show, so an item the
 // tracker holds nothing under fails the way it always did. A failed reading
 // names the item it was about: the first of them for the one call.
@@ -592,7 +592,7 @@ func rearmablePublication(state runstate.State) (runstate.PullRequest, runstate.
 // (yoyodyne-ifd.413) was of this kind — its run stopped on a diverged target
 // before it promoted — and until yoyodyne-edi the watch passed it over without
 // a word rather than refusing it
-// (docs/diagnoses/yoyodyne-edi-rearms-never-carried-out.md).
+// (docs/history/diagnoses/yoyodyne-edi-rearms-never-carried-out.md).
 type UnrearmablePublicationError struct {
 	RunID  string
 	Number int

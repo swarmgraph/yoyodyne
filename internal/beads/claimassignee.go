@@ -7,7 +7,7 @@ package beads
 // writes that give an item back touches the assignee. Left alone, every run
 // leaves the name behind on its item whether it landed, stopped, failed, or was
 // cancelled seconds after it started, and the name reads to everybody as a
-// person having taken the work (docs/diagnoses/yoyodyne-ifd-433-35-assignees-left-by-claims.md).
+// person having taken the work (docs/history/diagnoses/yoyodyne-ifd-433-35-assignees-left-by-claims.md).
 //
 // So a claim marks, in the item's metadata, that the assignee is the claim's,
 // and every write that gives the item back clears an assignee so marked. An

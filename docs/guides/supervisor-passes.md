@@ -147,7 +147,7 @@ Each pass takes sixteen steps, in this order, and each is recorded:
   tracker call opens the whole store, so one nobody cleans up makes every call
   slower and every wait behind bd's lock longer: the primary checkout's had
   grown to 885 MB, and a cleaned copy answered reads one and a half to five
-  times faster ([the diagnosis](../diagnoses/yoyodyne-6u7-tracker-timeouts.md)).
+  times faster ([the diagnosis](../history/diagnoses/yoyodyne-6u7-tracker-timeouts.md)).
   The cleanup deletes no work item, note, or history: listings, items, and
   `bd history` read the same after it as before. It is due once the store has
   grown `grown_megabytes` since the last cleanup left it, or `every` has passed

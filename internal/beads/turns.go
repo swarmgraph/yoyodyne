@@ -25,7 +25,7 @@ import (
 // copy of the live store, where every call took under two seconds alone, six
 // callers making single-item reads together waited up to 48 seconds, and three
 // reads started behind one listing got in 0.5, 1.1 and 3.1 seconds after it
-// ended (docs/diagnoses/yoyodyne-ifd-428-126-4-24-slow-listings.md). On the
+// ended (docs/history/diagnoses/yoyodyne-ifd-428-126-4-24-slow-listings.md). On the
 // live factory, with two to four calls waiting at any moment, that was the
 // two-minute timeouts.
 //

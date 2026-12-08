@@ -338,7 +338,7 @@ func TestAProtectedTargetThatMovesBeforeTheMergeIsReplayedOnto(t *testing.T) {
 // Main moving again during that second pass is the same race again, so each
 // attempt has to be prepared on the tip the attempt before it lost to, never on
 // a base recorded earlier. See
-// docs/diagnoses/yoyodyne-ifd-428-99-19-landing-attempts-on-a-moving-main.md.
+// docs/history/diagnoses/yoyodyne-ifd-428-99-19-landing-attempts-on-a-moving-main.md.
 func TestEveryLandingAttemptOnAProtectedTargetIsPreparedOnTheTipTheLastOneLostTo(t *testing.T) {
 	t.Parallel()
 

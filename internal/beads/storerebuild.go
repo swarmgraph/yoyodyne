@@ -18,7 +18,7 @@ import (
 // The design on keeping the store small (docs/designs/tracker-store-size.md)
 // brings the store back under its limit by building a fresh one from the old
 // one's export, because no bd command gives back the disk space of its history
-// (docs/diagnoses/yoyodyne-ifd-428-126-4-19-store-stays-over-limit.md). Items,
+// (docs/history/diagnoses/yoyodyne-ifd-428-126-4-19-store-stays-over-limit.md). Items,
 // notes, dependencies, labels and comments are carried across; what is dropped
 // is the store's record of past versions. Whether a rebuild is due is the
 // maintenance pass's to decide (internal/maintain); this is the rebuild.

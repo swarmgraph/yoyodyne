@@ -11,7 +11,7 @@ package orchestrator
 // that followed the configuration as it changed would hand one provider's
 // session to another, which no provider can resume. That is what happened to
 // the Codex runs repaired after the developer moved to Claude Code
-// (docs/diagnoses/yoyodyne-hfi-decided-repairs-fail-at-developing.md).
+// (docs/history/diagnoses/yoyodyne-hfi-decided-repairs-fail-at-developing.md).
 //
 // Where this build cannot launch the backend a run recorded, or the project no
 // longer describes it, the run's developer cannot be invoked at all. That is
@@ -28,7 +28,7 @@ package orchestrator
 // spend log name (restoreModel). A run neither names is refused the way an
 // unlaunchable backend is (RecordedModelError): Codex refuses an empty model,
 // so asking would spend the grant on a launch that cannot succeed
-// (docs/diagnoses/yoyodyne-hea-continued-codex-runs-lose-their-model.md).
+// (docs/history/diagnoses/yoyodyne-hea-continued-codex-runs-lose-their-model.md).
 
 import (
 	"encoding/json"

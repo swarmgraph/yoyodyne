@@ -5,7 +5,7 @@ package orchestrator
 // Before claims recorded the assignee they set (beads/claimassignee.go), every
 // run left this machine's Git name on its item, and nothing that gave the item
 // back cleared it, so unfinished items named a person nobody had said was
-// working on them (docs/diagnoses/yoyodyne-ifd-433-35-assignees-left-by-claims.md).
+// working on them (docs/history/diagnoses/yoyodyne-ifd-433-35-assignees-left-by-claims.md).
 // Give-backs now clear what their claim set; this clears what was left before
 // they did, and anything a give-back could not clear.
 //

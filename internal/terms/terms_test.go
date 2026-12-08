@@ -461,6 +461,7 @@ func TestGuideFilesWalksTheGuidesAndNotTheHomesOrTheRecords(t *testing.T) {
 		"docs/configuration/runs.md":  "# Runs\n",
 		"docs/designs/one.md":         "# One\n",
 		"docs/diagnoses/a.md":         "# A\n",
+		"docs/history/diagnoses/b.md": "# B\n",
 		"docs/releases/v1.md":         "# V1\n",
 		"docs/experiments/e/notes.md": "# E\n",
 		"docs/slack/notes.txt":        "not markdown\n",
