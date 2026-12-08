@@ -287,7 +287,7 @@ releases it.
 Where it is the Lead Product Manager who decided the run's item is superseded,
 narrowed, or to be retired, that decision reaches the development manager's
 docket by itself, and `proceed` is the answer beside `stop`;
-[a decision about work in flight](../../work.md#a-decision-about-work-in-flight) is how.
+[a decision about work in flight](how-a-run-ends.md#a-decision-about-work-in-flight) is how.
 
 A stop decides the stoppage it causes and no other. A run that passed its last
 boundary before the request was read, and then stopped for another reason — a
