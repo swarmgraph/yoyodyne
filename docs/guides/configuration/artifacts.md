@@ -181,8 +181,8 @@ found. The list is replaced wholesale rather than merged, as `checks` is.
 **There is no default, and that is the point.** A project that names none is
 shown none, and the section says so — that what the product ships is not
 written down here, rather than that the repository holds no documentation.
-Yoyodyne's own documentation layout is thirty-one generic paths (`docs/work.md`,
-`docs/guides/reporting/what-the-work-cost.md`, `docs/operations.md`, and twenty-eight
+Yoyodyne's own documentation layout is thirty-two generic paths (`docs/work.md`,
+`docs/guides/reporting/what-the-work-cost.md`, `docs/operations.md`, and twenty-nine
 more), and a repository
 that happens to hold a file at one of them means something else by it. Handing
 those to an adopting project's Lead Product Manager labeled "what the product
