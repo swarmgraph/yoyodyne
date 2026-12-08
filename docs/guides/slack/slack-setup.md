@@ -13,15 +13,26 @@ covers:
     - internal/slack/presence.go
     - internal/slack/socketmode.go
     - internal/slack/supervise.go
+checked_at: 0987fe097e4e00b81a124bd1d59113f4aeec6768
 built: built
+parent: slack
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-07T02:00:00Z
-      reason: 'Moved from docs/slack/setup.md into the guides folder and split by reader into three guides, each under 60 KB, for the documents pass; the text is moved, with links repointed, item identifiers, dates and UTC times taken out of the running text, and an opening paragraph saying who each guide is for.'
+revision: 1
+changed:
+    action: created
+    by: architect
+    at: 2026-12-07T02:00:00Z
+    reason: Moved from docs/slack/setup.md into the guides folder and split by reader into three guides, each under 60 KB, for the documents pass; the text is moved, with links repointed, item identifiers, dates and UTC times taken out of the running text, and an opening paragraph saying who each guide is for.
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-08T17:43:31.540368Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5699, for document-5699.1 under the automatic approval policy
 ---
 # Reporting into Slack: setting it up
+
+Part of: slack
 
 This guide is for the person setting up Slack reporting for a project: creating
 the app, storing its two tokens, starting the process that posts, and checking
