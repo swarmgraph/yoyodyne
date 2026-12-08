@@ -10,196 +10,25 @@ covers:
     - internal/readmodel/amendments.go
     - internal/runstate/amendment.go
     - internal/chat/amendmentdecision.go
-checked_at: a588e79669e992e6a21e2f94eadccac5a7d480ad
+checked_at: 44f4cbc38beab7e37303d0603d506f9e098a994f
+parent: ownership
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-09-30T02:00:00Z
-      reason: 'yoyodyne-ifd.430 - Mason''s direction of 2026-09-29: one ownership registry and one resolver every surface reads, a closed list of what is the operator''s held by a test, an escalation ladder between roles, and missing capabilities recorded as defects rather than asks of the operator'
-    - action: amended
-      by: architect
-      at: 2026-10-21T02:49:08.793992Z
-      reason: yoyodyne-ifd.437.14 - the owning role decides a proposed change to its own documents with the amendment action and reports afterwards; the operator decides only a goals or brief change that alters intent or does not say, and may override. Also folds in approved amendment-93e36b92 (the closed list under the names the code uses, and the escalated brake hold going to the Lead Product Manager with the operator told) and approved amendment-7f69c6ac (owners for the brake hold, a stalled queue, a provider's usage limit, and the harness's pause for capacity). The table keeps the entry kind 'usage window' as main writes it, because the terms register still names it for this document.
-    - action: amended
-      by: architect
-      at: 2026-10-22T07:15:18.422149Z
-      reason: 'Approved amendment-5fe0aad5: the table gains a row for a document waiting on approval, which the registry now has a rule for. A brief, goals, non-goals or operating rules document is the operator''s for fundamental intent; any other stays its owning role''s and carries hand while its approval policy needs him. The kind joins the list of kinds. Nothing else changes; ''usage window'' stays as main writes it because the terms register still names it for this document.'
-    - action: amended
-      by: architect
-      at: 2026-10-22T14:53:28.714302Z
-      reason: 'Replacing the coined vocabulary in the governed documents, first document (part of yoyodyne-ifd.437.21): the table''s entry kind for a provider''s usage limit is now written in the register''s ordinary words, since the terms-check fix (yoyodyne-ifd.437.48) lets a document drop a retired term its register row names. Nothing else changes.'
-    - action: amended
-      by: architect
-      at: 2026-10-22T23:20:08.098546Z
-      reason: 'Approved amendment-d1664063: the section names every case the registry carries the operator''s hand for (the two it named, the development manager''s raise past her own five, and a proposed change whose owning role cannot decide it), says a hand with no closing item is shown as a missing capability, and says which two roles may record a hand and only for a missing capability. Nothing else changes.'
-    - action: amended
-      by: architect
-      at: 2026-10-23T00:50:09.273218Z
-      reason: 'yoyodyne-ifd.432.25.12: the hand case for raising an item''s limit past the development manager''s own five now says the Lead Product Manager decides it, up to five more, with no raise past ten, matching the stopped-run recovery ruling on main at 788f6ce5. Answers the reviewer''s report-46aa3d00 that the two designs disagreed. Nothing else changes.'
-    - action: amended
-      by: architect
-      at: 2026-10-23T10:45:03.369948Z
-      reason: 'Answers the reviewer''s report-d208cf81: the report row now says that a handling recorded before such handlings were refused, which names the operator without a reason from the closed list, goes back to the role that recorded it, as the fix for old report handlings (yoyodyne-ifd.432.25.9) does. Nothing else changes.'
-    - action: amended
-      by: architect
-      at: 2026-10-24T21:37:13.812547Z
-      reason: 'Part of the follow-up queue design (yoyodyne-ifd.432.25.20), as its section on designs this changes promises: the entry kind follow-up joins the list of kinds and the table, owned by the owner it recorded and the operator only with a reason from the closed list; an entry that has a follow-up is shown once with one owner; a test holds that; showing a follow-up as a second entry is recorded as rejected. Written against main at 928cbe4d. Nothing else changes.'
-    - action: amended
-      by: architect
-      at: 2026-10-26T18:30:58.491794Z
-      reason: 'yoyodyne-ifd.430.69: the section on who decides a proposed change gains what the record of a proposal keeps: the revision and commit it was written against, its withdrawal by the proposer or the operator, and the revision, runs and landed commit that carry an approved change, named by the owner''s typed write rather than found by matching document and time. Answers the developer''s reports e27a1e81, b3af2aa3 and 0b4dde7d. Written against main at 840ed8b3; nothing else in the design changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-07T07:27:34.871541Z
-      reason: 'The scheduled message intake design (yoyodyne-ifd.435.41) promises this in its list of documents it changes: the table and the list of kinds gain the intake question, owned as the query says, and the wording of the human-gate and protected-file reasons widens to cover a step a query reserved for a person and a section of the configuration that every role''s write refuses. No reason is added to the closed list. One enforced check and one build note go with it. Written against main at 45a44e76; nothing else changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-19T04:38:32.222791Z
-      reason: 'yoyodyne-la2d: the closed list of reasons the operator owns gains `install`, for a program that has to be installed or put on the search path on the harness''s machine. The outage row returns it for a provider program that cannot be found, instead of `credential`. Adding a reason is now a revision of the closed-list section, checked against the invariant''s wording, which already covers an act only a person can physically perform, so the invariant is unchanged. Adds the plain wording for every reason, two tests and three build items. Fixes both contradictions the reviewer found in the refused document-3029.1. Answers report-6e42263e and report-cd0ca6fd. Written against main at e4c9aa75.'
-    - action: amended
-      by: architect
-      at: 2026-11-19T17:04:47.537531Z
-      reason: 'Part of replacing the coined vocabulary in the governed documents (yoyodyne-ifd.437.21): the entry kind for a step only a person can take was written with the retired word for a required check, in the list of kinds and in the owner table. Both now read ''a step set aside for a person'', the plain wording this design already gives the reason, with the stored name `human-gate` beside it. Nothing else changes. Written against main at 473d3600.'
-    - action: amended
-      by: architect
-      at: 2026-11-20T16:23:02.313856Z
-      reason: 'Approved amendment-645896574114e1e18b036497d9147f0a from the developer on the build letting the Lead Product Manager grant attempts past the development manager''s five (yoyodyne-ifd.432.25.13): that raise leaves the hand cases, which become three, and the section says the harness carries out her grant, tells the operator afterwards, and refuses a raise past ten. Held until that build closes, so the design does not run ahead of the code. Written against main at 84b45228; nothing else in the section changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-21T03:37:12.779943Z
-      reason: 'Approved amendment-df79a1a66adf9cb96e3eba21804f854a from the developer on the build of the rule for a watch session left on an older build (yoyodyne-ifd.431.13): the table gains a row for the stale build kind, owned by the harness, the development manager or the Lead Product Manager by case, never the operator. Held until that build closes, so the design does not run ahead of the code. Written against main at 7b178c05; nothing else in the section changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-21T09:30:27.692321Z
-      reason: 'Follows the stale build row (revision 13, from the developer''s amendment-df79a1a6 on the build for a watch session left on an older build, yoyodyne-ifd.431.13): the list of kinds names stale build, as the sentence under the table promised. Nothing else in the section changes. The pointer sentence under the table is dropped in the next revision. Written against main at 3387420c.'
-    - action: amended
-      by: architect
-      at: 2026-11-21T11:36:59.86487Z
-      reason: 'Follows revision 14, which added stale build to the list of kinds under One registry, one resolver: the sentence under the table promising that addition is now false and is dropped. The table is copied exactly; nothing else in the section changes. Written against main at 485dc5bb.'
-    - action: amended
-      by: architect
-      at: 2026-11-23T13:25:24.148891Z
-      reason: 'Answers the reviewer''s report-af1282f0 and the developer''s report-bc97796a on the ownership label build (yoyodyne-75sv): new runs refused because the main checkout holds uncommitted changes were owned by the harness, which can only try again. The stall row now gives them to the Lead Product Manager to classify, as the stale build row already does for a build move stopped the same way. Nothing else in the section changes. Written against main at 5a72871a.'
-    - action: amended
-      by: architect
-      at: 2026-11-23T18:35:44.866625Z
-      reason: 'Approved amendment-6dd848b7 and the reviewer''s report-06e848c9: the table gains the concern kind (yoyodyne-o4gg, on main). It also gains fifteen kinds the registry has rules for and the table left out, and the rows for owed steps, publications, stoppages, held work and steps set aside for a person now say what the code does. What is not yet built, and the two sections still to follow, are said under the table. Read from main at 0bbabbeaadf8, and the kinds, empty slot and stale build at f5a6bccc.'
-    - action: amended
-      by: architect
-      at: 2026-11-26T10:46:04.096648Z
-      reason: Written whole again from main at 7b966a408cc0, replacing the handed-back revision (document-3851.1). The list of kinds points to the table; the closed list covers a concern and a merge left to a person; five rows say what the code does; two subsections describe the step checks (yoyodyne-r3xa) and what credential means (yoyodyne-e427) from internal/ownership; the reviewer joins the escalation ladder; asks meet the step checks once yoyodyne-ifd.430.101 is built. Links to stopped-run recovery and follow-ups name the files only.
-    - action: amended
-      by: architect
-      at: 2026-12-04T01:52:42.690278Z
-      reason: 'yoyodyne-ihd7.8: the design now names the code it describes, checked against main at 16d93ff4: the ownership package, the operator''s waiting list in the read model, and the record, decision and display of proposed changes. The section text is unchanged; only the list of code is added. internal/amendment is left to the decision record on who approves a change to intent, which already names it.'
-    - action: amended
-      by: architect
-      at: 2026-12-05T18:37:55.27981Z
-      reason: 'Upkeep: the registry gained the kind epic-step-not-taken (owned by the role the step is with, remedy yoyo epic send-back), and the table, which is the complete list of kinds, had no row for it. One row added; nothing else changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-10-21T02:49:08.793992Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1379, for document-1379.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-10-22T07:15:18.422149Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1473, for document-1473.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-10-22T14:53:28.714302Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1494, for document-1494.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-10-22T23:20:08.098546Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1519, for document-1519.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 5
-      by: harness
-      at: 2026-10-23T00:50:09.273218Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1524, for document-1524.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 6
-      by: harness
-      at: 2026-10-23T10:45:03.369948Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1551, for document-1551.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 7
-      by: harness
-      at: 2026-10-24T21:37:13.812547Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1655, for document-1655.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 8
-      by: harness
-      at: 2026-10-26T18:30:58.491794Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1807, for document-1807.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 9
-      by: harness
-      at: 2026-11-07T07:27:34.871541Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2422, for document-2422.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 10
-      by: harness
-      at: 2026-11-19T04:38:32.222791Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3033, for document-3033.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 11
-      by: harness
-      at: 2026-11-19T17:04:47.537531Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3110, for document-3110.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 12
-      by: harness
-      at: 2026-11-20T16:23:02.313856Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3150, for document-3150.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 13
-      by: harness
-      at: 2026-11-21T03:37:12.779943Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3278, for document-3278.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 14
-      by: harness
-      at: 2026-11-21T09:30:27.692321Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3310, for document-3310.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 15
-      by: harness
-      at: 2026-11-21T11:36:59.86487Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3317, for document-3317.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 16
-      by: harness
-      at: 2026-11-23T13:25:24.148891Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3670, for document-3670.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 17
-      by: harness
-      at: 2026-11-23T18:35:44.866625Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3725, for document-3725.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 18
-      by: harness
-      at: 2026-11-26T10:46:04.096648Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4115, for document-4115.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 19
-      by: harness
-      at: 2026-12-04T01:52:42.690278Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5031, for document-5031.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 20
-      by: harness
-      at: 2026-12-05T18:37:55.27981Z
-      reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 6, for document-6.1 under the automatic approval policy
+revision: 21
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-08T10:59:58.861033Z
+    reason: 'For placing designs in the document tree (yoyodyne-okuj): the ownership part landed at main 44f4cbc38b and covers exactly the five paths this design covers, so the design is placed under it. One sentence is added at the end of ''The problem this ends'' pointing to the part. The covers list is unchanged, and nothing else changes.'
+approved:
+    policy: approvals.designs
+    revision: 21
+    by: harness
+    at: 2026-12-08T10:59:58.861033Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5630, for document-5630.1 under the automatic approval policy
 ---
 # Who owns what, and when it reaches the operator
+
+Part of: ownership
 
 Serves the autonomy goal: the operator states intent and approves the brief and
 goals, and the roles run the rest. The operator's rule of 2026-09-26 says what
@@ -220,6 +49,10 @@ empty runs on parked items reached him. Each was fixed where it was found, and
 new code kept adding places that decide. The fix is to have exactly one place
 that decides, and to make the operator an answer that place gives only for a
 named reason.
+
+How that one place works today, file by file, is described in
+[the ownership part](../parts/ownership.md); this design says why it is built
+that way.
 
 ## One registry, one resolver
 
