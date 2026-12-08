@@ -572,7 +572,7 @@ prose the README split writes:
   directives, the other agents, and what the conversation looks like on a terminal.
 - [How work flows](docs/work.md) — what happens after you approve an item, letting
   the harness choose, reviewing a branch, and publishing.
-- [What comes back to you](docs/reporting.md) — what the work cost, what agents
+- [What comes back to you](docs/guides/reporting/README.md) — what the work cost, what agents
   report and propose, and reporting into Slack.
 
 **Your written intent**

@@ -32,7 +32,7 @@ This guide is for someone installing the product, or finding out why it cannot r
 questions: the tracker, the configuration, the checks read from what the
 repository already declares, the tracker's sync remote, the index at the door of
 each artifact home, the optional offer of
-[reporting into Slack](../reporting.md#reporting-into-slack), and, on macOS, the
+[reporting into Slack](reporting/reporting-into-slack.md#reporting-into-slack), and, on macOS, the
 [launch agent](starting-and-stopping.md) that starts the product
 with the machine, ending with `yoyo doctor`. Everything it does is something you could have typed, and it
 asks before each step.
@@ -357,7 +357,7 @@ than reporting the versions agreeing as if it had been. And **on a machine runni
 harness, "a Slack token exists" is true for all of them and right for at most
 one**, so what is checked is this project's own pair under names that carry the
 product, and whether the sink that is running was launched with them. See
-[Reporting into Slack](../reporting.md#reporting-into-slack).
+[Reporting into Slack](reporting/reporting-into-slack.md#reporting-into-slack).
 
 A stopped sink is the one finding here you need not act on by hand. On macOS,
 `yoyo slack ensure` starts one if nothing is reporting for this product, from

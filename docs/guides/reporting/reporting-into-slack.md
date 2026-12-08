@@ -1,19 +1,40 @@
-# What comes back to you
+---
+id: reporting-into-slack
+kind: guide
+title: Reporting into Slack
+covers:
+    - internal/slack/sink.go
+    - internal/slack/heartbeat.go
+    - internal/slack/stall.go
+    - internal/slack/capacity.go
+    - internal/slack/provideroutage.go
+    - internal/slack/failingtasks.go
+    - internal/slack/claims.go
+    - internal/slack/launch.go
+checked_at: 3979ee45b1865c239276c97f803dce93b667a944
+built: built
+status: active
+revisions:
+    - action: created
+      by: architect
+      at: 2026-12-07T18:00:00Z
+      reason: moved from docs/reporting.md into the guides folder and split in two by reader so each part is under 60 KB, with work item identifiers, dates and UTC times taken out of the running text
+---
+# Reporting into Slack
 
-*For an operator asking what the work cost and what came back. Part of
-[yoyo's documentation](../README.md#further-reading).*
+For an operator who wants the account of the work in a Slack channel while
+they are away from the terminal: how to start the Slack sink, what each
+severity means there, and what the channel says, again and louder while it
+stands, when the line has stopped choosing work, runs an old build, has started
+nothing at all, is held by the brake or the provider, or has an item claimed
+with nothing working on it. The messages addressed to you personally, and how
+your replies are read, are in
+[the Slack messages that need you](slack-messages-that-need-you.md). The other
+reporting guides are listed in [what comes back to you](README.md).
 
-Most of this guide has moved into the guides folder, split by reader:
-[what comes back to you](guides/reporting/README.md) lists
-[what the work cost](guides/reporting/what-the-work-cost.md),
-[how work items and wording are shown to you](guides/reporting/names-and-wording.md),
-and [what agents report, and what they propose changing](guides/reporting/what-agents-report.md).
-What is still here, reporting into Slack and the Slack messages that need you,
-moves into the guides folder next.
+## Starting the sink
 
-## Reporting into Slack
-
-Everything in the guides listed above needs you at the terminal, which is the
+Everything in the other reporting guides needs you at the terminal, which is the
 wrong requirement for work that runs while you are not. `yoyo slack` is the same account of the work in
 a Slack workspace: one thread per work item, one message per milestone, and every
 report an agent filed beside the item it was filed on. The backlog moving is a
@@ -21,7 +42,7 @@ milestone too — work admitted with the goal it serves, decomposed, attributed,
 reordered — so the queue changing is as visible as the runs it feeds. What the
 top of the channel carries out of all that is what is important or needs you, and
 nothing else; the rest is in the threads and in the durable records, and
-[`docs/guides/slack/slack-channel.md`](guides/slack/slack-channel.md#what-it-posts) says which is which. Each
+[`docs/guides/slack/slack-channel.md`](../slack/slack-channel.md#what-it-posts) says which is which. Each
 role speaks under its own name and in its own voice, and what no persona did — a
 promotion, a merge, your own holds — arrives from the harness itself. It is a process you
 start and leave running, and it needs your project to have opted in:
@@ -58,7 +79,7 @@ exec yoyo slack
 
 `YOYO_SLACK_SECRET_NAMESPACE` is not read as a credential and is not one: it is
 how the sink records whose secrets it was launched with, so
-[`yoyo doctor`](guides/setting-up.md#checking-the-installation) can tell a sink that is merely
+[`yoyo doctor`](../setting-up.md#checking-the-installation) can tell a sink that is merely
 running from one that is running for this project. Leave it out and the sink
 still works; what is lost is anything being able to notice when it is wrong.
 
@@ -69,14 +90,16 @@ unattended pass every few minutes meets a running sink and does nothing — and 
 is safe on a machine running several harnesses, because whether a sink is
 running is asked of this product's lease rather than of the process table, where
 one project's `yoyo slack` answers for every project's. With the Slack service
-enabled in the [`services`](guides/configuration/setup.md#services) section, the product's
+enabled in the [`services`](../configuration/setup.md#services) section, the product's
 supervisor makes that same start for you:
-[`yoyo start`](guides/starting-and-stopping.md) starts the
+[`yoyo start`](../starting-and-stopping.md) starts the
 sink with the rest of the product and starts it again whenever it dies, within
 the supervisor's bounds, so the timer is no longer yours.
-[`docs/guides/slack/slack-setup.md`](guides/slack/slack-setup.md#6-start-the-sink) has the rest of it.
+[`docs/guides/slack/slack-setup.md`](../slack/slack-setup.md#6-start-the-sink) has the rest of it.
 
-**What each severity means in the channel.** `critical` is what reaches you
+## What each severity means in the channel
+
+`critical` is what reaches you
 wherever you are, so it is kept for what is yours to act on or already costing
 somebody: a line stopped for hours, the provider holding every role, a stoppage
 whose cause only a person can fix on the machine — a target branch that diverged
@@ -95,11 +118,13 @@ the same move they do. A cause only a person clears does not change that
 mover — the harness's resume or the development manager's decision still
 follows — and it is what makes the message `critical`, because neither can
 happen until somebody has cleared it. It used to be `critical` for every
-stoppage whoever decided it; on 2026-09-25 that paged the operator for an
+stoppage whoever decided it, which paged the operator for an
 approved change that lost its race for main twice and waited on the development
 manager to re-run it.
 
-**The top of the channel reads as a status board.** Each thread's opening message
+## The status board at the top of the channel
+
+Each thread's opening message
 carries one reaction saying what that item is doing now — working, with the
 reviewer, blocked, or landed — replaced as the record moves and taken off when it
 stops being true. So which threads need you is answerable by scanning the channel
@@ -108,7 +133,9 @@ about the item where a severity is about one message, and the two never share a
 symbol. It needs the `reactions:write` scope the checked-in manifest asks for, and
 a workspace that refuses it costs the board and not one message.
 
-One message there is a state rather than an event, and it is the one an overnight
+## The hourly line while nothing is chosen
+
+One message there is a state rather than an event, and it is the one a night
 asked for. A line that is **choosing nothing while work is ready** — intake held,
 everything held, a target branch the harness will not catch up to the remote's,
 the watch session unable to start work, the watch session idle, or no session running — says so again
@@ -133,7 +160,7 @@ stays completely silent on an idle line with nothing a run could take and nothin
 waiting on the forge — silence has to keep
 meaning nothing to do, which is what makes the times it does not worth reading.
 
-A [diverged target](operations.md#unwedging-a-target-branch-that-diverged-from-the-forge)
+A [diverged target](../../operations.md#unwedging-a-target-branch-that-diverged-from-the-forge)
 is said louder than the rest: at `warning`, tagged to the operators every time,
 with the recovery steps named as the operator's move. It is the one of these
 nothing but a person ends, and the only thing that said it before was the
@@ -154,7 +181,7 @@ waits on somebody who does not know it is theirs. So the count of promotions the
 forge has not published rides with the hourly line while any of them stands, and
 it is why a line with nothing at all ready still says something.
 
-Under that sentence it carries [the four lines](operations.md#where-the-harness-stands-the-four-lines)
+Under that sentence it carries [the four lines](../../operations.md#where-the-harness-stands-the-four-lines)
 — Running, Working, Not startable, Needs a human, with the fourth line's head
 for each other mover under it, such as `Waiting on the development manager (30)` —
 from the same derivation `yoyo status` prints them from, so the channel and the terminal answer one
@@ -166,7 +193,7 @@ who typed it, and what @-mentioning the app is answered with — both of those a
 asks.
 
 Under the four lines it counts the [program managers that are
-stale](operations.md#where-the-harness-stands-the-four-lines) — `Program managers
+stale](../../operations.md#where-the-harness-stands-the-four-lines) — `Program managers
 stale: 1 of 2 (factory-pgm)` — where any is. That count rides on this message
 and on nothing else: a stale instance is something you review when you choose,
 so it never causes a message of its own.
@@ -177,6 +204,8 @@ somebody woken by it at three in the morning then had to reconstruct. A sink
 assembled without a way to read them says so in the message rather than leaving
 them out: a message that simply lacked the lines is indistinguishable from a
 harness with nothing in any of them.
+
+## A session running an old build
 
 Beside it is the **session's own age**, which is the same shape of message about
 the opposite situation. A `yoyo work --watch` session runs whatever binary it was
@@ -194,7 +223,7 @@ landings of documents, which build nothing and move no part.
 
 Being behind is usually by design, and then nothing is said. The supervisor
 builds and installs each such landing by itself, and
-[the session moves onto the installed build itself](guides/work/decisions-and-watching.md#taking-up-a-build-deployed-over-the-session),
+[the session moves onto the installed build itself](../work/decisions-and-watching.md#taking-up-a-build-deployed-over-the-session),
 between the runs it is carrying, within 15 minutes of falling behind or past
 the time limit of a merge queue check it waits out. So the sink reads the
 supervisor's record beside the count, and is silent while the session runs the
@@ -212,7 +241,7 @@ stands, only where something has stopped:
 - no supervisor is running, so nothing builds or installs a landing: a note,
   and a warning from six landings behind.
 
-Who moves each is [the ownership registry's](designs/ownership-and-the-operator.md)
+Who moves each is [the ownership registry's](../../designs/ownership-and-the-operator.md)
 answer, and the message ends on it. None of these is on the operator's closed
 list, so none is sent to the operators directly or tagged to them: a stuck move
 and a failing build are the development manager's, a move the supervisor is
@@ -244,7 +273,9 @@ taken — the newest live session that recorded a build, and the latest-started 
 still in flight. A run that has ended says which build made it and is no longer
 evidence about what is running now.
 
-**It is a self-hosting line, and it says so rather than assuming it.** The
+### A self-hosting line, said rather than assumed
+
+The
 revision is the one the `yoyo` binary was built from, and the repository it is
 counted against is the product's — the same one the tracker and the worktrees use.
 Those are one history only where the product under management is the harness's own
@@ -260,12 +291,14 @@ nothing names it today.
 A sink given no way to read the supervisor's record says the state by the count
 alone: a note, and a warning from six landings behind, in the channel only.
 
+## When nothing has started at all
+
 The third of these states is the one the other two structurally cannot see: **the
 harness having stopped doing anything at all**. Everything above is read from
 something a process wrote down about itself — a hold somebody placed, a session
 saying it is idle, a build a session stamped — which works exactly as long as
-that process is alive to write it. On 2026-09-01 a watch session died on a
-transient tracker read at 06:05 and wrote nothing further: no stop, no idle poll,
+that process is alive to write it. A watch session once died on a
+transient tracker read and wrote nothing further: no stop, no idle poll,
 no run, no hold. For seven and a half hours every surface here was correct and
 silent, and the operator found it by noticing.
 
@@ -283,10 +316,10 @@ still claiming to be watching wants killing first.
 "Nothing has started" is measured from the last moment anything held a
 developer slot: the later of the last run start and the last run end. The
 message's "for one hour" counts from that moment. A batch of runs ending a few
-seconds before the pull that refills the slots is therefore not a stall. Until
-yoyodyne-ifd.428.19 the measure was the last start alone, and the watch read a
-stall in exactly that gap every time a batch of long runs ended. On 2026-09-24
-the last twenty alarms were all that false alarm. A line whose slots stay free
+seconds before the pull that refills the slots is therefore not a stall. The
+measure was once the last start alone, and the watch read a
+stall in exactly that gap every time a batch of long runs ended, until twenty
+alarms in a row were all that false alarm. A line whose slots stay free
 for the whole threshold is still one. An end the harness wrote while settling a
 run whose process was already gone is not counted: that run held its slot only
 until its record last moved.
@@ -302,33 +335,37 @@ waiting. The stall is counted from the later of that moment and the last held
 slot. Work that became ready a minute after an idle night has
 waited a minute, and a scheduler that restarts just after work became ready is
 not a stall at its first reading.
-[The operations guide](operations.md#when-nothing-happened-at-all) has the rest.
+[The operations guide](../../operations.md#when-nothing-happened-at-all) has the rest.
 
-**The sink says it and does not notice it.** What notices is the harness's own
-loop — [`yoyo work --watch`](guides/work/decisions-and-watching.md#noticing-that-nothing-is-starting), on
+### What notices a stall
+
+The sink says it and does not notice it. What notices is the harness's own
+loop — [`yoyo work --watch`](../work/decisions-and-watching.md#noticing-that-nothing-is-starting), on
 every pull and at most once per `--stall-after` — and
-[`yoyo reconcile`](operations.md#recovering-interrupted-runs), which takes the
+[`yoyo reconcile`](../../operations.md#recovering-interrupted-runs), which takes the
 same reading on every sweep for the case the loop cannot see: itself being dead.
 The product's supervisor runs that sweep on its
-[maintenance pass](guides/supervisor-passes.md#the-supervisors-maintenance-pass), every
+[maintenance pass](../supervisor-passes.md#the-supervisors-maintenance-pass), every
 `services.maintenance.every`; scheduling `yoyo reconcile` yourself is needed
 only where that part is off or no supervisor is running.
-Both take the threshold under that name. That division is `yoyodyne-ifd.295` and
-it exists because everything on this page is opt-in: reporting is an observation
-and never a gate, so while the sink was the only thing taking this reading, a
+Both take the threshold under that name. That division
+exists because everything on this page is opt-in: reporting is an observation
+and nothing waits on it, so while the sink was the only thing taking this reading, a
 product that never started one recorded no stalls at all and its
-[`yoyo status` history](operations.md#when-nothing-happened-at-all) was
+[`yoyo status` history](../../operations.md#when-nothing-happened-at-all) was
 permanently empty — the instrument that exists so silence is impossible, absent
 for exactly the installations least able to notice. The sink says where the
 reading is taken every time it starts, so an installation that had it cannot lose
 it quietly. `yoyo slack --stall-after` is still accepted so a launcher passing it
 starts a sink, and it decides nothing; the sink says that too.
 
-**Ten minutes is a default.** It used to be half an hour, and half an hour was
+### How soon a stall is said
+
+Ten minutes is a default. It used to be half an hour, and half an hour was
 not what it cost: the tracker read this turns on was taken once an hour, so the
 number an operator could set was not the number that decided when they were told,
 and a harness that stopped could be quiet for ninety minutes before anybody
-heard. That is what happened on 2026-09-05, and what the operator said about it
+heard. That happened, and what the operator said about it
 is that their bar is minutes rather than an hour. A watching session holds to that
 number exactly, because it takes the reading itself as it polls. Where the
 session is the thing that died, what decides the latency is the number and how
@@ -339,8 +376,10 @@ which is what makes a margin measured in minutes safe: the two switches, a run i
 flight and still moving, a product nobody watches, and the provider's own usage
 window.
 
-**It is deliberately not a model-based watcher, and nothing on this path may
-become one.** Every watcher the harness has that asks a model something — the
+### Why no model watches for a stall
+
+It is deliberately not a model-based watcher, and nothing on this path may
+become one. Every watcher the harness has that asks a model something — the
 development manager's sweep, any role turn — pauses with the provider's usage
 window, so a watchdog built on one goes to sleep at exactly the moment the thing
 it watches goes quiet. Both halves are plain Go reading durable files, and
@@ -361,14 +400,14 @@ one entry, not one per poll, since a run of unchanged polls is one account — a
 the sink says one note in the channel instead of the alarm, at note severity and
 to nobody's phone. The note opens with the cause and nothing else:
 
-> Paused on the provider's usage limit until 2026-09-05 06:43 PDT. Nothing has been chosen on
+> Paused on the provider's usage limit until <date> 06:43 PDT. Nothing has been chosen on
 > this product for 30 minutes; nothing has stopped and nothing is waiting on
 > anybody, and the harness asks again when the window lifts.
 
 That opening is the operator's own acceptance rather than a house style: when the
 system is paused on a provider usage window, the cause is the first words of any
-message that reaches them. It was bought the same way the rest of this was: on
-2026-09-05 ninety minutes of a window read as a machine that had quietly stopped,
+message that reaches them. It was bought the same way the rest of this was:
+ninety minutes of a window read as a machine that had quietly stopped,
 and somebody was paged for the provider behaving normally, with the cause left to
 archaeology. It quiets the alarm
 only until the time the provider named, for the reason a run's record does: a
@@ -379,13 +418,15 @@ as evidence instead, which is the same hour a run's own record gets and
 deliberately not the alarm bar: a session that died inside an untimed wait must
 not go on accounting for every hour after it. `yoyo status` opens with the same
 sentence while the window
-stands, above [the summary](operations.md#where-things-stand-in-five-answers-the-summary)
-and [the four lines](operations.md#where-the-harness-stands-the-four-lines).
+stands, above [the summary](../../operations.md#where-things-stand-in-five-answers-the-summary)
+and [the four lines](../../operations.md#where-the-harness-stands-the-four-lines).
 
-**It gets louder as it stands, not quieter.** It used to be said once per stall
+### A stall gets louder as it stands
+
+It used to be said once per stall
 and then nothing while the stall stood, on the reasoning that a stopped machine
-is either acted on or it is not. On 2026-09-07 it was not: the alarm fired at
-02:48Z, said nothing more by design, and a line fully stopped for over four
+is either acted on or it is not. Once it was not: the alarm fired in the
+small hours, said nothing more by design, and a line fully stopped for over four
 hours had produced one message, four hours old, by the time anybody read it. The
 operator's direction inverted the design — a line that is completely stopped is
 the most serious thing the harness can report — so the message is **said again
@@ -418,20 +459,22 @@ keeps its own hourly read and this surface spends none of its own on stalls. Whe
 it clears the record closes, saying what accounted for it, and the channel hears
 nothing — what cleared it said so itself, as the run that started. The whole history is
 read back afterwards by
-[`yoyo status`](operations.md#when-nothing-happened-at-all), which is the only
+[`yoyo status`](../../operations.md#when-nothing-happened-at-all), which is the only
 place it exists: a stall leaves no other trace, because the process that would
 have left one is the process a stall means has died.
 
+## The brake's hold in the hourly line
+
 The brake's hold is the same shape one layer over, and is said the same way.
-A hold [the brake placed](operations.md#pausing-everything-and-resuming-it) asks a
+A hold [the brake placed](../../operations.md#pausing-everything-and-resuming-it) asks a
 person for nothing while the development manager is deciding about it or a
 probe is running under it, and the hourly line says so at note severity, naming
 her move and where the summons-and-probe loop stands — which cycle it is, and
 at what cycle the harness stops asking — so a note repeated through a night
 says how much longer the loop goes on. Once it has left that loop — she
 escalated it, the harness escalated it at that bound, or it was written before
-the brake summoned anybody, which is the hold that stood for two hours on
-2026-09-19 with a free slot idle — the hourly line gets louder as it stands: **a
+the brake summoned anybody, like a hold that once stood for two hours
+with a free slot idle — the hourly line gets louder as it stands: **a
 `warning` while it is young, and `critical` once it has stood two hours**,
 until intake is released. It names the owner the ownership registry gives the
 hold — the Lead Product Manager for an escalated hold, the development manager
@@ -442,13 +485,13 @@ and the operator is told of an escalation once, by the message below. The
 operator's own intake hold is a state they chose to sit with and stays the
 hourly note it was.
 
-### A brake hold the harness escalates
+## A brake hold the harness escalates
 
 The one message about a brake hold the operators are told of directly. On a
 machine that stays broken the brake's loop goes round — each blocked probe
 summons her again and restarts the cooldown — and nothing about it got louder
 unless she escalated it. After
-[`execution.brake_escalation_cycles`](guides/configuration/runs.md#watching-instead-of-draining)
+[`execution.brake_escalation_cycles`](../configuration/runs.md#watching-instead-of-draining)
 of those cycles with no escalation of hers, the harness escalates the hold
 itself. An escalated hold is the Lead Product Manager's to decide, never the
 operator's — the ownership registry's rule for the hold, under the operating
@@ -461,8 +504,7 @@ them directly and tagged to them by member id**, at `warning` severity:
 > placed it after 3 run(s) blocked in a row with nothing landing between them,
 > which is the configured brake at 3, and the harness escalated it to the Lead
 > Product Manager after 4 summons-and-probe cycles with the development manager
-> not escalating it (the last probe run, of yoyodyne-ifd.405 (Every yoyo verb
-> runs from inside a harness-managed worktree), blocked: the checks failed on
+> not escalating it (the last probe run, of <item id> (<item title>), blocked: the checks failed on
 > main), and the operator is told, so it stays held until somebody releases it.
 > Next: the Lead Product Manager's — the harness has stopped probing, and she
 > decides whether intake reopens; you may release it, and nothing new is chosen
@@ -481,14 +523,14 @@ escalate it a second time all say nothing more. Her escalation is said in the
 hold's own account of who decided it rather than in the words above, and where
 both stand, `yoyo status` names her escalation. A hold the channel first sees
 already escalated is said once, by
-[the trip's own message](#a-finding-that-needs-your-hand), which already names
+[the trip's own message](slack-messages-that-need-you.md#a-finding-that-needs-your-hand), which already names
 the Lead Product Manager as the one to move.
 
-### The provider holding every role
+## The provider holding every role
 
 The window above is a session's own account of a limit it met, and it is only
-written when the session choosing work is the thing refused. Between
-2026-09-08 and 09-13 it was not: the session was idle over items waiting on a
+written when the session choosing work is the thing refused. For five days
+once it was not: the session was idle over items waiting on a
 decision, the role that would have decided was refused twenty times a day, all
 five agents were on the one model being refused, and no agent named an
 alternate. Each of the 134 refusals was said once in the channel as itself, at
@@ -509,8 +551,8 @@ being served through, that is **the provider holding every role**, and it is
 said as a state:
 
 > Every role is paused on the provider's usage limit until
-> 2026-09-12 20:00 PDT: all 5 agents run on opus and none names an alternate,
-> so nothing fails over; 134 turns refused since 2026-09-08 00:38 PDT. Nothing
+> <date> 20:00 PDT: all 5 agents run on opus and none names an alternate,
+> so nothing fails over; 134 turns refused since <date> 00:38 PDT. Nothing
 > has moved on this product for 26 hours: every turn every role would take asks
 > a model the provider is refusing, and nothing any of them may fail over to is
 > being served either. The window lifts on the provider's clock; failover on
@@ -546,7 +588,7 @@ that: the turn that is served says it. It lifts sooner on evidence: a turn or
 a run the provider served on the same account and model after a refusal was
 recorded reads that refusal as lifted, whatever reset it quoted, and a
 refusal of a conversation its role has since replaced holds nobody — the
-same reading [`yoyo status`](operations.md#where-the-harness-stands-the-four-lines)
+same reading [`yoyo status`](../../operations.md#where-the-harness-stands-the-four-lines)
 and the dashboard take, so the channel never says a hold the terminal has
 cleared. A parked run is read on the same rule:
 it stands until the reset it is parked on where the provider named that reset,
@@ -572,13 +614,13 @@ carries already, and as unnamed otherwise. Failover working is the
 opposite of a hold: a window that closed and was served through by an
 alternate stopped nothing, however many times it is recorded. The condition
 that makes a hold possible at all — every agent on one model with nothing to
-fail over to — is what [`yoyo doctor`](guides/setting-up.md#checking-the-installation)
+fail over to — is what [`yoyo doctor`](../setting-up.md#checking-the-installation)
 names under `failover` before any window closes.
 
-### A provider nobody can reach
+## A provider nobody can reach
 
-The two states above have a reset. This one has none. From 2026-09-17 18:17
-local the Claude Code login on the operator's machine had expired: every
+The two states above have a reset. This one has none. Once, from one evening,
+the Claude Code login on the operator's machine had expired: every
 dispatch was refused, every recurring pass recorded 0 turns, the runs already
 going spent their relaunch budgets and blocked, and the intake brake tripped
 over three of them — which was the one thing that did reach the channel, and it
@@ -601,7 +643,7 @@ the command `yoyo doctor` prints for it, read from the same attention entry
 
 > @operator The provider is not authenticated; the operator must log in: every
 > role is waiting on it, and the harness asks again on its own until it
-> answers; 3 turns refused since 2026-09-17 08:17 PDT (claude-code, account
+> answers; 3 turns refused since <date> 08:17 PDT (claude-code, account
 > default). Every run in flight is waiting on it with its claim, its branch,
 > and its worktree kept, no relaunch or repair attempt is being spent, and the
 > intake brake is not tripping on it. The harness asks again on its own;
@@ -630,12 +672,12 @@ had stopped and are owed being told it carried on by itself:
 > was released and nothing was restarted.
 
 What the wait does to the runs, the scheduler, the brake, and the recurring
-tasks is in [operations](operations.md#waiting-out-a-provider-nobody-can-reach).
+tasks is in [operations](../../operations.md#waiting-out-a-provider-nobody-can-reach).
 
-### A recurring task failing before its first turn
+## A recurring task failing before its first turn
 
 A provider nobody can reach ends when it answers. This does not end by waiting.
-From 06:39Z on 2026-09-26 every development manager sweep was refused before its
+Once, from one night onward, every development manager sweep was refused before its
 first turn — the harness held the message it had composed for the pass to the
 bound on what a person may type — six times in a row, and every triage decision
 the sweeps would have made waited a day. Nothing reached the channel; the only
@@ -644,18 +686,18 @@ account was a line per firing in the sweep log.
 So a recurring task whose firings fail before their first turn twice in a row —
 a message the harness refused, a conversation that would not open, a turn that
 would not assemble — is said here from the same derivation `yoyo status` lists
-it from, [on the attention line](operations.md#reading-what-the-recurring-tasks-found):
+it from, [on the attention line](../../operations.md#reading-what-the-recurring-tasks-found):
 **once as a `warning`** when it becomes an entry, and **once more as
 `critical`**, sent to the operators directly as well, once it has stood two
 hours. It is not repeated beyond that, since the attention line carries it
 while it stands. The first firing that takes a turn ends these pre-turn messages,
 and a later run of failures is said as a new one. After three failed executions,
-the [product pass finding](guides/supervisor-passes.md#the-supervisors-maintenance-pass) also
+the [product pass finding](../supervisor-passes.md#the-supervisors-maintenance-pass) also
 reaches the factory-flow program manager and remains until the pass next
 carries out its work, finished or with more waiting.
 
 > The recurring task development-manager-sweep has failed before its first turn
-> 2 times in a row since 2026-09-26T06:39:00Z: the harness refused the message
+> 2 times in a row since <date> 23:39 PDT: the harness refused the message
 > it composed for the pass; latest: scheduled pass's message is 47768 bytes,
 > limit is 32768 … Each of those is a failed firing rather than a partial pass:
 > nothing was asked of the role and nothing was spent, and the next firing meets
@@ -666,19 +708,19 @@ carries out its work, finished or with more waiting.
 > firing meets the same refusal until the harness is fixed, and the first firing
 > that takes a turn clears this
 
-### An item claimed with nothing working on it
+## An item claimed with nothing working on it
 
 The stall reading has a blind spot, and neither state above can see it either:
 **an item the tracker calls in progress with nothing working on it**. A stall is
 derived from ready work going unstarted, and an item the harness claimed is not
 ready — so a machine whose only startable work is sitting under dead claims reads
 as a drained queue, and the stall is silent about it by construction. Four
-nights of throughput went that way in the week of 2026-09-01.
+nights of throughput in one week once went that way.
 
 The audit is the watch loop's rather than the sink's, because giving a claim back
 is directing work and this surface does not direct work. What arrives here is
 what it did:
-[the harness gives the claim back and ends the record of the run that left it](operations.md#claims-with-nothing-working-on-them),
+[the harness gives the claim back and ends the record of the run that left it](../../operations.md#claims-with-nothing-working-on-them),
 so the developer slot is free, and the item is pullable again unless its run is
 the development manager's to decide, which the message then says. The sink says
 each release once — in the item's own thread, shown at the top of the channel as
@@ -687,296 +729,3 @@ log's position rather than this process's memory, so a restarted sink re-says
 nothing; and it is never repeated, because what follows a release is the item
 being pulled again or her decision about its run, and each says so itself.
 
-### A finding that needs your hand
-
-Some of what the roles find is yours alone to act on: a hook that has to go into
-`.claude/settings.json`, a credential to renew, a workspace setting, a file the
-harness may not write. Six developer reports of that class sat in the pile from
-2026-08-17 until the sweep of 2026-09-14 reached them, and the finding that
-sweep produced landed on the Lead Product Manager's own checklist, which you saw
-when you asked — a month after the first was filed.
-
-So the class is one the harness reads, and **each such finding is said to you
-once, directly, tagged by member id** — the communication rule's own test for a
-tag, since it is both important and yours — the pass after it is recorded.
-[Operations](operations.md#where-a-finding-that-needs-your-hand-goes) says what
-makes one: the Lead Product Manager handling a report, or the architect or the
-development manager handling one addressed to it, with `"needs": "operator"` and
-a reason from the operator's closed list, a stopped run the
-development manager escalated to you with such a reason, and the
-batch of recommendations an owning role argued on a recurring pass over the
-changes to its documents that you decide — changes to the brief or the goals
-that do not say they are consistent with their intent — one message per pass,
-listing each proposal with what its owner recommends and why, for you to decide
-with `yoyo amendment`. A decision the owner made itself is said afterwards, in
-the work's thread, and asks nothing of you. The message says what is
-needed, who found it, where it is recorded, and what ends it, so you can go and
-read the whole of it:
-
-> @operator This needs your hand: add the PreToolUse hook to
-> `.claude/settings.json`; the harness may not write that file. Found by the
-> Lead Product Manager, handling the report; recorded in the handling of
-> report-9f2c… recorded in chat-91253e0e…, over the developer's report from
-> run-4f2a…. Nothing here changes it, and this is not said again —
-> `yoyo status` names it until it is done, and a later handling of the report
-> records it done. Next: the operator's — only a person can act on this, for a
-> file beyond every grant, which only a person may edit; a later handling of the
-> report records it done.
-
-It is said once and never again while it stands. The sink marks each finding by
-name in its own durable cursors, so a second pass, a restarted sink, and every
-poll afterwards send nothing more; `yoyo status` names it under `Needs a human`
-until it ends, which is the record that says it is done — the report handled,
-the change recorded made, the escalated run decided again or its escalation
-ended, every proposal in a batch decided, or the step it asks of you failing its
-check while it waits, which sends it back to the role that recorded it with the
-reason ([where a finding that needs your hand goes](operations.md#where-a-finding-that-needs-your-hand-goes))
-— and the mark is
-dropped with it, so the same report handled as yours again later is a second
-finding, said once more. An escalated stoppage is read here from the runs and
-the triage record alone, without asking the tracker whether the item is still
-admitted or parked, or the repository whether the run's change is still there.
-So an escalation ended by one of those keeps its mark until the next `yoyo
-reconcile` records the ending on the run, and the mark is dropped then. It was
-said once either way, and `yoyo status` reads the queue and the repository and
-drops it at once. One that ended before the channel said it is not said at all
-once the sweep has recorded the ending. A
-finding whose report was filed before this channel was turned on is history
-like every other record from before the watermark, and is marked without being
-said; its moment is the record that made it, so a handling made today of a
-month-old report is today's news.
-
-The brake's trip is sent to you the same way — directly, tagged, once, the
-moment it is recorded — naming what a count did not: each run it counted, with
-its item and what stopped it, and the verb that lifts it. It is not yours to
-move while the development manager and the harness are working it, and its
-closing clause says whose it is; it is the one hold you did not place, so you
-are told it happened:
-
-> @operator Intake is held for this product: the harness's own brake placed it
-> after 3 run(s) blocked in a row with nothing landing between them, which is
-> the configured brake at 3, and the development manager was summoned at … to
-> decide what happens to it …; the runs it counted: run run-7c27… of
-> yoyodyne-ifd.398 (A draining watch session keeps pulling and running
-> recurring tasks until it restarts, …): its reviewer still required repair …;
-> run run-a17c… of yoyodyne-ifd.401 (A check stage cannot take hours: …):
-> check `make test` failed (exit 1) …; run run-5035… of yoyodyne-ifd.402 (A
-> docket entry names the open publication and how to arm it, …): ….
-> `yoyo release`, or `/release` in the conversation,
-> lifts it sooner. Next: the development manager's — …
-
-When the hold is escalated — by her, in its own account of who decided it, or
-by the harness at the bound on its loop — it becomes the Lead Product Manager's
-to decide, and it is said to you once more, directly and tagged, so you are
-told and may release it, and only once for that hold whichever of the two
-escalated it and however many times
-([one message, not two](#a-brake-hold-the-harness-escalates)); `yoyo status`
-names it once, under `Waiting on the Lead Product Manager`. While a hold stands the [heartbeat](#reporting-into-slack) says intake is held
-every hour, runs in flight or not: a held intake is the one state said over a
-run, because the runs are the ones that were already going when the line
-stopped, and a free slot idle beside one is exactly the shape the 2026-09-19
-trip stood in unseen. The release is said once, naming who lifted it —
-`released by the operator, at a terminal (`yoyo release`)`, the conversation and
-turn, or the harness and what moved it — read from the release the store
-records beside the hold's absence. Your own hold is said to the channel alone,
-because you placed it.
-
-### What arrives as a direct message
-
-Almost everything above is posted in the channel and nowhere else, because a
-channel is somewhere somebody chooses to look and most of what the harness says
-can wait until they do. A direct message is the exception, and it is admitted
-only by naming its class — the
-[slack-reporting design](designs/slack-reporting-design.md) holds the rule, and a
-state fitting neither class does not get one:
-
-- **Degraded** — the system is stopped, stale, or choosing nothing over ready
-  work: something only a person fixes. The shipped states are the ones
-  above — a session running a build the harness has moved well past, the
-  harness having started nothing at all while work was ready, the provider
-  holding every role with nothing configured to fail over to, a recurring task
-  that has failed before its first turn for two hours (its critical message),
-  an item that
-  sat claimed with nothing working on it until the harness gave it back, the
-  brake having held intake (its trip, once), the brake's hold escalated to
-  the Lead Product Manager — by the development manager, or by the harness at
-  the bound on its summons-and-probe loop, said to you once for the hold
-  whichever it was — and
-  **the line choosing
-  nothing over ready work**, which is the one state that is
-  asked rather than reported and is below. The released claim is a fix rather
-  than a request, and it is still in this class:
-  the line was quietly degraded for as long as it stood, and a second run for an
-  item with nothing accounting for the first is the kind of thing a person has
-  to be able to read afterwards.
-- **Advisory-once** — a fact addressed to a person that speaks exactly once per
-  fact, never repeated and never urgent in presentation. Two states ship in it:
-  **a value the project's template has improved that this project never
-  edited**, and [**a finding that needs your hand**](#a-finding-that-needs-your-hand),
-  which is urgent in what it says and is still said exactly once, because
-  `yoyo status` carries it from then on.
-
-The stopped line is the hourly state above, put to you personally. At the same
-moment the channel first says the line has stopped over ready work, the sink
-opens a direct message with each person the project granted `direct-work` with
-a bound Slack member id — the same people whose thread replies steer the work,
-one conversation each — with a brief top line carrying the ask, and the context
-with the answers numbered threaded under it. A line said for a promotion
-waiting on the forge alone, with nothing ready to pull, is the channel's to
-carry and asks nobody. **The reply in that thread
-is the decision**: a number takes the option it names, anything else is recorded
-in your own words, and either way it lands as one unscoped operational directive
-in the record every run consults, carrying what was asked, what you chose, and
-what you said. Nothing is carried out on its own — deciding to release intake
-records that you decided to, and the switch stays yours. Each person is asked
-once per state, because a direct message repeated hourly is what gets an app
-muted, and the channel is where the repetition belongs. A reply typed in the
-conversation rather than in the ask's thread — which is what tapping a phone
-notification opens — records nothing and is told so, and pointed at the ask
-where it is still the live one; where it has since cleared it is told that
-instead, so nobody is sent to decide about a line that is already moving; and
-where the sink could not read which state stands it says so rather than
-claiming either. A message there that @-mentions the app is a question, and is
-answered as one.
-[`docs/guides/slack/slack-steering.md`](guides/slack/slack-steering.md#deciding-a-stopped-line-from-a-direct-message)
-has the whole of it.
-
-The last of those is the comparison
-[`yoyo config drift`](guides/configuration/setup.md#extending-a-built-in-bundle)
-prints and `doctor` and `config validate` say as an aside — every one of which is
-a command somebody has to run. A harness left running for a fortnight runs none
-of them, so a fix the template has since made to a persona sits unheard while the
-project goes on without it. So the sink says the same thing: **one direct message
-per reading that finds something new**. A reading that finds one improvement
-names the setting, what this project holds, and what the template supplies now;
-a reading that finds several — the first one on a project many template
-revisions behind — says them together, how many and the first few by name, with
-`yoyo config drift` holding what each one was and is. That is the bound on the
-class: an operator joining a project a dozen revisions behind is sent one message
-they can read in a sitting, not a dozen. Nothing is adopted for you and nothing
-is waiting on you — the message says the move is nobody's, and it is an offer a
-project is entitled to decline forever.
-
-Once means once. Each improvement is marked in the sink's own durable cursors as
-it is sent — one mark per value, whether it was said alone or among several — so
-a restarted sink, a second sink, and every poll for the rest of the project's
-life stay silent about it, and a later reading that finds one more says that one
-alone. The mark names the value the template
-supplies rather than the setting alone, so a template that improves one setting
-again later is a second improvement and is said again; and a mark is dropped once
-its improvement is no longer offered — adopted, edited, or superseded — which
-keeps the record a statement of what stands rather than a list of everything ever
-said. The comparison itself is read once per `--heartbeat` rather than once per
-poll, so a sink polling every fifteen seconds reads the configuration hourly and
-not four times a minute.
-
-All of them need the `im:write` scope the checked-in manifest asks for, and the
-ask needs `im:history` and the `message.im` event beside it to read the reply.
-A workspace that refuses them costs the direct messages and nothing else: the
-provider's hold, the provider nobody is logged into or nobody
-can reach, the improvement, the released claim, each finding, and the stopped
-line are in the channel either way, and the stall is in the durable
-record `yoyo status` reads back.
-
-Every message ends by saying who it waits on next. A thread is a narrative and a
-narrative goes quiet — a run takes an hour, an item sits in the queue overnight,
-work routed to a role waits on somebody opening a conversation — and the silence
-after the last message reads the same whether somebody is working, somebody is
-waiting to be asked, or nobody at all holds the ball. So each message closes on
-one clause: `Next: the reviewer's — a verdict on the change.` It is the same
-clause whoever is speaking, because who a promotion waits on next is a fact about
-the state of the work rather than an opinion a persona has about it, and it is on
-every message rather than only the ones that look final — which message turns out
-to be a thread's last is not knowable when it is written.
-
-The work that most needed it is the work no run ever touches. An item
-[marked for a conversation](guides/work/choosing-the-work.md#work-a-conversation-carries) is never
-selected, so no run reports anything about it, and its thread used to show the run
-that could not carry it and then nothing for the rest of the item's life. Three
-messages carry that journey now: the item being handed to a role's conversation,
-that role's first act on it, and the close that finishes it. The handoff names
-which role's conversation, taken from the marker on the item, so the wait between
-being handed over and being taken up belongs to somebody by name rather than to
-the anonymous role that carries it. Work marked before the marker named a role
-still says only that a conversation carries it, because that is all its record
-holds and a thread that guessed would name the wrong person. The close is reported
-here and nowhere else, because everywhere else the run that landed the work
-already says it, and this is the work with no run to say anything.
-
-[`docs/guides/slack/slack-setup.md`](guides/slack/slack-setup.md) takes you from an empty workspace to
-live reporting, and the app it asks you to create is the checked-in manifest
-beside it rather than a list of checkboxes to work through by hand.
-
-It is an observation and never a gate. Nothing waits on it: a workspace that is
-down delays messages rather than losing them, because the sink reads the same
-durable records the commands in the guides listed above read and catches up from its own cursors when it
-returns. The moment its history starts from is written down the first time you
-ever run it and never taken again, so time the sink itself spent stopped is a gap
-it reads across rather than a gap in what it says. It is also half the reason no
-run holds a Slack token — one separate process posts, and the harness builds
-every run's environment from an allowlist rather than handing down its own, so
-no agent's subprocess tree ever has a credential for your workspace in it, even
-where the pair was exported in the shell that started the harness.
-
-Replies go the other way, and what a reply is for is read before anything is
-written down. An instruction in a work item's thread, from somebody this project
-granted `direct-work` with a bound Slack member id, is recorded as a
-[directive](guides/conversation/steering-the-work.md#directives-and-the-work-they-pause) against that item
-— the same record `yoyo directive record` writes, with the same pause semantics
-and the same resolution, so a run meets it whichever way it arrived. A question
-in the same thread — one ending with a question mark — is recorded as nothing
-and carried to the Lead Product Manager instead, in the same durable conversation
-`yoyo chat` holds; the thread gets a one-line receipt saying it was heard as a
-question, and then the Lead Product Manager's answer, in the Lead Product Manager's own
-name. A reply that is neither outright is asked back in one line rather than
-guessed at. The record used to take everything, and on 2026-08-30 it took the
-operator's question about a phrase in a receipt as a standing instruction and
-acknowledged it with the same phrase: a question in the directive record is a
-directive nobody gave, and `yoyo directive list` marks any entry that still
-applies and reads as one, so the ones recorded before this can be withdrawn. Every reply is
-answered in its own thread, tagging whoever wrote it, with what was recorded or
-why nothing was; the reply itself is marked with where its directive stands,
-recorded and open or settled; and when the record later says the directive was
-settled, that is said in the same thread, tagged the same way, and the mark on
-the reply moves with it. A project that has granted nobody is steered by nobody.
-What a reply may say is in
-[`docs/guides/slack/slack-steering.md`](guides/slack/slack-steering.md#steering-the-work-from-a-thread).
-
-Outside those threads the sink is silent, with two exceptions. The first is a
-direct message it opened to ask you something: a reply in that thread is the
-decision and is acted on and answered there, and a message typed at the top of
-that conversation is answered saying nothing was recorded — see
-[what arrives as a direct message](#what-arrives-as-a-direct-message) above.
-The second is that **a message that @-mentions the app is always answered**,
-wherever it can see one — at the top of the channel, in a thread it never
-opened, or in a direct message with the app outside the thread of an ask, where
-it is answered as a question rather than as a decision typed in the wrong place. A question about where things stand
-is answered with the same four lines `yoyo status` prints, read from the same
-place rather than assembled a second way. Everything else reaches **the Lead Product
-Manager**, in the [same durable conversation](guides/conversation/the-conversation.md) `yoyo chat` holds
-rather than in one this channel keeps of its own: a conversation begun at a
-terminal carries on in Slack and back, because both are clients of one record.
-The answer comes back in the Lead Product Manager's own name, in the thread it was
-asked in, and it is held to the same `direct-work` grant a thread reply is —
-talking to the Lead Product Manager admits work and spends money, while asking where
-things stand tells a reader nothing the channel was not already telling them.
-
-The wait for it is bounded and the failures are said rather than swallowed: a
-turn gets ten minutes unless the Lead Product Manager's `time_limits.slack_turn`
-says otherwise ([configuration](guides/configuration/agents.md#how-long-an-agents-turns-and-calls-may-take)),
-and the Lead Product Manager being mid-turn with another
-client, the wait running out, and a provider out of capacity are each answered
-in the thread with what happened. A turn the channel stopped waiting for holds
-the conversation until it lands, and the thread says so: `yoyo chat` queues
-behind it and continues once it has landed, rather than showing a turn that is
-still being written. No directive is recorded from a mention, because a
-message at the top of the channel names no item to scope one to — what a mention
-changes about the work it changes by speaking to the Lead Product Manager, which is
-the Lead Product Manager's own doing and reaches this channel through the ordinary
-reporting of its record. Commands are not carried out from here either: a
-message that opens with a slash is refused with where to type it, so it costs no
-turn. And every message addressed to the app goes into the sink's own log, with
-what was asked in it and before the answer is posted, so being heard does not
-depend on the workspace carrying the answer. It exists because the alternative
-was silence, and a reporting process that answers nothing is indistinguishable
-from one that has died.

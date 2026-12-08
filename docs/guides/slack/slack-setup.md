@@ -146,11 +146,11 @@ nothing typed in the channel ever arrives.
 `im:write` is used for two classes of message and only those two, sent directly
 to whoever step 4 grants `direct-work`. The first is **the harness reporting
 itself degraded**: the harness having started nothing at all while work was ready,
-[the provider holding every role](../../reporting.md#the-provider-holding-every-role)
+[the provider holding every role](../reporting/reporting-into-slack.md#the-provider-holding-every-role)
 with nothing configured to fail over to,
-[an item that sat claimed with nothing working on it](../../reporting.md#an-item-claimed-with-nothing-working-on-it)
+[an item that sat claimed with nothing working on it](../reporting/reporting-into-slack.md#an-item-claimed-with-nothing-working-on-it)
 until the harness gave it back,
-[a provider nobody is logged into or nobody can reach](../../reporting.md#a-provider-nobody-can-reach),
+[a provider nobody is logged into or nobody can reach](../reporting/reporting-into-slack.md#a-provider-nobody-can-reach),
 and a line that has stopped over ready work —
 which is the one of them that is *asked* rather than reported, with the answers
 numbered and your reply in the thread as the decision; see
@@ -163,7 +163,7 @@ provider nobody can reach is not yours to act on, so it is said once in the
 channel and sent to nobody directly. The second is **advisory-once** — a
 fact said exactly once and never repeated: a value the project's template has
 improved that this project never edited, and
-[a finding that needs your hand](../../reporting.md#a-finding-that-needs-your-hand)
+[a finding that needs your hand](../reporting/slack-messages-that-need-you.md#a-finding-that-needs-your-hand)
 — a report the Lead Product Manager handled as yours, or the architect or the
 development manager did where it was addressed to that role, a stopped run the
 development manager escalated to you, or the batch

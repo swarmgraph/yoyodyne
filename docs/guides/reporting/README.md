@@ -13,11 +13,12 @@ answers one question, so start with the one that matches yours.
 - [What agents report, and what they propose changing](what-agents-report.md):
   the report pile, whom each report is for, who handles it and how you can tell
   it is draining, and proposals to change a document another role owns.
-- [Reporting into Slack](../../reporting.md#reporting-into-slack) and the
-  [Slack messages that need you](../../reporting.md#a-finding-that-needs-your-hand):
-  the sink, what each severity means in the channel, findings only a person can
-  act on, direct messages, and how replies are read. These two are still in
-  `docs/reporting.md` and move into this folder next.
+- [Reporting into Slack](reporting-into-slack.md): starting the sink, what
+  each severity means in the channel, and what the channel says while the line
+  chooses nothing, runs an old build, has started nothing, or is held.
+- [The Slack messages that need you](slack-messages-that-need-you.md): findings
+  only a person can act on, the brake's trip, direct messages, who each message
+  waits on next, and how replies and @-mentions are read.
 
 This file is a directory index rather than a guide: it carries no identity
 frontmatter, and the document loader skips it.
