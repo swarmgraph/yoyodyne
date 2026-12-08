@@ -90,7 +90,7 @@ unattended pass every few minutes meets a running sink and does nothing — and 
 is safe on a machine running several harnesses, because whether a sink is
 running is asked of this product's lease rather than of the process table, where
 one project's `yoyo slack` answers for every project's. With the Slack service
-enabled in the [`services`](../configuration/setup.md#services) section, the product's
+enabled in the [`services`](../configuration/configuration-services.md#services) section, the product's
 supervisor makes that same start for you:
 [`yoyo start`](../starting-and-stopping.md) starts the
 sink with the rest of the product and starts it again whenever it dies, within

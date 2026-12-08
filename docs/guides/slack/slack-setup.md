@@ -357,7 +357,7 @@ prints is a token. It fails only on the third, which is the one outcome somebody
 has to do something about; a project reporting nowhere is healthy and says so.
 
 **The product's supervisor makes this start for you.** Enable the Slack service
-in the configuration's [`services`](../configuration/setup.md#services) section and
+in the configuration's [`services`](../configuration/configuration-services.md#services) section and
 [`yoyo start`](../starting-and-stopping.md) starts
 the sink with the rest of the product — the same lease-checked start as above,
 from the same keychain items — and starts it again whenever it dies, within the
