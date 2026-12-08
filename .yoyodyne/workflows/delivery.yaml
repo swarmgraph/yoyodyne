@@ -28,9 +28,10 @@
 # integration -- claim a work item, develop a change, gate it, promote it, clean
 # up after it -- written down as the states, transitions and terminals the
 # pipeline actually has. What it is held to is
-# docs/delivery-pipeline-baseline.md and the traces beneath it: every recorded
-# delivery path is walked through the built-in copy by the parity harness in
-# parity_test.go, and a path it cannot express fails that test by name.
+# docs/guides/work/delivery-pipeline-baseline.md and the traces beneath it:
+# every recorded delivery path is walked through the built-in copy by the
+# parity harness in parity_test.go, and a path it cannot express fails that
+# test by name.
 #
 # Nothing in the delivery path performs anything through it. Production still
 # runs the sequence Go control flow puts it in, and this file changes none of

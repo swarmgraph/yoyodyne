@@ -38,17 +38,35 @@ product:
   # Codex exec caps one input at 1,048,576 characters. Keep the descriptive
   # briefing compact; authoritative intent and role-owned artifacts are still
   # delivered separately, and read-only tools can inspect the remaining docs.
-  # How work flows once approved is docs/work.md and the guides under
-  # docs/guides/work that parts of it moved into; a guide added there is added
-  # here too, or the Lead Product Manager is not shown it.
+  # Every guide under docs/guides/work, docs/guides/providers and
+  # docs/guides/configuration is listed here: a guide added to one of those
+  # folders is added here too, or the Lead Product Manager is not shown it. A
+  # listed path that does not exist is skipped without a word, so a guide that
+  # moves is repointed here in the same change. When the whole list is more
+  # than a provider accepts, the briefing leaves the longest of these out first
+  # and says which, so a long list costs room rather than failing a turn.
   shipped_documentation:
     - README.md
     - docs/work.md
+    - docs/guides/work/choosing-the-work.md
     - docs/guides/work/running-an-item.md
     - docs/guides/work/what-the-reviewer-is-shown.md
     - docs/guides/work/landing-a-change.md
+    - docs/guides/work/how-a-run-ends.md
+    - docs/guides/work/decisions-and-watching.md
     - docs/guides/work/delivery-pipeline-baseline.md
-    - docs/provider-plugins.md
+    - docs/guides/work/delivery-pipeline-outcomes.md
+    - docs/guides/providers/provider-plugins.md
+    - docs/guides/providers/what-a-provider-session-is-held-to.md
+    - docs/guides/configuration/setup.md
+    - docs/guides/configuration/agents.md
+    - docs/guides/configuration/several-claude-accounts.md
+    - docs/guides/configuration/artifacts.md
+    - docs/guides/configuration/goals.md
+    - docs/guides/configuration/runs.md
+    - docs/guides/configuration/publishing.md
+    - docs/guides/configuration/recovery.md
+    - docs/guides/configuration/mcp-servers.md
   # The architect's durable architectural invariants: one Markdown file per
   # constraint, named by its id. The harness delivers the ones relevant to a
   # work item into the developer's context and the reviewer's evidence. A
