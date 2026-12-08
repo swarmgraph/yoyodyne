@@ -6,21 +6,21 @@ supports:
     - design-document-upkeep
 covers:
     - internal/config
-checked_at: 2e16ff8ffcbccc392fbbcde6031bc04d520c6360
+checked_at: e94bdc286642c39ed7726306c490ad1ff181eb35
 built: built
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T02:54:57.818531Z
-    reason: 'Follows the December 7 ruling (sent as the document-tree section of the documents-pass design) that every guide in docs/guides/configuration sits under this part description: the part now links to all nine of them, as a parent must link to what sits under it, and says why a guide''s code list may reach past internal/config. The rest of the section is unchanged from main 5757b624.'
+    at: 2026-12-08T07:55:03.071811Z
+    reason: The split of the agents configuration guide (yoyodyne-t67d) landed a tenth guide, conversations-and-reach, which names this part description as its parent. A parent must link to what sits under it, so this adds the one missing line. The rest of the section is unchanged from main e94bdc28.
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-08T02:54:57.818531Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5547, for document-5547.1 under the automatic approval policy
+    at: 2026-12-08T07:55:03.071811Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5607, for document-5607.1 under the automatic approval policy
 ---
 # Configuration
 
@@ -68,6 +68,7 @@ The guides for someone changing a project's configuration sit under this descrip
 
 - [Writing a project configuration](../guides/configuration/setup.md)
 - [Configuring the agents, operators, personas, and reporting](../guides/configuration/agents.md)
+- [Configuring the agents' conversations, and what they may read and call](../guides/configuration/conversations-and-reach.md)
 - [Running on several Claude accounts: quick start](../guides/configuration/several-claude-accounts.md)
 - [Using MCP servers](../guides/configuration/mcp-servers.md)
 - [Configuring checks, scheduling, and what a run may spend](../guides/configuration/runs.md)
