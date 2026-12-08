@@ -6,16 +6,26 @@ covers:
     - internal/runstate
     - internal/orchestrator
     - internal/triage
-checked_at: 23c9ddfb85aaddea1240ff6c42d897d469f1aec6
+checked_at: aa5c8b6ba441842137bbda77e3a4e76fd5dd18cd
 built: built
+parent: stopped-runs
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-06T23:40:00Z
-      reason: "Moved from docs/run-stops.md into the guides folder and split by reader so each file is under about 60 KB (documents pass, piece 5, yoyodyne-9gtg). The text is moved, with an opening paragraph added, links corrected for the new folder, and one retired word and one date taken out of the running text."
+revision: 1
+changed:
+    action: created
+    by: architect
+    at: 2026-12-06T23:40:00Z
+    reason: Moved from docs/run-stops.md into the guides folder and split by reader so each file is under about 60 KB (documents pass, piece 5, yoyodyne-9gtg). The text is moved, with an opening paragraph added, links corrected for the new folder, and one retired word and one date taken out of the running text.
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-08T16:03:58.333042Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5680, for document-5680.1 under the automatic approval policy
 ---
 # Causes outside the work, and refused decisions
+
+Part of: stopped-runs
 
 This guide is for a development manager deciding what to do about a stopped
 run, and for an operator reading why a stop charged nothing or why a decision
@@ -183,4 +193,3 @@ or checkout somebody is using is retried after fifteen minutes; a spending
 pause, intake hold, or full harness is attempted once while shut and again on
 the first eligible pull after it opens. [Carrying out a decision](../work/decisions-and-watching.md#carrying-out-her-decisions)
 describes the pass that applies those rules.
-
