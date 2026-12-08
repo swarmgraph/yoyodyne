@@ -521,7 +521,9 @@ func printFeedbackRepairs(stdout, stderr io.Writer, repairs []orchestrator.Feedb
 	for _, repair := range repairs {
 		fmt.Fprintf(stdout, "%s (%s): repair round for feedback on its pull request\n", repair.RunID, repair.WorkItemID)
 		switch outcome := repair.Outcome; {
-		case !repair.Continued && repair.Detail != "":
+		case repair.Stopped:
+			fmt.Fprintf(stdout, "  stopped for the development manager: %s\n", repair.Detail)
+		case !repair.Continued && repair.Detail != "", outcome != nil && outcome.RunID == "" && repair.Detail != "":
 			fmt.Fprintf(stdout, "  %s\n", repair.Detail)
 		case outcome != nil && outcome.Blocked:
 			fmt.Fprintf(stdout, "  ended %s in the %s phase with a blocker on the item; the development manager decides what happens to it\n", outcome.Status, outcome.Phase)
@@ -553,8 +555,11 @@ func printUpdates(stdout, stderr io.Writer, updates []orchestrator.UpdateContinu
 		if update.Retired {
 			what = "run retired after its item merged"
 		}
+		if update.Stopped {
+			what = "stopped for the development manager"
+		}
 		fmt.Fprintf(stdout, "%s (%s): %s\n", update.RunID, update.WorkItemID, what)
-		if update.Retired || !update.Continued {
+		if update.Retired || !update.Continued || update.Stopped || (update.Outcome != nil && update.Outcome.RunID == "" && update.Detail != "") {
 			if update.Detail != "" {
 				fmt.Fprintf(stdout, "  %s\n", update.Detail)
 			}
@@ -625,6 +630,16 @@ func describeContinuation(continuation orchestrator.WaitContinuation) string {
 	fmt.Fprintln(&lines, "  continued by this sweep in its own worktree and developer session")
 	outcome := continuation.Outcome
 	if outcome == nil {
+		return lines.String()
+	}
+	if continuation.Stopped {
+		fmt.Fprintf(&lines, "  stopped for the development manager: %s\n", continuation.Detail)
+		return lines.String()
+	}
+	if outcome.RunID == "" && outcome.PausedByOperator == nil {
+		// The continuation was turned away before it took the run up; what the
+		// limit on such continuations made of it is in the detail.
+		fmt.Fprintf(&lines, "  %s\n", continuation.Detail)
 		return lines.String()
 	}
 	switch {

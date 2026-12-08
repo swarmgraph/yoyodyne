@@ -547,3 +547,48 @@ func TestAnUnreadableForgeChangesNothing(t *testing.T) {
 		t.Fatalf("run = %s, want it still waiting", run.Status)
 	}
 }
+
+// The same limit holds on the path that repairs a run for feedback on its pull
+// request: a repair round the pipeline keeps turning away before taking the
+// run up, here because its item now waits on unfinished work, is stopped for
+// the development manager at the limit rather than handed over by every check.
+func TestARepairRoundForFeedbackThatKeepsTakingNothingUpIsStopped(t *testing.T) {
+	t.Parallel()
+	fixture := newFeedbackFixture(t)
+	reader := &feedbackReader{reading: publish.FeedbackReading{
+		Reviews: []publish.FeedbackReview{{ID: 11, Author: "ada", State: publish.ReviewChangesRequested, Body: "Please rename the flag.", At: fixture.after(5)}},
+	}}
+	reports := &collectedReports{}
+	if settled := fixture.check(t, reader, reports, 1, 3); !settled.RepairStarted {
+		t.Fatalf("settlement = %#v, want a repair round started", settled)
+	}
+	repairer := fixture.reconciler(t, reader, reports, 1, 3)
+	calls := 0
+	repairer.Continue = func(_ context.Context, workItemID, _ string) (orchestrator.Outcome, error) {
+		calls++
+		paused := runstate.DependencyPause{Blockers: []string{"yoyodyne-blocker"}}
+		return orchestrator.Outcome{WorkItemID: workItemID, Paused: true, PausedByDependency: &paused}, nil
+	}
+	for pass := 1; pass <= runstate.MaxUnrecordedContinuations; pass++ {
+		hosted, err := repairer.ContinueFeedbackRepairs(context.Background())
+		if err != nil || len(hosted) != 1 || hosted[0].Failure != "" {
+			t.Fatalf("pass %d: ContinueFeedbackRepairs() = %#v, %v", pass, hosted, err)
+		}
+		if hosted[0].Stopped != (pass == runstate.MaxUnrecordedContinuations) || !strings.Contains(hosted[0].Detail, "yoyodyne-blocker") {
+			t.Fatalf("pass %d: stopped = %t, detail %q", pass, hosted[0].Stopped, hosted[0].Detail)
+		}
+	}
+	stopped := testharness.LoadRun(t, fixture.store, fixture.run.RunID)
+	if stopped.Status.InFlight() || !strings.Contains(stopped.Blocker, "repair it for the feedback on its pull request") {
+		t.Fatalf("run = %s, blocker %q; want it stopped naming what the pass tried", stopped.Status, stopped.Blocker)
+	}
+	if _, err := os.Stat(stopped.WorktreePath); err != nil {
+		t.Errorf("worktree %s: %v; want it kept", stopped.WorktreePath, err)
+	}
+	if again, err := repairer.ContinueFeedbackRepairs(context.Background()); err != nil || len(again) != 0 {
+		t.Errorf("ContinueFeedbackRepairs() after the stop = %#v, %v; want nothing", again, err)
+	}
+	if calls != runstate.MaxUnrecordedContinuations {
+		t.Errorf("continuations handed over = %d, want %d", calls, runstate.MaxUnrecordedContinuations)
+	}
+}

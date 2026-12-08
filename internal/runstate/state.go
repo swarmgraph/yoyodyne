@@ -2810,6 +2810,9 @@ func (s *State) recordedTexts() []recordedText {
 	for index := range s.SweepContinuations {
 		nested("sweep_continuations[].reason", at("sweep_continuations", index, "reason"), &s.SweepContinuations[index].Reason, MaxSelectionReasonBytes)
 	}
+	if s.UnrecordedContinuations != nil {
+		nested("unrecorded_continuations.says", "unrecorded_continuations.says", &s.UnrecordedContinuations.Says, MaxSelectionReasonBytes)
+	}
 	for index := range s.RecoveryRequests {
 		unstated("recovery_requests[].reason", at("recovery_requests", index, "reason"), &s.RecoveryRequests[index].Reason, MaxRecordedTextBytes)
 	}
@@ -4733,6 +4736,10 @@ type State struct {
 	// its approval standing and no attempt, round, or grant charged. Absent is
 	// every run nothing resumed, which is nearly all of them.
 	IntegrationResumptions []IntegrationResumption `json:"integration_resumptions,omitempty"`
+	// UnrecordedContinuations is the row of a sweep's continuations of this run
+	// that came back without the pipeline taking the run up. Absent on every run
+	// no such continuation reached. See unrecordedcontinuation.go.
+	UnrecordedContinuations *UnrecordedContinuations `json:"unrecorded_continuations,omitempty"`
 	// IdentityStop says the run stopped while publishing its branch only because
 	// the harness could not reach GitHub as itself: a key the remote refused, a
 	// login that is gone, a user the machine does not know. Nothing was wrong with
@@ -5808,6 +5815,11 @@ func (s State) Validate() error {
 	problems = append(problems, s.validateIdentityStop()...)
 	problems = append(problems, s.validateRecovery()...)
 	problems = append(problems, s.validateSweepContinuations()...)
+	if s.UnrecordedContinuations != nil {
+		if err := s.UnrecordedContinuations.Validate(); err != nil {
+			problems = append(problems, fmt.Errorf("unrecorded_continuations: %w", err))
+		}
+	}
 	problems = append(problems, s.validateCheckStageContinuations()...)
 	if s.ReviewRounds < 0 {
 		problems = append(problems, errors.New("review_rounds cannot be negative"))

@@ -168,6 +168,7 @@ var starts = map[string]launch{
 	"internal/orchestrator/repaircontinue.go RepairContinuer.DeliverNotes AdoptRun":                     because(writesTheRecord),
 	"internal/orchestrator/repaircontinue.go RepairContinuer.recordDispatchedContinuation AdoptRun (2)": because(writesTheRecord),
 	"internal/orchestrator/repaircontinue.go RepairContinuer.recordDispatchedContinuation AdoptRun":     because(writesTheRecord),
+	"internal/orchestrator/unrecordedcontinuation.go Reconciler.boundContinuation AdoptRun":             because("holds the run to count a continuation that came back without taking it up, and at the limit stops it for the development manager; no session, check or developer slot"),
 	"internal/orchestrator/rerun.go Rerunner.handBackPublication AdoptRun":                              because(writesTheRecord),
 	"internal/orchestrator/rerun.go Rerunner.retire AdoptRun":                                           because(writesTheRecord),
 	"internal/orchestrator/reviewcomparison.go activeRun.compareDocumentReview reviewer.Review":         because(insideARun),
