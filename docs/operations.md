@@ -57,444 +57,23 @@ Moved to [moving into the machine home](guides/setting-up.md#moving-into-the-mac
 
 ## Pausing everything, and resuming it
 
-`yoyo pause` stops everything the harness would spend on a provider, and
-`yoyo resume` starts it again:
-
-```sh
-./bin/yoyo pause      # to conserve tokens, or for any other reason of your own
-./bin/yoyo resume     # everything parked on it carries on
-```
-
-It is one durable switch over the whole machine rather than one item. Every
-provider-call boundary reads it before it spends — a developer attempt, each
-reissue of one after a refusal, a reviewer invocation, a conversation turn — so
-a pause placed while a developer is working reaches that run at its next
-attempt rather than only reaching the runs that had not started. The flag lives
-at the state root rather than under a product, because what makes you pause is
-an account or an afternoon rather than any one project — so it stops every
-product whose state is kept at that root, which is every product on the machine
-unless one of them was [moved](guides/setting-up.md#where-the-state-is-and-moving-it).
-
-A run that meets the pause parks exactly as one waiting out a
-[usage limit](#waiting-out-a-provider-usage-limit) does, on the same machinery
-with you as its reset instead of a clock: the park is durable before any waiting
-starts, and the item stays claimed with its branch, worktree, and developer
-session all preserved. A process already parked acts on `yoyo resume` within
-seconds and carries on unaided; one that exited while the pause stood is
-continued by `yoyo run <beads-id>`. While the pause stands nothing settles such
-a run, however long it stands. Once it is lifted, one that nothing continues
-within half an hour is settled by the next
-[`yoyo reconcile`](#recovering-interrupted-runs) as a run with no process behind
-it — its change kept and its stoppage docketed for the development manager —
-rather than holding a developer slot until somebody types the command. Nothing is cancelled, so nothing has to be
-reconciled afterwards — which is the whole difference between this and killing
-processes, where the run lands cancelled and the work has to be developed again
-from scratch once
-[the claim it left behind](#claims-with-nothing-working-on-them) is given back. A
-conversation turn is refused
-rather than parked, because there is a person in front of it: saying the same
-thing again once the pause is lifted takes the turn that was refused. `yoyo
-review` is refused for the same reason, having no run to park.
-
-The honest boundary is that a provider call already in flight is not
-interrupted. The flag is read before a call, so a generation that is already
-streaming finishes and is charged for, and the pause takes effect at the next
-boundary — which for a developer attempt can be minutes away. Stopping a
-generation mid-flight would throw away what it had already cost and leave the
-run needing the same work again, which is the cost that makes a kill the wrong
-verb in the first place.
-
-Time a run spends held is accounted under its own kind, separately from what a
-provider's refusals are allowed to spend: a hold never eats a run's
-`execution.usage_limit_max_pause` budget, and nothing bounds it, because the
-thing that lifts it is you. `yoyo status` — on its "Needs a human" line, and as
-a banner over every one of [its live modes](#following-a-run-a-conversation-or-a-branch-review)
-— and the conversation's `/status` all say when the pause was placed, because a
-system somebody paused and forgot looks exactly like a system that died.
-
-This pause is this machine's alone. It is never shared with another machine
-working the same repository, so one collaborator cannot stop another's machine.
-A project that turns [team mode](guides/configuration/publishing.md#working-one-repository-from-more-than-one-machine-team)
-on has a shared switch as well, the team pause:
-
-```sh
-./bin/yoyo pause --team           # no factory working this repository starts new work
-./bin/yoyo pause --team --clear   # every factory starts new work again
-```
-
-It is the reference `refs/yoyodyne/pause` on the shared remote, and it is the
-shared form of the narrow hold below rather than of this pause: while it is set,
-no factory in team mode starts new work the harness chose, runs in progress
-finish, and repair rounds and waiting pull requests carry on. An item you name
-with `yoyo run` on your own machine is still started. Each factory reads it in
-the fetch it makes before claiming an item, so a factory that cannot reach the
-remote starts no new work either. `yoyo status` says, above its four lines,
-that the team pause is set and who set it, as this machine last read it from the
-remote. On a project with team mode off there is no team pause: `yoyo pause
---team` is refused, and a pause reference left on the remote is never read.
-
-This is the broad switch, and there is a narrow one beside it. `yoyo pause` stops
-everything including the runs already under way, which park keeping everything
-they have; the conversation's [`/hold`](guides/conversation/steering-the-work.md#steering-the-work-from-the-conversation)
-stops only the harness choosing new work and lets what is running finish. Reach
-for the first when the reason is your account or your afternoon, and the second
-when the reason is the queue.
-
-`yoyo release` lifts that narrow hold from a terminal:
-
-```bash
-./bin/yoyo release   # the harness may choose work from this backlog again
-```
-
-It is the same record `/release` lifts — one file under the product — so it does
-not matter which surface placed the hold or which lifts it. It is here because a
-hold you did not place is the one you are most likely to meet with no
-conversation open: the failure-storm brake holds intake itself when runs keep
-blocking, and every report of a held intake at a terminal names this command
-beside `/release`. Releasing what is not held is not an error, an item you name
-with `yoyo run` was never subject to the hold, and a watching `yoyo work` session
-starts choosing again at its next poll. Placing a hold stays in the conversation,
-where the reason for it can be recorded with it. Who lifted a hold is recorded
-beside the absence — `intake-release.json` under the product, naming the hold it
-lifted, when, and by whom: this command, the conversation and its turn, or the
-harness and what moved it — because the channel owes you who ended a hold it
-announced: [the release is said once, by whom](guides/reporting/slack-messages-that-need-you.md#a-finding-that-needs-your-hand).
+Moved to [pausing everything, and resuming it](guides/choosing-what-the-factory-works-on.md#pausing-everything-and-resuming-it) in the choosing-what-the-factory-works-on guide.
 
 ## Working only on the epics you name
 
-Epic mode is for when you want the factory to work on one or more epics and
-nothing else. [Working on one epic](guides/epic-mode/working-on-one-epic.md) is the short guide from naming
-one to its delivery; this section and the ones after it are the full rules.
-Naming an epic is your act alone:
-
-```bash
-./bin/yoyo epic start yoyodyne-ab1 --words "finish this first"   # names it and turns epic mode on
-./bin/yoyo epic add yoyodyne-ab1 yoyodyne-ab1.9                  # adds an item to it
-./bin/yoyo epic remove yoyodyne-ab1 yoyodyne-ab1.9 --words "not needed now"   # takes it out
-./bin/yoyo epic budget yoyodyne-ab1 40                           # sets or raises its limit, in dollars
-./bin/yoyo epic list                                             # shows the record, and where each epic stands as status shows it
-./bin/yoyo epic end yoyodyne-ab1                                 # ends it; its record is kept
-./bin/yoyo epic land design-x                                    # lets one document kept waiting for the epics land now
-./bin/yoyo epic keep design-x                                    # keeps it until epic mode ends, and asks nothing more
-./bin/yoyo epic send-back yoyodyne-ab1.4 --reason "she publishes one a pass"   # gives work that moved up back to the role that carried it
-./bin/yoyo epic off                                              # back to goal mode
-```
-
-`start` is accepted: every way the harness starts work asks whether it may start
-under the epics you named. It would be refused, naming each, if one did not. One
-command of yours is listed as always starting and does not ask: a review of a
-branch that you ask for with `yoyo review`. `make test` reads the whole program
-for calls that start a provider's session or take a run's lease, and fails on one
-that is on neither the list of ways work starts nor a list of calls that start
-none, with why. It also fails on any other code that uses the review behind
-`yoyo review`, or that runs that command as a process.
-
-`start` refuses an epic whose description is empty, because the check of the whole
-epic compares the finished work with what the description asks. It refuses no other
-description. An epic still open keeps the description it was named with, so `start`
-turning epic mode back on for it is not refused.
-
-`start` records every open item below the epic as its members, and prints that
-list. The members are that list and what you add. An item moved below the epic
-afterwards, or created directly under it, may not start until you add it, and the
-epic itself is not a member. A piece made from a member may start without you once it
-is judged to ask only for what you named: see [what joins a named epic](#what-joins-a-named-epic).
-A member waits on a prerequisite outside the members, which is not started.
-`start` and `add` refuse an item that another open epic has, or that joined one,
-and name that epic.
-
-`start` is also refused while open work outside the epic could block a member,
-because nothing outside the epics you name starts and the member would wait for
-it. From every member and the epic itself, it follows each dependency an item
-waits on and each child it holds, at any depth, stopping at closed work and at
-work in the epic. The refusal names every open item it reached, its title, the
-member it could block and how, and ends with one command that names the epic
-with all of them added, such as
-`yoyo epic start yoyodyne-ab1 yoyodyne-x yoyodyne-y`: `start` takes items to add
-beside the epic, and so does `add`, as one act. `add` is refused the same way
-while the items it adds reach open work outside the epic, and its refusal gives
-the one `add` that brings them all in. Both read the links from the tracker each
-time, and are refused where it cannot be read.
-
-While epic mode is on, a role is refused a link that would make a member, a piece
-that joined, or the epic itself wait on open work outside its epic, or hold such
-work as a child: adding the dependency, moving the work under it, creating an
-item under it, or proposing new work under it. A proposal is checked when it is
-made, so it is neither admitted nor put to you, and again when it is carried out,
-whoever decided it, you included: one refused then creates nothing, is no longer
-waiting on anybody, and its refusal is recorded on it. The refusal goes to the role, names the member, the item and the
-`yoyo epic add` that would bring it in, and nothing is changed. The one creation
-allowed is the development manager's split of a member or a correction the epic
-owes, which is judged for joining as it is made. A developer's landing that names
-such work as what its item waits on is held to the same rule: the item is parked
-instead, and the parking reason names the epic and the add. Your own commands, and
-changes a person makes to the tracker directly, are never refused, and no link is
-ever removed.
-
-Such work can still come to block a member: a link made before this rule, one a
-person wrote to the tracker directly, or closed work opened again. On each
-scheduler pass while epic mode is on, the harness follows the same links from
-every open epic, and for each open item outside it finds, it files one question
-to the Lead Product Manager, naming the epic, the member, the item, the link and
-the `yoyo epic add` that would add it. Its identifier is written into the epic's
-progress first, in `epic-progress.json`, so one item is asked about once for one
-naming, a restart files nothing twice, and a pass that cannot read the tracker
-files nothing and tries again on the next. `yoyo status` names it as the Lead
-Product Manager's step while the item is open and outside, and Slack sends it to
-you directly once, for your information. The item never joins on its own and
-starts nothing; her answer is to have the work rewritten so the member no longer
-needs it, or to ask you whether to add it. A build older than this one refuses a
-progress file holding such a question, and so starts nothing.
-
-`remove` takes one item out of an open epic, a member or a piece that joined it.
-It is also your answer no to a question the harness put to you about whether an item
-that never joined belongs in the epic, a finding or a piece: it keeps that item out,
-the record marks it as kept out rather than taken out, and the question leaves
-`yoyo status`, the dashboard and the Blocked list. Your words are required and kept,
-with when it was taken out and, for a member, when and how it had been put in. The item no longer starts, a run under way for it
-waits with its work kept, and another epic may have it. A piece that joined and was
-taken out cannot join again. `add` puts an item back, and the record keeps the
-removal. `remove` prints each piece that came from the item, which stays, with the
-command that takes it out. It refuses an epic that was never named or has ended, and
-an item that is not in it and that you were not asked about, or that is already out;
-where the epic's progress cannot be read it takes out only an item in its recorded list.
-Keeping out an item that never joined leaves an earlier check of the whole epic standing,
-because that check never read the item. A build older than `remove` refuses a record that has a
-removal, and so starts nothing; likewise a build older than keeping an item out refuses a
-record holding one kept out, until it is moved onto the newer build.
-
-`budget` sets the limit on what an open epic may spend, in the cost the provider
-reports, in US dollars. There is none unless you set one, and running it again
-replaces it, to raise or to lower it. It is kept in the record of named epics with
-when you set it, and `list` shows it. Once what the epic has spent reaches the limit,
-nothing new starts in it: the scheduler does not pull its members, and neither a run
-you name nor a fresh run the development manager decides after a stop begins. Work
-already started finishes its repairs, its review and its landing, so the epic may end
-above its limit, and `yoyo status` says by how much. A build older than `budget`
-refuses a record that has one, and so starts nothing.
-
-What an epic has spent is the provider reported cost of every run whose start was
-written down for that naming of it, each run's developer, reviewer and repairs
-included. A run written down for two epics, such as a document answering both, is
-shared equally between them, so nothing is counted twice, and what an item cost
-before you took it out stays counted. Each judgment of what joins the epic, of a
-piece that may join or of a review comment, and each check of the whole epic is added
-at the provider reported cost recorded under its own identifier, and so is each role
-pass an event of the epic woke. A run that cannot be priced from all of its record,
-and a judgment, check or pass whose cost is not all recorded, is counted beside the
-figure as unknown, never as costing nothing, and is never counted toward the limit.
-Each time the project's checks, or an environment's test, were run for the check of
-the whole epic is counted too; those runs call no provider.
-`yoyo status` shows the figure for each epic that has spent anything or has a limit,
-with how many runs, judgments of what joins it, other paid calls and role passes it
-is over, says when it reaches four fifths of the limit, and gives the command that
-changes it.
-
-`end` leaves epic mode on, the last epic included, and `off` ends no epic. While
-epic mode is off you can still add to an epic or end it. `start` on an epic you
-ended names it again, with the items below it now. `start` on an epic still open
-while epic mode is off turns epic mode back on and changes no members; it prints
-each open item below the epic that is not a member, with the command that adds
-it. Whenever `start` turns epic mode on, it prints every other open epic that is
-worked on again, with the command that ends each.
-
-The record is `epic-scope.json` in the product's state directory. All but `list`
-are [refused from a process the harness launched](#where-a-finding-that-needs-your-hand-goes),
-for a role or on its own schedule.
-
-The harness keeps what it remembers about each epic in `epic-progress.json` beside
-that record, which your commands never write: the pieces that joined it, review
-comments acted on, checks of the whole epic, its delivery, and each start and paid
-call, written down before it is made. For now the starts of runs are written there,
-each pointing to the run's own record, and [the pieces that may join](#what-joins-a-named-epic)
-with their judgments. There is one entry for each time you
-named an epic, so an epic you ended and named again starts with an empty one and
-the old entry is kept. `epic-progress-begun.json` lists the namings whose entry was
-begun, which shows that an entry once existed. Neither file is made until the first
-run starts in an epic you named or the first piece is put to be judged, and neither is read to decide a start while epic
-mode is off. While it is on:
-
-- Either file being there and not readable whole refuses every start that asks
-  about the epics, as a record of the named epics that cannot be read does. Your
-  own conversation goes on. `start` of a new naming and `add` are refused too.
-- An epic listed as begun with no entry, or with an entry that is not empty and is
-  not listed, starts nothing. Other open epics carry on. `yoyo epic end` and then
-  `yoyo epic start` begins it again.
-- Both files missing reads as nothing kept yet, and what they held is lost.
-  `yoyo status` says so where a run of the epic is older than anything kept of it.
-- An item found in two open epics, which only a file changed by hand can cause,
-  starts in neither until you end one of them, or take the item out of one.
-
-A run of a member is written down before it is reserved. One that is then refused
-is taken back out, and one that cannot be written down is not started.
+Moved to [working only on the epics you name](guides/choosing-what-the-factory-works-on.md#working-only-on-the-epics-you-name) in the choosing-what-the-factory-works-on guide.
 
 ### What joins a named epic
 
-An item the development manager creates under a member, splitting or replacing it,
-may join the epic without you. A session in the reviewer's role that wrote nothing it
-judges is given the epic's description as it read when you named it, the items you took
-out with your words, the text of what the piece came from, and the piece's title,
-description, design and acceptance criteria. What it came from is the member's title,
-description and acceptance criteria as they read when you put it in: `yoyo epic start`
-and `yoyo epic add` copy them beside each member, so a later edit of the member does not
-widen what its pieces may ask. A member you put in before this copy was kept is copied
-the first time a piece of it is judged, marked as copied late, and that copy is used
-from then on. For a piece split from a piece that joined, it is that piece's text where
-it reads as a judgment found inside; for a correction, what the check of the whole epic
-found missing. A member you took out gives nothing, and a piece of it does not join.
-
-Where it answers that the piece asks only for what the description or what it came from
-already asks, the piece joins and may start, so a piece that carries out part of a member
-you added joins, whatever the description says. Where it answers that the piece asks for
-more than both, or cannot tell, the piece does not join and starts nothing, and it is a
-question about scope for the Lead Product Manager, which `yoyo status` names.
-
-A piece judged outside, or cannot tell, before the text of what it came from was given,
-whose question has no handling yet, is judged once more with that text. Judged inside,
-it joins where fewer than twelve have, and its progress entry records that the judgment
-answered its question. The report stays in front of the Lead Product Manager, marked
-beside it as already answered, with the piece that joined, so she records that nothing
-more is needed rather than asking you to add what you already put in. Judged outside again, the same question stands and
-no second one is filed.
-
-A question about scope is a report the harness files to the Lead Product Manager,
-naming the epic, the piece and the text judged. Her handling of that report is her
-answer, and nothing else counts: not a note, and not what the item says. Until her
-handling is recorded, an edit to the piece is judged by nobody; after it, the first edit
-seen is judged again. Where the epic cannot be delivered without the piece, or a person
-asked for it in review, she handles the report as needing you, for the reason of lifting
-a hold you placed. Her handling decides only that you are asked: the harness then writes
-you one question for that piece, sent to you directly once, with the commands built from
-the epic and the piece and her words beside them as her reason. Every such question offers
-two answers. A piece that never joined is offered `yoyo epic add <epic> <piece>`, which
-puts it in, or `yoyo epic remove <epic> <piece> --words "<why>"`, which keeps it out with
-your words. A piece that joined and whose edited text was judged outside is offered
-`yoyo epic add <epic> <piece>`, which keeps it as it now reads, because an item you added
-is never compared again, or `yoyo epic remove <epic> <piece> --words "<why>"`, which lets
-the epic be delivered without it. Until you answer, the piece starts nothing, nothing more is judged, `yoyo status`
-shows the step as yours with the same commands, and the other members carry on. While a
-piece waits on its text it does not count as work ready to start.
-
-A piece that joined starts a developer only on a title, description and acceptance
-criteria that a judgment found inside the epic. A change to its notes, priority or
-labels changes nothing. When that text changes, no developer session starts on it, and a
-run already under way waits before its next one with its work kept; the new text is
-judged in the same way, and goes on once it is judged inside. A text judged inside once
-is never judged again, so a piece put back to it goes on at once. A piece that joined
-before this rule is judged once before its next developer session. An item you named or
-added is never compared.
-
-At most twelve pieces join one naming of an epic, by any of these acts together, and
-nothing raises that. A piece you took out still counts and cannot join again; an item you
-add yourself is not counted. No other item joins: not one created under the epic itself,
-moved below it, made a prerequisite of a member, or created by another role, apart from
-the finding below.
-
-While epic mode is on, the Lead Product Manager may admit work from a report and name,
-with `epic_finding` on the creation, the one open epic the finding may belong to. The
-item is not put under the epic. A reviewer session that neither found it nor wrote it is
-given the epic's description as you named it, each member's text as copied, the items you
-took out with your words, the finding's text and the report it came from. Judged inside,
-and while fewer than twelve have joined, it joins and may start. Judged outside, or cannot
-tell, or with twelve already joined, or where it waits on open work outside the epic, it
-does not join and starts nothing; the harness asks you once, sent to you directly and
-shown under "Needs your decision", naming the finding, the report and why it did not
-join, with both answers built from the identifiers: `yoyo epic add <epic> <finding>`,
-listing any open work it waits on, puts it in, and
-`yoyo epic remove <epic> <finding> --words "<why>"` keeps it out, records your words, and
-takes the question off `yoyo status`, the dashboard and the Blocked list. Nothing waits on
-your answer and the epic carries on, and the finding
-is never judged again. An item that already existed never joins this way, and the field
-is refused while epic mode is off or where the epic it names is not open. A finding that
-joined is like any other piece that joined.
-
-`yoyo status` shows under each open epic every item that joined without you, by which
-act and from what, with the reviewer's reason and how many of the twelve are used, and
-each finding it asked you about.
-
-A watching scheduler makes the judgments beside its other work. The pause is read
-before each, so none is sent while `yoyo pause` stands. Each is written down before it is sent. After a restart its record
-is looked up first: one that was never sent is sent, one that answered is used, and one
-whose result nothing shows is not sent again, and the development manager decides. One
-the provider refused, or whose session failed, stalled or ran out of time, is tried
-again after half an hour; after six sessions that ended without an answer the
-development manager decides. Its cost is in the cost log
-under its own `review-` identifier. Once a piece is recorded, a build older than this
-refuses the file and starts nothing while epic mode is on.
+Moved to [what joins a named epic](guides/choosing-what-the-factory-works-on.md#what-joins-a-named-epic) in the choosing-what-the-factory-works-on guide.
 
 ### A change request on a member's pull request
 
-Where a member's change waits on a pull request for a person to merge, a review that
-requests changes, or a comment on a line of the change, is judged against the epic
-before any repair answers it. The harness first writes the comment's forge identifier
-into the epic's entry in `epic-progress.json`, and then reserves the judgment. A session
-in the reviewer's role that wrote neither the change nor the comment is given the
-epic's description as it read when you named it, the items you took out with your
-words, the member, and the comment. Where it answers that the comment asks only for
-what the description already asks, the existing repair answers it on the same pull
-request, once. Where it answers that the comment asks for more, or cannot tell, no
-repair starts, and it is one question about scope for the Lead Product Manager, a
-report naming the comment, the member and the judgment. Its identifier is written into
-the comment's entry before the report is filed. Because a person asked for it in
-review, she may ask you whether to add it as a new item, with `yoyo epic add`.
-
-The same comment read twice, or read again after a restart, is judged once: the
-judgment written down with it is looked up rather than sent again, and one whose result
-nothing shows is not sent again, and status names it as the development manager's to
-decide. A judgment that cannot be made now, because the pause stands or the naming has
-ended, leaves everything that was said on the pull request for the next check. An
-ordinary comment still goes on the development manager's list unjudged, and a pull
-request the harness merges itself, such as a merge queue candidate's, is not read for
-feedback at all, as without epic mode.
-
-This holds while the epic shows Delivered, handed over, too. While the repair runs the
-epic is Working, and status names the repair. Once the repaired change is approved, the
-check of the whole epic is made again on the new approved heads before the epic is
-shown as delivered again, and that check is not a round of correction.
+Moved to [a change request on a member's pull request](guides/choosing-what-the-factory-works-on.md#a-change-request-on-a-members-pull-request) in the choosing-what-the-factory-works-on guide.
 
 ### A comment on a member's merged pull request
 
-Every other reader of pull request feedback stops once a pull request is no longer
-open. While you have an epic named and not ended, the forge check also reads each
-member's merged pull request: the one whose merge, with its merge commit, the harness
-recorded for that member. It reads them on the same schedule as the pull requests
-waiting for a person's merge, with the same rule for whose words count, so the
-factory's own comments are left out, and approvals are not feedback. Only what was
-said after the merge is read, by the merge time the forge reports on the pull request
-itself, so a comment made after the forge merged it and before the harness recorded
-the merge is read too. A pull request closed unmerged is not read,
-because the item already went back to the Lead Product Manager, and a member done with
-no pull request has nothing to read. With no epic named, or once you end the naming, no
-merged pull request is read.
-
-While the epic is not delivered, each such comment is written into the epic's entry in
-`epic-progress.json` by its forge identifier, together with the one correcting piece it
-owes, in the same write and before anything else is done with it. The same comment
-read twice, or again after a restart, owes that one piece. Status names it as the
-development manager's step: she writes the piece with a `create` whose `parent` is the
-epic and whose `epic_comment` names the comment as status shows it. The harness refuses
-that creation, saying why, where no correction is owed for the comment or a piece was
-already written for it. It writes the piece's identifier into the comment's entry
-first and then a note of fixed form on the piece, and the piece joins the epic only
-once a reviewer session that did not write it, given the epic's description, the member
-and the comment, judges it inside. Judged outside, or where the session cannot tell, it
-is a question about scope for the Lead Product Manager.
-
-A comment read once the epic is delivered, integrated or handed over, becomes one
-parked work item that starts nothing, for the Lead Product Manager. The comment is
-written into the epic's entry first, and the item's identifier after the harness files
-it; the item's notes carry a line naming the epic and the comment, by which the harness
-finds it again if it stopped in between. So the same comment read twice, or again after
-a restart, makes one item. Status shows it beside the epic, with the command that adds
-it, and every turn of the Lead Product Manager's conversation, including one your own
-message starts, opens with it, until it is added or closed. Filing it starts no role's
-pass. She decides what it needs: where it should be done she asks you whether to add it,
-and `yoyo epic add <epic> <item>` puts it in and opens the epic again, after which she
-unparks it; where it needs nothing she closes it.
-
-An epic whose standing status cannot work out is skipped for that reading: what was said
-on its members' merged pull requests is neither acted on nor recorded, and is read again
-by the next check.
+Moved to [a comment on a member's merged pull request](guides/choosing-what-the-factory-works-on.md#a-comment-on-a-members-merged-pull-request) in the choosing-what-the-factory-works-on guide.
 
 ## Holding landing on one branch
 
@@ -515,7 +94,7 @@ waits with its evidence kept, then lands once the hold ends. Releasing a branch
 that is not held is not an error.
 
 `yoyo status` names each hold under its four lines: the branch, the reason, when
-it was set, and when it ends. This is not [`yoyo pause`](#pausing-everything-and-resuming-it),
+it was set, and when it ends. This is not [`yoyo pause`](guides/choosing-what-the-factory-works-on.md#pausing-everything-and-resuming-it),
 which stops everything the harness spends on a provider, and it is not the
 intake hold, which stops the harness choosing new work. It holds landing on one
 branch, and only on the machine it was placed on. Like `yoyo pause`, it is
@@ -524,7 +103,7 @@ refused from a process the harness launched for a role.
 ## Which epics the factory works on
 
 The operator can name epics, and the factory then works only on the items
-recorded for each and the pieces that [joined it](#what-joins-a-named-epic): that is
+recorded for each and the pieces that [joined it](guides/choosing-what-the-factory-works-on.md#what-joins-a-named-epic): that is
 epic mode. A product that has never named an epic is
 shown nothing about them.
 
@@ -540,7 +119,7 @@ ways an ended run is put back to work, below, finishing an interrupted merge,
 continuing a silent run or one whose checks ran out of time, and a new run that
 publishes a document. A run already begun is asked too, below. A refused item is
 free to start, subject to every other check, once it is added to
-an open epic, [joins one](#what-joins-a-named-epic), or epic mode is turned off.
+an open epic, [joins one](guides/choosing-what-the-factory-works-on.md#what-joins-a-named-epic), or epic mode is turned off.
 
 A refusal of one of the three ways an ended run is put back to work, or a
 decision that could not be made, leaves everything as it stands, and the next
@@ -617,10 +196,10 @@ refused merge waits go on without asking. A review a restart ended asks before i
 begins again, and so do the checks of a merge a conflict run made and the rebuilding
 of an approved merge whose commit is gone.
 
-The [judgment of whether a piece joins](#what-joins-a-named-epic) asks before it is
+The [judgment of whether a piece joins](guides/choosing-what-the-factory-works-on.md#what-joins-a-named-epic) asks before it is
 sent, and starts only for a naming of an epic that has not ended and whose progress
 can be read. Nothing is kept of a refusal, because the piece itself is listed as not
-judged. The [judgment of a change request](#a-change-request-on-a-members-pull-request)
+judged. The [judgment of a change request](guides/choosing-what-the-factory-works-on.md#a-change-request-on-a-members-pull-request)
 asks the same way, and a refusal of it keeps nothing either: the change request starts
 no repair, and is read again by the next check of its pull request.
 
@@ -1212,7 +791,7 @@ every invocation is built from; the variable is under the harness's own
 prefix, so a shell the agent opens and every `yoyo` that shell runs carry it
 too. `yoyo pause`, `yoyo resume` in both its forms, `yoyo release`,
 `yoyo artifact approve`, `yoyo role activate`, `yoyo gate record`, and
-[`yoyo epic start`, `add`, `remove`, `end` and `off`](#working-only-on-the-epics-you-name)
+[`yoyo epic start`, `add`, `remove`, `end` and `off`](guides/choosing-what-the-factory-works-on.md#working-only-on-the-epics-you-name)
 read it before they read anything else, and a process that carries it is told, in a
 sentence rather than a permission error, whose act this is:
 
@@ -1612,7 +1191,7 @@ deadline, and it overrides nothing else:
 ```
 
 (With no work item named it is the other half of
-[`yoyo pause`](#pausing-everything-and-resuming-it) and lifts the operator's
+[`yoyo pause`](guides/choosing-what-the-factory-works-on.md#pausing-everything-and-resuming-it) and lifts the operator's
 hold over everything instead. Both are the same act — stop waiting and carry on
 — and what the argument says is whose decision is being withdrawn: the
 provider's refusal of one run, or your own hold over all of them.)
@@ -4673,7 +4252,7 @@ recorded twice. A run another process still holds
 is left to that process, and a run `yoyo run` can continue on its own — one
 inside its repair loop, one paused for a provider usage limit whose deadline
 has not passed, one parked on an
-[operator pause](#pausing-everything-and-resuming-it) that still stands, and,
+[operator pause](guides/choosing-what-the-factory-works-on.md#pausing-everything-and-resuming-it) that still stands, and,
 one paused for work its item depends on, for as long as that work is open,
 one a watch session
 [stopped for its own redeploy](#a-session-draining-to-restart-into-a-deployed-build),
@@ -5071,7 +4650,7 @@ own words, and the run it stopped — and a watching `yoyo work` session reads t
 record at every pull and chooses nothing while it stands; a drain stops on it.
 Before `yoyodyne-ifd.428.26` the line went on pulling, and every item it pulled
 spent a whole development and review before stopping on the same divergence. It
-is neither [the brake](#pausing-everything-and-resuming-it) nor an intake hold
+is neither [the brake](guides/choosing-what-the-factory-works-on.md#pausing-everything-and-resuming-it) nor an intake hold
 somebody placed: it counts nothing, nobody placed it, and `yoyo release` does not
 lift it. `yoyo status` names it on its "Needs a human" line as yours, with this
 section as what settles it:
@@ -5767,7 +5346,7 @@ has the rule.
   message carries keeps every one of those heads and drops the entries. Taken
   together, the line and the heads under it list who each thing is waiting on:
   the operator's two switches — a held intake with who
-  it waits on, which for [a hold the brake placed](#pausing-everything-and-resuming-it)
+  it waits on, which for [a hold the brake placed](guides/choosing-what-the-factory-works-on.md#pausing-everything-and-resuming-it)
   is the development manager's or the harness's rather than yours until she
   escalates it, and names the probe run while one is in flight — an unresolved
   directive, each [finding that needs your hand](#where-a-finding-that-needs-your-hand-goes)
@@ -6916,7 +6495,7 @@ continuation keeps its claim however quiet it has gone — one waiting out a
 reconciling sweep continues itself once the deadline has passed and no process
 is serving the wait, one waiting out
 [a provider nobody can reach](#waiting-out-a-provider-nobody-can-reach), one parked by
-[`yoyo pause`](#pausing-everything-and-resuming-it), one held up by an
+[`yoyo pause`](guides/choosing-what-the-factory-works-on.md#pausing-everything-and-resuming-it), one held up by an
 unresolved directive or by work its item depends on, one parked because
 [the tracker would not answer](#waiting-out-a-network-that-dropped) the read a
 gate boundary makes, one [put back at its promotion](#recovering-interrupted-runs)
@@ -8959,7 +8538,7 @@ and the outcome it ended with — `concluded` or `spent-its-budget` — once it 
 ended.
 
 Every live mode leads with a PAUSED banner while
-[activity is paused](#pausing-everything-and-resuming-it), naming when the pause
+[activity is paused](guides/choosing-what-the-factory-works-on.md#pausing-everything-and-resuming-it), naming when the pause
 was placed, and an INTAKE HELD banner while intake is held, naming who held it
 and why: a quiet machine somebody paused and a quiet machine that died look
 identical, and this is the one place an operator is already looking. The banners

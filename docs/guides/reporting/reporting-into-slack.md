@@ -466,7 +466,7 @@ have left one is the process a stall means has died.
 ## The brake's hold in the hourly line
 
 The brake's hold is the same shape one layer over, and is said the same way.
-A hold [the brake placed](../../operations.md#pausing-everything-and-resuming-it) asks a
+A hold [the brake placed](../choosing-what-the-factory-works-on.md#pausing-everything-and-resuming-it) asks a
 person for nothing while the development manager is deciding about it or a
 probe is running under it, and the hourly line says so at note severity, naming
 her move and where the summons-and-probe loop stands — which cycle it is, and

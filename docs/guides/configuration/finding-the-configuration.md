@@ -379,7 +379,7 @@ product keeps its records under `projects/<product id>/state/` inside it — und
 that way until it is moved — and each
 product's checkout carries its own marker, so two products that resolve the same
 root agree with each other as well as with themselves. The
-[operator's pause](../../operations.md#pausing-everything-and-resuming-it) lives at the
+[operator's pause](../choosing-what-the-factory-works-on.md#pausing-everything-and-resuming-it) lives at the
 root rather than under a product, so on a shared root one `yoyo pause` stops
 both. A product moved to a root of its own is also out of reach of the pause
 placed at the other one.

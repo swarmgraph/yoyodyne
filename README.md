@@ -20,7 +20,7 @@ and the pause and intake hold you place yourself. When runs keep failing one
 after another, the harness holds intake on its own and calls the development
 manager to decide whether to release that hold, test the line with one run, or
 escalate it to the Lead Product Manager; you are told when it happens, and you
-may release it yourself ([how that hold works](docs/operations.md#pausing-everything-and-resuming-it)).
+may release it yourself ([how that hold works](docs/guides/choosing-what-the-factory-works-on.md#pausing-everything-and-resuming-it)).
 
 Three gates hold that up, and the harness enforces each rather than trusting an
 agent's good behavior:
@@ -464,7 +464,9 @@ is dropped.
   for your own assistant: ask it to run an epic and it names the epic, adds work
   to it when you say so, watches it on `yoyo status`, and ends it once it is
   delivered, leaving starting and merging to the harness.
-- [Operations and recovery](docs/operations.md) — starting, stopping, pausing,
+- [Choosing what the factory works on](docs/guides/choosing-what-the-factory-works-on.md) —
+  pausing everything and resuming it, and naming the epics the factory works on.
+- [Operations and recovery](docs/operations.md) — starting, stopping,
   provider limits, recovery, and `yoyo dashboard`.
 - [The configuration guide](docs/configuration.md) — the full reference.
 - [Running on several Claude accounts](docs/guides/configuration/several-claude-accounts.md).
