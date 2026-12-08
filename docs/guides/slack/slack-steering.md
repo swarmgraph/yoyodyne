@@ -1,7 +1,7 @@
 ---
 id: slack-steering
 kind: guide
-title: 'Talking to the harness from Slack'
+title: Talking to the harness from Slack
 covers:
     - internal/slack/inbound.go
     - internal/slack/mention.go
@@ -10,15 +10,26 @@ covers:
     - internal/slack/decision.go
     - internal/slack/dm.go
     - internal/slack/stranger.go
+checked_at: d1d8d60c1373c180dd7b8ecac91ac6361eaed89e
 built: built
+parent: slack
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-07T02:00:00Z
-      reason: 'Moved from docs/slack/setup.md into the guides folder and split by reader into three guides, each under 60 KB, for the documents pass; the text is moved, with links repointed, item identifiers, dates and UTC times taken out of the running text, and an opening paragraph saying who each guide is for.'
+revision: 1
+changed:
+    action: created
+    by: architect
+    at: 2026-12-07T02:00:00Z
+    reason: Moved from docs/slack/setup.md into the guides folder and split by reader into three guides, each under 60 KB, for the documents pass; the text is moved, with links repointed, item identifiers, dates and UTC times taken out of the running text, and an opening paragraph saying who each guide is for.
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-08T17:12:15.625538Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5696, for document-5696.1 under the automatic approval policy
 ---
 # Talking to the harness from Slack
+
+Part of: slack
 
 This guide is for a person who wants to steer the work from Slack rather than
 from a terminal: replying in a work item's thread to give an instruction or ask
