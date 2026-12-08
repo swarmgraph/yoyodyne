@@ -10,97 +10,26 @@ covers:
     - internal/recovery
     - internal/orchestrator/forgewait.go
     - internal/runstate/promotion.go
-checked_at: d7b37999fed3cbd2d06b384cce12d32f1599ba69
+checked_at: cfcebe21448ea7d4d47221fe053bcbd5e6984f39
+built: partly built
+parent: stopped-runs
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-09-25T09:00:00Z
-      reason: yoyodyne-ifd.265 - the operator's 2026-09-03 rule that the harness never fails outright on anything that can recover, drawn as a taxonomy per boundary; the provider boundary's window narrowed to thirty minutes, lease-held waits bounded to the promotion queue's fifteen minutes, and what exhausting a window produces stated
-    - action: amended
-      by: architect
-      at: 2026-10-12T13:29:00.37981Z
-      reason: 'yoyodyne-gms - states the October 11 ruling on checks stopped by their time limit: unfinished rather than failed, rerun from the start on the same candidate at most twice within three times the limit, bounds shared by every path and never reset by a restart, no reruns added by scaling for machine load, spent bounds kept for the development manager; resent with the one undefined joined word in the closing sentence written out in ordinary words after the word check refused the first run'
-    - action: amended
-      by: architect
-      at: 2026-10-19T11:31:07.53834Z
-      reason: 'Answers the reviewer''s reports on the hold on new work (report-c3429c9e and report-17c8bcbf): the brake keeps out of its count only the causes outside the work stopped run recovery lists and cancellations, counts the harness''s own failures and unrecognized causes, and never lets a trial run that stopped for an uncounted cause make the next trial due at once. Changes the brake bullet and adds the order and checks for it; nothing else.'
-    - action: amended
-      by: architect
-      at: 2026-10-19T18:23:59.886625Z
-      reason: 'yoyodyne-ifd.429.86 - the October 19 ruling on a check failure confined to tests the change does not touch: how the harness decides a test is untouched from paths alone, one rerun of only those tests on the same candidate commit before a repair attempt is spent, a second failure checked on the base commit so a change''s own failure is charged and a failure on main is held for the development manager, the reviewer and the dashboard shown every test that failed and then passed, and the build work it needs. Changes the checks boundary''s first sentence and adds one section, its orders and its checks; nothing else.'
-    - action: amended
-      by: architect
-      at: 2026-10-22T15:36:38.20726Z
-      reason: Replaces the retired phrase for a round refused from outside the work, in the Local Git boundary, with the terms register's own ordinary wording, as part of replacing the coined vocabulary in the governed documents (yoyodyne-ifd.437.21). One sentence changes; nothing else.
-    - action: amended
-      by: architect
-      at: 2026-10-27T03:46:36.765086Z
-      reason: 'Says which code makes each decision this design describes, as the design that gives each guarantee one owner requires (yoyodyne-ifd.428.127): a retry in place and a further recovery act are decided by internal/budget, and the reruns of a check by the plan in internal/checks; the windows and bounds are unchanged. Corrects the two places that said the checks before promotion always run whole, which the race check ruling changed. Written from a read at main 0158d2ad.'
-    - action: amended
-      by: architect
-      at: 2026-11-07T22:48:07.62355Z
-      reason: 'Answers the reviewer''s report-7f05fc5c: the Double-promote bullet said a lost race replays under execution.integration_retries_before_reconciliation, which reads as if that setting limits lost races. Stopped run recovery, as revised on October 27 and October 30 (read at main be1ecd7d), says lost races have a fixed limit of five, a clean replay that passed its checks is not counted, and the setting counts only replays that stop on the change itself. The bullet now says the same; the other bullets are unchanged and nothing else in the design changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-19T17:08:05.359465Z
-      reason: 'Replaces the retired word for a required check in its two places in this design, as part of replacing the coined vocabulary in the governed documents (yoyodyne-ifd.437.21): the tracker boundary''s read ''at a gate boundary'' becomes the read a run makes ''between two of its steps'', and a check stopped by its time limit ''earns no credit toward any gate'' becomes ''toward any check the change must pass''. Written whole from a read at main 473d3600; nothing else changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T03:20:41.221712Z
-      reason: Brings the failures design into line with the code, from a read at main 2e9db6e7d and the run recovery second reading beside it. The fifteen minutes built is the wait to get the promotion lease; the limit on waits while holding it is unbuilt and stays ordered. A forge outage gives the lease back with no limit, which stands. A stop because any boundary's window ran out is outside the work. The provider window, the base commit run and the rerun count are marked unbuilt, and 'brake' becomes 'hold on new work'.
-    - action: amended
-      by: architect
-      at: 2026-12-03T23:56:48.23008Z
-      reason: yoyodyne-ihd7.8 - gives this design the list of code it covers, checked at main d7b37999; the wording is unchanged
-approvals:
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-10-12T13:29:00.37981Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 754, for document-754.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-10-19T11:31:07.53834Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1276, for document-1276.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-10-19T18:23:59.886625Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1296, for document-1296.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-10-22T15:36:38.20726Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1496, for document-1496.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 5
-      by: harness
-      at: 2026-10-27T03:46:36.765086Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1830, for document-1830.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 6
-      by: harness
-      at: 2026-11-07T22:48:07.62355Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2457, for document-2457.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 7
-      by: harness
-      at: 2026-11-19T17:08:05.359465Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3112, for document-3112.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 8
-      by: harness
-      at: 2026-11-22T03:20:41.221712Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3382, for document-3382.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 9
-      by: harness
-      at: 2026-12-03T23:56:48.23008Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5005, for document-5005.1 under the automatic approval policy
+revision: 10
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-03T23:56:48.23008Z
+    reason: yoyodyne-ihd7.8 - gives this design the list of code it covers, checked at main d7b37999; the wording is unchanged
+approved:
+    policy: approvals.designs
+    revision: 10
+    by: harness
+    at: 2026-12-08T07:23:52.210222Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5603, for document-5603.1 under the automatic approval policy
 ---
 # Recoverable and terminal failures: the boundary per failure class, and what a retry may never do
+
+Part of: stopped-runs
 
 ## What this is for
 
