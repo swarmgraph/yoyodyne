@@ -18,20 +18,20 @@ covers:
     - internal/cli/epicwake.go
     - internal/cli/epicdocuments.go
     - internal/readmodel/epicstate.go
-checked_at: e02a0b39e91babf9e6ef4f67d68143383a298d9c
+checked_at: 5757b624c84f918fe363b384d9d1152dfe6ddc2b
 status: active
-revision: 30
+revision: 31
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T02:36:19.492159Z
-    reason: 'Splitting the over-limit epic-mode design (yoyodyne-7428), third step: the joining design landed on main e02a0b39 with piece 9 word for word, so this section becomes a pointer to it and keeps its headings for the code comments that cite them. The covers list drops internal/epicjoin, internal/epiccheck and internal/cli/epiccheck.go, which the joining design and the whole-check design now cover. Pieces 10 and 11 become pointers in the next revision.'
+    at: 2026-12-08T02:48:04.10764Z
+    reason: 'Splitting the over-limit epic-mode design (yoyodyne-7428): piece 10, the check of the whole epic, landed word for word in its own design (epic-mode-whole-check) at main e02a0b39. This replaces its text here with a pointer under each heading, kept because code comments cite them. The covers list is given whole and matches the previous revision, which moved the joining code and the code for checking the whole epic to the new designs.'
 approved:
     policy: approvals.designs
-    revision: 30
+    revision: 31
     by: harness
-    at: 2026-12-08T02:36:19.492159Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5541, for document-5541.1 under the automatic approval policy
+    at: 2026-12-08T02:48:04.10764Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5543, for document-5543.1 under the automatic approval policy
 ---
 # Epic mode, second part
 
@@ -216,90 +216,27 @@ Now in [the joining design](epic-mode-joining.md), under the same heading.
 
 ## The check of the whole epic: piece 10 (yoyodyne-9k1y.12)
 
-When every member is done, the harness starts one reviewer session that did none of the work. It is given the epic's description as it was copied when the operator named it; the items the operator took out, with the words; each member's landed change and review; the target branch at one recorded commit, or the approved heads where changes were handed over; and the results of the project's declared checks on that commit, as the first subsection below says.
-
-It answers for each thing the description asks: met, with where it looked; taken out by the operator, naming the removal; not met, with what is missing; or cannot be told, with why. Taken out is an answer only for what a removed item would have given, and it does not keep the epic from being delivered.
-
-- **All met or taken out:** the epic is delivered, and what was taken out is shown beside it.
-- **Not met:** the development manager writes one correcting piece for what is missing, as the second subsection below says. It joins under the joining rule, judged by a different session. The check is made again when it lands.
-- **Cannot be told:** where the description itself reserves the step for a person, the epic waits on the operator for that step. Otherwise the Lead Product Manager says what evidence is missing, and the development manager writes the piece that gives it.
-
-After two rounds of correction, a third answer of not met goes to the Lead Product Manager, who decides on one more round or asks the operator about scope.
-
-`yoyo epic start` refuses an epic whose description is empty, and says so. It refuses no other description, because no code can tell whether words ask for something that can be checked. A description that asks for nothing checkable shows itself as cannot be told, and the Lead Product Manager then says what evidence would settle it.
+This piece moved on December 7, 2026 to [Epic mode: checking the whole epic, and review comments after it](epic-mode-whole-check.md), word for word, under the same heading. The headings below are kept because code comments cite them; each points to the same heading there.
 
 ### Check results for the commit it reads
 
-Ruled on November 26, 2026, for piece 10b (yoyodyne-9k1y.12.2).
-
-The session is never started without results for the commit it reads. Before it starts, the harness looks for results of the project's configured checks, run whole, on that exact commit and recorded with the digest of the check set: from a merge queue candidate that landed as that commit, or from the scheduled check of the target branch on it. Where every configured check has such a result, those are given. Where any has none, the harness first runs the configured checks whole on that commit, in a checkout of its own, under the same limits on how many checks run at once and how long one may take as any other check. Where changes were handed over and the session reads approved heads, the same is done for each head.
-
-- A check that fails is a result, given to the session as it is. It does not stop the check of the whole epic and starts no repair.
-- A check ended by the machine running it is run once more. Ended again, or unable to start, the session is told that it could not run and why, and whatever the description asks that rests on it is answered cannot be told.
-- Running them is part of the check of the whole epic. It is reserved in the epic's progress before it starts and looked up before it is started again after a restart, it is judged by the same rule as that session in [the first part](epic-mode-first-part.md), it is charged to the epic, and it is made even past the epic's budget.
-- A project that declares no checks gives none, and the session is told so.
-
-Rejected: answering without results, because most of what a description asks is shown only by running the code, so the check would answer cannot be told and the Lead Product Manager would be asked for evidence the harness could have made; giving the last results of each member's own change, because those ran on other commits and say nothing about the members together.
+Moved to the subsection of the same name in [the design for checking the whole epic](epic-mode-whole-check.md).
 
 #### An environment's test, such as the browser test
 
-Ruled on December 7, 2026, for the dashboard epic's final check (yoyodyne-3wks), from the code at main d2c49886. Widened the same day for yoyodyne-uqte: a pass in the run of an item the operator took out of the epic counts the same as a member's.
-
-The configured checks run above include the full test suite, because the setting that narrows tests to changed packages is empty outside a developer run. What they do not include is a test a project declares for an environment, such as the dashboard's browser test. Today the check gives such a test only from a member's run, and only where nothing the test lists as covered differs between the commit it ran on and the commit the check reads (`stands` in `internal/epiccheck/given.go`). A pass on an earlier commit that does not count leaves the session with no result, so the check answers cannot be told for what that test shows.
-
-In what follows, the epic's runs are a member's run, the run of an item the operator took out of the epic, and a child run either of them holds. A pass in the run of an item the operator took out is treated exactly as a member's pass: it counts by the same rule, and where it does not count it still tells the harness that the epic used that environment.
-
-1. **When it runs.** For each environment whose test passed in any of the epic's runs, where no such pass counts for the commit read, the harness runs that environment's test itself on that commit before the session starts. An environment whose test none of the epic's runs passed is not run: nothing in the epic used it. Where a pass from the epic's runs counts, it is given as now and nothing is run.
-2. **How it runs.** In a checkout of its own at that commit, the same way a developer run runs it: the environment's install steps first, then its test, under the test's time limit and the limit of one such test at a time on the machine. Where changes were handed over and the session reads approved heads, the same is done for each head.
-3. **Recorded before it starts.** It is reserved in the epic's progress entry beside the configured checks before it starts, and looked up there before it is started again after a restart, so a restart runs it once. It is charged to the epic and made even past the epic's budget, as the configured checks are.
-4. **Results.** A pass is given to the session as a pass on that commit. A failure is given as it is, plainly, as what the epic lacks, and starts no repair. An install step or a test that could not run is run once more if the machine ended it; otherwise, or ended again, the session is told it could not run and why, and what rests on it is answered cannot be told.
-5. **Cost.** At most one run of each environment's test for each commit a check reads, and only where no pass from the epic's runs counts.
-
-Rejected: running the browser test on main every day, because it would spend whether or not any epic needed it, and a daily result would still not be for the commit the check reads; widening what counts as a pass to a commit where covered files changed, because such a pass says nothing about the commit read; counting only a member's pass, because the work on the dashboard epic's own browser test ran as an item the operator had taken out, and its check could then answer only cannot be told; asking the Lead Product Manager for the evidence, because the harness can make it, and asking for it routes work to a role that would only start the same test.
-
-A reviewer can check: an environment whose pass from the epic's runs counts for the commit read is not run again; one whose pass does not count is run once on that commit, after its install steps, under its time limit and the one-at-a-time limit, and its result given to the session; one none of the epic's runs passed is not run; the pass of an item the operator took out is treated the same as a member's, both where it counts and where it only shows the environment was used; a restart after the run is reserved does not start it twice; a failure starts no repair and is named to the session; the run is charged to the epic and made past its budget.
+Moved to the subsection of the same name in [the design for checking the whole epic](epic-mode-whole-check.md).
 
 ### How a correcting piece names the check it came from
 
-Ruled on November 26, 2026, for piece 10c (yoyodyne-9k1y.12.3). The joining code reads the progress record, never the words of a note.
-
-1. When a check answers not met, the harness writes in the epic's progress entry, beside that check, that one correction is owed for it, naming what is missing. When a check answers cannot be told and the description does not reserve the step for a person, the harness asks the Lead Product Manager for the missing evidence as point 2 says, and writes the owed correction only once her answer is recorded.
-2. The question is a report addressed to the Lead Product Manager, filed by the harness, naming the epic, the check, its commit and what could not be told. Before it is filed, its identifier is written beside the check in the progress entry, as for a question about scope. Her answer is her recorded handling of that report, and nothing else counts, whatever a note or the item says. Where the handling records that only the operator can act, for a reason on the closed list, the epic waits on the operator for that step and no correction is owed. Otherwise the harness writes the owed correction beside the check, naming the evidence as her handling's reason states it and when the handling was recorded. Until the handling is recorded, or while it cannot be read, nothing is owed, and the epic is Working with that step named as hers. One check files one such report.
-3. The development manager writes the piece with the action that creates an item under a parent, naming the epic as the parent and the check the piece corrects. The action gains one optional field for that. The harness refuses it, and says why, where no correction is owed for that check or one has already been written for it.
-4. On creating the piece, the harness writes its identifier into the owed correction in the progress entry first, and then writes on the item a note of one fixed form naming the epic, the check and its commit, as it writes the split note. A stop between the two writes leaves the entry naming the piece and no note, and the note is written at the next reading.
-5. The joining code treats a piece as a correction only where an owed correction in the progress entry names it. The note is for people to read. A note that no entry matches makes nothing join.
-6. A correction asked for in review of a member's change, in piece 11, works the same way: the owed correction names the member and the forge's identifier of the comment, and the action's field names the comment.
-
-The action that creates items and the code that writes the split note were not read for this ruling. A builder who finds either differing from it stops and asks the architect.
-
-A reviewer can also check: a check that cannot be told, with no step reserved for a person, files one report to the Lead Product Manager and owes nothing until its handling is recorded; a handling that names the operator's reason makes the epic wait on the operator and owes nothing; any other handling owes one correction naming its reason, and the development manager's piece for it joins only after its judgment.
-
-Rejected: reading the check from the item's words, because anyone who can write an item could then make it join; the harness writing the piece itself, because the development manager writes every piece, as the joining rule says; a command for the Lead Product Manager to name the evidence, because her handling of a report already records a decision and its time.
+Moved to the subsection of the same name in [the design for checking the whole epic](epic-mode-whole-check.md).
 
 ### What records the answer on scope
 
-Ruled on November 26, 2026, for piece 10d (yoyodyne-9k1y.12.4), and used by piece 11.
-
-1. A question about scope is put to the Lead Product Manager as a report addressed to that role, filed by the harness, naming the epic, the piece and the digest of the text judged. The report's identifier is written into the piece's judgment entry in the progress record.
-2. The answer is that role's recorded handling of the report: what was decided, and when it was recorded. Nothing else counts as the answer, whatever a note or the item says.
-3. A text that differs from every text judged inside makes a new judgment only once that handling is recorded, and only for an edit seen after the handling's time. An edit seen before it makes no call, and the piece waits. Where the answer is that the epic can be delivered without the piece, the piece waits, and status says that only the operator can take it out, as piece 8 says.
-4. Each new judgment of outside, or cannot tell, files a new question, so each answer is to one judged text.
-5. **Whether the operator is asked.** Ruled on November 27, 2026, for piece 11d (yoyodyne-9k1y.13.4), from the question its developer raised in run run-23984d35df689a3c64e637df2455836c. Her handling decides only whether the operator is asked: it names him, for the reason of lifting a hold he placed, or it does not. The harness reads nothing from her words to choose a command. Where she does not name him, the development manager acts on what her handling says: a piece rewritten is judged again under point 3, and a piece she leaves out stays outside and starts nothing.
-6. **What the harness asks him.** Where she names him, the harness writes the one question itself, building each command from the identifiers, and gives her words beside it as her reason. Every question offers two answers to one decision, yes and no. What each answer does depends only on where the piece stands:
-   - a piece that never joined is offered `yoyo epic add <epic> <piece>`, which puts it in, or `yoyo epic remove <epic> <piece> --words <text>`, which keeps it out, records his words as his answer, and takes the question off every list; `yoyo epic add` can still put it in later. While he has not acted, it stays outside and starts nothing;
-   - a piece that joined, whose edited text was judged outside, is offered `yoyo epic add <epic> <piece>`, which keeps it as it now reads, because an item the operator added is never compared again, as the rule for an edited piece says; or `yoyo epic remove <epic> <piece> --words <text>`, which lets the epic be delivered without it. While he has not acted, the piece waits.
-
-   One piece gets one question. Its identifier is written in the piece's judgment entry before it is sent, so a restart sends nothing twice. The other members carry on meanwhile. Where piece 11 says the question carries the command that adds the piece, this point says what it carries.
-7. **What was built for piece 10d.** A joined piece whose answer is that the epic can be delivered without it is the second case of point 6. Its question now offers the add as well as the remove, so the operator may keep the piece; nothing else of what was built changes.
-8. **A piece kept out.** Built for yoyodyne-ye2x. `yoyo epic remove` accepts an item that never joined only where the harness asked the operator whether it belongs in the epic, under point 6 or under point 6 of the subsection on a finding admitted while epic mode is on; any other item not in the epic is still refused. The removal is recorded in the epic's list of removed items, marked as kept out, with his words and the time, and with no time or act of being put in, because it never was. It makes no earlier check of the whole epic out of date, because it took nothing out of what was checked. Once he has answered either way, the question leaves `yoyo status` and every list.
-
-Rejected: a separate command or record for the answer, because the handling of a report already records the decision and its time; reading the answer from a note, because any role can write a note; choosing which command to offer from her words, because the harness decides nothing by reading words; giving her wording to the operator as the question, because the command would then be whatever she wrote; offering only the remove for a joined piece, because the operator may want the edited piece kept, and only his add keeps it; offering only the add for a piece that never joined, because nothing then recorded his no, and the question stayed on every list for good.
-
-A reviewer can check: a handling that does not name the operator sends him nothing; one that names him for a piece that never joined sends one question offering the add and the remove as two answers, built from the identifiers; one for a joined piece judged outside after an edit offers the add and the remove as two answers to one question; the add of such a piece stops it being compared; the remove of a piece that never joined records it as kept out, leaves an earlier check of the whole epic standing, and takes the question off every list; the remove of an item not in the epic that the operator was never asked about is refused; a restart after the question's identifier is written sends no second question; with no epic named, nothing here runs.
+Moved to the subsection of the same name in [the design for checking the whole epic](epic-mode-whole-check.md).
 
 ### What a reviewer checks in piece 10
 
-Beside the list for piece 10 at the end of this document: where a result for every configured check on the commit exists, no check is run; where one is missing, the checks run on that commit before the session starts, are charged to the epic, and run past its budget; a failing check is given to the session and starts no repair; a check that cannot run is named to the session; a restart between reserving the checks and their result starts them once. A piece created naming a check for which a correction is owed joins only after its judgment, and its link is in the progress entry; the same action naming a check with no owed correction, or a second piece for one, is refused; a note of the fixed form with no matching entry makes nothing join. An edited piece judged outside makes no call before the handling of its question is recorded, and makes one for the first edit after it.
+Moved to the subsection of the same name in [the design for checking the whole epic](epic-mode-whole-check.md). The list for piece 10 at the end of this document still applies beside it.
 
 ## Review comments and questions about scope: piece 11 (yoyodyne-9k1y.13)
 
