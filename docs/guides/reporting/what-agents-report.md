@@ -173,7 +173,7 @@ and it says whose it is:
 Only a handling of a report can make it yours — the Lead Product Manager's of
 any report, or the architect's or the development manager's of one addressed to
 it — and only for a reason on your closed list: see
-[a finding that needs your hand](../../reporting.md#a-finding-that-needs-your-hand).
+[a finding that needs your hand](slack-messages-that-need-you.md#a-finding-that-needs-your-hand).
 
 ### Which build a report is about
 
@@ -419,7 +419,7 @@ the Lead Product Manager handles it with
 it as a capability the harness lacks, keeps it off your list, and leaves it
 with her as a defect to admit. The architect and the development manager may
 not record one, because a report they handle is not offered to her; they file a
-report addressed to her about it instead. A handling that does name you is [a finding that needs your hand](../../reporting.md#a-finding-that-needs-your-hand):
+report addressed to her about it instead. A handling that does name you is [a finding that needs your hand](slack-messages-that-need-you.md#a-finding-that-needs-your-hand):
 said to you once, directly, and named on `yoyo status` until a later handling of
 the same report records the change made. A report whose answer is the
 handling role's own decision that only your keyboard can carry out — a

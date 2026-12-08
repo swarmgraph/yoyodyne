@@ -1650,7 +1650,7 @@ baseline and report exist: `config.lock` records what the template supplied,
 `yoyo config drift` sorts each value into `unchanged`, `yours`, `available`, or
 `conflicting`, and `doctor` and `config validate` speak the `available` ones
 unprompted on stderr, silently when none, without changing exit codes. Where the
-[Slack sink](../../reporting.md#what-arrives-as-a-direct-message) is running it says
+[Slack sink](../reporting/slack-messages-that-need-you.md#what-arrives-as-a-direct-message) is running it says
 the same `available` values without anybody running a command: one direct
 message per reading that finds something new, each improvement said once and
 never repeated. A persona the template ships with no agent bound to it — the

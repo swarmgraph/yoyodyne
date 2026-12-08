@@ -158,7 +158,7 @@ where the reason for it can be recorded with it. Who lifted a hold is recorded
 beside the absence — `intake-release.json` under the product, naming the hold it
 lifted, when, and by whom: this command, the conversation and its turn, or the
 harness and what moved it — because the channel owes you who ended a hold it
-announced: [the release is said once, by whom](reporting.md#a-finding-that-needs-your-hand).
+announced: [the release is said once, by whom](guides/reporting/slack-messages-that-need-you.md#a-finding-that-needs-your-hand).
 
 ## Working only on the epics you name
 
@@ -1175,7 +1175,7 @@ Where each goes:
    about something you have been told is the nagging that gets a channel muted.
    The brake's message names the runs it counted; the release of any intake
    hold is said once, naming who lifted it. See
-   [reporting](reporting.md#a-finding-that-needs-your-hand).
+   [reporting](guides/reporting/slack-messages-that-need-you.md#a-finding-that-needs-your-hand).
 2. **A named line under `Needs a human` on `yoyo status`**, printed wherever it
    falls among the operator's entries and never folded into `and N things not
    named here`:
@@ -1403,7 +1403,7 @@ with no run around it. All three record the refusal — what was stopped, the li
 the provider named, when it lifts, and the model the turn was refused on, which
 is the alternate where failover had already moved the turn there — and the last
 two have no run to park in. What the record buys is that
-[reporting into Slack](reporting.md#reporting-into-slack) says it as a `warning`
+[reporting into Slack](guides/reporting/reporting-into-slack.md#reporting-into-slack) says it as a `warning`
 without you there, and a run that parks on the same limit is said at that weight
 too. Hours in which nothing will happen is the one message a channel nobody is
 watching most needs to carry, and it must not weigh the same as checks passing.
@@ -1457,7 +1457,7 @@ rather than being served through by an alternate, **the provider is holding
 every role**, and that is said as a state rather than as one more refusal: it
 heads [the four lines](#where-the-harness-stands-the-four-lines)
 with the reset the provider named, it is on the attention line as your move,
-and the channel [says it again while it stands](reporting.md#the-provider-holding-every-role).
+and the channel [says it again while it stands](guides/reporting/reporting-into-slack.md#the-provider-holding-every-role).
 It is the message that was missing between 2026-09-08 and 09-13, when 134
 refusals were each said once and nothing said that all five agents were on the
 one model being refused, with nothing to fail over to, for five days. A
@@ -2197,7 +2197,7 @@ it stands it is sent to them directly again at most once an hour, and when the
 provider answers again a short message says so, directly as well. A provider
 that cannot be reached is said once in the channel, untagged and sent to nobody
 directly, and its end is said there too: see
-[reporting](reporting.md#a-provider-nobody-can-reach). The stall alarm does not
+[reporting](guides/reporting/reporting-into-slack.md#a-provider-nobody-can-reach). The stall alarm does not
 fire over it — a line of runs each waiting on the same login is not a machine
 that died.
 
@@ -6822,7 +6822,7 @@ that pair as one stall.
 
 Reporting has nothing to do with either. A product that never turned Slack on
 records its stalls and reads them back here, and a product that did gets the same
-record [taken to the operators](reporting.md#reporting-into-slack) — again every
+record [taken to the operators](guides/reporting/reporting-into-slack.md#reporting-into-slack) — again every
 heartbeat and louder as it stands — by a sink that reads it rather than produces
 it. That was the other way round until
 `yoyodyne-ifd.295`, and it meant the products least able to notice a stopped
@@ -7018,7 +7018,7 @@ is at, and why it is kept, and records on the run that it did, so the item is
 told once. `yoyo reconcile` prints the branch as kept with its item corrected.
 
 Each release is
-[sent to the operators once](reporting.md#reporting-into-slack), in the item's
+[sent to the operators once](guides/reporting/reporting-into-slack.md#reporting-into-slack), in the item's
 own thread, as the degraded harness it is. It is said once and never repeated:
 what follows is the item being pulled again, or the development manager deciding
 about a run the release says is hers, and each says so itself.
@@ -9532,7 +9532,7 @@ problem, the count as `failures`, and `first_at`, `raised_at` (the second
 failure), and `latest_at`. The dashboard's list of what is waiting, and on whom, opens
 the same record.
 
-[The channel](reporting.md#a-recurring-task-failing-before-its-first-turn) says
+[The channel](guides/reporting/reporting-into-slack.md#a-recurring-task-failing-before-its-first-turn) says
 it once as a `warning` when it becomes an entry, and once more as `critical`,
 sent to the operators directly as well, once it has stood two hours. It is not
 said again beyond that. The first firing that takes a turn ends these pre-turn

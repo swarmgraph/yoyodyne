@@ -316,7 +316,7 @@ a held run would be the harness overriding the operator.
 
 Beside the deadline, the run's record keeps three things the deadline alone
 cannot say, because a park is read back as a refusal wherever the refusals
-outside a run are read — the [hold over every role](../../reporting.md#the-provider-holding-every-role)
+outside a run are read — the [hold over every role](../reporting/reporting-into-slack.md#the-provider-holding-every-role)
 first among them. `usage_limit_paused_since` is when the pause began, which
 every probe after that leaves alone; `usage_limit_reset_unknown` says the
 deadline is the harness's own next probe rather than a reset the provider named,

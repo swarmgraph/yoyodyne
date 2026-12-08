@@ -268,7 +268,7 @@ moved for five days. So a project whose every agent runs on one model with no
 alternate named is a [`yoyo doctor`](../setting-up.md#checking-the-installation)
 warning under `failover`, before any window closes; and while a window is
 holding every role, the channel and `yoyo status`
-[say so](../../reporting.md#the-provider-holding-every-role), naming the reset and
+[say so](../reporting/reporting-into-slack.md#the-provider-holding-every-role), naming the reset and
 this block as the remedy.
 
 There is exactly one alternate. A list would be a routing policy; this is a

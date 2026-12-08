@@ -649,7 +649,7 @@ restarting it would run the pass again from the top.
 cannot price itself is refused before it starts, and a session that meets a run
 whose evidence will not price stops and names it rather than counting it as free.
 A session that stops that way is a stopped line like any other: with work still
-ready, [the Slack sink](../../reporting.md#reporting-into-slack) says so again every
+ready, [the Slack sink](../reporting/reporting-into-slack.md#reporting-into-slack) says so again every
 hour until somebody starts one.
 
 The default is still the drain, and `--until-drained` says so out loud. What

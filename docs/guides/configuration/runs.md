@@ -3682,7 +3682,7 @@ nothing about it got louder unless she escalated it. `brake_escalation_cycles`
 is how many of those summons-and-probe cycles the harness goes round before it
 escalates the hold to the Lead Product Manager itself: the cycle that reaches
 it is not put to her again, no further probe starts, and you are sent
-[one direct message](../../reporting.md#a-brake-hold-the-harness-escalates), tagged
+[one direct message](../reporting/reporting-into-slack.md#a-brake-hold-the-harness-escalates), tagged
 by member id, naming the cycles spent and what stopped the last probe. It is a
 count of cycles rather than a length of time because the loop is what it
 bounds; what it comes to in hours is the cooldown times it, and the default of

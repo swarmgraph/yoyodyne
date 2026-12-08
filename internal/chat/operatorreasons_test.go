@@ -79,13 +79,11 @@ func TestTheOperatorsGuidesNameTheReasonsTheResolverAccepts(t *testing.T) {
 	if err != nil || len(conversation) == 0 {
 		t.Fatalf("the conversation guide's files: %v, %v", conversation, err)
 	}
-	// The reporting guide is the same: its moved files, and the part still in
-	// docs/reporting.md, read as one text.
+	// The reporting guide is the same: every file of it, read as one text.
 	reporting, err := filepath.Glob(filepath.Join("..", "..", "docs", "guides", "reporting", "*.md"))
 	if err != nil || len(reporting) == 0 {
 		t.Fatalf("the reporting guide's files: %v, %v", reporting, err)
 	}
-	reporting = append(reporting, filepath.Join("..", "..", "docs", "reporting.md"))
 	for guide, files := range map[string][]string{
 		"docs/guides/reporting/":    reporting,
 		"docs/guides/conversation/": conversation,
