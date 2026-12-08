@@ -10,16 +10,26 @@ covers:
     - internal/slack/inbound.go
     - internal/slack/mention.go
     - internal/slack/conversation.go
-checked_at: 3979ee45b1865c239276c97f803dce93b667a944
+checked_at: b17364ef94d76fdc5cdcffe8a695e53dbd641ae7
 built: built
+parent: slack
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-07T18:00:00Z
-      reason: moved from docs/reporting.md into the guides folder and split in two by reader so each part is under 60 KB, with work item identifiers, dates and UTC times taken out of the running text
+revision: 1
+changed:
+    action: created
+    by: architect
+    at: 2026-12-07T18:00:00Z
+    reason: moved from docs/reporting.md into the guides folder and split in two by reader so each part is under 60 KB, with work item identifiers, dates and UTC times taken out of the running text
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-08T16:47:20.829657Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5689, for document-5689.1 under the automatic approval policy
 ---
 # The Slack messages that need you
+
+Part of: slack
 
 For an operator asking which Slack messages are addressed to them and what to do
 with each: findings only a person can act on, the brake's trip, the direct
