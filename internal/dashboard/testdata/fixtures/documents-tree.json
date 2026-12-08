@@ -11,9 +11,12 @@
   "epic_mode": true,
   "workable_now": 2,
   "waiting_for_epics": 1,
+  "workable_bytes": 14839,
+  "held_bytes": 40211,
+  "held_release": "each is released when the operator runs `yoyo document update <name>` for it, or when an epic covering its code is named or extended",
   "overview": "overview",
   "documents": [
-    {"id": "documents-pass", "title": "One pass over the whole document set", "kind": "design", "path": "docs/designs/documents-pass.md", "built": "partly built", "state": "needs update", "late_days": 2, "changes": 3, "finding": "the last check found the tree page described as unbuilt", "compare_url": "https://github.com/owner/product/compare/1111111...8f2c4e1", "open_url": "vscode://file/state/document-reading-copy/8f2c4e1/docs/designs/documents-pass.md"},
+    {"id": "documents-pass", "title": "One pass over the whole document set", "kind": "design", "path": "docs/designs/documents-pass.md", "built": "partly built", "state": "needs update", "late_days": 2, "changes": 3, "finding": "the last check found the tree page described as unbuilt", "held_says": "held until epic mode ends, released when the operator runs `yoyo document update documents-pass`, or when an epic covering its code is named or extended", "compare_url": "https://github.com/owner/product/compare/1111111...8f2c4e1", "open_url": "vscode://file/state/document-reading-copy/8f2c4e1/docs/designs/documents-pass.md"},
     {"id": "dashboard", "title": "Dashboard", "kind": "part", "path": "docs/parts/dashboard.md", "built": "built", "state": "needs review", "late_days": 1, "changes": 1, "finding": "1 commit to the code it covers since it was last checked", "workable_now": true},
     {"id": "tree-page-detail", "title": "How the tree page draws a branch", "kind": "design", "path": "docs/designs/tree-page-detail.md", "built": "proposed", "state": "needs review", "finding": "it was never checked", "workable_now": true},
     {"id": "merge-queue", "title": "The merge queue", "kind": "part", "path": "docs/parts/merge-queue.md", "built": "built", "state": "current", "finding": "still true at 8f2c4e1a9b7d"}

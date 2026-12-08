@@ -51,7 +51,6 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
-	"github.com/mason-bryant/yoyodyne/internal/maystart"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 	"github.com/mason-bryant/yoyodyne/internal/slack"
@@ -555,14 +554,8 @@ func (r dashboardReader) DesignDocuments(ctx context.Context) (readmodel.DesignD
 		UpkeepRoom:    loaded.upkeepRoom,
 		// The page draws the document tree, and says which documents due can
 		// be worked now by the open epics `yoyo document due` reads.
-		Tree: true,
-		Scope: func(ctx context.Context) (maystart.Scope, error) {
-			scope, problem := documentEpicScope(ctx, loaded.configPath)
-			if problem != "" {
-				return maystart.Scope{}, errors.New(problem)
-			}
-			return scope, nil
-		},
+		Tree:  true,
+		Scope: documentDueScope(loaded.configPath),
 	}
 	// A state root that cannot be resolved costs the Open links, which the
 	// reading says, and nothing else.

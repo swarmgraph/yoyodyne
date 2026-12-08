@@ -7,6 +7,8 @@ package chat
 // those covering code; nothing a role does is refused for it.
 
 import (
+	"context"
+
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 )
 
@@ -21,8 +23,35 @@ func (s *Session) renderContradictionLine() string {
 	if err != nil {
 		return "Which documents contradict another document in the document tree could not be read this turn: " + singleLine(err.Error(), maxTrackerFailureBytes) + "\n\n"
 	}
+	problem := ""
+	if len(found) > 0 {
+		problem = s.markHeld(found)
+	}
 	if line := doccoverage.ContradictionLine(found); line != "" {
-		return line + "\n\n"
+		return line + problem + "\n\n"
+	}
+	return ""
+}
+
+// markHeld marks each contradicted document no open epic covers while epic
+// mode is on, by the inside test the upkeep pass applies, so the line counts
+// those held until epic mode ends (docs/designs/documents-pass.md, decision
+// 16). The open epics are read only where some document is contradicted. A
+// scope that could not be read marks none and returns a sentence saying so.
+func (s *Session) markHeld(found []doccoverage.ContradictedDocument) string {
+	if s.options.EpicDocuments == nil {
+		return ""
+	}
+	scope, err := s.options.EpicDocuments.DocumentScope(context.Background(), s.state.Role, true)
+	if err != nil {
+		return " Which of them are " + doccoverage.HeldLabel + " could not be read: " + singleLine(err.Error(), maxTrackerFailureBytes)
+	}
+	if !scope.On {
+		return ""
+	}
+	for index := range found {
+		_, inside := scope.Inside(found[index].Document.Answers, found[index].Document.Covers)
+		found[index].Held = !inside
 	}
 	return ""
 }
