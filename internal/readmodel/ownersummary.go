@@ -421,6 +421,13 @@ func summarizeMoving(in SummaryInputs, now time.Time, names summaryNames) Summar
 			// Its phase is what the last process wrote; nothing is working on it.
 			entry.Says = names.name(run.WorkItemID, run.Title) + fmt.Sprintf(" — not being worked on: the harness's tries to carry it on keep ending without taking it up, and after %d it stops the run for the development manager", runstate.MaxUnrecordedContinuations)
 			entry.Detail = append(entry.Detail, run.Unrecorded)
+			if run.NoProcess != "" {
+				entry.Detail = append(entry.Detail, run.NoProcess)
+			}
+			if run.NoProcessRemedy != "" {
+				entry.Detail = append(entry.Detail, run.NoProcessRemedy)
+			}
+		case run.NoProcess != "":
 			entry.Says += "; nothing is running it any more"
 			entry.Detail = append(entry.Detail, run.NoProcess)
 			if run.NoProcessRemedy != "" {
