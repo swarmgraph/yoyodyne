@@ -27,6 +27,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/capability"
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/console"
+	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/documentcheck"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/evaluation"
@@ -358,6 +359,11 @@ type Options struct {
 	// against while epic mode is on (epicdocuments.go). It is optional, and a
 	// conversation without one refuses no document for the epics and ties none.
 	EpicDocuments EpicDocuments
+	// DocumentContradictions reads the documents found, after a landing, to
+	// contradict another document in the document tree, which every turn opens
+	// by counting (contradictions.go). It is optional, and a conversation
+	// without one says nothing of them.
+	DocumentContradictions func() ([]doccoverage.ContradictedDocument, error)
 	// EpicLinks says which open epic an item is in, so that a link leaving work in
 	// a named epic waiting on open work outside it is refused when written. It is
 	// optional, and a conversation without one checks no link.
@@ -5793,6 +5799,9 @@ func (s *Session) turnPrompt(message string, picture *PictureAge) string {
 	// While epic mode is on, a role that writes documents is told which epics are
 	// open before it drafts one it could not land.
 	prompt.WriteString(s.renderEpicModeLine())
+	// Every role is told how many documents contradict another document in
+	// the tree, naming those covering code.
+	prompt.WriteString(s.renderContradictionLine())
 	// A pass an event of a named epic started is given the reports that are its
 	// event in its message, and none of the rest; see passcontext.go.
 	narrow := s.eventPass && s.pass != ""

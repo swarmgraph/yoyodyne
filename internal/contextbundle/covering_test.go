@@ -71,3 +71,28 @@ func TestAssembleNamesACoveringDocumentThatDoesNotFit(t *testing.T) {
 		t.Fatalf("bundle is %d bytes, over its limit", bundle.Bytes)
 	}
 }
+
+// A covering document found to contradict another document in the tree has
+// both passages quoted under it, and a contradiction about a document not
+// covering this work is not said.
+func TestAssembleQuotesTheContradictionsOfACoveringDocument(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "docs", "parts", "queue.md"), "how the queue works now\n")
+	item := beads.WorkItem{ID: "yoyodyne-1", Title: "Change the queue", Status: "in_progress", Description: "Change internal/queue."}
+	bundle, err := Assemble(Request{RepositoryRoot: root, WorkItem: item, Covering: []string{"docs/parts/queue.md"},
+		Contradictions: map[string][]string{
+			"docs/parts/queue.md": {`queue contradicts queue-design at abc: queue says "No queue.", where queue-design says "Every run is queued."`},
+			"docs/parts/other.md": {"other contradicts something"},
+		}})
+	if err != nil {
+		t.Fatalf("Assemble() error = %v", err)
+	}
+	if !strings.Contains(bundle.Text, "- docs/parts/queue.md\n  - Needs update, nothing refused for it: queue contradicts queue-design at abc: queue says \"No queue.\", where queue-design says \"Every run is queued.\"\n") {
+		t.Fatalf("the contradiction is not quoted under its document:\n%s", bundle.Text)
+	}
+	if strings.Contains(bundle.Text, "other contradicts") {
+		t.Fatalf("a contradiction of a document not covering this work was said:\n%s", bundle.Text)
+	}
+}

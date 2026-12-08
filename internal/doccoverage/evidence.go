@@ -49,6 +49,11 @@ type CheckResult struct {
 	// where the check said nothing of it. The weekly header landing writes it
 	// into the header (docs/designs/documents-pass.md, decision 3).
 	Built string `json:"built,omitempty"`
+	// Contradictions are the standing contradictions that mark this document
+	// as the lower of two (Contradiction), whatever the latest answer above
+	// says; a result may hold them and no answer at all, where the document
+	// was never checked against the code.
+	Contradictions []Contradiction `json:"contradictions,omitempty"`
 }
 
 // by says who made the check and against what, as a finding names it.

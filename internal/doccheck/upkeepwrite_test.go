@@ -290,3 +290,41 @@ func TestLatestNamesTheRevisionAWritingTurnWrote(t *testing.T) {
 		t.Fatalf("latest = %#v", got)
 	}
 }
+
+// A document contradicted by its parent goes straight to a writing turn
+// handed both passages, even where its code is unchanged and a check against
+// the code would find it still true, and is not written again while that
+// revision waits (docs/designs/documents-pass.md, decision 15).
+func TestAContradictedDocumentGoesStraightToAWritingTurnWithBothPassages(t *testing.T) {
+	t.Parallel()
+
+	repo := newRepository(t)
+	repo.commit(map[string]string{"README.md": "start\n"})
+	head := repo.commit(map[string]string{"internal/queue/order.go": "one\n", "docs/designs/queue.md": "# The queue\nNo queue.\n"})
+	documents := []doccoverage.Document{{ID: "queue", Title: "The queue", Path: "docs/designs/queue.md", Covers: []string{"internal/queue"}, CheckedAt: head, Parent: "overview"}}
+	ask := &asker{reply: `{"answer": "still true", "why": "the code agrees"}`}
+	pass := upkeepPass(t, repo, ask, documents, Budget{Unlimited: true})
+	write := &writer{free: 8, answer: wroteRevision()}
+	pass.Writer = write
+	found := doccoverage.Contradiction{Lower: "queue", Upper: "overview", LowerPassage: "No queue.", UpperPassage: "Every run is queued.", Commit: head, At: at.Add(-time.Minute)}
+	if err := pass.Record.Append(Check{ID: "document-check-1", DocumentID: "overview", Commit: head, At: found.At, Answer: doccoverage.AnswerUntrue,
+		Contradiction: &ContradictionQuestion{Asked: []string{"queue"}, Found: []doccoverage.Contradiction{found}}}); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := pass.Run(context.Background())
+	if err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+	if len(ask.asked) != 0 || len(write.asked) != 1 || len(result.Written) != 1 {
+		t.Fatalf("asked %d, wrote %d, result %+v; want no check against the code and one writing turn", len(ask.asked), len(write.asked), result)
+	}
+	if finding := write.asked[0].Finding; !strings.Contains(finding, `"No queue."`) || !strings.Contains(finding, `"Every run is queued."`) {
+		t.Fatalf("the writing turn was handed %q; want both passages", finding)
+	}
+
+	again, err := pass.Run(context.Background())
+	if err != nil || len(write.asked) != 1 || again.Waiting != 0 {
+		t.Fatalf("second pass = %+v, %v; wrote %d; want the waiting revision left alone", again, err, len(write.asked))
+	}
+}
