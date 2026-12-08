@@ -1,7 +1,7 @@
 ---
 id: running-the-checks
 kind: guide
-title: 'Running yoyo''s checks while changing yoyo itself'
+title: Running yoyo's checks while changing yoyo itself
 covers:
     - Makefile
     - .github/workflows/ci.yml
@@ -19,17 +19,26 @@ covers:
     - internal/dashboard/browser
     - internal/dashboard/fixtureserver
     - internal/execution/gocache.go
-checked_at: b77c8d48974c0b9132682b0235dda6782ad997ec
+checked_at: 8b3c9dd8ff455234ed0a8cda933c5a29aaf0af31
 built: built
+parent: checks
 status: active
-revision: 0
+revision: 1
 changed:
     action: created
     by: architect
     at: 2026-12-07T01:48:12Z
-    reason: 'Moved from docs/developing-yoyo.md when that guide was split by reader into four guides under docs/guides/developing-yoyo, each under 60 KB.'
+    reason: Moved from docs/developing-yoyo.md when that guide was split by reader into four guides under docs/guides/developing-yoyo, each under 60 KB.
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-08T14:59:01.585676Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5660, for document-5660.1 under the automatic approval policy
 ---
 # Running yoyo's checks while changing yoyo itself
+
+Part of: checks
 
 For someone changing yoyo itself who needs to run its checks. It answers which
 checks there are and what each one runs, what a change made only of documents
