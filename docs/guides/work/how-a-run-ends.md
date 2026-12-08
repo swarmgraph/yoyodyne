@@ -1,23 +1,33 @@
 ---
 id: how-a-run-ends
 kind: guide
-title: 'How a run ends'
+title: How a run ends
 covers:
     - internal/landing
     - internal/orchestrator
     - internal/review
     - internal/chat
     - internal/triage
-checked_at: 0e118ec6b596ed4d961b62d758228a2a1540c75f
+checked_at: 8b3c9dd8ff455234ed0a8cda933c5a29aaf0af31
 built: built
+parent: developer-runs
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-07T00:00:00Z
-      reason: moved out of docs/work.md into the guides folder, the last part of the work guide split by reader so no file is over about 60 KB; the text is moved, with work item identifiers, dates and run names taken out of its running text and samples given placeholders
+revision: 1
+changed:
+    action: created
+    by: architect
+    at: 2026-12-07T00:00:00Z
+    reason: moved out of docs/work.md into the guides folder, the last part of the work guide split by reader so no file is over about 60 KB; the text is moved, with work item identifiers, dates and run names taken out of its running text and samples given placeholders
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-08T14:57:00.622751Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5658, for document-5658.1 under the automatic approval policy
 ---
 # How a run ends
+
+Part of: developer-runs
 
 This guide is for an operator who wants to know what becomes of a work item when its run ends: whether the item closes, is parked, waits on other work, or goes to the development manager or the architect, and who decides each of those. It covers what the developer's landing claims, what the reviewer's approval approves, how either of them says an item cannot be met or needs a design first, how a reply that says nothing about the work is handled, and how the Lead Product Manager's decision about an item with a run already going reaches the development manager. [Landing an approved change](landing-a-change.md) is how the change itself reaches the target branch, and [how a run carries an approved item](running-an-item.md) is what happens before.
 
