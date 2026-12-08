@@ -379,7 +379,7 @@ chose, written in three keys only that role's agents carry
 write the role holds is confined to that lane, read off each item as the action
 runs ([a program manager's lane](../conversation/program-managers.md#a-program-managers-lane)). It
 may also record [a request that a part be restarted](../starting-and-stopping.md),
-which the supervisor's [maintenance pass](../../operations.md#the-supervisors-maintenance-pass)
+which the supervisor's [maintenance pass](../supervisor-passes.md#the-supervisors-maintenance-pass)
 answers at its next pass.
 [Talking to the other agents](../conversation/the-other-agents.md#talking-to-the-other-agents) states
 the table itself.
@@ -1561,7 +1561,7 @@ takes up a build deployed over the supervisor, restarting nothing while the
 provider cannot be reached or is not logged in. Each pass is recorded in the
 sweep log under the name `maintenance`, which is why a
 [recurring task](../../configuration.md#recurring-tasks) may not take that name.
-[The maintenance pass](../../operations.md#the-supervisors-maintenance-pass) says what
+[The maintenance pass](../supervisor-passes.md#the-supervisors-maintenance-pass) says what
 each step does and what it never does. With the part off, `yoyo reconcile` is
 yours to schedule.
 

@@ -207,7 +207,7 @@ branch into this machine's tracker. Where two machines changed one item in ways
 that cannot be merged, the harness changes neither version, holds the item so
 nothing it chooses starts it, and puts a report on the development manager's
 list naming both versions ([the tracker between
-machines](../../operations.md#the-tracker-between-machines)). She settles it with a
+machines](../supervisor-passes.md#the-tracker-between-machines)). She settles it with a
 `keep_version` action naming the item and one of two decisions: `here`, to keep
 this machine's version, or `shared`, to keep the version in the shared export.
 The decision is recorded on the hold, naming her conversation and turn, and the

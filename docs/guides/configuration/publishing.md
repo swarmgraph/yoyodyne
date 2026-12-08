@@ -39,7 +39,7 @@ published separately, under `approvals.releases`. Under
 its tag. Under `automatic` the supervisor's maintenance pass cuts a release the
 Lead Product Manager decided, once its notes and readiness stamp are on `main`,
 and pushes the tag alone under the harness's identity. It needs neither of the
-settings below. [Cutting a decided release](../../operations.md#cutting-a-decided-release)
+settings below. [Cutting a decided release](../supervisor-passes.md#cutting-a-decided-release)
 is the whole of it.
 
 By default Yoyodyne is entirely local: it creates a branch and a worktree, runs

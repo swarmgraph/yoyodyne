@@ -192,6 +192,7 @@ var HarnessShippedDocumentation = []string{
 	"docs/guides/work/decisions-and-watching.md",
 	"docs/guides/setting-up.md",
 	"docs/guides/starting-and-stopping.md",
+	"docs/guides/supervisor-passes.md",
 	"docs/reporting.md",
 	"docs/artifacts.md",
 	"docs/operations.md",
