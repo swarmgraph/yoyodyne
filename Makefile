@@ -453,7 +453,7 @@ DOCCHECK_TESTS = \
 	./internal/invariant='^TestThisRepositorysInvariantsHomeLoadsWithNoGapToReport$$' \
 	./internal/doctor='^(TestThisRepositoryReportsItsOwnArtifactHomesDocumented|TestTheIndexesThisRepositoryCarriesAreNotReadAsGovernedDocuments)$$' \
 	./internal/contextbundle='^(TestShippedDocumentationNamesDocumentsThisRepositoryHas|TestShippedDocumentationFitsTheBriefingBesideEverythingElse)$$' \
-	./internal/composition='^TestThisRepositoryIsAllAccountedFor$$' \
+	./internal/composition='^(TestThisRepositoryIsAllAccountedFor|TestShippedDocumentationNamesEveryGuideInTheListedFolders)$$' \
 	./internal/beads='^(TestEveryBeadsHomeThisRepositoryNamesIsTheCanonicalOne|TestTheReadmeAndTheInstallScriptAgreeOnTheBeadsHome|TestTheDocumentsStateTheRemedyDoctorPrints|TestThisRepositorysTrackerWritesDoNotExport|TestACommitCarryingTheExportCarriesOneTakenJustBeforeIt)$$' \
 	./internal/orchestrator='^(TestNonGoFixtureVerifiesTheLanguageAgnosticInvariant|TestThisRepositoryDeliversThePromotionInvariantToEveryRoleThatCouldBreakIt|TestRunAgainstAProjectRepositoryWithNoneOfTheHarnessFiles|TestTheReliabilitySlotPullsReliabilityWorkFirstAndFallsBackWhenNoneRemains)$$'
 
