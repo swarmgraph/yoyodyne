@@ -153,7 +153,7 @@ and the help every command prints. It is carried in a section of its own,
 labeled as description of the implementation as built and never as authority
 about intent. That is the whole of what is delivered in its context: no source
 and no design document arrives there, and nothing runs a command. What it may
-additionally do is [read one named path at a recorded commit](agents.md#reading-the-repository-from-a-conversation)
+additionally do is [read one named path at a recorded commit](conversations-and-reach.md#reading-the-repository-from-a-conversation)
 — a source file or a design among them — which arrives under the same
 description-not-intent label, one path at a time, and only when it asks.
 
@@ -258,7 +258,7 @@ half of `docs/` that made description reachable as intent in the first place.
 Reconciling accumulated documentation against the code belongs to a role that
 reads the code, and the harness still does not have one. What it has since
 gained is narrower: a management role can [read one named path at a recorded
-commit](agents.md#reading-the-repository-from-a-conversation), which lets the Lead Product
+commit](conversations-and-reach.md#reading-the-repository-from-a-conversation), which lets the Lead Product
 Manager check a document before it advises about it rather than sweep the tree
 for contradictions. Point `specifications` at a wider directory if you would
 rather have the breadth than the authority; the confinement rule is the only

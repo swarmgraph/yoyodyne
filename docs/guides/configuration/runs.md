@@ -1391,7 +1391,7 @@ run have their checks told the whole module from the start, because nothing
 later checks them whole: a confirmed document's landing, which runs the project's
 [document checks](#the-document-checks) where it declares them and otherwise
 the configured checks over the whole module; and a run of the harness's own
-that brings in a [pinned outside file](agents.md#pinned-outside-files). Its heavy checks are let start ahead of every run's own checks, as a
+that brings in a [pinned outside file](conversations-and-reach.md#pinned-outside-files). Its heavy checks are let start ahead of every run's own checks, as a
 landing's are. The stage's record says `the whole module (the merge candidate
 is checked whole before it is promoted); before review: ` and what the checks were
 narrowed to, so the two passes are never read as one. Every configured check

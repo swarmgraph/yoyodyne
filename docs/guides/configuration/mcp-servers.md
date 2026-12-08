@@ -31,7 +31,7 @@ Yoyodyne ships no server and turns none on. It ships one worked example,
 it, and a project that copies none of it has no MCP servers at all.
 
 The full rules for each key are in
-[the configuration guide](agents.md#mcp-servers-and-the-tools-each-agent-may-ask-for),
+[the configuration guide](conversations-and-reach.md#mcp-servers-and-the-tools-each-agent-may-ask-for),
 and the reasons behind them in
 [the design](../../designs/mcp-tools-through-the-harness.md).
 
@@ -172,7 +172,7 @@ the agent is an AI model run by a provider, such as Anthropic or OpenAI. So:
   size, its digest and whether it was cut, and never the answer, so `yoyo mcp
   calls` shows those calls with no content. The messages a query reads are kept
   only in the intake record ([scheduled message
-  intake](agents.md#scheduled-message-intake)).
+  intake](conversations-and-reach.md#scheduled-message-intake)).
 - **An agent could still copy what it read into something it writes.** The
   harness cannot tell when an agent puts a private result into the work
   tracker, whose export is committed to the repository. A conversation role
