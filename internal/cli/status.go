@@ -559,6 +559,9 @@ func statusDocumentsDue(ctx context.Context, configPath string) (*readmodel.Desi
 		DocumentHomes: loaded.homes,
 		Budget:        loaded.budget,
 		UpkeepRoom:    loaded.upkeepRoom,
+		// While epic mode is on the line says how many documents due are held
+		// until it ends, by the open epics `yoyo document due` reads.
+		Scope: documentDueScope(loaded.configPath),
 	})
 	if err != nil {
 		return nil, "the documents due could not be read: " + err.Error()

@@ -123,6 +123,10 @@ func Contradicted(documents []Document, checks map[string]CheckResult) []Contrad
 type ContradictedDocument struct {
 	Document       Document
 	Contradictions []Contradiction
+	// Held says epic mode is on and no open epic covers the document, so it is
+	// held until epic mode ends (held.go). The reader of the open epics sets
+	// it; Contradicted leaves it false.
+	Held bool
 }
 
 // maxNamedInLine bounds how many documents the count at the top of a turn
@@ -131,14 +135,18 @@ const maxNamedInLine = 10
 
 // ContradictionLine is the count of contradicted documents in one line, for
 // the top of a role's turn, naming those that cover code and what each
-// contradicts. It is empty where none is contradicted.
+// contradicts, and how many are held until epic mode ends. It is empty where
+// none is contradicted.
 func ContradictionLine(found []ContradictedDocument) string {
 	if len(found) == 0 {
 		return ""
 	}
 	var named []string
-	covering := 0
+	covering, held := 0, 0
 	for _, each := range found {
+		if each.Held {
+			held++
+		}
 		if !each.Document.DescribesCode() {
 			continue
 		}
@@ -148,17 +156,29 @@ func ContradictionLine(found []ContradictedDocument) string {
 			for _, contradiction := range each.Contradictions {
 				uppers = append(uppers, contradiction.Upper)
 			}
-			named = append(named, fmt.Sprintf("%s (against %s)", each.Document.ID, strings.Join(uppers, ", ")))
+			mark := ""
+			if each.Held {
+				mark = ", " + HeldLabel
+			}
+			named = append(named, fmt.Sprintf("%s (against %s%s)", each.Document.ID, strings.Join(uppers, ", "), mark))
 		}
 	}
 	said := fmt.Sprintf("Documents contradicting another document in the document tree: %d, each marked needs update; nothing is refused for them, and the document upkeep run revises them.", len(found))
 	switch {
 	case covering == 0:
-		return said + " None of them covers code."
+		said += " None of them covers code."
 	case covering > len(named):
-		return said + fmt.Sprintf(" Those covering code: %s, and %d more.", strings.Join(named, "; "), covering-len(named))
+		said += fmt.Sprintf(" Those covering code: %s, and %d more.", strings.Join(named, "; "), covering-len(named))
+	default:
+		said += " Those covering code: " + strings.Join(named, "; ") + "."
 	}
-	return said + " Those covering code: " + strings.Join(named, "; ") + "."
+	switch held {
+	case 0:
+		return said
+	case 1:
+		return said + " 1 of them is " + HeldLabel + ", because no open epic covers it; it is " + strings.TrimPrefix(HeldReleaseAny, "each is ") + "."
+	}
+	return said + fmt.Sprintf(" %d of them are %s, because no open epic covers them; %s.", held, HeldLabel, HeldReleaseAny)
 }
 
 // contradicted puts a document a standing contradiction marks on the list at

@@ -7382,15 +7382,19 @@ tree yet", for every document that names no parent. Each branch opens and
 closes with a caret; at first the overview and the documents directly under it
 are shown and everything deeper is closed, and a branch you open or close stays
 so as the page reads again. A branch says how many documents sit directly under
-it and how many there and below need work.
+it, how many there and below need work, and, while epic mode is on, how many of
+those are held until epic mode ends.
 
 Each line shows the document's built value first, in square brackets, then its
 state written as words beside its colour: **needs update**, where the last
 check found the document untrue; **needs review**, where the last check could
 not tell, code it covers has changed since it was last checked, or it was never
 checked; **current**; or **covers no code** for a document with no code to be
-checked against. While epic mode is on, a document due that no open epic covers
-also says **held until epic mode ends**. Then come the document's name, its
+checked against. While epic mode is on, a document due that no open epic
+covers, by the same test the scheduled document pass applies, also says **held
+until epic mode ends**, and a line under it says how it is released: you run
+`yoyo document update <name>`, or an epic covering its code is named or
+extended. Then come the document's name, its
 kind and level, its path, and its size: the bytes of text below its header
 against the limit its level allows, saying so where it is over. Under those, a
 document that covers code shows how many days it has been behind the code, what
@@ -7413,7 +7417,8 @@ document in the tree is answered as any path the dashboard does not serve.
 
 The summary at the top says how many documents need work, how many of those
 need an update and how many a review, and, while epic mode is on, how many of
-them can be worked now and how many are held until epic mode ends. It also says how
+them can be worked now and how many are held until epic mode ends, each with the
+bytes of text the documents in it hold, and how a held one is released. It also says how
 many code files no part description covers, which are due a part description
 and which `yoyo document uncovered` lists. A document found to contradict
 another document in the document tree is at needs update, with each
@@ -7438,7 +7443,8 @@ still changes nothing.
 `yoyo document behind` and `yoyo document due` list the same states in a
 terminal, `due` with what each last check found and the week's budget,
 `yoyo document check <id>` checks one document by hand, `yoyo status`
-counts them and the code with no part description in one line, and
+counts them, those held until epic mode ends, and the code with no part
+description in one line, and
 [the artifacts guide](artifacts.md#what-a-document-covers) says how a
 document records the code it covers and how the quick check after each landing
 decides its state.
