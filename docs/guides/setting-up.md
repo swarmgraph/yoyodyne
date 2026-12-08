@@ -76,7 +76,7 @@ exported in this shell, which is an authentication the harness no longer
 carries, whether every agent runs on
 one model with nothing to fail over to, forge access when the project publishes,
 when reporting is on, this project's own Slack secrets and the sink that is
-supposed to be using them, and each part the [`services`](configuration/setup.md#services)
+supposed to be using them, and each part the [`services`](configuration/configuration-services.md#services)
 section declares — off, on with what it needs stored, or on with it missing.
 
 **Every finding that is not healthy carries a remedy, and a remedy is a
@@ -220,7 +220,7 @@ as it would have. They are still named, in full, with the command that ends each
 one — what the exit status refuses to do is fail a machine that works.
 
 **So is every service finding.** Each part the configuration's
-[`services`](configuration/setup.md#services) section declares gets a line of its
+[`services`](configuration/configuration-services.md#services) section declares gets a line of its
 own — `service:slack`, `service:dashboard`, `service:scheduler`,
 `service:maintenance` — saying it is off, or on with what it needs in place, or
 on with what it needs missing: the Slack service without this project's two
@@ -363,7 +363,7 @@ A stopped sink is the one finding here you need not act on by hand. On macOS,
 `yoyo slack ensure` starts one if nothing is reporting for this product, from
 this product's own keychain items, and does nothing when a sink is already
 running. With the Slack service enabled in the
-[`services`](configuration/setup.md#services) section, that is what
+[`services`](configuration/configuration-services.md#services) section, that is what
 [`yoyo start`](starting-and-stopping.md)'s supervisor does for the
 sink — the same lease-checked start, made again whenever the sink dies, within
 the supervisor's bounds — so on a product that has been started the finding
@@ -441,10 +441,10 @@ and the provider accounts are at the top, because they serve every project.
 whether that repository is still there; a start from a second clone, from
 another product using the same id, or against a bound repository that has gone
 refuses and names `yoyo project bind` or `yoyo project rename`, which
-[the configuration guide](configuration/setup.md#a-product-id-names-one-repository-on-the-machine)
+[the configuration guide](configuration/finding-the-configuration.md#a-product-id-names-one-repository-on-the-machine)
 describes. Every part of the
 product resolves it the same way, and it is never set in the project's own
-configuration; [`state_root`](configuration/setup.md#where-the-harness-keeps-its-state-state_root)
+configuration; [`state_root`](configuration/finding-the-configuration.md#where-the-harness-keeps-its-state-state_root)
 is the whole of the setting. `yoyo doctor` says which directory it is and which
 of those four put it there, under `state`:
 

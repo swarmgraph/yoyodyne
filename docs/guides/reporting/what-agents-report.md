@@ -591,7 +591,7 @@ successful pass ends it. While the stall stands it is an entry on the attention
 line with the harness as the one to move. It is read by the supervisor rather
 than by any role's pass because the roles that would notice are the ones
 failing — see [saying when the factory has
-stalled](../configuration/setup.md#saying-when-the-factory-has-stalled). The
+stalled](../configuration/configuration-services.md#saying-when-the-factory-has-stalled). The
 dashboard's problems section shows it too, as a stalled entry.
 
 Whether it is keeping up, or whether there is no cadence at all, is a question
