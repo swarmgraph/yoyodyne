@@ -68,6 +68,9 @@ product:
     - docs/guides/configuration/where-checks-run.md
     - docs/guides/configuration/publishing.md
     - docs/guides/configuration/recovery.md
+    - docs/guides/configuration/agent-models.md
+    - docs/guides/configuration/triage-thresholds.md
+    - docs/guides/configuration/triage-decisions.md
     - docs/guides/configuration/mcp-servers.md
   # The architect's durable architectural invariants: one Markdown file per
   # constraint, named by its id. The harness delivers the ones relevant to a
