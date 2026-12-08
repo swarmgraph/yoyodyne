@@ -1,23 +1,33 @@
 ---
 id: running-an-item
 kind: guide
-title: 'How a run carries an approved item'
+title: How a run carries an approved item
 covers:
     - internal/orchestrator
     - internal/gitworktree
     - internal/protectedpath
     - internal/checks
     - internal/admission
-checked_at: 13f2b3178cce64ae49da0fd220e9cc69a8697e31
+checked_at: 74e8965371e854fa6377eb57a1820e607b1df5d9
 built: built
+parent: developer-runs
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-07T00:00:00Z
-      reason: moved out of docs/work.md into the guides folder, the work guide split by reader so no file is over about 60 KB; the text is moved, with work item identifiers, dates and times taken out of its running text
+revision: 1
+changed:
+    action: created
+    by: architect
+    at: 2026-12-07T00:00:00Z
+    reason: moved out of docs/work.md into the guides folder, the work guide split by reader so no file is over about 60 KB; the text is moved, with work item identifiers, dates and times taken out of its running text
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-08T14:54:29.347809Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5656, for document-5656.1 under the automatic approval policy
 ---
 # How a run carries an approved item
+
+Part of: developer-runs
 
 This guide is for an operator who has approved a work item and wants to know what happens to it next: how a run claims the item and cuts its worktree, what it reads the item as waiting on, which checks the change has to pass before a reviewer sees it, what a repair round costs, and what an item may ask of a run. [What the reviewer is shown](what-the-reviewer-is-shown.md), [how a run ends](how-a-run-ends.md) and [landing an approved change](landing-a-change.md) carry on from where it stops.
 
