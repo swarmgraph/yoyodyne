@@ -1,20 +1,30 @@
 ---
 id: what-the-reviewer-is-shown
 kind: guide
-title: 'What the reviewer is shown, and how its verdict is read'
+title: What the reviewer is shown, and how its verdict is read
 covers:
     - internal/review
     - internal/shadow
-checked_at: 13f2b3178cce64ae49da0fd220e9cc69a8697e31
+checked_at: 74e8965371e854fa6377eb57a1820e607b1df5d9
 built: built
+parent: independent-review
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-07T00:00:00Z
-      reason: moved out of docs/work.md into the guides folder, the work guide split by reader so no file is over about 60 KB; the text is moved, with work item identifiers, dates and times taken out of its running text
+revision: 1
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-08T14:52:19.637362Z
+    reason: 'yoyodyne-fq4h: places this guide under the independent review part in the document tree. The section text is copied from main at 74e89653 with one wording fix: ''a review that gated something'' becomes ''a review that decided whether a change landed'', under the operating rule against the word ''gate''. Both covered paths are restated.'
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-08T14:52:19.637362Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5654, for document-5654.1 under the automatic approval policy
 ---
 # What the reviewer is shown, and how its verdict is read
+
+Part of: independent-review
 
 This guide is for an operator who wants to know what a change's independent reviewer judges and why a verdict came out as it did: the evidence it is handed beside the patch, how the patch is bounded and what it says about the files it leaves out, how its reply is read as a verdict, how a whole branch is reviewed with `yoyo review`, and how one reviewer is measured against another. What follows a verdict is in [how a run carries an approved item](running-an-item.md) and [landing an approved change](landing-a-change.md).
 
@@ -431,7 +441,7 @@ same log. It is not in `yoyo cost`, which prices work items from the runs made
 for them — a branch review belongs to no run, and a shadow review belongs to no
 work item either. So measuring a reviewer is spend an operator can see, but not
 under the item that prompted it, and it is indistinguishable in the status total
-from a review that gated something.
+from a review that decided whether a change landed.
 
 The first use of this is recorded in
 [the shadow review experiment note](../../experiments/yoyodyne-ifd-92-shadow-review.md): what the
