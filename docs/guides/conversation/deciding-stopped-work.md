@@ -7,17 +7,26 @@ covers:
     - internal/chat
     - internal/orchestrator
     - internal/cli
-checked_at: 13f2b3178cce64ae49da0fd220e9cc69a8697e31
+checked_at: b0ffac9be8c6ef25d3d514e9a2a6fc421cd4133f
 built: built
+parent: stopped-runs
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-06T23:30:00Z
-      reason: moved from docs/conversation.md into the guides folder and split by reader, so no file is over about 60 KB
+revision: 1
+changed:
+    action: created
+    by: architect
+    at: 2026-12-06T23:30:00Z
+    reason: moved from docs/conversation.md into the guides folder and split by reader, so no file is over about 60 KB
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-08T15:25:31.915195Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5669, for document-5669.1 under the automatic approval policy
 ---
-
 # Deciding what becomes of stopped work
+
+Part of: stopped-runs
 
 For an operator who reads the development manager's decisions about stopped
 work, or carries one out by hand. It answers what each decision means, what
