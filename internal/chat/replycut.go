@@ -10,7 +10,7 @@ package chat
 // were found cut in her log by a person transcribing them, and the role that
 // wrote them was never told. So the turn after a cut opens by saying which reply
 // was cut and where the record stops, and the operator is told as the reply is
-// shown. docs/diagnoses/yoyodyne-ifd-430-20-replies-cut-in-the-record.md is the
+// shown. docs/history/diagnoses/yoyodyne-ifd-430-20-replies-cut-in-the-record.md is the
 // whole of it.
 
 import (

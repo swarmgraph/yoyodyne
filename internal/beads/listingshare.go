@@ -62,7 +62,7 @@ func (c Client) sharedListingKey(args []string) (listingKey, bool) {
 
 // runListing is one bd listing read under two rules, so the tracker's store,
 // which admits one bd process at a time and makes every other wait its turn
-// (docs/diagnoses/yoyodyne-ifd-428-126-4-14-1-reconcile-tracker-waits.md), is
+// (docs/history/diagnoses/yoyodyne-ifd-428-126-4-14-1-reconcile-tracker-waits.md), is
 // asked for each listing as seldom as possible.
 //
 // Within this process, a request for a listing already being read waits for
@@ -117,7 +117,7 @@ func (c Client) runListing(ctx context.Context, args ...string) ([]byte, error) 
 // listing could not join the line until the first had waited and run, and then
 // waited for its own turn from the back. On the live factory listings waited
 // about three times as long as other calls for that reason
-// (docs/diagnoses/yoyodyne-ifd-428-126-4-24-slow-listings.md).
+// (docs/history/diagnoses/yoyodyne-ifd-428-126-4-24-slow-listings.md).
 func (c Client) runLocked(ctx context.Context, args ...string) ([]byte, error) {
 	ctx = withWaitingSince(ctx, time.Now())
 	if c.takesTurns() {

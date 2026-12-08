@@ -25,7 +25,7 @@ import (
 // A tool call written out as text in the reviewer's reply is counted too. It
 // runs nothing and returns nothing, and it is what a reviewer with no way to
 // read does in place of reading, before reporting that every read returned
-// nothing (docs/diagnoses/yoyodyne-ifd-428-89-reviewer-silences.md).
+// nothing (docs/history/diagnoses/yoyodyne-ifd-428-89-reviewer-silences.md).
 type readTally struct {
 	attempted int
 	answered  int

@@ -70,7 +70,7 @@ func (c CheckResult) by() string {
 // ReviewSummaryPath is the summary of the review of every design against the
 // code (yoyodyne-ifd.437.84), whose table of verdicts seeds the first list of
 // documents due. A repository without it is seeded with nothing.
-const ReviewSummaryPath = "docs/diagnoses/yoyodyne-ifd-437-84-0.md"
+const ReviewSummaryPath = "docs/history/diagnoses/yoyodyne-ifd-437-84-0.md"
 
 // reviewReadBy is the end of the day the review read the code, November 21,
 // 2026, in Pacific time. A document revised after it was revised knowing the

@@ -369,7 +369,7 @@ func waitingForAnotherSlotReason(slot developerslot.Slot, waiting, took string) 
 // thing: a kept reason naming them was written to the tracker again each time
 // another slot started something, for every item left behind, and that was
 // close to half of every write the tracker took in the week after its
-// November 19 rebuild (docs/diagnoses/yoyodyne-ifd-428-238-store-regrowth.md).
+// November 19 rebuild (docs/history/diagnoses/yoyodyne-ifd-428-238-store-regrowth.md).
 // Staying the same while the item waits also keeps the reason's first date
 // where the wait began, which status counts how long it has waited from
 // (readmodel's markSchedulingWait).

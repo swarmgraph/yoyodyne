@@ -523,7 +523,7 @@ func TestAppendedNoteDurabilityConformance(t *testing.T) {
 // second writes over the first, and both exit 0 answering with their own line in
 // place. Against bd directly, six appends and three other writes at once to one
 // item lost an append or a key in 4 of 15 batches
-// (docs/diagnoses/yoyodyne-ifd-433-23-concurrent-writes-to-one-item.md).
+// (docs/history/diagnoses/yoyodyne-ifd-433-23-concurrent-writes-to-one-item.md).
 // Client.write queues writes to one item on a lock every client of the store
 // shares, and this makes the overlapping writes a run, a reconcile, and a
 // conversation make to one item, through separate clients as separate
@@ -804,7 +804,7 @@ func writeFile(t *testing.T, path, content string) {
 // yoyodyne-ifd.121 and the child carrying its execution were started as two
 // developer runs of one scope thirteen hours before any parentage-keyed guard
 // existed, so the double-run says nothing about the direction either way. See
-// docs/diagnoses/yoyodyne-ifd-273-121-double-run-mechanism.md.
+// docs/history/diagnoses/yoyodyne-ifd-273-121-double-run-mechanism.md.
 //
 // The edge is asserted directly rather than only through DecomposedFrom, because
 // bd answers the parent as a field as well, and a reading that found the field

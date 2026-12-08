@@ -19,7 +19,7 @@ import (
 // without bound: the primary checkout's had every change since August in one
 // 885 MB file, and every bd process opens the whole store, so every call paid
 // for it and every wait behind bd's lock was longer
-// (docs/diagnoses/yoyodyne-6u7-tracker-timeouts.md). `bd gc --skip-decay` is
+// (docs/history/diagnoses/yoyodyne-6u7-tracker-timeouts.md). `bd gc --skip-decay` is
 // the cleanup: it deletes no item (the decay phase it skips is what would), it
 // squashes no commit (its compaction phase only counts them, and `bd flatten`
 // is the verb that squashes), and it runs Dolt's garbage collection, which

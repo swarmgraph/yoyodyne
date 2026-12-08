@@ -123,7 +123,7 @@ func TestPipelineCountsNoRoundForAReviewThatReachedNoVerdict(t *testing.T) {
 // proves it is: a published attempt, judged with its status clean, whose repair
 // verdict is charged. The live counters of the first post-391 run sent back on
 // a published change, which agree, are quoted in
-// docs/diagnoses/yoyodyne-ifd-399-empty-diff-rule-is-base-relative.md.
+// docs/history/diagnoses/yoyodyne-ifd-399-empty-diff-rule-is-base-relative.md.
 func TestPipelineChargesTheRepairVerdictOnAPublishedChange(t *testing.T) {
 	t.Parallel()
 

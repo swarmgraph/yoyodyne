@@ -4,7 +4,7 @@ package runstate
 // unfinished items, kept so it is done once.
 //
 // Claims made before they recorded the assignee they set left this machine's
-// Git name on every item they touched (docs/diagnoses/yoyodyne-ifd-433-35-assignees-left-by-claims.md).
+// Git name on every item they touched (docs/history/diagnoses/yoyodyne-ifd-433-35-assignees-left-by-claims.md).
 // The scheduler clears those names by itself on its first pass after the
 // change that records them, and this file is what says it has: what it
 // cleared, what it left because a person set the name, and what it left

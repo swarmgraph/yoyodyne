@@ -3608,7 +3608,7 @@ pulling:
 		// work past the bound and kept the session from the top of the loop until
 		// it was done, which could be past the five minutes the supervisor gives a
 		// session past its bound before it stops it
-		// (docs/diagnoses/yoyodyne-ifd-428-192-scheduler-past-its-wind-down-limit.md).
+		// (docs/history/diagnoses/yoyodyne-ifd-428-192-scheduler-past-its-wind-down-limit.md).
 		// So the pull asks again before every start it makes, and once the answer
 		// is yes it starts nothing more and goes back to the top, where the bound
 		// is applied.
@@ -9262,7 +9262,7 @@ func (w *watchSession) dispatching(ctx context.Context, workItemID string) conte
 // passingBeside — and such a session fires its passes inside its poll, so for as long as one runs the session pulls nothing and,
 // until this, wrote nothing either: a pass that spanned the machine's sleep on
 // 2026-09-29 left the log silent for twelve hours
-// (docs/diagnoses/yoyodyne-ifd-433-20-tracker-listing-timeouts.md). The line is
+// (docs/history/diagnoses/yoyodyne-ifd-433-20-tracker-listing-timeouts.md). The line is
 // written from the firing's own call, on the poll's goroutine, as a note rather
 // than a transition, so every fold of the log into the session's state reads
 // past it.

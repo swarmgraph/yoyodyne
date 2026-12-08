@@ -104,8 +104,10 @@ var Guides = []string{"README.md", "docs"}
 
 // NotGuides are the directories under `docs/` that hold records rather than
 // guides. A diagnosis or a release note says what was true on a date in the
-// words used then, and rewording one to follow the register falsifies it.
-var NotGuides = []string{"docs/diagnoses", "docs/experiments", "docs/releases"}
+// words used then, and rewording one to follow the register falsifies it. The
+// history folder holds the accounts of past failures and everything else that
+// was true at a time, and is never edited at all.
+var NotGuides = []string{"docs/diagnoses", "docs/experiments", "docs/history", "docs/releases"}
 
 // Sources are the Go packages whose string literals this check reads: the
 // command line, the conversation, the notifier and the Slack sink, the read
@@ -195,7 +197,7 @@ type Coinage struct {
 // Vocabulary is the sweep's inventory: the thirteen words it called decoration,
 // `cadence` which it named in passing as one more, and the six mechanism names
 // it measured for the architect. Every one is recorded in
-// `docs/diagnoses/yoyodyne-ifd-206-coined-terms-sweep.md` with the evidence
+// `docs/history/diagnoses/yoyodyne-ifd-206-coined-terms-sweep.md` with the evidence
 // behind it. Three more joined after it, under yoyodyne-ifd.437.17: the
 // harness's own names for a run ended by something outside the work, for the
 // harness ending a run whose session went quiet, and for resuming such a run in

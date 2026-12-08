@@ -15,7 +15,7 @@ import (
 // bd lets one command into its store at a time, reads included, so a caller
 // that reads many items on a busy store waits once for each read; reading them
 // together waits once
-// (docs/diagnoses/yoyodyne-ifd-428-126-4-24-slow-listings.md).
+// (docs/history/diagnoses/yoyodyne-ifd-428-126-4-24-slow-listings.md).
 type itemBatchReader interface {
 	ShowMany(ctx context.Context, ids []string) (map[string]beads.WorkItem, error)
 }

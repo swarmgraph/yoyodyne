@@ -210,7 +210,7 @@ type TriageCarryOut struct {
 	// the re-runs decided for yoyodyne-ifd.192 and .187 were passed over by every
 	// pull for a week, and because nothing was attempted nothing was refused and
 	// nothing was written. See
-	// docs/diagnoses/yoyodyne-ifd-428-39-unattempted-carry-outs.md.
+	// docs/history/diagnoses/yoyodyne-ifd-428-39-unattempted-carry-outs.md.
 	Unattempted bool `json:"unattempted,omitempty"`
 }
 

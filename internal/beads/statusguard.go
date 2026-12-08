@@ -12,7 +12,7 @@ package beads
 // refused, as it should have, and the status had already moved: two items
 // closed on confirmed merges read as open, two escalations read as released,
 // and none of the four carried a word about it
-// (`docs/diagnoses/yoyodyne-ifd-392-status-rewrites-by-the-carry-out-queue.md`).
+// (`docs/history/diagnoses/yoyodyne-ifd-392-status-rewrites-by-the-carry-out-queue.md`).
 //
 // The rule is that a status set from the command line carries an appended note,
 // whichever way it moves. Which way it moves is a fact about the item, and this

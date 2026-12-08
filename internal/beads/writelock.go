@@ -35,7 +35,7 @@ const HarnessWritePath = ".beads/" + writeLockDirectory
 // invocation says the other was lost: against bd 1.1.2, six appends and three
 // other writes made at once to one item lost an append or a metadata key in 4
 // of 15 batches, every invocation reporting success
-// (docs/diagnoses/yoyodyne-ifd-433-23-concurrent-writes-to-one-item.md). A
+// (docs/history/diagnoses/yoyodyne-ifd-433-23-concurrent-writes-to-one-item.md). A
 // lost append is a lost outcome, price, or goal attribution, which is the loss
 // nobody finds.
 //

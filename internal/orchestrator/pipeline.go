@@ -837,7 +837,7 @@ func (p Pipeline) accountFor(alias string) config.AccountEndpoint {
 // sweep, and the next developer read the note, went to the path, found nothing,
 // and reported the work destroyed. It was not — the sweep had recorded it on a
 // run-scoped ref — but nothing the developer could read said so.
-// `docs/diagnoses/yoyodyne-ifd-275-preservation-claimed-without-a-check.md` is
+// `docs/history/diagnoses/yoyodyne-ifd-275-preservation-claimed-without-a-check.md` is
 // that sequence established from the records and the code.
 //
 // So this says only what was seen. Unverified is why nothing could be seen at

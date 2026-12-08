@@ -8,7 +8,7 @@ package readmodel
 // read at the time as every pass failing on a tracker listing that timed out;
 // the machine was in fact asleep with its lid closed, and one pass spanning the
 // sleep held the watch's poll
-// (docs/diagnoses/yoyodyne-ifd-433-20-tracker-listing-timeouts.md). The roles
+// (docs/history/diagnoses/yoyodyne-ifd-433-20-tracker-listing-timeouts.md). The roles
 // that would have noticed were the ones not running, and the one trace was a
 // line in the operator's maintenance log. The
 // stall below is read from the run records and the sweep log alone — nothing a

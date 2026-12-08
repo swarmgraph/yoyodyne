@@ -435,7 +435,7 @@ type WatchTransition struct {
 	// next line pulls nothing: on 2026-09-29 one pass that
 	// spanned the machine's sleep held the poll for three and a half hours, and
 	// the log said nothing at all from its last line before the pass until the
-	// morning (docs/diagnoses/yoyodyne-ifd-433-20-tracker-listing-timeouts.md).
+	// morning (docs/history/diagnoses/yoyodyne-ifd-433-20-tracker-listing-timeouts.md).
 	// This is the line that says which pass the session is in, and since when.
 	//
 	// It is a note rather than a transition, for the reason a dispatch wait is:

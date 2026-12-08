@@ -96,7 +96,7 @@ Reading the rule off the figures is also its one limit, and the limit falls
 entirely on records written before a provider began reporting running totals.
 Claude Code now reports a running total — its schema calls the field
 "cumulative estimated cost … for this query() call", and
-[the diagnosis of one-shot cache reads](../../diagnoses/yoyodyne-ifd-424-one-shot-cache-reads.md)
+[the diagnosis of one-shot cache reads](../../history/diagnoses/yoyodyne-ifd-424-one-shot-cache-reads.md)
 is where it was first caught — and before that each figure was the invocation's
 own. Two of those older figures in a row that happen to rise are
 indistinguishable from a running total, so they are differenced and the later

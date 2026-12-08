@@ -21,6 +21,6 @@
 // docs/guides/run-stops/sites-and-bound-values.md as a site that ends none.
 //
 // scripts/movetests moves a group of tests and writes what they need here;
-// docs/diagnoses/yoyodyne-ifd-429-12-orchestrator-binary-under-load.md says why
+// docs/history/diagnoses/yoyodyne-ifd-429-12-orchestrator-binary-under-load.md says why
 // the tests are moving. Nothing outside tests imports it.
 package testharness
