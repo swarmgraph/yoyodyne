@@ -6,21 +6,21 @@ supports:
     - design-document-upkeep
 covers:
     - internal/config
-checked_at: 48e797b13c72bf0e1aca06b9fb536b27cf602369
+checked_at: 2e16ff8ffcbccc392fbbcde6031bc04d520c6360
 built: built
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-04T20:56:30.436767Z
-    reason: 'Reviewer''s report 024dba53 on the build that reads GitHub''s result for main''s head (yoyodyne-ifd.429.306): rules 5 and 6 did not name execution.main_forge_wait_limit. Rule 5 now lists it among the settings where zero reads as the default (2 hours), and rule 6 among the limits held in code (at least 30 minutes). Rules 1 to 4 and 7 to 11 are unchanged from main 233d0496.'
+    at: 2026-12-08T02:54:57.818531Z
+    reason: 'Follows the December 7 ruling (sent as the document-tree section of the documents-pass design) that every guide in docs/guides/configuration sits under this part description: the part now links to all nine of them, as a parent must link to what sits under it, and says why a guide''s code list may reach past internal/config. The rest of the section is unchanged from main 5757b624.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-07T11:26:07.096104Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5344, for document-5344.1 under the automatic approval policy
+    at: 2026-12-08T02:54:57.818531Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5547, for document-5547.1 under the automatic approval policy
 ---
 # Configuration
 
@@ -63,6 +63,18 @@ When a configuration fails its checks, every problem is reported at once, not on
 Nearly every other part reads it. The scheduler reads the developer slots, their preferences, the queue reading interval, the failure brake, and the limit on pull requests waiting for a person. Developer runs read the check lists and time limits, the usage limit waits, and the models. The merge queue reads its switch, its checks, its batch size, and when a step is overdue. The main branch check reads its commands and schedule, and the checks it reads from the forge instead with their wait limit. The provider adapters read the providers, accounts, models, effort, and what a Claude Code or Codex invocation is given beside its prompt. Research and outside files read their own sections. The reviewer's copy of a change and the size check in front of the checks both read the review limits, so they always agree.
 
 The part descriptions folder is one fixed folder, `docs/parts`, and not a setting, and it is not among the protected document folders, so a developer whose change makes a description untrue may correct it.
+
+The guides for someone changing a project's configuration sit under this description, one per group of settings. A guide may name code outside this part's folder, because its list of code only decides which guides are checked again when that code changes:
+
+- [Writing a project configuration](../guides/configuration/setup.md)
+- [Configuring the agents, operators, personas, and reporting](../guides/configuration/agents.md)
+- [Running on several Claude accounts: quick start](../guides/configuration/several-claude-accounts.md)
+- [Using MCP servers](../guides/configuration/mcp-servers.md)
+- [Configuring checks, scheduling, and what a run may spend](../guides/configuration/runs.md)
+- [Configuring triage thresholds and provider waits](../guides/configuration/recovery.md)
+- [Configuring publishing, branches, and promotion](../guides/configuration/publishing.md)
+- [Configuring artifact homes, identity, and ownership](../guides/configuration/artifacts.md)
+- [Configuring admission, attribution, and staleness](../guides/configuration/goals.md)
 
 The main defaults, held in code:
 
