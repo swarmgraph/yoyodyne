@@ -9,24 +9,22 @@ covers:
     - internal/developerslot
     - internal/execution
     - internal/backend
-    - internal/maincheck
 checked_at: be3a44b283cc100c914173623223d37aa4cc9e91
 built: built
 parent: configuration
 status: active
-revision: 2
+revision: 1
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T04:00:00Z
-    reason: 'First part of splitting this guide by reader to bring it under 60 KB (yoyodyne-nsx2): what a check leaves running, the environment a check runs in, installing dependencies, the environments a work item asks for, where the whole suite runs, heavy checks, the checks run on main, and checks on CI move whole into two guides beside it, each with this guide as parent. The opening paragraph links to each new guide, and internal/maincheck is added to the covered code because the checks run on main are described in a guide beside it.'
+    at: 2026-12-08T03:05:53.262296Z
+    reason: Places the runs configuration guide under the configuration part description, following the December 7 ruling recorded on the runs configuration guide split (yoyodyne-nsx2) that every guide in docs/guides/configuration sits under that part. The section's only change is rewording 'whose move ends it' to 'who has to act to end it', which the word check refused as an unregistered term; the full list of covered code is given again so none is lost.
 approved:
     policy: approvals.designs
     revision: 1
     by: harness
     at: 2026-12-08T03:05:53.262296Z
     reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5553, for document-5553.1 under the automatic approval policy
-since: 1
 ---
 <!--
 Every section of this guide is held here alone, apart from A developer slot
