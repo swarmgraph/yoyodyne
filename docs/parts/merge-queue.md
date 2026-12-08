@@ -5,23 +5,23 @@ title: The merge queue
 supports:
     - design-document-upkeep
 covers:
-    - internal/orchestrator
+    - internal/orchestrator/mergequeue*.go
     - internal/runstate
     - internal/gitworktree
-checked_at: 11b407ad771cd8ec3540501ee9e488f7b65df677
+checked_at: d91bde5224fac13c74b7166f841be799ef43e3a1
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T14:17:57.416082Z
-    reason: 'Approved amendment-efd9287c from the run widening which changes count as documents (yoyodyne-8qsr): rule 12 named only the document homes and the parts folder, but the code at main 11b407ad also counts the guides folder, the history folder and the overview file. Only rule 12 and the opening line change; the other fourteen rules are copied unchanged.'
+    at: 2026-12-08T01:03:56.285372Z
+    reason: 'Ends the last overlap between part descriptions (yoyodyne-wmn3): the merge queue part and the developer runs part both covered the whole orchestrator folder. At main d91bde52 every merge queue source file in that folder matches internal/orchestrator/mergequeue*.go, so the merge queue part now covers only those, and its code section says so. A list of files one by one was rejected because it would not fit the 50-path limit on what a document covers. The rest of the part is unchanged.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-07T14:17:57.416082Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5417, for document-5417.1 under the automatic approval policy
+    at: 2026-12-08T01:03:56.285372Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5520, for document-5520.1 under the automatic approval policy
 ---
 # The merge queue
 
@@ -66,7 +66,7 @@ Each rule says what it rests on: the worker code read at main c7fcdb85e044, or o
 
 ## Where its code is
 
-- internal/orchestrator: admission, the worker, the promoter, the driver, the order, sharing a candidate, document candidates, recovery and handing back, conflicts, holds, and the waits on GitHub. The folder's code map lists each file and what it holds.
+- internal/orchestrator, the files whose names begin with mergequeue: admission, the worker, the promoter, the driver, the order, sharing a candidate, document candidates, recovery and handing back, conflicts, holds, and the waits on GitHub. The folder's code map lists each file and what it holds. The rest of the folder, including where a run would otherwise land its change, belongs to the developer runs part.
 - internal/runstate: the queue's own records, each candidate's record, the landing records, the stage holds, and the holds on files for returned changes.
 - internal/gitworktree: building a candidate, restoring one from its commit, and the Git half of a landing.
 
