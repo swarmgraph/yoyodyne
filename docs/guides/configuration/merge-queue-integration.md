@@ -30,7 +30,7 @@ out of [configuring publishing, branches, and promotion](publishing.md); what a
 run does without the queue when its target moves is in
 [losing a race for the target branch](target-branch-races.md).
 
-[The configuration reference](../../configuration.md) holds the settings this guide does not.
+[The configuration index](../../configuration.md) lists the other configuration guides.
 
 ## Integrating through a merge queue
 

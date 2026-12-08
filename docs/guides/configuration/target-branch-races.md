@@ -29,7 +29,7 @@ target branch before its own does. It was split out of
 a finished change leaves this machine; how a merge queue lands approved changes
 one at a time instead is in [integrating through a merge queue](merge-queue-integration.md).
 
-[The configuration reference](../../configuration.md) holds the settings this guide does not.
+[The configuration index](../../configuration.md) lists the other configuration guides.
 
 ## Losing a race for the target branch
 

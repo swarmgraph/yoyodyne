@@ -27,10 +27,10 @@ approved:
     reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5553, for document-5553.1 under the automatic approval policy
 ---
 <!--
-Every section of this guide is held here alone, apart from A developer slot
-that prefers a label, which docs/configuration.md also carries because
-internal/orchestrator/scheduleslots_test.go reads its example from there; until
-that test reads this guide, a change to that section is made in both places.
+Every section of this guide is held here alone.
+internal/orchestrator/scheduleslots_test.go reads the example under A developer
+slot that prefers a label, so renaming that heading or moving its first YAML
+block breaks the test.
 -->
 # Configuring checks, scheduling, and what a run may spend
 
