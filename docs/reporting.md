@@ -310,7 +310,7 @@ every pull and at most once per `--stall-after` — and
 [`yoyo reconcile`](operations.md#recovering-interrupted-runs), which takes the
 same reading on every sweep for the case the loop cannot see: itself being dead.
 The product's supervisor runs that sweep on its
-[maintenance pass](operations.md#the-supervisors-maintenance-pass), every
+[maintenance pass](guides/supervisor-passes.md#the-supervisors-maintenance-pass), every
 `services.maintenance.every`; scheduling `yoyo reconcile` yourself is needed
 only where that part is off or no supervisor is running.
 Both take the threshold under that name. That division is `yoyodyne-ifd.295` and
@@ -650,7 +650,7 @@ it from, [on the attention line](operations.md#reading-what-the-recurring-tasks-
 hours. It is not repeated beyond that, since the attention line carries it
 while it stands. The first firing that takes a turn ends these pre-turn messages,
 and a later run of failures is said as a new one. After three failed executions,
-the [product pass finding](operations.md#the-supervisors-maintenance-pass) also
+the [product pass finding](guides/supervisor-passes.md#the-supervisors-maintenance-pass) also
 reaches the factory-flow program manager and remains until the pass next
 carries out its work, finished or with more waiting.
 

@@ -297,7 +297,7 @@ The harness also holds that folder to a size, `execution.build_cache_limit_gib`
 the limit, the files in it are removed oldest last change first until it is at
 80% of it. A file changed in the last two hours is never removed, folders and
 the files standing directly in the cache folder are left, and a link is removed
-as a link. [The maintenance pass](../../operations.md#the-supervisors-maintenance-pass) says what each trim came to.
+as a link. [The maintenance pass](../supervisor-passes.md#the-supervisors-maintenance-pass) says what each trim came to.
 
 On the network, a developer's sandbox permits this much and no more:
 
