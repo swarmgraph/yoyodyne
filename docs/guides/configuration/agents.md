@@ -29,12 +29,6 @@ approved:
     at: 2026-12-08T03:01:44.366491Z
     reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5551, for document-5551.1 under the automatic approval policy
 ---
-<!--
-The sections from Reporting to Slack to the end of this guide are still also in
-docs/configuration.md, word for word apart from their links and one
-rewording, until the second half of this move deletes them there; until then a
-change to one of them is made in both places. The sections before Reporting to Slack are held here alone.
--->
 # Configuring the agents, operators, personas, and reporting
 
 Part of: configuration

@@ -1820,7 +1820,7 @@ reports around it.
 It is read-only. A sweep is written once and never revised, and nothing here
 fires one, retires one, or decides anything about what a pass found. Which tasks
 run, how often, and what they are told is configuration; see the recurring tasks
-section of docs/configuration.md.
+section of docs/guides/configuration/agents.md.
 
 Options:
   --config <path>   configuration file (default: the nearest .yoyodyne/config.yaml)

@@ -298,7 +298,7 @@ beside what actually stopped the run.
 
 ## Recurring tasks and refused tracker blocks
 
-**A pass also fires whichever [recurring task](../../configuration.md#recurring-tasks)
+**A pass also fires whichever [recurring task](../configuration/agents.md#recurring-tasks)
 is due**, where a project has configured any — a role woken on a cadence to look
 at its own domain, rather than because something happened. Its turns are taken
 beside the pass rather than inside it, in the role's own conversation, so a long
