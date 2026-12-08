@@ -10,57 +10,26 @@ covers:
     - internal/orchestrator/environmenttests.go
     - internal/config/environments.go
     - internal/runstate/environment.go
-checked_at: 1246e701803c5c85c727fa5560c3b31071b2242c
+checked_at: 8e6d9b569e743256fc37bff4fe0670df180317c5
+built: partly built
+parent: developer-runs
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-11-26T23:00:02.114784Z
-      reason: 'The Lead Product Manager widened the environment check item (yoyodyne-ifd.429.314) at about 15:05 PST on November 26 to cover prerequisites installed for the whole machine and tools the developer''s sandbox refuses. This replaces document-4169.1: a person installs a machine prerequisite from a stated instruction the harness never runs, and an environment may run its check and test where the declared checks run. Nothing widens the developer''s sandbox.'
-    - action: amended
-      by: architect
-      at: 2026-11-29T23:28:02.221688Z
-      reason: 'Rules how a where: developer check is given the developer''s restrictions, after an iOS simulator check passed under a copy that started by allowing everything while a real Claude Code developer could not reach the simulator service (reports b5d21940, 5167ca10). Use the provider''s own sandbox where it can run one command; else a copy that starts by refusing everything; else could not confirm, never a pass. Answers yoyodyne-ifd.429.339, whose run is going.'
-    - action: amended
-      by: architect
-      at: 2026-11-30T12:36:46.555324Z
-      reason: 'Restores the two sentences in section 3 that the test helper item (yoyodyne-ifd.429.314) quotes, which document-4431.1 dropped. Carries the ruling of November 29 on how a developer check is given the developer''s restrictions: the provider''s own sandbox, else a copy that starts by refusing everything with each allowance sourced, else could not confirm, never passed. Records the Android emulator measurement from amendment-7e4d55585ce4f661740d99cb8fddaaf0 and the iOS simulator case.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T15:46:25.175253Z
-      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers: the environment check before the first turn, the environments still to be checked, the tests at the submitted head, and the environments setting, each listed this morning. The section is resent word for word; nothing the design says changes.'
-    - action: amended
-      by: architect
-      at: 2026-12-06T20:09:22.304176Z
-      reason: 'Approves the developer''s proposal from yoyodyne-nmcq: section 6 spoke only of the submitted head, which a run with no change does not have. It now says such a run''s environment tests run and are recorded on the commit it started from, as the code on main at 63e5cbd does, and the code list gains internal/runstate/environment.go, where that is decided.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-11-26T23:00:02.114784Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4173, for document-4173.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-11-29T23:28:02.221688Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4431, for document-4431.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-11-30T12:36:46.555324Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4435, for document-4435.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-12-03T15:46:25.175253Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4635, for document-4635.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-12-06T20:09:22.304176Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5242, for document-5242.1 under the automatic approval policy
+revision: 5
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-06T20:09:22.304176Z
+    reason: 'Approves the developer''s proposal from yoyodyne-nmcq: section 6 spoke only of the submitted head, which a run with no change does not have. It now says such a run''s environment tests run and are recorded on the commit it started from, as the code on main at 63e5cbd does, and the code list gains internal/runstate/environment.go, where that is decided.'
+approved:
+    policy: approvals.designs
+    revision: 5
+    by: harness
+    at: 2026-12-08T02:17:35.410808Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5531, for document-5531.1 under the automatic approval policy
 ---
 # Checking a run's environment before implementation starts
+
+Part of: developer-runs
 
 Serves the goal that Yoyodyne supports development in any language: verification is whatever commands the project declares, and no language, build system or test framework is built into the harness. It answers the item asking that the harness check, before implementation starts, that the environment a work item's criteria need is available to the run (yoyodyne-ifd.429.314).
 
