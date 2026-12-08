@@ -10,20 +10,20 @@ covers:
     - internal/readmodel/amendments.go
     - internal/runstate/amendment.go
     - internal/chat/amendmentdecision.go
-checked_at: 73922587ea0e3c686c71460df6b51f7b6314b69b
+checked_at: 9e4be41c87012f4a59b125ad486a827c798d7e39
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-08T10:50:31.998176Z
-    reason: 'For placing designs in the document tree (yoyodyne-okuj): no part description covered the ownership folder, so the design on who owns what and when it reaches the operator had no part to sit under without breaking the rule that a design''s covered code sits inside its parent''s. Written from main 3172fa666150 after reading the ownership folder and the four other files that design covers; it covers exactly those, so the design can be placed under it once this lands. Resent with one phrase reworded after the word check refused it.'
+    at: 2026-12-08T13:31:42.196867Z
+    reason: 'yoyodyne-t837: rule 2 now lists every reason on the ownership design''s closed list, install included, and says there are eight. Written from main 9e4be41c, where internal/ownership still holds seven and a provider program that cannot be found is still named under credential, so the part says install is designed and not yet built rather than describing it as code. Rule 2''s sentence on adding a reason, the opening and the test section now follow the design: a reason is added by revising the design''s closed list, checked against the invariant''s wording, which is amended first only where it does not already cover the act. A known trap says what changes once install is built.'
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-08T10:50:31.998176Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5625, for document-5625.1 under the automatic approval policy
+    at: 2026-12-08T13:31:42.196867Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5643, for document-5643.1 under the automatic approval policy
 ---
 # Ownership: who moves each waiting thing next, and when that is the operator
 
@@ -31,7 +31,7 @@ approved:
 
 This part decides, in one place, who has to act next on everything the harness lists as waiting: a proposed change to a document, a stopped run, a hold, a stalled queue, a report nobody has handled, a pull request that is not merging, and the rest. Status, the dashboard and Slack print the answer this part gives and work out no owner of their own, so the three cannot disagree about who acts next.
 
-It also decides the one question the product cares most about here: whether something is the operator's. He is named only for a reason on a closed list of seven, and a role that names him for anything else is refused and told which role above it to go to instead. The design behind it is [who owns what, and when it reaches the operator](../designs/ownership-and-the-operator.md), and the constraint it enforces is [the operator owns only what only he can do](../decisions/invariants/the-operator-owns-only-what-only-he-can-do.md).
+It also decides the one question the product cares most about here: whether something is the operator's. He is named only for a reason on a closed list, eight in the design and seven of them in the code today, and a role that names him for anything else is refused and told which role above it to go to instead. The design behind it is [who owns what, and when it reaches the operator](../designs/ownership-and-the-operator.md), and the constraint it enforces is [the operator owns only what only he can do](../decisions/invariants/the-operator-owns-only-what-only-he-can-do.md).
 
 It does five things:
 
@@ -46,7 +46,7 @@ Two things the part keeps beside the folder follow from the same rule. The recor
 ## Rules that must hold
 
 1. Every kind of waiting entry has a rule in the table, and the table holds no rule for a kind that does not exist. A test fails on either.
-2. The operator is named only for one of these reasons: `fundamental-intent` for a change to what the goals admit or refuse, `credential` for a credential or account only a person holds, `repository-setting` for a forge or repository setting the harness's token cannot change, `protected-file` for a file beyond every grant, `human-gate` for a step the work item reserves for a person, `own-hold` for lifting a hold or pause he placed himself, and `diverged-history` for saying which history is right when a target branch has diverged from the forge. Adding one is an amendment to the invariant, never a code change on its own.
+2. The operator is named only for one of these reasons: `fundamental-intent` for a change to what the goals admit or refuse, `credential` for a credential or account only a person holds, `install` for a program that has to be installed, or put on the search path, on the machine the harness runs on, `repository-setting` for a forge or repository setting the harness's token cannot change, `protected-file` for a file beyond every grant, `human-gate` for a step the work item reserves for a person, `own-hold` for lifting a hold or pause he placed himself, and `diverged-history` for saying which history is right when a target branch has diverged from the forge. That is eight reasons, exactly as the design's closed list holds them. The code holds seven today: `install` is designed and not yet built, so a provider program that cannot be found is still named under `credential`, with a remedy saying to install the program again or give its full path. A reason is added by revising the design's closed list first, checked against the wording of the invariant; the invariant is amended first only where its wording does not already cover the act, and a code change never adds a reason on its own.
 3. A rule's answer that names the operator without a reason from the list is never shown. The entry goes to the Lead Product Manager to classify, as does an entry whose kind has no rule or whose record its rule cannot read. Nothing unowned falls to the operator by default.
 4. Only this folder names the operator as the one who moves an entry. Any other code may ask an answer whether it names him, and may not decide that it does. A test reads every Go file in the module and fails on one that does.
 5. A reason is dropped from an answer naming anybody but the operator, and an answer naming the operator carries no hand: what is his is his to decide, not a role's decision waiting on his keyboard.
@@ -73,7 +73,7 @@ Two things the part keeps beside the folder follow from the same rule. The recor
 
 ## How to test it
 
-Run the project's Go tests for the folders named above. A change to a rule needs a case in the table test that follows the design's table. The tests that drive every rule through every combination of facts must still find no answer naming the operator without a reason from the list, and every reason on the list named by some rule. A change to the closed list changes the invariant first, then the list, the words for each reason, and the text the contracts embed, together.
+Run the project's Go tests for the folders named above. A change to a rule needs a case in the table test that follows the design's table. The tests that drive every rule through every combination of facts must still find no answer naming the operator without a reason from the list, and every reason on the list named by some rule. A change to the closed list starts as a revision of the design's closed list, checked against the invariant's wording, and then changes the list, the words for each reason, and the text the contracts embed, together.
 
 ## Known traps
 
@@ -82,3 +82,4 @@ Run the project's Go tests for the folders named above. A change to a rule needs
 - **Asking whether, never naming.** Code outside this folder that needs to know whether an entry is the operator's asks the answer. Writing the operator in by hand fails the module-wide test, which is the point of it.
 - **Some rules read words.** Whether a leftover pull request is the development manager's or needs a person with rights on the repository is read from fixed phrases the clean-up code writes. Those phrases are defined here and used there; change them in one place only.
 - **An unclassified entry is a defect, not a resting place.** The Lead Product Manager is its owner so that she files the missing rule, not so that entries can sit with her.
+- **A missing program still reads as a login.** Until `install` is built, the rule for an outage names a provider program that cannot be found under `credential`, so every surface calls it a login or account problem. Building `install` changes that rule, the words for every reason, and the role contracts together, and this part's rule 2 then stops saying the code holds seven.
