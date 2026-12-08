@@ -65,6 +65,8 @@ product:
     - docs/guides/configuration/finding-the-configuration.md
     - docs/guides/configuration/configuration-services.md
     - docs/guides/configuration/agents.md
+    - docs/guides/configuration/recurring-tasks.md
+    - docs/guides/configuration/program-manager-passes.md
     - docs/guides/configuration/conversations-and-reach.md
     - docs/guides/configuration/several-claude-accounts.md
     - docs/guides/configuration/artifacts.md

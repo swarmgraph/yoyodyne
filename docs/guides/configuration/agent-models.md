@@ -120,7 +120,7 @@ which is the developer agent's `model` for an item that mapping names no label
 of, and the mapped one otherwise. `yoyo agent list` says so for every pinned
 agent rather than leaving it to be assumed. A recurring task's pass is the
 agent's own turn and carries the pin, unless the task
-[names another model](agents.md#a-tasks-own-model), which carries none.
+[names another model](recurring-tasks.md#a-tasks-own-model), which carries none.
 ## An agent's effort level
 
 `effort` sits beside `model` in an agent's block and says how hard the agent's
@@ -149,7 +149,7 @@ value.
 
 **The level belongs to the agent, not the model.** A model
 [`execution.developer_models`](run-models.md#a-developer-model-chosen-by-the-items-label)
-maps an item to, a model a [recurring task](agents.md#a-tasks-own-model) names, a pinned
+maps an item to, a model a [recurring task](recurring-tasks.md#a-tasks-own-model) names, a pinned
 version's fallback to its alias, and a
 [failover alternate](recovery.md#serving-a-turn-from-a-permitted-alternate-model) all serve
 the turn at the agent's level. The [run endpoint pair resolver](run-models.md#developer-slot-endpoints)

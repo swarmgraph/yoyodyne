@@ -44,7 +44,7 @@ before any she has, oldest first with anything critical ahead, and a count of
 what did not fit.
 
 **A scheduled sweep carries it too.** The context is built when her conversation
-opens, and a [recurring task](../configuration/agents.md#recurring-tasks)'s pass
+opens, and a [recurring task](../configuration/recurring-tasks.md)'s pass
 resumes that conversation rather than opening it, so the docket she held was the
 one from whenever the conversation began. So every firing of a development
 manager's task — a summons from the intake brake included — builds the docket
