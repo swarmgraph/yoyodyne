@@ -189,7 +189,7 @@ catalog advertises `low`, `medium`, `high`, `xhigh`, `max`, and `ultra` for Astr
 Sol 6.1, Sol 6, Sol 5.6, Terra 5.6, and both Daybreak selectors. Luna 6, Luna 5.6,
 and `codex-auto-review` stop at `max`; `gpt-5.5` stops at `xhigh`. Defaults are
 `low` for Astra, Sol 6.1, Sol 5.6, and Daybreak Blue, and `medium` for the rest.
-The [configuration guide](../configuration/recovery.md#an-agents-effort-level) lists exact
+The [configuration guide](../configuration/agent-models.md#an-agents-effort-level) lists exact
 selectors. Unlisted selectors and unsupported levels are refused at load;
 refusals name accepted levels where the model is established.
 
@@ -224,7 +224,7 @@ files in the Codex home of the account it runs under unless the project names
 them. That holds for every role, on fresh and resumed invocations, for runs,
 conversations, and recurring passes. A project names what its roles are given
 in its `codex` section; see
-[the configuration guide](../configuration/recovery.md#skills-and-instruction-files-a-codex-role-is-given).
+[the configuration guide](../configuration/agent-models.md#skills-and-instruction-files-a-codex-role-is-given).
 The harness reads each named file and puts it in the prompt itself, so what a
 role was given is what the configuration says. Plugins cannot be named.
 
@@ -306,7 +306,7 @@ plugins, MCP servers, claude.ai connectors, or instruction files of the account
 it runs under unless the project names them. That holds for every role, on
 fresh and resumed invocations, for runs, conversations, and recurring passes. A
 project names skills and instruction files in its `claude_code` section; see
-[the configuration guide](../configuration/recovery.md#settings-memory-skills-connectors-and-instruction-files-a-claude-code-role-is-given).
+[the configuration guide](../configuration/agent-models.md#settings-memory-skills-connectors-and-instruction-files-a-claude-code-role-is-given).
 The harness reads each named file and adds it to the role's standing
 instructions itself. Plugins, MCP servers, and connectors cannot be named.
 

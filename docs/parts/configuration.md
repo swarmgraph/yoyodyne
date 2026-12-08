@@ -72,7 +72,10 @@ The guides for someone changing a project's configuration sit under this descrip
 - [Running on several Claude accounts: quick start](../guides/configuration/several-claude-accounts.md)
 - [Using MCP servers](../guides/configuration/mcp-servers.md)
 - [Configuring checks, scheduling, and what a run may spend](../guides/configuration/runs.md)
-- [Configuring triage thresholds and provider waits](../guides/configuration/recovery.md)
+- [Configuring provider waits](../guides/configuration/recovery.md), and the guides split from it:
+  - [Configuring each agent's model version, effort, sub-agents, and what its provider session is given](../guides/configuration/agent-models.md)
+  - [Configuring triage thresholds and what one work item may spend](../guides/configuration/triage-thresholds.md)
+  - [Carrying out a triage decision: re-runs, repairs, and re-armed merges](../guides/configuration/triage-decisions.md)
 - [Configuring publishing, branches, and promotion](../guides/configuration/publishing.md)
 - [Configuring artifact homes, identity, and ownership](../guides/configuration/artifacts.md)
 - [Configuring admission, attribution, and staleness](../guides/configuration/goals.md)

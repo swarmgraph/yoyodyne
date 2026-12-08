@@ -739,7 +739,7 @@ configuration still selects and never widens what a role may do. The
 [failover rules](recovery.md#serving-a-turn-from-a-permitted-alternate-model) apply
 unchanged: a pass whose model has no capacity is served by the agent's
 alternate where it has enabled one. Two things follow from the model being
-another one. A [pinned version](recovery.md#pinning-an-agent-to-a-model-version) is a
+another one. A [pinned version](agent-models.md#pinning-an-agent-to-a-model-version) is a
 version of the agent's own family, so a task naming another model carries no
 pin — and a task naming the agent's own model keeps it. And an alternate that
 *is* the task's model, on the agent's own provider, is dropped for that pass,

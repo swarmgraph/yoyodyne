@@ -182,7 +182,7 @@ A run the scheduler pulled into a slot records that slot in every project, or
 the first free one, in the order below, where that was taken by the time the run recorded it, and
 then its selection reason names the slot it runs in. The recorded slot is also
 where the run's sub-agent setting is read from
-([developer sub-agents](guides/configuration/recovery.md#developer-sub-agents-on-a-cheaper-model)). A run started with no slot named — a re-run or
+([developer sub-agents](guides/configuration/agent-models.md#developer-sub-agents-on-a-cheaper-model)). A run started with no slot named — a re-run or
 fresh run a development manager's decision started, or a run started by name —
 records the first free slot in the order the slots' preferences place it: a
 slot preferring one of its labels, then a slot preferring nothing, then any
