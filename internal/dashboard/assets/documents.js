@@ -4,10 +4,11 @@
 // level 1; a summary at the top says how much needs work, how much of that
 // can be worked now and how much is held until epic mode ends, each with its
 // size; each branch counts what needs work under it and how much of that is
-// held; a held document says how it is released; filters show only documents needing review, needing an
-// update, or either, and a switch shows only what can be worked now. Each line
-// shows the document's built value first, then its state, then its size
-// against its level's limit. Its name is a link to the dashboard's own page
+// held, as the read model counts it; a held document says how it is
+// released; filters show only documents needing review, needing an update,
+// or either, and a switch shows only what can be worked now. Each line shows
+// the document's built value first, then its state, then its size against
+// its level's limit. Its name is a link to the dashboard's own page
 // for that document, opened in a tab of its own; nothing here listens for a
 // click on it, so a click with Cmd, Ctrl or the middle button is the
 // browser's. Above the tree it lists the documents epic mode keeps waiting,
@@ -276,12 +277,11 @@
     return line.standing ? line.standing.state : noCode;
   }
 
-  // isHeld is whether a document due is held until epic mode ends: epic mode
-  // is on and no open epic covers it (decision 16).
+  // isHeld is whether the read model marked a document held until epic mode
+  // ends (decision 16): it sends how a held one is released, and nothing for
+  // any other.
   function isHeld(line) {
-    var state = stateOf(line);
-    return !!line.standing && (state === "needs update" || state === "needs review") &&
-      !!reading.epic_mode && !line.standing.workable_now;
+    return !!line.standing && !!line.standing.held_says;
   }
 
   // matches is whether a document's line passes the filter and the switch.
@@ -339,8 +339,8 @@
       line.kept = matches(line) || line.children.some(function (child) { return child.kept; });
       line.due = line.children.reduce(function (count, child) { return count + child.due; },
         stateOf(line) === "needs update" || stateOf(line) === "needs review" ? 1 : 0);
-      line.held = line.children.reduce(function (count, child) { return count + child.held; },
-        isHeld(line) ? 1 : 0);
+      // How many held documents sit here and below is the read model's.
+      line.held = line.document.held_below || 0;
       return line;
     }
     var roots = [];
@@ -365,7 +365,7 @@
     if (unplaced.children.length > 0) {
       unplaced.kept = unplaced.children.some(function (child) { return child.kept; });
       unplaced.due = unplaced.children.reduce(function (count, child) { return count + child.due; }, 0);
-      unplaced.held = unplaced.children.reduce(function (count, child) { return count + child.held; }, 0);
+      unplaced.held = reading.unplaced_held || 0;
       roots.push(unplaced);
     }
     var any = false;
@@ -466,7 +466,7 @@
       return item;
     }
     // A held document says how it is released, in the words the server gives.
-    if (isHeld(line) && standing.held_says) {
+    if (isHeld(line)) {
       item.appendChild(make("p", "document-held", "This document is " + standing.held_says + "."));
     }
     if (standing.late_days > 0 || standing.changes > 0) {

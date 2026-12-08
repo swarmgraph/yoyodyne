@@ -11,6 +11,7 @@
   "epic_mode": true,
   "workable_now": 2,
   "waiting_for_epics": 1,
+  "unplaced_held": 0,
   "workable_bytes": 14839,
   "held_bytes": 40211,
   "held_release": "each is released when the operator runs `yoyo document update <name>` for it, or when an epic covering its code is named or extended",
@@ -22,12 +23,12 @@
     {"id": "merge-queue", "title": "The merge queue", "kind": "part", "path": "docs/parts/merge-queue.md", "built": "built", "state": "current", "finding": "still true at 8f2c4e1a9b7d"}
   ],
   "tree": [
-    {"id": "brief", "title": "Product brief", "kind": "brief", "path": "docs/product/brief.md", "level": 1, "limit": 16384, "bytes": 4196, "address": "/documents/brief"},
-    {"id": "documents-pass", "title": "One pass over the whole document set", "kind": "design", "path": "docs/designs/documents-pass.md", "parent": "dashboard", "built": "partly built", "level": 2, "limit": 61440, "bytes": 40211, "address": "/documents/documents-pass"},
-    {"id": "tree-page-detail", "title": "How the tree page draws a branch", "kind": "design", "path": "docs/designs/tree-page-detail.md", "parent": "documents-pass", "built": "proposed", "level": 3, "limit": 61440, "bytes": 2048, "address": "/documents/tree-page-detail"},
-    {"id": "running-the-checks", "title": "Working on yoyo itself", "kind": "guide", "path": "docs/guides/developing-yoyo/running-the-checks.md", "parent": "dashboard", "built": "built", "level": 2, "limit": 61440, "bytes": 70001, "address": "/documents/running-the-checks"},
-    {"id": "dashboard", "title": "Dashboard", "kind": "part", "path": "docs/parts/dashboard.md", "parent": "overview", "built": "built", "level": 1, "limit": 16384, "bytes": 12791, "address": "/documents/dashboard"},
-    {"id": "merge-queue", "title": "The merge queue", "kind": "part", "path": "docs/parts/merge-queue.md", "parent": "overview", "built": "built", "level": 1, "limit": 16384, "bytes": 9807, "address": "/documents/merge-queue"},
-    {"id": "overview", "title": "Yoyodyne", "kind": "overview", "path": "docs/overview.md", "level": 0, "limit": 12288, "bytes": 6100, "address": "/documents/overview"}
+    {"id": "brief", "title": "Product brief", "kind": "brief", "path": "docs/product/brief.md", "level": 1, "limit": 16384, "bytes": 4196, "address": "/documents/brief", "held_below": 0},
+    {"id": "documents-pass", "title": "One pass over the whole document set", "kind": "design", "path": "docs/designs/documents-pass.md", "parent": "dashboard", "built": "partly built", "level": 2, "limit": 61440, "bytes": 40211, "address": "/documents/documents-pass", "held_below": 1},
+    {"id": "tree-page-detail", "title": "How the tree page draws a branch", "kind": "design", "path": "docs/designs/tree-page-detail.md", "parent": "documents-pass", "built": "proposed", "level": 3, "limit": 61440, "bytes": 2048, "address": "/documents/tree-page-detail", "held_below": 0},
+    {"id": "running-the-checks", "title": "Working on yoyo itself", "kind": "guide", "path": "docs/guides/developing-yoyo/running-the-checks.md", "parent": "dashboard", "built": "built", "level": 2, "limit": 61440, "bytes": 70001, "address": "/documents/running-the-checks", "held_below": 0},
+    {"id": "dashboard", "title": "Dashboard", "kind": "part", "path": "docs/parts/dashboard.md", "parent": "overview", "built": "built", "level": 1, "limit": 16384, "bytes": 12791, "address": "/documents/dashboard", "held_below": 1},
+    {"id": "merge-queue", "title": "The merge queue", "kind": "part", "path": "docs/parts/merge-queue.md", "parent": "overview", "built": "built", "level": 1, "limit": 16384, "bytes": 9807, "address": "/documents/merge-queue", "held_below": 0},
+    {"id": "overview", "title": "Yoyodyne", "kind": "overview", "path": "docs/overview.md", "level": 0, "limit": 12288, "bytes": 6100, "address": "/documents/overview", "held_below": 1}
   ]
 }

@@ -120,6 +120,11 @@ func TestReadDesignDocumentsDrawsTheTreeAtTheReadingsCommit(t *testing.T) {
 		if want := len("# The queue\n\nPart of: overview") + 100; reading.WorkableBytes != want || reading.HeldBytes != len("the lease") {
 			t.Fatalf("state %q: sizes workable %d, held %d; want %d and %d", copied, reading.WorkableBytes, reading.HeldBytes, want, len("the lease"))
 		}
+		// Each branch's held count is worked out here: the lease names no
+		// parent, so it is held in the branch of documents not placed yet.
+		if reading.UnplacedHeld != 1 || byID["lease"].HeldBelow != 1 || byID["overview"].HeldBelow != 0 || byID["queue"].HeldBelow != 0 {
+			t.Fatalf("state %q: held counts: not placed %d, lease %d, overview %d, queue %d", copied, reading.UnplacedHeld, byID["lease"].HeldBelow, byID["overview"].HeldBelow, byID["queue"].HeldBelow)
+		}
 		if line := reading.Line(); !strings.Contains(line, "2 can be worked now and 1 is held until epic mode ends, because no open epic covers it") ||
 			!strings.Contains(line, "`yoyo document update <name>`") {
 			t.Fatalf("state %q: the status line does not count the held document apart: %s", copied, line)

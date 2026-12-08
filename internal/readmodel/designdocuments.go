@@ -133,6 +133,9 @@ type DesignDocuments struct {
 	// HeldRelease says how a held document is released, set where any is
 	// held, so the page's summary uses the words status does.
 	HeldRelease string `json:"held_release,omitempty"`
+	// UnplacedHeld is how many held documents sit in the tree's branch of
+	// documents not placed yet; each tree line carries its own (HeldBelow).
+	UnplacedHeld int `json:"unplaced_held"`
 }
 
 // DesignDocument is one document on the page.
@@ -308,6 +311,13 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 	}
 	reading.Due = reading.NeedsUpdate + reading.NeedsReview
 	reading.WorkableBytes, reading.HeldBytes = dueSizes(reading.Documents, reading.Tree)
+	held := map[string]bool{}
+	for _, document := range reading.Documents {
+		if document.HeldSays != "" {
+			held[document.ID] = true
+		}
+	}
+	reading.UnplacedHeld = countHeldBelow(reading.Tree, reading.Overview, held)
 	if reading.WaitingForEpics > 0 {
 		reading.HeldRelease = doccoverage.HeldReleaseAny
 	}
