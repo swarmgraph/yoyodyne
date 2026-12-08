@@ -7350,7 +7350,7 @@ there as well.
 
 A **round** is a reviewer verdict that sent a developer attempt back, counted
 across every run of the item. A re-review no developer attempt produced is not
-one, so a promotion that [loses its race](guides/configuration/publishing.md#losing-a-race-for-the-target-branch)
+one, so a promotion that [loses its race](guides/configuration/target-branch-races.md#losing-a-race-for-the-target-branch)
 and gets a fresh verdict on the replayed change is not charged for it, whichever
 way that verdict goes. Neither is a verdict that approved the change: the cap
 stops an item buying the same argument another round, and an approval ends the
