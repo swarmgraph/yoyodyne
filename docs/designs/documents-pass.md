@@ -15,22 +15,23 @@ covers:
     - internal/dashboard
     - internal/orchestrator/headerlanding.go
     - internal/staleness
-checked_at: 7f15352d0c500bcfd8e71a91772cdc6c0096805e
+    - internal/doctree
+checked_at: 5757b624c84f918fe363b384d9d1152dfe6ddc2b
 built: partly built
 parent: documents
 status: active
-revision: 18
+revision: 19
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T00:47:45.303656Z
-    reason: 'Carries the approved proposal amendment-901b0d8c from the covers-pattern work (yoyodyne-0h6f). Decision 14 said the document write refuses a pattern that matches no file ''as it refuses a path that names nothing''. Checked at main 39b89c2: Store.CheckWrite checks no covers entry, and only CheckHeaders in internal/doccoverage, run by make test, refuses a plain path naming nothing. The last sentence of the pattern paragraph now says which check refuses which. Nothing else in the section changes. The covers list is repeated whole.'
+    at: 2026-12-08T02:52:43.939053Z
+    reason: 'The reviewer''s report on the runs configuration guide split (yoyodyne-nsx2) asked where the configuration guides sit in the tree: the runs guide names the configuration part as parent, but covers code outside internal/config, and that part links to none of its guides. Ruling: every guide in docs/guides/configuration sits under the configuration part description; a guide''s covers may reach past its parent''s, because they choose which guides are checked again after a landing, not which part a file belongs to; the tree check skips the covers rule for kind guide (about 40 lines in internal/doctree, named here); the configuration part links down to its guides in a following revision. Also says where a guide split from a longer guide is placed. internal/doctree is added to covers because this decision now changes it; the rest of the covers list is unchanged.'
 approved:
     policy: approvals.designs
-    revision: 18
+    revision: 19
     by: harness
-    at: 2026-12-08T00:47:45.303656Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5489, for document-5489.1 under the automatic approval policy
+    at: 2026-12-08T02:52:43.939053Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5546, for document-5546.1 under the automatic approval policy
 ---
 # One pass over the whole document set
 
@@ -216,8 +217,8 @@ The documents form one tree. Every document in it but the top names exactly one 
 
 - **Level 0, the overview.** `docs/overview.md`, a new kind, `overview`, with exactly one document of it. It says what Yoyodyne is, who it serves, its main goals, and every part in a paragraph or two, each linking down. The architect writes it and owns it. `README.md` links to it first.
 - **Level 1.** The 17 part descriptions, each with the overview as parent, and the product home: the brief with the overview as parent, and every other product document with the brief as parent. The product home stays the Lead Product Manager's, and she adds its parent lines.
-- **Level 2.** Designs, decisions and guides, each under the part description it is about. A design that spans two parts takes the one holding most of its covered code and links sideways to the other.
-- **Level 3 and below.** Detail split out of a level 2 document that outgrew its size, with that document as parent.
+- **Level 2.** Designs, decisions and guides, each under the part description it is about. A design that spans two parts takes the one holding most of its covered code and links sideways to the other. A guide is placed by what its reader came to do, not by where the code it describes lives: every guide in `docs/guides/configuration` sits under the configuration part description, because its reader is changing `.yoyodyne/config.yaml` and walks down from the overview through configuration to find the setting.
+- **Level 3 and below.** Detail split out of a level 2 document that outgrew its size, with that document as parent. A guide split from a longer guide takes that guide as parent; where the longer guide is replaced whole by its pieces, each piece takes the longer guide's parent instead.
 - **Outside the tree.** Invariants, because each binds the whole repository by the paths it names rather than one part; the overview links to their index. Directory indexes, `README.md`, the two guide indexes of decision 6, the release notes in `docs/releases` (decision 9), and everything under `docs/history`.
 
 A parent links to each child with one line saying what the child covers. Under each title the harness writes a line, `Part of: overview > merge-queue`, naming the chain of parents by id, and rewrites it on every write of that document. Sideways links carry no rule.
@@ -232,7 +233,15 @@ In code: the `overview` kind is owned by the architect, and its approval follows
 
 Rejected: the operator approving every revision, as this decision first said, because it routes routine approval to him for a page that adds no intent. Also rejected: no operator approval at all, because the first version sets how the whole product is described to every reader, and he has asked to see that shape.
 
-**Covered code follows the tree.** Every file Git tracks outside `docs/`, except tests and anything in a folder named testdata, is covered by exactly one part description. A child covers only code inside its parent's covers, or none. Until the parts take on the code no part covers today, the uncovered count is reported. `yoyo document covers <file>` also prints the chain from the covering document up to the overview.
+**Covered code follows the tree.** Every file Git tracks outside `docs/`, except tests and anything in a folder named testdata, is covered by exactly one part description. A design, decision or specification covers only code inside its parent's covers, or none. Until the parts take on the code no part covers today, the uncovered count is reported. `yoyo document covers <file>` also prints the chain from the covering document up to the overview.
+
+**A guide's covers may reach past its parent's.** A guide's covers do a different job from a design's. They say which guides the check after each landing reads again and which guides a run touching that code is handed, so a guide lists all the code whose behaviour it tells a reader about. The configuration guide on runs, for one, describes settings loaded in `internal/config` that change what the checks, the scheduler, the developer seats and the provider sessions do, and it is wrong the day any of that code changes. Cutting its covers down to `internal/config` would stop the check asking about it when it goes out of date, which is the failure decision 1 exists to end. So the rule that a child covers only code inside its parent's covers does not apply to a guide, and the tree check of decision 14 skips that rule for any document of kind `guide`. A guide never decides which part description a file belongs to: `yoyo document covers` and the rule that each file has exactly one covering part description read part descriptions only, as they already do.
+
+Rejected: placing each configuration guide under the part that holds most of its code, such as the runs guide under the checks part, because it scatters the configuration guides across the tree and a reader looking for a setting would have to know which part carries it out. Rejected: widening the configuration part description's covers to take in the code its guides describe, because that code belongs to other parts and the same file would then be covered by two part descriptions. Rejected: cutting each guide's covers to its parent's, for the reason above. Rejected: leaving the configuration guides without a parent, because then the tree's strict rules, which switch on only when every document is placed, never switch on.
+
+The change to the tree check is about 40 lines with a test in `internal/doctree`: the covers rule in `Check` skips a node whose kind is `guide`, and a test shows a guide under the configuration part covering `internal/orchestrator` raises no finding while a design placed the same way still does. It is under the size a work item should be, so it goes with the next change admitted to `internal/doctree`, or alone if none is admitted before the configuration guides are placed. Until it lands, the tree check reports a configuration guide's covers outside its parent; that is expected and does not hold up any guide's split or placement.
+
+The configuration part description links down to each configuration guide with one line, in a revision the architect makes after this one, so that the configuration part links to every guide that names it as parent, as the tree check requires, whether the guide was placed by the architect or by the developer change that split it.
 
 Rejected: letting a document have several parents, because the operator decided one, and because a reader walking down would meet the same document under two branches. Also rejected: writing the parent chain in the line by title, because a title can change and the id cannot.
 
