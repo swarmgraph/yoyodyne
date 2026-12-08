@@ -7,84 +7,26 @@ supports:
 covers:
     - internal/followup
     - internal/orchestrator/followups.go
-checked_at: 7977f88427d86003557a307f6de2fe400769b025
+checked_at: 9ee6bb8bb8c465ec4ed41ef26fbee7c6d98ea434
+built: partly built
+parent: stopped-runs
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-10-24T20:15:11.200419Z
-      reason: 'yoyodyne-ifd.432.25.20: the operator''s direction of October 24 that follow-ups work mechanically. Every wait writes a follow-up with an owner, a check from a closed list the harness runs, and two deadlines from configuration; it ends only when the check passes or with a recorded reason; lapses go back to the owner, then the owner''s manager, and past the second deadline are recorded as bugs and never pruned; the operator''s assistant uses the same store through yoyo follow-up. Absorbs re-checking holds a command can confirm (yoyodyne-ifd.432.25.19) and sending factory-stopping steps only a person can take to Slack (yoyodyne-ifd.432.25.18), names how existing waits are brought in, and names the build pieces.'
-    - action: amended
-      by: architect
-      at: 2026-10-25T01:27:14.437043Z
-      reason: The design for fewer lifecycle states asks this design to take in every wait and hold. The brake's trip, the pause for an exhausted endpoint, the readiness check's parking, and the dependency wait and wait to land now write follow-ups. The record gains whether a wait keeps a stop listed, and an unknown recovery result writes such a wait. The paced endpoint probe is named as how the provider check runs where there is no reset, and the list of designs it changes now says what has landed. Read whole at main e1e232af.
-    - action: amended
-      by: architect
-      at: 2026-10-26T22:16:05.275773Z
-      reason: 'Answers report-a7df0a29: the account of the Xcode license stop now matches the diagnosis of it. The step was posted and sent to the operator directly once and never repeated, not shown only as a line on a list, and the stop began at about 17:36 PDT. Read whole at main 1d382a58; nothing else in the design changes.'
-    - action: amended
-      by: architect
-      at: 2026-10-26T23:02:00.569465Z
-      reason: 'Answers the last part of report-a7df0a29: this section said no Slack message went out on October 23 and 24, but the diagnosis shows the license step was posted and sent to the operator once and never repeated. Only that sentence changes. Read whole at main c2a456dc.'
-    - action: amended
-      by: architect
-      at: 2026-11-23T17:40:41.963945Z
-      reason: The last copy claimed to list everything built and left out parts that exist, as the independent review found. This says the list is not complete, adds the closed list of checks, the registry kind, recording a result only when it changes, telling whoever waits, and release of a hold when its follow-up is closed, and marks which points come from the review. Read at main e78f63e889a3.
-    - action: amended
-      by: architect
-      at: 2026-11-24T04:08:37.681031Z
-      reason: 'Answers report-459d4ad5: the priority of the bug filed on a late wait follows the operator''s rule of November 15 that a stall is priority 0 only when it is frequent or likely to become so, and otherwise priority 1. The harness files at 0 only where an earlier such lapse fell within seven days; a lapse added to an open bug at a lower priority is put to the Lead Product Manager, who sets it. Read whole at main 585539c6ef62; nothing else changes.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T15:44:39.275181Z
-      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers, the follow-up record, its checks and check runner, and where the watch session wires them in, as the design''s own list of what was found built names, listed at main bcc7a76d8b85. The section is resent word for word; nothing the design says changes.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T06:33:48.410222Z
-      reason: 'Answers the developer''s report on giving back a waiting review''s developer slot (yoyodyne-wyr7): the hold on reviewers and reading architects lifts only when a reading session happens to start, so runs waiting on it can stay waiting after the fix. Adds the reading guard to the environment checks the harness supplies, and says the hold writes a follow-up carrying it and is one the harness may lift. Read at main 7977f88427d8; the rest of the section is unchanged.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-10-24T20:15:11.200419Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1641, for document-1641.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-10-25T01:27:14.437043Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1670, for document-1670.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-10-26T22:16:05.275773Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1816, for document-1816.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-10-26T23:02:00.569465Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1818, for document-1818.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-11-23T17:40:41.963945Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3719, for document-3719.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 5
-      by: harness
-      at: 2026-11-24T04:08:37.681031Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3811, for document-3811.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 6
-      by: harness
-      at: 2026-12-03T15:44:39.275181Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4633, for document-4633.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 7
-      by: harness
-      at: 2026-12-04T06:33:48.410222Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5081, for document-5081.1 under the automatic approval policy
+revision: 8
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-04T06:33:48.410222Z
+    reason: 'Answers the developer''s report on giving back a waiting review''s developer slot (yoyodyne-wyr7): the hold on reviewers and reading architects lifts only when a reading session happens to start, so runs waiting on it can stay waiting after the fix. Adds the reading guard to the environment checks the harness supplies, and says the hold writes a follow-up carrying it and is one the harness may lift. Read at main 7977f88427d8; the rest of the section is unchanged.'
+approved:
+    policy: approvals.designs
+    revision: 8
+    by: harness
+    at: 2026-12-08T08:24:34.054859Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5612, for document-5612.1 under the automatic approval policy
 ---
 # Follow-ups: every wait has an owner, a check the harness runs, and two deadlines
+
+Part of: stopped-runs
 
 ## What this is for
 
