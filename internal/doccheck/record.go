@@ -30,6 +30,12 @@ const RecordDirectoryName = "document-checks"
 // RecordSchemaVersion is the version of one line of the record.
 const RecordSchemaVersion = 1
 
+// ContradictionSchemaVersion is the version of a line recording the question
+// asked after a document landed (contradiction.go). It is a version of its
+// own so a build from before the question skips the line rather than reading
+// it as a check of the document against the code.
+const ContradictionSchemaVersion = 2
+
 const (
 	maxRecordLineBytes = 16 << 10
 	maxRecordFileBytes = 64 << 20
@@ -75,6 +81,12 @@ type Check struct {
 	// value here rather than writing a revision, and the weekly header landing
 	// writes it into the header (headers.go).
 	Built string `json:"built,omitempty"`
+	// Contradiction says the line records the question asked after the
+	// document landed, whether it contradicts a document above it or a
+	// document directly below it contradicts it, rather than a check against
+	// the code. Answer is then untrue where a contradiction was found and still
+	// true where none was.
+	Contradiction *ContradictionQuestion `json:"contradiction,omitempty"`
 }
 
 // Record is the record of document checks for one product, kept in the
@@ -107,6 +119,9 @@ func (r *Record) Directory() string {
 // Append adds one check to the record.
 func (r *Record) Append(check Check) error {
 	check.SchemaVersion = RecordSchemaVersion
+	if check.Contradiction != nil {
+		check.SchemaVersion = ContradictionSchemaVersion
+	}
 	check.ProductID = r.productID
 	if check.At.IsZero() || check.DocumentID == "" || check.Commit == "" || !check.Answer.Valid() {
 		return fmt.Errorf("a document check needs a time, a document, a landing and one of the three answers: %+v", check)
@@ -153,7 +168,7 @@ func (r *Record) List() ([]Check, error) {
 	err := r.eachLine(func(raw []byte) {
 		var check Check
 		if err := json.Unmarshal(raw, &check); err != nil ||
-			check.SchemaVersion != RecordSchemaVersion || check.ProductID != r.productID || !check.Answer.Valid() {
+			!knownVersion(check) || check.ProductID != r.productID || !check.Answer.Valid() {
 			return
 		}
 		checks = append(checks, check)
@@ -163,6 +178,15 @@ func (r *Record) List() ([]Check, error) {
 	}
 	sortChecks(checks)
 	return checks, nil
+}
+
+// knownVersion reports a line of a version this build reads: a check of
+// either version, and the question's lines only at their own.
+func knownVersion(check Check) bool {
+	if check.Contradiction != nil {
+		return check.SchemaVersion == ContradictionSchemaVersion
+	}
+	return check.SchemaVersion == RecordSchemaVersion
 }
 
 // eachLine hands each line of the record's files to use, file by file.
@@ -202,11 +226,37 @@ func (r *Record) Latest() (map[string]doccoverage.CheckResult, error) {
 	return Latest(checks), nil
 }
 
-// Latest folds checks, oldest first, into the latest of each document.
+// Latest folds checks, oldest first, into the latest of each document. A
+// question asked after a document landed (contradiction.go) is not a check
+// against the code: it settles, for each pair of documents it compared, the
+// latest word on whether they contradict each other, and each contradiction
+// still standing is put on the result of the lower of the two, which may then
+// hold no answer at all.
 func Latest(checks []Check) map[string]doccoverage.CheckResult {
 	latest := make(map[string]doccoverage.CheckResult, len(checks))
+	type pair struct{ lower, upper string }
+	standing := map[pair]doccoverage.Contradiction{}
 	for _, check := range checks {
+		if question := check.Contradiction; question != nil {
+			for _, other := range question.Asked {
+				delete(standing, pair{check.DocumentID, other})
+				delete(standing, pair{other, check.DocumentID})
+			}
+			for _, found := range question.Found {
+				standing[pair{found.Lower, found.Upper}] = found
+			}
+			continue
+		}
 		latest[check.DocumentID] = doccoverage.CheckResult{Commit: check.Commit, At: check.At, Answer: check.Answer, Reason: check.Reason, Scheduled: check.Scheduled, ByPerson: check.ByPerson, Written: check.Written, Built: check.Built}
+	}
+	for _, found := range standing {
+		result := latest[found.Lower]
+		result.Contradictions = append(result.Contradictions, found)
+		latest[found.Lower] = result
+	}
+	for id, result := range latest {
+		sort.SliceStable(result.Contradictions, func(i, j int) bool { return result.Contradictions[i].Upper < result.Contradictions[j].Upper })
+		latest[id] = result
 	}
 	return latest
 }

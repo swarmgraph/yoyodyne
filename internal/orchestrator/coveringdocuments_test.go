@@ -6,10 +6,13 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/config"
+	"github.com/mason-bryant/yoyodyne/internal/doccheck"
+	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
 	"github.com/mason-bryant/yoyodyne/internal/orchestrator/orchestratortest"
 )
@@ -96,4 +99,34 @@ type slackChange struct {
 
 func (slackChange) ChangedPaths(context.Context, gitworktree.Worktree) ([]string, error) {
 	return []string{"internal/slack/slack.go"}, nil
+}
+
+// A developer run touching code a contradicted document covers is told both
+// passages, read from the record of document checks in the state folder.
+func TestARunIsToldWhatACoveringDocumentContradicts(t *testing.T) {
+	t.Parallel()
+
+	root := coveringRepository(t)
+	state := t.TempDir()
+	pipeline := coveringPipeline()
+	pipeline.Config.Product.ID = "yoyodyne"
+	if got := pipeline.coveringContradictions(root); got != nil {
+		t.Fatalf("coveringContradictions() with no state folder = %v", got)
+	}
+	pipeline.StateRoot = state
+	record, err := doccheck.NewRecord(state, "yoyodyne")
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	found := doccoverage.Contradiction{Lower: "queue-part", Upper: "queue-design", LowerPassage: "No queue.", UpperPassage: "Every run is queued.", Commit: "abc", At: at}
+	if err := record.Append(doccheck.Check{ID: "document-check-1", DocumentID: "queue-design", Commit: "abc", At: at, Answer: doccoverage.AnswerUntrue,
+		Contradiction: &doccheck.ContradictionQuestion{Asked: []string{"queue-part"}, Found: []doccoverage.Contradiction{found}}}); err != nil {
+		t.Fatal(err)
+	}
+	got := pipeline.coveringContradictions(root)
+	says := got["docs/parts/queue-part.md"]
+	if len(got) != 1 || len(says) != 1 || !strings.Contains(says[0], `"No queue."`) || !strings.Contains(says[0], `"Every run is queued."`) {
+		t.Fatalf("coveringContradictions() = %v", got)
+	}
 }

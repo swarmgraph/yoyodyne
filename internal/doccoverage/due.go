@@ -51,6 +51,10 @@ type Standing struct {
 	// BuiltOnly says the document is due only because its header does not say
 	// whether it is built: nothing else put it on the list.
 	BuiltOnly bool `json:"built_only,omitempty"`
+	// Contradictions are what this document, as the lower of two in the
+	// document tree, was found to contradict after one of them landed, and
+	// what put it at needs update (contradicted). Empty for most documents.
+	Contradictions []Contradiction `json:"contradictions,omitempty"`
 }
 
 // LateDays is how many whole days the document has been behind the code at
@@ -98,6 +102,9 @@ func Stand(ctx context.Context, git Git, documents []Document, head string, chec
 		if document.BuiltMissing() {
 			standing, listed = builtNotStated(standing, listed, document), true
 		}
+		if found := standingContradictions(document, checks[document.ID]); len(found) > 0 {
+			standing, listed = contradicted(standing, listed, document, found), true
+		}
 		if listed {
 			standings = append(standings, standing)
 		}
@@ -130,6 +137,8 @@ func builtNotStated(standing Standing, listed bool, document Document) Standing 
 // standOne is where one document stands, and false where it is not listed.
 func standOne(ctx context.Context, git Git, document Document, head string, checks map[string]CheckResult, seeds map[string]seed) (Standing, bool, error) {
 	check, checked := checks[document.ID]
+	// A result holding only contradictions records no check against the code.
+	checked = checked && check.Answer != ""
 	if checked && check.At.Before(document.Revised) {
 		checked = false
 	}

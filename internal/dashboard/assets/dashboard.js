@@ -3910,8 +3910,9 @@ var standingWarningAgeSeconds = 5 * 60;
     });
   }
 
-  // documentsDue puts how many design documents need an update or a review
-  // beside the link to their page, as words, asked when the page starts and
+  // documentsDue puts how many design documents need an update or a review,
+  // and how many of them contradict another document, beside the link to
+  // their page, as words, asked when the page starts and
   // every minute after; a reading that fails leaves the link with no number.
   var documentsTimer = null;
   function documentsDue(current) {
@@ -3921,7 +3922,10 @@ var standingWarningAgeSeconds = 5 * 60;
       documentsTimer = window.setTimeout(function () { documentsDue(current); }, 60000);
     };
     read("/api/documents", current, function (reading) {
-      due.textContent = "(" + reading.due + " due)";
+      // Documents found contradicting another document in the tree are
+      // counted beside the number due, among which they are counted too.
+      due.textContent = "(" + reading.due + " due" +
+        (reading.contradicted > 0 ? ", " + reading.contradicted + " contradicting another document" : "") + ")";
       again();
     }, function () {
       due.textContent = "";

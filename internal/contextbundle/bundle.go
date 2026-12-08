@@ -114,6 +114,12 @@ type Request struct {
 	// that names no file at the revision read is dropped, as a document the
 	// change itself creates. Empty carries none.
 	Covering []string
+	// Contradictions are, by the path of a covering document, what that
+	// document was found to contradict in the document tree, each sentence
+	// quoting both passages (docs/designs/documents-pass.md, decision 15).
+	// They are said under the covering document they belong to; one naming a
+	// path not covering this work is not said. Empty says none.
+	Contradictions map[string][]string
 }
 
 // Revision is a recorded commit references are read at.
@@ -292,7 +298,7 @@ func Assemble(request Request) (Bundle, error) {
 	if err != nil {
 		return Bundle{}, err
 	}
-	coveringIntro := renderCoveringIntro(coveringPlans)
+	coveringIntro := renderCoveringIntro(coveringPlans, request.Contradictions)
 
 	// What the statements of omission can cost is reserved before any reference is
 	// read and released as each one is decided. Without it the reference that
@@ -379,7 +385,9 @@ func Assemble(request Request) (Bundle, error) {
 // renderCoveringIntro heads the documents covering the code the work touches,
 // naming each one, so a reader knows why they are here and which of them follow
 // as referenced files. It is empty where there are none.
-func renderCoveringIntro(plans []plannedReference) string {
+// A covering document found to contradict another document in the tree is
+// marked needs update, and both passages are quoted under it.
+func renderCoveringIntro(plans []plannedReference, contradictions map[string][]string) string {
 	if len(plans) == 0 {
 		return ""
 	}
@@ -388,6 +396,9 @@ func renderCoveringIntro(plans []plannedReference) string {
 	intro.WriteString("These documents say how the code this work touches is built and how it works now, part descriptions first, then guides. Each follows as a referenced file, or is named as left out where it did not fit. A change that makes one of them untrue corrects a part description in the same change, except its section on rules that must hold, corrects a guide in the same change, and proposes the correction any other document needs.\n\n")
 	for _, plan := range plans {
 		fmt.Fprintf(&intro, "- %s\n", plan.path)
+		for _, says := range contradictions[plan.path] {
+			fmt.Fprintf(&intro, "  - Needs update, nothing refused for it: %s\n", says)
+		}
 	}
 	return intro.String()
 }

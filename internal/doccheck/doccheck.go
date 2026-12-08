@@ -104,7 +104,10 @@ type Checker struct {
 }
 
 // CheckLanding checks every document covering a path the landing at commit
-// touched, and returns the checks it recorded.
+// touched, and returns the checks it recorded. Before that it asks of every
+// document the landing changed whether it contradicts a document above or
+// below it in the tree (contradiction.go), which a landing of documents alone
+// is asked too.
 func (c Checker) CheckLanding(ctx context.Context, commit string) ([]Check, error) {
 	files, err := c.Git.ChangedFiles(ctx, commit)
 	if err != nil {
@@ -113,9 +116,6 @@ func (c Checker) CheckLanding(ctx context.Context, commit string) ([]Check, erro
 	documents, homes, err := c.Documents()
 	if err != nil {
 		return nil, err
-	}
-	if onlyDocuments(files, homes) {
-		return nil, nil
 	}
 	may := mayCheck(ctx, c.MayStart, c.Scope)
 	var week *Budget
@@ -126,13 +126,18 @@ func (c Checker) CheckLanding(ctx context.Context, commit string) ([]Check, erro
 		}
 		week = &read
 	}
+	// A document the landing changed is first compared with the documents
+	// above and below it in the tree (contradiction.go).
+	asked := 0
+	recorded, noRoom, err := c.askContradictions(ctx, commit, files, documents, may, week, &asked)
+	if err != nil || noRoom || onlyDocuments(files, homes) {
+		return recorded, err
+	}
 	touched := make(map[string]bool, len(files))
 	for _, file := range files {
 		touched[file] = true
 	}
-	var recorded []Check
 	seen := map[string]bool{}
-	asked := 0
 	for _, file := range files {
 		for _, document := range doccoverage.Covering(documents, file) {
 			// A landing that is the document's own revision is not checked
