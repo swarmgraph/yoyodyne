@@ -62,7 +62,10 @@ document whose reader needs it, not to the one whose subsystem it names.
 | `docs/developing-yoyo.md` | Someone changing yoyo itself | 30 lines |
 | [`docs/guides/providers/provider-plugins.md`](guides/providers/provider-plugins.md) | Someone running yoyo on a fork, proxy, or variant of a provider it already speaks; what each role's session is held to is split out beside it, in [`what-a-provider-session-is-held-to.md`](guides/providers/what-a-provider-session-is-held-to.md) | 288 lines |
 | [`docs/configuration.md`](configuration.md) | Anyone arriving at a configuration link — an index and the frozen anchors | 120 lines |
-| `docs/guides/configuration/setup.md` | Someone writing, inheriting, or validating a project configuration | 524 lines |
+| `docs/guides/configuration/setup.md` | Someone writing, inheriting, or validating a project configuration | 900 lines |
+| `docs/guides/configuration/configuration-roles.md` | Someone adding a role definition or a program manager instance; split from the setup guide | 212 lines |
+| `docs/guides/configuration/finding-the-configuration.md` | Someone deciding where the configuration and the harness's state are kept; split from the setup guide | 448 lines |
+| `docs/guides/configuration/configuration-services.md` | Someone choosing which parts of the product the supervisor starts; split from the setup guide | 296 lines |
 | `docs/guides/configuration/artifacts.md` | Someone configuring artifact homes, approval, and ownership | 549 lines |
 | `docs/guides/configuration/goals.md` | Someone configuring admission, attribution, and staleness | 440 lines |
 | `docs/guides/configuration/runs.md` | Someone configuring checks, scheduling, and what a run costs | 2532 lines |

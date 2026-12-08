@@ -356,7 +356,7 @@ Everything under `.yoyodyne/` belongs in version control. If you ignore it, both
 `init` and `config validate` warn you, because clones and run worktrees would
 then get an unconfigured project. In a repository that is not yours to add a
 tool directory to, see [keeping the configuration outside the
-repository](docs/guides/configuration/setup.md#keeping-the-configuration-outside-the-repository).
+repository](docs/guides/configuration/finding-the-configuration.md#keeping-the-configuration-outside-the-repository).
 
 ### 3. `yoyo chat` — establish the brief and the goals
 

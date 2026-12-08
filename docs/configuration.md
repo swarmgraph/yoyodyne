@@ -22,11 +22,16 @@ half of the trade, are both under
 
 ## [Writing a project configuration](guides/configuration/setup.md)
 
-What `yoyo init` writes, the file's layout, where the harness looks for the
-configuration, keeping it outside the repository, where the harness keeps its
-state, how the layers combine, which parts of the product the `services` section
-starts, and how to read back what a project runs under are in
-[the setup guide](guides/configuration/setup.md).
+What `yoyo init` writes, the file's layout, how the layers combine, and how to
+read back what a project runs under are in
+[the setup guide](guides/configuration/setup.md). Three guides split from it
+hold the rest: [role definitions and program manager
+instances](guides/configuration/configuration-roles.md); [where the
+configuration and the harness's state are
+kept](guides/configuration/finding-the-configuration.md), which says where the
+harness looks for the configuration and how to keep it outside the repository;
+and [which parts of the product the `services` section
+starts](guides/configuration/configuration-services.md).
 
 ### [Precedence](guides/configuration/setup.md#precedence)
 
