@@ -89,7 +89,7 @@ func (f *fixture) tree(t *testing.T) Tree {
 	}
 	set, err := artifact.Store{
 		RepositoryRoot: f.root,
-		Homes:          []string{"docs/designs", "docs/parts"},
+		Homes:          []string{"docs/designs", "docs/parts", "docs/guides"},
 		Overview:       "docs/overview.md",
 		History:        "docs/history",
 	}.Load()
@@ -371,6 +371,40 @@ func TestTheMostSpecificCoversEntryDecidesWhichPartCoversAFile(t *testing.T) {
 			report := Check(f.tree(t), files, History{})
 			if got := hasRule(report.Findings, RuleCoveredTwice); got != each.twice {
 				t.Fatalf("findings = %v, want covered twice %v", report.Findings, each.twice)
+			}
+		})
+	}
+}
+
+// A guide's covers may reach past its parent's, because they choose which
+// guides are read again after a landing; a design placed the same way, covering
+// the same code, is still held to its parent's covers.
+func TestAGuideMayCoverCodeOutsideItsParentButADesignMayNot(t *testing.T) {
+	t.Parallel()
+
+	for _, each := range []struct {
+		kind, path string
+		reported   bool
+	}{
+		{kind: "guide", path: "docs/guides/queue-settings.md", reported: false},
+		{kind: "design", path: "docs/designs/queue-settings.md", reported: true},
+	} {
+		t.Run(each.kind, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t)
+			link := "../" + strings.TrimPrefix(each.path, "docs/")
+			f.put("docs/parts/merge-queue.md", "merge-queue", "part", "overview", []string{"internal/queue"},
+				partBody("[The queue design](../designs/queue.md) says why. [Settings]("+link+") says how.\n"))
+			f.put(each.path, "queue-settings", each.kind, "merge-queue", []string{"internal/queue", "internal/orchestrator"}, "How to set it.\n")
+			report := Check(f.tree(t), tracked, History{})
+			if !report.Placed {
+				t.Fatalf("unplaced = %v", report.Unplaced)
+			}
+			if got := hasRule(report.Failing(), RuleCovers); got != each.reported {
+				t.Fatalf("findings = %v, want a covers finding %v", report.Findings, each.reported)
+			}
+			if !each.reported && len(report.Findings) != 0 {
+				t.Fatalf("findings = %v, want none for a guide under the part", report.Findings)
 			}
 		})
 	}
