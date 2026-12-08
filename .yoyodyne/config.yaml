@@ -59,6 +59,9 @@ product:
     - docs/guides/providers/provider-plugins.md
     - docs/guides/providers/what-a-provider-session-is-held-to.md
     - docs/guides/configuration/setup.md
+    - docs/guides/configuration/configuration-roles.md
+    - docs/guides/configuration/finding-the-configuration.md
+    - docs/guides/configuration/configuration-services.md
     - docs/guides/configuration/agents.md
     - docs/guides/configuration/several-claude-accounts.md
     - docs/guides/configuration/artifacts.md
