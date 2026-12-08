@@ -1,0 +1,84 @@
+---
+id: ownership
+kind: part
+title: 'Ownership: who moves each waiting thing next, and when that is the operator'
+supports:
+    - design-document-upkeep
+covers:
+    - internal/ownership
+    - internal/readmodel/operatoraction.go
+    - internal/readmodel/amendments.go
+    - internal/runstate/amendment.go
+    - internal/chat/amendmentdecision.go
+checked_at: 73922587ea0e3c686c71460df6b51f7b6314b69b
+status: active
+revision: 0
+changed:
+    action: created
+    by: architect
+    at: 2026-12-08T10:50:31.998176Z
+    reason: 'For placing designs in the document tree (yoyodyne-okuj): no part description covered the ownership folder, so the design on who owns what and when it reaches the operator had no part to sit under without breaking the rule that a design''s covered code sits inside its parent''s. Written from main 3172fa666150 after reading the ownership folder and the four other files that design covers; it covers exactly those, so the design can be placed under it once this lands. Resent with one phrase reworded after the word check refused it.'
+approved:
+    policy: approvals.designs
+    revision: 0
+    by: harness
+    at: 2026-12-08T10:50:31.998176Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5625, for document-5625.1 under the automatic approval policy
+---
+# Ownership: who moves each waiting thing next, and when that is the operator
+
+## What the part does
+
+This part decides, in one place, who has to act next on everything the harness lists as waiting: a proposed change to a document, a stopped run, a hold, a stalled queue, a report nobody has handled, a pull request that is not merging, and the rest. Status, the dashboard and Slack print the answer this part gives and work out no owner of their own, so the three cannot disagree about who acts next.
+
+It also decides the one question the product cares most about here: whether something is the operator's. He is named only for a reason on a closed list of seven, and a role that names him for anything else is refused and told which role above it to go to instead. The design behind it is [who owns what, and when it reaches the operator](../designs/ownership-and-the-operator.md), and the constraint it enforces is [the operator owns only what only he can do](../decisions/invariants/the-operator-owns-only-what-only-he-can-do.md).
+
+It does five things:
+
+- Keeps a table of rules, one for each kind of waiting entry. Each rule reads the facts on the entry's own record and answers who moves it next, the one act that ends it, and the command or action that act needs.
+- Holds the closed list of reasons the operator may be named for, each with the words a person reads, and the same list as the role contracts teach it.
+- Holds the order roles escalate in: a developer or reviewer to the development manager, the development manager to the Lead Product Manager on intent or the architect on design, and every other role to the Lead Product Manager. The operator is on no step of it.
+- Checks a request to the operator before it is recorded and again while it waits: a protected file it names must exist and be beyond every grant, a hold it names must still stand, a credential it names must be a secret or an account only a person holds rather than read access a role lacks, and no step may ask him to restart part of the product.
+- Records, beside a role's answer, where a decision is the role's but the harness cannot yet carry it out, so a person has to type the command. Such an entry stays the role's and is counted as a capability the harness lacks, never as his decision.
+
+Two things the part keeps beside the folder follow from the same rule. The record of proposed changes to documents is one log per product that outlives the run that raised each proposal, and the owning role decides a proposal from its own conversation, under its own authority, writing the same record the operator's command writes. What needs the operator's hand, and how the queue of proposed changes stands, are each worked out once from the durable records for every surface to read.
+
+## Rules that must hold
+
+1. Every kind of waiting entry has a rule in the table, and the table holds no rule for a kind that does not exist. A test fails on either.
+2. The operator is named only for one of these reasons: `fundamental-intent` for a change to what the goals admit or refuse, `credential` for a credential or account only a person holds, `repository-setting` for a forge or repository setting the harness's token cannot change, `protected-file` for a file beyond every grant, `human-gate` for a step the work item reserves for a person, `own-hold` for lifting a hold or pause he placed himself, and `diverged-history` for saying which history is right when a target branch has diverged from the forge. Adding one is an amendment to the invariant, never a code change on its own.
+3. A rule's answer that names the operator without a reason from the list is never shown. The entry goes to the Lead Product Manager to classify, as does an entry whose kind has no rule or whose record its rule cannot read. Nothing unowned falls to the operator by default.
+4. Only this folder names the operator as the one who moves an entry. Any other code may ask an answer whether it names him, and may not decide that it does. A test reads every Go file in the module and fails on one that does.
+5. A reason is dropped from an answer naming anybody but the operator, and an answer naming the operator carries no hand: what is his is his to decide, not a role's decision waiting on his keyboard.
+6. The capabilities the harness lacks are a closed set. A record naming one the set does not hold is refused rather than shown, and one the harness has since gained, such as granting an item another raise of its limit, resolves to the role that now decides it.
+7. A proposed change is decided by the role that owns the document. The operator decides only a change to the brief or the goals that changes what they admit or refuse, or does not say whether it does; the record says which, never prose. A proposal is decided once, and a decision against a proposal already decided is refused.
+8. A request to the operator whose step fails its check while it waits goes back to the role that recorded it, saying why. A hold that cannot be read is treated as standing, because a hold nobody can read is not one that was lifted.
+9. A request that names him under `credential` says whether it needs a secret or an account and names which. One that needs only read access to an outside system is refused, because that is a capability the harness lacks and a defect for the Lead Product Manager to admit.
+10. The intake brake never summons the operator. Once escalated, its hold is the Lead Product Manager's, with him told, and he may release it.
+
+## What it connects to
+
+- The read model, which builds every waiting entry, fills the facts each rule reads, resolves it here once, and carries the answer to status, the dashboard and Slack.
+- The report handlings and the development manager's decisions on stopped runs, which are the records that can say a finding needs the operator, and with which reason.
+- The conversations, where an owning role records its decision on a proposed change and where every role's escalations, handlings and questions to the operator are checked against the closed list.
+- The operator's own switches: his pause over spending, his hold on intake, and epic mode, read to tell whether a hold he placed still stands.
+- The role contracts and shipped personas, which teach the closed list from the one text this folder holds; tests in this folder and in the configuration package fail on a contract or guide that teaches only part of it.
+
+## Where its code is
+
+- The ownership folder: the kinds of waiting entry, the table of rules and the function every surface calls, the closed list of reasons and the words for each, who moves an entry and how each is named in a sentence, the order of escalation, the checks on a request's step and on a credential, the capabilities the harness lacks, and the causes of a stall, an empty developer slot, a stale build, a failing pass and a document kept waiting.
+- In the run state folder, the log of proposed changes and the decisions on them.
+- In the conversations folder, the owning role's decision on a proposed change.
+- In the folder that assembles what status and the dashboard show, what needs the operator's hand and how the queue of proposed changes stands.
+
+## How to test it
+
+Run the project's Go tests for the folders named above. A change to a rule needs a case in the table test that follows the design's table. The tests that drive every rule through every combination of facts must still find no answer naming the operator without a reason from the list, and every reason on the list named by some rule. A change to the closed list changes the invariant first, then the list, the words for each reason, and the text the contracts embed, together.
+
+## Known traps
+
+- **A reason says why only he can act, not that he can.** Recording a request with a reason from the list is not enough; its step is checked when it is recorded and again after three days of waiting, and a hold it names is checked on every reading.
+- **A role's decision needing his hand is not his decision.** It is listed under its own head and counted as a missing capability. Naming the operator as its owner would tell him a decision is his when it is not.
+- **Asking whether, never naming.** Code outside this folder that needs to know whether an entry is the operator's asks the answer. Writing the operator in by hand fails the module-wide test, which is the point of it.
+- **Some rules read words.** Whether a leftover pull request is the development manager's or needs a person with rights on the repository is read from fixed phrases the clean-up code writes. Those phrases are defined here and used there; change them in one place only.
+- **An unclassified entry is a defect, not a resting place.** The Lead Product Manager is its owner so that she files the missing rule, not so that entries can sit with her.
