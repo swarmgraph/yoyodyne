@@ -1,7 +1,7 @@
 ---
 id: choosing-what-the-factory-works-on
 kind: guide
-title: 'Choosing what the factory works on'
+title: Choosing what the factory works on
 covers:
     - internal/cli/pause.go
     - internal/cli/teampause.go
@@ -14,16 +14,26 @@ covers:
     - internal/epicjoin
     - internal/epicwake
     - internal/epicprogress
-checked_at: f52e5822d79accf109389ff72dc46a133a9c5dad
+checked_at: d1d8d60c1373c180dd7b8ecac91ac6361eaed89e
 built: built
+parent: epic-mode
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-08T03:00:00Z
-      reason: moved out of docs/operations.md into the guides folder, the fourth piece of splitting the operations guide by reader; the text is moved as it was, with only its relative links fixed for the new folder and this opening paragraph added
+revision: 1
+changed:
+    action: created
+    by: architect
+    at: 2026-12-08T03:00:00Z
+    reason: moved out of docs/operations.md into the guides folder, the fourth piece of splitting the operations guide by reader; the text is moved as it was, with only its relative links fixed for the new folder and this opening paragraph added
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-08T17:09:12.296144Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5695, for document-5695.1 under the automatic approval policy
 ---
 # Choosing what the factory works on
+
+Part of: epic-mode
 
 This guide is for someone choosing what the factory works on, by pausing it, by naming the epics it may work on, or by holding landing on one branch. It answers how `yoyo pause` and `yoyo resume` stop and restart everything the harness would spend on a provider, and what a paused run keeps; how the team pause and the narrow hold on choosing new work differ from that pause, and how `yoyo release` lifts the hold; how naming epics with `yoyo epic` limits the factory to them; which pieces of work join a named epic; and what the harness does with a change request or a comment left on a pull request of an epic's member. Holding landing on one branch is still in [the operations guide](../operations.md#holding-landing-on-one-branch) until it moves here.
 
