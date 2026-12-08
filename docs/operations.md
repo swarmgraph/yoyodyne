@@ -5179,7 +5179,7 @@ pull request #109 of yoyodyne-ifd.113 closed: pull request #111, which the forge
 
 It refuses on evidence here too. A run that integrated something of its own is
 left alone, because its publication is outstanding rather than superseded and
-the [triage docket](configuration.md#triage-thresholds) is where that goes —
+the [triage docket](guides/configuration/recovery.md#triage-thresholds) is where that goes —
 except one whose publication the development manager handed back for a fresh
 run, which is superseded once that fresh run lands and is closed in its name,
 while its own promotion is never counted as a landing of the item; and except
@@ -5532,7 +5532,7 @@ and the claim counts as spent whatever the fresh run came to. The harness gives
 a claim back by itself only where it can prove the fresh run bought nothing —
 the run was refused before it was reserved, the environment refused it before
 any agent of it ran, or it ended before it took the work item, its tracker claim
-refused or never confirmed ([triage thresholds](configuration.md#triage-thresholds)
+refused or never confirmed ([triage thresholds](guides/configuration/recovery.md#triage-thresholds)
 says which). A fresh run that died after taking the item, while its worktree
 was being prepared, with nothing classifying why, is not provable that way, and
 neither is a give-back the harness tried and could not write. Such a claim stays
@@ -8109,7 +8109,7 @@ second drop of one publication is an escalation rather than another re-arm. The
 rounds alone would bound neither of the first two on an item whose runs
 keep stopping before a reviewer ever sees them. The
 numbers are the `triage` keys in [the configuration
-guide](configuration.md#what-one-work-item-has-been-given). An item triage
+guide](guides/configuration/recovery.md#what-one-work-item-has-been-given). An item triage
 has spent more than one pass on says so in the first line, which is the fact
 worth looking for: work that keeps coming back is usually work where something
 other than the change is wrong.
