@@ -6,22 +6,22 @@ supports:
     - v1-goals
 covers:
     - internal/checks
-checked_at: 0987fe097e4e00b81a124bd1d59113f4aeec6768
+checked_at: 6f1ab925ec938ba2ab8b460487ba764c26d125cb
 built: partly built
 parent: checks
 status: active
-revision: 6
+revision: 7
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T17:47:14.968667Z
-    reason: 'The reviewer''s note on the configuration index work (yoyodyne-fxc0.11): docs/configuration.md is now only an index, so the pointer to the user-guide text on rerunning failures in untouched tests now links to the section of the runs configuration guide that holds it. Only the link changes; the design''s meaning is unchanged.'
+    at: 2026-12-08T22:04:15.641988Z
+    reason: 'Moving links to failure accounts (yoyodyne-ezq6): this section said its readings were under docs/diagnoses, which no longer exists. It now links the two readings of the checks designs at docs/history/diagnoses, checked present at main 6f1ab925. Nothing else changes, and the code list is given unchanged.'
 approved:
     policy: approvals.designs
-    revision: 6
+    revision: 7
     by: harness
-    at: 2026-12-08T17:47:14.968667Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5705, for document-5705.1 under the automatic approval policy
+    at: 2026-12-08T22:04:15.641988Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5736, for document-5736.1 under the automatic approval policy
 ---
 # Repeated checks: when two runs are the same run, and the first one removed
 
@@ -123,4 +123,4 @@ Before and after the first removal, for representative narrow, broad, non-Go and
 
 ## Evidence
 
-This revision was written from the comparison findings for the checks designs under `docs/diagnoses`: a first reading at main fe2db3d37 and a second reading at main 848d86190, the second standing where they differ, both read at main 62d9a16a5. The code was not read again for this revision.  In particular, how a landing from the harness's merge queue is recorded on main, and so whether the push run ever checks the candidate's own commit, was not read.
+This revision was written from the comparison findings for the checks designs, now kept as [the first reading](../history/diagnoses/yoyodyne-ifd-437-84-4.md), taken at main fe2db3d37, and [the second reading](../history/diagnoses/yoyodyne-ifd-437-84-4b.md), taken at main 848d86190. The second stands where they differ, and both were read at main 62d9a16a5. The code was not read again for this revision.  In particular, how a landing from the harness's merge queue is recorded on main, and so whether the push run ever checks the candidate's own commit, was not read.

@@ -6,21 +6,21 @@ supports:
     - v1-goals
 covers:
     - internal/repowrite
-checked_at: 4623f8889600829d92dfd079cac049f459b66805
+checked_at: e273419069bbe743dbfc3e1e33f4239a752a3aad
 parent: developer-runs
 status: active
-revision: 6
+revision: 7
 changed:
     action: amended
     by: architect
-    at: 2026-12-03T15:50:40.661857Z
-    reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers, the confined writer package and its shared test tables, listed at main eba0f2210325. The section is resent word for word; nothing the design says changes. The whole rewrite owed for the confined writes item waits until epic mode ends.'
+    at: 2026-12-08T22:06:46.097096Z
+    reason: 'Moving links to failure accounts (yoyodyne-ezq6): this section said its reading was ''under docs/diagnoses'', a folder that no longer exists on main. It now links the second reading of the checks designs at docs/history/diagnoses/yoyodyne-ifd-437-84-4b.md, which is present at main e2734190 and covers this design. Nothing else in the section changes, and the code list is restated unchanged.'
 approved:
     policy: approvals.designs
-    revision: 6
+    revision: 7
     by: harness
-    at: 2026-12-08T20:25:46.642584Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5719, for document-5719.1 under the automatic approval policy
+    at: 2026-12-08T22:06:46.097096Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5738, for document-5738.1 under the automatic approval policy
 ---
 # Repository-confined writes: physical containment for every owned writer
 
@@ -41,7 +41,7 @@ It is the design the recovery of the shared confined writers (yoyodyne-xdj) is b
 
 ## Where this stands
 
-Read against the code at main 62d9a16a5 (November 21, 2026), from the second comparison reading of the checks designs against the code under docs/diagnoses. Most of this design is a plan, not yet built, and the standing rule is not yet met. This section says exactly what is built; the sections after it say what must be true when the work is finished, and [Build order](#build-order) says how the gap is closed.
+Read against the code at main 62d9a16a5 (November 21, 2026), from the [second comparison reading of the checks designs against the code](../history/diagnoses/yoyodyne-ifd-437-84-4b.md). Most of this design is a plan, not yet built, and the standing rule is not yet met. This section says exactly what is built; the sections after it say what must be true when the work is finished, and [Build order](#build-order) says how the gap is closed.
 
 Built:
 
