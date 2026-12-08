@@ -125,7 +125,10 @@ func TestArtifactCheckRefusesAHeaderCoveringAPathThatDoesNotExist(t *testing.T) 
 func TestDocumentDueLabelsADocumentOutsideEveryOpenEpicHeld(t *testing.T) {
 	t.Parallel()
 
-	configPath := writeConfig(t, validConfig)
+	// A product id of its own: every test in this package shares one state
+	// folder, where reading the documents binds the product to this test's
+	// repository, and a test binding the shared id would refuse the others.
+	configPath := writeConfig(t, strings.Replace(validConfig, "id: yoyodyne\n", "id: held-documents\n", 1))
 	project := filepath.Dir(configPath)
 	gitIn(t, project, "init", "-q", "-b", "main")
 	writeArtifact(t, project, "internal/queue/order.go", "package queue\n")
