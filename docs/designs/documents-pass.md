@@ -15,22 +15,22 @@ covers:
     - internal/dashboard
     - internal/orchestrator/headerlanding.go
     - internal/staleness
-checked_at: ea373da8d7e4a73318865b68f60b49f1b187f1f0
+checked_at: 7f15352d0c500bcfd8e71a91772cdc6c0096805e
 built: partly built
 parent: documents
 status: active
-revision: 17
+revision: 18
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T20:31:41.638986Z
-    reason: 'Three things owed under the documents epic. Decision 9: release notes stay in docs/releases and only the accounts of past failures move to docs/history, because a version''s alphas share one notes file that is written into again as each alpha is cut (alpha releases design), and nothing under docs/history may be edited; decisions 11 and 13, piece 6, the guide placement paragraph and the reviewer''s check after piece 6 follow. Decision 10''s last sentence is dropped, because decision 4 and piece 17 already agree with it (yoyodyne-n3wv). The two links to the ended decision records in decision 3 become plain names, which removes the last links to them so they can be retired (yoyodyne-rmud). Covers list repeated whole; checked against main ea373da8.'
+    at: 2026-12-08T00:47:45.303656Z
+    reason: 'Carries the approved proposal amendment-901b0d8c from the covers-pattern work (yoyodyne-0h6f). Decision 14 said the document write refuses a pattern that matches no file ''as it refuses a path that names nothing''. Checked at main 39b89c2: Store.CheckWrite checks no covers entry, and only CheckHeaders in internal/doccoverage, run by make test, refuses a plain path naming nothing. The last sentence of the pattern paragraph now says which check refuses which. Nothing else in the section changes. The covers list is repeated whole.'
 approved:
     policy: approvals.designs
-    revision: 17
+    revision: 18
     by: harness
-    at: 2026-12-07T20:31:41.638986Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5468, for document-5468.1 under the automatic approval policy
+    at: 2026-12-08T00:47:45.303656Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5489, for document-5489.1 under the automatic approval policy
 ---
 # One pass over the whole document set
 
@@ -276,7 +276,7 @@ A new check runs in `make test` and calls no model. It checks:
 
 A document over its level's limit is never placed (decision 4), so the last placement cannot come before every document is within its limit, and the strict rules cannot switch on by surprise. Everything the check reports has to be settled before that landing, in this order: the covers of the part descriptions first, then the documents over the limit, then the last placements.
 
-**A covers entry may name files by a pattern, and the most specific entry wins.** A covers entry is a folder, a file, or a pattern: a folder followed by a file name holding `*`, matched against the names of the files directly in that folder and not in folders below it, as Go's `path.Match` matches, such as `internal/orchestrator/mergequeue*.go`. Where entries in two part descriptions both match a file, the more specific one covers it: a file beats a pattern, a pattern beats a folder, and a deeper folder beats a shallower one. Two entries equally specific that match the same file fail the rule. The same reading decides which part covers a file everywhere the harness asks, in the upkeep map, `yoyo document covers` and the documents handed to a run, so every place names the same part. The document write refuses a pattern that matches no file, as it refuses a path that names nothing.
+**A covers entry may name files by a pattern, and the most specific entry wins.** A covers entry is a folder, a file, or a pattern: a folder followed by a file name holding `*`, matched against the names of the files directly in that folder and not in folders below it, as Go's `path.Match` matches, such as `internal/orchestrator/mergequeue*.go`. Where entries in two part descriptions both match a file, the more specific one covers it: a file beats a pattern, a pattern beats a folder, and a deeper folder beats a shallower one. Two entries equally specific that match the same file fail the rule. The same reading decides which part covers a file everywhere the harness asks, in the upkeep map, `yoyo document covers` and the documents handed to a run, so every place names the same part. The document write refuses a pattern that cannot be read or that matches no file directly in its folder. A plain path that names nothing is not refused by the write: the header check run by `make test` (`yoyo artifact check`) refuses it.
 
 Rejected: moving the merge queue's code out of `internal/orchestrator` into a folder of its own, which would change about a hundred files to satisfy a check about documents. Rejected: listing each file by path, because a covers list takes at most 50 paths and the merge queue alone has more files than that. Rejected: letting a folder be covered twice, because then a change there would be checked against two descriptions that need not agree, which is what the rule exists to stop.
 
@@ -293,7 +293,7 @@ This is build piece 18, about 200 lines with tests, in `internal/doccoverage` an
 
 **A `Part of` line that no longer matches.** This is reported, never refused, and the harness mends it: the weekly header landing rewrites the line to the current chain of parents, with no revision, as decision 4 says (build piece 16). The document is not put on the list of documents due for it, because its owner has nothing to decide: the parent is already chosen and recorded, and only the line the harness writes from it is out of date. The rule stays reported only because moving a document that has children leaves its descendants' lines wrong until the next weekly landing, and a document landing carries one file. Until piece 16 lands, the check reports the mismatch and nothing mends it, which costs a reader a wrong line under a title and nothing else.
 
-Rejected: putting such a document on the list of documents due as needs update, as this decision first said, because it would spend one upkeep turn and one reviewed landing per descendant on a line no role chooses.
+Rejected: putting such a document on the list of documents due for it as needs update, as this decision first said, because it would spend one upkeep turn and one reviewed landing per descendant on a line no role chooses.
 
 `yoyo document tree [id]` prints the tree from any document down, each with its level, size against its limit, built value and state.
 
