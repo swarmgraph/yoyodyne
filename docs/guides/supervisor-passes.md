@@ -1,7 +1,7 @@
 ---
 id: supervisor-passes
 kind: guide
-title: "The supervisor's maintenance pass, and its checks"
+title: The supervisor's maintenance pass, and its checks
 covers:
     - internal/cli/reconcilemaintenance.go
     - internal/maintain
@@ -15,16 +15,26 @@ covers:
     - internal/gitworktree/mergecheck.go
     - internal/orchestrator/trackershare.go
     - internal/runstate/trackermerge.go
-checked_at: af734ddfc2a0920ef70de1159223687d68513ee8
+checked_at: 4623f8889600829d92dfd079cac049f459b66805
 built: built
+parent: supervisor
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-07T20:12:31Z
-      reason: moved out of docs/operations.md into the guides folder, the third piece of splitting the operations guide by reader; the text is moved as it was, with only its relative links fixed for the new folder and this opening paragraph added
+revision: 1
+changed:
+    action: created
+    by: architect
+    at: 2026-12-07T20:12:31Z
+    reason: moved out of docs/operations.md into the guides folder, the third piece of splitting the operations guide by reader; the text is moved as it was, with only its relative links fixed for the new folder and this opening paragraph added
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-08T20:04:53.310465Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5714, for document-5714.1 under the automatic approval policy
 ---
 # The supervisor's maintenance pass, and its checks
+
+Part of: supervisor
 
 This guide is for someone reading what the supervisor's maintenance pass and its checks did. It answers what each step of the maintenance pass does and what it records; how a release the Lead Product Manager decided is cut, by you or by the pass; what three failed passes in a row tell the roles; how the supervisor runs the checks on main and reads the forge on schedules of its own; how the harness confirms that what a pull request landed is what was reviewed and checked; and how, with team mode on, the tracker is merged between machines.
 
