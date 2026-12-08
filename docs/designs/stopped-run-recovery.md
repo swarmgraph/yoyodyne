@@ -30,165 +30,26 @@ covers:
     - internal/orchestrator/docketnothingkept.go
     - internal/orchestrator/docketredispatch.go
     - internal/orchestrator/docketsupersededruns.go
-checked_at: 16d93ff4e7eafd5300b11de1c2a8689d2547ade8
+checked_at: 8e6d9b569e743256fc37bff4fe0670df180317c5
+built: partly built
+parent: stopped-runs
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-10-15T09:22:49.968988Z
-      reason: 'yoyodyne-gtx: the one design for stopped run recovery the operator asked for on October 8, written again whole against recoverable-and-terminal-failures as amended on October 12, after review refused the October 9 copy (document-642.1) for contradicting it; that copy is not to be published'
-    - action: amended
-      by: architect
-      at: 2026-10-18T01:19:46.462493Z
-      reason: 'Answers the developer''s report-ba29f069 from the merge-finishing slice: a stop the harness itself takes on, by continuing the run or confirming its merge, now leaves the development manager''s list and takes the place of any earlier wait, so a wait never brings a closed stop back. Changes step 2, the writes of steps 5 and 8, slice 2''s tests and one reviewer check; nothing else.'
-    - action: amended
-      by: architect
-      at: 2026-10-19T19:09:00.497254Z
-      reason: 'Answers the reviewer''s report-0b4eddea: failing tests a change did not touch that fail again and also fail on the base commit, ruled outside the work on October 19, are added to step 1''s list so the hold on new work keeps them out of its count, and step 1 now says any cause recoverable-and-terminal-failures places outside the work is added here in the same decision. Adds one slice 1 test, one reviewer check and one rejected alternative; nothing else.'
-    - action: amended
-      by: architect
-      at: 2026-10-20T02:11:47.339332Z
-      reason: 'Answers the reviewer''s report-40dbc3db on the fix counting unrecognised stop causes toward the hold on new work (yoyodyne-ifd.428.99.12): step 1 now names the usage limit, a provider session ending after its retries, an unusable provider account and a stop by the operator or the development manager as outside the work, and rules that a dead process, a cancellation with no recorded origin, and a publishing failure other than the two named count toward the hold. Adds slice 1 tests, one reviewer check and two rejected alternatives; nothing else.'
-    - action: amended
-      by: architect
-      at: 2026-10-23T00:04:59.548363Z
-      reason: 'yoyodyne-ifd.432.25.12: rules who may raise an item''s limit on attempts once the development manager''s own five raises are used. Past her five she asks the Lead Product Manager, who may grant up to five more, each recorded with the item''s cost so far; after ten no role raises it again and the item is rewritten, split or closed; the operator is told afterwards in his summary and is never asked. Adds one subsection to step 3 and corrects its ''widen a budget'' line; nothing else changes. The ownership design''s hand case for this raise follows in its own revision.'
-    - action: amended
-      by: architect
-      at: 2026-10-24T22:27:28.123672Z
-      reason: 'yoyodyne-ifd.432.25.20: the revision the follow-up queue design and the forward-progress design (yoyodyne-ifd.428.112) both promised. Rule 1 gains the one exception that a wait''s follow-up is kept in the follow-up store and named on the run record; step 1 records what failed; step 2 keeps a stop off the list only while its wait''s follow-up is open and before its first deadline, and a wait the harness records while the development manager is unavailable keeps the stop listed; step 3 requires a wait to write its follow-up and refuses a third use of the same act on the same failure; step 5 adds the harness''s own continue within the forward-progress bounds; step 8 records a wait where the harness finds no merged commit. Adds slice tests, reviewer checks and two rejected alternatives; nothing else changes.'
-    - action: amended
-      by: architect
-      at: 2026-10-25T00:43:49.426245Z
-      reason: 'Applies the design for fewer lifecycle states (yoyodyne-ifd.428.113): the unresolved hold leaves step 3''s closed list of decisions and becomes a wait that keeps the stop listed; step 2 says such a wait takes nothing off the list whoever recorded it; step 4''s unknown result puts that wait on the run; slices, reviewer checks, the designs this amends and one rejected alternative follow. The forward-progress additions to steps 1, 3 and 5 were already made on October 24 and are unchanged; nothing else changes.'
-    - action: amended
-      by: architect
-      at: 2026-10-27T10:36:55.654698Z
-      reason: 'Approves amendment-e6fce551 from the developer on the hold on new work''s count of stop causes (yoyodyne-ifd.428.99.15): step 1 named execution.integration_retries_before_reconciliation as the limit on lost races to merge, but the code uses that setting for replays that stop on the change itself, and lost races have a fixed limit of five. Step 1 now names the limit of five and says a replay stopped past the setting is about the work and counts toward the hold. Rests on the developer''s account of the code, not read by the architect. Nothing else changes.'
-    - action: amended
-      by: architect
-      at: 2026-10-30T11:02:57.974046Z
-      reason: 'Approves amendment-37d821dd from the developer on the landing-conflict fix (yoyodyne-ifd.429.96): a lost race whose replay applied cleanly onto the newer target branch and passed its checks is not counted toward the five, each retry starts from the target branch as it stands then, and a conflict at landing gets one reconciliation attempt not charged to repair attempts. Step 1 only; rests on that item''s conditions for being done, not its code. Nothing else changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-18T15:52:07.594856Z
-      reason: 'yoyodyne-ifd.428.160 and yoyodyne-ifd.428.99.26: step 1 now states plainly that a stop with an unrecognised reason and the harness''s own failures charge no repair attempt, are listed at once with the change kept, and count toward the hold on new work, read from the specific cause rather than the three-way cause (reviewer reports 297c50db and 94a66ddb). A new subsection rules that the two stored logs, docket.jsonl and docket-closed.jsonl, are retired in steps rather than kept as a rebuilt copy, and that slice 2 comes before slice 3 (reports dfabb4ae and 316cac33). Read at commit 11ccc6a1. No other section changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-20T01:15:47.787501Z
-      reason: 'amendment-bfea6bc6, approved Nov 19, from the slice 2 developer (yoyodyne-ifd.428.99.3): the Nov 18 subsection wrongly said escalations and failed starts have no stop on a run record. Every entry whose run has a run record (stopped runs, failed starts, escalations, stuck publications, merge disagreements) is now worked out from it; the code that builds entries moves next to the one listing function; the latest decision on a stop is the one shown. Read at commit 8c492930. No other section changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-20T16:30:17.009052Z
-      reason: 'amendment-7727641a, approved Nov 19, from the developer of the extra-attempts build (yoyodyne-ifd.432.25.13): the paragraph saying the operator types a raise past the development manager''s five until the build lands is replaced by one saying the harness carries out the Lead Product Manager''s raise, tells the operator afterwards and refuses a raise past ten, so it is no longer a case for the operator''s hand. Read at commit bba1815a. Held until that build closes; the ownership design''s matching revision (document-3150.1) is held the same way. No other text in the subsection or the design changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-20T18:08:30.003049Z
-      reason: 'Part of replacing the coined vocabulary in the governed documents (yoyodyne-ifd.437.21): step 4''s list of what it reads used the retired word for a required check, and now says required checks. Read whole at commit 5d0520ed. No other text in the section or the design changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T04:45:41.90194Z
-      reason: 'Step 1 now lists a tracker write whose retries ran out, and catching up with the target branch whose retries ran out for a reason other than a conflict, as outside the work, for the build that stops charging them (428.99.35 in the body). It stands alone: the failures design already keeps out of the hold exactly the causes step 1 lists. Replaces the held document-3386.1 and the dropped failures revision document-3400.1. Read at commit 7459b7cb. No other section changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-23T17:44:50.138616Z
-      reason: Says which parts of stopped run recovery are built and which are not, because the steps read as if all had landed. Parts read in the code at main e78f63e889a3 are kept apart from parts that rest on the November 21 second reading at 848d86190, and the list says it is not complete. Adds that the tracker write ruling is not built in the hold's sorting. No rule, slice or test changes; only this section is replaced.
-    - action: amended
-      by: architect
-      at: 2026-11-26T00:38:19.582408Z
-      reason: 'yoyodyne-32of.2: step 1 allows up to three attempts for a conflict at landing instead of one, as decision 3 of approved changes that no longer merge on main says, and a fourth conflict stops the run. It names the build (yoyodyne-ifd.429.298) that still allows one until it lands. Adds a November 25 ruling and changes the must never line; the subsection on where stops are kept is unchanged. Read whole at 0f35eeff1e4a.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T01:50:46.289634Z
-      reason: 'yoyodyne-ihd7.8: the design names none of the code it describes. This adds the list, checked against main at 16d93ff4. The section''s text is unchanged.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-10-15T09:22:49.968988Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 998, for document-998.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-10-18T01:19:46.462493Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1185, for document-1185.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-10-19T19:09:00.497254Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1298, for document-1298.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-10-20T02:11:47.339332Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1318, for document-1318.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-10-23T00:04:59.548363Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1522, for document-1522.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 5
-      by: harness
-      at: 2026-10-24T22:27:28.123672Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1657, for document-1657.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 6
-      by: harness
-      at: 2026-10-25T00:43:49.426245Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1667, for document-1667.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 7
-      by: harness
-      at: 2026-10-27T10:36:55.654698Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1845, for document-1845.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 8
-      by: harness
-      at: 2026-10-30T11:02:57.974046Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1969, for document-1969.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 9
-      by: harness
-      at: 2026-11-18T15:52:07.594856Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3007, for document-3007.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 10
-      by: harness
-      at: 2026-11-20T01:15:47.787501Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3145, for document-3145.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 11
-      by: harness
-      at: 2026-11-20T16:30:17.009052Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3153, for document-3153.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 12
-      by: harness
-      at: 2026-11-20T18:08:30.003049Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3195, for document-3195.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 13
-      by: harness
-      at: 2026-11-22T04:45:41.90194Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3402, for document-3402.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 14
-      by: harness
-      at: 2026-11-23T17:44:50.138616Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3722, for document-3722.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 15
-      by: harness
-      at: 2026-11-26T00:38:19.582408Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4082, for document-4082.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 16
-      by: harness
-      at: 2026-12-04T01:50:46.289634Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5029, for document-5029.1 under the automatic approval policy
+revision: 17
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-08T02:11:23.685894Z
+    reason: 'yoyodyne-52z4 (documents epic yoyodyne-lssw): the design measured about 60.5 KB below its header, over the 60 KB limit for its level, so it could not be placed. This replaces the paragraph listing which reports each step answered, an account of the design''s past that Git keeps, with one sentence pointing there. That brings the design under the limit without splitting it, and places it under the stopped runs part, partly built, as its own list of what is built says. No rule, step or slice changes.'
+approved:
+    policy: approvals.designs
+    revision: 17
+    by: harness
+    at: 2026-12-08T02:11:23.685894Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5525, for document-5525.1 under the automatic approval policy
 ---
 # Stopped run recovery: every step from the stop to the run going on, and what each step may never do
+
+Part of: stopped-runs
 
 ## What this is for
 
@@ -466,7 +327,7 @@ Left standing, outside this design:
 - a parked item never being dispatched (yoyodyne-ifd.428.36);
 - the follow-up store and its checks, built under [follow-ups](follow-ups.md), the harness's own acts while the development manager is unavailable, built under [forward progress](forward-progress.md), and the unresolved hold folded into the wait, built as piece 4 of [fewer lifecycle states](fewer-lifecycle-states.md).
 
-The reports held behind this design are answered by it: f7f26899, 0ba929cf and 672b2b49, and those behind yoyodyne-ifd.428.78 and yoyodyne-ifd.429.65 as the Lead Product Manager recorded them. Report ba29f069, from the developer on finishing a merge (yoyodyne-ifd.428.99.10), is answered by step 2 as revised on October 17: the harness taking the run on closes the stop and takes the place of an earlier wait. Report 0b4eddea, from the reviewer of the October 19 revision of recoverable-and-terminal-failures, is answered by step 1 as revised on October 19: failing tests that also fail on the base commit are a cause outside the work, kept out of the hold on new work's count. Report 40dbc3db, from the reviewer of the fix counting unrecognised stop causes toward the hold (yoyodyne-ifd.428.99.12), is answered by step 1 as revised the same evening: the provider's usage limit, a provider session ending after its retries, an unusable provider account, and a stop by the operator or the development manager are named as outside the work; a dead process, a cancellation with no recorded origin, and a failure to publish other than the two named count toward the hold.
+Which reports this design answered when it was written and revised, and which step answers each, is kept in this file's history in Git rather than here.
 
 ## Slices
 

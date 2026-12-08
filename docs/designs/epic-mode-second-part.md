@@ -21,20 +21,20 @@ covers:
     - internal/cli/epicwake.go
     - internal/cli/epicdocuments.go
     - internal/readmodel/epicstate.go
-checked_at: aabd6553cf5b803f20826bb6fae923402635c8f2
+checked_at: 8e6d9b569e743256fc37bff4fe0670df180317c5
 status: active
-revision: 28
+revision: 29
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T16:35:23.370891Z
-    reason: 'yoyodyne-81c0: the publishing guide moved to docs/guides/configuration/publishing.md (yoyodyne-fxc0.8, landed at 71513e05), so the link in the ''Delivered, handed over'' state led nowhere. Only that link changes; the rest of the section is copied from main at aabd6553. Carries out amendment-f7cd085d and amendment-90881c83.'
+    at: 2026-12-08T02:15:02.354223Z
+    reason: 'Carries out amendment-23241f61, approved Dec 7: a pass of the browser test in the run of an item the operator took out of the epic counts the same as a member''s (yoyodyne-uqte). Only this section changes; the rest stays as on main at 8e6d9b56. Written before the epic-mode design is split (yoyodyne-7428), so the split starts from the widened text.'
 approved:
     policy: approvals.designs
-    revision: 28
+    revision: 29
     by: harness
-    at: 2026-12-07T16:35:23.370891Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5446, for document-5446.1 under the automatic approval policy
+    at: 2026-12-08T02:15:02.354223Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5529, for document-5529.1 under the automatic approval policy
 ---
 # Epic mode, second part
 
@@ -348,19 +348,21 @@ Rejected: answering without results, because most of what a description asks is 
 
 #### An environment's test, such as the browser test
 
-Ruled on December 7, 2026, for the dashboard epic's final check (yoyodyne-3wks), from the code at main d2c49886.
+Ruled on December 7, 2026, for the dashboard epic's final check (yoyodyne-3wks), from the code at main d2c49886. Widened the same day for yoyodyne-uqte: a pass in the run of an item the operator took out of the epic counts the same as a member's.
 
 The configured checks run above include the full test suite, because the setting that narrows tests to changed packages is empty outside a developer run. What they do not include is a test a project declares for an environment, such as the dashboard's browser test. Today the check gives such a test only from a member's run, and only where nothing the test lists as covered differs between the commit it ran on and the commit the check reads (`stands` in `internal/epiccheck/given.go`). A pass on an earlier commit that does not count leaves the session with no result, so the check answers cannot be told for what that test shows.
 
-1. **When it runs.** For each environment whose test passed in some member's run, where no such pass counts for the commit read, the harness runs that environment's test itself on that commit before the session starts. An environment whose test no member's run passed is not run: nothing in the epic used it. Where a member's pass counts, it is given as now and nothing is run.
+In what follows, the epic's runs are a member's run, the run of an item the operator took out of the epic, and a child run either of them holds. A pass in the run of an item the operator took out is treated exactly as a member's pass: it counts by the same rule, and where it does not count it still tells the harness that the epic used that environment.
+
+1. **When it runs.** For each environment whose test passed in any of the epic's runs, where no such pass counts for the commit read, the harness runs that environment's test itself on that commit before the session starts. An environment whose test none of the epic's runs passed is not run: nothing in the epic used it. Where a pass from the epic's runs counts, it is given as now and nothing is run.
 2. **How it runs.** In a checkout of its own at that commit, the same way a developer run runs it: the environment's install steps first, then its test, under the test's time limit and the limit of one such test at a time on the machine. Where changes were handed over and the session reads approved heads, the same is done for each head.
 3. **Recorded before it starts.** It is reserved in the epic's progress entry beside the configured checks before it starts, and looked up there before it is started again after a restart, so a restart runs it once. It is charged to the epic and made even past the epic's budget, as the configured checks are.
 4. **Results.** A pass is given to the session as a pass on that commit. A failure is given as it is, plainly, as what the epic lacks, and starts no repair. An install step or a test that could not run is run once more if the machine ended it; otherwise, or ended again, the session is told it could not run and why, and what rests on it is answered cannot be told.
-5. **Cost.** At most one run of each environment's test for each commit a check reads, and only where no member's pass counts.
+5. **Cost.** At most one run of each environment's test for each commit a check reads, and only where no pass from the epic's runs counts.
 
-Rejected: running the browser test on main every day, because it would spend whether or not any epic needed it, and a daily result would still not be for the commit the check reads; widening what counts as a member's pass, because a pass on a commit where covered files changed says nothing about the commit read; asking the Lead Product Manager for the evidence, because the harness can make it, and asking for it routes work to a role that would only start the same test.
+Rejected: running the browser test on main every day, because it would spend whether or not any epic needed it, and a daily result would still not be for the commit the check reads; widening what counts as a pass to a commit where covered files changed, because such a pass says nothing about the commit read; counting only a member's pass, because the work on the dashboard epic's own browser test ran as an item the operator had taken out, and its check could then answer only cannot be told; asking the Lead Product Manager for the evidence, because the harness can make it, and asking for it routes work to a role that would only start the same test.
 
-A reviewer can check: an environment whose member pass counts for the commit read is not run again; one whose pass does not count is run once on that commit, after its install steps, under its time limit and the one-at-a-time limit, and its result given to the session; one no member's run passed is not run; a restart after the run is reserved does not start it twice; a failure starts no repair and is named to the session; the run is charged to the epic and made past its budget.
+A reviewer can check: an environment whose pass from the epic's runs counts for the commit read is not run again; one whose pass does not count is run once on that commit, after its install steps, under its time limit and the one-at-a-time limit, and its result given to the session; one none of the epic's runs passed is not run; the pass of an item the operator took out is treated the same as a member's, both where it counts and where it only shows the environment was used; a restart after the run is reserved does not start it twice; a failure starts no repair and is named to the session; the run is charged to the epic and made past its budget.
 
 ### How a correcting piece names the check it came from
 
