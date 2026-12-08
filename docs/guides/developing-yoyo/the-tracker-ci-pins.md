@@ -1,21 +1,30 @@
 ---
 id: the-tracker-ci-pins
 kind: guide
-title: 'The tracker version CI pins, and the times the tracker records'
+title: The tracker version CI pins, and the times the tracker records
 covers:
     - .github/workflows/ci.yml
     - internal/beads/dependencystamp.go
-checked_at: b77c8d48974c0b9132682b0235dda6782ad997ec
+checked_at: 74e8965371e854fa6377eb57a1820e607b1df5d9
 built: built
+parent: tracker
 status: active
-revision: 0
+revision: 1
 changed:
     action: created
     by: architect
     at: 2026-12-07T01:48:12Z
-    reason: 'Moved from docs/developing-yoyo.md when that guide was split by reader into four guides under docs/guides/developing-yoyo, each under 60 KB.'
+    reason: Moved from docs/developing-yoyo.md when that guide was split by reader into four guides under docs/guides/developing-yoyo, each under 60 KB.
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-08T14:41:52.742529Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5647, for document-5647.1 under the automatic approval policy
 ---
 # The tracker version CI pins, and the times the tracker records
+
+Part of: tracker
 
 For someone changing yoyo itself who has to move the tracker version CI
 installs, or who reads when a dependency between work items was added. It
