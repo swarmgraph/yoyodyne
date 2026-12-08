@@ -69,7 +69,10 @@ document whose reader needs it, not to the one whose subsystem it names.
 | `docs/guides/configuration/check-environment.md` | Someone whose checks need something a fresh worktree lacks: what a check sees, installed dependencies, and environments a work item asks for | 903 lines |
 | `docs/guides/configuration/where-checks-run.md` | Someone deciding where the expensive checks run: the merge candidate, heavy checks, main's checks, and CI | 749 lines |
 | `docs/guides/configuration/publishing.md` | Someone configuring pull requests, branches, and merges | 226 lines |
-| `docs/guides/configuration/recovery.md` | Someone configuring triage thresholds and provider-refusal waits | 513 lines |
+| `docs/guides/configuration/recovery.md` | Someone configuring what happens when a provider refuses, a session runs out of room, a run is killed, or the network drops | 600 lines |
+| `docs/guides/configuration/agent-models.md` | Someone choosing each agent's model version, effort, sub-agents, and what its provider session is given | 523 lines |
+| `docs/guides/configuration/triage-thresholds.md` | Someone configuring when stopped work reaches the development manager and what one work item may spend | 587 lines |
+| `docs/guides/configuration/triage-decisions.md` | Someone following what `yoyo triage rerun`, `repair`, and `rearm` do once a decision is recorded | 486 lines |
 | `docs/configuration/agents.md` | Someone configuring the agents and the humans: accounts, operators, personas, exchanges, research sources, and Slack | 370 lines |
 
 Line counts are the current content's, carried across. They are a size budget

@@ -147,7 +147,7 @@ nothing has happened to since stays settled. **A decision to `wait` is the one t
 settling anything**: it says nothing is to be done yet — the forge still has the
 merge, or the stopped run is waiting on something that moves without her — so
 the entry comes back once it has been sitting there for another
-[`triage.stuck_merge_age`](../configuration/recovery.md#triage-thresholds), carrying what
+[`triage.stuck_merge_age`](../configuration/triage-thresholds.md#triage-thresholds), carrying what
 was decided last time so whoever gets it knows they have seen it. Until it comes
 back it is still listed, last, after every entry nobody has decided, saying until
 when, and the line counting what the docket could not list says how many of

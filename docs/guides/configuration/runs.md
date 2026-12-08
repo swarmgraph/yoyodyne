@@ -1070,7 +1070,7 @@ a surface invented out of prose would hold unrelated work back. An item the tree
 is not ready for — one that pinpoints a `file:line` or a package-qualified
 symbol the repository no longer has, or that says in its own authored words that
 something must land before it starts — is named with the unmet prerequisite and
-routed to the [triage docket](recovery.md#triage-thresholds) rather than
+routed to the [triage docket](triage-thresholds.md#triage-thresholds) rather than
 to a run; [how work flows](../work/choosing-the-work.md#work-the-repository-is-not-ready-for) says what
 the two readings are, and what the executor, parking, and hold rules each
 record. An item every free
@@ -1258,7 +1258,7 @@ A run the scheduler pulled into a slot records that slot in every project, or
 the first free one, in the order below, where that was taken by the time the run recorded it, and
 then its selection reason names the slot it runs in. The recorded slot is also
 where the run's sub-agent setting is read from
-([developer sub-agents](recovery.md#developer-sub-agents-on-a-cheaper-model)). A run started with no slot named — a re-run or
+([developer sub-agents](agent-models.md#developer-sub-agents-on-a-cheaper-model)). A run started with no slot named — a re-run or
 fresh run a development manager's decision started, or a run started by name —
 records the first free slot in the order the slots' preferences place it: a
 slot preferring one of its labels, then a slot preferring nothing, then any
@@ -1346,7 +1346,7 @@ primary and moves to its alternate once per operation on a usage limit, as that
 section describes. Label preferences keep their existing behavior. An entry may
 also carry `subagents`, which turns the developer's sub-agents on or off for
 that slot and names their model
-([developer sub-agents](recovery.md#developer-sub-agents-on-a-cheaper-model)).
+([developer sub-agents](agent-models.md#developer-sub-agents-on-a-cheaper-model)).
 
 ### Developer slot endpoints
 

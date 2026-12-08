@@ -164,7 +164,7 @@ team sharing one: two people each running their own harness against one
 repository is
 [not supported](../team-mode/team-mode-scope.md#what-v1-supports-meanwhile), because the
 coordination around the backlog — claims, reports, directives, and the
-[triage budgets](recovery.md#triage-thresholds) — stays on the machine that made it.
+[triage budgets](triage-thresholds.md#triage-thresholds) — stays on the machine that made it.
 
 Two consequences of the tracker riding your repository are worth knowing before
 you adopt the default. Its history counts against the repository's size like any
@@ -351,7 +351,7 @@ agents:
 
 Five agents — Lead Product Manager, architect, development manager, developer, and
 reviewer — each with a role, a backend, a model selector, the
-[effort level](recovery.md#an-agents-effort-level) that model is asked to think at, the [provider
+[effort level](agent-models.md#an-agents-effort-level) that model is asked to think at, the [provider
 account](agents.md#provider-accounts) it runs under, an instance count, and a persona file
 that is in the repository beside the configuration. Change one by
 editing it. Remove one by deleting its block. Nothing has to be expressed as a

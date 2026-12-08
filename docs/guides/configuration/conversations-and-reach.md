@@ -193,7 +193,7 @@ neither is configurable here yet. A side turn is otherwise a provider invocation
 like any other: the spending pause and your holds can stop it, it is priced from what
 the provider reported and listed beside the conversations in the cost surfaces,
 and it is served by the agent's [permitted alternate](recovery.md#serving-a-turn-from-a-permitted-alternate-model)
-and [pinned version](recovery.md#pinning-an-agent-to-a-model-version) exactly as a main turn
+and [pinned version](agent-models.md#pinning-an-agent-to-a-model-version) exactly as a main turn
 is.
 
 ## How long an agent's turns and calls may take
