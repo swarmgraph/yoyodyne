@@ -337,7 +337,7 @@ install:
 ```
 
 [Installing a project's
-dependencies](docs/guides/configuration/runs.md#installing-a-projects-dependencies)
+dependencies](docs/guides/configuration/check-environment.md#installing-a-projects-dependencies)
 has every field, what makes a step refused, and the same for Python.
 
 **Then validate the file, and the installation:**

@@ -93,7 +93,7 @@ the machine-wide effect, because they measure only the checks they start.
   limit, how it ended, and the machine's load, free memory, places held, and
   suites run outside every place as it launched — and
   `yoyo heavy-checks measurements` proposes each check's number from them
-  ([setting a heavy check's number from what it cost](../guides/configuration/runs.md#setting-a-heavy-checks-number-from-what-it-cost)).
+  ([setting a heavy check's number from what it cost](../guides/configuration/where-checks-run.md#setting-a-heavy-checks-number-from-what-it-cost)).
   It measures only a project that names its heavy checks. This repository named
   them on October 14 2026, at the architect's ruled starting numbers of one
   `make race` and two `make test` at a time, so its figures start with the

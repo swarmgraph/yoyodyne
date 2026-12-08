@@ -44,10 +44,13 @@ This heading stays here because the v1 harness design links to it.
 
 ## [Checks](guides/configuration/runs.md#checks)
 
-The checks every change has to pass, the environment they run in, what they may
-leave behind, how long they may take, where the whole suite runs, and what
-happens to a check that could not run, are configured as
-[the runs configuration guide](guides/configuration/runs.md#checks) says. This
+The checks every change has to pass, how long they may take, and what happens
+to a check that could not run, are configured as
+[the runs configuration guide](guides/configuration/runs.md#checks) says; the
+environment they run in and what they may leave behind as
+[the environment a check runs in](guides/configuration/check-environment.md)
+says, and where the whole suite runs as
+[where the whole suite runs](guides/configuration/where-checks-run.md) says. This
 heading stays here because every `.yoyodyne/config.yaml` that `yoyo init` wrote
 before that guide moved points readers at it.
 

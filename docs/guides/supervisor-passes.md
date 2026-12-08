@@ -667,7 +667,7 @@ four hours by default, and only when the branch has moved since the last run.
 It works in a worktree of its own under the product's state directory and never
 touches your checkout. Its checks run at a lower priority than the harness's
 own work, so the tracker and the roles are served first while they fill the
-machine ([the checks run on main](configuration/runs.md#the-checks-run-on-main)).
+machine ([the checks run on main](configuration/where-checks-run.md#the-checks-run-on-main)).
 `yoyo status` says when the branch last passed them on a
 run's first try. A
 check that fails has its failing tests run once more on the same commit. A test
@@ -682,8 +682,8 @@ waits for it to finish before it moves onto a new build.
 For a project that lists `main_forge_checks`, the supervisor also reads the
 forge's result for those checks on the branch's head every ten minutes instead
 of running them here, and `yoyo status` shows a line for each source in use
-([reading the forge's result instead](configuration/runs.md#reading-the-forges-result-instead)).
-[The checks run on main](configuration/runs.md#the-checks-run-on-main) has the rest.
+([reading the forge's result instead](configuration/where-checks-run.md#reading-the-forges-result-instead)).
+[The checks run on main](configuration/where-checks-run.md#the-checks-run-on-main) has the rest.
 
 ### The supervisor's forge check
 

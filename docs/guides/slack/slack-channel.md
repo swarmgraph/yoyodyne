@@ -103,7 +103,7 @@ Into the work item's thread, as they happen:
   nobody finds out about on their own; and one the checks could not run over
   is a `warning` too, because a landing nobody verified reads as green to
   anybody who was not told. See
-  [where the whole suite runs](../configuration/runs.md#where-the-whole-suite-runs)
+  [where the whole suite runs](../configuration/where-checks-run.md#where-the-whole-suite-runs)
 - the run waiting — an exhausted usage limit, an overloaded provider, an
   operator hold, an unresolved directive — and the run carrying on afterwards. A
   run waiting out an exhausted usage limit is said as a `warning`, because it

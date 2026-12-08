@@ -365,7 +365,7 @@ mapping reads — rather than as a check an act has to pass.
 
 **What keeps an agent out of the goals is two enforcements that do not depend on
 the signature.** (The one item the harness admits on its own account — the bug
-a [red landing](runs.md#where-the-whole-suite-runs) files — is the harness's act and
+a [red landing](where-checks-run.md#where-the-whole-suite-runs) files — is the harness's act and
 not an agent's, and it reaches the queue and never the goals.) A conversation
 runs under adapter-enforced read-only access: Claude Code refuses tools, and
 Codex permits inspection while denying writes, tool network access, and external
@@ -508,7 +508,7 @@ machine where the pair is exported in a shell profile. The Git commands the
 harness runs itself are held to the same rule, and for a reason of their own —
 a Git hook is a program the repository supplies and the harness executes; see
 [the environment the harness's own Git and forge commands run
-in](runs.md#the-environment-the-harnesss-own-git-and-forge-commands-run-in). What such an export does
+in](check-environment.md#the-environment-the-harnesss-own-git-and-forge-commands-run-in). What such an export does
 still cost is the harness's own process and the sink: they are read from a
 store only the sink's own launch looks at, under names that carry the product —
 `yoyo-slack-bot.<product id>` and `yoyo-slack-app.<product id>`. The product is

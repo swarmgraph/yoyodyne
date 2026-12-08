@@ -93,7 +93,7 @@ const defaultAfterReplyTimeout = 5 * time.Minute
 // domain and no write path, so which hosts a run may reach and what it may write
 // are unchanged. No socket file may be connected to either: the CLI refuses
 // them all unless one is allowed, and allowAllUnixSockets is given as false so
-// the repository's own settings, which these outrank, cannot turn that off. docs/guides/configuration/runs.md says what each
+// the repository's own settings, which these outrank, cannot turn that off. docs/guides/configuration/check-environment.md says what each
 // provider's developer sandbox permits on the network.
 const developerSettings = `{"sandbox":{"enabled":true,"failIfUnavailable":true,"allowUnsandboxedCommands":false,` +
 	`"network":{"allowLocalBinding":true,"allowAllUnixSockets":false}},` +
