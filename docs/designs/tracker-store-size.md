@@ -8,111 +8,26 @@ covers:
     - internal/beads
     - internal/maintain
     - internal/dolttool
-checked_at: e2cd76fd692e750ca012eef874abe2354e30e0d2
+checked_at: 1b71d9daa039a10956d93947d3222d7fccda4a6c
+built: partly built
+parent: tracker
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-10-28T22:32:58.588586Z
-      reason: Rules how the tracker store's growth is stopped and old history squashed safely, and the limit the harness keeps, deciding every branch the first measurement can show so the ruling no longer waits on it.
-    - action: amended
-      by: architect
-      at: 2026-10-31T17:07:54.780943Z
-      reason: 'amendment-b1f077c4, approved by the architect: the note that a pass left an item is also written at two later stages of an unchanged reason, the second leave in a row and the first leave after the pass was told to decide or ask, so at most three notes per unchanged reason; the first write change and build piece 1 now say so, matching what was built for the once-per-reason note.'
-    - action: amended
-      by: architect
-      at: 2026-11-02T09:02:57.428178Z
-      reason: 'amendment-d69a4e86, approved by the architect: the squash''s fourth condition as built for the squash timing item, from the October 30 ruling on report bf5be847 and exchange 492bd009. New starts are held once a squash is due, runs in flight are waited for up to the redeploy drain bound, the hold also ends on its own, a squash too long for the bound is skipped with a warning, and the start decision lists no work items.'
-    - action: amended
-      by: architect
-      at: 2026-11-17T23:13:00.761721Z
-      reason: 'yoyodyne-ifd.428.126.4.20: rules on rebuilding the store from its own export in place of squashing its history, which the diagnosis on yoyodyne-ifd.428.126.4.19 measured frees no space; removes the wait for runs in flight and the hold on new starts, which stopped every live squash, because the rebuild is bounded under the tracker read wait; rules on the backup folder; and names the build work the fix that brings the store under its limit carries. Supersedes the squash conditions of amendment-d69a4e86 and amendment-b9c01fd4.'
-    - action: amended
-      by: architect
-      at: 2026-11-19T12:22:19.100624Z
-      reason: 'amendment-37cba8f5, approved by the architect: the live rebuild takes the tracker''s write lock first and new calls wait behind it while it waits, so overlapping calls cannot keep it out; only a process outside the harness, looked for after the lock is held, can stop it, and is named; the rehearsal copies under the lock and is never skipped because the live store is open; every due rebuild that does not go ahead is recorded with its reason, with one warning to the development manager after three in a row. Read whole at main a87840011938; only this section changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T02:26:15.471892Z
-      reason: 'yoyodyne-ifd.428.126.4.26: rules on opening the tracker store once in bd''s server mode. Adopted only on four conditions checked first on a copy: speed under load, no developer run can reach the server, every bd on this machine goes through it, and dolt installed pinned by the harness''s setup. Otherwise, and meanwhile, listings of open and ready work come from one shared listing that any write clears. Adds build pieces 7 to 10. Read whole at main 848d8619071d.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T19:44:41.868185Z
-      reason: 'amendment-162715f6, approved by the architect: dolt 2.7.6 has been installed on this machine since 19:00 PST on November 21 and the server mode measurement uses it. bd''s documentation names no dolt version, so condition 4 pins 2.7.6, the version measured with bd 1.1.2, and a later pin needs a fresh measurement and a revision. Condition 4, build pieces 7 and 8, the reviewer''s checks and one assumption change. Read whole at main 1c494e218811.'
-    - action: amended
-      by: architect
-      at: 2026-11-25T18:31:05.851357Z
-      reason: 'yoyodyne-ifd.428.126.4.30: report d52013fa from the reviewer. Condition 2 refused server mode wherever a developer run could connect to the server''s port, while the landed decision on the harness''s own services settles on a password on 127.0.0.1. Condition 2 now points at that decision, says what counts as failing it, and says the decision governs, so the server change is not refused under one document while meeting the other. Read whole at main 2e643570c9f9.'
-    - action: amended
-      by: architect
-      at: 2026-11-29T11:24:25.902244Z
-      reason: 'yoyodyne-ifd.428.238: amendment-4ced332bfc096e6549f5f4e8d84245a7, approved by the architect. Adds the fourth write change: a kept value describing an item''s present state stays the same while the state does, and an unchanged value is not written again, because a slot reason naming another slot''s item made nearly half the commits after the November 19 rebuild. Rules, rather than leaving open, that bd''s option to keep no past versions is not used for now. Read whole at main 9b3bab1e4c8a; only this section changes.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T15:40:09.225887Z
-      reason: 'Design headers item (yoyodyne-ihd7.8): records the code this design covers: the one tracker reader and writer, the maintenance passes that run the rebuild and clear the backup folder, and the install of the pinned database program, each in the listing of internal this morning. The section is resent word for word; nothing the design says changes.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T18:38:36.475641Z
-      reason: 'Design corrections item (yoyodyne-jaxl), point 5: point 4 of this section said the regrowth figures are in ''that item''s diagnosis'' without a path, so a reader could not find it; the diagnosis is on main at docs/diagnoses/yoyodyne-ifd-428-238-store-regrowth.md (landed Nov 29) and is now named by path. Read at main e2cd76fd692e; nothing else in the section changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-10-28T22:32:58.588586Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1916, for document-1916.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-10-31T17:07:54.780943Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2050, for document-2050.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-11-02T09:02:57.428178Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2118, for document-2118.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-11-17T23:13:00.761721Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2974, for document-2974.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-11-19T12:22:19.100624Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3074, for document-3074.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 5
-      by: harness
-      at: 2026-11-22T02:26:15.471892Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3370, for document-3370.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 6
-      by: harness
-      at: 2026-11-22T19:44:41.868185Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3532, for document-3532.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 7
-      by: harness
-      at: 2026-11-25T18:31:05.851357Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4042, for document-4042.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 8
-      by: harness
-      at: 2026-11-29T11:24:25.902244Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4417, for document-4417.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 9
-      by: harness
-      at: 2026-12-03T15:40:09.225887Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4626, for document-4626.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 10
-      by: harness
-      at: 2026-12-04T18:38:36.475641Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5112, for document-5112.1 under the automatic approval policy
+revision: 11
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-04T18:38:36.475641Z
+    reason: 'Design corrections item (yoyodyne-jaxl), point 5: point 4 of this section said the regrowth figures are in ''that item''s diagnosis'' without a path, so a reader could not find it; the diagnosis is on main at docs/diagnoses/yoyodyne-ifd-428-238-store-regrowth.md (landed Nov 29) and is now named by path. Read at main e2cd76fd692e; nothing else in the section changes.'
+approved:
+    policy: approvals.designs
+    revision: 11
+    by: harness
+    at: 2026-12-08T06:27:47.655479Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5598, for document-5598.1 under the automatic approval policy
 ---
 # Keeping the tracker store small
+
+Part of: tracker
 
 The tracker store grew about 35 MB a day and was 930 MB on October 27. At that size an ordinary listing of open or ready items ran past its 30 second limit with no other process holding the store. By mid November it was about 1.56 GB, listings took up to two minutes, and maintenance's tracker check timed out. Every role and every run reads the tracker, so a slow store slows the whole factory and turns ordinary reads into failures. This design says which writes change, when the store is rebuilt from its own export, what happens to the tracker's backup folder, the limit the harness keeps from now on, and how the store is opened so that each call stops paying for it.
 
