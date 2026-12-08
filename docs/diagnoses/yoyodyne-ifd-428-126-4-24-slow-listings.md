@@ -472,7 +472,7 @@ because the run started the server itself. The connection is allowed by
 design: the harness gives every Claude Code developer run
 `sandbox.network.allowLocalBinding`, so that tests can start a server on
 127.0.0.1 (`developerSettings`, `internal/backend/claudecode/backend.go`;
-docs/guides/configuration/runs.md), and that grant also lets the run connect to any
+docs/guides/configuration/check-environment.md), and that grant also lets the run connect to any
 port on the machine's own address. The password stopped every connection made
 without it, as user `beads` and as `root`, but the design asks that the run's
 confinement refuse the connection, and it does not. The run can also read

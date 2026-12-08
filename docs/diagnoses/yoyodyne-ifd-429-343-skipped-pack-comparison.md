@@ -31,7 +31,7 @@ harness's run did not have it. All times are PST.
 
 With the project's check, not the harness. A check is not given the harness's
 own environment; it is given one built from a fixed list of variables, as
-[the environment a check runs in](../guides/configuration/runs.md#the-environment-a-check-runs-in)
+[the environment a check runs in](../guides/configuration/check-environment.md#the-environment-a-check-runs-in)
 says, and the place a project sets anything else is the command itself, where
 it is versioned with the project. The harness ran exactly the command the
 project declares, and that command does not set the variable. Even a harness

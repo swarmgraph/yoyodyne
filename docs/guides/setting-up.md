@@ -153,7 +153,7 @@ instead run one server that keeps the store open (`dolt sql-server`, from the
 harness's own dolt), and every tracker command the harness makes is then answered
 through it. dolt always opens a network port on this machine, so the server is
 reached with a password, kept in a folder every session the harness starts is
-refused ([runs](configuration/runs.md)). That a real dolt 2.7.6 refuses a
+refused ([the environment a check runs in](configuration/check-environment.md#the-environment-a-check-runs-in)). That a real dolt 2.7.6 refuses a
 connection without the password and leaves no secret under the store is
 recorded in [the check against a real dolt](../diagnoses/yoyodyne-real-dolt-check.md).
 No configuration key turns the server off; until the harness's own dolt is
@@ -414,7 +414,7 @@ variable names under `provider_keys` in its `--json`. And `yoyo slack` says it
 once when the sink starts — the shell that starts a sink is usually the shell the
 harness was started from, and that process is the one an operator leaves running.
 All three name the variables and never their values.
-[The environment a check runs in](configuration/runs.md#the-environment-a-check-runs-in)
+[The environment a check runs in](configuration/check-environment.md#the-environment-a-check-runs-in)
 is where the allowlist itself is stated.
 
 ### Where the state is, and moving it

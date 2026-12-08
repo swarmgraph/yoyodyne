@@ -51,7 +51,7 @@ The two kinds of tool access are:
   in front and sends it to the model, tools or none, and such a prompt carries
   text the harness did not write.
   Both refuse every role the harness's own `services/` folder
-  ([runs](../configuration/runs.md)).
+  ([the environment a check runs in](../configuration/check-environment.md#the-environment-a-check-runs-in)).
 - `worktree-write` — the agent's work is editing a worktree, and the provider
   must be able to scope writes to it. The developer needs this.
 
@@ -108,7 +108,7 @@ role has is refused before the provider starts.
 Both built-ins declare both kinds of access. For read-only roles, the Codex
 adapter fixes its read-only permission profile, which writes nothing and has
 the network off, and `approval_policy="never"` on fresh and resumed invocations
-([what each Codex profile permits](../configuration/runs.md#the-environment-a-check-runs-in)). It ignores user configuration and execution-policy rules,
+([what each Codex profile permits](../configuration/check-environment.md#the-environment-a-check-runs-in)). It ignores user configuration and execution-policy rules,
 launches from an empty temporary directory outside the repository, and supplies
 the repository's absolute path in the prompt. Project configuration cannot add
 MCP servers through the inspected repository. The adapter disables apps, plugins,
@@ -443,7 +443,7 @@ holds nothing, because it says nothing about the settings.
 The check is the Claude Code adapter's alone. A Codex developer's limits are
 the permission profile the adapter defines in `--config` settings on every
 invocation
-([the environment a check runs in](../configuration/runs.md#the-environment-a-check-runs-in)),
+([the environment a check runs in](../configuration/check-environment.md#the-environment-a-check-runs-in)),
 an installation that rejects the required flags fails the invocation
 ([capability validation](#capability-validation)), and a test asks the
 installed CLI how it resolves each profile. Whether a later

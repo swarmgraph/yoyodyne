@@ -82,7 +82,7 @@ others, as `YOYODYNE_CHANGED_GO_PACKAGES`, and the check list passes them on as
 same for `make race`. Once the reviewer approves, the harness runs the list again over the merge
 candidate told `./...`, with checks on CI on or off, so the whole suite runs on
 this machine before anything is promoted. See
-[where the whole suite runs](../configuration/runs.md#where-the-whole-suite-runs). The
+[where the whole suite runs](../configuration/where-checks-run.md#where-the-whole-suite-runs). The
 unset-only default is what makes those lines safe to run outside the harness —
 the probe a developer runs in its worktree, or your own hand — where the
 variable is not set and the whole module is what should run. A developer's
@@ -124,7 +124,7 @@ The check
 stage as a whole is bounded by `execution.check_stage_timeout`, scaled for
 the machine's load;
 [what a whole check stage may cost](../configuration/runs.md#what-a-whole-check-stage-may-cost)
-is the arithmetic, and [where the whole suite runs](../configuration/runs.md#where-the-whole-suite-runs)
+is the arithmetic, and [where the whole suite runs](../configuration/where-checks-run.md#where-the-whole-suite-runs)
 is the arrangement.
 
 `make test-macos` runs the tests only macOS exercises (the keychain, launchd,
@@ -725,7 +725,7 @@ through the confined filesystem writer, and the run's own scratch folder,
 `scratch/<run id>/` in the harness's state directory, which the harness cut
 before the run started, on initial launch and native resume. It sets `GOCACHE` to the resolved path it
 admits; it grants no write to the rest of `.git`. See
-[the environment a check runs in](../configuration/runs.md#the-environment-a-check-runs-in)
+[the environment a check runs in](../configuration/check-environment.md#the-environment-a-check-runs-in)
 for the native sandbox regression and its execution requirements.
 
 For Claude Code developers the harness grants one write path, the run's own
