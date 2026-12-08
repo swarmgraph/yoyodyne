@@ -8,16 +8,26 @@ covers:
     - internal/home
     - internal/supervise
     - internal/dashboard
-checked_at: 3331b9faec6fee865e9be38e6315d18def2415a3
+checked_at: 2e16ff8ffcbccc392fbbcde6031bc04d520c6360
 built: built
+parent: configuration
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-07T12:00:00Z
-      reason: "Moved from docs/configuration/setup.md into the guides folder (configuration move, the setup guide, yoyodyne-fxc0.10). The text is moved, with an opening paragraph added, links corrected for the new folder, and each use of a retired word reworded in plain words; the sections it duplicated in docs/configuration.md are deleted there."
+revision: 1
+changed:
+    action: created
+    by: architect
+    at: 2026-12-07T12:00:00Z
+    reason: Moved from docs/configuration/setup.md into the guides folder (configuration move, the setup guide, yoyodyne-fxc0.10). The text is moved, with an opening paragraph added, links corrected for the new folder, and each use of a retired word reworded in plain words; the sections it duplicated in docs/configuration.md are deleted there.
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-08T02:57:02.862503Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5549, for document-5549.1 under the automatic approval policy
 ---
 # Writing a project configuration
+
+Part of: configuration
 
 This guide is for an operator giving a project its own configuration, or
 changing the one it already has, in `.yoyodyne/config.yaml`. It says what
