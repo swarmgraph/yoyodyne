@@ -241,7 +241,7 @@ it on.** The role still has no network. What it has is the same arrangement it
 has with the tracker: it names a question and one of the sources you configured,
 the harness runs that source, and it hands back what came out. A source is a
 command you wrote — see
-[research sources](../configuration/agents.md#research-sources) — so what the harness may
+[research sources](../configuration/conversations-and-reach.md#research-sources) — so what the harness may
 reach is exactly what you named and nothing else. Only the question leaves your
 machine, redacted and bounded on the way out; a project that configured no source
 has the capability off, and the Lead Product Manager is told so and says it could not
