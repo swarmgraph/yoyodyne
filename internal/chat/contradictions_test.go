@@ -48,3 +48,34 @@ func TestATurnSaysWhenTheContradictionsCouldNotBeRead(t *testing.T) {
 		t.Fatalf("the turn did not say the reading failed:\n%s", prompt)
 	}
 }
+
+// While epic mode is on, the count says how many contradicted documents no
+// open epic covers, each held until epic mode ends, and how one is released
+// (docs/designs/documents-pass.md, decision 16).
+func TestTheTurnsCountSaysWhichContradictedDocumentsAreHeldUntilEpicModeEnds(t *testing.T) {
+	t.Parallel()
+	provider := &fakeBackend{results: []backendapi.RunResult{{SessionID: "session-1", FinalText: "Understood."}}}
+	options, _ := documentOptions(t, provider)
+	options.EpicDocuments = fixedScope{openEpicScope()}
+	options.DocumentContradictions = func() ([]doccoverage.ContradictedDocument, error) {
+		return []doccoverage.ContradictedDocument{
+			{Document: doccoverage.Document{ID: "maystart-part", Covers: []string{"internal/maystart"}}, Contradictions: []doccoverage.Contradiction{{Lower: "maystart-part", Upper: "overview"}}},
+			{Document: doccoverage.Document{ID: "queue-part", Covers: []string{"internal/queue"}}, Contradictions: []doccoverage.Contradiction{{Lower: "queue-part", Upper: "queue"}}},
+		}, nil
+	}
+	session := openTestSession(t, options)
+	if _, err := session.Send(context.Background(), "What is due?"); err != nil {
+		t.Fatalf("Send() error = %v", err)
+	}
+	prompt := provider.requests[0].Prompt
+	for _, want := range []string{
+		"maystart-part (against overview); queue-part (against queue, held until epic mode ends).",
+		"1 of them is held until epic mode ends, because no open epic covers it",
+		"`yoyo document update <name>`",
+		"an epic covering its code is named or extended",
+	} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("the turn's count does not say %q:\n%s", want, prompt)
+		}
+	}
+}

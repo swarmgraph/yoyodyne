@@ -116,14 +116,26 @@ type DesignDocuments struct {
 	Tree     []TreeDocument `json:"tree,omitempty"`
 	Overview string         `json:"overview,omitempty"`
 	// EpicMode says epic mode is on, so a document due outside the open epics
-	// waits until it ends (decision 16). WorkableNow counts the documents due
-	// that can be worked now and WaitingForEpics those that wait;
-	// ScopeProblem says why the open epics could not be read, in which case
-	// every document due is counted as one that can be worked now.
+	// is held until it ends (decision 16). WorkableNow counts the documents due
+	// that can be worked now and WaitingForEpics those held; ScopeProblem says
+	// why the open epics could not be read, in which case every document due
+	// is counted as one that can be worked now.
 	EpicMode        bool   `json:"epic_mode,omitempty"`
 	WorkableNow     int    `json:"workable_now"`
 	WaitingForEpics int    `json:"waiting_for_epics"`
 	ScopeProblem    string `json:"scope_problem,omitempty"`
+	// WorkableBytes and HeldBytes are the sizes, below their headers, of the
+	// documents due that can be worked now and of those held, added up from
+	// the tree's sizes; both are zero where the tree was not asked for, and a
+	// document whose size could not be read adds nothing.
+	WorkableBytes int `json:"workable_bytes"`
+	HeldBytes     int `json:"held_bytes"`
+	// HeldRelease says how a held document is released, set where any is
+	// held, so the page's summary uses the words status does.
+	HeldRelease string `json:"held_release,omitempty"`
+	// UnplacedHeld is how many held documents sit in the tree's branch of
+	// documents not placed yet; each tree line carries its own (HeldBelow).
+	UnplacedHeld int `json:"unplaced_held"`
 }
 
 // DesignDocument is one document on the page.
@@ -155,6 +167,10 @@ type DesignDocument struct {
 	// WorkableNow says a document due can be worked now: epic mode is off, or
 	// the document is inside an open epic. It is false for a current one.
 	WorkableNow bool `json:"workable_now,omitempty"`
+	// HeldSays is set on a document due that epic mode holds: the label shown
+	// beside its state and how it is released (doccoverage.HeldSays). It is
+	// empty for every other document.
+	HeldSays string `json:"held_says,omitempty"`
 	// Contradictions are what the document was found to contradict, each with
 	// both passages and the commit they were read at; empty for most.
 	Contradictions []doccoverage.Contradiction `json:"contradictions,omitempty"`
@@ -288,11 +304,23 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 				reading.WorkableNow++
 			} else {
 				reading.WaitingForEpics++
+				document.HeldSays = doccoverage.HeldSays(document.ID)
 			}
 		}
 		reading.Documents = append(reading.Documents, document)
 	}
 	reading.Due = reading.NeedsUpdate + reading.NeedsReview
+	reading.WorkableBytes, reading.HeldBytes = dueSizes(reading.Documents, reading.Tree)
+	held := map[string]bool{}
+	for _, document := range reading.Documents {
+		if document.HeldSays != "" {
+			held[document.ID] = true
+		}
+	}
+	reading.UnplacedHeld = countHeldBelow(reading.Tree, reading.Overview, held)
+	if reading.WaitingForEpics > 0 {
+		reading.HeldRelease = doccoverage.HeldReleaseAny
+	}
 	if sources.Budget != nil {
 		if budget, err := sources.Budget(); err != nil {
 			reading.BudgetProblem = "the week's budget for document upkeep could not be read: " + err.Error()
@@ -330,6 +358,27 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 		return first.ID < second.ID
 	})
 	return reading, nil
+}
+
+// dueSizes adds up the sizes of the documents due that can be worked now and
+// of those held, from the tree's sizes at the reading's commit.
+func dueSizes(documents []DesignDocument, tree []TreeDocument) (workable, held int) {
+	sizes := make(map[string]int, len(tree))
+	for _, each := range tree {
+		if each.Bytes > 0 {
+			sizes[each.ID] = each.Bytes
+		}
+	}
+	for _, document := range documents {
+		switch {
+		case document.State == doccoverage.StateCurrent:
+		case document.WorkableNow:
+			workable += sizes[document.ID]
+		default:
+			held += sizes[document.ID]
+		}
+	}
+	return workable, held
 }
 
 // BudgetLine is the week's budget for document upkeep in one line for `yoyo
@@ -382,6 +431,14 @@ func (d DesignDocuments) Line() string {
 			said += fmt.Sprintf("; the longest waiting is %s, %s (%s)", d.Oldest.ID, d.Oldest.State, since)
 		}
 		said += "; `yoyo document behind` lists them"
+	}
+	if d.EpicMode && d.WaitingForEpics > 0 {
+		said += fmt.Sprintf("; %d can be worked now and %d %s %s, because no open epic covers %s: %s",
+			d.WorkableNow, d.WaitingForEpics, plural(d.WaitingForEpics, "is", "are"), doccoverage.HeldLabel,
+			plural(d.WaitingForEpics, "it", "them"), doccoverage.HeldReleaseAny)
+	}
+	if d.ScopeProblem != "" {
+		said += "; " + d.ScopeProblem
 	}
 	if d.Contradicted > 0 {
 		said += fmt.Sprintf("; %d of them contradict another document in the document tree, which nothing refuses", d.Contradicted)

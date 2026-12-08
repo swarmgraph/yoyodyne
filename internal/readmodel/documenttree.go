@@ -45,6 +45,9 @@ type TreeDocument struct {
 	SizeProblem string `json:"size_problem,omitempty"`
 	// Address is the dashboard's own page for this one document.
 	Address string `json:"address"`
+	// HeldBelow is how many documents held until epic mode ends sit at this
+	// one and below it in the tree, as the page draws it (treeheld.go).
+	HeldBelow int `json:"held_below"`
 }
 
 // documentIDShape is what a document id may be: its file name without the
