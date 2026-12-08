@@ -7,16 +7,26 @@ covers:
     - internal/pricing
     - internal/spend
     - internal/cli/cost.go
-checked_at: 23c9ddfb85aaddea1240ff6c42d897d469f1aec6
+checked_at: 5691dcde075d30744696e561b3ee8eade9f39682
 built: built
+parent: cost
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-06T22:00:00Z
-      reason: moved from docs/reporting.md into the guides folder and split by reader so each part is under 60 KB, with work item identifiers, dates and UTC times taken out of the running text
+revision: 1
+changed:
+    action: created
+    by: architect
+    at: 2026-12-06T22:00:00Z
+    reason: moved from docs/reporting.md into the guides folder and split by reader so each part is under 60 KB, with work item identifiers, dates and UTC times taken out of the running text
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-08T16:33:44.665688Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5686, for document-5686.1 under the automatic approval policy
 ---
 # What the work cost
+
+Part of: cost
 
 For an operator asking what the harness has spent and what it bought: the
 price of each work item and how it is worked out, where the money went by
