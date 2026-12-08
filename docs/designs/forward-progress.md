@@ -12,66 +12,26 @@ covers:
     - internal/developerslot
     - internal/cli/schedule.go
     - internal/cli/status.go
-checked_at: cf26a4be719f10258f1298f71e3e10c4d46a2d4d
+checked_at: 50b516ffff4c52590a6cad0635c6f9a8f11c2bf6
+built: partly built
+parent: status-and-factory-health
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-10-24T21:03:17.504736Z
-      reason: 'yoyodyne-ifd.428.112: the operator''s direction of October 24 for predictable forward progress. Every admitted item has one state worked out from records, and an item in none is a problem with an owner; slots fill when a place frees, every unstarted ready item has a recorded reason, and an empty slot beside ready work with no reason is filed as a bug; recovery records what failed and refuses a third use of the same act on the same failure; while the development manager is unavailable the harness takes five bounded acts already on the recovery tool''s list and hands them back. Names what stopped run recovery, the follow-up queue, the hold re-check and fresh factory health become, and the build pieces.'
-    - action: amended
-      by: architect
-      at: 2026-10-25T01:31:19.42613Z
-      reason: 'yoyodyne-ifd.428.113: the last revision the design for fewer lifecycle states asks for. A stopped run with a wait that keeps the stop listed counts as stopped; the unresolved hold leaves the development manager''s alternatives and the unknown-result rule, which now records a wait that keeps the stop listed; every wait the harness records for her while she is unavailable keeps the stop listed, so act 5''s check no longer passes at once; the stopped-run recovery and fresh factory-health revisions are recorded as landed.'
-    - action: amended
-      by: architect
-      at: 2026-11-19T06:03:08.011622Z
-      reason: 'Point 5 of the check of six designs against what has landed (yoyodyne-ifd.437.72), answering report-082a83d3: the line on a run sent back from landing said it goes ahead of fresh work of the same priority, while the operator''s rule of October 25 puts work on a kept change ahead of fresh work of any priority, the reliability slot and any dedicated slot included. One sentence changes; nothing else. Point 3 was checked in the same pass and already agrees. Read at main 3396a1a9.'
-    - action: amended
-      by: architect
-      at: 2026-11-19T16:57:30.982917Z
-      reason: 'Replaces the retired word for a required check in the one sentence of this design that still used it, in the bounds on the harness''s own acts: the hold on new work, the operator''s pause and the pause for provider capacity now ''apply to it as they apply to any act that starts a provider''. Part of rewording the architect''s documents under the register of terms; nothing else changes. Read whole at main 473d3600.'
-    - action: amended
-      by: architect
-      at: 2026-11-24T02:29:58.979443Z
-      reason: 'Part of the architect''s review of every design against the code. The design read as though all of it were built. Its Build section now says, piece by piece, what is built and what remains, and decides where the code and the design differ: the two lists of reasons about empty slots, the continues the harness already makes, the release of a hold by a follow-up check, and the release act that has nothing left to release. Read at main d09aba1e586b.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T22:02:48.834915Z
-      reason: 'yoyodyne-ihd7.8: names the code this design covers, so its header lists the parts it describes: the read model, the health observation, the follow-up store, the run recovery tool, the developer slots, and the scheduler''s pull and status commands. Each path was listed at main e53acf2d0fc5 on December 3. The reviewer checklist is sent back word for word; no text changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-10-24T21:03:17.504736Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1648, for document-1648.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-10-25T01:31:19.42613Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1672, for document-1672.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-11-19T06:03:08.011622Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3047, for document-3047.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-11-19T16:57:30.982917Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3106, for document-3106.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-11-24T02:29:58.979443Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3805, for document-3805.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 5
-      by: harness
-      at: 2026-12-03T22:02:48.834915Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4943, for document-4943.1 under the automatic approval policy
+revision: 6
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-08T07:40:06.83254Z
+    reason: 'Two things in one section. First, a ruling on a developer''s warning (report-43e58b00) for the fix to runs whose continuation is retried forever (yoyodyne-obeq): the limit on retrying a continuation that ends with no result, or that the pipeline turns away, applies to every path where a maintenance pass continues a run. That is continuing after a usage limit, bringing a queued change up to date with main, and repairing from pull request feedback. It is one count with one owner, not three. Second, this places the design in the document tree under the status and factory health part, which also covers the factory health folder, as part of placing every in-limit document (yoyodyne-okuj). It is marked partly built because its Build section says most pieces are built only in part or not at all. Read at main 50b516ff.'
+approved:
+    policy: approvals.designs
+    revision: 6
+    by: harness
+    at: 2026-12-08T07:40:06.83254Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5605, for document-5605.1 under the automatic approval policy
 ---
 # Forward progress: every admitted item moves or stops with an owner, slots fill when work and capacity exist, recovery ends, and the harness repairs within bounds when management cannot
+
+Part of: status-and-factory-health
 
 ## What this is for
 
@@ -210,6 +170,19 @@ Two stops are the same failure when all four match. Nothing else, such as the ti
 - The recovery tool refuses a decision whose act was already carried out twice on the same failure of the same item. The refusal names the two earlier stops and the acts taken on them. The acts counted are continuing the same run, a repair, and a rerun, whether the development manager decided them or the harness took them on its own. The development manager then takes a different decision: another kind of act, giving the item back, a wait, or asking the Lead Product Manager.
 - A rerun that stops with the same failure as the run it replaced shows the failure is not about that run. The second such rerun is refused by the rule above, and the item is given back or rewritten.
 - The limits on repair attempts and on raising them stay as stopped run recovery sets them. This rule bounds how often one act can be taken on one failure inside those limits, so an item cannot spend its whole allowance on the same move.
+
+### A continuation that gets nowhere is tried a bounded number of times, on every path
+
+Decided December 7, 2026, for the fix to runs whose continuation is retried forever (yoyodyne-obeq).
+
+The maintenance pass continues a run with no process on three paths: after a usage limit's wait has passed (`ContinueWaits` in `internal/orchestrator/reconcilewait.go`), when the merge queue hands an approved change back to be brought up to date with main (`ContinueUpdates` in `internal/orchestrator/queuedchecks.go`), and when pull request feedback asks for a repair (`internal/orchestrator/forgefeedback.go`). Each hands the run to the same pipeline continue.
+
+- **What counts.** A continuation counts against the limit when it ends with no result written to the run, and also when the pipeline turns the run away before entering it, for example because a dependency was added after the run started. Both leave the record as it was, so without a count the next pass takes the run up again and the same thing happens.
+- **One count, one owner.** The limit and what happens when it is reached are one piece of code that all three paths call, not a copy on each path. The count is kept on the run record, so it survives a restart and a second maintenance pass reads the same count. A continuation that does enter the run and records a result resets it.
+- **When the limit is reached.** The run is stopped and handed to the development manager as a stopped run, with the reason in plain words: what the pass tried, how many times, and what the pipeline said. Its branch and worktree are kept. From then on it no longer counts as in flight, so ready work on the same files can start, and status names it as stopped and waiting on the development manager.
+- **The number.** The fix chooses a small number and states it in one place. It is a limit held in code, not a setting.
+
+A change that bounds one of the three paths and leaves the others unbounded does not meet the item's first acceptance criterion. Where the fix touches only one path, the reviewer refuses it, naming the paths left out.
 
 ### The same failure across items is one problem
 
