@@ -7,22 +7,22 @@ supports:
 covers:
     - internal/followup
     - internal/orchestrator/followups.go
-checked_at: 450bafb05722085129314387ea73f6d570fa8e96
+checked_at: 27c62a6eb713f509758cbb5ba867018fda3ac99f
 built: partly built
 parent: stopped-runs
 status: active
-revision: 9
+revision: 10
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T21:41:17.624525Z
-    reason: 'Repointing links to failure accounts (yoyodyne-ezq6): the account of the license step said only once moved to docs/history/diagnoses, so this section''s link now points there. Read at main 450bafb; nothing else in the section changes. The second link, in ''A step only a person can take, when it stops the factory'', follows in a separate revision.'
+    at: 2026-12-08T21:46:59.978813Z
+    reason: 'Moving failure accounts under docs/history (yoyodyne-ezq6): the diagnosis this section links to moved from docs/diagnoses to docs/history/diagnoses, so the link pointed at a file that is no longer there. Points it at the new place, checked present at main 450bafb05722. Nothing else in the section changes.'
 approved:
     policy: approvals.designs
-    revision: 9
+    revision: 10
     by: harness
-    at: 2026-12-08T21:41:17.624525Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5727, for document-5727.1 under the automatic approval policy
+    at: 2026-12-08T21:46:59.978813Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5728, for document-5728.1 under the automatic approval policy
 ---
 # Follow-ups: every wait has an owner, a check the harness runs, and two deadlines
 
@@ -178,7 +178,7 @@ Where the operator owns a follow-up and it holds intake or leaves every develope
 
 It repeats every `follow_ups.person_reminder_interval` (default 30 minutes) while the follow-up is open. When the check passes, a last message says the stop has cleared. A follow-up he owns that stops nothing is shown under what is his to decide and in his summary, posted in the channel once, and not sent directly.
 
-This is how a step only a person can take reaches the operator on Slack (yoyodyne-ifd.432.25.18). On October 23 the license step was posted and sent to him once and never again, and every message that did repeat named the hold on new work rather than the step, as the [diagnosis of that stop](../diagnoses/yoyodyne-ifd-432-25-18-license-step-said-once.md) records. Finding why the step was not repeated, and why the repeated messages named the hold instead, stays that item's own work.
+This is how a step only a person can take reaches the operator on Slack (yoyodyne-ifd.432.25.18). On October 23 the license step was posted and sent to him once and never again, and every message that did repeat named the hold on new work rather than the step, as the [diagnosis of that stop](../history/diagnoses/yoyodyne-ifd-432-25-18-license-step-said-once.md) records. Finding why the step was not repeated, and why the repeated messages named the hold instead, stays that item's own work.
 
 ## The operator's assistant
 
