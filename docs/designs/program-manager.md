@@ -18,171 +18,25 @@ covers:
     - internal/runstate/stopcause.go
     - internal/orchestrator/stopcauses.go
     - internal/factoryflow
-checked_at: 50e69d3e865fde7fe61e8f5f3b57dc66923c7fbd
+checked_at: ffe8c7537321eddc8201e534245ef98102706411
+parent: conversations
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-09-25T04:00:00Z
-      reason: yoyodyne-ifd.430.6 - the program manager designed on the operator's 2026-09-24 decisions; the ten open questions ruled, the lane enforced in the conversation's authority table, the lane report and the blocked, stale, and working statuses specified as read-model derivations, and the boundary with the development manager's hourly sweep written
-    - action: amended
-      by: architect
-      at: 2026-09-26T19:54:03Z
-      reason: yoyodyne-ifd.437.7 - 'tool posture' removed; the sentence says what the instance can reach in plain words (wording from approved amendment c41c0b30)
-    - action: amended
-      by: architect
-      at: 2026-09-26T19:54:03Z
-      reason: tool-interface companion - the program manager's capabilities are tools under the tool interface; the set stays fixed in code
-    - action: amended
-      by: architect
-      at: 2026-09-26T07:00:00Z
-      reason: yoyodyne-ifd.437.5 - the admissions trigger's cursor reads the tracker's item export by creation time, since the interactions log records no creations; the three cursor streams are named per trigger class; lands approved amendment 898ae03f from yoyodyne-ifd.430.13.4
-    - action: amended
-      by: architect
-      at: 2026-09-27T09:00:00Z
-      reason: yoyodyne-ifd.437.9 - the no-other-source sentence gives way to log.read, a read-only bounded redacted read of named records under the state root, the first tool under the tool interface; fixed in code like the rest of the bundle
-    - action: amended
-      by: architect
-      at: 2026-09-27T07:20:39Z
-      reason: yoyodyne-ifd.432.17 companion - the lane report may annotate derived factory problems by citation; derivation decides and judgment annotates
-    - action: amended
-      by: architect
-      at: 2026-10-13T14:33:29.610198Z
-      reason: yoyodyne-ifd.430.19.1 - the log reader's reach and limits are stated once, in tool-interface; this design points there and its longer list of records moves to that design's deferred list, so the two designs no longer disagree. With it, per the role rename ruling (yoyodyne-ifd.437.10), the role is named the Lead Product Manager where a person reads it, title included; identifiers and the mover vocabulary keep product-manager. Nothing else changes.
-    - action: amended
-      by: architect
-      at: 2026-10-13T15:23:34.817712Z
-      reason: yoyodyne-ifd.430.13.16, yoyodyne-ifd.430.13.17, yoyodyne-ifd.430.13.11.1 - a lane may be a standing goal, with writes confined in code to the corrections the instance admits and turns that audit closed work against the goal; every lane report opens with Completed, Handed off, and Blocked on a human as structured lists, the first two derived by the harness and the last written by the instance and carried until the operator's clearing act; and repeated stop causes accumulate in a cause record the instance keeps rather than in a report, which is never revised. Rulings of 2026-10-06 and 2026-10-13, recorded on those items by the Lead Product Manager.
-    - action: amended
-      by: architect
-      at: 2026-10-13T16:10:30.48338Z
-      reason: 'yoyodyne-ifd.430.13.19 - the technical-health program manager, from the ruling of 2026-10-11 (report 33d38e5e) the Lead Product Manager released its build against: one instance pinned to Codex gpt-6-astra at high effort with no alternate, checked after each turn; every 45 minutes and on landings, collapsed, no sooner than fifteen minutes apart; a bounded inspection of what changed plus one rotating area a pass, with the paths read checked against the pass''s recorded reads; a new read tool, repository.search, bounded at 200 matches and 32 KiB; spend bounds the harness enforces; a fixed shape for findings and the digest; activation through the development manager''s recorded configuration step under a grant for two files, with rollback; and the evidence a first pass must show. Nothing else changes.'
-    - action: amended
-      by: architect
-      at: 2026-10-14T01:15:05.973934Z
-      reason: yoyodyne-cjw - by the operator's direction of 2026-10-13, the technical-health program manager has no schedule and no landing trigger and runs a pass only when the operator or the Lead Product Manager asks for one; any program manager may now be asked for a pass, through a request record the scheduler takes, with `yoyo agent pass` for the operator and a `pass.request` action for the Lead Product Manager; an instance with no schedule is stale when a request goes two hours without a completed pass, waits excepted; its remit opens with the code-quality framing and its rotation is the nine areas already listed and the seven the operator added; the activation steps and the list of what to build follow. Nothing else changes.
-    - action: amended
-      by: architect
-      at: 2026-11-17T00:41:46.764955Z
-      reason: 'yoyodyne-ifd.428.75.1: sent again unchanged after the merge queue withdrew the earlier run because GitHub held its merge queued over two hours. Reconciled with configurable-workflows and architect-loop: the sentence saying at most one task fires per scheduler pull is replaced; passes of separate conversations may run side by side up to the harness''s limit, turns within one conversation stay one at a time, a busy conversation is skipped, and conversation leases, durable duplicate prevention, the spending pause, budgets committed before spending and durable pass records apply to every pass. This is not parallel steps inside a workflow. The rest of the section is unchanged. Read at main 1f80a8ba.'
-    - action: amended
-      by: architect
-      at: 2026-11-21T02:08:21.385533Z
-      reason: 'yoyodyne-nmj: the capability list now agrees with the fresh factory health design, as ruled on October 16, 2026: every program manager instance holds health.observe, health.follow, run.inspect and run.verify, and none holds run.recover. Two retired phrases in the excluded list become plain words (yoyodyne-ifd.437.21). Written from a whole read of the design at main b5457cf3; the rest of the document is unchanged.'
-    - action: amended
-      by: architect
-      at: 2026-11-21T05:26:11.598437Z
-      reason: 'yoyodyne-ifd.437.42: the stoppages trigger reads the run records the harness keeps and carries every run that failed, timed out, was cancelled or is waiting on a decision, identified by run and stop time as Repeated stop causes counts them; it no longer names a docket entry or docket records. Hyphenated compounds in the section are put in plain words. Section revision from main 8a1667e9, written behind the capability list revision (document-3283.1) now being published; nothing else changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-21T09:18:00.74403Z
-      reason: 'Replacing the coined vocabulary in the governed documents, first of the last three program manager sections (yoyodyne-ifd.437.21): ''never gates one'' becomes ''never holds one back''. Nothing else in the section changes. Section read at main e1aab23b.'
-    - action: amended
-      by: architect
-      at: 2026-11-21T10:50:10.775929Z
-      reason: 'Replacing the coined vocabulary in the governed documents, second of the last three program manager sections (yoyodyne-ifd.437.21): ''never a gate'' becomes ''never holds one back'', and four words a reader would stop on (judgment-only, decisionless, round-capped, event-triggered) become plain phrases with the same meaning. Nothing else in the section changes. Section read at main cd5590fec8a4.'
-    - action: amended
-      by: architect
-      at: 2026-11-21T12:21:20.8557Z
-      reason: 'yoyodyne-ifd.437.21: the last governed-document place the vocabulary inventory names. Area 13 of the technical-health program manager''s rotation said seams; it now says divisions. Nothing else in the section changes. Earlier revisions under this item covered the other documents it names, so this revision completes the item.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T16:00:03.532142Z
-      reason: Sent again after review found question 8 contradicted the new Models paragraph. Both now say every pass uses the agent's model today, and that the optional model on a scheduled trigger is the cost design's piece 8, set by the development manager; a recurring task's model is separate. Because the document is sent whole, hyphenated compounds a reader would stop on are put in plain words (for example re-run, round-capped, out-of-band, per-instance cursor) and mover names set as code. No rule changes beyond the model one. Whole read at main 828db957.
-    - action: amended
-      by: architect
-      at: 2026-11-22T21:58:37.302874Z
-      reason: 'Approved proposal from the developer on the item letting a role record what became of a report addressed to it: the program manager holds report.handle-addressed, scoped to reports addressed to the program manager role rather than to a lane; any instance may record one, the handling names it and is never changed, and the excluded list says a handling changes no report. Written from a read of the section at main f50f9e66; nothing else in the section changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-23T23:44:34.077859Z
-      reason: 'yoyodyne-ifd.437.42: the capability list said every instance holds the health and run reads alike and left out that the harness answers only the factory-flow instance, as outsideFactoryFlow in internal/chat/runinspect.go does and the Lead Product Manager''s widening of the item asked. The grant still belongs to the role; the lane decides use. An instance with no lane is to be refused too, and the gap is named. Section read whole at main 1998757b3508; nothing else in it changes.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T23:54:08.824381Z
-      reason: 'yoyodyne-ihd7.8: the program manager design names the code it describes: the lane settings, the conversation''s lane check, the lane report as written, stored and opened, the instances and their status, the passes, the requests batched to the Lead Product Manager, repeated stop causes, and what the factory-flow instance reads. All exist on main at 496a57a02c. The section''s words are unchanged.'
-    - action: amended
-      by: architect
-      at: 2026-12-06T21:02:16.546426Z
-      reason: 'yoyodyne-7jw2: checked against main at bd27c9c554 and replaces the held revision. Seven places now agree: the Models and Restarts paragraphs under Triggers and passes (a trigger may name its own model for scheduled and event-woken passes only, yoyodyne-ifd.434.55; the supervisor''s maintenance pass answers every restart request, declining the scheduler, a part down, moving or left down, and everything while restarts are held); the closing paragraph of Status and the staleness line under Deferred (nothing acts on staleness and the supervisor reads none); and questions 4, 6 and 8 of The ten questions, ruled, which still said a restart request was inert until yoyodyne-ifd.413, that the supervisor reads staleness, and that a trigger names no model. Every other question was re-read against these paragraphs and still agrees; nothing else changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 6
-      by: harness
-      at: 2026-10-13T14:33:29.610198Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 804, for document-804.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 7
-      by: harness
-      at: 2026-10-13T15:23:34.817712Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 810, for document-810.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 8
-      by: harness
-      at: 2026-10-13T16:10:30.48338Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 816, for document-816.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 9
-      by: harness
-      at: 2026-10-14T01:15:05.973934Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 861, for document-861.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 10
-      by: harness
-      at: 2026-11-17T00:41:46.764955Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2920, for document-2920.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 11
-      by: harness
-      at: 2026-11-21T02:08:21.385533Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3283, for document-3283.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 12
-      by: harness
-      at: 2026-11-21T05:26:11.598437Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3291, for document-3291.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 13
-      by: harness
-      at: 2026-11-21T09:18:00.74403Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3305, for document-3305.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 14
-      by: harness
-      at: 2026-11-21T10:50:10.775929Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3315, for document-3315.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 15
-      by: harness
-      at: 2026-11-21T12:21:20.8557Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3319, for document-3319.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 16
-      by: harness
-      at: 2026-11-22T16:00:03.532142Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3462, for document-3462.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 17
-      by: harness
-      at: 2026-11-22T21:58:37.302874Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3579, for document-3579.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 18
-      by: harness
-      at: 2026-11-23T23:44:34.077859Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3767, for document-3767.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 19
-      by: harness
-      at: 2026-12-03T23:54:08.824381Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4995, for document-4995.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 20
-      by: harness
-      at: 2026-12-06T21:02:16.546426Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5214, for document-5214.1 under the automatic approval policy
+revision: 21
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-06T21:02:16.546426Z
+    reason: 'yoyodyne-7jw2: checked against main at bd27c9c554 and replaces the held revision. Seven places now agree: the Models and Restarts paragraphs under Triggers and passes (a trigger may name its own model for scheduled and event-woken passes only, yoyodyne-ifd.434.55; the supervisor''s maintenance pass answers every restart request, declining the scheduler, a part down, moving or left down, and everything while restarts are held); the closing paragraph of Status and the staleness line under Deferred (nothing acts on staleness and the supervisor reads none); and questions 4, 6 and 8 of The ten questions, ruled, which still said a restart request was inert until yoyodyne-ifd.413, that the supervisor reads staleness, and that a trigger names no model. Every other question was re-read against these paragraphs and still agrees; nothing else changes.'
+approved:
+    policy: approvals.designs
+    revision: 21
+    by: harness
+    at: 2026-12-09T01:06:56.544312Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5761, for document-5761.1 under the automatic approval policy
 ---
 # The program manager: one role type, one lane per instance, requests batched to the Lead Product Manager
+
+Part of: conversations
 
 ## What this is for
 
