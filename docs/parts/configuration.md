@@ -6,21 +6,21 @@ supports:
     - design-document-upkeep
 covers:
     - internal/config
-checked_at: e94bdc286642c39ed7726306c490ad1ff181eb35
+checked_at: 162fb8826971c82c20706cac8bae77bec616d8be
 built: built
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T07:55:03.071811Z
-    reason: The split of the agents configuration guide (yoyodyne-t67d) landed a tenth guide, conversations-and-reach, which names this part description as its parent. A parent must link to what sits under it, so this adds the one missing line. The rest of the section is unchanged from main e94bdc28.
+    at: 2026-12-09T02:17:54.700881Z
+    reason: 'Nine documents name this part description as the one they sit under but have no link from it: five designs and four decision records. A parent must link to what sits under it, so this adds two entries linking them. Every other line of the section is unchanged from main 162fb882.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-08T07:55:03.071811Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5607, for document-5607.1 under the automatic approval policy
+    at: 2026-12-09T02:17:54.700881Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5794, for document-5794.1 under the automatic approval policy
 ---
 # Configuration
 
@@ -63,6 +63,11 @@ When a configuration fails its checks, every problem is reported at once, not on
 Nearly every other part reads it. The scheduler reads the developer slots, their preferences, the queue reading interval, the failure brake, and the limit on pull requests waiting for a person. Developer runs read the check lists and time limits, the usage limit waits, and the models. The merge queue reads its switch, its checks, its batch size, and when a step is overdue. The main branch check reads its commands and schedule, and the checks it reads from the forge instead with their wait limit. The provider adapters read the providers, accounts, models, effort, and what a Claude Code or Codex invocation is given beside its prompt. Research and outside files read their own sections. The reviewer's copy of a change and the size check in front of the checks both read the review limits, so they always agree.
 
 The part descriptions folder is one fixed folder, `docs/parts`, and not a setting, and it is not among the protected document folders, so a developer whose change makes a description untrue may correct it.
+
+The designs and decision records that sit under this description:
+
+- Designs: [the machine home](../designs/machine-home.md), where the harness keeps everything that is not the repository; [configurable workflows](../designs/configurable-workflows.md), the project's own delivery steps run over trusted actions; [portable agent configuration](../designs/portable-agent-configuration.md), how the shipped bundle is copied into a project and what it may change; [project groups](../designs/project-groups.md), several repositories sharing one intent and one set of management roles; and [workflow diagrams](../designs/workflow-diagrams.md), drawing a project's workflows on request.
+- Decision records: [authority by capability](../decisions/authority-by-capability.md), why what a role may do is held in code rather than named in configuration; [which limits stay in code](../decisions/limits-held-in-code.md); [the program manager as a shipped bundle](../decisions/program-manager-is-a-shipped-bundle.md); and [role configuration changes stay in the repository](../decisions/role-configuration-changes-stay-in-the-repository.md), how a role changes a setting it owns.
 
 The guides for someone changing a project's configuration sit under this description, one per group of settings. A guide may name code outside this part's folder, because its list of code only decides which guides are checked again when that code changes:
 
