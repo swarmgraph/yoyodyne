@@ -7,28 +7,20 @@ supports:
 covers:
     - internal/chat
     - internal/contextbundle
-checked_at: 23c9ddfb85aaddea1240ff6c42d897d469f1aec6
+checked_at: 1911fe5a3d01cbbb15b9dc2c6b6e80f559238859
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-03T20:44:20.993754Z
-      reason: 'Next part description for the part descriptions work, after provider adapters: conversations. Written from the chats folder''s own map, the briefing assembly and the briefing fitting code, read at main e106835d5c88. Covers the chats and context bundle folders. Rules taken only from the folder''s map are marked as such, and the conversation code not yet read is listed as not yet covered.'
-    - action: amended
-      by: architect
-      at: 2026-12-07T01:07:46.279822Z
-      reason: 'Approves the developer''s proposal from yoyodyne-r67g (amendment-8b166f6f): rule 11 now says a work item''s briefing gives covering part descriptions first, then guides, then every other covering document, as decision 1 of the documents pass design asks and the ordering code in that item does. No other rule changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-12-03T20:44:20.993754Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4877, for document-4877.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-12-07T01:07:46.279822Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5243, for document-5243.1 under the automatic approval policy
+revision: 2
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-09T01:53:11.663498Z
+    reason: 'Adds links down to the thirteen documents that name this part description as their parent on main at commit 1911fe5a3d: four designs, two decision records and seven guides. It linked to none of them. The eight existing points are unchanged, and the covered code list is given unchanged in full.'
+approved:
+    policy: approvals.designs
+    revision: 2
+    by: harness
+    at: 2026-12-09T01:53:11.663498Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5787, for document-5787.1 under the automatic approval policy
 ---
 # Conversations: how a management role is spoken to, turn by turn, and what each turn is briefed with
 
@@ -76,6 +68,20 @@ Rules 1 to 6 are stated as the chats folder's own map states them; the conversat
 - The recurring triggers in the orchestrator and the command line, which open a pass, wake the role and record misses.
 - The reading helper, MCP calls, run inspection and factory health observations, each carried out when a role asks for one.
 - The document check, which holds every written document to the coined words and link rules.
+- The documents filed under this part, which say in more detail how parts of it were decided, built and used:
+  - [The architect loop: a windowed pass over what landed, reconciling decisions against documents first](../designs/architect-loop.md)
+  - [MCP tools through the harness: a role asks, the harness checks, calls and records, and no agent holds a server](../designs/mcp-tools-through-the-harness.md)
+  - [The program manager: one role type, one lane per instance, requests batched to the Lead Product Manager](../designs/program-manager.md)
+  - [Tools: one interface for what the harness does on a role's behalf](../designs/tool-interface.md)
+  - [The architect's conversation reads one clean checkout of main, with the reviewer's access and no more](../decisions/architect-reads-a-clean-checkout.md)
+  - [A role sees a one-line summary of every memory and loads the full text of the ones it asks for](../decisions/loading-memories-on-request.md)
+  - [The conversation](../guides/conversation/the-conversation.md)
+  - [How fresh the conversation's picture is, and how to refresh it](../guides/conversation/how-fresh-the-picture-is.md)
+  - [The conversation from Slack and on a terminal](../guides/conversation/slack-and-the-terminal.md)
+  - [Steering the work, and directives](../guides/conversation/steering-the-work.md)
+  - [Proposals, and keeping the backlog true](../guides/conversation/proposals-and-the-backlog.md)
+  - [Talking to the other agents](../guides/conversation/the-other-agents.md)
+  - [Program managers](../guides/conversation/program-managers.md)
 
 ## Where its code is
 
