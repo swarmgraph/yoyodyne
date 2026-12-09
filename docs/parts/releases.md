@@ -10,24 +10,23 @@ covers:
     - scripts/cut-release.sh
     - scripts/cut-release-test.sh
     - scripts/release-body.sh
-    - scripts/release-notes-test.sh
     - .github/workflows/release.yml
     - .github/release-notes-preamble.md
-checked_at: 73922587ea0e3c686c71460df6b51f7b6314b69b
+checked_at: 32abeb6398f12a7bc3db1b2c8c9907894ca3b742
 built: built
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-08T10:57:08.608737Z
-    reason: 'For the placement work under the document set epic (yoyodyne-okuj): the alpha releases design needs a parent whose code list holds its own, and no part description covered the release scripts. Written from main 73922587 after reading the three scripts, the release workflow and the install text. The harness''s release cut and the release command are named in words, not covered, because they were not read.'
+    at: 2026-12-09T01:49:06.080937Z
+    reason: 'Placement work under the document set epic (yoyodyne-fq4h): two documents name this part as their parent, the alpha releases design and the guide to cutting a release, and the part linked to neither. This adds one point linking both and leaves the existing points word for word. The covered-code list is unchanged except that a repeated entry for scripts/release-notes-test.sh is removed.'
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-08T10:57:08.608737Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5629, for document-5629.1 under the automatic approval policy
+    at: 2026-12-09T01:49:06.080937Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5784, for document-5784.1 under the automatic approval policy
 ---
 ## What the part does
 
@@ -59,6 +58,7 @@ It does three things:
 - The Makefile's `check` and `dist-verify` targets.
 - The forge's command line, optional, which the cut uses to ask whether the default branch is protected and to open the readiness pull request.
 - The harness's own release cut, which runs the cut script in its mode, and the releases guide, `docs/releases/README.md`, which says what a release's notes hold.
+- The documents filed under this part: [the alpha releases design](../designs/alpha-releases.md), which says how alpha versions are cut and published, and [the guide to cutting a release](../guides/developing-yoyo/cutting-a-release.md), which walks a person through a cut.
 
 ## Where its code is
 
