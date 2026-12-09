@@ -9,119 +9,25 @@ covers:
     - internal/health
     - internal/runinspect
     - internal/runrecover
-checked_at: cf26a4be719f10258f1298f71e3e10c4d46a2d4d
+checked_at: dff2bb5a0b090aae8e99562aa82cc0f9752b0d98
+parent: status-and-factory-health
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-10-05T00:33:22.166145Z
-      reason: 'yoyodyne-3xd: specify shared lifecycle recovery, fresh standing health for both managers and evidence-backed pass completion; preserve run ownership, interrupted phase and truthful workflow history without changing product intent.'
-    - action: amended
-      by: architect
-      at: 2026-10-13T17:44:18.572813Z
-      reason: 'yoyodyne-ab2: adds the callable evidence and recovery contract the development manager asked for, and the development-manager, architect and shared prompt rules the operator assigned on October 4, with the split between prompting and code, six bounded slices and outcome scenarios (a) to (h). Rewritten after the reviewer refused document-827.1: adoption of the prompt rules is a developer item that writes the live persona files and their templates through a reviewed run, never a step handed to the operator; the results section uses plain words only; every item is named by what it is.'
-    - action: amended
-      by: architect
-      at: 2026-10-15T11:37:50.437694Z
-      reason: 'Amendment promised by the stopped-run recovery design (yoyodyne-gtx, closed): the closed list of run.recover actions and of run.verify expected states becomes one list with the development manager''s decisions in stopped-run-recovery step 3, with one carrier, stop binding and the item''s recovery budget; the recovery-policy reconciliation line now says it was folded into stopped-run-recovery.'
-    - action: amended
-      by: architect
-      at: 2026-10-17T07:52:00.052569Z
-      reason: 'Answers the reviewer''s report on the recovery tool (yoyodyne-06m, report-4a9bc4d0): releasing a reservation applies only to a finished run with no worker that still holds a developer slot, the item''s claim or file reservations, and is refused otherwise; scenario (c) is recast as an in-flight run with no worker, answered by a wait, a continuation or an unresolved hold. Also folds in the worker identity correction (amendment-6a24ecf3: the build and the run and attempt come from a record beside the run lease, not from the process) and the program-manager grant decided for yoyodyne-nmj (every instance of the role holds the four read capabilities). This carries the substance of amendment-efb09026 and amendment-6a24ecf3.'
-    - action: amended
-      by: architect
-      at: 2026-10-21T06:50:02.953263Z
-      reason: 'Approves amendment-5e6136b8 and answers report-4cf5c3a6: a worker''s identity adds the time its program began, each program records its own start so readers in other processes can tell an earlier program in the same process from the current one, every reader applies one rule, and a starting program releases its earlier program''s leases through the ordinary lease path.'
-    - action: amended
-      by: architect
-      at: 2026-10-22T17:09:26.990337Z
-      reason: Replaces the retired phrase for the operator's pause in the preserved-run recovery section with the terms register's wording, as part of replacing the coined vocabulary in the governed documents (yoyodyne-ifd.437.21); nothing else in the design changes.
-    - action: amended
-      by: architect
-      at: 2026-10-24T23:58:17.208001Z
-      reason: 'Carries the revision the forward progress design (yoyodyne-ifd.428.112) and the review of lifecycle states (yoyodyne-ifd.428.113) both promised: health.observe reports every item''s state and the forward progress problems, the recovery tool names who acts and accepts the harness for its bounded acts while the development manager is unavailable, a third use of the same act on the same failure is refused, and the unresolved hold becomes a wait that keeps the stop listed.'
-    - action: amended
-      by: architect
-      at: 2026-11-20T05:11:51.845998Z
-      reason: 'Rewords the section on recovering a preserved run in plain words, as part of replacing the coined vocabulary in the governed documents (yoyodyne-ifd.437.21): the word the operator retired on November 8 becomes the checks a change must still pass, and joined terms become ordinary phrases. What the section requires is unchanged.'
-    - action: amended
-      by: architect
-      at: 2026-11-20T06:58:51.978699Z
-      reason: 'Answers the reviewer''s report on the run index (report-593493eb) with the ruling of November 15, 2026: a run record that cannot be parsed keeps counting as possibly running, and every health observation now shows it as a problem the development manager owns, naming the file, with no reader changing the file. Also replaces two joined terms in this section with plain words. Written from a read of the design at main 329c6023; the rest of the document is unchanged.'
-    - action: amended
-      by: architect
-      at: 2026-11-20T09:31:17.155022Z
-      reason: 'Rewords this section in plain words, as part of replacing the coined vocabulary in the governed documents (yoyodyne-ifd.437.21): the word the operator retired on November 8 becomes the checks the change must still pass, as in the preserved-run recovery section, and the shorthand for the observed steps, finished and unfinished records, in-flight runs and the record format becomes ordinary words. What the section requires is unchanged. Written from a read of the whole design at main 00f2a55a.'
-    - action: amended
-      by: architect
-      at: 2026-11-23T23:53:42.645941Z
-      reason: 'Sent again after review of run-b956df79: the section no longer cites the program manager design for a rule it does not yet state. It names that design''s November 21 wording as replaced beside the October 17 decision, and says which design decides meanwhile. The lane rule itself is unchanged: internal/chat/runinspect.go and health.go refuse any instance outside factory-flow. Read at main 1998757b3508.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T22:04:28.275767Z
-      reason: 'yoyodyne-ihd7.8: names the code this design covers, so a reader can go from the design to the code it describes. The health observation, run inspection and run recovery folders were each confirmed at main cf26a4be719f. The chat files the design names were not listed this turn, so they are left out. The design''s text is unchanged; this section is sent back word for word.'
-approvals:
-    - revision: 0
-      by: operator
-      at: 2026-10-05T00:33:22.166145Z
-      reason: approved by the operator in conversation chat-11558d325e9a214ebfd00bb4a0012750, turn 135, for the document the architect wrote there (document-135.1)
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-10-13T17:44:18.572813Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 832, for document-832.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-10-15T11:37:50.437694Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1006, for document-1006.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-10-17T07:52:00.052569Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1134, for document-1134.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-10-21T06:50:02.953263Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1397, for document-1397.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 5
-      by: harness
-      at: 2026-10-22T17:09:26.990337Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1500, for document-1500.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 6
-      by: harness
-      at: 2026-10-24T23:58:17.208001Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1665, for document-1665.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 7
-      by: harness
-      at: 2026-11-20T05:11:51.845998Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3155, for document-3155.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 8
-      by: harness
-      at: 2026-11-20T06:58:51.978699Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3159, for document-3159.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 9
-      by: harness
-      at: 2026-11-20T09:31:17.155022Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3167, for document-3167.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 10
-      by: harness
-      at: 2026-11-23T23:53:42.645941Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3776, for document-3776.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 11
-      by: harness
-      at: 2026-12-03T22:04:28.275767Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4945, for document-4945.1 under the automatic approval policy
+revision: 12
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-03T22:04:28.275767Z
+    reason: 'yoyodyne-ihd7.8: names the code this design covers, so a reader can go from the design to the code it describes. The health observation, run inspection and run recovery folders were each confirmed at main cf26a4be719f. The chat files the design names were not listed this turn, so they are left out. The design''s text is unchanged; this section is sent back word for word.'
+approved:
+    policy: approvals.designs
+    revision: 12
+    by: harness
+    at: 2026-12-09T01:04:40.548207Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5760, for document-5760.1 under the automatic approval policy
 ---
 # Purpose and scope
+
+Part of: status-and-factory-health
 
 This design serves the approved management and supervision goals through the management-and-supervision and program-manager designs. It specifies Fresh factory-health evidence and accountable scheduled-pass completion (yoyodyne-3xd). It changes neither product intent nor role authority.
 
