@@ -9,37 +9,20 @@ covers:
     - internal/dashboard/token.go
     - internal/dashboard/readiness.go
     - internal/dashboard/listen_shared.go
-checked_at: 16ec9254595b001e0fe9928404984ac7ca3f0d9d
+checked_at: 4e64d95d9de8c1e236fe476562c6679933dc7f42
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-03T20:57:28.471548Z
-      reason: Part description for the dashboard under the part descriptions item (yoyodyne-ufy5) of design document upkeep. Written from six code files in the dashboard folder read at main 63886c302fce on December 3, 2026; it covers only those files and says which files in the folder were not read.
-    - action: amended
-      by: architect
-      at: 2026-12-04T04:27:34.412897Z
-      reason: 'yoyodyne-vq6b: the Blocked list design revision for this item landed at 60b0586f. The dashboard part now says where the Blocked list''s groups and counts are worked out (the read model''s code for blocked groups, checked at main ab25ef7bd2), that the page only shows them, and that the December 3 rules (an entry listed under a role only when that role''s pass will start for it, and reports not yet handled listed apart) are not built yet and come with the build piece yoyodyne-tg17. Only this section changes.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T05:38:45.960298Z
-      reason: 'yoyodyne-9515.2: the dashboard page design pass landed on main at 81cc0faf and now sets the main page''s section order, its one way to fold a list, how many rows a list shows on load, its labels and its one time format. This section now says so and names the four fixes it lists as not built yet. The Blocked list bullet also follows the Blocked list design''s third revision, which gives program managers one group in the list of reports. Written from main at 16ec925459. Only this section changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-12-03T20:57:28.471548Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4899, for document-4899.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-12-04T04:27:34.412897Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5069, for document-5069.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-12-04T05:38:45.960298Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5074, for document-5074.1 under the automatic approval policy
+revision: 3
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-09T02:11:19.149127Z
+    reason: 'yoyodyne-fq4h: four designs name this part as their parent, and it linked only two of them. This adds one entry linking the other two: the observability and dashboard design and the browser tests design. Every other line in the section is unchanged, and the covered code is restated whole. Checked against main at 4e64d95d.'
+approved:
+    policy: approvals.designs
+    revision: 3
+    by: harness
+    at: 2026-12-09T02:11:19.149127Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5791, for document-5791.1 under the automatic approval policy
 ---
 # Dashboard
 
@@ -69,6 +52,7 @@ The readings it serves are: the standing (what is running and waiting), the owne
 
 ## What it connects to
 
+- **The designs under this part.** [The observability read model and dashboard design](../designs/observability-and-dashboard.md) is the design the dashboard was built from: one read model that every surface shows, and a local page that shows it and takes only the operator's own decisions. [The browser tests design](../designs/dashboard-browser-tests.md) says how the page's layout is checked in a real browser and who runs those checks. The page design pass and the Blocked list design are linked in the entries below.
 - **The read model.** The server is handed the read model through a small interface with one method per reading, which is what lets tests drive the security rules without a state directory. The dashboard never reads the tracker itself; work items and the backlog come from the read model.
 - **The page design.** The main page's sections and their order, the one control that folds a list, how many rows a list shows when the page loads, its labels and its one way of writing a time are set by [the dashboard page design pass](../designs/dashboard-page-design-pass.md). Of the four fixes that design names, the first two are built: handed back merge queue entries leave the waiting list, and every list folds by one button in its heading, shows at most ten rows until "Show all N" is pressed, keeps how the operator left it across the page's rereading, and reads down in one column, with the list behind a figure opened only by "List the N items" and a work item's card naming the fields its record does not hold in one last "Not recorded" line. The third is built too: the page opens on Waiting on you, the Blocked list's group of what the operator can move now with its steps and decision buttons, and the header carries one link to it, "Waiting on you: N"; the band of tiles is gone; Where the work stands no longer counts what is running or what landed; the Blocked list's other groups are their own section, Waiting on a decision; the reports not yet handled, each account's usage reading, and the operator's interventions are in the sections that design places them; and each figure is shown in one section only. The browser tests' record of the order, `sections.json` under the browser folder, follows it. The fourth is built too: the problem kinds read Not working, Stalled, Slowed and Cleanup after finished work; the header says when the page last read the harness and how long ago, and says "this reading is out of date" with why rather than a bare marker; every value the read model stores as a code, such as a run's stage, a problem's kind, or a program manager's status, is shown through one table of words in the page's words script (`page-words.js` in the assets folder), which a Node test holds to the read model's lists; that script also holds the page's one way of writing a moment, "14:05 PST" or "Dec 2, 14:05 PST", and its one way of writing a duration, "2 hours 5 minutes"; and a merge queue line names a work item by its title before its identifier. Those fixes change the page's script and style, and the read model where that design says so; the server files this description covers change only where a fix adds or moves an answer the page asks for.
 - **The Blocked list.** The Blocked list's groups, their order and their counts are worked out once, in the read model's code for blocked groups, as [the Blocked list design](../designs/blocked-list-groups.md) sets them, and the page's script only shows them; neither the server nor the script groups or counts an entry. The rules that design added on December 3, 2026 are built the same way: the read model lists an entry under a role only when that role's pass will start for it, and lists reports not yet handled apart, in `report_groups` with their own groups and count, one group holding every program manager's reports. The page's script draws that list in its own section, Reports not yet handled, closed on load, and says each of its entries is a report not yet handled, never blocked; the reports outside the open epics are counted once, in that group's heading, apart from the work outside them.
