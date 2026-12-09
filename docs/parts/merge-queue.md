@@ -8,20 +8,20 @@ covers:
     - internal/orchestrator/mergequeue*.go
     - internal/runstate
     - internal/gitworktree
-checked_at: d91bde5224fac13c74b7166f841be799ef43e3a1
+checked_at: 4e64d95d9de8c1e236fe476562c6679933dc7f42
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T01:03:56.285372Z
-    reason: 'Ends the last overlap between part descriptions (yoyodyne-wmn3): the merge queue part and the developer runs part both covered the whole orchestrator folder. At main d91bde52 every merge queue source file in that folder matches internal/orchestrator/mergequeue*.go, so the merge queue part now covers only those, and its code section says so. A list of files one by one was rejected because it would not fit the 50-path limit on what a document covers. The rest of the part is unchanged.'
+    at: 2026-12-09T02:08:24.070317Z
+    reason: 'Placing documents under their parents (yoyodyne-fq4h): at main 4e64d95d eight documents name the merge queue part as their parent and it linked none of them. One point is added at the end of ''What it connects to'' linking all eight; the eight existing points are unchanged word for word, and the covers list is sent unchanged in full.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-08T01:03:56.285372Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5520, for document-5520.1 under the automatic approval policy
+    at: 2026-12-09T02:08:24.070317Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5789, for document-5789.1 under the automatic approval policy
 ---
 # The merge queue
 
@@ -63,6 +63,7 @@ Each rule says what it rests on: the worker code read at main c7fcdb85e044, or o
 - The development manager: entries the queue stopped on, changes set aside, and changes withdrawn twice come to her list. She can release the entry at the head, retry, hand back, or admit a set aside change again.
 - Status and the dashboard: they show each queue's entries in the order chosen, with the rule that placed each one, what holds it, and what it waits on.
 - Restarts: a session moving onto a new build gives queue passes a short time to finish their step, and a pass cut short records a wait, not a stop.
+- The other documents filed under this part: the designs [merge queue: landing through GitHub](../designs/merge-queue-landing-through-github.md), [how the merge queue lands more than one change an hour](../designs/merge-queue-pace.md), [getting an approved change that no longer merges back onto main](../designs/approved-changes-that-no-longer-merge.md), [integrating to a local branch](../designs/integrating-to-a-local-branch.md) and [working alongside other contributors](../designs/working-alongside-other-contributors.md); the decision record [documents and code stay in one merge queue](../decisions/documents-and-code-in-one-merge-queue.md); and the guides [landing an approved change](../guides/work/landing-a-change.md) and [team mode scope](../guides/team-mode/team-mode-scope.md).
 
 ## Where its code is
 
