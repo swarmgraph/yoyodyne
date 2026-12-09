@@ -16,22 +16,22 @@ covers:
     - internal/orchestrator/headerlanding.go
     - internal/staleness
     - internal/doctree
-checked_at: 0987fe097e4e00b81a124bd1d59113f4aeec6768
+checked_at: 8e7818ee1d36ac7348cd55d1f8f5937949347ae4
 built: partly built
 parent: documents
 status: active
-revision: 21
+revision: 22
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T17:44:44.058839Z
-    reason: 'yoyodyne-fq4h: giving every guide a parent. Three guides split from the operations guide (setting up, starting and stopping, and the supervisor''s maintenance pass) have no part description that fits their readers, and no part description covers the supervisor, the maintenance pass, the launch agent, setup or yoyo doctor. This rules that a new part description, supervisor, takes that code and those three guides, written by the architect from the code before the guides name it. It also corrects the count of part descriptions, which has grown past 17. The rest of the section is unchanged, and the covers list is restated in full without change.'
+    at: 2026-12-09T02:25:21.242548Z
+    reason: 'yoyodyne-ny8m, reviewer finding 1: decisions 15 to 17 were moved word for word into the child design documents-pass-what-is-shown, which landed at 14:19 PST on Dec 8. This replaces them here with one section linking that child under the same numbers, so the same text no longer stands in two places and the parent links its child as the tree check requires. The build pieces list is brought up to date from main at cbe42fd4, piece 18 is added to it, and the reviewer''s checks for pieces 8 to 10 point to the child. Decisions 1 to 14 and the section on size are unchanged.'
 approved:
     policy: approvals.designs
-    revision: 21
+    revision: 22
     by: harness
-    at: 2026-12-08T17:44:44.058839Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5701, for document-5701.1 under the automatic approval policy
+    at: 2026-12-09T02:25:21.242548Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5798, for document-5798.1 under the automatic approval policy
 ---
 # One pass over the whole document set
 
@@ -312,38 +312,9 @@ Rejected: putting such a document on the list of documents due for it as needs u
 
 `yoyo document tree [id]` prints the tree from any document down, each with its level, size against its limit, built value and state.
 
-### 15. Contradictions are counted, never refused
+### 15 to 17. What is shown: contradictions, held documents and the tree page
 
-After a document lands, the quick check that already runs then asks one more question on the lightest model: does this document contradict any of its ancestors, and does any direct child contradict it? It is handed the document, its chain of ancestors and its direct children. This costs a few cents for a design and about 15 to 20 cents for the overview, whose children are the 17 parts and the brief.
-
-A contradiction marks the lower of the two documents as needs update on its existing upkeep record, with both passages and the commit they were read at. It is not a new kind of waiting record: it is a finding on the record that already says where a document stands. Nothing refuses a change or a landing for a contradiction, so code can move first and the documents follow.
-
-The count is shown:
-
-- at the top of every role's turn, naming those that cover code in the role's current item, with how many are held (decision 16);
-- in a developer run that touches code a contradicted document covers, quoting the two passages;
-- on `yoyo status` and the dashboard summary;
-- on the Design Documents page, beside each document.
-
-The fixes are worked by the upkeep run out of the weekly document budget and land through the document landing route, never through developer slots.
-
-### 16. Held until epic mode ends
-
-While epic mode is on, a document that needs review or needs update and that no open epic covers, by the same inside test the upkeep pass applies (it neither answers an epic's work nor covers code an epic member touches), is labelled `held until epic mode ends` beside its state, everywhere it is shown: the tree page, `yoyo document due`, status and the count of contradictions in each turn. The label says how it is released: the operator runs `yoyo document update <name>`, or an epic covering its code is named or extended. `yoyo document due` uses the same words instead of its present ones.
-
-Held documents are counted apart: the page summary says how many need work, how many of those can be worked now and how many are held, with their sizes; each branch's count says how many of its documents are held.
-
-### 17. The tree page
-
-The Design Documents page shows the tree. Every branch opens and closes with a caret, closed below level 1 at first. A summary at the top says at a glance how much needs work, split as in decision 16. Filters show only documents needing review, only those needing update, or either, and a switch beside them shows only what can be worked now. Each line shows the document's built value first, then its state, its size against its limit and its contradictions. The page reads the open epics' scope for the inside test of decision 16 from the same read model status uses.
-
-**Where the tree's shape and counts are worked out.** The read model works out the tree, and the page only shows it. That covers which documents are children of which, the branch of documents not placed yet, and every count shown on a branch: how many need work, how many contradict another document, and how many are held until epic mode ends. It reads parents the same way the tree check does, through `internal/doctree`. The Design Documents page, `yoyo status` and `yoyo document tree` all show what the read model hands them, so the three can never disagree about a count. On main at 55470d45 the page still builds the tree and its counts in its own script (`internal/dashboard/assets/documents.js`), from the flat list of documents. Each piece that touches these counts moves its part into the read model: piece 9 moves the tree's shape and the branch not placed yet, piece 8 the count of contradictions, and piece 10 the held counts. None of them adds counting to the script. Rejected: leaving the counting in the script, because then `yoyo status` and `yoyo document tree` would each need a second copy of the same rules, and the copies would drift apart.
-
-**Where a line's name leads (yoyodyne-e749).** A document's name on a tree line is a link that opens, in a tab of its own, the dashboard's own page for that one document: `/documents/<id>`, where the id is the document's file name without its extension. That page shows the document as the target branch holds it, at the same commit the tree page's reading was taken at and names, so the two never disagree. It reads the file through the same Git read the tree page's reading already uses, never from the project's checkout. It shows the header fields, the whole text as it is written, and that commit; it does not turn the Markdown into formatted text. The page itself is served without the token, as `/documents` is today, and its content is read from `/api/documents/<id>`, which the token guards like every other reading. Because the token is kept in the browser's local storage, a new tab already has it. An id that names no active document gets the same answer the dashboard gives for any path it does not serve. The editor link (Open) and the comparison link (Compare) the line has today stay beside the name, unchanged.
-
-Rejected: linking the name to GitHub's view of the file, because a project with no GitHub remote, or one that lands work on a local branch, would get a dead link, and it needs the network. Rejected: leaving the editor link as the only way in, because it depends on an editor being set up on the machine reading the page. Rejected: showing the Markdown formatted, because that needs either a pinned outside library or a renderer of our own to keep up, and the text as written is readable; that can be decided later without changing the address.
-
-A reviewer can check, from the change alone: the name on every tree line links to `/documents/<id>` in a new tab; the document page and the tree page name the same commit; nothing on the document page reads the project's checkout; `/api/documents/<id>` refuses a request without the token; an unknown id gets the answer for a path the dashboard does not serve; and the Open and Compare links are unchanged. This is about 250 changed lines with its tests, sized as one item on its own. For the counts, a reviewer can check that the change adds no counting of children, contradictions or held documents to `documents.js`, and that status and the page show the same figures for the same commit.
+[Documents pass, what is shown](documents-pass-what-is-shown.md) holds decisions 15, 16 and 17, under the same numbers and in the same words: a contradiction between a document and its parent or children is counted and never refused (15); a document needing work that no open epic covers is labelled held until epic mode ends (16); and the Design Documents page shows the tree, whose shape and counts the read model works out (17). They moved there on December 8, 2026, so that this design stays under the 60 KB limit for its level. A citation of decision 15, 16 or 17 of the documents pass means that design.
 
 ## Size of the moving pieces
 
@@ -357,31 +328,32 @@ Whether text that is only moved or deleted should count the same as new writing 
 
 ## Build pieces
 
-Pieces 1, 2, 3, 4, 15, 16 and 17 are on main, read at db8b0f6508. Pieces 5 to 14 are not built. The numbers below stay as they were when the pieces were first named, so items and other sections that cite them still find them; pieces 15 to 17 were added for the placement pass of decision 4.
+Read at cbe42fd4 on main. Pieces 1 to 5, 7 to 9 and 15 to 18 are on main. Pieces 6, 10, 11, 12 and 13 are partly built, and piece 14 is not built. The numbers below stay as they were when the pieces were first named, so items and other sections that cite them still find them; pieces 15 to 17 were added for the placement pass of decision 4, and piece 18 by decision 14.
 
 1. **Guides under the document check (about 550 lines, Go).** The `guide` kind and its home; the loader and the upkeep map reading guides; the check after each landing and the upkeep run including them; a developer's change allowed to edit a guide; the reviewer and runs handed covering guides; tests. It moves no guide. On main.
 2. **Checking paths written in code formatting (about 300 lines, Go).** Decision 2 in `internal/doclink`, under `make test`, with the broken paths it finds on main mended in the same change. On main.
 3. **Short headers, the built field and the parent line (about 600 lines, Go; the piece that shortens headers, yoyodyne-qrsk, reshaped).** Decisions 3 and 4, the `parent` field of the document write and the `Part of` line the harness writes under each title, in the artifact loader, the write action, the upkeep map, the page and `yoyo document`, with tests. A revision of [the artifact contract](artifact-contract.md) follows it. On main.
 4. **The overview kind, the history folder and retiring (about 450 lines, Go).** The `overview` kind at `docs/overview.md`, owned by the architect with the operator's approval; the loader reading `docs/history` so retired ids resolve; the retire action of the document write with its refusal while links remain; tests. On main.
-5. **The tree check and yoyo document tree (about 600 lines, Go).** Decision 14 under `make test`, reporting until every document is placed, the history rule and the chain printed by `yoyo document covers`. Needs piece 4.
-6. **Moving history (about 300 lines; the docs README piece, yoyodyne-ouh4, reshaped).** Decisions 7 and 9: delete `docs/docs-map.md`, link the overview first from `README.md`, move `docs/diagnoses` under `docs/history`, repoint the Go comments that cite an account, name the overview in `internal/contextbundle/product.go`. `docs/releases`, the release scripts and the release cut are not changed. The moved files count only their changed lines. Needs piece 5.
-7. **Size told up front (about 300 lines, Go).** Decision 12's line handed with every document to every editor, with a test for each kind of editor. Needs piece 3.
-8. **Contradictions counted (about 600 lines, Go).** Decision 15: the added question in the quick check, the finding on the upkeep record, and the count in every turn, developer runs, status, the dashboard summary and the page. Needs piece 5.
-9. **The tree page (about 550 lines, Go and the page).** Decision 17 with its browser tests. Needs piece 5.
-10. **Held until epic mode ends (about 300 lines, Go).** Decision 16 on the tree page, `yoyo document due`, status and the turn's count, with the page's switch and the held counts. Needs pieces 8 and 9.
-11. **The configuration moves,** one item per file, split further as the section on size says. Each moved file names its parent. Needs piece 1.
-12. **The operations.md split,** about 19 items as the section on size says. Each new guide names its parent. Needs piece 1.
-13. **The other long guides,** one item per guide over 60 KB, the level 2 limit, split further where a trim passes about 1,200 changed lines. Each guide names its parent in the change that moves it. Needs piece 1.
-14. **The small things (about 200 lines),** decision 10, including moving the files in `docs/experiments` to `docs/history/experiments`, each renamed by its subject in the same move. Needs piece 5 for the move of the experiments.
+5. **The tree check and yoyo document tree (about 600 lines, Go).** Decision 14 under `make test`, reporting until every document is placed, the history rule and the chain printed by `yoyo document covers`. Needs piece 4. On main, in `internal/doctree` and `internal/cli/documenttree.go`.
+6. **Moving history (about 300 lines; the docs README piece, yoyodyne-ouh4, reshaped).** Decisions 7 and 9: delete `docs/docs-map.md`, link the overview first from `README.md`, move `docs/diagnoses` under `docs/history`, repoint the Go comments that cite an account, name the overview in `internal/contextbundle/product.go`. `docs/releases`, the release scripts and the release cut are not changed. The moved files count only their changed lines. Needs piece 5. Partly built. The accounts moved under `docs/history/diagnoses` on December 8, 2026, but three were copied there without being deleted from `docs/diagnoses`, so each now stands in both folders: `yoyodyne-ifd-432-25-18-license-step-said-once.md`, `yoyodyne-ifd-437-84-2b.md` and `yoyodyne-real-dolt-check.md`. Deleting those three copies outside the history folder finishes the move; it deletes no account, because each is kept in `docs/history/diagnoses`. Deleting `docs/docs-map.md`, linking the overview first from `README.md` and naming it in `internal/contextbundle/product.go` wait for the overview, which is not on main yet; until it is, the map is the only page that lists every document, so it stays.
+7. **Size told up front (about 300 lines, Go).** Decision 12's line handed with every document to every editor, with a test for each kind of editor. Needs piece 3. On main: `internal/artifact/size.go` words the line, and `internal/contextbundle` hands it with each document.
+8. **Contradictions counted (about 600 lines, Go).** Decision 15, in [Documents pass, what is shown](documents-pass-what-is-shown.md): the added question in the quick check, the finding on the upkeep record, and the count in every turn, developer runs, status, the dashboard summary and the page. Needs piece 5. On main.
+9. **The tree page (about 550 lines, Go and the page).** Decision 17 there, with its browser tests. Needs piece 5. On main.
+10. **Held until epic mode ends (about 300 lines, Go).** Decision 16 there, on the tree page, `yoyo document due`, status and the turn's count, with the page's switch and the held counts. Needs pieces 8 and 9. Partly built: the page shows the label and the split in its summary, and what remains is listed in that design under what is built.
+11. **The configuration moves,** one item per file, split further as the section on size says. Each moved file names its parent. Needs piece 1. Partly built: every file has moved into `docs/guides/configuration`, and `docs/configuration.md` is an index of 7,348 bytes. The artifacts configuration guide there (`docs/guides/configuration/artifacts.md`, about 69 KB below its header) is over the 60 KB limit and is still to be split by section.
+12. **The operations.md split,** about 19 items as the section on size says. Each new guide names its parent. Needs piece 1. Begun: setting up, starting and stopping, and the supervisor's maintenance pass are guides of their own, but `docs/operations.md` is still about 626 KB.
+13. **The other long guides,** one item per guide over 60 KB, the level 2 limit, split further where a trim passes about 1,200 changed lines. Each guide names its parent in the change that moves it. Needs piece 1. Partly built: the conversation, work, reporting, run-stop, developing-yoyo and Slack guides are in `docs/guides`, each under 60 KB. Two guides are still in `docs/` with no header and over the limit, and are this piece's: the guide to artifacts, goals and invariants (`docs/artifacts.md`, about 105 KB) and the authority inventory (`docs/authority-inventory.md`, about 115 KB). Each opens by naming its reader, so each is a guide by decision 1, and each takes the parent decision 11 gives it in the change that moves it.
+14. **The small things (about 200 lines),** decision 10, including moving the files in `docs/experiments` to `docs/history/experiments`, each renamed by its subject in the same move. Needs piece 5 for the move of the experiments. Not built: the five experiments are still in `docs/experiments`, and the team-mode coordination stub (`docs/team-mode-coordination.md`) is not yet folded into the team-mode scope guide.
 15. **Placements recorded as saying nothing new (about 150 lines, Go).** Decision 4's placement record in `internal/artifact` and `internal/staleness`: a revision whose text below the header is unchanged apart from the `Part of` line, and whose header differs only in `parent`, `built` and its form, raises `revision` and does not replace `changed` or `amended` or count in `since`. A test shows that a placed design leaves a part description that supports it, and a work item admitted against it, not stale. On main.
 16. **The weekly header landing writes built and the Part of line (about 250 to 350 lines, Go).** Decision 3's carrying of a recorded `built` value into a header that has none, the ordering that puts documents due only for a missing `built` last within needs review, and decision 4's rewriting of a `Part of` line that no longer matches the chain of parents, in `internal/orchestrator/headerlanding.go`, the check record, `internal/doccheck` and the landing's check and review instruction, which refuse any other change to the file. On main.
 17. **The guides already within the limit (about 300 lines).** Moved into `docs/guides` every guide not moved by pieces 11 to 13, such as `epic-mode.md`, `mcp.md`, `multi-account-quickstart.md`, `team-mode-scope.md` and `delivery-pipeline-baseline.md`, each with its header and parent, and repointed every link to them. `docs/examples` and `docs/slack` stay where they are, as decision 10 says, and the experiments move under piece 14. `docs/terms.md` and `docs/vocabulary-inventory.md` stay where they are. On main.
+18. **Covers patterns and the most specific entry (about 200 lines, Go).** Decision 14's pattern entries and the rule that the most specific entry covers a file, in `internal/doccoverage` and the document write's covers check in `internal/artifact/covers.go`. Needs piece 5. On main.
 
 The architect's own items, not build pieces: the placement pass of decision 4, under way since piece 15 landed; writing the overview, which piece 4 now allows, for the operator's approval; placing the part descriptions under it once it is approved; the part descriptions taking on the code no part covers, one part per write; the six merged designs of decision 5, in order; and retiring the two ended decisions of decision 3, one per write, now that piece 4 is on main and no link to either remains. The Lead Product Manager places the product home.
 
 ## Who owns it, restarts, and what anyone can see
 
-Each piece is a developer run or a document write through the ordinary route, so a restart leaves it where the route leaves any run or write. Once piece 5 lands, `yoyo document tree` shows what is placed and what is not. Once pieces 8 to 10 land, every role, status, the dashboard and the page show the count of contradictions and of held documents.
+Each piece is a developer run or a document write through the ordinary route, so a restart leaves it where the route leaves any run or write. Since piece 5 landed, `yoyo document tree` shows what is placed and what is not. With pieces 8 and 9 on main, every role, status, the dashboard and the page show the count of contradictions; once piece 10 is finished they show the count of held documents everywhere too.
 
 ## What is enforced in code, and what is left to roles
 
@@ -394,6 +366,6 @@ Enforced in code: the guide and overview kinds and their homes; links, anchors a
 - After piece 3, a new write produces a header with `revision`, `changed`, `approved`, `built` and `parent`, no list of revisions, and a `Part of` line under the title.
 - After piece 5, a document with two parents, a loop, or an edit under `docs/history` fails `make test` once every document is placed, and `yoyo document tree` prints the tree.
 - After piece 6, `docs/docs-map.md` is gone, `README.md` links the overview first, no file under `docs/diagnoses` remains, and `docs/releases` and the release scripts are unchanged.
-- After piece 8, a document contradicting its parent is marked needs update with both passages, and nothing is refused.
-- After piece 10, a document needing work outside every open epic shows `held until epic mode ends` on the page, in `yoyo document due` and in status.
-- After pieces 11 to 13, no file in `docs/guides` is over 60 KB, and `docs/configuration.md` is under 8 KB and still carries every heading a source file cites.
+- After pieces 8 to 10, what [Documents pass, what is shown](documents-pass-what-is-shown.md#what-a-reviewer-can-check) lists for them holds.
+- After pieces 11 to 13, no file in `docs/guides` is over 60 KB, no guide over 60 KB is left in `docs/`, and `docs/configuration.md` is under 8 KB and still carries every heading a source file cites.
+- After piece 14, no file is left in `docs/experiments`, and `docs/team-mode-coordination.md` is gone with its text in the team-mode scope guide.
