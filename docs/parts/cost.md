@@ -9,20 +9,20 @@ covers:
     - internal/readmodel/spend.go
     - internal/readmodel/ownerinterventions.go
     - internal/intervention
-checked_at: 800b0674cdbefab40765a6f4a4aa3b317f48e85f
+checked_at: a1d0687f245e3b5a9d16b474958bd836b7a7eb6b
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-09T01:17:22.438174Z
-    reason: 'Placing documents in the document tree (yoyodyne-fq4h): the cost part linked to none of the documents that name it as their parent. This adds links down to its two designs and its one guide, each with a few words on what it covers. The rest of the section and the code the part covers are unchanged.'
+    at: 2026-12-09T02:43:54.279596Z
+    reason: 'yoyodyne-fq4h: the cost-reduction design is being placed under this part by a revision waiting for the development manager. A parent must link to what sits under it, so this adds the link down now, and that placement can land without failing the tree check. Every other line of the section and the covered code are unchanged from main a1d0687f.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-09T01:17:22.438174Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5766, for document-5766.1 under the automatic approval policy
+    at: 2026-12-09T02:43:54.279596Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5806, for document-5806.1 under the automatic approval policy
 ---
 # Cost: how spend is recorded, kept apart by kind, and counted by the week
 
@@ -65,6 +65,7 @@ The documents under this part:
 
 - [Provider usage and cost](../designs/provider-usage-and-cost.md): what each call records, the four kinds of cost, and how totals keep them apart.
 - [Reading the providers' published prices](../designs/reading-published-prices.md): how the price list is filled without any developer run reaching the network.
+- [Reducing what the factory costs to run](../designs/reducing-what-the-factory-costs.md): what the harness reuses or skips so that work costs less, and how the saving is measured.
 - [What the work cost](../guides/reporting/what-the-work-cost.md): the guide to reading the cost figures on status and the dashboard.
 
 ## Where its code is
