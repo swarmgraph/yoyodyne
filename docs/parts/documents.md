@@ -7,21 +7,21 @@ supports:
 covers:
     - internal/artifact
     - internal/doctree
-checked_at: f62075ff072e24760e46fc5a3f59fff09e537a55
+checked_at: d20a006c585cb6078feb9e27ddf353395d4037c1
 built: built
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T17:09:59.288795Z
-    reason: 'yoyodyne-9jik: the split of this part description landed earlier today, and the one condition still unmet is that the document tree check is described. It is added here, beside the set it reads: a fourth thing the part does, rule 7 on which findings fail the tests and when, its connections, code, tests and two traps, and internal/doctree added to the code this part covers, which no other part description covers. Read from main at f62075ff.'
+    at: 2026-12-09T02:15:54.660046Z
+    reason: 'yoyodyne-fq4h: ten documents name this part description as their parent but it linked only to the documents pass design, so the tree check''s rule that each parent links to each child failed for nine of them. Adds two entries linking the three designs and six decision records filed under it; every other line is unchanged. Read from main at d20a006c.'
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-07T17:09:59.288795Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5453, for document-5453.1 under the automatic approval policy
+    at: 2026-12-09T02:15:54.660046Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5793, for document-5793.1 under the automatic approval policy
 ---
 # Documents: how the harness keeps, checks, approves and publishes them
 
@@ -56,6 +56,8 @@ This part does four things:
 - The invariants, written through this folder but kept in their own form in their own folder.
 - The link check, `internal/doclink`, which the tree check uses to read which documents a parent links to, and which holds every link outside docs/history to resolve.
 - Git, read through `internal/doccoverage`, for the files the tree check counts as code and for every change made under docs/history.
+- The designs filed under this part: [the artifact contract](../designs/artifact-contract.md), the shape and identity every document carries; [design document upkeep](../designs/design-document-upkeep.md), covered code, part descriptions and the check after each landing; and [a document tree for every project](../designs/document-tree-for-every-project.md), how a project's tree is built and held.
+- The decision records filed under this part: [design rulings land before closing](../decisions/design-rulings-land-before-closing.md); [directory indexes and stray identity](../decisions/index-and-stray-identity-governance.md); [Markdown as the source of truth](../decisions/markdown-source-of-truth.md); [one safe write proving containment](../decisions/safe-write-physical-containment.md); [staleness is worked out, never marked](../decisions/staleness-is-derived-not-marked.md); and [who approves a change to intent](../decisions/who-approves-a-change-to-intent.md).
 
 ## Where its code is
 
