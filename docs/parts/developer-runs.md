@@ -7,20 +7,20 @@ supports:
 covers:
     - internal/orchestrator
     - internal/execution
-checked_at: 0e118ec6b596ed4d961b62d758228a2a1540c75f
+checked_at: 61a93cbe36a0ce9afe51c50a50c42d7f60973a37
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T16:28:57.366909Z
-    reason: 'yoyodyne-wmn3, under decision 14 of the documents pass design: internal/developerslot was listed by both this part and the backlog order and scheduler part. It now belongs to the backlog part only, so this part drops it from what it covers and links to that part instead. Nothing else in the description changes.'
+    at: 2026-12-09T01:45:08.373064Z
+    reason: 'yoyodyne-fq4h: twenty-one documents name the developer runs part as their parent, and its ''What it connects to'' section linked to none of them. The five existing points stay word for word; one new point lists the designs, decision records and guides filed under the part, checked against main at 61a93cbe36a0. The covers list is sent again unchanged.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-07T16:28:57.366909Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5445, for document-5445.1 under the automatic approval policy
+    at: 2026-12-09T01:45:08.373064Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5780, for document-5780.1 under the automatic approval policy
 ---
 # Developer runs
 
@@ -52,6 +52,31 @@ A developer run takes one work item from claim to closure. It claims the item, c
 - The tracker, through the harness, for reading the item and writing notes and outcomes; a developer run never runs the tracker's command itself.
 - The reviewer, in its own session, and the merge queue, which takes an approved change where the queue is on.
 - The development manager, who decides about stopped runs; the code carrying out her decisions sits beside this part.
+- The documents filed under this part, each of which names it as its parent:
+  - Designs:
+    - [How the orchestrator code is split](../designs/orchestrator-boundaries.md), one admitted change at a time.
+    - [Execution routing](../designs/claude-execution-and-account-routing.md): pinned invocations, developer slots, and falling back safely to another provider.
+    - [Repository-confined writes](../designs/repository-confined-writes.md): keeping every writer the harness owns inside the folders it may write.
+    - [Checking a run's environment](../designs/checking-a-run-environment.md) before implementation starts.
+    - [Installing a project's dependencies before a run](../designs/project-dependencies-in-runs.md) without widening what the run may reach.
+    - [Pinned outside files](../designs/pinned-outside-files.md): how a file from outside the project reaches the repository.
+    - [Stopping every process a run started](../designs/stopping-what-a-run-started.md) when the run ends.
+    - [What each developer and reviewer invocation was sent](../designs/what-each-invocation-was-sent.md), kept whole and read back exactly.
+    - [The size limit on the shared build cache](../designs/shared-build-cache-size.md).
+  - Decision records:
+    - [Developer runs and local services](../decisions/developer-runs-and-local-services.md): no role reaches a service the harness runs for itself, while a run's own tests keep their local servers.
+    - [Run scratch folders outside the repository's Git folder](../decisions/developer-run-scratch-outside-git.md).
+    - [The shared build cache outside the repository's Git folder](../decisions/shared-build-cache-outside-git.md).
+    - [Central code stays shared, and work touching the same files is ordered](../decisions/entanglement-and-merge-affinity.md).
+  - Guides:
+    - [How a run carries an approved item](../guides/work/running-an-item.md).
+    - [How a run ends](../guides/work/how-a-run-ends.md).
+    - [Carrying out decisions and keeping a session watching](../guides/work/decisions-and-watching.md).
+    - [What the delivery pipeline actually guarantees](../guides/work/delivery-pipeline-baseline.md).
+    - [What a delivery run does outside itself and how it ends](../guides/work/delivery-pipeline-outcomes.md).
+    - [What stops a run](../guides/run-stops/what-stops-a-run.md).
+    - [Where the code ends a run](../guides/run-stops/run-ending-sites.md).
+    - [Sites that do not end a run, and where every limit comes from](../guides/run-stops/sites-and-bound-values.md).
 
 ## Where its code is
 
