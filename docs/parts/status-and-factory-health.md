@@ -6,19 +6,20 @@ supports:
     - design-document-upkeep
 covers:
     - internal/health
-checked_at: e106835d5c882fbc888fae11b885bbcc387eb584
+checked_at: 800b0674cdbefab40765a6f4a4aa3b317f48e85f
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-03T20:55:12.787098Z
-      reason: The first writing of this part description was refused for a coined word on two lines, and a refused document is not kept. This is the same description, read again from main at e106835d5c88 on Dec 3 at 12:54 PST, using plain words instead. It claims only the factory health folder, which was read whole, and says which part of the status rendering was read.
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-12-03T20:55:12.787098Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4896, for document-4896.1 under the automatic approval policy
+revision: 1
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-09T01:19:24.57152Z
+    reason: The status and factory health part description did not link to any of the four documents that name it as their parent. This adds a list of them, with a line on what each covers, to the end of its 'What it connects to' section, following the configuration part. The section's existing entries and the rest of the part are unchanged. This continues placing documents in the document tree (yoyodyne-fq4h).
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-09T01:19:24.57152Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5768, for document-5768.1 under the automatic approval policy
 ---
 # Status and factory health
 
@@ -53,6 +54,13 @@ This description claims the factory health folder, which was read whole. Of the 
 - The supervisor's record. It gives each service's state, the build on disk, and the stops it had to force. Each running copy's own record gives its build, start time, search path, and configuration file.
 - The pass records. They give each condition's history, and the maintenance failures since the caller's last pass, each with whether a finding has carried it to a role. A finding is raised once a pass has failed the threshold number of times in a row.
 - The observation keeper. It keeps each observation for following, up to the number of identities a pass record holds.
+
+The documents filed under this part:
+
+- [Forward progress](../designs/forward-progress.md): every admitted item either moves or stops with someone responsible for it, developer slots fill when there is work and room for it, recovery ends, and the harness makes bounded repairs when management cannot.
+- [Fresh factory health and recovering kept runs](../designs/fresh-factory-health-and-preserved-run-recovery.md): why an observation is always taken fresh from the records, and how a run whose work was kept is picked up again.
+- [Clearing leftovers of finished work](../designs/clearing-leftovers-of-finished-work.md): kept changes on closed items, maintenance tasks that keep failing, and what the dashboard counts as work standing still.
+- [How work items and wording are shown to you](../guides/reporting/names-and-wording.md): the guide to how the status lines and reports name work items and choose their words.
 
 ## Where its code is
 
