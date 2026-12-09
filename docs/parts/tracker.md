@@ -6,37 +6,20 @@ supports:
     - design-document-upkeep
 covers:
     - internal/beads
-checked_at: d2023c92d7feac5d15d868cee405568d2debdfe8
+checked_at: 411730a1e7028a04fe9e2e3d87c155fecf4f4f99
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-03T17:47:58.463882Z
-      reason: The tracker part description, resent unchanged for the part descriptions work. The reviewer approved it; GitHub's test job then failed it twice only because that job checked out without branch history, and the fix for that (yoyodyne-wd2q) landed at 09:28 PST Dec 3. Covers the tracker folder; the publishing run records the checked commit.
-    - action: amended
-      by: architect
-      at: 2026-12-03T18:11:19.258222Z
-      reason: 'For the part descriptions work. Corrects the landed tracker part from main e843743b: drops the opening sentence naming a checked commit, which repeated the header and was already wrong, and says the store lock file and the Unix item write lock file have no test file of their own. Nothing else changes; covers stays the tracker folder.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T18:46:08.744711Z
-      reason: 'Design corrections item (yoyodyne-jaxl), point 8 (reports 8f50d68c, c2dfc305, 2e12ec2f): the list of files with no test beside them named two, while the tracker folder at main b6451cb57262 has seven. The section now names all seven and no longer claims how they are tested. The code list and checked commit were already right, and nothing else changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-12-03T17:47:58.463882Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4707, for document-4707.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-12-03T18:11:19.258222Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4715, for document-4715.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-12-04T18:46:08.744711Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5118, for document-5118.1 under the automatic approval policy
+revision: 3
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-09T01:34:08.035712Z
+    reason: 'Placing documents in the document tree (yoyodyne-fq4h): the tracker part description linked to none of the five documents that name it as their parent, read at main 411730a1e702. This adds a list of them after the six existing entries, which are unchanged; nothing else in the part changes, and its list of code is restated unchanged.'
+approved:
+    policy: approvals.designs
+    revision: 3
+    by: harness
+    at: 2026-12-09T01:34:08.035712Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5770, for document-5770.1 under the automatic approval policy
 ---
 # The tracker and how the harness reads and writes it
 
@@ -74,6 +57,14 @@ It does five things:
 - Status and factory health, which read listings and the record of calls.
 - Git, through the export: worktrees and commits carry it, and rows from another machine come in through it.
 - The tracker's own command, which this part runs as a separate process, or a tracker running as a server where one is configured.
+
+These designs, decisions and guides sit under this description:
+
+- [Beads is the durable workflow store](../decisions/beads-durable-workflow-store.md): why the work items are kept in Beads.
+- [Each tracker note the harness writes opens with a line giving its length](../decisions/tracker-note-length-marker.md): how a note that was cut short is told apart from a whole one.
+- [At least one label per work item, from a configured list](../designs/one-label-per-item.md): which labels an item must carry, and where the list of them is kept.
+- [Keeping the tracker store small](../designs/tracker-store-size.md): which writes change, when the store is rebuilt from its export, and the limit the harness keeps.
+- [The tracker version CI pins, and the times the tracker records](../guides/developing-yoyo/the-tracker-ci-pins.md): which version of the tracker the project's checks use, and how the times it records are read.
 
 ## Where its code is
 
