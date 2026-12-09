@@ -13,183 +13,25 @@ covers:
     - internal/checks
     - internal/maincheck
     - internal/developerslot
-checked_at: 6d16a72a449539af0e845dce29c5ea9dcea61bdf
+checked_at: a0792ba1cf678dfacf7ec875bb000f9b27230941
+parent: checks
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-10-25T16:01:05.958007Z
-      reason: 'yoyodyne-ifd.428.127: the operator''s direction of October 25 that the guarantees the whole system relies on become one coherent system. Names eight guarantees, each with one owning component and one way in; the check in make test for each, with a list of bypasses that may only shrink; fourteen migration items in the outside review''s order; how forward progress fits; how each of the five items waiting on design is built; and the invariant this warrants. Written from reads at main 8a4317dd.'
-    - action: amended
-      by: architect
-      at: 2026-10-25T17:58:45.787484Z
-      reason: 'yoyodyne-ifd.428.127: adds checks as guarantee 9 at the operator''s direction of October 25 (owner, way in, check in make test, and the five things it takes in) and places its seven migration items second, after storage and admission; heavy check permits move into the same reservation as developer slots. Records the ruling on the race check policy (yoyodyne-ifd.428.126.6.1.1) as this repository''s application of guarantee 9, including the macOS race coverage and where it runs. Existing migration numbers are kept so items citing them stay right. Written from reads at main 0ef00fa8.'
-    - action: amended
-      by: architect
-      at: 2026-10-25T19:34:50.476511Z
-      reason: 'Brings race point 3 into line with the revision of choosing checks by change sent for the race-check item (yoyodyne-ifd.428.126.6.3): the local full race check on the merge candidate is dropped only once integration through the merge queue is on, as the Lead Product Manager decided on October 25; only the forge''s merge queue meets the second condition; and forge settings that cannot be read run the check locally. Names the three cases for what verifies the merge candidate in full, the same as that design. Points 1, 2 and 4 are unchanged. Written from a read at main 08be9d12.'
-    - action: amended
-      by: architect
-      at: 2026-11-09T12:24:07.492529Z
-      reason: 'Brings race point 3 into line with choosing checks by change as revised on November 8 (document-2501.1, answering amendment-ce54085e): the harness''s own merge queue''s whole run over exactly the commit that lands now verifies the merge candidate for the race check, read from the harness''s own records, and point 3 names the same four cases as that design. Points 1, 2 and 4, the macOS paragraphs and the weekly measures are unchanged. Three passages elsewhere in this design that still name only the forge''s queue follow with the design for the queue''s pace. Read whole at main bbdc919a.'
-    - action: amended
-      by: architect
-      at: 2026-11-19T19:32:40.572051Z
-      reason: 'Ruling on the run on main every four hours (race point 4), asked for by yoyodyne-fgkk: a failure runs only its failing tests once more on the same commit; a test that then passes is reported at warning with both results, one that fails again at critical as before, and a test that does this twice in seven days at critical. Every other paragraph of the section is unchanged. The merge-queue pace design''s decision 1 and this design''s reviewer line follow in their own revisions. Read whole at main 035882f4d009.'
-    - action: amended
-      by: architect
-      at: 2026-11-19T22:50:31.304144Z
-      reason: 'Brings the reviewer''s line on the run on main into line with race point 4 as revised on November 19: only the failing tests run once more on the same commit; a second failure, unnamed tests, or a second run that cannot run is critical; a pass the second time is a warning with both results; the same test doing this twice in seven days is critical; and a second-try pass leaves the last clean commit where it was. The other lines are unchanged. Migration item 21 follows in its own revision. Read whole at main 9783c9d5f.'
-    - action: amended
-      by: architect
-      at: 2026-11-20T00:17:21.567336Z
-      reason: 'yoyodyne-fgkk: brings the last two passages into line with race point 4 as ruled on November 19, 2026: the reviewer line in ''What a reviewer can check'' (also sent alone as document-3140.1, which this whole revision carries and supersedes) and migration item 21, which now names the single rerun of the failing tests on the same commit and the warning or critical report. Every other paragraph is copied unchanged from main 0b147f184ea0. Sent whole so the reviewer line cannot be lost if 3140.1 has not started.'
-    - action: amended
-      by: architect
-      at: 2026-11-20T21:16:47.277639Z
-      reason: 'yoyodyne-ifd.429.254: race point 4, the run on main every four hours, narrows to the race detector over the packages built only on macOS, because GitHub''s required race job already runs the whole make race on every commit that lands and on every push to main. Its schedule, the condition that main moved, its permit and its single rerun and reports are unchanged; it returns to the whole make race if GitHub''s race job stops being required or whole, and stops once the macOS CI job takes over. One build piece named. Read whole at main fc616859e.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T16:08:09.136141Z
-      reason: 'From the design review against the code at main 828db957: race point 3''s harness queue case now matches choosing checks by change (declared list or GitHub''s required checks on the exact candidate, plus one of three race results), since the pace design moved the full race check out of the queue. Point 4 says the November 20 narrowing is not built, the whole make race runs until the parked build item lands, and the supervisor runs it itself. Points 1 and 2 say what is built. Read whole at 828db957.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T19:39:43.863862Z
-      reason: 'From the architect''s review of every design against the code, read at main 697f81f62: each migration item now says what is built. Items 1, 5, 11 and 21 are built; 2, 7, 9 and 19 partly; 3, 6, 13 and 15 to 18 not built; the rest were not checked and say so. Item 13 names the guards found and why none of them is its check. Every item''s wording is otherwise unchanged. Read whole at main 1c494e218.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T20:27:30.770181Z
-      reason: 'Brings the section on the invariant up to date: the invariant each-guarantee-has-one-owner was recorded on November 22, 2026, so the section points to it, says what it adds, and says the design and the invariant are revised together. The wait on recording invariants from the architect''s conversation and the ''until then'' line are removed. Every other section is unchanged. Read whole at main caed7e958.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T21:54:48.036746Z
-      reason: 'From the architect''s review of every design against the code: the section on what this design rests on said no code was read, though the November 22 revisions read the code at 828db957 for the race check points and at 697f81f62 for migration statuses. It now lists those reads, the whole read of this design and its recorded invariant at caed7e958, and narrows what was not read to what nobody has read. Every other section is unchanged.'
-    - action: amended
-      by: architect
-      at: 2026-11-23T16:56:46.184818Z
-      reason: 'From the architect''s review of every design against the code, read at main 4e6572cd9: item 3''s check is built beside item 2''s and only its one function is not; a listed save made while holding the run''s lease is not a defect, and the list stays if only such saves and the test stores remain; item 13 names the shared listing files now in internal/beads; items 17 and 21 match the race check points as ruled; three differences in order, not two. Every other sentence is unchanged.'
-    - action: amended
-      by: architect
-      at: 2026-11-23T22:33:28.592922Z
-      reason: 'From the design review against the code, read at main e4ebef1ccbe7, answering the review that returned document-3708.1: the sharing of listings is built in the tracker client and the scheduler''s layer within one pull stays. The section now names the two passages that still say otherwise, migration item 13 and the list of what was not read, decides over both, and says what remains of item 13; each follows in its own revision. Adds the ruling that optional tracker abilities are methods of one interface with a not supported error.'
-    - action: amended
-      by: architect
-      at: 2026-11-24T01:32:30.100238Z
-      reason: 'Answers the review that returned document-3791.1. Guarantee 7 no longer describes what migration item 13 and the list of what was not read say: it decides over any passage about tracker listings that differs, which is true before and after each is corrected. It names the three things left of item 13, and says the status reading was looked for and not settled. Item 13 follows in the next revision, then the list of what was not read. Read whole at main b991d2000319; no code was read again.'
-    - action: amended
-      by: architect
-      at: 2026-12-03T23:30:00.915758Z
-      reason: 'yoyodyne-ihd7.8: adds the list of code this design describes, the packages that own its guarantees as read at main 11140936a4: run records and the reservation, the budget for each message, cost, follow-ups, the tracker client, checks, the main branch check, and developer slots. The section''s text is copied unchanged.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T19:20:32.53443Z
-      reason: 'Point 13 of the design corrections item (yoyodyne-jaxl), reviewer report ea703ac0. Read at main cdd64b82: since yoyodyne-ifd.429.221 (November 27) the harness itself adds the packages that import a changed one, by reading Go import lines in internal/checks/narrow.go, so point 1''s ''not built'' was stale and the section''s claim that it adds nothing about Go to the harness is not true of today''s code. The macOS race target and its drift test are built (yoyodyne-ifd.429.256); the configuration change is not. Rulings unchanged; only what is built is corrected.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T20:11:55.275922Z
-      reason: 'yoyodyne-jaxl: item 21''s status line said the narrowing of point 4 is not built; at main 233d0496 the make race-macos target is built (yoyodyne-ifd.429.256) and only main_checks still names make race, as the race check section above already says. Only that line changes.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T21:27:55.395356Z
-      reason: 'yoyodyne-jaxl, report 385276ab: point 4 said the run on main happens every four hours and that whether its interval is a setting was not read. At main 6d16a72a it is the setting execution.main_check_interval, four hours by default, and this repository sets it to 24 hours at the operator''s direction of November 24, 2026. The passage also now says that reading GitHub''s result for main''s head (yoyodyne-ifd.429.306) is built, and that this repository names no such check yet. Nothing else in the section changes.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-10-25T16:01:05.958007Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1714, for document-1714.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-10-25T17:58:45.787484Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1728, for document-1728.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-10-25T19:34:50.476511Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 1738, for document-1738.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-11-09T12:24:07.492529Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2526, for document-2526.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-11-19T19:32:40.572051Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3131, for document-3131.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 5
-      by: harness
-      at: 2026-11-19T22:50:31.304144Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3140, for document-3140.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 6
-      by: harness
-      at: 2026-11-20T00:17:21.567336Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3142, for document-3142.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 7
-      by: harness
-      at: 2026-11-20T21:16:47.277639Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3235, for document-3235.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 8
-      by: harness
-      at: 2026-11-22T16:08:09.136141Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3469, for document-3469.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 9
-      by: harness
-      at: 2026-11-22T19:39:43.863862Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3530, for document-3530.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 10
-      by: harness
-      at: 2026-11-22T20:27:30.770181Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3539, for document-3539.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 11
-      by: harness
-      at: 2026-11-22T21:54:48.036746Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3541, for document-3541.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 12
-      by: harness
-      at: 2026-11-23T16:56:46.184818Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3703, for document-3703.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 13
-      by: harness
-      at: 2026-11-23T22:33:28.592922Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3749, for document-3749.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 14
-      by: harness
-      at: 2026-11-24T01:32:30.100238Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3793, for document-3793.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 15
-      by: harness
-      at: 2026-12-03T23:30:00.915758Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4992, for document-4992.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 16
-      by: harness
-      at: 2026-12-04T19:20:32.53443Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5146, for document-5146.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 17
-      by: harness
-      at: 2026-12-04T20:11:55.275922Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5154, for document-5154.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 18
-      by: harness
-      at: 2026-12-04T21:27:55.395356Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5159, for document-5159.1 under the automatic approval policy
+revision: 19
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-04T21:27:55.395356Z
+    reason: 'yoyodyne-jaxl, report 385276ab: point 4 said the run on main happens every four hours and that whether its interval is a setting was not read. At main 6d16a72a it is the setting execution.main_check_interval, four hours by default, and this repository sets it to 24 hours at the operator''s direction of November 24, 2026. The passage also now says that reading GitHub''s result for main''s head (yoyodyne-ifd.429.306) is built, and that this repository names no such check yet. Nothing else in the section changes.'
+approved:
+    policy: approvals.designs
+    revision: 19
+    by: harness
+    at: 2026-12-09T01:09:39.46596Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5762, for document-5762.1 under the automatic approval policy
 ---
 # Guarantees the whole system relies on: one owning component and one way in for each
+
+Part of: checks
 
 ## What this is for
 
