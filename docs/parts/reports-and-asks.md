@@ -5,28 +5,20 @@ title: 'Reports and asks: how a role says what it noticed, and how one role asks
 covers:
     - internal/report
     - internal/exchange
-checked_at: 7c833408b8b8d973214de6b2d279a2c5c9e63dc3
+checked_at: 411730a1e7028a04fe9e2e3d87c155fecf4f4f99
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-03T20:50:32.595625Z
-      reason: 'Second submission of the part description for reports and asks between roles (yoyodyne-ufy5). The first, document-4883.1, was refused before review because three section headings used the wrong words. This one uses the six required headings, and adds what reading the remaining report and exchange code at main e106835d5c88 showed: refused reports, the digest, build counting, the survey, rendering and attached records. Only the amendment attachment, the stores and the callers stay unread, and it says so.'
-    - action: amended
-      by: architect
-      at: 2026-12-05T19:05:23.323902Z
-      reason: findings.go's fold key also requires the same factory, so filings copied from different factories stay separate entries; the document did not say so.
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-12-03T20:50:32.595625Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4887, for document-4887.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-12-05T19:05:23.323902Z
-      reason: confirmed by the harness in conversation chat-ee970aa4b11dce70216998b190391b4d, turn 8, for document-8.1 under the automatic approval policy
+revision: 2
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-09T01:38:13.544532Z
+    reason: The part linked to none of the four documents that name it as their parent. This adds one point linking them, with a line on what each covers, and leaves the existing points word for word. Part of placing documents in the document tree (yoyodyne-fq4h).
+approved:
+    policy: approvals.designs
+    revision: 2
+    by: harness
+    at: 2026-12-09T01:38:13.544532Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5772, for document-5772.1 under the automatic approval policy
 ---
 # Reports and asks between roles
 
@@ -77,6 +69,11 @@ Asks:
 - An exchange that reaches its round limit closes as unresolved and files a warning report attributed to the asker and naming no role, so the Lead Product Manager reads it; the report names the command that shows the exchange. A store an exchange could not read in two rounds files a warning for the development manager, once.
 - A recurring pass surveys the exchanges and acts on what the survey returns; the survey itself invokes nothing, because only the harness invokes a role. It reclaims a round whose process is gone, judged by the free lease rather than by a timeout; closes an exchange whose rounds are spent when nobody asked again; closes one whose named work items are all closed, saying so in what it settled; and tells the asker when a record it named has moved since, naming any record nothing current is known about rather than counting it as unmoved.
 - Reports and handlings copied from a teammate's factory name that factory. A handling's identifier leaves it out, so every machine names the same handling the same way.
+- Four documents are filed under this part:
+  - [Management and supervision](../designs/management-and-supervision.md): the typed requests roles send one another, and how long their processes stay running.
+  - [The management loop protocol](../designs/management-loop-protocol.md): the kinds of request, when a role is ready for one, outcome summaries, and how each is run.
+  - [Reports in a project no role pass reads](../designs/reports-nobody-reads.md): the count shown on status, and a repeated report counted on the report it repeats.
+  - [What agents report, and what they propose changing](../guides/reporting/what-agents-report.md): the guide for whoever reads reports and proposals.
 
 ## Where its code is
 
