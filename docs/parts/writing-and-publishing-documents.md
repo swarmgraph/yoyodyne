@@ -6,26 +6,27 @@ supports:
     - design-document-upkeep
 covers:
     - internal/artifact/write.go
+    - internal/artifact/covers.go
     - internal/artifact/ownership.go
     - internal/artifact/approval.go
     - internal/artifact/publication.go
     - internal/artifact/section.go
     - internal/orchestrator/documentpublication.go
-checked_at: 7f15352d0c500bcfd8e71a91772cdc6c0096805e
+checked_at: 32abeb6398f12a7bc3db1b2c8c9907894ca3b742
 built: built
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T00:49:39.71184Z
-    reason: 'Carries the approved proposal amendment-4edcf827: rule 4 lists the document write''s new refusal of a broken covers pattern, as the covers-pattern change (yoyodyne-0h6f, commit 38d6bd0ada on its branch) builds it in internal/artifact/covers.go, and says a plain covers path naming nothing is still refused only by the header check. Held until that change closes.'
+    at: 2026-12-09T01:47:15.729672Z
+    reason: 'Placing documents in the document tree (yoyodyne-fq4h): this part''s ''What it connects to'' section linked to neither of the two designs that name it as their parent, so it gains one point linking them; the seven existing points are unchanged. The covers list gains internal/artifact/covers.go, which ''Where its code is'' already names but which only the Documents part''s whole-folder entry covered. Checked against main at 61a93cbe36a0.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-08T00:49:39.71184Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5491, for document-5491.1 under the automatic approval policy
+    at: 2026-12-09T01:47:15.729672Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5782, for document-5782.1 under the automatic approval policy
 ---
 # Writing, approving and publishing documents
 
@@ -58,6 +59,9 @@ It does four things:
 - The store described in [the Documents part](documents.md), which records each write, keeps the header, and reports a revision recorded under a role that does not own the document.
 - The publishing runs, the configured checks and the reviewer, which land a prepared document.
 - The confined repository writer.
+- The documents filed under this part, which say in more detail how parts of it were decided and built:
+  - [A route of its own for landing confirmed documents](../designs/document-landing-route.md)
+  - [A design not yet published is checked against the admitted work it touches](../designs/unpublished-designs-and-admitted-work.md)
 
 ## Where its code is
 
