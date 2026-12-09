@@ -9,19 +9,20 @@ covers:
     - internal/recovery
     - internal/followup
     - internal/runstate/stopclass.go
-checked_at: 01fe4d470a6bafd842061cecee2cc9485e1c5238
+checked_at: 3fb8c4ccacb70f21ceabb8510449c31f5c75b075
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-03T20:25:36.672661Z
-      reason: 'Tenth part description for the part descriptions work (yoyodyne-ufy5): stopped runs, written from the recovery tool, the waiting out of dropped connections, the stop reasons and the follow-up record, read at main 01fe4d470a6b. Covers those three folders and the stop reasons file; the run state folder is shared, so it is not covered whole. Lists the stop, stall, slot and run again code as not yet described, because it is unread. Sent again with one phrase reworded after the term check refused it.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-12-03T20:25:36.672661Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4862, for document-4862.1 under the automatic approval policy
+revision: 1
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-09T01:21:25.144527Z
+    reason: 'Placing documents in the document tree (yoyodyne-fq4h): the stopped runs part description linked to none of the seven documents that name it as their parent, read at main 3fb8c4ccacb7. This adds a list of them after the six existing entries, which are unchanged; nothing else in the part changes, and its list of code is restated unchanged.'
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-09T01:21:25.144527Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5769, for document-5769.1 under the automatic approval policy
 ---
 # Stopped runs: why a run stopped, waiting out dropped connections, the recovery tool, and the waits one role leaves for another
 
@@ -69,6 +70,16 @@ Rules 1, 2, 7 to 17, 18 and 19 are enforced in code with a refusal. Rules 4 to 6
 - Health observations, which every recovery request names, and run inspection, whose expected states are named in each answer as the way to check the effect.
 - The ownership registry, which says who acts next, and which resolves a follow-up's owner.
 - Git, the forge, the tracker's command and the provider programs, whose printed failures the transport rules read.
+
+These designs and guides sit under this description:
+
+- [Stopped run recovery](../designs/stopped-run-recovery.md): every step from the stop to the run going on, and what each step may never do.
+- [Follow-ups](../designs/follow-ups.md): every wait has an owner, a check the harness runs, and two deadlines.
+- [Fewer lifecycle states](../designs/fewer-lifecycle-states.md): one record for every wait and hold, one meaning for each recovery decision, and one writer for each store.
+- [Recoverable and terminal failures](../designs/recoverable-and-terminal-failures.md): where the line falls for each kind of failure, and what trying again may never do.
+- [Deciding what becomes of stopped work](../guides/conversation/deciding-stopped-work.md): how the development manager decides on a run that stopped.
+- [The triage docket](../guides/conversation/the-triage-docket.md): the list of stopped work waiting for a decision.
+- [Causes outside the work, and refused decisions](../guides/run-stops/causes-and-refusals.md): stops whose cause was outside the work, and decisions the harness refused to carry out.
 
 ## Where its code is
 
