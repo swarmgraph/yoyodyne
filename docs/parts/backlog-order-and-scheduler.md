@@ -7,20 +7,20 @@ supports:
 covers:
     - internal/backlog
     - internal/developerslot
-checked_at: aabd6553cf5b803f20826bb6fae923402635c8f2
+checked_at: 079823c3253c5aba602232fbc7386c21ada01359
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T16:51:39.577848Z
-    reason: 'Settles one of the four overlaps the tree check found (yoyodyne-wmn3): internal/maystart was covered by both this part and the epic mode part. The epic mode part describes the start decision, so this part stops covering that folder and links there. It keeps the three facts the scheduler relies on that the epic mode part does not state. Read at main aabd6553.'
+    at: 2026-12-09T01:42:32.030337Z
+    reason: Part of placing documents in the document tree (yoyodyne-fq4h). Six documents name this part as their parent, and it linked to none of them. This adds one point listing them under 'What it connects to' and leaves the existing points word for word. Checked against main at 079823c3253c.
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-07T16:51:39.577848Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5448, for document-5448.1 under the automatic approval policy
+    at: 2026-12-09T01:42:32.030337Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5777, for document-5777.1 under the automatic approval policy
 ---
 # Backlog order and scheduler: which ready item a free developer seat takes next, and whether it may start
 
@@ -54,6 +54,13 @@ It does three things:
 - The scheduler's watch loop in the orchestrator, which calls this part when a seat frees and keeps a record of why a developer seat was left empty.
 - The status command and the dashboard, which show the order, the held items, and the refusals.
 - The operating rules, which say how seats that prefer labels and work on an already written change are ordered.
+- The documents filed under this part:
+  - [Placing an item first](../designs/placing-an-item-first.md): how the Lead Product Manager puts an item ahead of others of its own priority.
+  - [Holding an item until its design is readable](../designs/needs-design-gate.md): the label that keeps an item from being pulled until its design can be read.
+  - [Reviewing unmet goals](../designs/unmet-goal-review.md): what happens when developers have nothing to start, and the daily review of goals no work serves.
+  - [Seats that prefer a label](../decisions/dedicated-developer-slots.md): the decision that a seat takes its own label's work ahead of priority 0 work elsewhere.
+  - [How large a work item should be](../decisions/work-item-size.md): the decision on the size of a work item and the bounds held in code.
+  - [Letting the harness choose the work](../guides/work/choosing-the-work.md): the guide for a person on how the next item is chosen.
 
 ## Where its code is
 
