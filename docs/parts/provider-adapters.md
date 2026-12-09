@@ -6,28 +6,20 @@ supports:
     - design-document-upkeep
 covers:
     - internal/backend
-checked_at: 8a37fa54fb22f9bb3d7d1965a316a4b8126e8d39
+checked_at: 079823c3253c5aba602232fbc7386c21ada01359
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-03T20:40:13.242153Z
-      reason: 'Eleventh part description for the part descriptions work: provider adapters, next in section 3 of the design document upkeep design. Written from the provider contract and the function that picks an adapter, read at main e106835d5c88. Covers the backend folder and lists what in it was not read, including both adapters, as not yet covered. The model failover folder is left out until its code is read. The design''s three unbuilt rules are named but not checked.'
-    - action: amended
-      by: architect
-      at: 2026-12-06T03:29:36.548853Z
-      reason: 'yoyodyne-48oo: checked against main 8a37fa54. Rule 19 and the matching known trap said an empty list of allowed tools turns tools off on Claude Code and is refused on Codex. Neither is true now: a session that reads a checkout gets the reviewer''s reading tools whatever the list says, and Codex refuses only a list that names tools. Adds rules for the architect''s checkout and for tool calls named after the harness''s blocks, both added to the backend folder since the last check.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-12-03T20:40:13.242153Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4870, for document-4870.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-12-06T03:29:36.548853Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5190, for document-5190.1 under the automatic approval policy
+revision: 2
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-09T01:40:34.945111Z
+    reason: 'yoyodyne-fq4h: the provider adapters part linked to none of the four documents that name it as their parent. Only ''What it connects to'' changes: its existing points are kept word for word, and one point links the two designs, the decision record and the guide filed under the part. Checked against main 411730a1e702. The covers list is given whole and unchanged.'
+approved:
+    policy: approvals.designs
+    revision: 2
+    by: harness
+    at: 2026-12-09T01:40:34.945111Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5775, for document-5775.1 under the automatic approval policy
 ---
 # Provider adapters: how the harness asks a provider for one invocation, and what it reads back
 
@@ -84,6 +76,11 @@ One function builds the adapter for a provider description, and every caller ask
 - The waits a run takes on a usage limit, an overload or an outage, and the budget for asking again after a transient failure. Those are decided by the callers, not by the adapters.
 - Moving to another model or provider endpoint, decided in the model failover folder.
 - The architect's conversation, which names the checkout it reads, and the code that watches which tools a session calls, which hands back and reports calls named after blocks (`internal/tooluse`).
+- The documents filed under this part:
+    - [Provider adapters and execution endpoints](../designs/provider-adapters-and-endpoints.md): the design for the contract every adapter keeps and for the provider endpoints a run is sent to.
+    - [Developer runs that hand coding to sub-agents on a cheaper model](../designs/developer-sub-agents.md): the design for helper agents a developer run starts, and what an adapter does when its provider cannot start them.
+    - [Claude Code is the default backend; Codex is an optional alternative](../decisions/claude-code-default-backend.md): the decision on which provider a project runs on unless it says otherwise.
+    - [Provider plugins](../guides/providers/provider-plugins.md): the guide to running a provider and declaring a variant of one.
 
 ## Where its code is
 
