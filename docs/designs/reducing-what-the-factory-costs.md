@@ -5,74 +5,24 @@ title: 'Reducing what the factory costs to run: reuse what does not change, skip
 supports:
     - v1-goals
     - operations-goals
+parent: cost
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-11-20T22:38:04.74506Z
-      reason: 'Mason asked on November 20 for research into reducing what the factory costs, with his assistant''s measurements of Nov 6 to 20 as evidence. Orders seven changes by saving and risk: reuse of the unchanging opening of each pass, skipping passes with nothing new, a diagnosis of the development manager''s rise in sessions, cheaper developer and review models behind trials, Sonnet passes, and a read helper for conversation roles. Written from passcontext.go and freshness.go at main ed9451a8.'
-    - action: amended
-      by: architect
-      at: 2026-11-20T23:31:58.620995Z
-      reason: 'yoyodyne-ifd.435.83: adds section 8, answering Mason''s question of November 20 on what a project can configure: each setting with its default, bounds held in code and who decides it, models named by kind per provider, and the choices kept fixed and why. Sections 2, 4, 5 and 7 and the build pieces now point to it. The earlier rewrite was refused because the design already existed.'
-    - action: amended
-      by: architect
-      at: 2026-11-21T01:50:54.242927Z
-      reason: 'yoyodyne-ifd.435.83: replaces the text on main, which is document-3267.1, a rewrite the architect made in error from the first version, with document-3268.1 (identical to document-3259.1), the text Mason approved. Its own publication was handed back because both revisions replaced the whole file from the first version. Copied unchanged from the text the operator''s assistant supplied on November 20 at 5:30 PM PST; nothing else changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-21T19:37:43.475827Z
-      reason: 'amendment-d26f1591: section 1 now states what landed with yoyodyne-ifd.430.89 (unchanging opening sent after the instructions by SplitUnchanging and withPassBriefing, per part fingerprints and first changed part recorded), drops the old account of briefingFirst, and says plainly the architect has not read the provider figures since. Read at 697f01f0. The decision is unchanged.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T01:25:26.368096Z
-      reason: 'amendment-8afa9323, approved Nov 21: section 8 holds full_pass_every between 1 and 12 hours and puts both pass settings on program manager scheduled triggers too, with why. Resent after document-3361.1 was handed back: this text no longer claims the portable configuration design already holds these bounds, says that design still says 24 hours until its own revision, and cites the admitted build item 430.92 rather than unbuilt code. Read at 09e7a6138757.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T12:53:55.893638Z
-      reason: 'Corrects the design against the second reading of the designs against the code at 848d86190: section 4 says the sub-agent trial ended and slot 2 runs Sonnet with sub-agents off; section 6 and piece 8 had no way to set a model for a program manager''s scheduled passes, so a scheduled trigger gains an optional model the development manager sets; the sizes stay in the listing of documents left out, settling a contradiction; pieces 1 and 2 say what is built. Written whole from main 60d981f81.'
-    - action: amended
-      by: architect
-      at: 2026-11-22T18:54:50.932728Z
-      reason: 'amendment-f9345507f2d46b92cd94eb3d7d92e304, approved Nov 22: section 2 now says a role''s own acts in its last pass do not make the next pass new, while what then happened to its work does, and that a landing counts only where it touches a file kind the role owns, product intent, role instructions, or an item the role owns, carries or is named on. The four hour floor stays. Read at 697f81f621a0.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-11-20T22:38:04.74506Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3250, for document-3250.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-11-20T23:31:58.620995Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3267, for document-3267.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-11-21T01:50:54.242927Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3280, for document-3280.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-11-21T19:37:43.475827Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3340, for document-3340.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-11-22T01:25:26.368096Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3366, for document-3366.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 5
-      by: harness
-      at: 2026-11-22T12:53:55.893638Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3446, for document-3446.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 6
-      by: harness
-      at: 2026-11-22T18:54:50.932728Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3520, for document-3520.1 under the automatic approval policy
+revision: 7
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-09T21:55:55.487299Z
+    reason: 'Placing documents in the document tree, under the documents epic (yoyodyne-lssw): this design names the cost part as its parent, since it is about what the factory spends and the cost part records and counts that spend. The second design-against-code reading it cites moved to docs/history/diagnoses on December 8, so the bare path in this section becomes a working link to the new place. Checked against main at 8e7818ee. Nothing else in the design changes; the whole revision owed from main is still separate.'
+approved:
+    policy: approvals.designs
+    revision: 7
+    by: harness
+    at: 2026-12-09T21:55:55.487299Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5800, for document-5800.1 under the automatic approval policy
 ---
 # Reducing what the factory costs to run
+
+Part of: cost
 
 ## What this is for
 
@@ -88,7 +38,7 @@ Read at commit ed9451a8: `internal/chat/passcontext.go`, which builds what a rec
 
 Not read: the Claude Code adapter's launch arguments, the briefing builder in `internal/contextbundle`, and the code that starts a pass. Each build piece reads the code it changes first.
 
-The revision of November 22 corrects this design against the second reading of the designs against the code (`docs/diagnoses/yoyodyne-ifd-437-84-6b.md`), made at commit 848d86190 on November 21 and read by the architect at 60d981f81. The architect did not read the code again for it; each correction names the file and lines that reading cites.
+The revision of November 22 corrects this design against [the second reading of the designs against the code](../history/diagnoses/yoyodyne-ifd-437-84-6b.md), made at commit 848d86190 on November 21 and read by the architect at 60d981f81. The architect did not read the code again for it; each correction names the file and lines that reading cites.
 
 ## Models by kind, not by name
 
