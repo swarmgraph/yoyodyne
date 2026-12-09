@@ -7,28 +7,20 @@ supports:
 covers:
     - internal/review
     - internal/separation
-checked_at: ab25ef7bd22d32bdfa8cd084bf74768ffb37041b
+checked_at: 411730a1e7028a04fe9e2e3d87c155fecf4f4f99
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-03T18:50:18.587965Z
-      reason: 'Sixth part description for the part descriptions work (yoyodyne-ufy5): independent review, written from the reviewer code (first 48 KiB), the verdict rules and the separation rules read at main c3e7f7183ce7 on Dec 3. Goal review is left out because its code was not read; a correction can add it.'
-    - action: amended
-      by: architect
-      at: 2026-12-04T04:23:52.443233Z
-      reason: 'The reviewer''s warning (report 26396df5): once the fix that hands a block called as a tool back to its role (yoyodyne-yg62) lands, the reviewer resumes its own session a second time and the metered second call writes a second cost line, read on the fix''s branch at commit 9bf4ee40b2. Only the rules section changes, which the fix''s own edits to this description do not touch.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-12-03T18:50:18.587965Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4769, for document-4769.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-12-04T04:23:52.443233Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5055, for document-5055.1 under the automatic approval policy
+revision: 2
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-09T01:36:17.021045Z
+    reason: 'Placing documents in the document tree (yoyodyne-fq4h): three documents name the independent review part as their parent, and it linked to none of them. The existing paragraph is kept word for word, and a list of links to the two decisions and the one guide is added. Read at main 411730a1e702. The rules section is not touched, because its separate revision waits on yoyodyne-yg62.'
+approved:
+    policy: approvals.designs
+    revision: 2
+    by: harness
+    at: 2026-12-09T01:36:17.021045Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5771, for document-5771.1 under the automatic approval policy
 ---
 # Independent review
 
@@ -67,6 +59,12 @@ The verdict is one of three decisions. Approve lands the change and says whether
 ## What it connects to
 
 It takes the change and its size limits from the worktree code, check results from the checks part, and the work item from the tracker part through the run that asks for the review. It calls the provider through the provider adapters and records its cost through the spend log. Reports the reviewer writes beside its verdict are taken out of its reply before the verdict is read and handed to the report store; a report that cannot be read costs the verdict nothing. A reviewer that calls a tool named after one of the harness's blocks, such as its report block, has the call's content handed back to it once, in its own session, and is asked for its whole answer again with the block written as text; nothing from the call itself is acted on. The harness files its report on that call once it knows whether the block was resent. The separation rules are read by the workflow loader, the registry of actions and the registry of what each role may do.
+
+The documents filed under this part:
+
+- [The limits on how large a change the reviewer is shown](../decisions/review-size-limits.md): the decision that a project sets those limits inside fixed bounds, and that a change over them goes back to its developer once.
+- [Human merge approval keeps checks, independent review and repair rounds](../decisions/human-merge-keeps-review.md): the decision that a person approving a merge replaces none of the checks, the review or the repair rounds.
+- [What the reviewer is shown, and how its verdict is read](../guides/work/what-the-reviewer-is-shown.md): the guide for a reader who wants to know what a review is handed and how its verdict is acted on.
 
 ## Where its code is
 
