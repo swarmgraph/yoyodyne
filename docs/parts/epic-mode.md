@@ -12,19 +12,20 @@ covers:
     - internal/epiccheck
     - internal/epicwake
     - internal/epiccost
-checked_at: eff68b3b92e518a1ca2b7d8eb38d3fe935b2d65c
+checked_at: 800b0674cdbefab40765a6f4a4aa3b317f48e85f
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-03T18:16:04.674074Z
-      reason: 'The epic mode part description, second of the seventeen the part descriptions work asks for. Written from the code read at main c0127e70bb4c on December 3: the record of named epics, the decision on whether work may start, the joining judgment, the pacing of passes, cost and budget, and the check of the whole epic, with what was not read listed as not yet covered.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-12-03T18:16:04.674074Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4721, for document-4721.1 under the automatic approval policy
+revision: 1
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-09T01:15:16.699771Z
+    reason: Replaces the refused revision document-5764.1, which put the part 617 bytes over the size limit for a part description. The section now links down to all eight documents placed under the part (six designs and two guides), as the document tree design asks of a parent. To fit, the three lines on what the check of the whole epic reads become one, and the command line is shortened; no connection is dropped and nothing else in the part changes.
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-09T01:15:16.699771Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5765, for document-5765.1 under the automatic approval policy
 ---
 # Epic mode and how the harness keeps to the epics the operator named
 
@@ -62,15 +63,15 @@ It is seven folders:
 
 ## What it connects to
 
-- The scheduler, which asks the decision before every start it makes.
-- The read model and status, which put work refused for being outside the open epics in a group of their own on the Blocked list, show each epic's cost line, and work out the events that wake roles.
-- The pile of reports, where questions about scope and evidence are filed for the Lead Product Manager and her handlings are read back.
+- The scheduler, which asks the decision before every start.
+- The read model and status, which group work refused as outside the open epics on the Blocked list, show each epic's cost, and work out the events that wake roles.
+- The pile of reports, where questions about scope and evidence go to the Lead Product Manager and her handlings are read back.
 - The run records and the cost log, which price an epic's runs and paid calls.
-- The provider sessions that judge pieces and check the whole epic, started fresh, never resumed, and allowed to write nothing.
-- The project's declared checks, read from merge queue candidates and the scheduled check of the target branch, or run afresh on the commit; and an environment's install steps and test, run on the commit (`internal/maincheck`, `environment.go`).
-- The checks and tests of the environments a work item names, as the runs of each member and of each item taken out recorded them (`internal/runstate`, `environment.go`), which the check of the whole epic reads as evidence of a step a person took.
-- The project's path checks and their lists of paths (`internal/checks`), and Git in the primary checkout, which together say whether an environment's test that passed on one commit stands for the commit the check reads.
-- The operator's commands: `yoyo epic start`, `yoyo epic end`, `yoyo epic add`, `yoyo epic remove`, `yoyo epic budget`, `yoyo epic send-back` and `yoyo epic off`.
+- The provider sessions that judge pieces and check the whole epic: fresh, never resumed, allowed to write nothing.
+- For the check of the whole epic: the declared checks, taken from merge queue candidates or the scheduled check of the target branch, or run on the commit, and an environment's install steps and test (`internal/maincheck`, `environment.go`); the environment results each run recorded (`internal/runstate`, `environment.go`); and the path checks' lists (`internal/checks`) with Git in the primary checkout, which say whether a pass on one commit stands for another.
+- The operator's commands: `yoyo epic` with start, end, add, remove, budget, send-back and off.
+
+The designs below it: [the first part](../designs/epic-mode-first-part.md) (naming, the decision, status), [the second part](../designs/epic-mode-second-part.md) (progress, cost, pacing), [joining](../designs/epic-mode-joining.md), [the check of the whole epic](../designs/epic-mode-whole-check.md), [naming again](../designs/naming-an-epic-again.md) and [managing work as epics](../designs/managing-work-as-epics.md). Guides: [working on one epic](../guides/epic-mode/working-on-one-epic.md), [choosing what the factory works on](../guides/choosing-what-the-factory-works-on.md).
 
 ## Where its code is
 
