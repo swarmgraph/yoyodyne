@@ -11,20 +11,20 @@ covers:
     - internal/publish/cichecks.go
     - internal/orchestrator/cichecks.go
     - internal/orchestrator/ciconflict.go
-checked_at: e273419069bbe743dbfc3e1e33f4239a752a3aad
+checked_at: d20a006c585cb6078feb9e27ddf353395d4037c1
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T22:15:45.203045Z
-    reason: 'Reviewer finding 3 on yoyodyne-ny8m: the checks-on-ci design names this part as its parent, but the part neither linked it nor covered its code. The part now covers the design''s four files, links it, and states rules 17 to 23 for the wait on the forge, written from the file comments and function lists at main e2734190. This resends document-5743.1, which was 236 bytes over the part size limit, with the existing wording shortened. Rules 1 to 16 keep their meaning.'
+    at: 2026-12-09T02:13:42.780571Z
+    reason: 'yoyodyne-fq4h: eight documents name this part as their parent, but it linked only the main-checks-from-the-forge and checks-on-CI designs. This adds one entry linking the other four designs and two guides, and shortens the forge adapter entry without changing its meaning to stay inside the part size limit. Every other line in the section is unchanged; the covered code is restated whole. Checked against main 4e64d95d.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-08T22:15:45.203045Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5745, for document-5745.1 under the automatic approval policy
+    at: 2026-12-09T02:13:42.780571Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5792, for document-5792.1 under the automatic approval policy
 ---
 # Checks: how the project's declared checks are run, and the run on the main branch
 
@@ -80,8 +80,9 @@ Rules 17 to 23 cover a developer run's checks with `execution.ci_checks` turned 
 - The report pile, which receives the main branch run's warnings and critical reports.
 - The supervisor, which runs the main branch run as one of the things it keeps going, and asks it whether a run is under way before moving onto a new build.
 - Git, through which the main branch run reads, fetches and checks out the head of the branch, and from which the forge reading takes the head commit's time.
-- The forge adapter (`internal/publish`), through which the forge reading asks for the named checks on one commit, reads a failing check's output, and asks the forge once to rerun a check that ended without judging the commit; and through which the wait pushes a run's branch, keeps its draft pull request, reads the required checks and the workflow digest, and asks whether the request conflicts.
+- The forge adapter (`internal/publish`), through which the forge reading asks for the named checks on one commit, reads a failing check's output, and asks once for a rerun of a check that judged nothing; and through which the wait pushes the run's branch, keeps its draft pull request, reads the required checks and workflow digest, and asks whether the request conflicts.
 - The run record (`internal/runstate`), which holds the wait, how it ended, and any later answer from the forge.
+- The other documents filed under this part: [choosing checks by what a change touches](../designs/choosing-checks-by-change.md), [capacity for heavy checks](../designs/heavy-check-capacity.md), [repeated checks](../designs/repeated-checks.md), [one owner for each guarantee](../designs/one-owner-for-each-guarantee.md), and the guides [running the checks](../guides/developing-yoyo/running-the-checks.md) and [what the checks hold](../guides/developing-yoyo/what-the-checks-hold.md).
 
 ## Where its code is
 
