@@ -7,20 +7,20 @@ supports:
 covers:
     - internal/chat
     - internal/contextbundle
-checked_at: 1911fe5a3d01cbbb15b9dc2c6b6e80f559238859
+checked_at: e672331b50ab8011f624962dfb7e595eeafdfb0f
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-09T01:53:11.663498Z
-    reason: 'Adds links down to the thirteen documents that name this part description as their parent on main at commit 1911fe5a3d: four designs, two decision records and seven guides. It linked to none of them. The eight existing points are unchanged, and the covered code list is given unchanged in full.'
+    at: 2026-12-09T04:22:42.221389Z
+    reason: 'yoyodyne-fq4h: the scheduled-message-intake design is being placed under this part description, because the work a message starts reaches the backlog only through the admission this part''s conversations carry out. A parent must link down to what sits under it, so this adds the link now, before the design''s own placement lands. Every other line of the section is unchanged from main e672331b, and the covered code list is given unchanged in full.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-09T01:53:11.663498Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5787, for document-5787.1 under the automatic approval policy
+    at: 2026-12-09T04:22:42.221389Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5814, for document-5814.1 under the automatic approval policy
 ---
 # Conversations: how a management role is spoken to, turn by turn, and what each turn is briefed with
 
@@ -73,6 +73,7 @@ Rules 1 to 6 are stated as the chats folder's own map states them; the conversat
   - [MCP tools through the harness: a role asks, the harness checks, calls and records, and no agent holds a server](../designs/mcp-tools-through-the-harness.md)
   - [The program manager: one role type, one lane per instance, requests batched to the Lead Product Manager](../designs/program-manager.md)
   - [Tools: one interface for what the harness does on a role's behalf](../designs/tool-interface.md)
+  - [Scheduled message intake: messages from a configured query become work only through the same admission as any other](../designs/scheduled-message-intake.md)
   - [The architect's conversation reads one clean checkout of main, with the reviewer's access and no more](../decisions/architect-reads-a-clean-checkout.md)
   - [A role sees a one-line summary of every memory and loads the full text of the ones it asks for](../decisions/loading-memories-on-request.md)
   - [The conversation](../guides/conversation/the-conversation.md)
