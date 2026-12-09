@@ -9,19 +9,20 @@ covers:
     - internal/readmodel/spend.go
     - internal/readmodel/ownerinterventions.go
     - internal/intervention
-checked_at: c3e7f7183ce72e2dc2b2ec5e53a8a1600a64f5d6
+checked_at: 800b0674cdbefab40765a6f4a4aa3b317f48e85f
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-12-03T18:47:28.566254Z
-      reason: 'For the part descriptions work under the design document upkeep epic (yoyodyne-ufy5). Creates the cost part description from main c3e7f7183ce7, covering the code whose paths were confirmed: the weekly cost figures, the spend windows, the operator''s interventions, and the record of hand steps. Cost code read but not yet confirmed by path is named in words for the next correction to add.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-12-03T18:47:28.566254Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 4763, for document-4763.1 under the automatic approval policy
+revision: 1
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-09T01:17:22.438174Z
+    reason: 'Placing documents in the document tree (yoyodyne-fq4h): the cost part linked to none of the documents that name it as their parent. This adds links down to its two designs and its one guide, each with a few words on what it covers. The rest of the section and the code the part covers are unchanged.'
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-09T01:17:22.438174Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5766, for document-5766.1 under the automatic approval policy
 ---
 # Cost: how spend is recorded, kept apart by kind, and counted by the week
 
@@ -59,6 +60,12 @@ It does four things:
 - The record of the operator's hand steps and messages.
 - The status command and the dashboard, which print these figures as this part renders them.
 - The epic and team cost figures, which read the same cost log.
+
+The documents under this part:
+
+- [Provider usage and cost](../designs/provider-usage-and-cost.md): what each call records, the four kinds of cost, and how totals keep them apart.
+- [Reading the providers' published prices](../designs/reading-published-prices.md): how the price list is filled without any developer run reaching the network.
+- [What the work cost](../guides/reporting/what-the-work-cost.md): the guide to reading the cost figures on status and the dashboard.
 
 ## Where its code is
 
