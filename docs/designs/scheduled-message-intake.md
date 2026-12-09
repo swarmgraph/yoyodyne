@@ -4,128 +4,24 @@ kind: design
 title: 'Scheduled message intake: the harness reads a configured query, a reader with no tools chooses from written rules, and the rule alone says what the work is'
 supports:
     - v1-goals
+parent: conversations
 status: active
-revisions:
-    - action: created
-      by: architect
-      at: 2026-11-07T04:12:12.7179Z
-      reason: 'yoyodyne-ifd.435.41: Mason''s direction of November 6 that simple automations start from messages matching a scheduled query, under rules kept as a readable file. Answers the item''s nine points and the program manager''s request in report-4421ebadf0e6485477581844fb76e62b: a possible rule match is not a reason to name the operator, an unanswered question holds only its own message, and it ends as ignored after seven days. Names eight build pieces. Written from reads at main 52c181fa. Revised after the reviewer refused document-2390.1: no role with tools reads message text, a query''s calls keep no result body, a cut answer narrows the time window rather than stopping the query, and a shape only the operator can fix reaches him under an existing reason.'
-    - action: amended
-      by: architect
-      at: 2026-11-07T10:26:18.030099Z
-      reason: Section 7 called the reader's line the one exception to the rule that nothing from a result reaches Slack, while the link it also sends comes from the result and section 2 says a source's link never leaves the record. The section now names both as exceptions and says how the link is sent. Written from a read of the whole design at main d81a4451; nothing else in the section changes.
-    - action: amended
-      by: architect
-      at: 2026-11-07T11:11:12.475231Z
-      reason: Section 2 said a source's link never leaves the record, while section 7, revised earlier today, sends that link to the operator by direct message when a query's questions are reserved for him. Section 2 now names that one exception and points to section 7. Written from a read of the whole design at main f6479b60; nothing else in the section changes.
-    - action: amended
-      by: architect
-      at: 2026-11-07T11:58:28.947522Z
-      reason: The list of documents this design changes said the MCP design's Slack rule names only the reader's line as an exception, while section 7 here and the MCP design as landed both name the link to the source message as well. The MCP bullet now names both; the other bullets are unchanged. Written from a read of the whole design at main afa296f0.
-    - action: amended
-      by: architect
-      at: 2026-11-16T22:14:57.606984Z
-      reason: Section 2 said the link to a source message reaches the operator by direct message only, while section 7, as built, also allows the line listing what needs him where Slack is not in use, and never a channel. Section 2 now says the same. This is point 3 of bringing four designs into line with what was built (yoyodyne-n2t1); its last point waits for the held machine-home revision. Written from a read of the whole design at main 503cc285; nothing else in the section changes.
-    - action: amended
-      by: architect
-      at: 2026-11-20T05:52:59.215454Z
-      reason: 'amendment-1767cd23, approved November 19: a query names its rules document by its path in the repository, kept wherever the project chooses, rather than by id at one fixed place. Adds that a query naming a place the Lead Product Manager''s writes cannot reach is refused at load, so the rules stay hers. Section 1''s example line and the artifact contract bullet under Documents this changes follow in the next revision. Written from a read of the whole design at main 6678a924.'
-    - action: amended
-      by: architect
-      at: 2026-11-20T08:30:30.852382Z
-      reason: 'yoyodyne-ifd.437.79: rules how a scheduled intake query chooses the time format of its since and until arguments, as approved in amendment-cdf01638 on November 19: time_format is rfc3339 by default (UTC to the whole second, what is built today) or unix_seconds (a decimal part in sent_at accepted and dropped), refused at load otherwise, and also governs reading sent_at; a source taking only whole days is not offered a format; one build piece is named. Also changes section 1''s example to name the rules document by its path and adds a bullet saying so, the first half of yoyodyne-ifd.437.78; the artifact contract bullet under Documents this changes follows in the next revision. Written from a read of the whole design at main 8126b550; nothing else in the section changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-20T10:04:37.582609Z
-      reason: 'yoyodyne-ifd.437.78: the artifact contract bullet under Documents this changes now covers any rules document an intake query names by its path, wherever the project files it, instead of only documents under docs/product/intake, matching section 6 and the code. Section 1''s example and its bullet already name the rules by path since the previous revision, so this completes the follow-up the revision log promised. Written from a read of the whole design at main d9558b1d; nothing else in the section changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-20T23:17:13.017143Z
-      reason: 'report-03f1ccef: the query kept only the last window size that fit, so a run stopped partway through halving restarted at a size known to be too large and a busy minute was never reached, skipped or warned about. The query now keeps the size it will ask for next after every call, so halving carries on in the next run; seven calls narrow an hour to a minute, so it may take two runs and always ends. Written from a read of the whole design at main 725f326f; nothing else in the section changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-21T01:12:30.385869Z
-      reason: Answers report f5c2d5e7. The intake edits to the MCP and ownership designs were checked at main 725f326f and both are already there, in revisions of November 7. This section now says each change is an architect revision and where it stands, and the MCP bullet says the link and the reader's line go by direct message or on the operator's list where Slack is not in use, never a channel, matching section 7. Nothing else changes.
-    - action: amended
-      by: architect
-      at: 2026-11-21T18:01:21.856581Z
-      reason: 'report-a84223d8: a work item''s grant of .yoyodyne/config.yaml could let a developer''s change rewrite the intake section, which section 1 says is the operator''s. Section 1 now says a grant never reaches intake: the harness compares that section at the run''s base and in the change and refuses a difference, and the section names who builds it. Written from a read of the whole section at main 06c1e5248; nothing else in the section changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-23T00:20:08.848783Z
-      reason: 'Resends this section after the reviewer refused document-3611.1. The operator''s pause already stops query runs: piece 3 built and tested it. So it stays in the built list, and the note on what is not yet built names only the daily limits, the limit on reader starts and the pause stopping readers, all with piece 4. Written from main 4d17c257d; nothing else in the section changes.'
-    - action: amended
-      by: architect
-      at: 2026-11-23T07:17:27.925776Z
-      reason: 'yoyodyne-ifd.435.53: the reader is a session the harness starts outside the six roles, never a role under agents. Its provider and model are set by the operator on each query, in a reader setting taking exactly provider and model. An adapter unable to launch with no tools is refused as its provider at load. The containment test runs this launch on each provider. Written from a read of the whole design at main e687feea; section 1''s example, build piece 4 and the invariant note follow later.'
-approvals:
-    - policy: approvals.designs
-      revision: 0
-      by: harness
-      at: 2026-11-07T04:12:12.7179Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2392, for document-2392.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 1
-      by: harness
-      at: 2026-11-07T10:26:18.030099Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2430, for document-2430.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 2
-      by: harness
-      at: 2026-11-07T11:11:12.475231Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2432, for document-2432.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 3
-      by: harness
-      at: 2026-11-07T11:58:28.947522Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2434, for document-2434.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 4
-      by: harness
-      at: 2026-11-16T22:14:57.606984Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 2914, for document-2914.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 5
-      by: harness
-      at: 2026-11-20T05:52:59.215454Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3157, for document-3157.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 6
-      by: harness
-      at: 2026-11-20T08:30:30.852382Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3164, for document-3164.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 7
-      by: harness
-      at: 2026-11-20T10:04:37.582609Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3169, for document-3169.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 8
-      by: harness
-      at: 2026-11-20T23:17:13.017143Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3258, for document-3258.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 9
-      by: harness
-      at: 2026-11-21T01:12:30.385869Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3265, for document-3265.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 10
-      by: harness
-      at: 2026-11-21T18:01:21.856581Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3335, for document-3335.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 11
-      by: harness
-      at: 2026-11-23T00:20:08.848783Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3613, for document-3613.1 under the automatic approval policy
-    - policy: approvals.designs
-      revision: 12
-      by: harness
-      at: 2026-11-23T07:17:27.925776Z
-      reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 3620, for document-3620.1 under the automatic approval policy
+revision: 13
+changed:
+    action: amended
+    by: architect
+    at: 2026-11-23T07:17:27.925776Z
+    reason: 'yoyodyne-ifd.435.53: the reader is a session the harness starts outside the six roles, never a role under agents. Its provider and model are set by the operator on each query, in a reader setting taking exactly provider and model. An adapter unable to launch with no tools is refused as its provider at load. The containment test runs this launch on each provider. Written from a read of the whole design at main e687feea; section 1''s example, build piece 4 and the invariant note follow later.'
+approved:
+    policy: approvals.designs
+    revision: 13
+    by: harness
+    at: 2026-12-09T21:57:06.766132Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5815, for document-5815.1 under the automatic approval policy
 ---
 # Scheduled message intake
+
+Part of: conversations
 
 ## What this is for
 
