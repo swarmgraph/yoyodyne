@@ -8,20 +8,20 @@ covers:
     - internal/slack
     - internal/cli/slack.go
     - internal/doctor/slack.go
-checked_at: 73922587ea0e3c686c71460df6b51f7b6314b69b
+checked_at: 23d2f27e4795bcbd56e1ea0448f6bb7150c98bdc
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T10:53:22.735432Z
-    reason: Widens what the Slack part covers from three files to the whole Slack folder, the Slack command and its doctor check, which is what the Slack reporting design covers. Under the documents design a design covers only code inside its parent's, so the design can be placed under this part only once this lands (placement work, yoyodyne-okuj). The section now says the wider code is covered but not yet described.
+    at: 2026-12-09T01:50:54.514869Z
+    reason: The Slack part description linked to none of the seven documents that name it as their parent. This adds one point linking all seven. The nine existing points are unchanged, and so is the list of code it covers, checked against main at commit 23d2f27e47.
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-08T10:53:22.735432Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5627, for document-5627.1 under the automatic approval policy
+    at: 2026-12-09T01:50:54.514869Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5785, for document-5785.1 under the automatic approval policy
 ---
 # Slack
 
@@ -93,6 +93,16 @@ The channel is a view of the records, never the record itself. Everything it say
 **The doctor check.** The process writes down what it is running as (its process number, channel, workspace and start time), so `yoyo doctor` can see it. It removes that note when it stops.
 
 **The supervisor.** It restarts this process between passes. Each pass holds a short lease that tells the supervisor not to restart in the middle of one. How the supervisor and the launch code do this is in files this description has not read.
+
+**The documents filed under this part.** These designs and guides name this part as their parent:
+
+- [Slack reporting: events out, directives in, one thread per topic](../designs/slack-reporting-design.md), the design for the channel as a whole.
+- [Slack review threads for pull requests a person merges](../designs/slack-review-threads.md), the design for asking a person to review and merge in a thread.
+- [Reporting into Slack: setting it up](../guides/slack/slack-setup.md).
+- [Reading the Slack channel](../guides/slack/slack-channel.md).
+- [Talking to the harness from Slack](../guides/slack/slack-steering.md).
+- [Reporting into Slack](../guides/reporting/reporting-into-slack.md).
+- [The Slack messages that need you](../guides/reporting/slack-messages-that-need-you.md).
 
 ## Where its code is
 
