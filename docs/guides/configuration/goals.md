@@ -72,7 +72,7 @@ work that fits the goals and that it judges to be against what the product is
 for. A change to what the goals admit is yours to decide and reaches the queue
 through nothing at all: the Lead Product Manager drafts it, and it reaches the
 repository only as a [typed write you
-approve](../../artifacts.md#writing-a-document-from-a-conversation). A rewording that
+approve](../documents/writing-a-document.md). A rewording that
 leaves them admitting and refusing the same work is the Lead Product Manager's
 to record, and your approval stands through it — see [approving a
 document](artifacts.md#approving-a-document).

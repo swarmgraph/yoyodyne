@@ -347,7 +347,7 @@ the proposal — and are not asked. An owner may write its own documents, which
 is how an approved change is made: it writes the revision as a typed action,
 confirmation follows the document's policy, and the harness performs the write
 — see [writing a document from a
-conversation](../../artifacts.md#writing-a-document-from-a-conversation).
+conversation](../documents/writing-a-document.md).
 
 **What stays yours is a change of fundamental intent.** A proposal against the
 brief or the goals is the operator's to decide unless it says

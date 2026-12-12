@@ -180,8 +180,8 @@ found. The list is replaced wholesale rather than merged, as `checks` is.
 **There is no default, and that is the point.** A project that names none is
 shown none, and the section says so — that what the product ships is not
 written down here, rather than that the repository holds no documentation.
-Yoyodyne's own documentation layout is thirty-two generic paths (`docs/work.md`,
-`docs/guides/reporting/what-the-work-cost.md`, `docs/operations.md`, and twenty-nine
+Yoyodyne's own documentation layout is thirty-five generic paths (`docs/work.md`,
+`docs/guides/reporting/what-the-work-cost.md`, `docs/operations.md`, and thirty-two
 more), and a repository
 that happens to hold a file at one of them means something else by it. Handing
 those to an adopting project's Lead Product Manager labeled "what the product
@@ -194,6 +194,7 @@ project is shown what it names and nothing else.
 operator documents the README split put beside it — [the conversation guide](../conversation/the-conversation.md), every file of it, [how work flows](../../work.md), now a list of the guides under
 `docs/guides/work`, and six of those guides, [what comes back to
 you](../reporting/README.md), every file of it, [artifacts, goals, and invariants](../../artifacts.md),
+[writing a document from a conversation](../documents/writing-a-document.md),
 [operations and recovery](../../operations.md), and the four guides to [working on yoyo
 itself](../developing-yoyo/running-the-checks.md): running the checks,
 [what the checks hold](../developing-yoyo/what-the-checks-hold.md), [cutting a
@@ -439,7 +440,7 @@ There is no `yoyo artifact create` or `amend`, unlike the invariant commands: an
 artifact's content is written by the role that owns it — by hand, or from its
 conversation as a typed write, which the harness files with the frontmatter
 generated and confirms as the document's approval policy says ([writing a document from a
-conversation](../../artifacts.md#writing-a-document-from-a-conversation)). What the harness owns is refusing a
+conversation](../documents/writing-a-document.md)). What the harness owns is refusing a
 document whose identity is missing, malformed, or claimed by something else,
 [reporting a change recorded by a role that does not own it](#who-may-change-an-artifact),
 and [recording your approval](#approving-a-document).
@@ -476,7 +477,7 @@ directory included — is never confirmed by the harness, whatever those setting
 say: it is approved by the Lead Product Manager where she records the creation
 or revision as consistent with intent with its directing work item, and is yours
 to approve otherwise, as below — a new goals document or brief, and a revision
-of either that adds or removes a goal or was not approved as it stood before it, among them however it is marked. [Writing a document from a conversation](../../artifacts.md#writing-a-document-from-a-conversation)
+of either that adds or removes a goal or was not approved as it stood before it, among them however it is marked. [Writing a document from a conversation](../documents/writing-a-document.md)
 describes restart recovery and failures returned to the owner.
 
 `at` is when the approval was **recorded**, which is not always when it was given
@@ -686,7 +687,7 @@ either that was not approved as it stood before it, which wait for you however
 they are marked. A new or revised document of any other kind, and a
 change of the product's intent, still waits for your confirmation, and once you give it lands through the same reviewed run; nothing
 is left in your checkout for you to commit — see [writing a document from a
-conversation](../../artifacts.md#writing-a-document-from-a-conversation). A role that
+conversation](../documents/writing-a-document.md). A role that
 names a kind it does not own, or a home its kind is not filed in, is refused
 before anything is confirmed and before you are asked about it. There is still no `yoyo artifact create`: a
 command would need the document's prose typed at a shell, which is the

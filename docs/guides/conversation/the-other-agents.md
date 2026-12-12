@@ -171,7 +171,7 @@ check time limit or a forge error, is run again with the same text instead, and
 counts toward nothing. Other policies, and a project whose
 `approvals.integration` is not automatic, retain your confirmation and the write
 into your checkout — see [writing a
-document from a conversation](../../artifacts.md#writing-a-document-from-a-conversation).
+document from a conversation](../documents/writing-a-document.md).
 An invariant is the exception and stays yours to record with `yoyo invariant`.
 Changes other roles proposed against its documents are carried into its
 conversation for it to argue, the same way the Lead Product Manager hears

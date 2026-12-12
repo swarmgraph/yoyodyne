@@ -66,7 +66,7 @@ conversation wrote and whose policy requires your confirmation is decided the
 same way and only by name —
 `approve document-4.1`, `decline document-4.1 <reason>` — and a bare `y` never
 decides one; see [writing a document from a
-conversation](../../artifacts.md#writing-a-document-from-a-conversation).
+conversation](../documents/writing-a-document.md).
 
 **Two shapes decide, and everything else is speech.** A message decides when it
 names a proposal by its identifier — `approve 3.1`, `decline 3.1 too vague` —

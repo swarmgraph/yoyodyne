@@ -22,6 +22,7 @@ var listedGuideFolders = []string{
 	"docs/guides/work",
 	"docs/guides/providers",
 	"docs/guides/configuration",
+	"docs/guides/documents",
 }
 
 func TestShippedDocumentationNamesEveryGuideInTheListedFolders(t *testing.T) {
