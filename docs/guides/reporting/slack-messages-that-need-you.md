@@ -50,7 +50,7 @@ when you asked — a month after the first was filed.
 So the class is one the harness reads, and **each such finding is said to you
 once, directly, tagged by member id** — the communication rule's own test for a
 tag, since it is both important and yours — the pass after it is recorded.
-[Operations](../../operations.md#where-a-finding-that-needs-your-hand-goes) says what
+[The guide to steps only you can take](../steps-only-you-can-take.md#where-a-finding-that-needs-your-hand-goes) says what
 makes one: the Lead Product Manager handling a report, or the architect or the
 development manager handling one addressed to it, with `"needs": "operator"` and
 a reason from the operator's closed list, a stopped run the
@@ -81,7 +81,7 @@ until it ends, which is the record that says it is done — the report handled,
 the change recorded made, the escalated run decided again or its escalation
 ended, every proposal in a batch decided, or the step it asks of you failing its
 check while it waits, which sends it back to the role that recorded it with the
-reason ([where a finding that needs your hand goes](../../operations.md#where-a-finding-that-needs-your-hand-goes))
+reason ([where a finding that needs your hand goes](../steps-only-you-can-take.md#where-a-finding-that-needs-your-hand-goes))
 — and the mark is
 dropped with it, so the same report handled as yours again later is a second
 finding, said once more. An escalated stoppage is read here from the runs and
