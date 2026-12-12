@@ -16,26 +16,26 @@ covers:
     - internal/orchestrator/headerlanding.go
     - internal/staleness
     - internal/doctree
-checked_at: 8e7818ee1d36ac7348cd55d1f8f5937949347ae4
+checked_at: 488e04f450fc74eba8c9d04fde6e7703e528091c
 built: partly built
 parent: documents
 status: active
-revision: 22
+revision: 23
 changed:
     action: amended
     by: architect
-    at: 2026-12-09T02:25:21.242548Z
-    reason: 'yoyodyne-ny8m, reviewer finding 1: decisions 15 to 17 were moved word for word into the child design documents-pass-what-is-shown, which landed at 14:19 PST on Dec 8. This replaces them here with one section linking that child under the same numbers, so the same text no longer stands in two places and the parent links its child as the tree check requires. The build pieces list is brought up to date from main at cbe42fd4, piece 18 is added to it, and the reviewer''s checks for pieces 8 to 10 point to the child. Decisions 1 to 14 and the section on size are unchanged.'
+    at: 2026-12-12T07:08:00.499155Z
+    reason: 'Approved proposal amendment-3a9e67d3 from the run deleting the last three copies in docs/diagnoses (yoyodyne-5nq9): piece 6 now says the move of the accounts is finished. Held until that item closes, because the files are still on main at b5bee306. Also says the overview is on main (it landed in b5bee306), so the docs-map deletion and the overview links can start, and drops writing the overview from the architect''s own items.'
 approved:
     policy: approvals.designs
-    revision: 22
+    revision: 23
     by: harness
-    at: 2026-12-09T02:25:21.242548Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5798, for document-5798.1 under the automatic approval policy
+    at: 2026-12-12T07:08:00.499155Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5828, for document-5828.1 under the automatic approval policy
 ---
 # One pass over the whole document set
 
-Part of: documents
+Part of: overview > documents
 
 ## What this is for
 
@@ -328,14 +328,14 @@ Whether text that is only moved or deleted should count the same as new writing 
 
 ## Build pieces
 
-Read at cbe42fd4 on main. Pieces 1 to 5, 7 to 9 and 15 to 18 are on main. Pieces 6, 10, 11, 12 and 13 are partly built, and piece 14 is not built. The numbers below stay as they were when the pieces were first named, so items and other sections that cite them still find them; pieces 15 to 17 were added for the placement pass of decision 4, and piece 18 by decision 14.
+Read at cbe42fd4 on main, and piece 6 again at b5bee306. Pieces 1 to 5, 7 to 9 and 15 to 18 are on main. Pieces 6, 10, 11, 12 and 13 are partly built, and piece 14 is not built. The numbers below stay as they were when the pieces were first named, so items and other sections that cite them still find them; pieces 15 to 17 were added for the placement pass of decision 4, and piece 18 by decision 14.
 
 1. **Guides under the document check (about 550 lines, Go).** The `guide` kind and its home; the loader and the upkeep map reading guides; the check after each landing and the upkeep run including them; a developer's change allowed to edit a guide; the reviewer and runs handed covering guides; tests. It moves no guide. On main.
 2. **Checking paths written in code formatting (about 300 lines, Go).** Decision 2 in `internal/doclink`, under `make test`, with the broken paths it finds on main mended in the same change. On main.
 3. **Short headers, the built field and the parent line (about 600 lines, Go; the piece that shortens headers, yoyodyne-qrsk, reshaped).** Decisions 3 and 4, the `parent` field of the document write and the `Part of` line the harness writes under each title, in the artifact loader, the write action, the upkeep map, the page and `yoyo document`, with tests. A revision of [the artifact contract](artifact-contract.md) follows it. On main.
 4. **The overview kind, the history folder and retiring (about 450 lines, Go).** The `overview` kind at `docs/overview.md`, owned by the architect with the operator's approval; the loader reading `docs/history` so retired ids resolve; the retire action of the document write with its refusal while links remain; tests. On main.
 5. **The tree check and yoyo document tree (about 600 lines, Go).** Decision 14 under `make test`, reporting until every document is placed, the history rule and the chain printed by `yoyo document covers`. Needs piece 4. On main, in `internal/doctree` and `internal/cli/documenttree.go`.
-6. **Moving history (about 300 lines; the docs README piece, yoyodyne-ouh4, reshaped).** Decisions 7 and 9: delete `docs/docs-map.md`, link the overview first from `README.md`, move `docs/diagnoses` under `docs/history`, repoint the Go comments that cite an account, name the overview in `internal/contextbundle/product.go`. `docs/releases`, the release scripts and the release cut are not changed. The moved files count only their changed lines. Needs piece 5. Partly built. The accounts moved under `docs/history/diagnoses` on December 8, 2026, but three were copied there without being deleted from `docs/diagnoses`, so each now stands in both folders: `yoyodyne-ifd-432-25-18-license-step-said-once.md`, `yoyodyne-ifd-437-84-2b.md` and `yoyodyne-real-dolt-check.md`. Deleting those three copies outside the history folder finishes the move; it deletes no account, because each is kept in `docs/history/diagnoses`. Deleting `docs/docs-map.md`, linking the overview first from `README.md` and naming it in `internal/contextbundle/product.go` wait for the overview, which is not on main yet; until it is, the map is the only page that lists every document, so it stays.
+6. **Moving history (about 300 lines; the docs README piece, yoyodyne-ouh4, reshaped).** Decisions 7 and 9: delete `docs/docs-map.md`, link the overview first from `README.md`, move `docs/diagnoses` under `docs/history`, repoint the Go comments that cite an account, name the overview in `internal/contextbundle/product.go`. `docs/releases`, the release scripts and the release cut are not changed. The moved files count only their changed lines. Needs piece 5. Partly built. The move of the accounts is finished: every account is in `docs/history/diagnoses`, and `docs/diagnoses` no longer exists, because the three copies left there after the move of December 8, 2026 were deleted by the item that removed them (yoyodyne-5nq9), each still kept in the history folder. The overview landed on main on December 11, 2026, so the rest can start: deleting `docs/docs-map.md`, linking the overview first from `README.md`, and naming the overview in `internal/contextbundle/product.go`.
 7. **Size told up front (about 300 lines, Go).** Decision 12's line handed with every document to every editor, with a test for each kind of editor. Needs piece 3. On main: `internal/artifact/size.go` words the line, and `internal/contextbundle` hands it with each document.
 8. **Contradictions counted (about 600 lines, Go).** Decision 15, in [Documents pass, what is shown](documents-pass-what-is-shown.md): the added question in the quick check, the finding on the upkeep record, and the count in every turn, developer runs, status, the dashboard summary and the page. Needs piece 5. On main.
 9. **The tree page (about 550 lines, Go and the page).** Decision 17 there, with its browser tests. Needs piece 5. On main.
@@ -349,7 +349,7 @@ Read at cbe42fd4 on main. Pieces 1 to 5, 7 to 9 and 15 to 18 are on main. Pieces
 17. **The guides already within the limit (about 300 lines).** Moved into `docs/guides` every guide not moved by pieces 11 to 13, such as `epic-mode.md`, `mcp.md`, `multi-account-quickstart.md`, `team-mode-scope.md` and `delivery-pipeline-baseline.md`, each with its header and parent, and repointed every link to them. `docs/examples` and `docs/slack` stay where they are, as decision 10 says, and the experiments move under piece 14. `docs/terms.md` and `docs/vocabulary-inventory.md` stay where they are. On main.
 18. **Covers patterns and the most specific entry (about 200 lines, Go).** Decision 14's pattern entries and the rule that the most specific entry covers a file, in `internal/doccoverage` and the document write's covers check in `internal/artifact/covers.go`. Needs piece 5. On main.
 
-The architect's own items, not build pieces: the placement pass of decision 4, under way since piece 15 landed; writing the overview, which piece 4 now allows, for the operator's approval; placing the part descriptions under it once it is approved; the part descriptions taking on the code no part covers, one part per write; the six merged designs of decision 5, in order; and retiring the two ended decisions of decision 3, one per write, now that piece 4 is on main and no link to either remains. The Lead Product Manager places the product home.
+The architect's own items, not build pieces: the placement pass of decision 4, under way since piece 15 landed; placing the part descriptions under the overview, which landed on December 11, 2026; the part descriptions taking on the code no part covers, one part per write; the six merged designs of decision 5, in order; and retiring the two ended decisions of decision 3, one per write, now that piece 4 is on main and no link to either remains. The Lead Product Manager places the product home.
 
 ## Who owns it, restarts, and what anyone can see
 
