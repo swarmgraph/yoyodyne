@@ -15,7 +15,8 @@
 // read: the terms check in internal/terms reads their string literals, and a
 // failure message naming a replaced term is reworded on the way here; the
 // authority sweep in internal/authority reads their names, and a helper that
-// looks like an authorization site is excused in docs/authority-inventory.md;
+// looks like an authorization site is excused in
+// docs/guides/developing-yoyo/not-authority-checks.md;
 // and the run-stop inventory in internal/orchestrator reads them for run
 // endings, and a fixture that writes an ended run is listed in
 // docs/guides/run-stops/sites-and-bound-values.md as a site that ends none.

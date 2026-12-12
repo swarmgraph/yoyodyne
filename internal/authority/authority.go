@@ -3,13 +3,15 @@
 //
 // The inventory is `docs/authority-inventory.md`: one row per place the harness
 // enforces role authority, naming the file, the declaration, the role it binds,
-// and what it refuses. This package reads that document and fails when the two
-// have come apart — a listed check that moved or was renamed, and an
-// authorization site the document lists nowhere.
+// and what it refuses. What the sweep finds and the inventory deliberately does
+// not list is the table in `docs/guides/developing-yoyo/not-authority-checks.md`.
+// This package reads both documents and fails when they and the code have come
+// apart — a listed check that moved or was renamed, and an authorization site
+// neither document lists.
 //
 // Where the document decides and this only reports: adding a row lists a check
 // and removing one unlists it, neither of which is a change to any code here.
-// What this package supplies is the sweep the second table is held against, and
+// What this package supplies is the sweep the exemptions are held against, and
 // the sweep is a floor rather than a fence. No deterministic rule tells an
 // authorization site from an ordinary refusal, so it looks for three things it
 // can recognize — a function that names a role and constructs a refusal, a
@@ -37,13 +39,18 @@ import (
 // an amendment to somebody's document.
 const InventoryPath = "docs/authority-inventory.md"
 
-// InventoryHeading and ExemptionsHeading are the two headings whose tables are
-// read. They are read from under a heading rather than from every table in the
-// file so that prose above them can carry an example table without listing
-// anything.
+// ExemptionsPath is where the exemptions live, repository-relative: a guide
+// beside the others for someone changing yoyo itself, kept apart from the
+// inventory so that neither file is too large to be read whole.
+const ExemptionsPath = "docs/guides/developing-yoyo/not-authority-checks.md"
+
+// InventoryHeading and ExemptionsHeading are the headings whose tables are read,
+// the first in InventoryPath and the second in ExemptionsPath. They are read
+// from under a heading rather than from every table in the file so that prose
+// above them can carry an example table without listing anything.
 const (
 	InventoryHeading  = "## The inventory"
-	ExemptionsHeading = "## Not an authority check"
+	ExemptionsHeading = "# Not an authority check"
 )
 
 // Trees are the source trees the sweep reads. Everything the harness runs is in
@@ -74,8 +81,8 @@ type Entry struct {
 	Line int `json:"line"`
 }
 
-// Exemption is one row of the second table: something the sweep finds that is
-// deliberately not an authority check, and why.
+// Exemption is one row of the exemptions in ExemptionsPath: something the sweep
+// finds that is deliberately not an authority check, and why.
 type Exemption struct {
 	File        string `json:"file"`
 	Declaration string `json:"declaration"`
@@ -101,14 +108,20 @@ type Problem struct {
 
 func (p Problem) String() string { return p.Where + ": " + p.Reason }
 
-// Inventory reads both tables out of the document.
+// Inventory reads the inventory's table out of InventoryPath and the
+// exemptions out of ExemptionsPath. Either file missing is an error rather than
+// an empty table: a table that is not there lists and excuses nothing, and
+// reading it as empty would turn every excused site into a failure that names
+// the wrong cause, or let a vanished inventory pass.
 func Inventory(root string) ([]Entry, []Exemption, error) {
-	path := filepath.Join(root, filepath.FromSlash(InventoryPath))
-	content, err := os.ReadFile(path)
+	lines, err := readLines(root, InventoryPath)
 	if err != nil {
-		return nil, nil, fmt.Errorf("read %s: %w", InventoryPath, err)
+		return nil, nil, err
 	}
-	lines := strings.Split(string(content), "\n")
+	exemptionLines, err := readLines(root, ExemptionsPath)
+	if err != nil {
+		return nil, nil, err
+	}
 	var entries []Entry
 	for _, row := range rowsUnder(lines, InventoryHeading) {
 		if len(row.cells) != 5 {
@@ -124,9 +137,9 @@ func Inventory(root string) ([]Entry, []Exemption, error) {
 		})
 	}
 	var exemptions []Exemption
-	for _, row := range rowsUnder(lines, ExemptionsHeading) {
+	for _, row := range rowsUnder(exemptionLines, ExemptionsHeading) {
 		if len(row.cells) != 3 {
-			return nil, nil, fmt.Errorf("%s:%d: a row of the exemptions has %d cells and wants 3", InventoryPath, row.line, len(row.cells))
+			return nil, nil, fmt.Errorf("%s:%d: a row of the exemptions has %d cells and wants 3", ExemptionsPath, row.line, len(row.cells))
 		}
 		exemptions = append(exemptions, Exemption{
 			File:        row.cells[0],
@@ -136,6 +149,15 @@ func Inventory(root string) ([]Entry, []Exemption, error) {
 		})
 	}
 	return entries, exemptions, nil
+}
+
+// readLines is one of the two documents, split into lines.
+func readLines(root, relative string) ([]string, error) {
+	content, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(relative)))
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", relative, err)
+	}
+	return strings.Split(string(content), "\n"), nil
 }
 
 // Sites is every place in the source the sweep recognizes, in a stable order.
@@ -228,7 +250,7 @@ func Check(root string) ([]Problem, error) {
 
 	excused := map[string]Exemption{}
 	for _, exemption := range exemptions {
-		where := fmt.Sprintf("%s:%d", InventoryPath, exemption.Line)
+		where := fmt.Sprintf("%s:%d", ExemptionsPath, exemption.Line)
 		key := exemption.File + " " + exemption.Declaration
 		if _, already := excused[key]; already {
 			problems = append(problems, Problem{Where: where,
@@ -238,8 +260,8 @@ func Check(root string) ([]Problem, error) {
 		excused[key] = exemption
 		if entry, both := listed[key]; both {
 			problems = append(problems, Problem{Where: where,
-				Reason: fmt.Sprintf("%s in %s is excused and is also listed as %q; that is two answers to one question",
-					exemption.Declaration, exemption.File, entry.Check)})
+				Reason: fmt.Sprintf("%s in %s is excused and is also listed as %q at %s:%d; that is two answers to one question",
+					exemption.Declaration, exemption.File, entry.Check, InventoryPath, entry.Line)})
 		}
 	}
 
@@ -255,8 +277,8 @@ func Check(root string) ([]Problem, error) {
 		}
 		problems = append(problems, Problem{
 			Where: site.File,
-			Reason: fmt.Sprintf("%s looks like an authorization site (%s) and %s lists it nowhere; add a row to %q, or excuse it under %q with the reason it is not one",
-				site.Declaration, site.Signal, InventoryPath, InventoryHeading, ExemptionsHeading),
+			Reason: fmt.Sprintf("%s looks like an authorization site (%s) and neither %s nor %s lists it; add a row to %q in %s, or excuse it in %s with the reason it is not one",
+				site.Declaration, site.Signal, InventoryPath, ExemptionsPath, InventoryHeading, InventoryPath, ExemptionsPath),
 		})
 	}
 	for _, exemption := range exemptions {
@@ -267,7 +289,7 @@ func Check(root string) ([]Problem, error) {
 		// has stopped being true, and the next person reads it as a statement about
 		// code that is still there.
 		problems = append(problems, Problem{
-			Where:  fmt.Sprintf("%s:%d", InventoryPath, exemption.Line),
+			Where:  fmt.Sprintf("%s:%d", ExemptionsPath, exemption.Line),
 			Reason: fmt.Sprintf("%s in %s is excused and the sweep no longer finds it; remove the exemption", exemption.Declaration, exemption.File),
 		})
 	}
