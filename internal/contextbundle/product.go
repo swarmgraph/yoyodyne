@@ -159,7 +159,8 @@ const maxIntentPathBytes = 80
 // links to. Naming only the README after that reduction would narrow the product
 // manager's view of what the product ships to a landing page — the same
 // narrowing that cost ifd.20 a work item drafted against surfaces it could not
-// see. docs/docs-map.md is the enumeration this set is kept against.
+// see. docs/overview.md, which links down to every document, is what this set
+// is kept against.
 //
 // **It describes this repository and is scoped to it.** Every path in it is
 // generic — docs/work.md, docs/guides/reporting/what-the-work-cost.md,
