@@ -154,7 +154,7 @@ anything more has been spent.
     readiness for an isolated worktree — which is where a primary checkout
     somebody left uncommitted is refused, by name, file by file.
 11. **Provider availability.** Not installed refuses. Not authenticated is
-    [a wait rather than a refusal](../../operations.md#waiting-out-a-provider-nobody-can-reach):
+    [a wait rather than a refusal](../waiting-out-a-provider-or-network.md#waiting-out-a-provider-nobody-can-reach):
     it is recorded on the product so every surface names it, and reported typed
     so the scheduler counts the dispatch toward nothing — not the brake, not the
     docket, not the session's exclusion of the item — and dispatches nothing

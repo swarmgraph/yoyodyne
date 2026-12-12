@@ -102,7 +102,7 @@ is claimed and nothing is recorded, so the item is left exactly as ready as it
 was: a drain tries it once and returns, and a watch with no memory would retry it
 every interval forever. A provider that is not authenticated used to be one of
 these and is not any more: that dispatch is
-[a wait](../../operations.md#waiting-out-a-provider-nobody-can-reach) the session
+[a wait](../waiting-out-a-provider-or-network.md#waiting-out-a-provider-nobody-can-reach) the session
 holds the item through rather than an attempt it remembers, so the item is
 started when the login is renewed.
 
@@ -189,7 +189,7 @@ build does not recognise, which the session's log also names each time it meets
 one. A paused run never
 counts, even when the note saying so on its work item could not be written:
 the session says the note failed instead. That is
-[a wait](../../operations.md#waiting-out-a-provider-nobody-can-reach) no run can end,
+[a wait](../waiting-out-a-provider-or-network.md#waiting-out-a-provider-nobody-can-reach) no run can end,
 and a brake tripped on it prescribes a decision about a change nobody judged —
 which is what happened on 2026-09-17 over an expired login, again on
 2026-09-19 when two of the three stops that tripped it came from outside the
