@@ -14,10 +14,11 @@ covers:
     - internal/redeploy
     - internal/shutdown
     - internal/watchdog
-checked_at: fbc86ebd525f53a167fe302326700e8a0ba9a23b
+checked_at: d23ba4959cc87ee93eaff5513eec2d5375456cd5
 built: built
+parent: overview
 status: active
-revision: 0
+revision: 1
 changed:
     action: created
     by: architect
@@ -25,12 +26,14 @@ changed:
     reason: The supervisor had no part description, so the three guides about it (setting up, starting and stopping, and the maintenance pass) had nowhere to sit in the document tree. This writes one from the code at main fbc86ebd. It covers the folders no other part claims, and links down to the three guides so they can be placed under it next (yoyodyne-fq4h).
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-08T18:22:54.642086Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5707, for document-5707.1 under the automatic approval policy
+    at: 2026-12-12T08:26:44.450772Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5857, for document-5857.1 under the automatic approval policy
 ---
 # Supervisor
+
+Part of: overview
 
 This describes how the supervisor part works now. It was written on December 8, 2026 from main commit fbc86ebd525f. For each folder it covers, the package description at the top of the main file was read. Also read were the restart limits, the interfaces each started process answers, and the move onto a new build. The tests and most function bodies were not read. Where this description says nothing about something, that is why.
 
