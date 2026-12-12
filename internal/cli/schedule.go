@@ -104,26 +104,11 @@ func scheduleWork(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		return 2
 	}
 
-	// The status picture this session keeps across its pulls for the epic events
-	// and the check of the whole epic, so an idle pull does not read every run
-	// record again (keptstanding.go).
-	kept := newKeptStanding()
-	scheduler := orchestrator.Scheduler{
-		Limit:    *limit,
-		Watching: *watch,
-		Budget:   *budget,
-		Log:      stderr,
-		// The configuration is read here rather than above, once per pull. That
-		// is the decision the design question asked for: capacity and priority
-		// changes take effect at the next selection, which keeps the answer the
-		// one every other command already gives and matches how the backlog is
-		// steered. A run already in flight keeps the configuration its own pull
-		// read, because a run's parameters are fixed when it is reserved.
-		Open: func(context.Context) (orchestrator.Pull, error) { return openPull(*configPath, stderr, kept) },
-		// A run or pass this session started ending is one of the things after
-		// which the kept status picture is built again.
-		Ended: kept.ended,
-	}
+	scheduler := keptScheduler(*configPath, stderr, newKeptStanding())
+	scheduler.Limit = *limit
+	scheduler.Watching = *watch
+	scheduler.Budget = *budget
+	scheduler.Log = stderr
 	// The check runner, whose round every poll runs, and where a hold whose cause
 	// a check can confirm records the follow-up it waits on. A runner that could
 	// not be assembled is said and the session holds as it did before follow-ups
@@ -764,6 +749,26 @@ func (w watchSessionLog) Record(transition orchestrator.SessionState) error {
 		// rather than left to time it.
 		Draining: transition.Draining,
 	})
+}
+
+// keptScheduler is the session's scheduler opening each pull with kept, the
+// status picture it keeps across its pulls for the epic events and the check of
+// the whole epic, so an idle pull does not read every run record again
+// (keptstanding.go).
+//
+// The configuration is read once per pull rather than once here. That is the
+// decision the design question asked for: capacity and priority changes take
+// effect at the next selection, which keeps the answer the one every other
+// command already gives and matches how the backlog is steered. A run already in
+// flight keeps the configuration its own pull read, because a run's parameters
+// are fixed when it is reserved.
+func keptScheduler(configPath string, stderr io.Writer, kept *keptStanding) orchestrator.Scheduler {
+	return orchestrator.Scheduler{
+		Open: func(context.Context) (orchestrator.Pull, error) { return openPull(configPath, stderr, kept) },
+		// A run or pass this session started ending is one of the things after
+		// which the kept status picture is built again.
+		Ended: kept.ended,
+	}
 }
 
 // openPull builds everything one pull acts through from one reading of the

@@ -2,12 +2,14 @@ package cli
 
 import (
 	"context"
+	"io"
 	"testing"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/config"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
+	"github.com/mason-bryant/yoyodyne/internal/orchestrator"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/report"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
@@ -199,4 +201,87 @@ func TestIdlePullsOfTheEpicEventsDoNotReadEveryRunRecordAgain(t *testing.T) {
 	c.want(t, 2, "a report filed between two pulls")
 	pull()
 	c.want(t, 2, "the idle pull after it")
+}
+
+// A project with a pass an epic event can start and a reviewer to check a whole
+// epic, so a pull wires both the epic events and the check of the whole epic.
+const configWithEpicReaders = validConfig + `  manager:
+    role: development-manager
+    backend: claude-code
+    model: opus
+  reviewer:
+    role: reviewer
+    backend: claude-code
+    model: opus
+recurring_tasks:
+  manager-sweep:
+    role: development-manager
+    every: 1h
+    enabled: true
+    prompt: Sweep what waits on you.
+`
+
+// Through the scheduler's own wiring: each pull the session's scheduler opens
+// hands the one kept picture to the epic events and to the check of the whole
+// epic, so a second idle pull reads no run record again, and the scheduler's
+// Ended reaches it. A pull opened with none keeps nothing, as
+// every command that is not the scheduler does.
+func TestEveryPullTheSchedulerOpensSharesOneKeptPicture(t *testing.T) {
+	// Not parallel: the state root the components read is set here.
+	t.Setenv("YOYODYNE_STATE_HOME", t.TempDir())
+	configPath := writeConfig(t, configWithEpicReaders)
+	parts, err := buildComponents(configPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	operator, err := epicscope.ForOperator(parts.stateRoot, parts.config.Product.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := operator.Start(epicscope.Naming{Epic: "yoyodyne-ep", Members: []string{"yoyodyne-ep.1"}, From: "terminal"}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+
+	c := newCountedStanding()
+	scheduler := keptScheduler(configPath, io.Discard, c.kept)
+	pull := func() {
+		t.Helper()
+		opened, err := scheduler.Open(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		trigger, wired := opened.Recurring.(*orchestrator.Trigger)
+		if !wired {
+			t.Fatalf("the pull's recurring schedule is %T, want the orchestrator's trigger", opened.Recurring)
+		}
+		wakes, wired := trigger.EpicWakes.(epicWakes)
+		if !wired || wakes.parts.kept != c.kept {
+			t.Fatalf("the pull's epic events are not handed the kept picture: %T", trigger.EpicWakes)
+		}
+		checks, wired := opened.EpicChecks.(epicChecks)
+		if !wired || checks.parts.kept != c.kept {
+			t.Fatalf("the pull's check of the whole epic is not handed the kept picture: %T", opened.EpicChecks)
+		}
+		if owed, err := trigger.EpicWakes.Owed(context.Background()); err != nil || !owed.On {
+			t.Fatalf("Owed() = %+v, %v; want epic mode on and no error", owed, err)
+		}
+		c.at = c.at.Add(30 * time.Second)
+	}
+	pull()
+	pull()
+	pull()
+	c.want(t, 1, "three idle pulls the scheduler opened")
+	// A run or pass the session started ending reaches the kept picture through
+	// the scheduler's own Ended, so the next pull builds it again.
+	scheduler.Ended()
+	pull()
+	c.want(t, 2, "the pull after a run or pass of the session ended")
+
+	unkept, err := openPull(configPath, io.Discard, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if wakes := unkept.Recurring.(*orchestrator.Trigger).EpicWakes.(epicWakes); wakes.parts.kept != nil {
+		t.Fatal("a pull opened with no kept picture was handed one")
+	}
 }
