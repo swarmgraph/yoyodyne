@@ -443,7 +443,7 @@ There is no `yoyo artifact create` or `amend`, unlike the invariant commands: an
 artifact's content is written by the role that owns it — by hand, or from its
 conversation as a typed write, which the harness files with the frontmatter
 generated and confirms as the document's approval policy says ([writing a document from a
-conversation](../../artifacts.md#writing-a-document-from-a-conversation)). What the harness owns is refusing a
+conversation](../documents/writing-a-document.md)). What the harness owns is refusing a
 document whose identity is missing, malformed, or claimed by something else,
 [reporting a change recorded by a role that does not own it](#who-may-change-an-artifact),
 and [recording your approval](#approving-a-document).
@@ -480,7 +480,7 @@ directory included — is never confirmed by the harness, whatever those setting
 say: it is approved by the Lead Product Manager where she records the creation
 or revision as consistent with intent with its directing work item, and is yours
 to approve otherwise, as below — a new goals document or brief, and a revision
-of either that adds or removes a goal or was not approved as it stood before it, among them however it is marked. [Writing a document from a conversation](../../artifacts.md#writing-a-document-from-a-conversation)
+of either that adds or removes a goal or was not approved as it stood before it, among them however it is marked. [Writing a document from a conversation](../documents/writing-a-document.md)
 describes restart recovery and failures returned to the owner.
 
 `at` is when the approval was **recorded**, which is not always when it was given
@@ -690,7 +690,7 @@ either that was not approved as it stood before it, which wait for you however
 they are marked. A new or revised document of any other kind, and a
 change of the product's intent, still waits for your confirmation, and once you give it lands through the same reviewed run; nothing
 is left in your checkout for you to commit — see [writing a document from a
-conversation](../../artifacts.md#writing-a-document-from-a-conversation). A role that
+conversation](../documents/writing-a-document.md). A role that
 names a kind it does not own, or a home its kind is not filed in, is refused
 before anything is confirmed and before you are asked about it. There is still no `yoyo artifact create`: a
 command would need the document's prose typed at a shell, which is the
