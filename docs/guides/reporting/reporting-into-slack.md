@@ -682,7 +682,7 @@ had stopped and are owed being told it carried on by itself:
 > was released and nothing was restarted.
 
 What the wait does to the runs, the scheduler, the brake, and the recurring
-tasks is in [operations](../../operations.md#waiting-out-a-provider-nobody-can-reach).
+tasks is in [the guide to waiting out a provider or a network](../waiting-out-a-provider-or-network.md#waiting-out-a-provider-nobody-can-reach).
 
 ## A recurring task failing before its first turn
 

@@ -2,10 +2,12 @@ package rolecapability
 
 // The registry held against the inventory it was derived from.
 //
-// Every row of `docs/authority-inventory.md` is one place the harness enforces
-// role authority by naming a role. This table says, for each of them, the
-// capability question a call site would ask instead — and where there is no such
-// question, what is missing. The point of writing both down is that the second
+// Every row of the authority inventory, in
+// `docs/guides/developing-yoyo/authority-inventory.md` and
+// `docs/guides/developing-yoyo/authority-inventory-runs.md`, is one place the
+// harness enforces role authority by naming a role. This table says, for each of
+// them, the capability question a call site would ask instead — and where there
+// is no such question, what is missing. The point of writing both down is that the second
 // list is the honest one: a re-expression that quietly covered nine tenths of the
 // inventory and read as though it covered all of it would be worse than one that
 // covered half and said so.
@@ -778,7 +780,7 @@ func TestEveryInventoriedCheckIsExpressedOrNamedAsAGap(t *testing.T) {
 		expressed, answered := expresses[entry.Check]
 		if !answered {
 			t.Errorf("%s lists %q and nothing here says how it reads in capabilities; add the question it becomes, or the reason there is not one",
-				authority.InventoryPath, entry.Check)
+				entry.Source, entry.Check)
 			continue
 		}
 		if strings.TrimSpace(expressed.question) == "" {
@@ -800,8 +802,8 @@ func TestEveryInventoriedCheckIsExpressedOrNamedAsAGap(t *testing.T) {
 	}
 	for check := range expresses {
 		if !listed[check] {
-			t.Errorf("%q is answered here and %s lists no such check; remove the answer or correct the name",
-				check, authority.InventoryPath)
+			t.Errorf("%q is answered here and neither %s nor %s lists such a check; remove the answer or correct the name",
+				check, authority.InventoryPath, authority.InventoryRunsPath)
 		}
 	}
 }

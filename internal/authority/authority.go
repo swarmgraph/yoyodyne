@@ -1,12 +1,14 @@
 // Package authority holds the inventory of role-authority checks to the code
 // it describes.
 //
-// The inventory is `docs/authority-inventory.md`: one row per place the harness
-// enforces role authority, naming the file, the declaration, the role it binds,
-// and what it refuses. What the sweep finds and the inventory deliberately does
-// not list is the table in `docs/guides/developing-yoyo/not-authority-checks.md`.
-// This package reads both documents and fails when they and the code have come
-// apart — a listed check that moved or was renamed, and an authorization site
+// The inventory is one table in two guides,
+// `docs/guides/developing-yoyo/authority-inventory.md` and
+// `docs/guides/developing-yoyo/authority-inventory-runs.md`: one row per place
+// the harness enforces role authority, naming the file, the declaration, the role
+// it binds, and what it refuses. What the sweep finds and the inventory
+// deliberately does not list is the table in
+// `docs/guides/developing-yoyo/not-authority-checks.md`. This package reads all
+// three documents and fails when they and the code have come apart — a listed check that moved or was renamed, and an authorization site
 // neither document lists.
 //
 // Where the document decides and this only reports: adding a row lists a check
@@ -29,29 +31,52 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 )
 
-// InventoryPath is where the inventory lives, repository-relative. It sits
-// outside the artifact homes deliberately: it is a reference every role reads
-// and no role owns as an artifact, and putting it inside one would make each row
-// an amendment to somebody's document.
-const InventoryPath = "docs/authority-inventory.md"
+// InventoryPath is where the inventory's table begins, repository-relative, and
+// InventoryRunsPath is where the rest of its rows are: one table cut in two so
+// that neither guide is too large to be read whole. Both sit outside the
+// artifact homes deliberately: the inventory is a reference every role reads and
+// no role owns as an artifact, and putting it inside one would make each row an
+// amendment to somebody's document.
+const (
+	InventoryPath     = "docs/guides/developing-yoyo/authority-inventory.md"
+	InventoryRunsPath = "docs/guides/developing-yoyo/authority-inventory-runs.md"
+)
 
 // ExemptionsPath is where the exemptions live, repository-relative: a guide
 // beside the others for someone changing yoyo itself, kept apart from the
 // inventory so that neither file is too large to be read whole.
 const ExemptionsPath = "docs/guides/developing-yoyo/not-authority-checks.md"
 
-// InventoryHeading and ExemptionsHeading are the headings whose tables are read,
-// the first in InventoryPath and the second in ExemptionsPath. They are read
-// from under a heading rather than from every table in the file so that prose
-// above them can carry an example table without listing anything.
+// InventoryHeading, InventoryRunsHeading and ExemptionsHeading are the headings
+// whose tables are read, in InventoryPath, InventoryRunsPath and ExemptionsPath.
+// They are read from under a heading rather than from every table in the file so
+// that prose above them can carry an example table without listing anything.
 const (
-	InventoryHeading  = "## The inventory"
-	ExemptionsHeading = "# Not an authority check"
+	InventoryHeading     = "## The inventory"
+	InventoryRunsHeading = "# The rest of the authority inventory: protected paths, runs, review, providers and landing"
+	ExemptionsHeading    = "# Not an authority check"
 )
+
+// InventoryTable is one file holding part of the inventory's table, and the
+// heading the part is read from under.
+type InventoryTable struct {
+	Path    string
+	Heading string
+}
+
+// InventoryTables are the parts of the inventory, in reading order. Every row in
+// any of them is checked the same way, and each has to list at least one check:
+// a part that reads as empty is a heading that moved, not a part with nothing in
+// it.
+var InventoryTables = []InventoryTable{
+	{Path: InventoryPath, Heading: InventoryHeading},
+	{Path: InventoryRunsPath, Heading: InventoryRunsHeading},
+}
 
 // Trees are the source trees the sweep reads. Everything the harness runs is in
 // one of them, and a tree added later is a tree this has to be told about, which
@@ -76,9 +101,10 @@ type Entry struct {
 	File        string `json:"file"`
 	Declaration string `json:"declaration"`
 	Refuses     string `json:"refuses"`
-	// Line is where the row is in the inventory, so a problem sends somebody to
-	// the row rather than to the document.
-	Line int `json:"line"`
+	// Source is which of InventoryTables the row is in, and Line is where in that
+	// file, so a problem sends somebody to the row rather than to the document.
+	Source string `json:"source"`
+	Line   int    `json:"line"`
 }
 
 // Exemption is one row of the exemptions in ExemptionsPath: something the sweep
@@ -108,33 +134,36 @@ type Problem struct {
 
 func (p Problem) String() string { return p.Where + ": " + p.Reason }
 
-// Inventory reads the inventory's table out of InventoryPath and the
-// exemptions out of ExemptionsPath. Either file missing is an error rather than
-// an empty table: a table that is not there lists and excuses nothing, and
-// reading it as empty would turn every excused site into a failure that names
-// the wrong cause, or let a vanished inventory pass.
+// Inventory reads the inventory's rows out of every one of InventoryTables, in
+// order, and the exemptions out of ExemptionsPath. Any file missing is an error
+// rather than an empty table: a table that is not there lists and excuses
+// nothing, and reading it as empty would turn every excused site into a failure
+// that names the wrong cause, or let a vanished inventory pass.
 func Inventory(root string) ([]Entry, []Exemption, error) {
-	lines, err := readLines(root, InventoryPath)
-	if err != nil {
-		return nil, nil, err
+	var entries []Entry
+	for _, table := range InventoryTables {
+		lines, err := readLines(root, table.Path)
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, row := range rowsUnder(lines, table.Heading) {
+			if len(row.cells) != 5 {
+				return nil, nil, fmt.Errorf("%s:%d: a row of the inventory has %d cells and wants 5", table.Path, row.line, len(row.cells))
+			}
+			entries = append(entries, Entry{
+				Check:       row.cells[0],
+				Binds:       row.cells[1],
+				File:        row.cells[2],
+				Declaration: row.cells[3],
+				Refuses:     row.cells[4],
+				Source:      table.Path,
+				Line:        row.line,
+			})
+		}
 	}
 	exemptionLines, err := readLines(root, ExemptionsPath)
 	if err != nil {
 		return nil, nil, err
-	}
-	var entries []Entry
-	for _, row := range rowsUnder(lines, InventoryHeading) {
-		if len(row.cells) != 5 {
-			return nil, nil, fmt.Errorf("%s:%d: a row of the inventory has %d cells and wants 5", InventoryPath, row.line, len(row.cells))
-		}
-		entries = append(entries, Entry{
-			Check:       row.cells[0],
-			Binds:       row.cells[1],
-			File:        row.cells[2],
-			Declaration: row.cells[3],
-			Refuses:     row.cells[4],
-			Line:        row.line,
-		})
 	}
 	var exemptions []Exemption
 	for _, row := range rowsUnder(exemptionLines, ExemptionsHeading) {
@@ -151,7 +180,7 @@ func Inventory(root string) ([]Entry, []Exemption, error) {
 	return entries, exemptions, nil
 }
 
-// readLines is one of the two documents, split into lines.
+// readLines is one of the documents, split into lines.
 func readLines(root, relative string) ([]string, error) {
 	content, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(relative)))
 	if err != nil {
@@ -207,8 +236,10 @@ func Check(root string) ([]Problem, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(entries) == 0 {
-		return nil, fmt.Errorf("%s lists no checks under %q; the inventory is being read from somewhere it is not", InventoryPath, InventoryHeading)
+	for _, table := range InventoryTables {
+		if !slices.ContainsFunc(entries, func(entry Entry) bool { return entry.Source == table.Path }) {
+			return nil, fmt.Errorf("%s lists no checks under %q; the inventory is being read from somewhere it is not", table.Path, table.Heading)
+		}
 	}
 	sites, err := Sites(root)
 	if err != nil {
@@ -217,15 +248,15 @@ func Check(root string) ([]Problem, error) {
 
 	var problems []Problem
 	listed := map[string]Entry{}
-	seenCheck := map[string]int{}
+	seenCheck := map[string]string{}
 	declared := map[string]map[string]bool{}
 	for _, entry := range entries {
-		where := fmt.Sprintf("%s:%d", InventoryPath, entry.Line)
+		where := fmt.Sprintf("%s:%d", entry.Source, entry.Line)
 		if first, taken := seenCheck[entry.Check]; taken {
 			problems = append(problems, Problem{Where: where,
-				Reason: fmt.Sprintf("%q is listed again, having already been listed on line %d; one check is one row", entry.Check, first)})
+				Reason: fmt.Sprintf("%q is listed again, having already been listed at %s; one check is one row", entry.Check, first)})
 		} else {
-			seenCheck[entry.Check] = entry.Line
+			seenCheck[entry.Check] = where
 		}
 		key := entry.File + " " + entry.Declaration
 		if _, already := listed[key]; already {
@@ -261,7 +292,7 @@ func Check(root string) ([]Problem, error) {
 		if entry, both := listed[key]; both {
 			problems = append(problems, Problem{Where: where,
 				Reason: fmt.Sprintf("%s in %s is excused and is also listed as %q at %s:%d; that is two answers to one question",
-					exemption.Declaration, exemption.File, entry.Check, InventoryPath, entry.Line)})
+					exemption.Declaration, exemption.File, entry.Check, entry.Source, entry.Line)})
 		}
 	}
 
@@ -277,8 +308,8 @@ func Check(root string) ([]Problem, error) {
 		}
 		problems = append(problems, Problem{
 			Where: site.File,
-			Reason: fmt.Sprintf("%s looks like an authorization site (%s) and neither %s nor %s lists it; add a row to %q in %s, or excuse it in %s with the reason it is not one",
-				site.Declaration, site.Signal, InventoryPath, ExemptionsPath, InventoryHeading, InventoryPath, ExemptionsPath),
+			Reason: fmt.Sprintf("%s looks like an authorization site (%s) and neither the inventory (%s and %s) nor %s lists it; add a row to the inventory's table in either file, or excuse it in %s with the reason it is not one",
+				site.Declaration, site.Signal, InventoryPath, InventoryRunsPath, ExemptionsPath, ExemptionsPath),
 		})
 	}
 	for _, exemption := range exemptions {
