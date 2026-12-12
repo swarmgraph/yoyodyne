@@ -6,22 +6,22 @@ supports:
     - design-document-upkeep
 covers:
     - internal/config
-checked_at: cccb732e047f2d3a821e36497aa6de70a386544c
+checked_at: 7d20fa95da8181a9abccbdbafaa05db3408d506d
 built: built
 parent: overview
 status: active
-revision: 6
+revision: 7
 changed:
     action: amended
     by: architect
-    at: 2026-12-09T02:17:54.700881Z
-    reason: 'Nine documents name this part description as the one they sit under but have no link from it: five designs and four decision records. A parent must link to what sits under it, so this adds two entries linking them. Every other line of the section is unchanged from main 162fb882.'
+    at: 2026-12-12T13:44:56.859813Z
+    reason: 'yoyodyne-huoe: places this part description under the overview, which links down to it. It already names the overview as its parent and links down to every design, decision record and guide that names it as theirs, so the How to test it section is restated unchanged and the covered code is unchanged. Checked against main at 7d20fa95.'
 approved:
     policy: approvals.designs
-    revision: 6
+    revision: 7
     by: harness
-    at: 2026-12-12T07:46:21.42474Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5847, for document-5847.1 under the automatic approval policy
+    at: 2026-12-12T13:44:56.859813Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5907, for document-5907.1 under the automatic approval policy
 ---
 # Configuration
 
