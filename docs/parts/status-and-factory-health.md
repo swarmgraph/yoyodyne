@@ -6,9 +6,10 @@ supports:
     - design-document-upkeep
 covers:
     - internal/health
-checked_at: 800b0674cdbefab40765a6f4a4aa3b317f48e85f
+checked_at: a0aa0d331fcb8fe80dbe4593fd96c13ce6c481ef
+parent: overview
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
@@ -16,12 +17,14 @@ changed:
     reason: The status and factory health part description did not link to any of the four documents that name it as their parent. This adds a list of them, with a line on what each covers, to the end of its 'What it connects to' section, following the configuration part. The section's existing entries and the rest of the part are unchanged. This continues placing documents in the document tree (yoyodyne-fq4h).
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-09T01:19:24.57152Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5768, for document-5768.1 under the automatic approval policy
+    at: 2026-12-12T06:24:19.647245Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5836, for document-5836.1 under the automatic approval policy
 ---
 # Status and factory health
+
+Part of: overview
 
 ## What the part does
 
