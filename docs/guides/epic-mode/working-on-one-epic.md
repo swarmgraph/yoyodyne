@@ -29,7 +29,7 @@ This is epic mode. While it is on, work outside every epic you named does not st
 This page takes you from naming an epic to seeing it delivered. It says what to
 type and what to expect. The full rules are in the guide to choosing what the factory works on, under
 [working only on the epics you name](../choosing-what-the-factory-works-on.md#working-only-on-the-epics-you-name),
-and in the operations guide, under [which epics the factory works on](../../operations.md#which-epics-the-factory-works-on),
+and in the guide beside this one, under [which epics the factory works on](which-epics-the-factory-works-on.md#which-epics-the-factory-works-on),
 and each step below links to the part that covers it.
 
 Every `yoyo epic` command except `list` is yours alone: no role can run one.
@@ -119,7 +119,7 @@ who owes it: you, a role, or something outside the factory, such as the forge. I
 gives the `yoyo epic add` command for an item that was refused a start because it
 is outside the epic. `yoyo epic list` shows the record of the epics you named. The
 states, and what each means, are in
-[where a named epic stands](../../operations.md#where-a-named-epic-stands).
+[where a named epic stands](which-epics-the-factory-works-on.md#where-a-named-epic-stands).
 
 When every member is done, the epic is not yet delivered. A reviewer session that
 did none of the work checks the whole of it against the description, with the

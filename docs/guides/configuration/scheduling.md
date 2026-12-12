@@ -60,7 +60,7 @@ adds the item to an open epic. Adding the item, its [joining the
 epic](../choosing-what-the-factory-works-on.md#what-joins-a-named-epic), or turning epic mode off, lets
 the same start go ahead. Being in a named epic lifts
 no other check: a member held for its design still waits for it. [Which epics the
-factory works on](../../operations.md#which-epics-the-factory-works-on) has every
+factory works on](../epic-mode/which-epics-the-factory-works-on.md#which-epics-the-factory-works-on) has every
 start that asks.
 
 `yoyo work` reads the admitted work in the order you set — highest priority first — takes

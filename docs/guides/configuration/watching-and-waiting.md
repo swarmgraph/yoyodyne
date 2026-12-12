@@ -546,7 +546,7 @@ run and in which files, and are asked to judge those resolutions closely. The
 run records the development manager as the one who chose it, with her reason, the
 conversation and the round, and it starts nothing while the operator's hold on
 the work the harness chooses stands, or while the item is outside
-[the epics you named](../../operations.md#which-epics-the-factory-works-on); the round
+[the epics you named](../epic-mode/which-epics-the-factory-works-on.md#which-epics-the-factory-works-on); the round
 is not spent in either case, and the decision stands.
 
 **Three rounds, kept beside the update.** The runs decided on for one update are
