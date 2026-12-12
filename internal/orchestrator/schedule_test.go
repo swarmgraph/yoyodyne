@@ -5407,6 +5407,44 @@ func TestAHeldPassStillFiresAProgramManagersPass(t *testing.T) {
 	}
 }
 
+// Held intake does not stop a pass an event of a named epic started either, such
+// as the development manager's for an item named first for her or a revision
+// held for her decision: those are her steps on work already chosen, and a held
+// queue may be waiting on exactly them. The pause is what stops one.
+func TestAHeldPassStillFiresAPassAnEventOfANamedEpicStarted(t *testing.T) {
+	t.Parallel()
+
+	harness := newScheduleHarness(readyItems("yoyodyne-one")...)
+	harness.held = &runstate.IntakeHold{
+		SchemaVersion: runstate.IntakeHoldSchemaVersion,
+		ProductID:     "yoyodyne",
+		HeldAt:        time.Date(2026, 9, 1, 9, 0, 0, 0, time.UTC),
+		Reason:        "the operator is holding new developer runs",
+	}
+	harness.fire = func(_ *scheduleHarness, passes int) (RecurringSweep, error) {
+		if passes > 1 {
+			return RecurringSweep{}, nil
+		}
+		return RecurringSweep{Fired: []Fired{{
+			Task:     "development-manager",
+			Role:     domain.RoleDevelopmentManager,
+			Turns:    1,
+			Summoned: "1 event(s) of a named epic, first pass-first:yoyodyne-one:development-manager:x",
+		}}}, nil
+	}
+
+	schedule, err := Scheduler{Open: harness.open}.Schedule(context.Background())
+	if err != nil {
+		t.Fatalf("Schedule() error = %v", err)
+	}
+	if schedule.Stopped != ScheduleIntakeHeld || len(schedule.Started) != 0 {
+		t.Fatalf("schedule = %#v, want a held pass that chose nothing", schedule)
+	}
+	if len(schedule.Fired) != 1 || schedule.Fired[0].Role != domain.RoleDevelopmentManager {
+		t.Fatalf("fired = %#v, want the development manager's pass fired while intake was held", schedule.Fired)
+	}
+}
+
 // A delivery that keeps failing is one problem rather than a thousand. A
 // watching session polls all night, so a pass that accumulated every failed
 // attempt would report the same sentence once a minute and bury what it did.
