@@ -5,12 +5,16 @@
 //
 // While any document in the tree names no parent, the tree rules are reported
 // and fail nothing, so documents can be placed one landing at a time. From the
-// landing that places the last one they fail `make test`, except two that stay
-// reported only: code no part description covers, and a "Part of" line that no
-// longer matches its chain, which the harness mends itself. The history rule
-// fails from the start. The rule that every link outside the history folder
-// resolves is the link check's (internal/doclink), which `make test` already
-// runs; it is not repeated here.
+// landing that places the last one they fail, except three that stay reported
+// only: code no part description covers, a "Part of" line that no longer
+// matches its chain, which the harness mends itself, and a parent missing its
+// link down to a child, because a new document and that link land separately
+// (docs/designs/document-tree-for-every-project.md, decision 4). The history
+// rule fails from the start. `yoyo artifact check` also leaves the rule that no
+// code file is covered by two part descriptions reported only (FailingDocuments),
+// while this repository's own test fails on it (Failing). The rule that every
+// link outside the history folder resolves is the link check's
+// (internal/doclink), which `make test` already runs; it is not repeated here.
 package doctree
 
 import (
@@ -247,15 +251,27 @@ type Report struct {
 	HistoryCannotTell string `json:"history_cannot_tell,omitempty"`
 }
 
-// Failing is the findings that fail `make test`: the history rule always, the
-// other tree rules once every document is placed, and never the Part of line.
-func (r Report) Failing() []Finding {
+// Failing is the findings that fail this repository's own test: the history
+// rule always, the other tree rules once every document is placed, and never
+// the Part of line or a parent's missing link down to a child.
+func (r Report) Failing() []Finding { return r.failing("") }
+
+// FailingDocuments is the findings that fail `yoyo artifact check`, the check
+// a document landing runs: Failing without the rule that no code file is
+// covered by two part descriptions. A code change can break that rule, and a
+// document landing failing over a code change would hold up an unrelated
+// document (docs/designs/document-tree-for-every-project.md, decision 2).
+func (r Report) FailingDocuments() []Finding { return r.failing(RuleCoveredTwice) }
+
+// failing is the findings that fail, leaving out reported, a rule the caller
+// reports and never fails.
+func (r Report) failing(reported Rule) []Finding {
 	var failing []Finding
 	for _, finding := range r.Findings {
 		switch {
 		case finding.Rule == RuleHistory:
 			failing = append(failing, finding)
-		case finding.Rule == RulePartOf:
+		case finding.Rule == RulePartOf, finding.Rule == RuleChildLink, finding.Rule == reported:
 		case r.Placed:
 			failing = append(failing, finding)
 		}

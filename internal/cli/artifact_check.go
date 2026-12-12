@@ -46,8 +46,17 @@ type governedCheck struct {
 	// can say where it looked rather than only that it is clean.
 	Homes   []string         `json:"homes,omitempty"`
 	Defects []governedDefect `json:"defects,omitempty"`
-	// CannotTell lists what the document header check could not answer, each
-	// naming its document and why; none of it is a defect.
+	// Reported is what the document tree check found that fails nothing now:
+	// its rules while a document is not placed, and the ones that are never
+	// failed here (documentTreeFindings).
+	Reported []governedDefect `json:"reported,omitempty"`
+	// TreePlaced says the overview is recorded and every other document names
+	// a parent, from which point the tree rules fail; Unplaced is the documents
+	// still to place.
+	TreePlaced bool     `json:"tree_placed"`
+	Unplaced   []string `json:"unplaced,omitempty"`
+	// CannotTell lists what the document header check and the document tree
+	// check could not answer, each naming what and why; none of it is a defect.
 	CannotTell []string `json:"cannot_tell,omitempty"`
 	Error      string   `json:"error,omitempty"`
 }
@@ -138,24 +147,27 @@ func checkGovernedDocuments(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return reportGovernedCheckError(stdout, stderr, *jsonOutput, err)
 	}
+	tree, err := documentTreeFindings(context.Background(), repository, intent, artifacts, product)
+	if err != nil {
+		return reportGovernedCheckError(stdout, stderr, *jsonOutput, err)
+	}
+	cannotTell = append(cannotTell, tree.cannotTell...)
 
 	defects := governedDefects(artifacts.Problems, artifacts.ReferenceProblems,
 		goal.Collect(intent, artifacts), invariants, links)
 	defects = append(defects, indexes...)
 	defects = append(defects, headers...)
-	routed := governeddoc.Route(resolved.Config, defects...)
+	routed := tree.owned(governeddoc.Route(resolved.Config, append(defects, tree.failing...)...))
+	reported := tree.owned(governeddoc.Route(resolved.Config, tree.reported...))
 
 	read := readHomes(artifacts.Homes, product)
 	if *jsonOutput {
-		report := governedCheck{Homes: read, CannotTell: cannotTell}
+		report := governedCheck{Homes: read, CannotTell: cannotTell, TreePlaced: tree.report.Placed, Unplaced: tree.report.Unplaced}
 		for _, entry := range routed {
-			report.Defects = append(report.Defects, governedDefect{
-				Path:   entry.Path,
-				Detail: entry.Detail,
-				Home:   entry.Home,
-				Owner:  string(entry.Owner),
-				Route:  entry.Route,
-			})
+			report.Defects = append(report.Defects, jsonDefect(entry))
+		}
+		for _, entry := range reported {
+			report.Reported = append(report.Reported, jsonDefect(entry))
 		}
 		if code := writeJSON(stdout, stderr, report); code != 0 {
 			return code
@@ -169,6 +181,15 @@ func checkGovernedDocuments(args []string, stdout, stderr io.Writer) int {
 	for _, line := range cannotTell {
 		fmt.Fprintf(stderr, "%s\n", line)
 	}
+	if line := tree.placing(); line != "" {
+		fmt.Fprintln(stderr, line)
+	}
+	if len(reported) > 0 {
+		fmt.Fprintf(stderr, "the document tree check reports %s that fail nothing now:\n", countOf(len(reported), "finding"))
+		for _, entry := range reported {
+			fmt.Fprintf(stderr, "  %s\n", entry)
+		}
+	}
 	if len(routed) == 0 {
 		fmt.Fprintf(stdout, "every governed document, index, and link under %s is well-formed\n", strings.Join(read, ", "))
 		return 0
@@ -181,6 +202,17 @@ func checkGovernedDocuments(args []string, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprintf(stderr, "\n%s in the governed documents\n", countOf(len(routed), "defect"))
 	return 1
+}
+
+// jsonDefect is one routed defect as the JSON report carries it.
+func jsonDefect(entry governeddoc.Routed) governedDefect {
+	return governedDefect{
+		Path:   entry.Path,
+		Detail: entry.Detail,
+		Home:   entry.Home,
+		Owner:  string(entry.Owner),
+		Route:  entry.Route,
+	}
 }
 
 // overrideIntentRepository points the configuration's governed documents at

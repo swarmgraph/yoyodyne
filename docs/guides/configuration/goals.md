@@ -227,9 +227,15 @@ names one of them and resolves to nothing.
 
 `check` is the one of the three that refuses. It reads every governed document —
 the artifacts, the goals stated in them, the invariants, the index at the door of
-each home, and the Markdown links written in any file a developer's change may
-not touch — and exits 1 on a defect in any of them, naming the file, the role
-that owns it, and the command that reaches that role. It exists because these
+each home, the Markdown links written in any file a developer's change may
+not touch, and the document tree under the overview — and exits 1 on a defect
+in any of them, naming the file, the role that owns it, and the command that
+reaches that role. The document tree's rules fail only once every document
+names a parent, and the check says how many are still to place until then; an
+edited file in the history folder fails from the start. A parent missing its
+link down to a child, a `Part of` line that does not match, and two part
+descriptions covering one code file are listed and never fail
+([the document tree check](../../artifacts.md#the-document-tree-check)). It exists because these
 documents live in directories every developer's diff refuses, so a defect in one
 is nobody's to fix but the owner's: the checks that read them during a run
 escalate what they find instead of failing, and this is where it fails. Run it
