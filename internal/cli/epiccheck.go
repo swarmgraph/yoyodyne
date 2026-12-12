@@ -36,6 +36,9 @@ import (
 type epicChecks struct {
 	parts  components
 	runner execution.ProcessRunner
+	// standing reads the whole standing status shows, and is
+	// readmodel.ReadStanding where nil. A test counts it.
+	standing func(ctx context.Context, sources readmodel.Sources) readmodel.Standing
 }
 
 // epicCheckSource marks what the harness writes in a check's event log, before
@@ -46,7 +49,7 @@ func epicChecksFrom(parts components) orchestrator.ScheduleEpicChecks {
 	if parts.branchReviews == nil || agentNameForRole(parts.config, domain.RoleReviewer) == "" {
 		return nil
 	}
-	return epicChecks{parts, parts.runner}
+	return epicChecks{parts, parts.runner, nil}
 }
 
 // Owed answers no while the operator has paused what the harness spends.
@@ -59,13 +62,22 @@ func (e epicChecks) Owed(ctx context.Context) (bool, error) {
 }
 
 // due is each open epic whose check the harness owes, from the same reading of
-// where the epic stands that status shows.
+// where the epic stands that status shows. That reading is built only where an
+// open epic's own records say a check may be owed (mayBeDue), so an idle pull
+// does not rebuild the whole standing.
 func (e epicChecks) due(ctx context.Context) ([]epicscope.Epic, error) {
 	record, err := epicscope.Read(e.parts.stateRoot, e.parts.config.Product.ID)
 	if err != nil || !record.On() {
 		return nil, err
 	}
-	standing := readmodel.ReadStanding(ctx, standingSources(e.parts.configPath))
+	if !e.mayBeDue(ctx, record) {
+		return nil, nil
+	}
+	read := e.standing
+	if read == nil {
+		read = readmodel.ReadStanding
+	}
+	standing := read(ctx, standingSources(e.parts.configPath))
 	if standing.Epics == nil {
 		return nil, nil
 	}
@@ -76,6 +88,35 @@ func (e epicChecks) due(ctx context.Context) ([]epicscope.Epic, error) {
 		}
 	}
 	return due, nil
+}
+
+// mayBeDue reports whether any open epic the operator named may owe its check of
+// the whole epic, read from its progress, its items' runs and, where those leave
+// it open, its members in the tracker (readmodel.EpicCheckMayBeOwed). Whatever
+// cannot be read answers yes, so the whole standing decides as it always did.
+func (e epicChecks) mayBeDue(ctx context.Context, record epicscope.Record) bool {
+	view, err := epicprogress.Read(e.parts.stateRoot, e.parts.config.Product.ID, record)
+	if err != nil || e.parts.store == nil {
+		return true
+	}
+	tracker := e.parts.tracker()
+	reads := readmodel.EpicCheckReads{
+		Runs: e.parts.store.Runs,
+		Items: func(ids []string) (map[string]beads.WorkItem, error) {
+			bounded, cancel := context.WithTimeout(ctx, trackerCommandTimeout)
+			defer cancel()
+			return tracker.ShowMany(bounded, ids)
+		},
+	}
+	for _, epic := range record.OpenEpics() {
+		if latest, _ := record.Named(epic.WorkItemID); !latest.NamedAt.Equal(epic.NamedAt) {
+			continue
+		}
+		if may, err := readmodel.EpicCheckMayBeOwed(epic, view, reads); err != nil || may {
+			return true
+		}
+	}
+	return false
 }
 
 // Check makes each check that is owed, or finishes one begun under the same

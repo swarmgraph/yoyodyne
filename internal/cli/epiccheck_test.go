@@ -2,6 +2,8 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -16,6 +18,8 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/home"
+	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -70,7 +74,7 @@ func TestTheCheckOfTheWholeEpicIsANewReadOnlyReviewerSession(t *testing.T) {
 		{"I could not decide.", epicprogress.NotSent},
 	} {
 		cli := &checkingCLIRunner{text: test.text}
-		checks := epicChecks{components{config: cfg, repository: t.TempDir(), stateRoot: root, spend: spends, branchReviews: reviews}, cli}
+		checks := epicChecks{components{config: cfg, repository: t.TempDir(), stateRoot: root, spend: spends, branchReviews: reviews}, cli, nil}
 		id, err := runstate.NewBranchReviewID()
 		if err != nil {
 			t.Fatal(err)
@@ -169,7 +173,7 @@ func TestAPassRecordedByAnItemTakenOutOfTheEpicIsStillGiven(t *testing.T) {
 		Members: []epicscope.Member{{WorkItemID: "ep.2"}},
 		Removed: []epicscope.Removal{{WorkItemID: "ep.5"}, {WorkItemID: "ep.3"}, {WorkItemID: "ep.2"}, {WorkItemID: "ep.5"}},
 	}
-	checks := epicChecks{components{store: store}, nil}
+	checks := epicChecks{components{store: store}, nil, nil}
 	var given epiccheck.Given
 	if err := checks.takenOutEnvironments(epic, map[string][]string{"ep.5": {"ep.5.1"}}, &given); err != nil {
 		t.Fatal(err)
@@ -211,7 +215,7 @@ func TestACheckStopsBeingSentAfterTheSessionsItIsAllowed(t *testing.T) {
 		}
 	}
 	cli := &checkingCLIRunner{text: "{}"}
-	checks := epicChecks{components{config: answeringConfig(), stateRoot: root, branchReviews: reviews}, cli}
+	checks := epicChecks{components{config: answeringConfig(), stateRoot: root, branchReviews: reviews}, cli, nil}
 	if _, err := checks.judge(context.Background(), epiccheck.Request{ID: id}, nil); err == nil || len(cli.commands) != 0 {
 		t.Fatalf("a session past the limit: %v, %d started", err, len(cli.commands))
 	}
@@ -267,9 +271,80 @@ func TestAnEnvironmentsTestCoversWhatThePathCheckRunningItLists(t *testing.T) {
 // started for it.
 func TestAnEnvironmentNoLongerDeclaredCouldNotRunForTheCheck(t *testing.T) {
 	t.Parallel()
-	checks := epicChecks{components{config: config.Config{Environments: []config.Environment{{Name: "dashboard browser", Test: "make dashboard-browser"}}}}, nil}
+	checks := epicChecks{components{config: config.Config{Environments: []config.Environment{{Name: "dashboard browser", Test: "make dashboard-browser"}}}}, nil, nil}
 	ended, output, err := checks.testEnvironment(context.Background(), "abc1234", "phone")
 	if err != nil || ended.Outcome != runstate.MainCheckCouldNotRun || ended.Detail != "the project no longer declares this environment, so there is no test to run" || output != "" {
 		t.Fatalf("an undeclared environment's test ended %+v, %q, %v", ended, output, err)
 	}
+}
+
+// An idle pull asking whether a check of the whole epic is owed does not build
+// the whole standing, which reads every run record: not while a check that did
+// not pass owes its correction, and not while a passed check stands. The standing
+// is built only where the epic's own records say a check may be owed, here every
+// member handing its change over with no check made yet.
+func TestAnIdlePullDecidesNoEpicCheckWithoutTheWholeStanding(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	operator, err := epicscope.ForOperator(root, "yoyodyne")
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
+	started, err := operator.Start(epicscope.Naming{Epic: "yoyodyne-ep", From: "terminal", Members: []string{"yoyodyne-ep.1", "yoyodyne-ep.2"}}, at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := runstate.NewStore(root, "yoyodyne")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// History of other work, which an idle pull has no reason to read.
+	for index := 0; index < 200; index++ {
+		saveRun(t, store, recordedRun(t, store, runstate.StatusSucceeded, fmt.Sprintf("yoyodyne-other.%d", index), at.Add(-time.Duration(index)*time.Hour)))
+	}
+	heads := map[string]string{"yoyodyne-ep.1": strings.Repeat("a", 40), "yoyodyne-ep.2": strings.Repeat("b", 40)}
+	for number, member := range []string{"yoyodyne-ep.1", "yoyodyne-ep.2"} {
+		run := recordedRun(t, store, runstate.StatusSucceeded, member, at.Add(time.Hour))
+		run.ReviewDecision = runstate.ReviewApprove
+		run.PullRequest = &runstate.PullRequest{Remote: "origin", Branch: "yoyodyne/" + member + "/abcd", Number: 7 + number,
+			URL: fmt.Sprintf("https://forge/pull/%d", 7+number), HeadCommit: heads[member]}
+		run.PersonMerge = &runstate.PersonMerge{Number: 7 + number, Since: at.Add(time.Hour)}
+		saveRun(t, store, run)
+	}
+	progress := func(checks ...epicprogress.Check) {
+		t.Helper()
+		directory := home.ProductDirectory(root, "yoyodyne")
+		naming := epicprogress.Of(started.Epic)
+		for name, content := range map[string]any{
+			"epic-progress.json":       epicprogress.Progress{SchemaVersion: 1, ProductID: "yoyodyne", Entries: []epicprogress.Entry{{Naming: naming, BegunAt: at, Checks: checks}}},
+			"epic-progress-begun.json": epicprogress.Begun{SchemaVersion: 1, ProductID: "yoyodyne", Namings: []epicprogress.Naming{naming}},
+		} {
+			encoded, err := json.Marshal(content)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(directory, name), encoded, 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	built := 0
+	checks := epicChecks{components{config: config.Config{Product: config.Product{ID: "yoyodyne"}}, stateRoot: root, store: store}, nil,
+		func(context.Context, readmodel.Sources) readmodel.Standing { built++; return readmodel.Standing{} }}
+	due := func(want int) {
+		t.Helper()
+		if owed, err := checks.due(context.Background()); err != nil || len(owed) != 0 {
+			t.Fatalf("due = %v, %v", owed, err)
+		}
+		if built != want {
+			t.Fatalf("the whole standing was built %d times, want %d", built, want)
+		}
+	}
+	progress(epicprogress.Check{ID: "check-1", Commit: "abc", Found: epicprogress.FoundNotMet, At: at.Add(2 * time.Hour)})
+	due(0)
+	progress(epicprogress.Check{ID: "check-1", Commit: "abc " + heads["yoyodyne-ep.1"] + " " + heads["yoyodyne-ep.2"], Found: epicprogress.FoundAllMet, At: at.Add(2 * time.Hour)})
+	due(0)
+	progress()
+	due(1)
 }
