@@ -175,7 +175,7 @@ and is never rewritten when what stopped it clears, so an item whose blocker
 landed reads as blocked forever. A dependency records that one item waits for
 another and goes on recording it after that other item closes. And an attribution
 stops resolving: an item that recorded its goal in the document's words rather
-than by [the goal's identity](../../artifacts.md#goals-and-what-work-serves-them) names
+than by [the goal's identity](../documents/goals-and-staleness.md#goals-and-what-work-serves-them) names
 words nobody states once the document is reworded, an item whose goal was retired
 or removed names a goal that is no longer active whichever way it named it, and an
 item whose notes were replaced carries nothing where the tracker witnesses that
