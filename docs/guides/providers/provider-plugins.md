@@ -167,7 +167,7 @@ own login check still runs in the configured account's provider home.
 
 A program found nowhere — not where the configuration names it, not on PATH,
 and not in the usual install folders — is a wait rather than a failure, like a
-login that expired ([waiting out a provider nobody can reach](../../operations.md#waiting-out-a-provider-nobody-can-reach)):
+login that expired ([waiting out a provider nobody can reach](../waiting-out-a-provider-or-network.md#waiting-out-a-provider-nobody-can-reach)):
 nothing new is started on that provider, a run already going waits where it is
 with nothing spent, one critical report is filed, `yoyo status` names the
 missing program and the fix, and work carries on by itself once the program is
@@ -255,7 +255,7 @@ run that went wrong without it:
   either. A login that expired earns the identical answer on the next attempt,
   so relaunching into it spends a run's whole relaunch budget on nothing; but
   failing the run over it costs a finished change for a login the operator
-  renews in a minute. So both are [a wait that spends nothing](../../operations.md#waiting-out-a-provider-nobody-can-reach):
+  renews in a minute. So both are [a wait that spends nothing](../waiting-out-a-provider-or-network.md#waiting-out-a-provider-nobody-can-reach):
   no relaunch, no repair attempt, no blocker, ended by the provider answering
   again. They are two answers rather than one because the operator is told two
   different things — log in, or wait for the network — and nothing else about

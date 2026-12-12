@@ -597,256 +597,11 @@ Moved to [counting your hand steps](guides/steps-only-you-can-take.md#counting-y
 
 ## When the provider dies mid-run
 
-Not every way a provider ends an invocation is a refusal it names in advance.
-Sometimes it simply dies: the API answers with an error its own retry ladder did
-not outlast, or the connection carrying the response goes away before the reply
-is finished — `API Error: Connection closed mid-response`, which quotes no HTTP
-status because nothing answered. Nothing was judged and nothing is wrong with the
-change; the run just stops existing. That used to fail the run outright and leave
-a person to reconcile it, reopen the item, and launch it again — twice in the
-week before this was built.
-
-The run relaunches itself now. The dead invocation is reissued in the same
-worktree and the same developer session, up to
-`execution.transient_relaunches_before_blocking` times — two by default — and
-then the run carries on as if nothing had happened. Continuing the session is
-what makes this cheap rather than merely automatic: an attempt that died
-mid-response had already made part of the change, and the relaunch picks that up
-instead of asking a developer to derive it a second time. There is no wait
-attached, because there is no condition to wait out: a dropped connection is
-already gone, and the provider's own retries are spent before the harness sees
-the terminal.
-
-The provider contradicting itself — a stream that ends one invocation twice, two
-terminal results where there was only ever one ending — judges nothing either,
-and whether it is asked again is decided by reading the first ending:
-
-- **The first ending is the answer when it can be trusted.** It can be when the
-  provider reported no failure, named how the invocation ended, and carried the
-  text it ended with — the shape every genuine terminal has. A later terminal is
-  then the provider saying something after it had already said what it came to
-  say, as when work the session left running in the background wakes it after
-  its terminal and it answers a second time. The invocation is taken as answered
-  by its first terminal, nothing is relaunched, and the later terminal is
-  recorded in the run's event log as a `duplicate_terminal_result` anomaly. What
-  the provider charged for the later turn is still added to what the
-  invocation cost.
-- **Otherwise neither ending can be trusted, and the invocation is asked
-  again.** Where the first ending reported a failure, named no ending, or
-  carried no text, it cannot be told apart from the second, and the second is
-  quite often the real one: a subagent's completion carrying a terminal's marks
-  is read as the invocation's, so the run's own ending arrives looking like the
-  duplicate. The invocation is not trusted to have produced an answer at all,
-  and it is asked again in the same session rather than published, against the
-  relaunch budget below.
-
-Both endings stay in the run's event log either way, and the anomaly says which
-of the two readings it got (`answered_by_first_terminal`), so what the
-provider's dialect drifted into is diagnosable afterwards. Ending one invocation
-twice used to fail the run outright as a malformed stream, and then for a time
-relaunched every such invocation, including developers that had finished and
-could only repeat the account they had already given. A stream the harness
-genuinely cannot read still fails the run.
-
-One budget covers both provider invocations a run makes. A review the provider
-killed is asked for again on the same count, without redeveloping the change,
-because what the budget bounds is how much of the provider's weather one run
-absorbs rather than how often either role is asked. Nothing is handed back to the
-developer either way, so a relaunch spends no repair attempt — the change is not
-what went wrong.
-
-Relaunches are counted in durable run state before each one begins, so a process
-that dies mid-relaunch resumes against the budget it had rather than a fresh one.
-Setting the bound to `0` buys no relaunches at all: the first provider death is
-the last. It does not turn off
-[waiting a dropped connection out](#waiting-out-a-network-that-dropped) — that
-is a different rule, it is not configured, and it applies at `0` exactly as it
-applies at `2`.
-
-**What happens once the budget is spent depends on what killed the invocation.**
-A death nothing can classify stops the run there and records a blocker on the
-work item naming the provider's own last message. A death that is plainly a
-dropped connection does not: it is
-[waited out and asked again](#waiting-out-a-network-that-dropped) past the
-budget, on the same backoff every other transport failure gets, and only a run
-that spends that whole window stops. The budget is the right bound for weather
-nobody has classified; a reset connection is not that, and stopping on one is
-what cost four runs their finished work.
-
-What else that blocker says depends on what the run was carrying, because a
-provider dies during a repair attempt as readily as during the first one. A run
-nothing had judged yet says so plainly — no check failed, no reviewer asked for
-repair, nothing here says the change is wrong — which is what tells you to pick
-the work up rather than replan it. A run killed inside its repair loop names the
-repair attempts it had spent, the check that was failing, and the findings it was
-answering, and says the provider is what stopped it rather than that verdict:
-the evidence is unresolved rather than dismissed.
-
-A refusal that *would* stand is not relaunched. A terminal `api_error` quoting a
-4xx status — a malformed request, a key that is not permitted, a limit the
-provider is enforcing — would earn the identical answer on the next attempt, so
-it fails the run exactly as it always did. So does a 529, which is
-[a wait](guides/waiting-out-a-provider-or-network.md#waiting-out-an-overloaded-provider) rather than a relaunch, and so does
-any terminal the API did not report at all. Two of the API's own errors are
-neither: a login the provider will not accept (`Not logged in`, a 401) and an
-API nothing reaches (`Can't reach the API server`, a name that does not resolve)
-are [a wait that spends nothing](#waiting-out-a-provider-nobody-can-reach)
-rather than a relaunch or a refusal. An invocation ended twice whose first
-ending cannot be trusted is the one thing outside the API's own errors that
-still relaunches, because it is not a verdict on anything — it is the provider
-failing to say what its verdict was. One whose first ending can be trusted is
-answered by it and relaunches nothing.
+Moved to [when the provider dies mid-run](guides/waiting-out-a-provider-or-network.md#when-the-provider-dies-mid-run) in the guide to waiting out a provider or a network.
 
 ## Waiting out a provider nobody can reach
 
-The operator's directive of 2026-09-18, verbatim: *"I don't want a run killed
-just because the network is flaky, the laptop is asleep, or I need to re-auth a
-session."* Until then a run whose provider invocation failed on an expired login
-or an unreachable API was read as a transient death: it spent its two relaunches
-on an answer no relaunch could change, was recorded as blocked with its work
-preserved, and went on the development manager's docket. A dispatch refused at
-the availability check failed outright and counted toward the intake brake.
-From 2026-09-17 18:17 local the Claude Code login on the operator's machine had
-expired; three runs blocked in a row, the brake tripped, every recurring pass
-recorded 0 turns, and the maintenance job restarted the watch 158 times. Nothing
-told them. They learned by asking, three days later.
-
-**A provider that is not authenticated, cannot be reached, or whose program
-cannot be found is a named wait that spends nothing.** Three conditions earn
-it, and they are told apart only by what you do about them:
-
-- **Not authenticated** — the provider will not accept the account the harness
-  asks under. `claude auth status` says so before a dispatch; inside a run the
-  terminal says `Not logged in`, `Login expired`, `OAuth token revoked`,
-  `Failed to authenticate`, `OAuth session expired`, or `Please run /login`, or
-  quotes a 401. The remedy is you logging in.
-- **Unreachable** — nothing answers at the provider's API: the machine is
-  offline or asleep, or a name does not resolve. The terminal says `Can't reach
-  the API server` or carries the transport's own error. The remedy is the
-  network coming back, which the harness finds by asking again.
-- **Program missing** — the provider's program is found nowhere: not where
-  `providers.<name>.binary` names it, not on the harness's search path, and not
-  in the usual install folders (`~/.local/bin`, `/opt/homebrew/bin`,
-  `/usr/local/bin`; see [executable setup](guides/providers/provider-plugins.md#executable-setup-and-precedence)).
-  Nothing was started, so it is never recorded as a sandbox that could not be
-  entered. The remedy is installing the program again, or setting
-  `providers.<name>.binary` to its full path. The harness looks for it again at
-  every pull of the watch (where it is the developer's provider; another
-  provider's is looked for again on the probe interval, and by the next attempt
-  that needs it) and before each reissued attempt, and carries on by itself once
-  it is found; the watch records "runs are being started again" with where it
-  found it. Whatever first meets it — a dispatch, a run, or a conversation
-  turn — files one critical report for the outage, not one per attempt, and an
-  attempt another provider served does not end it. Only work that would start
-  on that provider is held back: a developer slot whose run starts on another
-  provider is still filled, as with [the hold on a provider whose developer settings did not take effect](guides/providers/what-a-provider-session-is-held-to.md#checking-that-a-developers-settings-took-effect).
-
-The first two are read off the terminal the provider ends its stream with, and off the
-process's prose when there is no terminal — its stderr, or plain text on stdout
-where the stream should have been: a CLI that refuses an expired login before
-writing any envelope says so there, and an attempt that died so used to end as
-a process failure nobody classified — relaunched, spending the budget, and
-blocked, the 2026-09-17 stall replayed. Prose is read by both adapters, only
-for those two refusals, and only when the stream ended without a terminal,
-stderr first; a terminal the provider did write is never second-guessed by its
-diagnostics, and a process that died any other way stays the failure it was.
-The channel the refusal came on is recorded on the run
-(`provider_outage_channel`: `envelope`, `stderr`, or `stdout`, kept as evidence
-after the wait, like the limit's kind) and on the product's outage record
-(`channel`), so a run that waited says whether its provider wrote an ending or
-died first.
-
-What the wait costs is nothing, and that is the whole of the rule:
-
-- **A run keeps everything and waits.** Its claim, its branch, its worktree, and
-  its developer session are all kept. No relaunch is counted, no repair attempt
-  is charged, the usage-limit pause budget is untouched, and nothing is docketed
-  or blocked. The run asks again every `execution.usage_limit_unknown_reset_pause`
-  — the one interval the configuration already states for "ask again rather
-  than being told when" — and carries on from exactly where it stopped when the
-  provider answers, with its relaunch and repair counters exactly as they were.
-  There is no in-process bound and no maximum: a login you renew in an hour is a
-  run that waited an hour. The next probe is durable on the run, so a process
-  that dies mid-wait leaves a run `yoyo run <beads-id>` resumes rather than one
-  that failed, and `yoyo resume <beads-id>` asks again now rather than at the
-  next probe, exactly as it does for a limit.
-
-  All of that is the wait a live process is serving, and it costs nothing
-  however long it lasts. A wait whose process died is different, because
-  nothing but `yoyo run` ever continues it: once half an hour has passed since
-  its recorded probe with no process holding it, the next
-  [`yoyo reconcile`](#recovering-interrupted-runs) settles it as a run with no
-  process behind it. The item is blocked with that account, the branch,
-  worktree, and developer session are kept, and the stoppage is docketed for
-  the development manager, whose repair-continue picks it up in its own
-  worktree and session. Until then `yoyo run <beads-id>` resumes it as above.
-  Before the sweep settled every park nothing continues (yoyodyne-ifd.428.49), such a run held its developer slot until somebody
-  typed the command.
-- **The scheduler dispatches nothing into it.** A dispatch the provider turned
-  away counts toward nothing — not the brake, not the docket, not the session's
-  exclusion of the item — and `yoyo work --watch` chooses nothing while the wait
-  stands, saying why. It asks the provider at every poll whether the login has
-  been renewed, and the poll that finds it renewed resumes the line by itself:
-  **nothing is released and nothing is restarted.** A provider nobody can reach
-  is asked about by pulling into it again once the probe interval has passed,
-  because nothing cheaper says whether the network is back. A draining pass
-  (`yoyo work` without `--watch` — the pass that returns when the queue empties,
-  not the [redeploy drain](#a-session-draining-to-restart-into-a-deployed-build)
-  below) stops on the wait instead, since it is a command you are waiting on
-  the return of.
-- **A recurring task records the wait rather than a failed turn.** A firing due
-  while it stands moves its cadence, asks the role nothing, and its sweep record
-  says the provider is not authenticated (or cannot be reached) — so `yoyo
-  sweeps` over the outage reads as the outage rather than as a column of zero
-  turns. Once the probe interval has passed since the provider was last met
-  refusing, a due firing is made into it anyway: the firing is the one probe
-  this path has, so a machine with nothing in its backlog and no watch running
-  still finds the network back on its own. A served turn ends the wait; a
-  refused one re-records it, and the next firing waits the interval again.
-- **A conversation you start waits within its message's budget.** It probes on
-  `execution.usage_limit_unknown_reset_pause`, sharing the same total waiting
-  budget as a usage window. It releases its conversation for each wait, records
-  the cause for `yoyo status`, and takes the hold back and reloads the record
-  before asking again. A cancelled wait writes no stale conversation state.
-- **The brake does not trip.** The failure-storm brake counts runs that blocked
-  with nothing landing between them, and a dispatch or a run the provider turned
-  away is neither. A brake tripped on this would summon the development manager
-  over a change nobody judged, and prescribe a probe into a provider that is
-  still away, which is why tripping it on this turned one hand step into two.
-
-Where it stands is one record under the product, `provider-outage.json`,
-written by whatever meets the provider refusing everybody — a dispatch, a run,
-a conversation turn — and cleared by the first thing the provider serves again:
-a developer attempt, a review, a conversation turn, or the watch's own login
-check finding the machine signed in.
-It is what `yoyo status` and the dashboard name the wait from: the banner above
-the four lines, and the first entry on the attention line, which says who it is
-waiting on and, for a lapsed login, the exact command that logs the refused
-account in again — the one `yoyo doctor` prints for that account.
-
-```text
-The provider is not authenticated; the operator must log in: every role is waiting on it, and the harness asks again on its own until it answers; 3 turns refused since 2026-09-17 08:17 PDT (claude-code, account default)
-Running: nothing
-...
-Needs a human (1):
-  Yours to decide (1):
-    The provider is not authenticated; the operator must log in: … — the operator's — log in to the provider by running `claude auth login` on the machine the harness runs on; the harness resumes on its own once it answers, and nothing is released or restarted (the operator's because it is a credential or account only a person holds)
-```
-
-A provider that cannot be reached at all is nobody's to act on rather than the
-operator's: it is listed under "Waiting on nobody's move", and the network
-coming back ends it.
-
-Slack says a lapsed login on its first pass after the record is written — it reads the records every fifteen seconds by default —
-in the channel, tagged to the operators by member id, and to each operator as a
-direct message, naming the provider, the account, and the same command. While
-it stands it is sent to them directly again at most once an hour, and when the
-provider answers again a short message says so, directly as well. A provider
-that cannot be reached is said once in the channel, untagged and sent to nobody
-directly, and its end is said there too: see
-[reporting](guides/reporting/reporting-into-slack.md#a-provider-nobody-can-reach). The stall alarm does not
-fire over it — a line of runs each waiting on the same login is not a machine
-that died.
+Moved to [waiting out a provider nobody can reach](guides/waiting-out-a-provider-or-network.md#waiting-out-a-provider-nobody-can-reach) in the guide to waiting out a provider or a network.
 
 ## Waiting out a network that dropped
 
@@ -5512,7 +5267,7 @@ in the morning.
 
 A watching session now audits the claims against the runs on every pull, before
 it consults the intake hold or its own capacity, and before it sits out
-[a provider nobody can reach](#waiting-out-a-provider-nobody-can-reach) — which
+[a provider nobody can reach](guides/waiting-out-a-provider-or-network.md#waiting-out-a-provider-nobody-can-reach) — which
 is the placement that matters, because a held queue is often the session's own
 brake, placed exactly when runs are failing one after another, a machine whose
 every slot is held by a run that died never gets as far as reading the queue at
@@ -5565,7 +5320,7 @@ continuation keeps its claim however quiet it has gone — one waiting out a
 [overloaded provider](guides/waiting-out-a-provider-or-network.md#waiting-out-an-overloaded-provider), which the
 reconciling sweep continues itself once the deadline has passed and no process
 is serving the wait, one waiting out
-[a provider nobody can reach](#waiting-out-a-provider-nobody-can-reach), one parked by
+[a provider nobody can reach](guides/waiting-out-a-provider-or-network.md#waiting-out-a-provider-nobody-can-reach), one parked by
 [`yoyo pause`](guides/choosing-what-the-factory-works-on.md#pausing-everything-and-resuming-it), one held up by an
 unresolved directive or by work its item depends on, one parked because
 [the tracker would not answer](#waiting-out-a-network-that-dropped) the read a
@@ -8145,7 +7900,7 @@ These outcomes look similar in a listing and are not the same thing:
   limit is 32768`, say. `--json` carries the cause as `not_started`
   (`message-refused`, `conversation-unopened`, or `context-unassembled`). A
   firing the provider refused, or one the
-  [outage wait](#waiting-out-a-provider-nobody-can-reach) recorded, is not one
+  [outage wait](guides/waiting-out-a-provider-or-network.md#waiting-out-a-provider-nobody-can-reach) recorded, is not one
   of these: waiting ends those, and nothing waiting does ends this.
 - **A scheduled firing skipped with nothing new** says `SKIPPED` with the
   reason: nothing the role would be handed had changed since its last completed

@@ -90,7 +90,7 @@ probe of it, and then sends one as the probe (see
 [a limit with no reset is probed on a paced interval](../waiting-out-a-provider-or-network.md#a-watch-session-inside-a-recorded-window)).
 
 The same interval is how often a run asks again when the provider is
-[not authenticated or cannot be reached](../../operations.md#waiting-out-a-provider-nobody-can-reach),
+[not authenticated or cannot be reached](../waiting-out-a-provider-or-network.md#waiting-out-a-provider-nobody-can-reach),
 and how long a watching `yoyo work` leaves a provider nobody can reach before
 pulling into it again to find out. That wait spends none of the budget below and
 has no maximum: nothing but a person logging in or the network returning ends
@@ -551,7 +551,7 @@ relaunch, and so does any terminal the API did not report at all. An invocation
 ended twice whose first ending cannot be trusted is the one thing outside the
 API's own errors that still relaunches, because it is not a verdict on anything;
 one whose first ending can be trusted is answered by it, as
-[when the provider dies mid-run](../../operations.md#when-the-provider-dies-mid-run) says.
+[when the provider dies mid-run](../waiting-out-a-provider-or-network.md#when-the-provider-dies-mid-run) says.
 ## Waiting out a network that dropped
 
 A run touches somebody else's network at its most expensive moments: it pushes

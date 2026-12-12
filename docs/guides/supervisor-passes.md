@@ -59,7 +59,7 @@ services:
 Each pass takes sixteen steps, in this order, and each is recorded:
 
 - **provider** — whether the provider is answering, read from the product's
-  [outage record](../operations.md#waiting-out-a-provider-nobody-can-reach). While it stands,
+  [outage record](waiting-out-a-provider-or-network.md#waiting-out-a-provider-nobody-can-reach). While it stands,
   the supervisor restarts nothing it would choose to restart: no part is moved
   onto a deployed build, no requested restart is carried out, and the
   supervisor does not take a build up itself. A restart cannot renew a login or
