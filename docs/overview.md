@@ -3,17 +3,18 @@ id: overview
 kind: overview
 title: 'Yoyodyne: what it is, who it serves, and its parts'
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-12T04:31:33.448894Z
-    reason: First version of the overview at the top of the document tree (documents pass design, decision 11), now that the overview kind is on main at 8144d940. It restates the brief and the goals and links down to every part description; its first version waits on the operator once, as the design decides.
+    at: 2026-12-12T05:58:21.048351Z
+    reason: 'yoyodyne-z8mc: the ownership, releases and supervisor part descriptions were written after the overview''s first version and the overview did not link down to them. Releases joins the landing section, renamed ''Landing and releasing''; ownership joins the section on talking to the roles, beside status; the supervisor gets a new section, ''Keeping the product running'', and the configuration line moves into it. Nothing else on the page changes. Written from main 09593956.'
 approved:
-    revision: 0
-    by: operator
-    at: 2026-12-12T04:31:33.448894Z
-    reason: approved by the operator in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5441, for the document the architect wrote there (document-5441.1)
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-12T05:58:21.048351Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5830, for document-5830.1 under the automatic approval policy
 ---
 # Yoyodyne
 
@@ -57,9 +58,10 @@ Each part below has a description saying how that part of the code works now, an
 - [Stopped runs](parts/stopped-runs.md) records why a run stopped at the moment it stops, waits out a dropped connection or a sleeping laptop instead of stopping, and gives the development manager what it needs to act.
 - [Provider adapters](parts/provider-adapters.md) put every call to an AI provider through one contract, whichever role makes it. This build ships adapters for Claude Code and for Codex.
 
-### Landing
+### Landing and releasing
 
 - [The merge queue](parts/merge-queue.md) takes approved changes, builds and checks each against the current target branch, lands them one at a time, and hands a change that fails back to its run.
+- [Releases](parts/releases.md) turn work that has landed into a published version: notes drafted from the tracker's closed items, a tag on the commit the release checks passed on, and a release page with its archives.
 
 ### Documents
 
@@ -71,9 +73,14 @@ Each part below has a description saying how that part of the code works now, an
 - [Conversations](parts/conversations.md) are how a person, or a recurring pass, speaks to a management role, turn by turn, and what each turn is told.
 - [Reports and asks](parts/reports-and-asks.md) are how a role says what it noticed, and how one role asks another for its judgment.
 - [Status and factory health](parts/status-and-factory-health.md) says what the harness is doing now and what is wrong with it.
+- [Ownership](parts/ownership.md) decides, in one place, who moves each waiting thing next, and names the operator only for a reason on a short fixed list of steps only a person can take.
 - [The dashboard](parts/dashboard.md) is a web page served only to this machine that shows the same picture, and lets the operator take the decisions that are his.
 - [Slack](parts/slack.md) posts the work into one channel, a thread for each work item, and turns replies into standing directions.
 - [Cost](parts/cost.md) records what every provider call cost, by run, by work item and in total, and counts how often the operator had to step in.
+
+### Keeping the product running
+
+- [The supervisor](parts/supervisor.md) is the one process that starts Slack, the dashboard and the scheduler, keeps them running, moves them onto a new build together, and takes the regular maintenance pass. `yoyo doctor`, which says whether work can run on this machine, belongs to it too.
 - [Configuration](parts/configuration.md) loads, checks and fills in a project's settings. Roles, policies and providers are the operator's to change; the limits that keep agents inside the harness are not.
 
 ## Getting started
