@@ -9,11 +9,15 @@ package readmodel
 //     deciding that role's step on it cannot wait, and the step is often on an
 //     item some other role carries, so it is never in that role's own queue;
 //   - a document revision held for the development manager after returned runs
-//     (runstate.DocumentReturnsHold), which only she releases or declines.
+//     (runstate.DocumentReturnsHold), which only she releases or declines, where
+//     it names an item of an open epic and is not already the step a member
+//     waits on (epicstate.go, heldRevisionWait), which wakes her as its own step.
 //
-// Both are owed only to their own role: internal/epicwake puts them on status as
-// that role's problem once its passes leave them, rather than moving them up to
-// the Lead Product Manager, who can take neither step (epicwake.Event.OwnRoleOnly).
+// An item named first is owed only to its role: internal/epicwake puts it on
+// status as that role's problem once its passes leave it, rather than moving it
+// up to the Lead Product Manager, who put it to that role herself
+// (epicwake.Event.OwnRoleOnly). A held revision moves up from the development
+// manager as any of her steps does.
 
 import (
 	"fmt"
@@ -63,14 +67,32 @@ func namedFirstEvents(items []beads.WorkItem, record epicscope.Record, view epic
 	return events
 }
 
+// heldRevisionSteps is the reference of each held revision some open epic's
+// member already waits on as the development manager's step.
+func heldRevisionSteps(epics *Epics) map[string]bool {
+	steps := map[string]bool{}
+	for _, open := range epics.Open {
+		for _, wait := range open.Waits {
+			if reference, found := strings.CutPrefix(wait.step, heldRevisionStep); found {
+				steps[reference] = true
+			}
+		}
+	}
+	return steps
+}
+
 // heldForDevelopmentManagerEvents is an event for the development manager for
 // each revision held for her that answers, covers or names an item of an open
-// epic, or the epic itself. It is settled when she releases or declines it, or
-// when its writer replaces or withdraws it, because the revision is then no
-// longer held.
-func heldForDevelopmentManagerEvents(held []DocumentReturnsWait, record epicscope.Record, view epicprogress.View) []epicwake.Event {
+// epic, or the epic itself, and that no member waits on as her step already
+// (stepped), so one revision is one event. It is settled when she releases or
+// declines it, or when its writer replaces or withdraws it, because the
+// revision is then no longer held.
+func heldForDevelopmentManagerEvents(held []DocumentReturnsWait, record epicscope.Record, view epicprogress.View, stepped map[string]bool) []epicwake.Event {
 	var events []epicwake.Event
 	for _, wait := range held {
+		if stepped[wait.Reference] {
+			continue
+		}
 		var namings []epicprogress.Naming
 		var epics, items []string
 		for _, item := range wait.Items {

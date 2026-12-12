@@ -36,7 +36,7 @@ func TestAnItemNamedFirstWakesItsRoleAndAPassThatTookItEndsTheRequest(t *testing
 		t.Fatalf("woke %v; want the development manager once", woken)
 	}
 	message := b.role.messages[0]
-	if !strings.Contains(message, "release the held revisions") || !strings.Contains(message, "steps only your role can take") {
+	if !strings.Contains(message, "release the held revisions") || !strings.Contains(message, "a step only your role can take") {
 		t.Fatalf("the pass was told:\n%s", message)
 	}
 	if ended := notes.ended[namedMember]; !strings.HasPrefix(ended, "development-manager: Taken first by the development manager's pass") {

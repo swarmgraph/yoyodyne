@@ -232,8 +232,8 @@ func epicWakeMessage(name string, events []epicwake.Kept, owed EpicWakeDue) stri
 	if held {
 		lines = append(lines, "A document kept waiting for the epics is the exception: you are told about it once. If this pass ends with it still waiting, the operator is asked once whether to let it land now or keep it until epic mode ends, and it does not come back to you. The members you can name are listed under each epic below.")
 	}
-	if namedFirst || heldForManager {
-		lines = append(lines, fmt.Sprintf("An item named first for your pass, and a revision held for your decision, are steps only your role can take, so they do not go to another role: after %d passes that leave one, it is put on status as a problem naming your role, and no pass is started for it again unless it is named first again.", epicwake.PassesBeforeMoving))
+	if namedFirst {
+		lines = append(lines, fmt.Sprintf("An item named first for your pass was put to your role by the Lead Product Manager, and it is a step only your role can take, so it does not go to another role: after %d passes that leave it, it is put on status as a problem naming your role, and no pass is started for it again unless it is named first again.", epicwake.PassesBeforeMoving))
 	}
 	if heldForManager && strings.TrimSpace(owed.HeldForDevelopmentManager) != "" {
 		lines = append(lines, "", strings.TrimSpace(owed.HeldForDevelopmentManager))

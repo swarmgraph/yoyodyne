@@ -7,14 +7,14 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 )
 
-// A step only its own role can take, an item named first for the development
-// manager or a revision held for her, is not handed to the Lead Product Manager
+// An item named first for the development manager is not handed to the Lead
+// Product Manager
 // when the development manager's passes leave it: in a factory where nothing
 // else happens, it wakes her pass after Gather and once more an hour after it,
 // and then goes on status as a problem still named as hers, with no pass after.
 func TestAStepOnlyItsRoleCanTakeGoesToStatusNamingThatRole(t *testing.T) {
 	t.Parallel()
-	for _, key := range []string{PassFirstEvent + "yoyodyne-one.1:development-manager:x", HeldForDevelopmentManagerEvent + "chat-1/document-2.1"} {
+	for _, key := range []string{PassFirstEvent + "yoyodyne-one.1:development-manager:x"} {
 		t.Run(key, func(t *testing.T) {
 			t.Parallel()
 			now := start
@@ -51,16 +51,18 @@ func TestAStepOnlyItsRoleCanTakeGoesToStatusNamingThatRole(t *testing.T) {
 	}
 }
 
-// An ordinary step of the development manager still moves up to the Lead
-// Product Manager after her passes leave it.
-func TestAnOrdinaryStepStillMovesUp(t *testing.T) {
+// An ordinary step of the development manager, and a revision held for her,
+// still move up to the Lead Product Manager after her passes leave them.
+func TestAnOrdinaryStepAndAHeldRevisionStillMoveUp(t *testing.T) {
 	t.Parallel()
-	if (Event{Key: "step:x"}).OwnRoleOnly() || !(Event{Key: PassFirstEvent + "x"}).OwnRoleOnly() || !(Event{Key: HeldForDevelopmentManagerEvent + "x"}).OwnRoleOnly() {
-		t.Fatal("OwnRoleOnly does not tell the two kinds of step apart")
+	if (Event{Key: "step:x"}).OwnRoleOnly() || !(Event{Key: PassFirstEvent + "x"}).OwnRoleOnly() || (Event{Key: HeldForDevelopmentManagerEvent + "x"}).OwnRoleOnly() {
+		t.Fatal("OwnRoleOnly does not tell an item named first from the other steps")
 	}
-	kept := Kept{Event: owed("step:x", domain.RoleDevelopmentManager, one)}
-	kept.moveUp(start)
-	if kept.Role != domain.RoleProductManager || kept.From != domain.RoleDevelopmentManager || kept.Raised != nil {
-		t.Fatalf("kept = %+v; want it moved up to the Lead Product Manager", kept)
+	for _, key := range []string{"step:x", HeldForDevelopmentManagerEvent + "chat-1/document-2.1"} {
+		kept := Kept{Event: owed(key, domain.RoleDevelopmentManager, one)}
+		kept.moveUp(start)
+		if kept.Role != domain.RoleProductManager || kept.From != domain.RoleDevelopmentManager || kept.Raised != nil {
+			t.Fatalf("kept = %+v; want it moved up to the Lead Product Manager", kept)
+		}
 	}
 }

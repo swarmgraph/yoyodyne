@@ -201,18 +201,21 @@ Lead Product Manager named first for the development manager's or the architect'
 next pass, for that role, or a document revision held for the development
 manager's decision that answers, covers or names an item of an open epic, for
 her. Nothing else has to happen in any epic for those last two to start the
-pass, and the hold on new developer runs does not stop it. What waits on you or on something outside starts nobody,
+pass, and the hold on new developer runs does not stop it. A member a held
+revision answers waits on her, whichever role's conversation carries it: status
+names her step as her list of held revisions words it, and her pass is given
+that list. What waits on you or on something outside starts nobody,
 so a day in which every epic waits on you costs no pass. Such things are gathered
 for ten minutes, so several at once cost one pass, and the pass is told what they
 are. One that a pass leaves as it was comes back an hour later; after two such
 passes it goes to the Lead Product Manager, and after two of hers it is shown on
-`yoyo status` as a problem and nothing more starts for it. An item named first
-and a revision held for the development manager are steps only their own role can
-take, so they never go to the Lead Product Manager: after two passes of that role
-leave one, it is shown on `yoyo status` as a problem naming that role and what it
-has to do, and nothing more starts for it until the item is named first again. A
-pass woken for an item named first that took it ends the request, as any pass of
-that role does. A pass that published
+`yoyo status` as a problem and nothing more starts for it. A revision held for
+the development manager goes the same way. An item named first is the exception:
+the Lead Product Manager put it to that role herself, so it never goes to her;
+after two passes of that role leave it, it is shown on `yoyo status` as a
+problem naming that role and what it has to do, and nothing more starts for it
+until the item is named first again. A pass woken for an item named first that
+took it ends the request, as any pass of that role does. A pass that published
 or recorded at least one document moved its work forward instead, whether it used
 all its turns or finished with some left: the next pass for that work starts
 about ten minutes after it ends, and it is not one of the two, so work done a

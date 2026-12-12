@@ -14,7 +14,7 @@
 //   - a pass that ends without settling it is followed by another after Again;
 //   - after PassesBeforeMoving such passes it goes to the next role up, and from
 //     the Lead Product Manager to status as a problem, where no pass follows;
-//     a step only its own role can take (Event.OwnRoleOnly) goes from that
+//     an item named first for a role's pass (Event.OwnRoleOnly) goes from that
 //     role straight to status, naming it;
 //   - a pass that recorded a document moved its events forward, however many
 //     of its turns it used, so it is followed by another after Soon and is not
@@ -64,11 +64,12 @@ const HeldDocumentEvent = "held-document:"
 // open epic was named first for (beads.PassFirst), and
 // HeldForDevelopmentManagerEvent that of the event that wakes the development
 // manager for a document revision held for her after returned runs that names
-// an item of an open epic (readmodel.EpicWakeEvents). Each names a step only
-// that role can take: the Lead Product Manager named the item for that role, and
-// only the development manager releases or declines a held revision. So
-// neither moves up to her: after PassesBeforeMoving passes of its role leave
-// it, it is put on status as a problem naming that role (Event.OwnRoleOnly).
+// an item of an open epic and is not already the step a member waits on
+// (readmodel.EpicWakeEvents). An item named first is a step the Lead Product
+// Manager put to that role herself, so it does not move up to her: after
+// PassesBeforeMoving passes of its role leave it, it is put on status as a
+// problem naming that role (Event.OwnRoleOnly). A held revision moves up from
+// the development manager as any of her steps does.
 const (
 	PassFirstEvent                 = "pass-first:"
 	HeldForDevelopmentManagerEvent = "held-for-development-manager:"
@@ -145,10 +146,10 @@ func (s Sender) Title() string {
 // role it goes to is told.
 const MaxSendBackReasonBytes = 1000
 
-// OwnRoleOnly is whether the event is a step only its own role can take, which
+// OwnRoleOnly is whether the event is an item named first for its role, which
 // goes from that role to status as a problem rather than to the next role up.
 func (e Event) OwnRoleOnly() bool {
-	return strings.HasPrefix(e.Key, PassFirstEvent) || strings.HasPrefix(e.Key, HeldForDevelopmentManagerEvent)
+	return strings.HasPrefix(e.Key, PassFirstEvent)
 }
 
 // Item is the one work item the event is about, which is how a person or a role
@@ -262,8 +263,8 @@ func (r *Record) settle(owed []Event, now time.Time) bool {
 	return changed
 }
 
-// moveUp gives the event to the next role up, or puts it on status. A step only
-// its own role can take is put on status from that role, still named as its.
+// moveUp gives the event to the next role up, or puts it on status. An item
+// named first for a role is put on status from that role, still named as its.
 func (k *Kept) moveUp(now time.Time) {
 	switch {
 	case k.OwnRoleOnly():

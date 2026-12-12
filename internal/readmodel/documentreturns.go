@@ -36,8 +36,11 @@ type DocumentReturnsWait struct {
 	// Line is Says as the reading worded it, for the dashboard.
 	Line string `json:"says"`
 	// Items are the work items the revision answers, covers or names, which say
-	// whether it is held for an item of an open epic (heldForDevelopmentManagerEvents).
-	Items []string `json:"-"`
+	// whether it is held for an item of an open epic (heldForDevelopmentManagerEvents),
+	// and Answers those it is the design or ruling for: a member among them
+	// waits on her decision (epicstate.go, heldRevisionWait).
+	Items   []string `json:"-"`
+	Answers []string `json:"-"`
 }
 
 const (
@@ -84,7 +87,7 @@ func HeldDocuments(conversations []runstate.Conversation) []DocumentReturnsWait 
 				Why: write.ReturnsHold.Why, LastRun: write.ReturnsHold.LastRun, Since: write.ReturnsHold.HeldAt,
 				Findings: write.ReturnedFindings, Reason: strings.TrimSpace(write.Reason), Section: strings.TrimSpace(write.Section),
 				Body:  runstate.FitText(write.Body, maxHeldDocumentBody, keptIn),
-				Items: items,
+				Items: items, Answers: slices.Clone(write.Answers),
 			}
 			wait.Line = wait.Says()
 			held = append(held, wait)

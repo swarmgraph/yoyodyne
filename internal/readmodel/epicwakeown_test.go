@@ -2,6 +2,7 @@ package readmodel
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -62,7 +63,7 @@ func TestNamingFirstAndAHeldRevisionWakeTheirRoleInAQuietFactory(t *testing.T) {
 		t.Fatalf("event = %+v; want the architect's, about the delivered epic's member", arch)
 	}
 	if held.Role != domain.RoleDevelopmentManager || held.Key != epicwake.HeldForDevelopmentManagerEvent+"chat-arch/document-5800.1" ||
-		held.Item() != "yoyodyne-ep.1" || !held.OwnRoleOnly() ||
+		held.Item() != "yoyodyne-ep.1" || held.OwnRoleOnly() ||
 		!strings.Contains(held.Says, "held_document") || !strings.Contains(held.Says, "placing-documents") {
 		t.Fatalf("event = %+v; want the held revision as the development manager's step, saying what to do", held)
 	}
@@ -102,8 +103,8 @@ func TestTheStandingReadingCarriesAnItemNamedFirst(t *testing.T) {
 	}
 }
 
-// A step only the development manager can take that her passes left is put on
-// status naming her, and not the Lead Product Manager, with what she has to do.
+// An item named first for the development manager that her passes left is put
+// on status naming her, and not the Lead Product Manager, with what she has to do.
 func TestAStepOnlyItsRoleCanTakeIsShownAsThatRolesProblem(t *testing.T) {
 	t.Parallel()
 	root, sources := epicFixture(t)
@@ -112,8 +113,8 @@ func TestAStepOnlyItsRoleCanTakeIsShownAsThatRolesProblem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	owed := []epicwake.Event{{Key: epicwake.HeldForDevelopmentManagerEvent + "chat-arch/document-5800.1", Role: domain.RoleDevelopmentManager,
-		Items: []string{"yoyodyne-ep.3"}, Says: "epic yoyodyne-ep: document placing-documents is held. Release it for one reviewed run or decline it"}}
+	owed := []epicwake.Event{{Key: epicwake.PassFirstEvent + "yoyodyne-ep.3:development-manager:x", Role: domain.RoleDevelopmentManager,
+		Items: []string{"yoyodyne-ep.3"}, Says: "epic yoyodyne-ep: yoyodyne-ep.3 was named first for the development manager's next pass: release the held revisions"}}
 	for range 2 {
 		due, err := store.Owed(owed)
 		if err == nil && len(due[domain.RoleDevelopmentManager].Events) == 0 {
@@ -132,10 +133,46 @@ func TestAStepOnlyItsRoleCanTakeIsShownAsThatRolesProblem(t *testing.T) {
 		t.Fatalf("due = %+v (%v); want no pass of any role after the bound", due, err)
 	}
 	rendered := ReadStanding(context.Background(), sources).RenderEpics()
-	if !strings.Contains(rendered, "because 2 passes of the development manager ended without settling it: epic yoyodyne-ep: document placing-documents is held. Release it") {
+	if !strings.Contains(rendered, "because 2 passes of the development manager ended without settling it: epic yoyodyne-ep: yoyodyne-ep.3 was named first for the development manager's next pass: release the held revisions") {
 		t.Fatalf("status does not name the development manager's step:\n%s", rendered)
 	}
 	if strings.Contains(rendered, "passes of the Lead Product Manager") || strings.Contains(rendered, "send-back") {
 		t.Fatalf("status names the Lead Product Manager or offers to send back a step that never moved up:\n%s", rendered)
+	}
+}
+
+// A member carried in the architect's conversation whose revision is held for
+// the development manager waits on her, worded as her list words it, and not on
+// the architect: one step, hers, and one event for it, not a second for the same
+// revision. Once she decides, it goes back to the architect's conversation.
+func TestAMemberWhoseRevisionIsHeldWaitsOnTheDevelopmentManager(t *testing.T) {
+	t.Parallel()
+	const member = "yoyodyne-ep.5"
+	_, sources, _ := carriedFixture(t, member, domain.RoleArchitect)
+	held := heldRevision(member)
+	sources.Conversations = fakeConversations{recorded: []runstate.Conversation{held}}
+
+	standing := ReadStanding(context.Background(), sources)
+	waits := memberWaits(standing, member)
+	if len(waits) != 1 || waits[0].Owner != MoverDevelopmentManager ||
+		!strings.Contains(waits[0].Says, "the development manager releases it for one reviewed run or declines it") ||
+		!strings.Contains(waits[0].Says, "chat-arch/document-5800.1") {
+		t.Fatalf("waits = %+v; want one, the development manager's, worded as her list words it", waits)
+	}
+	var about []epicwake.Event
+	for _, event := range EpicWakeEvents(standing.Epics, standing.Epics.record, standing.Epics.view, nil, nil) {
+		if slices.Contains(event.Items, member) || strings.HasPrefix(event.Key, epicwake.HeldForDevelopmentManagerEvent) {
+			about = append(about, event)
+		}
+	}
+	if len(about) != 1 || about[0].Role != domain.RoleDevelopmentManager ||
+		about[0].Key != epicwake.HeldForDevelopmentManagerEvent+"chat-arch/document-5800.1" || about[0].Item() != member || about[0].OwnRoleOnly() {
+		t.Fatalf("events = %+v; want one step of the development manager's, which moves up from her as her steps do", about)
+	}
+
+	held.PendingWrites[0].ReturnsHold.Decision = &runstate.DocumentReturnsDecision{Decision: runstate.DocumentReturnsRelease}
+	sources.Conversations = fakeConversations{recorded: []runstate.Conversation{held}}
+	if waits := memberWaits(ReadStanding(context.Background(), sources), member); len(waits) != 1 || waits[0].Owner != MoverArchitect {
+		t.Fatalf("waits = %+v; want the member back with the architect once she decided", waits)
 	}
 }
