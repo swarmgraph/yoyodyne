@@ -377,7 +377,7 @@ not an agent's, and it reaches the queue and never the goals.) A conversation
 runs under adapter-enforced read-only access: Claude Code refuses tools, and
 Codex permits inspection while denying writes, tool network access, and external
 integrations. A run's change is compared
-against the [protected paths](artifacts.md#protected-paths-in-a-developers-change) before any
+against the [protected paths](protected-paths-and-proposals.md#protected-paths-in-a-developers-change) before any
 check runs and before any reviewer sees it, so an approval a developer wrote is
 refused with the rest of the diff and never reaches the repository the goals are
 read from. [What reaches the queue](goals.md#what-reaches-the-queue) rests on those two

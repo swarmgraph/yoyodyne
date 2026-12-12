@@ -84,7 +84,8 @@ The guides for someone changing a project's configuration sit under this descrip
 - [Configuring publishing, branches, and promotion](../guides/configuration/publishing.md)
 - [Losing a race for the target branch](../guides/configuration/target-branch-races.md)
 - [Integrating through a merge queue](../guides/configuration/merge-queue-integration.md)
-- [Configuring artifact homes, identity, and ownership](../guides/configuration/artifacts.md)
+- [Configuring artifact homes, identity, and ownership](../guides/configuration/artifacts.md), and the guide split from it:
+  - [Protected paths in a developer's change, and proposing a change to a document you do not own](../guides/configuration/protected-paths-and-proposals.md)
 - [Configuring admission, attribution, and staleness](../guides/configuration/goals.md)
 
 The main defaults, held in code:

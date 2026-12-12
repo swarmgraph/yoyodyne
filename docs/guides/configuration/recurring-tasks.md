@@ -234,7 +234,7 @@ It is the operator's direction of 2026-09-19, off the same seven-day reading as
 management roles on their own model were $317 of $1,431, and most of it was
 routine sweep passes. The lines are the operator's to paste into the project's
 own configuration by hand, because `.yoyodyne/` is a
-[protected path](artifacts.md#protected-paths-in-a-developers-change) no run may write; a
+[protected path](protected-paths-and-proposals.md#protected-paths-in-a-developers-change) no run may write; a
 task whose block does not carry the key runs on the role's model.
 
 **It selects a model for the task's turns and nothing more.** The turn is taken
@@ -550,7 +550,7 @@ somebody opened by hand in such a project is not noticed here.
 On every firing of a task whose role owns artifacts — the architect the designs,
 specifications, and decision records; the Lead Product Manager the brief and
 the goals — the harness reads the [proposed
-amendments](artifacts.md#proposing-a-change-to-a-document-you-do-not-own) nobody has
+amendments](protected-paths-and-proposals.md#proposing-a-change-to-a-document-you-do-not-own) nobody has
 decided against that role's documents and puts them in the message that wakes
 it, ahead of the task's own prompt: oldest first, at most ten a pass, and never
 one the role already argued on an earlier pass while the operator has not
@@ -634,7 +634,7 @@ A project with no such task has none of the three.
 ## Working the amendment queue on a cadence
 
 The third standing loop is the one that decides the [proposed
-amendments](artifacts.md#proposing-a-change-to-a-document-you-do-not-own). A developer that
+amendments](protected-paths-and-proposals.md#proposing-a-change-to-a-document-you-do-not-own). A developer that
 finds a design wrong proposes the change and carries on; the proposal waits on
 the architect's decision; and until something woke her for it, that happened
 only when somebody opened her conversation. This

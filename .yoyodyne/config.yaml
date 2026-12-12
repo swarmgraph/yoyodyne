@@ -70,6 +70,7 @@ product:
     - docs/guides/configuration/conversations-and-reach.md
     - docs/guides/configuration/several-claude-accounts.md
     - docs/guides/configuration/artifacts.md
+    - docs/guides/configuration/protected-paths-and-proposals.md
     - docs/guides/configuration/goals.md
     - docs/guides/configuration/runs.md
     - docs/guides/configuration/scheduling.md

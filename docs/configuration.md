@@ -61,8 +61,11 @@ code that loads and checks the file works.
 - [Integrating through a merge queue](guides/configuration/merge-queue-integration.md):
   landing approved changes one at a time through the queue.
 - [Configuring artifact homes, identity, and ownership](guides/configuration/artifacts.md):
-  where the product's documents live, who may change them, and the paths a
-  developer's change may not touch.
+  where the product's documents live, what identifies one, how an approval is
+  recorded, and who may change them.
+- [Protected paths in a developer's change, and proposing a change to a document you do not own](guides/configuration/protected-paths-and-proposals.md):
+  the paths a run may not touch, granting one, and how a role proposes a change
+  to a document it does not own.
 - [Configuring admission, attribution, and staleness](guides/configuration/goals.md):
   what reaches the work queue, goals and the work attributed to them, and
   architectural invariants.
