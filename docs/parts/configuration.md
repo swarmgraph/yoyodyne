@@ -6,10 +6,11 @@ supports:
     - design-document-upkeep
 covers:
     - internal/config
-checked_at: 162fb8826971c82c20706cac8bae77bec616d8be
+checked_at: cccb732e047f2d3a821e36497aa6de70a386544c
 built: built
+parent: overview
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
@@ -17,12 +18,14 @@ changed:
     reason: 'Nine documents name this part description as the one they sit under but have no link from it: five designs and four decision records. A parent must link to what sits under it, so this adds two entries linking them. Every other line of the section is unchanged from main 162fb882.'
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-09T02:17:54.700881Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5794, for document-5794.1 under the automatic approval policy
+    at: 2026-12-12T07:46:21.42474Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5847, for document-5847.1 under the automatic approval policy
 ---
 # Configuration
+
+Part of: overview
 
 This describes how the configuration part works now. It was written from the first 96 KiB of the main configuration file in `internal/config`, read at main d0d048791f0d on December 3, 2026. The last 32 KiB of that file, which holds the rest of the checks a configuration must pass when it loads and the code that combines the shipped bundle with a project's own file, has not been read for this description, and neither have the other source files in the folder. Where this description says nothing about them, that is why.
 
