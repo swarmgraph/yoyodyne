@@ -95,12 +95,17 @@ func (s Store) PrepareConfirmation(role domain.AgentRole, write Write, policy Po
 	if err != nil {
 		return ConfirmedDocument{}, false, err
 	}
-	// The overview's first version waits on the operator whatever the designs
-	// setting says, once; every revision after it follows that setting, since
-	// it restates the brief and the goals and adds no intent
-	// (docs/designs/documents-pass.md, decision 11).
-	if write.Action == WriteCreate && recorded.Kind == KindOverview {
-		return ConfirmedDocument{}, false, nil
+	// The overview's first real version waits on the operator whatever the
+	// designs setting says, once: its creation, or the first revision of the
+	// page setup wrote. Every revision after it follows that setting (overview.go).
+	if recorded.Kind == KindOverview {
+		waits, err := s.OverviewWaitsForOwner(write)
+		if err != nil {
+			return ConfirmedDocument{}, false, err
+		}
+		if waits {
+			return ConfirmedDocument{}, false, nil
+		}
 	}
 	// A retire is governed by where the document was filed, not where it is
 	// going: a goals document retired into the history folder is still the

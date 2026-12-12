@@ -364,6 +364,13 @@ func (s Store) prepareCreate(role domain.AgentRole, draft Draft, now time.Time) 
 	if err := s.unclaimed(created.ID, path, relative); err != nil {
 		return Artifact{}, "", err
 	}
+	set, err := s.Load()
+	if err != nil {
+		return Artifact{}, "", err
+	}
+	if err := requireParent(set, created.Kind, created.ID, created.Parent); err != nil {
+		return Artifact{}, "", err
+	}
 	created.Path = relative
 	return created, "\n" + body + "\n", nil
 }
