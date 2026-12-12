@@ -39,7 +39,7 @@ const releasePreamble = ".github/release-notes-preamble.md"
 // repo-root URL, because release notes are read on the forge rather than in a
 // checkout, and that text is published: every release already out carries it,
 // and nothing this repository does afterwards rewrites those notes. So the
-// anchor is frozen — docs/docs-map.md records it as Tier 1 — and the test above
+// anchor is frozen, and the test above
 // is what holds the freeze, by resolving the URL against the README the same as
 // any other link.
 //

@@ -11,6 +11,10 @@ Manager, an architect, a development manager, developers, reviewers — do the
 work. The **harness**, the `yoyo` program, starts every agent, gives each only
 its role's authority, runs your checks, and decides what may merge.
 
+[The overview](docs/overview.md) is the top of Yoyo's documents: it says what
+each part of the product does and links down to every other document, so start
+there to find the one for any subject.
+
 You write down what the product is for — a brief and goals you approve once and
 amend when your intent changes. After that, work is developed, checked,
 reviewed, and merged without anybody approving each change. What reaches you is
@@ -480,5 +484,5 @@ is dropped.
   everything else filed there, which every role reads as product intent.
 - [Terms](docs/terms.md) — words this project coined, in ordinary words.
 - [Working on yoyo itself](docs/guides/developing-yoyo/running-the-checks.md) — checks, build, releases.
-- [The documentation map](docs/docs-map.md) — which document holds what,
-  including what moved out of this README.
+- [The overview](docs/overview.md) — the top of the documents, from which every
+  other document is found.
