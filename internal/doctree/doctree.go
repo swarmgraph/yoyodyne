@@ -279,6 +279,27 @@ func (r Report) failing(reported Rule) []Finding {
 	return failing
 }
 
+// heldToParentCovers reports whether node's covers must sit inside its
+// parent's (documents-pass, decision 11). Three are not held to it: a child of
+// the overview, which covers nothing; a guide, whose covers say which guides are
+// read again after a landing and handed to a run touching that code, not which
+// part a file belongs to; and a document directly under a part description that
+// is not itself one, such as a design or decision, whose covers say which code
+// its decisions bind, and which may span two parts while sitting under one. A
+// part under a part, and a document split out of another document, are still
+// held to it.
+func heldToParentCovers(tree Tree, node, parent Node) bool {
+	switch {
+	case parent.ID == tree.Overview:
+		return false
+	case node.Kind == string(artifact.KindGuide):
+		return false
+	case parent.Kind == string(artifact.KindPart) && node.Kind != string(artifact.KindPart):
+		return false
+	}
+	return true
+}
+
 // Check holds the tree to every rule but the links, given the files Git
 // tracks and what the history folder's check found.
 func Check(tree Tree, tracked []string, history History) Report {
@@ -302,10 +323,7 @@ func Check(tree Tree, tracked []string, history History) Report {
 			report.Findings = append(report.Findings, Finding{Rule: RuleChildLink, Path: parent.Path,
 				Detail: fmt.Sprintf("it does not link to its child %s at %s", node.ID, node.Path)})
 		}
-		// A guide's covers may reach past its parent's: they say which guides
-		// are read again after a landing and handed to a run touching that
-		// code, not which part a file belongs to (documents-pass, decision 11).
-		if parent.ID != tree.Overview && node.Kind != string(artifact.KindGuide) {
+		if heldToParentCovers(tree, node, parent) {
 			for _, cover := range node.Covers {
 				if !within(cover, parent.Covers) {
 					report.Findings = append(report.Findings, Finding{Rule: RuleCovers, Path: node.Path,
