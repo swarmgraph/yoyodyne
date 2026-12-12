@@ -5146,6 +5146,7 @@ they are not the labels a person reads:
 | `merge-queue-overdue` | merge queue not moving |
 | `concern` | question waiting for your answer |
 | `epic-step-not-taken` | epic step not taken |
+| `conversation-turn-too-large` | conversation stopped: turn too large |
 
 ### What each decision says
 
@@ -5217,6 +5218,7 @@ your hand**, never under **Yours to decide**.
 | `failing-task` | the harness for a firing refused before its first turn; for a repeatedly failing pass, the role that resolves its failures, and yours only for a recorded person-only step |
 | `service-copies`, `check-could-not-run`, `heavy-check-kept`, `product-decision`, `unreadable-run` | the development manager |
 | `epic-step-not-taken` | the role the step is with, which is the Lead Product Manager once work has moved up to her |
+| `conversation-turn-too-large` | the harness: what is left in the turn once everything that may be shortened is shortened is the role's instructions, the picture's fixed sections and the turn itself, so the fix is in the harness |
 | `merge-queue-overdue` | the development manager; yours only for a change the queue's worker stopped on the same way pass after pass because the forge refused the harness's token, or the Git remote refused its key or login (`credential`) |
 | `hold` | yours for your own pause or intake hold (`own-hold`); for the brake's hold, the development manager, the harness while it carries her decision out, and the Lead Product Manager once it is escalated; the harness for the provider holding every role |
 | `directive` | the Lead Product Manager |
@@ -5587,7 +5589,7 @@ sentence about it: its `kind`, from a closed set — `amendment`,
 `human-gate`, `untraced-pass`, `factory-stall`, `tracker-unanswered`, `forge-certificate`,
 `check-could-not-run`, `heavy-check-kept`, `blocked-on-a-human`,
 `document-approval`, `unreadable-run`, `merge-queue-overdue`, `concern`,
-`epic-step-not-taken` — the `id`
+`epic-step-not-taken`, `conversation-turn-too-large` — the `id`
 of the record it is about (an amendment's, a
 directive's, a run's, a work item's, a service's name, a recurring task's
 name, a human gate's name, which switch a hold is: `operator`, `intake`, or
@@ -5602,7 +5604,8 @@ conversation and the document's identifier there, as
 for a `merge-queue-overdue` the queue entry, as `yoyo status` names it, and
 for a `concern` the conversation and the concern's identifier there, as
 `<conversation>/c<turn>.<n>`, and for an `epic-step-not-taken` the key of the
-step's event in the record of epic events, with the member as the work item), the
+step's event in the record of epic events, with the member as the work item, and
+for a `conversation-turn-too-large` the conversation), the
 `mover` whose move it is, in the same closed vocabulary the
 page counts by (`operator`, a role such as `architect`,
 `development-manager`, or `program-manager`, `harness`, `forge`, `provider`, `nobody`, or

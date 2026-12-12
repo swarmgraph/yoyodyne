@@ -112,9 +112,25 @@ session: the conversation is rebuilt
 from its record in front of the turn, exactly as for a provider holding no
 session, and the provider's answer starts a new session the measure starts again
 from. That is recorded as a `session.compacted` event naming the old session,
-its size, and the budget. A rebuild that cannot be made is recorded as
+its size, and the budget. One turn may carry at most 4 MiB of input, the
+role's instructions included, and a rebuild that would take the turn past that
+is made smaller rather than refused: the picture's sections give way first, in
+the order a briefing fitted to a provider gives way, and only where its fixed
+sections alone still do not fit does what has been said give way too, oldest
+first. The rebuild says it was shortened and lists each section that gave way
+with how to read it in full, and the `session.compacted` event records the
+picture's size before and after and the sections that gave way. Only the
+request is shortened: the conversation's record, the role's memories, its held
+and waiting documents, undecided proposals and unanswered questions are kept as
+they were. A rebuild that still cannot be made — the record cannot be read, or
+what never gives way is past the limit on its own — is recorded as
 `session.compaction_failed` and the turn is not sent, and the error says so;
-it is not a provider refusal, so nothing waits and asks again. A session recorded
+it is not a provider refusal, so nothing waits and asks again. A turn refused
+because it is too large to send even shortened is also kept on the
+conversation's record, and `yoyo status` and the dashboard list the
+conversation as stopped, a `conversation-turn-too-large` problem naming the
+role, how many turns were refused since when, and the sizes, until a turn is
+served. A session recorded
 before the harness measured sessions is compacted on its next turn, since
 nobody knows how large it is.
 

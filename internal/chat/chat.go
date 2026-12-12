@@ -121,6 +121,15 @@ var (
 // only on the first round has the provider been asked nothing.
 var errTurnInputTooLarge = errors.New("the turn's input is past its bound")
 
+// turnInputTooLarge is errTurnInputTooLarge with the sizes it was refused on.
+type turnInputTooLarge struct{ bytes, limit int }
+
+func (e *turnInputTooLarge) Error() string {
+	return fmt.Sprintf("conversation turn is %d bytes, limit is %d: %v", e.bytes, e.limit, errTurnInputTooLarge)
+}
+
+func (e *turnInputTooLarge) Unwrap() error { return errTurnInputTooLarge }
+
 // maxPendingNotices and maxNoticeBytes bound the account of harness activity
 // one turn carries. The product manager is told what the operator did, not
 // handed an unbounded log of it. The count is the bound the durable record holds
@@ -1757,6 +1766,9 @@ func (s *Session) servedByAlternate() string {
 func (s *Session) Send(ctx context.Context, message string) (Reply, error) {
 	s.blockCallsMade, s.blockCallsHandedBack = nil, nil
 	reply, err := s.send(ctx, message)
+	if noteErr := s.noteTurnTooLarge(err); noteErr != nil {
+		err = errors.Join(err, noteErr)
+	}
 	// A block-named call the message did not settle — the message ended before
 	// it could be handed back, or before the turn it was handed back in
 	// answered — is settled here, however the message ended (blockcalls.go).
@@ -2756,7 +2768,7 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 	}
 	systemPrompt := s.withPassBriefing(instructions)
 	if inputBytes := len(systemPrompt) + len(prompt); inputBytes > MaxTurnInputBytes {
-		return "", fmt.Errorf("conversation turn is %d bytes, limit is %d: %w", inputBytes, MaxTurnInputBytes, errTurnInputTooLarge)
+		return "", &turnInputTooLarge{bytes: inputBytes, limit: MaxTurnInputBytes}
 	}
 	// Keep the waiting message even if the save turn fails before it is answered.
 	var operatorSequence uint64
@@ -3365,6 +3377,9 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 	// What the turn's tools returned is in the session as much as its prompt
 	// and reply are, so it is measured with them and compaction counts it.
 	s.measureSession(resumed, measured, result.FinalText, s.turnToolBytes)
+	// A turn the provider served is one that fitted, so a refusal for size
+	// recorded before it no longer stands (turntoolarge.go).
+	s.state.TurnTooLarge = nil
 	// The endpoint this turn was actually served on, which is the configured one
 	// unless a substitution moved it. Recording the configured one here would leave
 	// the record saying a conversation was held on an endpoint that refused every

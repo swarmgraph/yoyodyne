@@ -347,7 +347,7 @@ func (s *Session) boundPassStart(instructions, prompt string, reply *Reply) (str
 	briefingBytes, keptBytes := 0, 0
 	s.passBriefing, s.passMessageOpening = "", ""
 	rest := ""
-	if full := s.briefingIn(prompt); full != "" {
+	if found, full := s.briefingIn(prompt); found != "" && found == full {
 		kept := contextbundle.PassContext(full)
 		if s.eventPass {
 			kept = contextbundle.EventPassContext(full)

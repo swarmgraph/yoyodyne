@@ -127,6 +127,10 @@ func (a Attention) Since() time.Time {
 		if a.EpicStep != nil {
 			return a.EpicStep.Since
 		}
+	case AttentionTurnTooLarge:
+		if a.TurnTooLarge != nil {
+			return a.TurnTooLarge.Refused.FirstAt
+		}
 	case AttentionDocumentApproval:
 		if a.DocumentApproval != nil {
 			return a.DocumentApproval.waitedSince()
