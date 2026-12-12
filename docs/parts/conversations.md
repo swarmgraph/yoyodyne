@@ -7,9 +7,10 @@ supports:
 covers:
     - internal/chat
     - internal/contextbundle
-checked_at: e672331b50ab8011f624962dfb7e595eeafdfb0f
+checked_at: 2d726b1a52b0fb6ef1983a2fd9ae638845ac1feb
+parent: overview
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
@@ -17,12 +18,14 @@ changed:
     reason: 'yoyodyne-fq4h: the scheduled-message-intake design is being placed under this part description, because the work a message starts reaches the backlog only through the admission this part''s conversations carry out. A parent must link down to what sits under it, so this adds the link now, before the design''s own placement lands. Every other line of the section is unchanged from main e672331b, and the covered code list is given unchanged in full.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-09T04:22:42.221389Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5814, for document-5814.1 under the automatic approval policy
+    at: 2026-12-12T10:09:05.564923Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5868, for document-5868.1 under the automatic approval policy
 ---
 # Conversations: how a management role is spoken to, turn by turn, and what each turn is briefed with
+
+Part of: overview
 
 ## What the part does
 
