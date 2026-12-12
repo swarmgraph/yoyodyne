@@ -612,6 +612,7 @@ func printStanding(stdout io.Writer, standing *readmodel.Standing, summary *read
 		fmt.Fprint(stdout, standing.RenderIntakeQueries())
 		fmt.Fprint(stdout, standing.RenderMainChecks())
 		fmt.Fprint(stdout, standing.RenderServices())
+		fmt.Fprint(stdout, standing.RenderPartsCPU())
 		fmt.Fprint(stdout, standing.RenderTrackerReach())
 		fmt.Fprintln(stdout)
 	}
@@ -1031,6 +1032,11 @@ func standingSources(configPath string) readmodel.Sources {
 	}
 	if store, err := runstate.NewDashboardStore(stateRoot, cfg.Product.ID); err == nil {
 		sources.Dashboards = store
+	}
+	// Each running part's readings of its own processor time, so its share of
+	// one core over the last ten minutes is said.
+	if store, err := runstate.NewCPUUseStore(stateRoot, cfg.Product.ID); err == nil {
+		sources.CPUUse = store
 	}
 	// The checks run on the head of the target branch, so when it last passed
 	// them is said here. A product that has never run them prints nothing.

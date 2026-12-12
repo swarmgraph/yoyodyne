@@ -95,6 +95,8 @@ The channel is a view of the records, never the record itself. Everything it say
 
 **The doctor check.** The process writes down what it is running as (its process number, channel, workspace and start time), so `yoyo doctor` can see it. It removes that note when it stops.
 
+**The processor-time record.** While it runs, the process reads its own processor time once a minute and keeps the readings under the product's state, so `yoyo status` can say its share of one core over the last ten minutes. The scheduler and the dashboard do the same.
+
 **The supervisor.** It restarts this process between passes. Each pass holds a short lease that tells the supervisor not to restart in the middle of one. How the supervisor and the launch code do this is in files this description has not read.
 
 **The documents filed under this part.** These designs and guides name this part as their parent:

@@ -495,6 +495,31 @@ move. A part whose build cannot
 be read — one that recorded none, such as a binary built without Go's stamp —
 is compared with nothing and moved by nothing, and its line names no build.
 
+**How much of a processor core each part uses.** The scheduler
+(`yoyo work --watch`), the dashboard and the Slack connection each read their
+own processor time once a minute while they run, whether the supervisor started
+them or you did, and keep the last fifteen minutes of readings in
+`projects/<product>/state/cpu-use/<part>-<pid>.json`. The time counted is the
+part's own, user and system together, and not that of anything it starts, such
+as a check or a provider. `yoyo status` prints, under the services, each
+running part's share of one core over the last ten minutes:
+
+```text
+Processor use (each running part's share of one core, from its own readings):
+  dashboard (pid 48216): 0.4% of one core over the last ten minutes (2.4 seconds of processor time)
+  scheduler (pid 48215): under 0.1% of one core over the last ten minutes (0.2 seconds of processor time)
+```
+
+A part that has been recording for less than ten minutes is measured over the
+time since it began, and says so; one with a single reading says a share needs
+a second. A part whose newest reading is more than three minutes old has
+stopped, and is left out. `--json` carries the same under
+`standing.parts_cpu`: each part's `service`, `pid`, the `from` and `to` of the
+readings it was worked out over, `cpu_ns`, and `share_of_one_core`, where 1 is
+one core kept busy the whole time. Taking a reading costs a few milliseconds
+once a minute. On a platform that does not say how much processor time a
+process has used, nothing is recorded and nothing is printed.
+
 **More than one copy of a part is a problem with an owner.** `--json` carries
 under `standing.services.copies` every part the supervisor starts, and the
 supervisor itself, with each running copy: its `pid`, `build`, `started_at`,

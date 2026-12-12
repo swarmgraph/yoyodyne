@@ -177,6 +177,7 @@ func scheduleWork(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		// replaces the record.
 		if resolved, err := loadConfiguration(*configPath); err == nil {
 			recordConfigReader(resolved, string(config.ServiceScheduler), stderr)
+			recordCPUUse(ctx, resolved, string(config.ServiceScheduler), stderr)
 		}
 		scheduler.SessionID = sessionID
 		// This loop is the harness's own, so it is one of the two places the stall

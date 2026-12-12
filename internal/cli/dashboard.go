@@ -137,6 +137,7 @@ func serveDashboard(ctx context.Context, args []string, stdout, stderr io.Writer
 		held[config.SettingDashboardBind] = bind
 	}
 	recordConfigReaderHolding(resolved, string(config.ServiceDashboard), held, stderr)
+	recordCPUUse(ctx, resolved, string(config.ServiceDashboard), stderr)
 	records, err := runstate.NewDashboardStore(stateRoot, productID)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
