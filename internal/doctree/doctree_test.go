@@ -89,7 +89,7 @@ func (f *fixture) tree(t *testing.T) Tree {
 	}
 	set, err := artifact.Store{
 		RepositoryRoot: f.root,
-		Homes:          []string{"docs/designs", "docs/parts", "docs/guides"},
+		Homes:          []string{"docs/designs", "docs/decisions", "docs/parts", "docs/guides"},
 		Overview:       "docs/overview.md",
 		History:        "docs/history",
 	}.Load()
@@ -169,7 +169,10 @@ func TestOnceEveryDocumentIsPlacedEachTreeRuleFails(t *testing.T) {
 			f.put("docs/overview.md", "overview", "overview", "", nil, "[The merge queue](parts/merge-queue.md)\n"+strings.Repeat("x", OverviewLimit))
 		},
 		RuleCovers: func(f *fixture) {
-			f.put("docs/designs/queue.md", "queue", "design", "merge-queue", []string{"internal/other"}, "Words.\n")
+			// A part under a part is held to its parent's covers.
+			f.put("docs/parts/merge-queue.md", "merge-queue", "part", "overview", []string{"internal/queue"},
+				partBody("[The queue design](../designs/queue.md) says why. [Inner](inner.md) too.\n"))
+			f.put("docs/parts/inner.md", "inner", "part", "merge-queue", []string{"internal/other"}, partBody(""))
 		},
 		RuleCoveredTwice: func(f *fixture) {
 			// Two equally specific entries: the same folder in both.
@@ -409,26 +412,39 @@ func TestTheMostSpecificCoversEntryDecidesWhichPartCoversAFile(t *testing.T) {
 	}
 }
 
-// A guide's covers may reach past its parent's, because they choose which
-// guides are read again after a landing; a design placed the same way, covering
-// the same code, is still held to its parent's covers.
-func TestAGuideMayCoverCodeOutsideItsParentButADesignMayNot(t *testing.T) {
+// A guide's covers, and those of a design or decision directly under a part
+// description, may reach past the part's, because they say which documents are
+// read again when that code changes rather than which part a file belongs to; a
+// part under a part, and a design under a design, covering the same code are
+// still held to their parent's covers (documents-pass, decision 11).
+func TestOnlyAPartOrADocumentSplitFromAnotherIsHeldToItsParentsCovers(t *testing.T) {
 	t.Parallel()
 
 	for _, each := range []struct {
-		kind, path string
-		reported   bool
+		name, kind, path, parent string
+		reported                 bool
 	}{
-		{kind: "guide", path: "docs/guides/queue-settings.md", reported: false},
-		{kind: "design", path: "docs/designs/queue-settings.md", reported: true},
+		{name: "guide under a part", kind: "guide", path: "docs/guides/queue-settings.md", parent: "merge-queue", reported: false},
+		{name: "design under a part", kind: "design", path: "docs/designs/queue-settings.md", parent: "merge-queue", reported: false},
+		{name: "decision under a part", kind: "decision", path: "docs/decisions/queue-settings.md", parent: "merge-queue", reported: false},
+		{name: "part under a part", kind: "part", path: "docs/parts/queue-settings.md", parent: "merge-queue", reported: true},
+		{name: "design under a design", kind: "design", path: "docs/designs/queue-settings.md", parent: "queue", reported: true},
 	} {
-		t.Run(each.kind, func(t *testing.T) {
+		t.Run(each.name, func(t *testing.T) {
 			t.Parallel()
 			f := newFixture(t)
-			link := "../" + strings.TrimPrefix(each.path, "docs/")
-			f.put("docs/parts/merge-queue.md", "merge-queue", "part", "overview", []string{"internal/queue"},
-				partBody("[The queue design](../designs/queue.md) says why. [Settings]("+link+") says how.\n"))
-			f.put(each.path, "queue-settings", each.kind, "merge-queue", []string{"internal/queue", "internal/orchestrator"}, "How to set it.\n")
+			if each.parent == "queue" {
+				f.put("docs/designs/queue.md", "queue", "design", "merge-queue", []string{"internal/queue/order.go"},
+					"What was decided. [Settings](../"+strings.TrimPrefix(each.path, "docs/")+") says how.\n")
+			} else {
+				f.put("docs/parts/merge-queue.md", "merge-queue", "part", "overview", []string{"internal/queue"},
+					partBody("[The queue design](../designs/queue.md) says why. [Settings](../"+strings.TrimPrefix(each.path, "docs/")+") says how.\n"))
+			}
+			text := "How to set it.\n"
+			if each.kind == "part" {
+				text = partBody("")
+			}
+			f.put(each.path, "queue-settings", each.kind, each.parent, []string{"internal/queue/order.go", "internal/orchestrator"}, text)
 			report := Check(f.tree(t), tracked, History{})
 			if !report.Placed {
 				t.Fatalf("unplaced = %v", report.Unplaced)
@@ -437,7 +453,7 @@ func TestAGuideMayCoverCodeOutsideItsParentButADesignMayNot(t *testing.T) {
 				t.Fatalf("findings = %v, want a covers finding %v", report.Findings, each.reported)
 			}
 			if !each.reported && len(report.Findings) != 0 {
-				t.Fatalf("findings = %v, want none for a guide under the part", report.Findings)
+				t.Fatalf("findings = %v, want none", report.Findings)
 			}
 		})
 	}

@@ -523,12 +523,18 @@ history folder sit outside it. It checks that:
 - every document but the overview names one parent, and that parent is a
   document in the tree;
 - no chain of parents loops, and every document is reached from the overview;
-- each parent links to each of its children;
+- each parent links to each of its children, reading links a paragraph at a
+  time, so a link whose text wraps onto the next line still counts;
 - each document's text below its header is within its level's limit: 12 KB for
   the overview, 16 KB for a part description and the product home, 60 KB for
   everything else;
-- a child covers only code inside what its parent covers (the overview's
-  children excepted, since it covers nothing);
+- a child covers only code inside what its parent covers, except a child of
+  the overview, which covers nothing, a guide, and a design, decision or
+  specification directly under a part description: their covers say which
+  code sends them to be read again after a landing, not which part a file
+  belongs to, so they may reach past their parent's. A part description under
+  another part, and a document split out of another document, are still held
+  to it;
 - no code file is covered by two part descriptions, read by the most specific
   entry: a part naming the file, or a pattern matching it, takes it from a part
   naming its folder, so only two equally specific entries break the rule;
@@ -537,7 +543,10 @@ history folder sit outside it. It checks that:
 - each `Part of` line matches its chain of parents.
 
 That every link outside `docs/history` resolves is the link check's, which
-`make test` already runs.
+`make test` already runs. Both checks read links the same way: a paragraph at a
+time, meaning lines with no blank line between them, outside code blocks. A
+link's text and a code span may wrap across lines; a link's address may not,
+and a broken link is reported at the line its address starts on.
 
 While any document has no parent, the tree rules are logged and fail nothing,
 so documents are placed one landing at a time. From the landing that places the

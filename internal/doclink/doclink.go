@@ -278,19 +278,20 @@ func walkFor(root, what string, wanted func(name string) bool) ([]string, error)
 }
 
 // linkPattern matches a Markdown inline link and captures its target: the text
-// in brackets, which may itself contain one level of brackets, then the target
-// in parentheses, optionally angle-bracketed and optionally followed by a
+// in brackets, which may itself contain one level of brackets and may wrap
+// across lines of its paragraph, then the target in parentheses, which may not, optionally angle-bracketed and optionally followed by a
 // quoted title. An image is matched too — the `!` is simply the character
 // before the bracket — because a picture that is not there is as broken as a
 // document that is not.
-var linkPattern = regexp.MustCompile(`\[(?:[^\[\]]|\[[^\[\]]*\])*\]\(\s*(<[^>]*>|[^()\s]*)(?:\s+"[^"]*")?\s*\)`)
+var linkPattern = regexp.MustCompile(`\[(?:[^\[\]]|\[[^\[\]]*\])*\]\(\s*(<[^>\n]*>|[^()\s]*)(?:\s+"[^"]*")?\s*\)`)
 
 // codeSpanPattern matches a Markdown inline code span. A link inside one is an
 // example of a link rather than a link, so the spans are removed before the
 // pattern above is run and a document teaching the syntax is not reported for
-// what it teaches. Only a span that opens and closes on one line is removed:
-// what is left of an unbalanced backtick is prose, and prose is what the rest of
-// the line already is.
+// what it teaches. Links are read a paragraph at a time (linksIn), so a span may
+// wrap onto the next line of its paragraph; what is left of an unbalanced
+// backtick is prose, and prose is what the rest of the paragraph already is.
+// Paths in code formatting are still read a line at a time (codePathProblems).
 var codeSpanPattern = regexp.MustCompile("`[^`]*`")
 
 // headingPattern matches an ATX Markdown heading and captures its text, which is
@@ -332,38 +333,109 @@ func onDisk(root string) lookup {
 func problemsWith(there lookup, home, document, content string, headings map[string]map[string]bool, carried *carriedFiles) []Problem {
 	var problems []Problem
 	directory := path.Dir(document)
+	for _, link := range linksIn(content) {
+		written := link.written
+		if written == "" {
+			continue
+		}
+		target := written
+		if schemePattern.MatchString(written) || strings.HasPrefix(written, "//") {
+			// A URL naming this repository is a link into this checkout however it
+			// is spelled; anything else absolute is somebody else's to keep working.
+			if target = repositoryTarget(home, written); target == "" {
+				continue
+			}
+		}
+		if reason, missing := resolve(there, document, directory, target, written, headings); reason != "" {
+			problems = append(problems, Problem{Path: document, Line: link.line, Target: written, Reason: reason, Missing: missing})
+		}
+	}
+	if checksCodePaths(document) {
+		fenced := false
+		for index, raw := range strings.Split(content, "\n") {
+			if fencePattern.MatchString(strings.TrimSpace(raw)) {
+				fenced = !fenced
+				continue
+			}
+			if !fenced {
+				problems = append(problems, codePathProblems(carried, document, index+1, raw, headings)...)
+			}
+		}
+		// Links come first on a line, then its paths in code formatting.
+		sort.SliceStable(problems, func(i, j int) bool { return problems[i].Line < problems[j].Line })
+	}
+	return problems
+}
+
+// writtenLink is one inline link a document makes: its address as written,
+// with any angle brackets and surrounding space taken off, and the line the
+// address starts on.
+type writtenLink struct {
+	line    int
+	written string
+}
+
+// linksIn is every inline link a document's content makes, in the order they
+// are written, read a paragraph at a time: the lines between two blank lines,
+// outside fenced code blocks. Both the broken-link check and the document tree
+// check read links through it, so the two never disagree about what a
+// document links to.
+//
+// A paragraph rather than a line, because a link's text, and a code span, may
+// wrap onto the next line, and read a line at a time such a link was not seen
+// at all. A link's address may not span a line break: one that does is not
+// read as a link. Code spans are blanked out rather than removed, so every
+// offset left in the paragraph still names its line.
+func linksIn(content string) []writtenLink {
+	var links []writtenLink
+	var paragraph []string
+	first := 0
+	flush := func() {
+		if len(paragraph) == 0 {
+			return
+		}
+		text := strings.Join(paragraph, "\n")
+		blanked := codeSpanPattern.ReplaceAllStringFunc(text, blankKeepingLines)
+		for _, match := range linkPattern.FindAllStringSubmatchIndex(blanked, -1) {
+			written := strings.TrimSpace(blanked[match[2]:match[3]])
+			written = strings.TrimSuffix(strings.TrimPrefix(written, "<"), ">")
+			line := first + strings.Count(blanked[:match[2]], "\n")
+			links = append(links, writtenLink{line: line, written: written})
+		}
+		paragraph = nil
+	}
 	fenced := false
 	for index, raw := range strings.Split(content, "\n") {
 		if fencePattern.MatchString(strings.TrimSpace(raw)) {
+			flush()
 			fenced = !fenced
 			continue
 		}
 		if fenced {
 			continue
 		}
-		for _, match := range linkPattern.FindAllStringSubmatch(codeSpanPattern.ReplaceAllString(raw, ""), -1) {
-			written := strings.TrimSpace(match[1])
-			written = strings.TrimSuffix(strings.TrimPrefix(written, "<"), ">")
-			if written == "" {
-				continue
-			}
-			target := written
-			if schemePattern.MatchString(written) || strings.HasPrefix(written, "//") {
-				// A URL naming this repository is a link into this checkout however it
-				// is spelled; anything else absolute is somebody else's to keep working.
-				if target = repositoryTarget(home, written); target == "" {
-					continue
-				}
-			}
-			if reason, missing := resolve(there, document, directory, target, written, headings); reason != "" {
-				problems = append(problems, Problem{Path: document, Line: index + 1, Target: written, Reason: reason, Missing: missing})
-			}
+		if strings.TrimSpace(raw) == "" {
+			flush()
+			continue
 		}
-		if checksCodePaths(document) {
-			problems = append(problems, codePathProblems(carried, document, index+1, raw, headings)...)
+		if len(paragraph) == 0 {
+			first = index + 1
 		}
+		paragraph = append(paragraph, raw)
 	}
-	return problems
+	flush()
+	return links
+}
+
+// blankKeepingLines is span with every character but a line break replaced by
+// a space, so taking a code span out of a paragraph moves nothing after it.
+func blankKeepingLines(span string) string {
+	return strings.Map(func(r rune) rune {
+		if r == '\n' {
+			return r
+		}
+		return ' '
+	}, span)
 }
 
 // codePathHomes are the folders whose documents are held to the rule for paths
@@ -914,34 +986,24 @@ func linksTo(home, document, content, target string) bool {
 // they are written.
 func linkTargets(home, document, content string) []string {
 	directory := path.Dir(document)
-	fenced := false
 	var targets []string
-	for _, raw := range strings.Split(content, "\n") {
-		if fencePattern.MatchString(strings.TrimSpace(raw)) {
-			fenced = !fenced
+	for _, link := range linksIn(content) {
+		written := link.written
+		if schemePattern.MatchString(written) || strings.HasPrefix(written, "//") {
+			written = repositoryTarget(home, written)
+		}
+		reference, _, _ := strings.Cut(written, "#")
+		if unescaped, err := url.PathUnescape(reference); err == nil {
+			reference = unescaped
+		}
+		if reference == "" {
 			continue
 		}
-		if fenced {
-			continue
+		linked := path.Clean(path.Join(directory, reference))
+		if strings.HasPrefix(reference, "/") {
+			linked = path.Clean(strings.TrimPrefix(reference, "/"))
 		}
-		for _, match := range linkPattern.FindAllStringSubmatch(codeSpanPattern.ReplaceAllString(raw, ""), -1) {
-			written := strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(match[1]), "<"), ">")
-			if schemePattern.MatchString(written) || strings.HasPrefix(written, "//") {
-				written = repositoryTarget(home, written)
-			}
-			reference, _, _ := strings.Cut(written, "#")
-			if unescaped, err := url.PathUnescape(reference); err == nil {
-				reference = unescaped
-			}
-			if reference == "" {
-				continue
-			}
-			linked := path.Clean(path.Join(directory, reference))
-			if strings.HasPrefix(reference, "/") {
-				linked = path.Clean(strings.TrimPrefix(reference, "/"))
-			}
-			targets = append(targets, linked)
-		}
+		targets = append(targets, linked)
 	}
 	return targets
 }
