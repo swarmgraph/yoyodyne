@@ -197,6 +197,7 @@ var HarnessShippedDocumentation = []string{
 	"docs/guides/starting-and-stopping.md",
 	"docs/guides/supervisor-passes.md",
 	"docs/guides/choosing-what-the-factory-works-on.md",
+	"docs/guides/steps-only-you-can-take.md",
 	"docs/artifacts.md",
 	"docs/operations.md",
 	"docs/guides/developing-yoyo/running-the-checks.md",
