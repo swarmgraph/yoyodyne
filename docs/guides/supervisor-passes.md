@@ -85,7 +85,7 @@ Each pass takes sixteen steps, in this order, and each is recorded:
   for a person to merge them are not read here but by
   [the forge check](#the-supervisors-forge-check). It runs beside the
   supervisor's looks at the parts rather than holding them up, and is marked
-  as the pass's so it is not [counted as a hand step](../operations.md#counting-your-hand-steps).
+  as the pass's so it is not [counted as a hand step](steps-only-you-can-take.md#counting-your-hand-steps).
   A clean-up of one finished run — settling what it left, removing its
   checkout folder or branch, or telling its item that its escalation ended —
   that fails the same way on three passes in a row (the same refusal, whatever

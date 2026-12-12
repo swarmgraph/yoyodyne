@@ -6,6 +6,16 @@ covers:
     - internal/ownership
     - internal/readmodel/operatoraction.go
     - internal/execution/agentrole.go
+    - internal/cli/role.go
+    - internal/runstate/roleactivation.go
+    - internal/cli/gate.go
+    - internal/humangate
+    - internal/cli/intervention.go
+    - internal/cli/interventionbackfill.go
+    - internal/intervention
+    - internal/runstate/intervention.go
+    - internal/readmodel/interventions.go
+    - internal/readmodel/ownerinterventions.go
 checked_at: f284db90ca545458ac2fdef21aefa5756b0c349e
 built: built
 parent: ownership
@@ -21,7 +31,7 @@ changed:
 
 Part of: ownership
 
-This guide is for the operator. It answers which steps are yours, the ones only a person can take, and how you are told of each: which findings the harness names you for and for what reasons, which of them are a role's decision that only your keyboard can carry out, what is never yours however urgent it looks, where each finding reaches you and what ends it, which verbs are a person's and refused to a process an agent started, and why a hold the failure-storm brake placed never asks you for anything. Activating a role definition, recording a step only you can take, and counting your hand steps are still in [the operations guide](../operations.md#activating-a-role-definition-and-reading-its-history) until they move here.
+This guide is for the operator. It answers which steps are yours, the ones only a person can take, and how you are told of each: which findings the harness names you for and for what reasons, which of them are a role's decision that only your keyboard can carry out, what is never yours however urgent it looks, where each finding reaches you and what ends it, which verbs are a person's and refused to a process an agent started, and why a hold the failure-storm brake placed never asks you for anything. It also says how you activate a role definition and read its history, how you record a step only you can take so the work that waits on it can start, and how every step you take by hand is counted.
 
 ## Where a finding that needs your hand goes
 
@@ -358,3 +368,318 @@ did or the harness did, and only then under `Needs a human` — the watch log an
 `yoyo sweeps` shows the summoned pass as summoned, and the run the probe made
 records the brake as what chose it. `yoyo release` still lifts a brake
 hold sooner, and says what the harness was in the middle of when it did.
+
+## Activating a role definition, and reading its history
+
+A role definition is a file a person writes beside the configuration, under
+`roles/`; [the configuration guide](configuration/configuration-roles.md#protected-role-definitions)
+states its format and the tools it may compose. Loading validates the file.
+Activation records a person's decision about its exact content:
+
+```sh
+yoyo role activate specialist           # records USER as the person
+yoyo role activate specialist --by Ada  # names the person explicitly
+yoyo role list                          # each definition and its activation
+yoyo role history                       # every activation, newest first
+```
+
+All three verbs accept `--config <path>` and `--json`. Activation refuses a
+missing or invalid definition and records nothing. It records the name, source
+path, SHA-256 content digest, person, and time in a separate immutable record
+under `<state root>/projects/<product>/state/role-activations/`. Repeating activation
+adds a record and retains every earlier one; the latest activation for a name
+is what listing compares with its file.
+
+`list` says **not activated**, **activated**, **amended since activation**, or
+**moved since activation**. An amended file's current digest differs from the
+latest activated digest, even when the edit only changed a comment; a moved
+file has the activated content at a path other than the one activated. Its listing names both digests, who last
+activated it, and when. Read the edited definition and activate it again to
+record a decision about that content. An older matching activation does not
+stand in for the latest one. `history` keeps the records when a definition is
+removed or malformed. Neither inspection changes activation records. Both
+agree the state root with the configured repository's Git marker before opening
+the records; if that marker is absent, they create `.git/yoyodyne/state-root`
+and its `.git/yoyodyne/state-root.writer` record. A root that disagrees with an
+existing marker is refused.
+
+**Activation is what lets an agent fill a definition.** An agent names a
+definition as its `role:`, and until the definition is activated as it stands
+every other command that reads or runs agents refuses the configuration, naming
+the agent, the definition, and the `yoyo role activate` that would make it
+effective; [the configuration guide](configuration/configuration-roles.md#protected-role-definitions)
+says what the agent then holds. Activating again after an edit or a move is how a
+person makes the file as it now stands effective. The `yoyo role` commands
+themselves still load, so they are always there to do it.
+
+**Activation is a person's verb.** A process the harness launched for a role
+is refused before the configuration or state is read, with the same sentence
+as `yoyo release`:
+
+```text
+yoyo role activate is refused from a process the harness launched for the developer: a person activates a role definition, and an agent's process is not one
+```
+
+`--json` carries that sentence under `error`. The refusal uses
+`YOYODYNE_AGENT_ROLE`, with the same environment boundary described
+[in the guide to steps only you can take](#where-a-finding-that-needs-your-hand-goes): stripping that variable
+removes this check. The activation records live outside the worktree, under the
+state root, like the holds. A definition remains a protected path whatever
+its activation says.
+
+Activation records the decision. The verbs themselves change no agent's
+capabilities or contract: an agent takes a definition's tool set by naming it
+as its `role:`, and only while the definition is activated as it stands.
+
+## Recording a step only you can take
+
+Some work must not start until you have actually done something — read a soak,
+signed a release off, checked a migration against production. Work that reserves
+such a step declares it as a gate, by naming it after `human-gate:` on a line of
+its own, and a workflow definition declares one on a state as `gate:`. Until the
+act is on the record, the item is never pulled and the executor performs nothing
+at that state.
+
+What the gate holds is every route by which the harness chooses the work: the
+pull `yoyo work` makes, and a re-run the development manager decides, which
+`yoyo triage rerun` refuses before it claims anything, saying the stoppage keeps
+its re-run for after the act is recorded. What it does not hold is you naming the
+item: `yoyo run <id>` starts it as it starts a parked item, because the step the
+gate reserves is yours and naming the item is you deciding to take it or to waive
+it. Naming it waives the gate for that run, and the waiver leaves no trace: the
+gate is listed only while its item is admitted, so it leaves `yoyo gate list` and
+the needs-a-human line the moment the run claims the item, and a run that lands
+closes the item with no act ever recorded and nothing afterwards saying the step
+was passed without one. If the step matters enough to be on the record, record
+the act first and then name the item — a gate you run past by hand is one only
+you remember.
+
+The two are not equally visible yet, and it is worth knowing which you are
+looking at. A gated work item says it is waiting on a person wherever the queue
+is shown and on the needs-a-human line of `yoyo status`, with the step named. A
+workflow instance standing at a gated state says so only in the refusal raised
+when something tries to step it — no status surface lists it — so a gated
+definition is something to watch for rather than something the four lines will
+tell you about. Nor does it hold a run today: under the delivery trial the
+definition observes the pipeline rather than performing it, so a `gate:` on a
+delivery state stops the observation at that state and records a
+`workflow_divergence`, while the run itself delivers. A gate on a state holds
+what the executor performs, and until the executor is what delivers, that is not
+the run. Nothing shipped declares one today.
+
+```sh
+./bin/yoyo gate list
+./bin/yoyo gate record soak-reviewed --for yoyodyne-ifd.209.7 --by mason --did "read a week of soak runs; they diverge nowhere"
+```
+
+`yoyo gate record` is the only thing that passes a gate. No run passes one, no
+check passes one, and closing a work item does not pass one — which is the whole
+reason gates exist. Before them, the only way to write down "a person has to sign
+this off first" was an item somebody closes, and on 2026-09-04 machinery closed
+exactly such an item and the work behind it became pullable with the reserved
+step untaken.
+
+A process the harness launched for a role is refused `yoyo gate record` before
+the configuration or state is opened. Naming a person with `--by`, or accepting
+the default from `$USER`, does not lift that refusal:
+
+```text
+yoyo gate record is refused from a process the harness launched for the developer: a person records gates, and an agent's process is not one
+```
+
+`--json` carries the same sentence under `error`, and no act is recorded. This
+uses `YOYODYNE_AGENT_ROLE` and has the same environment boundary described
+[in the guide to steps only you can take](#where-a-finding-that-needs-your-hand-goes): stripping the variable
+removes the check.
+
+The record names who took the step and what they say they did, because a gate
+passed by nobody in particular and described by nothing is the flag that failed.
+A gate already passed on that subject is refused rather than overwritten, so the
+record keeps saying whose act it was. A gate whose record cannot be read is never
+treated as open.
+
+`--for` is required, and names the work item or workflow instance that declared
+the gate. The act passes it there and nowhere else, which is what makes a name
+reusable: `release-signed` is a step taken once per release, not once ever, so
+declaring it on the next release holds that release until you sign that one off,
+whatever you signed before. Were the name alone the identity, your first
+signature would pass every later declaration of the word, and you could not
+record the new act at all, because the gate would already read as passed. For a
+workflow the reason is sharper still — every instance of one definition reaches
+the same gated state, so an act against the name would approve one run's step and
+every run made after it.
+
+## Counting your hand steps
+
+Every step you take by hand to keep the work moving is recorded as one event,
+so how many each merged change cost you can be counted. The harness records the
+ones it carries out for you as it does them:
+
+- running a work item by name — `yoyo run <id>`, or `/work <id>` in a
+  conversation;
+- starting a re-run, a repair, a resume, or a re-arm by hand with `yoyo triage`,
+  giving a spent re-run claim back with `yoyo triage give-back`, and crossing a
+  cap with `yoyo triage override`;
+- stopping a run — `/stop`, `/stop-everything`, or `/redirect` on a running item;
+- settling or reconciling by hand — `yoyo reconcile` typed at a terminal;
+- approving or declining a proposal or a document in a conversation, and a
+  proposed change with `yoyo amendment approve` or `decline`;
+- recording a directive — `yoyo directive record`, or `/directive` in a
+  conversation;
+- sending a role a message — typed at a conversation's console, sent with
+  `yoyo chat --message` or `yoyo agent chat --message` at a terminal, or
+  written in Slack. Each is recorded as a step of kind `message`, saying where
+  it came in and the start of what it said. A message the harness sends a role
+  itself — a recurring pass, a wakeup, an escalation — is not.
+
+Each event says when, which kind of step it was, the work items and run it
+touched, anything else it touched (a directive, a proposal, a document), and
+where it came in: the command line, or the conversation it was typed into.
+Nothing is recorded for what the system does on its own account. A `yoyo` an
+agent's process runs carries `YOYODYNE_AGENT_ROLE` and records nothing, and the
+`yoyo reconcile` the [maintenance pass](supervisor-passes.md#the-supervisors-maintenance-pass) runs
+every few minutes is marked with `YOYODYNE_STARTED_BY` so it is not counted as
+you settling runs. A `yoyo` that launchd started for one of the product's own
+jobs is not counted either: launchd names the job in `XPC_SERVICE_NAME`, and a
+label beginning `com.yoyodyne.` — the launch agent that starts the supervisor,
+or the old `com.yoyodyne.maintenance` job until the supervisor
+[retires it](starting-and-stopping.md) — is read as the same mark. A terminal's
+own launchd name is not one of those, so what you type is still counted.
+
+**A step you take outside the harness is counted only if somebody writes it
+down.** Restarting the scheduler, resetting the target branch, editing a
+tracker status by hand: none of those passes through anything that could
+record it.
+
+**When to record one.** Record a step whenever you, or somebody acting for
+you, did by hand something that kept the work moving and that no `yoyo` verb
+recorded: a part of the product restarted or stopped by hand, a branch reset or
+pushed by hand, a tracker item edited, a file or setting changed on the
+machine (a licence accepted, a credential renewed, a configuration value
+written), a run killed by ending its process, or a fix merged by hand rather
+than by a run. Record it as soon as it is done, or afterwards with `--at` for
+when it happened. Do not record what a `yoyo` verb already recorded, a message
+you sent a role, or anything the harness or an agent did on its own: those are
+counted already, or are not yours.
+
+Record one with `yoyo intervention record`, saying who took it, what it
+unblocked, and whether only a person could have taken it. Name the item or run
+it was for wherever there was one, because that is what counts it against that
+change:
+
+```sh
+./bin/yoyo intervention record --kind restart --by mason --subject "the scheduler" \
+  --unblocked part:scheduler --person-only no \
+  --at 2026-10-05T09:30:00-07:00 "restarted the scheduler after it stopped pulling work"
+./bin/yoyo intervention record --kind reset --by mason --item yoyodyne-ifd.432 \
+  --unblocked item:yoyodyne-ifd.432 --person-only no \
+  "reset main by hand to drop a commit that broke the build"
+./bin/yoyo intervention record --kind other --by mason --subject "the Xcode licence" \
+  --unblocked none --person-only yes \
+  "accepted the Xcode licence with sudo, which only somebody with the password can do"
+```
+
+`--by`, `--unblocked`, and `--person-only` are all required. `--unblocked` is
+`item:<id>`, `run:<id>`, `part:<name>`, `conversation:<id>`, or `none`.
+`--person-only yes` is a step only a person could take: a password, a
+credential, a setting the harness's token cannot change. `--person-only no` is
+a step the harness should have taken itself, such as restarting a part it
+supervises; those are the ones that say what the harness is missing.
+
+The kinds that only happen outside the harness are `restart`, `reset`,
+`tracker`, and `other`; any kind the harness records can be written down
+too, such as a run stopped by killing its process. The event is marked as
+observed, with who took the step and who recorded it (`--recorded-by`, by
+default whoever took it). A process an agent's run started is refused, as the
+other verbs that record a person's act are. A program manager that notices a
+step can record it from its own conversation with a `yoyodyne-intervention`
+block, under its own name, saying what it unblocked and whether only a person
+could have taken it where it knows; no other role can. A program manager reads
+the record back with its `log.read` tool, as the `intervention` record.
+
+**Each step is said once in the channel**, in the thread of what it unblocked:
+the item's thread for an item, the run's item's thread for a run, and the
+product line for a part, a conversation, or nothing in particular. A step that
+does not say what it unblocked is said in the thread of the first item it
+touched. A message you sent a role is not said again: it is in that role's
+conversation already.
+
+The events are kept in `interventions.jsonl` in the product's state directory
+(`projects/<product>/state/` under the state root). The file is only ever
+appended to, so a step once recorded is never rewritten, and it is read afresh
+by every process, so a restart loses nothing. `yoyo intervention list` shows
+every step in the order they were taken, in your local time, with the count
+beside them:
+
+```text
+2026-10-05 09:30 PDT  mason restarted a part of the product by hand (observed, recorded by mason)
+  touched: the scheduler
+  restarted the scheduler after it stopped pulling work
+6 hand step(s) named 4 merged change(s): 1.50 per change, and 2 named no merged change; the count is a floor: a hand step taken outside the harness is counted only if somebody recorded it afterwards, so the true number can be higher and never lower
+```
+
+A merged change is a work item the harness promoted. A step counts toward it
+when it names the item or any run made for it, and once however many of them
+it names; a step that names no merged change — a reconcile, a restart, a
+decision on a document — is counted apart rather than spread across changes.
+A message is not a step on any change, so it is left out of this count.
+`--json` carries the events and the count, and the count is the read model's
+(`readmodel.CountInterventions`), so a surface that shows it per day or per
+week reads the same number. Steps taken before this record existed are not in
+it.
+
+**Your interventions over the last day and week.** Beside the count per
+change, the read model counts how often you were asked or stepped in, in three
+kinds: an *ask* is a report handling that names you (a reason from your closed
+list, or a role's decision that needs your hand); a *message* is one you, or
+somebody typing for you, sent a role; a *hand step* is every other recorded
+step. Each is split by whether only a person could have taken it: an ask is
+when it names a reason from your closed list, a hand step is when its record
+says so, and a message says neither. The weeks are seven days back from the
+moment of the reading, so the latest is always the last seven days. `yoyo
+status` prints the count under the four lines once anything in the last four
+weeks is recorded, the dashboard shows the same lines under the provider usage
+at the top of the page, and `yoyo intervention list` ends with them:
+
+```text
+The operator's interventions (asks put to him, his messages to the roles, and hand steps; a floor):
+  last 24 hours: 3 — 0 asks, 2 messages, 1 hand step; 0 only a person could take, 1 the harness should have taken, 2 not said
+  last 7 days: 14 — 1 ask, 11 messages, 2 hand steps; 2 only a person could take, 1 the harness should have taken, 11 not said
+  week from 2026-10-10 13:05 PDT: none
+  ...
+```
+
+`yoyo status --json` carries it as `standing.owner_interventions`, with each
+stretch's counts, label, and words, and the last seven days' entries — when,
+which kind, what it was about, the record it came from, and whether only a
+person could have taken it. It is information and waits on nobody.
+
+**Messages sent before they were recorded** are in the conversations' logs
+and nowhere else, so the harness reads them back itself, once. The first `yoyo
+reconcile` that finds no record of having done it — the
+[maintenance pass's](supervisor-passes.md#the-supervisors-maintenance-pass), or one typed at a
+terminal — reads every conversation's log from 2026-10-17 00:00 PDT, the start
+of the week the count was asked to cover, and records each message a person
+sent as a `message` step at the moment it was sent. It then writes
+`interventions-messages-caught-up.json` beside the record of hand steps, saying
+where it read from, when it finished, how many it recorded, and any log it
+could not read, so no later sweep reads the logs again. The sweep says one
+line about it, and `--json` carries it as `messages`; a failure is said and
+fails nothing else. Nobody has to run anything.
+
+A log does not say who sent a message, so it is decided from what the log does
+say: a message typed at a console says so, a recurring pass's first message
+follows the pass's start, every other message the harness sends opens with
+words of its own, and an escalation of a stopped run opens `Run <run> of
+<item> stopped:`. What is left is counted as a person's. A message already
+recorded is never recorded twice.
+
+`yoyo intervention backfill --since <time>` is the same reading by hand, for
+inspecting or recovering the record — after a log the harness could not read
+has been repaired, say:
+
+```sh
+./bin/yoyo intervention backfill --since 2026-10-17T00:00:00-07:00
+```
+
+A process an agent's run started is refused it, as `record` is.
