@@ -7,22 +7,22 @@ supports:
 covers:
     - internal/artifact
     - internal/doctree
-checked_at: 3cac36c2e36350a7038cf2b41f98d73be8f4d22b
+checked_at: 64397ec2cb18ab90ea96b5de54484b0f236292c0
 built: built
 parent: overview
 status: active
-revision: 8
+revision: 9
 changed:
     action: amended
     by: architect
-    at: 2026-12-12T12:46:35.832476Z
-    reason: 'Answers the developer''s report on splitting the artifacts guides: this part had 137 bytes left and no link to the guide on keeping documents true of the code (yoyodyne-9hg1.3), which names it as parent. Trims a repeated account of the writing and publishing part and the missing-built trap, and adds the link. The guide on writing a document from a conversation moves under the writing and publishing part in a separate revision, since that is its subject. Read from main at baf9d847.'
+    at: 2026-12-12T13:58:19.078313Z
+    reason: 'yoyodyne-huoe: places this part description under the overview. It already names the overview as its parent and links down to every document under it, so the text is unchanged; this revision records the placement the item asks for. Read from main at 64397ec2.'
 approved:
     policy: approvals.designs
-    revision: 8
+    revision: 9
     by: harness
-    at: 2026-12-12T12:46:35.832476Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5876, for document-5876.1 under the automatic approval policy
+    at: 2026-12-12T13:58:19.078313Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5908, for document-5908.1 under the automatic approval policy
 ---
 # Documents: how the harness keeps, checks, approves and publishes them
 
