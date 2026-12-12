@@ -8,16 +8,22 @@ covers:
     - internal/doctree
     - internal/doclink
     - internal/doccoverage
-checked_at: 4900b4b0a8888f01cf298adbd88d1e6ed3609f05
+checked_at: 38a46fb4d533997f8e1c64d82817069d6b00d8b8
 built: built
 parent: documents
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-12T12:00:00Z
-    reason: 'Moved from the sections of docs/artifacts.md from ''What a document covers'' through ''The document tree check'' into the guides folder (splitting the artifacts guides, the second piece, yoyodyne-9hg1.3). The text is moved word for word, with an opening paragraph added and its links repointed for the new folder.'
+    at: 2026-12-12T12:57:45.560045Z
+    reason: 'Fixes a pointer that broke when this text moved out of docs/artifacts.md (splitting the artifacts guides, yoyodyne-9hg1.3): it said ''yoyo invariant retire'' was described ''below'', but that description stayed in the artifacts guide''s Architectural invariants section, so the sentence now links there. ''In force'' becomes ''no longer applies''. No rule changes.'
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-12T12:57:45.560045Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5884, for document-5884.1 under the automatic approval policy
 ---
 # Keeping documents true of the code
 
@@ -491,7 +497,7 @@ the home it was filed in, so retiring a goals document waits on you.
 
 A retired document's id still resolves: an approval, a note or a work item that
 names it still finds it. It is never revised or approved again, never handed to
-a run, and never asked about after a landing, because it is no longer in force
+a run, and never asked about after a landing, because it no longer applies
 and covers nothing. Only the folders named after the homes are read as
 documents there; accounts of past failures and release notes kept in the
 history folder are not. A document in those folders that has not stopped
@@ -503,7 +509,8 @@ document, and the refusal names each file, so the owner points them at what
 replaces it first. Links inside `docs/history` are not checked, because a file
 there is never edited and rightly points at what was there. The overview is
 never retired; it is revised. An invariant is retired with
-`yoyo invariant retire`, below.
+`yoyo invariant retire`, which
+[the artifacts guide](../../artifacts.md#architectural-invariants) describes.
 
 ## The document tree check
 
