@@ -1,6 +1,7 @@
 package readmodel
 
 import (
+	"context"
 	"encoding/json"
 	"slices"
 	"testing"
@@ -10,6 +11,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -33,18 +35,48 @@ func (a answeringRuns) DocumentRunsAnswering(workItemID string) ([]runstate.Stat
 
 const (
 	rulingDocument = "blocked-list-groups"
+	rulingPath     = "docs/designs/blocked-list-groups.md"
 	rulingWrite    = "document-5.1"
 )
 
-// documentRun is the run that published a ruling answering the second member
-// and landed it on main as mergeCommit, as the change given leaves it.
+// The repository the harness wires is asked which commit first added a document.
+var _ DocumentFirstLandings = (*gitworktree.Manager)(nil)
+
+// documentHistory is the target branch as the repository answers for it, with
+// the commit that first added each document's file and which commits are in
+// which others' history.
+type documentHistory struct {
+	targetBranch
+	added    map[string]string
+	ancestry map[[2]string]bool
+}
+
+func (h documentHistory) FirstAdded(_ context.Context, _, path string) (string, error) {
+	return h.added[path], nil
+}
+
+func (h documentHistory) CommitDescendsFrom(_ context.Context, ancestor, descendant string) (bool, error) {
+	return ancestor == descendant || h.ancestry[[2]string{ancestor, descendant}], nil
+}
+
+// firstAddedBy is main holding mergeCommit, where the ruling's file was first
+// added by the commit given, which the commit the document run was cut from
+// holds where before is set.
+func firstAddedBy(commit string, before bool) documentHistory {
+	return documentHistory{targetBranch: targetBranch{mergeCommit: true}, added: map[string]string{rulingPath: commit},
+		ancestry: map[[2]string]bool{{commit, cutFrom}: before}}
+}
+
+// documentRun is the run that published a ruling answering the second member,
+// cut from cutFrom, and landed it on main as mergeCommit, as the change given
+// leaves it.
 func (b *stateBench) documentRun(change func(*runstate.State)) {
 	publication := runstate.DocumentPublication{
-		Candidate:      artifact.ConfirmedDocument{Artifact: artifact.Artifact{ID: rulingDocument}},
+		Candidate:      artifact.ConfirmedDocument{Artifact: artifact.Artifact{ID: rulingDocument, Path: rulingPath}},
 		ConversationID: "chat-architect", WriteID: rulingWrite, Answers: []string{stateTwo},
 	}
-	run := runstate.State{RunID: "run-document", WorkItemID: "run-document", Status: runstate.StatusSucceeded, StartedAt: hours(1), TargetBranch: "main",
-		Document: &publication, Integration: &runstate.Integration{TargetBranch: "main", TargetCommit: mergeCommit}}
+	run := runstate.State{RunID: "run-document", WorkItemID: "run-document", Status: runstate.StatusSucceeded, StartedAt: hours(1), TargetBranch: "main", BaseCommit: cutFrom,
+		Document: &publication, Integration: &runstate.Integration{TargetBranch: "main", TargetCommit: mergeCommit, PreviousTargetCommit: cutFrom}}
 	change(&run)
 	b.documents = append(b.documents, run)
 }
@@ -59,9 +91,16 @@ func (b *stateBench) logged(kind execution.EventType, at time.Time, payload any)
 	b.sources.Conversations = conversations
 }
 
-// drafted is the ruling as its conversation logged it when it was written.
+// drafted is the ruling as its conversation logged it when it was written as a
+// new document.
 func (b *stateBench) drafted(answers ...string) {
-	b.logged(execution.EventDocumentDrafted, hours(1), map[string]any{"id": rulingWrite, "write": map[string]any{"answers": answers, "reason": "the ruling"}})
+	b.draftedAs(artifact.WriteCreate, answers...)
+}
+
+// draftedAs is the ruling as its conversation logged it when it was written
+// with the action given.
+func (b *stateBench) draftedAs(action artifact.WriteAction, answers ...string) {
+	b.logged(execution.EventDocumentDrafted, hours(1), map[string]any{"id": rulingWrite, "write": map[string]any{"action": action, "answers": answers, "reason": "the ruling"}})
 }
 
 // landedByHand is the conversation's record of the ruling landing with no run.
@@ -69,11 +108,11 @@ func (b *stateBench) landedByHand(at time.Time) {
 	b.logged(execution.EventDocumentLanded, at, map[string]any{"write_id": rulingWrite, "artifact": rulingDocument, "branch": "main", "commit": mergeCommit, "by": "harness"})
 }
 
-// A closed ruling member is done when a document answering it has landed, through
-// its publishing run or as its conversation recorded with no run, and status
-// names the document and the commit. A document written and not landed, one that
-// only covers the member's code, and no document at all leave it with the Lead
-// Product Manager as now.
+// A closed ruling member is done when a document answering it has first landed,
+// through its publishing run or as its conversation recorded with no run, and
+// status names the document and the commit. A revision of a document already on
+// main, a document written and not landed, one that only covers the member's
+// code, and no document at all leave it with the Lead Product Manager as now.
 func TestAClosedRulingMemberIsDoneWhenADocumentAnsweringItHasLanded(t *testing.T) {
 	t.Parallel()
 	member := "Title " + stateTwo + " (" + stateTwo + ")"
@@ -82,14 +121,35 @@ func TestAClosedRulingMemberIsDoneWhenADocumentAnsweringItHasLanded(t *testing.T
 	notLanded := "Waiting on the Lead Product Manager: " + member + " was closed without its change having landed"
 	for name, test := range map[string]struct {
 		given  func(*stateBench)
-		branch targetBranch
+		branch Remains
 		want   EpicState
 		says   []string
 	}{
-		"its ruling landed through its publishing run": {func(b *stateBench) { b.documentRun(func(*runstate.State) {}) },
-			targetBranch{mergeCommit: true}, EpicIntegrated, []string{byRun}},
+		"its ruling first landed through its publishing run": {func(b *stateBench) { b.documentRun(func(*runstate.State) {}) },
+			firstAddedBy(approvedHead, false), EpicIntegrated, []string{byRun}},
+		"its ruling first landed through a run that recorded no commit it started from": {func(b *stateBench) {
+			b.documentRun(func(run *runstate.State) { run.BaseCommit, run.Integration.PreviousTargetCommit = "", "" })
+		}, firstAddedBy(mergeCommit, false), EpicIntegrated, []string{byRun}},
+		"a revision of a document already on main names it": {func(b *stateBench) { b.documentRun(func(*runstate.State) {}) },
+			firstAddedBy(squashCommit, true), EpicWorking, []string{notLanded}},
+		"a revision names it through a run that recorded no commit it started from": {func(b *stateBench) {
+			b.documentRun(func(run *runstate.State) { run.BaseCommit, run.Integration.PreviousTargetCommit = "", "" })
+		}, firstAddedBy(squashCommit, false), EpicWorking, []string{notLanded}},
+		"the document was first added by another change after the run began": {func(b *stateBench) {
+			b.documentRun(func(run *runstate.State) { run.Integration.PreviousTargetCommit = rebasedTip })
+		}, documentHistory{targetBranch: targetBranch{mergeCommit: true}, added: map[string]string{rulingPath: squashCommit},
+			ancestry: map[[2]string]bool{{squashCommit, rebasedTip}: true}}, EpicWorking, []string{notLanded}},
+		"a retire of the document names it": {func(b *stateBench) {
+			b.documentRun(func(run *runstate.State) { run.Document.Candidate.From = "docs/designs/old.md" })
+		}, firstAddedBy(approvedHead, false), EpicWorking, []string{notLanded}},
+		"the repository cannot say which commit first added its ruling": {func(b *stateBench) { b.documentRun(func(*runstate.State) {}) },
+			targetBranch{mergeCommit: true}, EpicWorking, []string{notLanded}},
 		"its ruling landed with no run of its own": {func(b *stateBench) { b.drafted(stateTwo); b.landedByHand(hours(1)) },
 			targetBranch{}, EpicIntegrated, []string{byConversation}},
+		"a revision landed with no run of its own names it": {func(b *stateBench) {
+			b.draftedAs(artifact.WriteRevise, stateTwo)
+			b.landedByHand(hours(1))
+		}, targetBranch{}, EpicWorking, []string{notLanded}},
 		"its ruling was tied to it after it was written, and landed with no run": {func(b *stateBench) {
 			b.drafted()
 			b.logged(execution.EventDocumentTied, hours(1), map[string]any{"write_id": rulingWrite, "tied_to": []string{stateTwo}})
@@ -101,18 +161,23 @@ func TestAClosedRulingMemberIsDoneWhenADocumentAnsweringItHasLanded(t *testing.T
 			saved.recorded[0].PendingWrites = append(saved.recorded[0].PendingWrites,
 				runstate.PendingWrite{ID: rulingWrite, Artifact: rulingDocument, Answers: []string{stateTwo}, Reason: "the ruling"})
 			b.sources.Conversations = saved
-		}, targetBranch{mergeCommit: true}, EpicWorking, []string{notLanded, "its document written and not landed yet: " + rulingDocument + " (" + rulingWrite + ")"}},
+		}, firstAddedBy(approvedHead, false), EpicWorking, []string{notLanded, "its document written and not landed yet: " + rulingDocument + " (" + rulingWrite + ")"}},
 		"its ruling's recorded landing commit is not on main": {func(b *stateBench) { b.documentRun(func(*runstate.State) {}) },
-			targetBranch{}, EpicWorking, []string{notLanded}},
-		"its ruling landed in the companion intent repository": {func(b *stateBench) {
+			documentHistory{targetBranch: targetBranch{}, added: map[string]string{rulingPath: approvedHead}}, EpicWorking, []string{notLanded}},
+		"its ruling first landed in the companion intent repository": {func(b *stateBench) {
 			b.documentRun(func(run *runstate.State) { run.Repository = runstate.RepositoryIntent })
 		}, targetBranch{}, EpicIntegrated, []string{byRun}},
+		"a revision landed in the companion intent repository names it": {func(b *stateBench) {
+			b.documentRun(func(run *runstate.State) {
+				run.Repository, run.Document.Candidate.Before = runstate.RepositoryIntent, "the identity of the copy it revised"
+			})
+		}, targetBranch{}, EpicWorking, []string{notLanded}},
 		"the landed document only covers its code": {func(b *stateBench) {
 			b.documentRun(func(run *runstate.State) { run.Document.Answers, run.Document.Covering = nil, []string{stateTwo} })
-		}, targetBranch{mergeCommit: true}, EpicWorking, []string{notLanded}},
+		}, firstAddedBy(approvedHead, false), EpicWorking, []string{notLanded}},
 		"the landed document answers only the epic": {func(b *stateBench) {
 			b.documentRun(func(run *runstate.State) { run.Document.Answers = []string{stateEpic} })
-		}, targetBranch{mergeCommit: true}, EpicWorking, []string{notLanded}},
+		}, firstAddedBy(approvedHead, false), EpicWorking, []string{notLanded}},
 		"no document answers it, whatever its close reason says": {func(b *stateBench) {
 			b.set(stateTwo, func(item *beads.WorkItem) {
 				item.CloseReason = "its design blocked-list-groups landed on main at 62439a85"
