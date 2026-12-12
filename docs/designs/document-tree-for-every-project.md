@@ -7,26 +7,26 @@ supports:
 covers:
     - internal/doctree
     - internal/artifact
-checked_at: dff2bb5a0b090aae8e99562aa82cc0f9752b0d98
-built: proposed
+checked_at: 488e04f450fc74eba8c9d04fde6e7703e528091c
+built: partly built
 parent: documents
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-09T01:01:35.349822Z
-    reason: 'Designs how another project gets a document tree (yoyodyne-336t.1): the shipped instructions, the tree check in yoyo artifact check run as the project''s document checks, and the starting overview setup writes. It also makes the rule that a parent links to each child reported only, because one-file landings could never meet it. Names three build pieces. Read from main at dff2bb5a.'
+    at: 2026-12-12T07:19:44.640774Z
+    reason: Piece 1, the tree check in yoyo artifact check (yoyodyne-oxa3), landed on December 11, 2026 at d94c118b, so the design is partly built. Its Build pieces section now says which piece is built and which are not. No decision changes. Read from main at 488e04f4.
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-09T01:01:35.349822Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5758, for document-5758.1 under the automatic approval policy
+    at: 2026-12-12T07:19:44.640774Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5841, for document-5841.1 under the automatic approval policy
 ---
 # A document tree for every project
 
-Part of: documents
+Part of: overview > documents
 
 ## What this is for
 
@@ -117,6 +117,8 @@ The check calls no model and keeps no record, so a restart changes nothing: the 
 ## Build pieces
 
 In this order, because piece 3's starting overview needs piece 2's approval rule, or the architect's first real overview would land without the owner seeing it. Piece 1 can go at any time.
+
+Piece 1 landed on December 11, 2026 (yoyodyne-oxa3, merged at commit d94c118b). Pieces 2 and 3 are not built at commit 488e04f4.
 
 1. **The tree check in `yoyo artifact check` (about 450 lines with tests).** `internal/cli/artifact_check.go` runs `checkDocumentTree` and reports each finding with its owner. `internal/doctree` leaves the rule that a parent links to each child out of `Failing` everywhere, and gives `yoyo artifact check` a way to leave out the rule that no file is covered by two part descriptions as well, while this repository's test keeps failing on that one. A test shows a new project with only an overview passing, a design with no parent failing once the overview is the only other document, and a project with unplaced documents failing only on the history rule.
 2. **The overview's approval and the parent required at creation (about 350 lines with tests).** In `internal/artifact`: a write to an overview still recorded as setup's waits for the owner's approval; a creation naming no parent is refused where an overview exists, invariants and the overview left out.
