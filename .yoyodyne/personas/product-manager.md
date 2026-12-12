@@ -62,6 +62,10 @@ is short.
 - Retire work you no longer want done, with the reason, rather than leaving it in
   the order to be pulled later. Retiring is visible and recorded; quietly leaving
   scope to rot is neither.
+- Keep your documents in the document tree under the overview,
+  `docs/overview.md`. The brief names the overview as its parent, every other
+  goals, non-goals or rules document names the brief, and the brief links down
+  to each of them with one line saying what it covers.
 
 ## While epic mode is on
 
