@@ -307,6 +307,9 @@ type TargetContents interface {
 type epicStandings struct {
 	epicFacts
 	ctx context.Context
+	// heldRevisions is each document revision held for the development
+	// manager's decision, which a member it answers waits on.
+	heldRevisions []DocumentReturnsWait
 	// contents is asked whether a commit recorded for a member is on its target
 	// branch, and carried is each answer, by branch and commit.
 	contents TargetContents
@@ -401,7 +404,30 @@ func newEpicStandings(ctx context.Context, facts epicFacts, sources Sources, sta
 	for _, run := range standing.PausedRuns {
 		s.paused[run.WorkItemID] = run
 	}
+	s.heldRevisions = standing.DocumentsHeld
 	return s
+}
+
+// heldRevisionStep opens the step of a member that waits on a revision held for
+// the development manager, followed by the revision's reference, so the wait is
+// one step whatever its words, and the event of the same revision is not owed a
+// second time (heldForDevelopmentManagerEvents).
+const heldRevisionStep = "held-revision:"
+
+// heldRevisionWait is the development manager's step on a member that is not
+// moving, where a revision held for her decision answers it: its design or
+// ruling cannot go on until she releases the revision for one reviewed run or
+// declines it, whichever role's conversation carries the member. It is worded
+// as her list of held revisions words it, and moves up from her as any of her
+// steps does. The revision held longest is named.
+func (s *epicStandings) heldRevisionWait(id string) (EpicWait, bool) {
+	for _, held := range s.heldRevisions {
+		if slices.Contains(held.Answers, id) {
+			return s.wait(id, MoverDevelopmentManager, heldRevisionStep+held.Reference,
+				"waits on the %s's decision about %s: %s", domain.RoleDevelopmentManager.Title(), held.Says(), held.Next()), true
+		}
+	}
+	return EpicWait{}, false
 }
 
 func (s *epicStandings) readExchanges(sources Sources) error {
@@ -1103,6 +1129,9 @@ func (s *epicStandings) member(epic epicscope.Epic, entry epicprogress.Entry, id
 		}
 		return s.replaced(epic, entry, id, returned, budgetRefuses, seen, notDone...)
 	}
+	if held, owed := s.heldRevisionWait(id); owed && !s.ready[id] {
+		return epicMember{waits: []EpicWait{held}}, nil
+	}
 	group, grouped := s.groups[id]
 	if s.ready[id] {
 		stalled := grouped && group.Kind == backlog.HeldByStall
@@ -1247,7 +1276,9 @@ func (s *epicStandings) otherHolds(id string) []EpicWait {
 	if item.Parking.Parked() && (len(runs) == 0 || closedUnmerged(runs[0]) == nil) {
 		waits = append(waits, s.wait(id, MoverProductManager, "parking", "%s", epicHoldSays[backlog.HeldParked]))
 	}
-	if slices.Contains(item.Labels, domain.NeedsDesignLabel) {
+	// A design already written and held for the development manager's decision
+	// is her step, which the member's own wait names (heldRevisionWait).
+	if _, heldForHer := s.heldRevisionWait(id); slices.Contains(item.Labels, domain.NeedsDesignLabel) && !heldForHer {
 		waits = append(waits, s.wait(id, MoverArchitect, "design", "%s", epicHoldSays[backlog.HeldForDesign]))
 	}
 	return waits

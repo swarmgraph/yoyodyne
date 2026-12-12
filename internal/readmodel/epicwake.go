@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/mason-bryant/yoyodyne/internal/followup"
 
@@ -36,7 +37,12 @@ import (
 //   - each comment left after an epic was delivered, for the Lead Product
 //     Manager, while some epic is open and not delivered;
 //   - each document kept waiting because it serves none of the open epics whose
-//     writer has not been woken about it, for that writer (heldDocumentEvents).
+//     writer has not been woken about it, for that writer (heldDocumentEvents);
+//   - each item of an open epic the Lead Product Manager named first for the
+//     development manager's or the architect's next pass, for that role, and
+//     each document revision held for the development manager that names an
+//     item of an open epic, for her (epicwakeown.go). Nothing else has to happen
+//     in any epic for either to wake its role.
 //
 // A step owed by the operator, the reviewer, the harness or something outside
 // is no role's event, so an epic that waits only on those starts nobody. A
@@ -92,6 +98,8 @@ func EpicWakeEvents(epics *Epics, record epicscope.Record, view epicprogress.Vie
 		}
 	}
 	events = append(events, heldDocumentEvents(epics.HeldDocuments, record, view)...)
+	events = append(events, namedFirstEvents(epics.namedFirst, record, view)...)
+	events = append(events, heldForDevelopmentManagerEvents(epics.documentsHeld, record, view, heldRevisionSteps(epics))...)
 	for _, reported := range report.ByFiling(report.Unhandled(reports, handlings)) {
 		if reported.PassFailureTask != "" || stepReports[reported.ID] {
 			continue
@@ -129,7 +137,15 @@ func EpicWakeEvents(epics *Epics, record epicscope.Record, view epicprogress.Vie
 // stepEventKey is the key of the event a step an open epic waits on is. A
 // step that keeps its own name is the same event however its words change, so
 // its count of passes is kept.
+//
+// A member's wait on a revision held for the development manager is keyed by the
+// revision, as the event a held revision owes her on its own is, so one revision
+// is one event however many members it answers, and her pass is given her list
+// of held revisions for it.
 func stepEventKey(naming epicprogress.Naming, role domain.AgentRole, wait EpicWait) string {
+	if reference, found := strings.CutPrefix(wait.step, heldRevisionStep); found {
+		return epicwake.HeldForDevelopmentManagerEvent + reference
+	}
 	says := wait.Says
 	if wait.step != "" {
 		says = wait.step

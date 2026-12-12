@@ -48,6 +48,10 @@ type EpicWakeDue struct {
 	// Problems is what reading the events could not do, said beside the passes
 	// it still starts.
 	Problems []string
+	// HeldForDevelopmentManager is the development manager's list of revisions
+	// held for her decision, as her recurring pass is given it
+	// (readmodel.RenderHeldDocuments), for a pass of hers woken by one of them.
+	HeldForDevelopmentManager string
 }
 
 // EpicBrief is what a pass an event started is told of the epic: its title, the
@@ -150,6 +154,7 @@ func (t Trigger) wakeForEpics(ctx context.Context, name string, task config.Recu
 			summoned:   boundedProblem([]string{fmt.Sprintf("%d event(s) of a named epic, first %s", len(due.Events), due.Events[0].Key)}),
 			due:        due.At,
 			epicEvents: true,
+			namedFirst: namedFirstOf(task.Role, due.Events),
 		})
 		if err := t.EpicWakes.Ended(pass, fired); err != nil {
 			fired.Problem = appendProblem(fired.Problem, fmt.Sprintf("what the pass cost could not be written against its epics: %v", err))
@@ -173,9 +178,11 @@ func epicWakeMessage(name string, events []epicwake.Kept, owed EpicWakeDue) stri
 	var epics []string
 	items := map[string][]string{}
 	var reports []string
-	held := false
+	held, heldForManager, namedFirst := false, false, false
 	for i, event := range events {
 		held = held || strings.HasPrefix(event.Key, epicwake.HeldDocumentEvent)
+		heldForManager = heldForManager || strings.HasPrefix(event.Key, epicwake.HeldForDevelopmentManagerEvent)
+		namedFirst = namedFirst || strings.HasPrefix(event.Key, epicwake.PassFirstEvent)
 		for _, naming := range event.Namings {
 			if !slices.Contains(epics, naming.WorkItemID) {
 				epics = append(epics, naming.WorkItemID)
@@ -225,12 +232,34 @@ func epicWakeMessage(name string, events []epicwake.Kept, owed EpicWakeDue) stri
 	if held {
 		lines = append(lines, "A document kept waiting for the epics is the exception: you are told about it once. If this pass ends with it still waiting, the operator is asked once whether to let it land now or keep it until epic mode ends, and it does not come back to you. The members you can name are listed under each epic below.")
 	}
+	if namedFirst {
+		lines = append(lines, fmt.Sprintf("An item named first for your pass was put to your role by the Lead Product Manager, and it is a step only your role can take, so it does not go to another role: after %d passes that leave it, it is put on status as a problem naming your role, and no pass is started for it again unless it is named first again.", epicwake.PassesBeforeMoving))
+	}
+	if heldForManager && strings.TrimSpace(owed.HeldForDevelopmentManager) != "" {
+		lines = append(lines, "", strings.TrimSpace(owed.HeldForDevelopmentManager))
+	}
 	for _, epic := range epics {
 		lines = append(lines, epicBriefLines(epic, owed.Epics[epic], items[epic])...)
 	}
 	lines = append(lines, eventReportLines(reports, owed.Reports)...)
 	lines = append(lines, "", sweep.Contract())
 	return strings.Join(lines, "\n")
+}
+
+// namedFirstOf is the items a pass of role was woken for because they were
+// named first for it, each with the words its note says it was named in.
+func namedFirstOf(role domain.AgentRole, events []epicwake.Kept) []runstate.DeliveredWork {
+	var named []runstate.DeliveredWork
+	for _, event := range events {
+		item := event.Item()
+		if !strings.HasPrefix(event.Key, epicwake.PassFirstEvent) || item == "" ||
+			slices.ContainsFunc(named, func(work runstate.DeliveredWork) bool { return work.ID == item }) {
+			continue
+		}
+		named = append(named, runstate.DeliveredWork{ID: item,
+			NamedFirst: fmt.Sprintf("named first for the %s's next pass, which an event of a named epic started", role.Title())})
+	}
+	return named
 }
 
 // maxEpicDescriptionBytes bounds the description an event's pass is told of

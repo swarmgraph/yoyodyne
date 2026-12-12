@@ -88,8 +88,8 @@ const (
 	// config.DefaultOverview with the id its file name gives it, and it is the
 	// architect's (docs/designs/documents-pass.md, decision 11). It restates
 	// the brief and the goals and adds no intent, so its revisions follow the
-	// designs approval setting; only its first version waits on the operator
-	// (overview.go).
+	// designs approval setting; only its first real version waits on the
+	// operator, which may be the first revision of setup's page (overview.go).
 	KindOverview Kind = "overview"
 	// KindInvariant is an architectural invariant. It is a kind a role writes
 	// rather than one an artifact file carries: an invariant keeps the scheme of

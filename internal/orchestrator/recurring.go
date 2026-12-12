@@ -1329,6 +1329,11 @@ type firing struct {
 	// all it is given here: none of the sections below that a recurring pass
 	// adds about the queue, the docket or the factory is added to it.
 	epicEvents bool
+	// namedFirst is the items such a pass was woken for because the Lead Product
+	// Manager named them first for it. They are what it is judged to have taken
+	// or left, as the queue it is not given would be, so a pass that took one
+	// ends her request as any pass of the role does (endTakenFirst).
+	namedFirst []runstate.DeliveredWork
 }
 
 // run takes one firing's turns and records what they came to. It never returns
@@ -1485,6 +1490,10 @@ func (t Trigger) run(ctx context.Context, f firing) Fired {
 	var delivered []runstate.DeliveredWork
 	deliveredRead := false
 	var actedOn []string
+	if !wide && len(f.namedFirst) > 0 {
+		delivered, deliveredRead = boundedDelivery(f.namedFirst), true
+		message += "\n\n" + sweep.LeftContract()
+	}
 	var heldForSending map[string]string
 	// How many passes in a row have left the item first in the order, and
 	// whether this one is told to decide it or ask (repeatleave.go). A pass sent

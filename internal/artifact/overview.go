@@ -12,17 +12,112 @@ package artifact
 // anywhere else.
 //
 // Who approves it is publication.go's: its revisions follow the designs
-// approval setting as every document the architect owns does, and only a write
-// creating it waits on the operator, once.
+// approval setting as every document the architect owns does, and the first
+// real version waits on the operator, once — the write creating it, or the
+// first revision of the starting page setup wrote (OverviewWaitsForOwner,
+// docs/designs/document-tree-for-every-project.md, decision 6).
+//
+// Once a project has an overview, every new document but the overview and an
+// invariant names its parent when it is created (requireParent, decision 5).
 
 import (
 	"errors"
 	"fmt"
 	"os"
 	"path"
+	"strings"
 
 	"github.com/mason-bryant/yoyodyne/internal/repowrite"
 )
+
+// SetupOverviewReason is the reason the starting overview `yoyo setup` writes
+// records on its creation. It is how that page is told from a real overview:
+// an overview whose changed line is still a creation carrying exactly this
+// reason is the page setup wrote, and its first revision is the architect's
+// first real version, which waits for the owner.
+const SetupOverviewReason = "written by yoyo setup; the architect replaces it once the brief and goals are approved"
+
+// IsSetupOverview reports an overview that is still the starting page setup
+// wrote: its header's last change is setup's creation. A placement never moves
+// the changed line, and any revision the architect records replaces it, so the
+// page stops being setup's with the first revision that lands.
+func (a Artifact) IsSetupOverview() bool {
+	if a.Kind != KindOverview {
+		return false
+	}
+	changed, ok := a.ChangedRevision()
+	return ok && changed.Action == ActionCreated && strings.TrimSpace(changed.Reason) == SetupOverviewReason
+}
+
+// OverviewWaitsForOwner reports a write to the overview that waits for the
+// owner's approval whatever the setting for designs says: one creating it, and
+// one revising the starting page setup wrote. Every other write follows the
+// setting for designs, because the overview restates the brief and the goals
+// and adds no intent of its own.
+func (s Store) OverviewWaitsForOwner(write Write) (bool, error) {
+	switch write.Action {
+	case WriteCreate:
+		return write.Kind == KindOverview, nil
+	case WriteRevise:
+		set, err := s.Load()
+		if err != nil {
+			return false, err
+		}
+		existing, found := set.Find(strings.TrimSpace(write.ID))
+		return found && existing.IsSetupOverview(), nil
+	}
+	return false, nil
+}
+
+// overviewOf is the project's overview, and false where it has none.
+func (set Set) overviewOf() (Artifact, bool) {
+	for _, candidate := range set.Artifacts {
+		if candidate.Kind == KindOverview {
+			return candidate, true
+		}
+	}
+	return Artifact{}, false
+}
+
+// requireParent refuses a creation that names no parent where the project has
+// an overview, so a document is placed in the tree while its writer still holds
+// the reasoning rather than found unplaced at a landing. The overview, at the
+// top, and an invariant, which binds the whole repository by the paths it
+// names, are left out. A revision is never refused for this: a project placing
+// its older documents does it one at a time.
+func requireParent(set Set, kind Kind, id, parent string) error {
+	if strings.TrimSpace(parent) != "" || kind == KindOverview || kind == KindInvariant {
+		return nil
+	}
+	overview, has := set.overviewOf()
+	if !has {
+		return nil
+	}
+	return fmt.Errorf("new %s %q names no parent, and this project has an overview (%s), so every new document but the overview and an invariant is placed in the document tree when it is written: %s Put that document's id in \"parent\"", kind, strings.TrimSpace(id), overview.Path, UsualParent(kind, overview.ID))
+}
+
+// UsualParent says, in a sentence, the document a new document of a kind
+// usually sits under (docs/designs/documents-pass.md, decision 11).
+func UsualParent(kind Kind, overview string) string {
+	switch kind {
+	case KindPart, KindBrief:
+		return fmt.Sprintf("a %s usually sits under the overview, %q.", kindName(kind), overview)
+	case KindGoals, KindNonGoals, KindRules:
+		return fmt.Sprintf("a %s document usually sits under the brief.", kind)
+	case KindGuide:
+		return "a guide usually sits under the part description its reader comes to it through, such as the configuration part for a guide to a setting."
+	default:
+		return fmt.Sprintf("a %s usually sits under the part description it is about, or under the document it was split out of.", kind)
+	}
+}
+
+// kindName is a kind as a reader names it.
+func kindName(kind Kind) string {
+	if kind == KindPart {
+		return "part description"
+	}
+	return string(kind)
+}
 
 // overviewDirectory is the directory a creation names when it is the
 // overview's own folder and file name, so path can file it there although the
