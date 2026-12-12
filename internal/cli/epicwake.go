@@ -23,7 +23,8 @@ import (
 // while epic mode is on (docs/designs/epic-mode-second-part.md, "When each role
 // runs: piece 13"): which are owed is read from the standing status shows
 // (readmodel.EpicWakeEvents), and internal/epicwake paces them. While epic mode
-// is off nothing is read or written.
+// is off nothing is read or written. Inside the scheduler that standing is the
+// picture it keeps between pulls (parts.kept), not one built at every pull.
 type epicWakes struct {
 	parts      components
 	configPath string
@@ -51,7 +52,10 @@ func (e epicWakes) Owed(ctx context.Context) (orchestrator.EpicWakeDue, error) {
 	if err != nil {
 		return on, fmt.Errorf("read what became of the reports: %w", err)
 	}
-	standing := readmodel.ReadStanding(ctx, standingSources(e.configPath))
+	// The picture is the one the scheduler keeps, built again only after five
+	// minutes, a report filed or handled, a pass or run it started ending, or a
+	// change to the named epics (keptstanding.go).
+	standing := e.parts.kept.forEvents(ctx, e.configPath, standingKey(record, reports, handlings))
 	// Where an epic stands not being read is not its steps being settled: the
 	// events are kept as they are until a reading can say.
 	if standing.Epics == nil {

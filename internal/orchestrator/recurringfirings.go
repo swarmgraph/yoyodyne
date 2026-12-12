@@ -854,6 +854,7 @@ func (s Scheduler) collectFirings(schedule *Schedule, firings *recurringFirings,
 			}
 		}
 		delete(firings.inFlight, done.started.Conversation)
+		s.ended()
 		if done.settle != nil {
 			done.settle(schedule)
 			continue
