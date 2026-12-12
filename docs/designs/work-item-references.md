@@ -7,32 +7,34 @@ supports:
 covers:
     - internal/workref
     - internal/readmodel/titles.go
-checked_at: 9b420e3d927995925e54f87d5f476d2915aee9f3
+checked_at: 38a46fb4d533997f8e1c64d82817069d6b00d8b8
 built: built
-parent: observability-and-dashboard
+parent: dashboard
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-08T04:23:02.193352Z
-    reason: 'yoyodyne-y6l5, for the documents epic (yoyodyne-lssw): the observability and dashboard design is over the 60 KB limit. Its section on work item references is a complete rule set of its own, used by every surface and not only the dashboard, so it moves here word for word, under the design it came from. A later revision of that design replaces the section with a short pointer under the same heading, so links and code comments that name the heading still resolve.'
+    at: 2026-12-12T13:00:21.774037Z
+    reason: 'Placing documents under the overview (yoyodyne-huoe), for the documents epic (yoyodyne-lssw): decision 11 of the documents pass design says this design moves to the dashboard part before the last placement can land, because as it stands it sits under another design and covers internal/workref, which that design does not. Under the narrowed rule, a design directly under a part may cover code outside it. This revision changes the parent to the dashboard part and adds one sentence saying where the design sits; the rules are unchanged and the code list is restated whole. Checked against main at 38a46fb4.'
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-08T04:23:02.193352Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5567, for document-5567.1 under the automatic approval policy
+    at: 2026-12-12T13:00:21.774037Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5888, for document-5888.1 under the automatic approval policy
 ---
 # Work item references
 
-Part of: observability-and-dashboard
+Part of: overview > dashboard
 
 This design moved here on December 7, 2026, word for word, from the section of the same name in [the observability and dashboard design](observability-and-dashboard.md), which had grown past the size limit for one design. Nothing in the rules changed in the move. The matcher it describes is the work item references package (`internal/workref`), and the rendering is the read model's titles file (`internal/readmodel/titles.go`); both were found on main at 9b420e3d when this was moved, and the code comments there still name the old section, which keeps a pointer to this design under its heading.
 
 ## What this is for
 
 Work-item display formatting (yoyodyne-ifd.432.28) asks that a work item named to a person be shown with its current priority, labels, and title from the tracker. Roles name items by id inside their own prose. A surface that finds those ids again by searching text it has already rendered can pick the wrong id, such as one inside a title it added, and can delete the words around it; the first attempt at that item did both. This design fixes how a reference is kept, found, and shown, so every surface shows the same thing and nothing around a reference changes.
+
+This design sits under [the dashboard part](../parts/dashboard.md), beside the observability and dashboard design it moved out of. The rules apply to every surface the read model feeds, not only the dashboard, and the code it covers is the work item references package and the read model's titles file.
 
 ## What is stored
 
