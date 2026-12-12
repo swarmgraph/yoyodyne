@@ -192,7 +192,12 @@ What waits for a scheduler:
   depends on, is unfinished: `yoyo status` names it as waiting on that work, and
   nothing wakes a role for it. Once that work is finished, a member with pieces
   is the Lead Product Manager's to close, and any other goes back to the role
-  whose conversation carries it.
+  whose conversation carries it. A running scheduler works the steps out from a
+  picture of where the work stands that it keeps for up to five minutes, and
+  builds again sooner when a report is filed or handled, a run or pass it
+  started ends, or you name, end, add to or take from an epic. So a step can
+  show in `yoyo status` up to five minutes before the scheduler sees it, while
+  a report filed or handled is seen at the next pull.
 - **Comments on pull requests.** Reading what people said on a member's pull
   request, open or merged, and acting on it, is part of the regular check of the
   forge that `yoyo start` runs, so none of it happens while the product is not

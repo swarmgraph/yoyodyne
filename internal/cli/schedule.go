@@ -104,19 +104,11 @@ func scheduleWork(ctx context.Context, args []string, stdout, stderr io.Writer) 
 		return 2
 	}
 
-	scheduler := orchestrator.Scheduler{
-		Limit:    *limit,
-		Watching: *watch,
-		Budget:   *budget,
-		Log:      stderr,
-		// The configuration is read here rather than above, once per pull. That
-		// is the decision the design question asked for: capacity and priority
-		// changes take effect at the next selection, which keeps the answer the
-		// one every other command already gives and matches how the backlog is
-		// steered. A run already in flight keeps the configuration its own pull
-		// read, because a run's parameters are fixed when it is reserved.
-		Open: func(context.Context) (orchestrator.Pull, error) { return openPull(*configPath, stderr) },
-	}
+	scheduler := keptScheduler(*configPath, stderr, newKeptStanding())
+	scheduler.Limit = *limit
+	scheduler.Watching = *watch
+	scheduler.Budget = *budget
+	scheduler.Log = stderr
 	// The check runner, whose round every poll runs, and where a hold whose cause
 	// a check can confirm records the follow-up it waits on. A runner that could
 	// not be assembled is said and the session holds as it did before follow-ups
@@ -759,18 +751,41 @@ func (w watchSessionLog) Record(transition orchestrator.SessionState) error {
 	})
 }
 
+// keptScheduler is the session's scheduler opening each pull with kept, the
+// status picture it keeps across its pulls for the epic events and the check of
+// the whole epic, so an idle pull does not read every run record again
+// (keptstanding.go).
+//
+// The configuration is read once per pull rather than once here. That is the
+// decision the design question asked for: capacity and priority changes take
+// effect at the next selection, which keeps the answer the one every other
+// command already gives and matches how the backlog is steered. A run already in
+// flight keeps the configuration its own pull read, because a run's parameters
+// are fixed when it is reserved.
+func keptScheduler(configPath string, stderr io.Writer, kept *keptStanding) orchestrator.Scheduler {
+	return orchestrator.Scheduler{
+		Open: func(context.Context) (orchestrator.Pull, error) { return openPull(configPath, stderr, kept) },
+		// A run or pass this session started ending is one of the things after
+		// which the kept status picture is built again.
+		Ended: kept.ended,
+	}
+}
+
 // openPull builds everything one pull acts through from one reading of the
 // configuration. The parts are captured by the starter it returns, so each run
 // this pull begins uses the configuration this pull read.
 //
 // stderr is where the conversation this pull may open says what it could not
 // read, and is used for nothing else: everything the pull itself did is on the
-// schedule the command reports.
-func openPull(configPath string, stderr io.Writer) (orchestrator.Pull, error) {
+// schedule the command reports. kept is the status picture the session keeps
+// between pulls, and may be nil, which keeps none.
+func openPull(configPath string, stderr io.Writer, kept *keptStanding) (orchestrator.Pull, error) {
 	parts, err := buildComponents(configPath)
 	if err != nil {
 		return orchestrator.Pull{}, err
 	}
+	kept.pulled()
+	parts.kept = kept
 	tracker := parts.tracker()
 	// The wakeup a refused tracker block earns. It is built before the pull rather
 	// than inside it because the conversation store it reads the refusals from is

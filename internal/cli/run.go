@@ -102,6 +102,10 @@ type components struct {
 	// carried on. It is built beside the run store because it is durable in the
 	// same way and outlives the runs that fill it.
 	reports *runstate.ReportStore
+	// kept is the status picture a scheduler keeps across its pulls for the epic
+	// events and the check of the whole epic (keptstanding.go). It is nil for
+	// every command that is not the scheduler, which builds the picture each time.
+	kept *keptStanding
 	// amendments is where changes proposed to documents their proposer does not
 	// own are kept, with what the owner or the operator decided about each. It is
 	// built beside the reports because it is durable in the same way and for the

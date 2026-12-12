@@ -73,11 +73,14 @@ func (e epicChecks) due(ctx context.Context) ([]epicscope.Epic, error) {
 	if !e.mayBeDue(ctx, record) {
 		return nil, nil
 	}
-	read := e.standing
-	if read == nil {
-		read = readmodel.ReadStanding
+	var standing readmodel.Standing
+	if e.standing != nil {
+		standing = e.standing(ctx, standingSources(e.parts.configPath))
+	} else {
+		// The picture the epic events built at this pull where they did, so one
+		// pull never builds it twice; a fresh one otherwise (keptstanding.go).
+		standing = e.parts.kept.forCheck(ctx, e.parts.configPath, e.standingKey(record))
 	}
-	standing := read(ctx, standingSources(e.parts.configPath))
 	if standing.Epics == nil {
 		return nil, nil
 	}
@@ -88,6 +91,24 @@ func (e epicChecks) due(ctx context.Context) ([]epicscope.Epic, error) {
 		}
 	}
 	return due, nil
+}
+
+// standingKey is what a picture the check builds is kept under for the epic
+// events. Reports that cannot be read give a key nothing matches, so the events
+// build their own.
+func (e epicChecks) standingKey(record epicscope.Record) string {
+	if e.parts.reports == nil {
+		return ""
+	}
+	reports, err := e.parts.reports.List()
+	if err != nil {
+		return ""
+	}
+	handlings, err := e.parts.reports.Handlings()
+	if err != nil {
+		return ""
+	}
+	return standingKey(record, reports, handlings)
 }
 
 // mayBeDue reports whether any open epic the operator named may owe its check of
