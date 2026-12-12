@@ -44,7 +44,7 @@ func TestRunInitExternalIntentCreatesTheCompanionRepository(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(intent, ".git")); err != nil {
 		t.Fatalf("the companion intent repository was not created: %v", err)
 	}
-	for _, index := range []string{"docs/product/README.md", "docs/designs/README.md", "docs/decisions/README.md", "docs/decisions/invariants/README.md"} {
+	for _, index := range []string{"docs/product/README.md", "docs/designs/README.md", "docs/decisions/README.md", "docs/decisions/invariants/README.md", config.DefaultOverview} {
 		if _, err := os.Stat(filepath.Join(intent, filepath.FromSlash(index))); err != nil {
 			t.Errorf("the companion intent repository has no %s: %v", index, err)
 		}

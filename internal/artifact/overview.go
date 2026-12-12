@@ -26,7 +26,10 @@ import (
 	"os"
 	"path"
 	"strings"
+	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/config"
+	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/repowrite"
 )
 
@@ -36,6 +39,53 @@ import (
 // reason is the page setup wrote, and its first revision is the architect's
 // first real version, which waits for the owner.
 const SetupOverviewReason = "written by yoyo setup; the architect replaces it once the brief and goals are approved"
+
+// setupOverviewApproval is the reason on the operator's approval of the
+// starting page: running setup is his own act, and the page holds nothing to
+// approve beyond that.
+const setupOverviewApproval = "approved by the operator by running yoyo setup, which wrote it; the page holds no intent of its own"
+
+// StartingOverview renders the starting page `yoyo setup` writes at the
+// overview's file (docs/designs/document-tree-for-every-project.md, decision
+// 3): a document of kind overview titled with the product's id, saying the
+// brief and goals are not written yet and linking to the product home's index
+// at productIndex, a link relative to the overview's own folder. Its creation
+// is recorded under the architect, who owns the overview, with
+// SetupOverviewReason, which is what marks it as setup's page; it is approved
+// by the operator; it names no parent and covers no code.
+func StartingOverview(productID, productIndex string, now time.Time) ([]byte, error) {
+	at := now.UTC()
+	recorded := Artifact{
+		ID:     idForPath(config.DefaultOverview),
+		Kind:   KindOverview,
+		Title:  productID,
+		Status: StatusActive,
+		Revisions: []Revision{{
+			Action: ActionCreated,
+			By:     domain.RoleArchitect,
+			At:     at,
+			Reason: SetupOverviewReason,
+		}},
+		Approvals: []Approval{{
+			Revision: 0,
+			By:       ApproverOperator,
+			At:       at,
+			Reason:   setupOverviewApproval,
+		}},
+	}
+	if err := recorded.Validate(); err != nil {
+		return nil, fmt.Errorf("the starting overview for %q: %w", productID, err)
+	}
+	body := fmt.Sprintf("# %s\n\n"+
+		"The product brief and goals are not written yet, so this page does not yet say what %s is or who it is for. "+
+		"The architect replaces it once the brief and goals are approved.\n\n"+
+		"[The product home](%s) is where the brief and goals will be filed.\n", productID, productID, productIndex)
+	rendered, err := render(recorded, body)
+	if err != nil {
+		return nil, err
+	}
+	return []byte(rendered), nil
+}
 
 // IsSetupOverview reports an overview that is still the starting page setup
 // wrote: its header's last change is setup's creation. A placement never moves

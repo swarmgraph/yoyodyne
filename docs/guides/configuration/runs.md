@@ -558,7 +558,16 @@ document_checks:
 `path_checks`: the tests that read the governed documents, rather than the
 whole suite and never a race check. A project that declares none has its
 document landings run `checks` and the path checks the change adds, exactly as
-every other run does. A test that reads the documents and is missing from the
+every other run does. `yoyo init` writes `document_checks` as
+`yoyo artifact check` for a project that names none: it reads every governed
+document and the document tree under the overview and exits non-zero on a
+defect, in a project in any language, because the harness runs it with its own
+`yoyo` in the candidate's checkout. It is not added to `checks`, because a
+developer's change may not touch these documents. `yoyo doctor` reports, under
+`document-checks`, a project whose `document_checks` does not run it, naming the
+line to add; a project that keeps its documents in a companion intent
+repository lands them there under that repository's own checks and is not
+asked. A test that reads the documents and is missing from the
 list is caught by `landing_checks` on the target branch, if you run the whole
 suite there; add it to the list then. The record of the checks a landing
 passed names the digest of the list it ran, and its promotion refuses that

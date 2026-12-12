@@ -12,6 +12,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/artifacthome"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
@@ -582,7 +583,7 @@ func initializeProject(options initializeOptions) (initialized, error) {
 		product:          loaded.Product,
 	}
 	// An external configuration writes nothing into the repository at all, which
-	// is the whole of what it is for: an index at the door of somebody else's
+	// is the whole of what it is for, so it writes no overview either: an index at the door of somebody else's
 	// `docs/` tree is exactly the untracked file a guest in that repository came
 	// here unable to add. `yoyo doctor` reports each home without one, so an
 	// installation configured this way is told what it is missing rather than
@@ -601,6 +602,16 @@ func initializeProject(options initializeOptions) (initialized, error) {
 		return initialized{}, err
 	}
 	result.written = append(result.written, indexes...)
+	// The starting overview goes where the indexes go, and like them is never
+	// written over a file that is there, `--force` included: the overview is a
+	// governed document, and one already there is somebody's.
+	wrote, err := writeStartingOverview(project, loaded.Product, time.Now())
+	if err != nil {
+		return initialized{}, err
+	}
+	if wrote {
+		result.written = append(result.written, filepath.Join(named, filepath.FromSlash(loaded.Product.OverviewPath())))
+	}
 	return result, nil
 }
 
