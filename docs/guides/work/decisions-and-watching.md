@@ -80,7 +80,7 @@ landing taken waits in the run store and starts as soon as a landing frees,
 whatever the developer slots hold, so it goes ahead of nothing in the
 developer queue and nothing there waits for it. Nothing already running is
 stopped for it;
-[writing a document from a conversation](../../artifacts.md#writing-a-document-from-a-conversation)
+[writing a document from a conversation](../documents/writing-a-document.md)
 says how it comes to wait. Recording the
 decision is what causes it, and `yoyo triage repair` and
 `yoyo triage rerun` are what fires one now rather than at the next pull. A merge
