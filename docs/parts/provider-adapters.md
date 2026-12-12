@@ -81,6 +81,7 @@ One function builds the adapter for a provider description, and every caller ask
     - [Developer runs that hand coding to sub-agents on a cheaper model](../designs/developer-sub-agents.md): the design for helper agents a developer run starts, and what an adapter does when its provider cannot start them.
     - [Claude Code is the default backend; Codex is an optional alternative](../decisions/claude-code-default-backend.md): the decision on which provider a project runs on unless it says otherwise.
     - [Provider plugins](../guides/providers/provider-plugins.md): the guide to running a provider and declaring a variant of one.
+    - [Waiting out a provider or a network](../guides/waiting-out-a-provider-or-network.md): the guide for the operator to what the factory does when a provider refuses work or a network fails, and what the operator can do about it.
 
 ## Where its code is
 

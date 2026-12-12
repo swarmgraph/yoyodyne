@@ -285,7 +285,7 @@ A reset time your plugin cannot read is the first of these, not an error: the
 limit still reaches yoyo as a limit. What yoyo refuses is guessing the wait, not
 noticing the refusal.
 
-See [waiting out a provider usage limit](../../operations.md#waiting-out-a-provider-usage-limit)
+See [waiting out a provider usage limit](../waiting-out-a-provider-or-network.md#waiting-out-a-provider-usage-limit)
 for what the waiting itself looks like.
 
 ## A plugin describes; it never decides
