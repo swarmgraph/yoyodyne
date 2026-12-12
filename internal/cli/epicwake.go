@@ -84,6 +84,7 @@ func (e epicWakes) Owed(ctx context.Context) (orchestrator.EpicWakeDue, error) {
 		return on, err
 	}
 	on.Epics, on.Reports = epicBriefs(record, view, standing.Epics), eventReports(events, reports)
+	on.HeldForDevelopmentManager = readmodel.RenderHeldDocuments(standing.DocumentsHeld)
 	return on, nil
 }
 

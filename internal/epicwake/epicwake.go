@@ -14,6 +14,8 @@
 //   - a pass that ends without settling it is followed by another after Again;
 //   - after PassesBeforeMoving such passes it goes to the next role up, and from
 //     the Lead Product Manager to status as a problem, where no pass follows;
+//     a step only its own role can take (Event.OwnRoleOnly) goes from that
+//     role straight to status, naming it;
 //   - a pass that recorded a document moved its events forward, however many
 //     of its turns it used, so it is followed by another after Soon and is not
 //     one of those passes;
@@ -57,6 +59,20 @@ const (
 // (readmodel.EpicWakeEvents). It is owed only until the wake is recorded on the
 // document, so it wakes one pass and never comes back.
 const HeldDocumentEvent = "held-document:"
+
+// PassFirstEvent opens the key of the event that wakes the role an item of an
+// open epic was named first for (beads.PassFirst), and
+// HeldForDevelopmentManagerEvent that of the event that wakes the development
+// manager for a document revision held for her after returned runs that names
+// an item of an open epic (readmodel.EpicWakeEvents). Each names a step only
+// that role can take: the Lead Product Manager named the item for that role, and
+// only the development manager releases or declines a held revision. So
+// neither moves up to her: after PassesBeforeMoving passes of its role leave
+// it, it is put on status as a problem naming that role (Event.OwnRoleOnly).
+const (
+	PassFirstEvent                 = "pass-first:"
+	HeldForDevelopmentManagerEvent = "held-for-development-manager:"
+)
 
 // Roles is the roles an event can wake, in the order a pull looks at them.
 // A program manager is woken by none.
@@ -128,6 +144,12 @@ func (s Sender) Title() string {
 // MaxSendBackReasonBytes bounds the reason given for sending work back, which the
 // role it goes to is told.
 const MaxSendBackReasonBytes = 1000
+
+// OwnRoleOnly is whether the event is a step only its own role can take, which
+// goes from that role to status as a problem rather than to the next role up.
+func (e Event) OwnRoleOnly() bool {
+	return strings.HasPrefix(e.Key, PassFirstEvent) || strings.HasPrefix(e.Key, HeldForDevelopmentManagerEvent)
+}
 
 // Item is the one work item the event is about, which is how a person or a role
 // names it to send it back: the member it concerns, or the epic where it
@@ -240,10 +262,14 @@ func (r *Record) settle(owed []Event, now time.Time) bool {
 	return changed
 }
 
-// moveUp gives the event to the next role up, or puts it on status.
+// moveUp gives the event to the next role up, or puts it on status. A step only
+// its own role can take is put on status from that role, still named as its.
 func (k *Kept) moveUp(now time.Time) {
-	switch k.Role {
-	case domain.RoleDevelopmentManager, domain.RoleArchitect:
+	switch {
+	case k.OwnRoleOnly():
+		raised := now
+		k.Raised = &raised
+	case k.Role == domain.RoleDevelopmentManager || k.Role == domain.RoleArchitect:
 		k.From, k.Role, k.Woken, k.Forward, k.Seen = k.Role, domain.RoleProductManager, nil, nil, now
 	default:
 		raised := now

@@ -166,6 +166,12 @@ type Epics struct {
 	record epicscope.Record
 	view   epicprogress.View
 	read   bool
+	// namedFirst is each unfinished item the Lead Product Manager named first for
+	// a role's next pass, and documentsHeld each revision held for the development
+	// manager, as this reading read them: EpicWakeEvents wakes that role for the
+	// ones that concern an open epic.
+	namedFirst    []beads.WorkItem
+	documentsHeld []DocumentReturnsWait
 }
 
 // FactoryWideStart is whether one kind of work may start, and why not.
@@ -270,6 +276,12 @@ func readEpics(ctx context.Context, sources Sources, standing Standing, needs []
 		view = epicprogress.View{Record: record}
 	}
 	epics.record, epics.view, epics.read = record, view, true
+	for _, item := range listed {
+		if item.PassFirst != nil {
+			epics.namedFirst = append(epics.namedFirst, item)
+		}
+	}
+	epics.documentsHeld = standing.DocumentsHeld
 	facts := epicFacts{
 		record:   record,
 		view:     view,
@@ -326,8 +338,11 @@ func readEpics(ctx context.Context, sources Sources, standing Standing, needs []
 				// epic's line names him instead (epicaskedofoperator.go).
 				continue
 			}
-			problem := fmt.Sprintf("Since %s nothing more starts for this, because %d passes of the Lead Product Manager ended without settling it: %s",
-				localMoment(*event.Raised), epicwake.PassesBeforeMoving, singleLine(event.Says, maxEpicReasonBytes))
+			// The role named is the one whose passes left it: the Lead Product
+			// Manager for a step that moved up to her, and for a step only its own
+			// role can take, that role, whose step it still is.
+			problem := fmt.Sprintf("Since %s nothing more starts for this, because %d passes of the %s ended without settling it: %s",
+				localMoment(*event.Raised), epicwake.PassesBeforeMoving, event.Role.Title(), singleLine(event.Says, maxEpicReasonBytes))
 			if item := event.Item(); event.From != "" && item != "" {
 				problem += fmt.Sprintf(". It moved up from the %s; `yoyo epic send-back %s --reason <why>` gives it back to that role, which is woken for it again with its count of passes started over",
 					event.From.Title(), item)

@@ -28,6 +28,8 @@ type countedRole struct {
 	messages []string
 	more     bool
 	recorded int
+	// actedOn is the items every turn's tracker actions changed.
+	actedOn []string
 }
 
 func (r *countedRole) Wake(_ context.Context, role domain.AgentRole, _, _, _, message string, _ RecurringTurnOptions) (Turn, error) {
@@ -36,7 +38,7 @@ func (r *countedRole) Wake(_ context.Context, role domain.AgentRole, _, _, _, me
 	if r.more {
 		return Turn{ConversationID: "chat-" + string(role), CostUSD: 0.5, Result: &sweep.Result{Status: sweep.StatusMore, Summary: "more to write"}, DocumentsWritten: r.recorded}, nil
 	}
-	return Turn{ConversationID: "chat-" + string(role), CostUSD: 0.5, Result: complete("looked"), DocumentsWritten: r.recorded}, nil
+	return Turn{ConversationID: "chat-" + string(role), CostUSD: 0.5, Result: complete("looked"), DocumentsWritten: r.recorded, ActedOn: r.actedOn}, nil
 }
 
 // wakeSource is the harness's events over a real record of them: the events owed
@@ -45,6 +47,8 @@ type wakeSource struct {
 	store *epicwake.Store
 	owed  []epicwake.Event
 	off   bool
+	// held is the development manager's list of revisions held for her.
+	held string
 }
 
 func (w *wakeSource) Owed(context.Context) (EpicWakeDue, error) {
@@ -52,7 +56,7 @@ func (w *wakeSource) Owed(context.Context) (EpicWakeDue, error) {
 		return EpicWakeDue{}, nil
 	}
 	due, err := w.store.Owed(w.owed)
-	return EpicWakeDue{On: true, Due: due}, err
+	return EpicWakeDue{On: true, Due: due, HeldForDevelopmentManager: w.held}, err
 }
 
 func (w *wakeSource) Woken(role domain.AgentRole, pass string, events []epicwake.Kept) error {

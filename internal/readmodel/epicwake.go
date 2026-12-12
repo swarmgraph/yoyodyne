@@ -36,7 +36,12 @@ import (
 //   - each comment left after an epic was delivered, for the Lead Product
 //     Manager, while some epic is open and not delivered;
 //   - each document kept waiting because it serves none of the open epics whose
-//     writer has not been woken about it, for that writer (heldDocumentEvents).
+//     writer has not been woken about it, for that writer (heldDocumentEvents);
+//   - each item of an open epic the Lead Product Manager named first for the
+//     development manager's or the architect's next pass, for that role, and
+//     each document revision held for the development manager that names an
+//     item of an open epic, for her (epicwakeown.go). Nothing else has to happen
+//     in any epic for either to wake its role.
 //
 // A step owed by the operator, the reviewer, the harness or something outside
 // is no role's event, so an epic that waits only on those starts nobody. A
@@ -92,6 +97,8 @@ func EpicWakeEvents(epics *Epics, record epicscope.Record, view epicprogress.Vie
 		}
 	}
 	events = append(events, heldDocumentEvents(epics.HeldDocuments, record, view)...)
+	events = append(events, namedFirstEvents(epics.namedFirst, record, view)...)
+	events = append(events, heldForDevelopmentManagerEvents(epics.documentsHeld, record, view)...)
 	for _, reported := range report.ByFiling(report.Unhandled(reports, handlings)) {
 		if reported.PassFailureTask != "" || stepReports[reported.ID] {
 			continue

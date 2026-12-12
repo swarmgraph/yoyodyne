@@ -2,6 +2,7 @@ package readmodel
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -34,6 +35,9 @@ type DocumentReturnsWait struct {
 	Body     string `json:"-"`
 	// Line is Says as the reading worded it, for the dashboard.
 	Line string `json:"says"`
+	// Items are the work items the revision answers, covers or names, which say
+	// whether it is held for an item of an open epic (heldForDevelopmentManagerEvents).
+	Items []string `json:"-"`
 }
 
 const (
@@ -67,13 +71,20 @@ func HeldDocuments(conversations []runstate.Conversation) []DocumentReturnsWait 
 			if !write.AwaitsDevelopmentManager() {
 				continue
 			}
+			var items []string
+			for _, item := range slices.Concat(write.Answers, write.Covering, write.WithRelations().Names) {
+				if item = strings.TrimSpace(item); item != "" && !slices.Contains(items, item) {
+					items = append(items, item)
+				}
+			}
 			keptIn := fmt.Sprintf("conversation %s keeps all of it as %s", conversation.ConversationID, write.ID)
 			wait := DocumentReturnsWait{
 				Reference: documentApprovalID(conversation.ConversationID, write.ID),
 				Document:  strings.TrimSpace(write.Artifact), Title: strings.TrimSpace(write.Title), Owner: conversation.Role,
 				Why: write.ReturnsHold.Why, LastRun: write.ReturnsHold.LastRun, Since: write.ReturnsHold.HeldAt,
 				Findings: write.ReturnedFindings, Reason: strings.TrimSpace(write.Reason), Section: strings.TrimSpace(write.Section),
-				Body: runstate.FitText(write.Body, maxHeldDocumentBody, keptIn),
+				Body:  runstate.FitText(write.Body, maxHeldDocumentBody, keptIn),
+				Items: items,
 			}
 			wait.Line = wait.Says()
 			held = append(held, wait)
