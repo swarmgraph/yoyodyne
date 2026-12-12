@@ -29,7 +29,7 @@ func TestThisRepositoryOwnAuthorityChecksAreListed(t *testing.T) {
 		t.Fatalf("%s lists no checks; an inventory nothing is in pins nothing", InventoryPath)
 	}
 	if len(exemptions) == 0 {
-		t.Fatalf("%s excuses nothing, and the sweep finds sites this repository deliberately does not list; the second table is being read from somewhere it is not", InventoryPath)
+		t.Fatalf("%s excuses nothing, and the sweep finds sites this repository deliberately does not list; the exemptions are being read from somewhere they are not", ExemptionsPath)
 	}
 	// A sweep that found nothing would report no unlisted site, which is the one
 	// way this gate can pass while reading nothing at all.
