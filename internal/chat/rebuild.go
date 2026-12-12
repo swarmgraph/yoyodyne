@@ -307,6 +307,44 @@ func (s *Session) fitRebuild(events []execution.Event, why, briefing string, roo
 	}
 }
 
+// fitTurnBriefing is the turn's prompt with the picture it carries shortened
+// until the turn fits within MaxTurnInputBytes beside the system prompt, and
+// the prompt unchanged where it already fits or carries no picture. A
+// conversation's first turn carries the whole picture, and so does a turn
+// after a refresh with no earlier picture to compare against; a picture past
+// the limit would otherwise refuse that turn and every one after it. The
+// sections give way in contextbundle.GiveWayOrder and are listed at the
+// picture's end with how to read each in full; the standing goals and the
+// fixed sections never give way. Where even those do not fit, the prompt comes
+// back with the picture at its shortest and the caller refuses the turn.
+func (s *Session) fitTurnBriefing(systemPrompt, prompt string) string {
+	s.turnFitted = nil
+	room := MaxTurnInputBytes - len(systemPrompt)
+	if len(prompt) <= room {
+		return prompt
+	}
+	found, full := s.briefingIn(prompt)
+	if found == "" {
+		return prompt
+	}
+	at := strings.Index(prompt, found)
+	target := len(found) - (len(prompt) - room)
+	for attempt := 0; attempt < maxBriefingFitAttempts && target > 0; attempt++ {
+		fit := contextbundle.FitProductContext(full, target)
+		if !fit.Fits {
+			break
+		}
+		fitted := prompt[:at] + fit.Text + prompt[at+len(found):]
+		if len(fitted) <= room {
+			s.turnFitted = &briefingFit{full: full, text: fit.Text, sections: fit.Sections}
+			return fitted
+		}
+		target -= len(fitted) - room
+	}
+	shortest := contextbundle.FitProductContext(full, 0)
+	return prompt[:at] + shortest.Text + prompt[at+len(found):]
+}
+
 // RebuildTooLarge is a turn whose rebuilt conversation does not fit beside the
 // turn within MaxTurnInputBytes even with every section of the picture that may
 // give way left out and nothing that has been said carried. It names each

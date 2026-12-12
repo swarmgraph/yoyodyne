@@ -110,6 +110,10 @@ func (s *Session) saveBeforeCompaction(ctx context.Context, permit budget.Permis
 	stream := s.stream
 	s.stream = nil
 	defer func() { s.stream = stream }()
+	// The save is a turn of its own, and must not forget the picture the
+	// waiting turn's prompt had shortened to fit (fitTurnBriefing).
+	fitted := s.turnFitted
+	defer func() { s.turnFitted = fitted }()
 	answer, err := s.takeTurn(ctx, permit, notice, "", nil, true, "")
 	reply.RecordCuts = append(reply.RecordCuts, s.turnCuts...)
 	s.turnCuts = nil

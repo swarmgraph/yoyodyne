@@ -1059,6 +1059,10 @@ type Session struct {
 	// starts; see rebuild.go.
 	rebuiltMessageBytes int
 	rebuiltFrom         *rebuildInput
+	// turnFitted is the picture the turn's own prompt carries where it had to
+	// be shortened to fit MaxTurnInputBytes, and nil where it carries it whole
+	// or carries none; see fitTurnBriefing in rebuild.go.
+	turnFitted *briefingFit
 	// sentRequest is the last attempt after endpoint selection and size checks.
 	// Measurement and capacity waits use what reached the provider, including
 	// failover and size recovery, rather than the request before those changes.
@@ -2767,6 +2771,11 @@ func (s *Session) takeTurn(ctx context.Context, permit budget.Permission, prompt
 		prompt = bounded
 	}
 	systemPrompt := s.withPassBriefing(instructions)
+	// A turn carrying the whole picture itself — a conversation's first turn, or
+	// a refresh with no earlier picture to compare against — has its picture
+	// shortened to fit, exactly as a rebuild's is (fitTurnBriefing), and is
+	// refused only where what never gives way is still past the limit.
+	prompt = s.fitTurnBriefing(systemPrompt, prompt)
 	if inputBytes := len(systemPrompt) + len(prompt); inputBytes > MaxTurnInputBytes {
 		return "", &turnInputTooLarge{bytes: inputBytes, limit: MaxTurnInputBytes}
 	}

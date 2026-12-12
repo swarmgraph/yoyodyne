@@ -122,7 +122,10 @@ with how to read it in full, and the `session.compacted` event records the
 picture's size before and after and the sections that gave way. Only the
 request is shortened: the conversation's record, the role's memories, its held
 and waiting documents, undecided proposals and unanswered questions are kept as
-they were. A rebuild that still cannot be made — the record cannot be read, or
+they were. A turn that carries the whole picture in its own message — a
+conversation's first turn, or a refresh with nothing earlier to compare
+against — has that picture shortened the same way when the turn would be past
+the limit. A rebuild that still cannot be made — the record cannot be read, or
 what never gives way is past the limit on its own — is recorded as
 `session.compaction_failed` and the turn is not sent, and the error says so;
 it is not a provider refusal, so nothing waits and asks again. A turn refused

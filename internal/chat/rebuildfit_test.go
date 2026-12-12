@@ -23,10 +23,17 @@ import (
 // standing goals, which may not.
 func overLimitBriefing(t *testing.T) string {
 	t.Helper()
+	return largeBriefing(t, MaxTurnInputBytes+(1<<20))
+}
+
+// largeBriefing is a picture carrying at least size bytes of designs that may
+// give way, beside fixed sections and the standing goals, which may not.
+func largeBriefing(t *testing.T, size int) string {
+	t.Helper()
 	briefing := assembledBriefing(t, 0, 0, 0)
 	filler := strings.Repeat("a design paragraph that may give way when the picture is too large\n", 1<<10)
 	var designs strings.Builder
-	for index := 0; designs.Len() < MaxTurnInputBytes+(1<<20); index++ {
+	for index := 0; designs.Len() < size; index++ {
 		designs.WriteString("## Design: docs/designs/large-" + string(rune('a'+index%26)) + string(rune('a'+index/26)) + ".md\n\n")
 		designs.WriteString(filler)
 		designs.WriteString("\n")
@@ -205,4 +212,59 @@ func mustEvent(t *testing.T, sequence uint64, eventType execution.EventType, tex
 		t.Fatal(err)
 	}
 	return event
+}
+
+// A conversation started afresh carries the whole picture in its first turn's
+// own message. A picture past the limit is shortened there too, saying what
+// gave way, and the turn is sent rather than refused.
+func TestAFirstTurnCarryingAPictureOverTheLimitIsShortenedAndSent(t *testing.T) {
+	t.Parallel()
+
+	provider := &speakingBackend{results: []backendapi.RunResult{{SessionID: "session-1", FinalText: "Two goals, then."}}}
+	options := testOptions(t, provider)
+	// The picture is within what may be kept of it, and the role's instructions
+	// beside it take the turn past the limit.
+	options.Briefing.Text = largeBriefing(t, MaxTurnInputBytes-(256<<10))
+	options.Persona += "\n" + strings.Repeat("A long persona line that sits beside the picture in every turn.\n", (512<<10)/64)
+	session := openTestSession(t, options)
+	if size := len(options.Briefing.Text) + len(options.Persona); size <= MaxTurnInputBytes {
+		t.Fatalf("the picture and persona are %d bytes, want them past the limit", size)
+	}
+	if _, err := session.Send(context.Background(), "what should we do?"); err != nil {
+		t.Fatalf("Send() error = %v, want the first turn sent with its picture shortened", err)
+	}
+	asked := provider.requests[0]
+	if size := len(asked.SystemPrompt) + len(asked.Prompt); size > MaxTurnInputBytes {
+		t.Fatalf("the turn sent is %d bytes, want it within %d", size, MaxTurnInputBytes)
+	}
+	for _, want := range []string{contextbundle.FittedHeading, standingGoalsLine, "Current work stays in the briefing", "what should we do?"} {
+		if !strings.Contains(asked.Prompt, want) {
+			t.Fatalf("the first turn lacks %q", want)
+		}
+	}
+	if session.state.TurnTooLarge != nil {
+		t.Fatalf("recorded refusal = %+v, want none for a turn that was sent", session.state.TurnTooLarge)
+	}
+}
+
+// A first turn whose picture cannot be shortened enough is refused, and only
+// then recorded for status as too large with everything that may be shortened
+// shortened.
+func TestAFirstTurnThatCannotBeShortenedEnoughIsRecordedAsStopped(t *testing.T) {
+	t.Parallel()
+
+	provider := &speakingBackend{}
+	options := testOptions(t, provider)
+	options.Briefing.Text = assembledBriefing(t, 0, 0, 0) + "\n## Beads work items\n\n" +
+		strings.Repeat("- an open work item that never gives way\n", (MaxTurnInputBytes+(1<<20))/41)
+	session := openTestSession(t, options)
+	if _, err := session.Send(context.Background(), "what should we do?"); !errors.Is(err, errTurnInputTooLarge) {
+		t.Fatalf("Send() error = %v, want the turn refused as too large", err)
+	}
+	if len(provider.requests) != 0 {
+		t.Fatalf("the provider was asked %d times, want none", len(provider.requests))
+	}
+	if stopped := session.state.TurnTooLarge; stopped == nil || stopped.RequestBytes <= MaxTurnInputBytes || stopped.LimitBytes != MaxTurnInputBytes {
+		t.Fatalf("recorded refusal = %+v, want the turn's size and the limit", stopped)
+	}
 }

@@ -212,8 +212,8 @@ func (s *Session) fitBriefing(sizer backend.RequestSizer, request backend.RunReq
 
 // briefingIn is the picture a request's prompt carries, as it appears there,
 // and the whole picture it came from: the one this turn carries itself, or the
-// one a rebuild put in front of it, which is trimmed and may already have been
-// shortened to fit beside the turn (fitRebuild). The longest that appears is
+// one a rebuild put in front of it, which is trimmed; either may already have
+// been shortened to fit within MaxTurnInputBytes (fitTurnBriefing, fitRebuild). The longest that appears is
 // the one fitted, so a picture is never mistaken for part of a longer one, and
 // a shortened one is fitted again from the whole picture rather than from
 // itself, so its list of what gave way is written once.
@@ -234,6 +234,9 @@ func (s *Session) briefingIn(prompt string) (found, full string) {
 	}
 	if from := s.rebuiltFrom; found == "" && from != nil && from.fitted != nil && strings.Contains(prompt, from.fitted.text) {
 		found, full = from.fitted.text, from.fitted.full
+	}
+	if fitted := s.turnFitted; found == "" && fitted != nil && strings.Contains(prompt, fitted.text) {
+		found, full = fitted.text, fitted.full
 	}
 	return found, full
 }
