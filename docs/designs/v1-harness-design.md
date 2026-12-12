@@ -4,8 +4,9 @@ kind: design
 title: Yoyodyne V1 Harness Design
 supports:
     - v1-goals
+parent: overview
 status: active
-revision: 43
+revision: 44
 changed:
     action: amended
     by: architect
@@ -13,12 +14,14 @@ changed:
     reason: 'The split of the v1 harness design (yoyodyne-9a7l): its sections on the agent model, the operator''s interaction and approvals, persistence, the backend boundary and configuration landed unchanged in v1-harness-roles-and-stores at ea373da8, so they are cut from here and replaced by one paragraph pointing there, and Status says the split happened. No file links to a moved heading of this design, and every section other files or the code name keeps its heading.'
 approved:
     policy: approvals.designs
-    revision: 43
+    revision: 44
     by: harness
-    at: 2026-12-07T20:25:21.189102Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5467, for document-5467.1 under the automatic approval policy
+    at: 2026-12-12T12:49:55.550973Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5880, for document-5880.1 under the automatic approval policy
 ---
 # Yoyodyne V1 Harness Design
+
+Part of: overview
 
 ## Status
 
