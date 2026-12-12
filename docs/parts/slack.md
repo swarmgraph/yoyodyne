@@ -8,9 +8,10 @@ covers:
     - internal/slack
     - internal/cli/slack.go
     - internal/doctor/slack.go
-checked_at: 23d2f27e4795bcbd56e1ea0448f6bb7150c98bdc
+checked_at: d23ba4959cc87ee93eaff5513eec2d5375456cd5
+parent: overview
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
@@ -18,12 +19,14 @@ changed:
     reason: The Slack part description linked to none of the seven documents that name it as their parent. This adds one point linking all seven. The nine existing points are unchanged, and so is the list of code it covers, checked against main at commit 23d2f27e47.
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-09T01:50:54.514869Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5785, for document-5785.1 under the automatic approval policy
+    at: 2026-12-12T08:19:56.247826Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5855, for document-5855.1 under the automatic approval policy
 ---
 # Slack
+
+Part of: overview
 
 ## What the part does
 
