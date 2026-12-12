@@ -2,8 +2,9 @@
 id: brief
 kind: brief
 title: Product brief
+parent: overview
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: product-manager
@@ -11,12 +12,14 @@ changed:
     reason: 'yoyodyne-ja9v: intent: consistent. Adds a ''Documents under this brief'' section linking the six goals and rules documents that name the brief as their parent, so the document tree''s parent-links rule holds for the product home (architect''s ruling, Dec 8). No goal is added, removed or reworded; the goals admit and refuse exactly the work they did before.'
     intent: consistent
 approved:
-    revision: 4
+    revision: 5
     by: product-manager
-    at: 2026-12-08T15:32:04.506489Z
-    reason: yoyodyne-ja9v - approved by the Lead Product Manager, who recorded this amendment as consistent with intent; a change consistent with the goals is hers to approve under the operator's ruling of 2026-09-26, so he was not asked
+    at: 2026-12-12T07:20:14.33788Z
+    reason: yoyodyne-sd2t - approved by the Lead Product Manager, who recorded this placement as consistent with intent; a change consistent with the goals is hers to approve under the operator's ruling of 2026-09-26, so he was not asked
 ---
 # Product brief
+
+Part of: overview
 
 Yoyo — the yoyodyne project — turns product intent into shipped software. Someone with a repository
 and an idea says what they want, in conversation. Yoyo carries that intent
