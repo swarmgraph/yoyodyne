@@ -297,7 +297,7 @@ setting is read each time the question is asked, so a change needs no restart.
 **`documents.upkeep_weekly_budget`** is the most, in dollars, the harness
 spends on keeping documents true of the code in one week: the quick check after
 each landing, the scheduled document pass and the revisions it writes, and
-`yoyo document update`, together, by provider reported cost ([the scheduled document pass and the weekly budget](../../artifacts.md#the-scheduled-document-pass-and-the-weekly-budget)):
+`yoyo document update`, together, by provider reported cost ([the scheduled document pass and the weekly budget](../documents/keeping-documents-true.md#the-scheduled-document-pass-and-the-weekly-budget)):
 
 ```yaml
 documents:
@@ -392,7 +392,7 @@ owner's.
 | Field | Meaning |
 | --- | --- |
 | `id` | The stable identity, and the file's own name: `v1-goals` lives in `v1-goals.md`. Lower-case letters, digits, and hyphens. |
-| `kind` | `brief`, `goals`, `non-goals`, `rules`, `design`, `specification`, `decision`, `part`, or `guide`. A `rules` document records the standing rules the operator gave as directives, so every role reads them as product intent. A `part` is a part description, filed in `docs/parts` ([part descriptions](../../artifacts.md#part-descriptions)). A `guide` is written for a person using or running the product, filed in `docs/guides`. |
+| `kind` | `brief`, `goals`, `non-goals`, `rules`, `design`, `specification`, `decision`, `part`, or `guide`. A `rules` document records the standing rules the operator gave as directives, so every role reads them as product intent. A `part` is a part description, filed in `docs/parts` ([part descriptions](../documents/keeping-documents-true.md#part-descriptions)). A `guide` is written for a person using or running the product, filed in `docs/guides`. |
 | `title` | One line naming what the document is. |
 | `supports` | The artifacts upstream of this one, by id: the goal a design serves, the brief a goal serves. Optional — the brief is the root and supports nothing. |
 | `built` | How much of what it describes the code does: `proposed`, `partly built`, or `built`, and no other value. Carried by designs, specifications, decisions, part descriptions and guides, and refused on any other kind. A revision that leaves it out keeps it. A document of those kinds without it is listed by `yoyo document due` as needs review, "built not stated". |
@@ -412,7 +412,7 @@ document replaces it with the form above. A header carrying both forms, or a
 Everything below the frontmatter is the document, and nothing about it is
 prescribed here: a brief, a goals document, and a decision record have nothing in
 common structurally. The one exception is a part description, which has six
-sections and a size limit ([part descriptions](../../artifacts.md#part-descriptions)). A specification's own prose contract is the
+sections and a size limit ([part descriptions](../documents/keeping-documents-true.md#part-descriptions)). A specification's own prose contract is the
 [introduction-then-goals shape](#product-specifications), which is checked
 separately.
 
@@ -665,7 +665,7 @@ weaken.
 | Kind | Owner | Every other role |
 | --- | --- | --- |
 | `brief`, `goals`, `non-goals`, `rules` | Lead Product Manager | Asks questions and [proposes amendments](protected-paths-and-proposals.md#proposing-a-change-to-a-document-you-do-not-own) |
-| `design`, `specification`, `decision`, `part` | Architect | Identifies risks, asks questions, and [proposes amendments](protected-paths-and-proposals.md#proposing-a-change-to-a-document-you-do-not-own); a developer whose change makes a part description untrue corrects it in that change, all but its rules ([part descriptions](../../artifacts.md#part-descriptions)) |
+| `design`, `specification`, `decision`, `part` | Architect | Identifies risks, asks questions, and [proposes amendments](protected-paths-and-proposals.md#proposing-a-change-to-a-document-you-do-not-own); a developer whose change makes a part description untrue corrects it in that change, all but its rules ([part descriptions](../documents/keeping-documents-true.md#part-descriptions)) |
 
 The development manager appears in neither row, because it owns no repository
 document: its decomposition is Beads work rather than Markdown. Nothing here
