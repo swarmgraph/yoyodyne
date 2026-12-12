@@ -157,334 +157,15 @@ Moved to [when a provider stalls or runs out of budget](guides/when-a-provider-s
 
 ## When a run says more than the harness keeps
 
-There is a third bound beside those two, and it is not a deadline: how much of a
-process's output the harness holds in memory. It is 8 MiB, and what it bounds is
-the copy — never the process, and never the run. A run that bursts its output
-diagnosing something is a run doing its work, and a parity harness that diffs
-execution traces is exactly that workload.
-
-Output past the bound is truncated with a marker, and the process carries on to
-its own end:
-
-```text
-[output truncated at 8388608 bytes; the whole of it is in the event log of run-32e3f059…]
-```
-
-The marker follows the rule a cut Slack message already follows: it names the
-durable record holding the whole, so nobody reads a cut copy as everything the
-process said. For a check and for a provider invocation that record is the run's
-own event log, because every line goes into it on the way past — the retained
-copy is the diagnostic beside it rather than the original. A command that keeps
-no such record says the rest was not retained instead, in those words, rather
-than sending you after a file nobody wrote.
-
-The truncation is said out loud in the same event stream `yoyo status --follow`
-follows, and it is on the result the record keeps, so it is visible both to
-somebody watching and to somebody reading back months later.
-
-This used to end the run. The output bound was a read error, so a verbose run
-failed with its provider's own result event never parsed — no cost recorded, no
-verdict, and a claimed work item left sitting behind a process that was not
-coming back. `run-32e3f059` died that way on 2026-09-03, with zero dollars
-recorded and six hours of silence after it. Keeping traces in files was the
-workaround; nothing needs it now.
-
-### One line that is too long
-
-There is a second bound underneath that one: how much of a single line the
-harness holds, which is 1 MiB. It exists because output is read a line at a time
-and a line has to be complete before anything can be done with it, and it is hit
-by different output than the 8 MiB total — a provider stream puts one tool result
-on one line, so a single large file read can reach it while the invocation as a
-whole is nowhere near verbose.
-
-It follows the same rule. The line is cut and the rest is drained so the
-process is never blocked writing it. Of standard error, the last 2560 bytes
-are also kept, redacted, in the process result, so a failed session's finding
-can say how its error ended. The cut line ends with a marker:
-
-```text
-…[line truncated at 1048576 bytes; 3407872 further bytes omitted from this line]
-```
-
-The marker names no record holding the whole line. Unlike the 8 MiB bound,
-which cuts a copy while every line still reaches the event log, this one drops
-what it cuts, apart from that kept ending of standard error. What follows the long line
-is read normally.
-
-For a provider stream a cut line is no longer an envelope, so nothing is read off
-it: it is recorded as a `truncated_stream_line` anomaly in the run's event log
-and the stream carries on to its own result. A stream the harness genuinely
-cannot read still fails the run with a decode error, which is why the runner
-marks the line rather than leaving that to be guessed from the failure. If the
-line that was cut happened to be the invocation's terminal, the invocation ends
-without one and is answered the way any other lost terminal is — the anomaly in
-the log is what says why it is missing.
-
-This used to end the run too, in the harder way: the process was killed on the
-spot with `token too long`, so the work in the worktree and the invocation's cost
-went with it.
+Moved to [when a run says more than the harness keeps](guides/checks-and-review-limits.md#when-a-run-says-more-than-the-harness-keeps) in the guide to checks and review limits.
 
 ## A change too large for the reviewer to be shown
 
-The reviewer is shown a copy of the change with three limits, which the project
-sets under `review_limits`: by default 256 KiB of diff for the whole change, 64
-KiB for one new file, and 200 new files
-([configuration](guides/configuration/runs.md#how-large-a-change-the-reviewer-is-shown)
-says how, and within what bounds). Every source and test file has to fit in that
-copy whole, because a review cannot approve a file it was not shown; test data
-and generated files are not held to the limits. The developer is told the
-project's limits when its run starts, beside the execution record it must hand
-over, and they are the same numbers the size check and the reviewer's copy use.
-A run never has limits of its own: a change to them applies to runs that start
-after it lands, and a run the size check stopped can then be run again under
-the new limits.
-
-Before any check runs, the harness measures the change the way the reviewer's
-copy is rendered (`internal/orchestrator/reviewbound.go`). The first time a
-run's change would keep a source or test file out, the change goes back to its
-developer with each file kept out, its size, and the limit it was compared
-against. That spends one repair attempt, as a failed check does, and nothing is
-checked or reviewed first. A change can often be made to fit — a generated or
-vendored file left out, a large fixture recorded as test data, a smaller edit —
-and the developer may also say that it cannot be made smaller.
-
-A second refusal on the same run stops it for the development manager: nothing
-is checked, no review round is spent, the branch and worktree are kept, and the
-item is blocked with each file, its size, and the limit, which her list of
-stopped runs carries too. Most often she splits the item. A first refusal that
-finds the run's repair attempts already spent stops the run the same way.
-`yoyo status` reads a run that was handed the refusal as one whose developer is
-making the change fit, and the run's record keeps the refusal under
-`review_bound_refusal` while it is outstanding, and `review_bound_returned`
-once it has been handed back. [The ruling on the reviewer's size
-limits](decisions/review-size-limits.md) says why.
+Moved to [a change too large for the reviewer to be shown](guides/checks-and-review-limits.md#a-change-too-large-for-the-reviewer-to-be-shown) in the guide to checks and review limits.
 
 ## What a check stage may cost, and where the whole suite runs
 
-A run's checks are bounded twice, and the two bounds answer different
-questions. `execution.check_timeout` is what one check may spend, thirty
-minutes by default. `execution.check_stage_timeout` is what the whole list may
-spend, from the first check starting to the last one ending — thirty minutes
-by default, and in minutes on purpose. That figure is for an idle machine: the
-bound in force is it scaled for the machine's one-minute load average exactly
-as a local Git command's budget is, multiplied by how far the load is above the
-number of cores and capped at ten times, read again as each check begins and
-never lowered. [What a whole check stage may
-cost](guides/configuration/runs.md#what-a-whole-check-stage-may-cost) says why. The second exists because the first says
-nothing about the list: on 2026-09-19 a run on this repository sat in its
-checks for over two hours under load, every check inside its own budget and
-`make race` alone past ninety minutes, holding a developer seat and the watch
-session's drain for the whole of it. Twenty-one timing-flake reports in the
-same fortnight were the same suite failing under the load it was creating.
-
-**A stage that reaches its bound ends the run as a stoppage**, `timed_out`,
-with the change preserved and no repair attempt spent — a stage the bound
-stopped never judged the change, so there is nothing to hand a developer. It is
-recorded on the run as a stop from outside the work, of cause
-`check-stage-bound`, and counts toward nothing: not the intake brake, and not
-the item's review rounds, repair grant, or re-run. The reason names the bound,
-the configured figure and the load that scaled it, the check the bound stopped
-and how long it had run, what the stage had spent across how many checks, and
-what moves it — here on a machine at three times its cores:
-
-```text
-the check stage reached its 1h30m0s execution.check_stage_timeout bound (the configured 30m0s scaled for a one-minute load average of 48.0 on 16 cores) during make race, which had run for 1h12m0s from when it started; the stage had spent 1h30m0s across 3 check(s) (checks narrowed to: the whole module (the repository root is not a Go module)); narrow the checks each run must pass to what the change touches with $YOYODYNE_CHANGED_GO_PACKAGES, move the whole suite to landing_checks, or raise the bound
-```
-
-It is a different stoppage from a check reaching its own limit, and it is
-worded as one, because raising `check_timeout` does nothing for a check the
-stage stopped. Both leave the branch and the worktree where they were.
-
-**A check's own limit scales by the same rule.** `check_timeout` is scaled for
-the same load reading, with the same ten-times ceiling, and is never above the
-stage's scaled bound. A check that reaches it is unfinished — neither passed
-nor failed — and the run stops as one stopped from outside the work, of cause
-`check-time-limit`, with the change preserved, nothing handed to the developer,
-and nothing at the gate: a pass recorded earlier is cleared, so an unfinished
-check can never let the change through. The reason names the check, its
-configured and scaled limits and the load, the attempt and commit it was
-judging, and what it has spent of its allowance.
-
-**The harness continues a stage the bound stopped, at its checks, by itself.**
-What stops a stage at its bound is nearly always the machine — three runs' race
-suites beside each other — rather than the change, and until
-yoyodyne-ifd.429.25 the only thing that fired for one was a re-run from the
-target branch: repair was refused because nothing was handed back, resumption
-covers only approved changes, and the claim audit gave the item back half an
-hour later to a fresh run that redid the development while the finished change
-sat on its branch. Now the stopped run is docketed as it ends, and the watching
-session's pull continues it itself — no development manager decision — on the
-first pull where a developer slot is free, ahead of fresh work at equal or
-lower priority. Machine load does not gate a continuation, just as it does
-not gate fresh work. The run is made live again at its checks, on the same
-branch and in the same worktree, and the checks are re-run
-on the change it already has; no developer is invoked, and no review round,
-repair grant, or re-run is spent. It is held to the conditions a repair is: the
-worktree has to be as the harness left it and still hold the change, and the
-item has to be one a run may continue on. The operator's pause and the intake
-hold stop it exactly as they stop a recorded decision's carry-out. The claim
-audit leaves such an item's claim alone. After 30 minutes from the durable
-record of the run ending, any remaining gate and what clears it are noted on
-the item. Restarting the watcher does not reset that wait or repeat the same
-note. Intake holds, the spending pause, capacity, item eligibility, and the
-worktree checks still apply; elapsed waiting never counts a check as passed.
-
-The checkout and branch are kept for that outstanding continuation, even after
-the run falls outside the maintenance sweep's retained tail. If the checkout
-is already missing, continuation can restore it from the surviving recorded
-branch at the completed commit the harness recorded. Ownership and the recovered
-revision are verified; verification credit is cleared durably before writing.
-The same run, developer session, and consumed budgets continue at the checks.
-A restart verifies an unfinished restoration before continuing it. Conflicting
-paths, missing or changed branches, unverifiable state, and separately captured
-uncommitted work refuse restoration and return the stoppage to the development
-manager without spending a continuation. Missing uncommitted work is never
-claimed recovered.
-
-The docket entry and the run's line in the channel say it in one sentence:
-
-```text
-the check stage was stopped by load at its execution.check_stage_timeout bound, not by the change: nothing was judged and nothing was handed back to the developer; the harness continues it itself, re-running the checks on the change the run already has, on the same branch and worktree, at the next pull with a developer slot free, ahead of fresh work at equal or lower priority, without waiting on machine load; after 30 minutes waiting, the item names any remaining gate and what clears it — no developer is invoked and no review round, repair grant, or re-run is spent (rerun 1 of 2 on this candidate)
-```
-
-and the entry's next mover is the harness. The continuation is recorded on the
-run (`check_stage_continuations`) and noted on the item, and the entry is closed
-in the harness's name. A check stopped at its own limit is run again the same
-way. **The reruns are bounded, because load cannot prove the change did not make
-the check hang.** On one candidate — one attempt at one commit — the checks are
-run again at most twice, and a check may spend at most three times its limit, as
-it stood when it first stopped, across its first run and its reruns; a rerun is
-given no more of its limit than that allowance has left. Both bounds are shared
-by every path: the stage's bound and the check's own limit, the harness's own
-continuation and a repair the development manager decides. Each rerun is written
-on the run (`check_stage_continuations`, with its candidate, limit, time spent,
-and allowance) before it starts, so neither a restart nor a redeploy nor a
-change of path resets them, and a longer limit under load adds no reruns. Once
-either bound is spent the entry says the check did not finish and what kept it
-from finishing is unresolved, the change, branch, worktree, and developer
-session are kept, and the stoppage is the development manager's; a decided
-repair that would run the check again on that candidate is refused as
-`check-reruns-spent`, leaving a re-run of the item, which starts a new
-candidate, or parking it. A new candidate starts the bounds again. A check that
-exits with a failure is never run again by any of this. So is one whose
-worktree somebody has been in, or whose change is gone: the refusal is written
-onto the run (`check_stage_continuation_refused`), the item is told, and the
-stoppage is docketed again for her, and the harness does not ask again.
-
-**While the checks run, the bound is what `yoyo status` shows.** A run in its
-checks says where the stage stands in place of the bare phase — how much of the
-bound it has spent, with the configured figure and the load beside a bound the
-load raised, and which check it is on:
-
-```text
-Running (2 developer runs):
-  yoyodyne-ifd.389 (Timing-bound tests do not fail the gate under machine load) — checks: 14m of 30m, on make race, 1h02m elapsed, $4.10 so far
-  yoyodyne-ifd.432.13 (…) — checks: 41m of 90m (30m configured, scaled for a one-minute load average of 48.0 on 16 cores), on make race, 1h20m elapsed, $6.75 so far
-```
-
-`yoyo status <beads-id>` prints the same line under a run that is in its checks
-or that the bound stopped, and the item's notes carry `Check stage: 14m0s of
-the 30m0s execution.check_stage_timeout bound` above the per-check lines, with
-what the gate was narrowed to. The run's Slack thread says what the stage spent
-of its bound when the checks pass, so the thread reads "checks passed in 14m0s
-of the 30m0s bound" rather than only "passed".
-
-**Where the whole suite runs is once per merge candidate, and can be once per
-landing.** The stage fits its bound by running the expensive suite narrowed
-per attempt and whole once the change is approved. Every check is handed
-`YOYODYNE_CHANGED_GO_PACKAGES`, the Go packages the change touches, and a check
-written to read it — `make race
-CHANGED_GO_PACKAGES="${YOYODYNE_CHANGED_GO_PACKAGES-./...}"` here, with the
-shell's unset-only default so the same line tests the whole module wherever the
-harness did not set the variable — runs over those alone before review. Once
-the reviewer approves, the same checks run again over the merge candidate told
-`./...`, and a change is promoted only on that whole pass; the item's notes say
-`the whole module (the merge candidate is checked whole before it is promoted);
-before review:` and what the gate was narrowed to.
-`landing_checks`, where a project names them, run whole once per landing on
-the target branch: after a run has integrated, closed its item, and removed its worktree,
-the harness cuts a detached checkout of the integrated commit under the
-worktree root, runs the list there, and removes the checkout. The landing has
-a budget of its own, `execution.landing_check_timeout` (two hours by default,
-per check, with no stage bound over the list), because what is moved there is
-the suite the gate's stage bound cannot hold. The run is over before they
-start, so they hold no seat, no claim, and no place in the run queue, and the
-next developer run starts beside them; what they do hold is the process that
-ran the landing — `yoyo run` reports only once they end, a `yoyo work` drain or
-`--limit` returns only once every run it started has landed, and a deploy's
-restart waits them out with the runs — for up to the budget times the number
-of landing checks, plus any wait for its turn. The landing checkout compiles
-against the repository's shared build cache, the one under the common Git
-directory every run's worktree uses, rather than a cold cache of its own.
-
-**Landings on one target branch run one at a time.** A second landing does not
-start beside the first: landings queue on a lease per target branch — an
-advisory file lock beside the branch's promotion lease, dropped by the
-operating system when its holder dies, and separate from it, so a landing
-holds nobody out of integration. Without it, two runs landing back to back
-would run two whole race suites at once beside the next runs' gates, which is
-the load the suite was moved to the landing to escape. A landing that
-finds another running records when it began waiting before it waits, and its
-checkout is not cut until the first landing's is removed. While it waits,
-`yoyo status` says so under the run, where it would otherwise say the checks
-are running:
-
-```text
-  landing checks waiting over 3d3d367a1b2c behind another landing on main, since 2026-09-19T14:02:10Z
-```
-
-The wait is bounded by what the landing ahead may take — the budget times the
-number of landing checks, and a fifteen-minute margin for its checkout —
-and a landing that waits it out runs nothing and is unverified, saying which
-queue it waited on. The bound covers one landing ahead: a third landing queued
-behind two that each run their whole budget waits it out and is unverified,
-which is the case to look for when several land back to back. A landing that did wait says how long beside its result.
-What the landing made of the commit is recorded on the run and said on the
-item and in the thread:
-
-```text
-green landing: 1 landing check passed over 3d3d367a1b2c in 18m
-green landing: 1 landing check passed over 3d3d367a1b2c in 18m, after waiting 12m behind another landing on main
-red landing: make race exited 1 over 3d3d367a1b2c; filed as yoyodyne-ifd.402
-unverified landing: the landing checks did not run to the end over 3d3d367a1b2c (make race ran for 2h0m0s from when it started and was stopped at its own 2h0m0s execution.landing_check_timeout limit, and judged nothing)
-unverified landing: the landing checks did not run to the end over 3d3d367a1b2c (the landing checks never started: wait to land on main: another landing held the lease for the whole 2h15m0s wait)
-```
-
-A landing check stopped at its budget judged nothing, exactly as a gate check
-the harness stops on time judged nothing, so the landing is unverified rather
-than red and files nothing: the record and the channel say which check was
-stopped and at what budget, and raising `landing_check_timeout` is the remedy.
-
-**A red landing files its own item and blocks nothing.** The run that landed
-the change passed its gate and was approved, so the run stays succeeded and its
-item stays closed. What the harness does is admit a bug at priority 0 — the
-front of the queue — naming the target branch, the commit, the failing check,
-and the run and the item that landed it, with the check's bounded output in
-the item's notes, under the goal the landed item served, because every run
-after it is cut from that commit. A branch that stays red is one such item:
-a later red landing of the same check finds it open, notes the later commit on
-it, and files nothing. The red landing reaches the channel as a warning naming
-the item it filed; a green one stays in the thread; an unverified one reaches
-the channel too, because a landing nobody verified reads as green to anybody
-who was not told.
-
-**A process that dies inside the landing checks is settled by the sweep.** It
-leaves a run that is over with a landing the record says is still running, and
-the checkout the checks ran in — `landing-<run>` under the worktree root —
-still registered. Such a run owes a step, so `yoyo reconcile` takes it up:
-where the process is really gone (a live one still holds the run's lease and is
-left alone) the landing is settled as unverified, saying the process died —
-and, for one that was still waiting its turn behind another landing, that it
-died waiting before its checks started — and the checkout is removed. A checkout the sweep could not remove is named on the
-run for somebody to remove by hand. A run killed inside its per-run checks is
-settled the same way: the sweep closes the stage as interrupted, naming the
-check it was on, so `yoyo status` stops saying the checks are running under a
-run that has ended.
-
-[What a whole check stage may cost](guides/configuration/runs.md#what-a-whole-check-stage-may-cost)
-and [where the whole suite runs](guides/configuration/where-checks-run.md#where-the-whole-suite-runs)
-in the configuration guide are the settings and the arithmetic.
+Moved to [what a check stage may cost, and where the whole suite runs](guides/checks-and-review-limits.md#what-a-check-stage-may-cost-and-where-the-whole-suite-runs) in the guide to checks and review limits.
 
 ## A session draining to restart into a deployed build
 
@@ -1107,7 +788,7 @@ the queue was landing them.
   target. The filed item says in its notes how the check was confirmed: red on
   the target's own head, or not confirmed there with nothing of the change in
   its log. Once confirmed, it is filed as the target's, exactly as a
-  [red landing](#what-a-check-stage-may-cost-and-where-the-whole-suite-runs) is:
+  [red landing](guides/checks-and-review-limits.md#what-a-check-stage-may-cost-and-where-the-whole-suite-runs) is:
   one bug at priority 0 per target branch and failing check, naming the branch,
   the head, the check, and the run and item that met it, under the goal the item
   served, with the forge's account of the check (below) in the item's notes.
@@ -4221,7 +3902,7 @@ disagree about one run:
   it.
 - **A run whose check stage its bound stopped**, which ends `timed out` with
   its finished change on the branch. The harness
-  [continues it at its checks](#what-a-check-stage-may-cost-and-where-the-whole-suite-runs)
+  [continues it at its checks](guides/checks-and-review-limits.md#what-a-check-stage-may-cost-and-where-the-whole-suite-runs)
   once the load allows, and the audit leaves it for that.
 - **A run that ended cancelled while it held its item**, with its branch or
   worktree still there, which is on the development manager's list of stopped
@@ -4414,7 +4095,7 @@ comes from a small fixed set:
 | `succeeded` | the work landed |
 | `stopped` | it ended on a durable blocker: the item carries it and nothing was discarded; the development manager decides what happens next, except for a first stall of a silent provider stream or of a session whose total budget ran out, including during a repair, which the harness [continues once itself](guides/when-a-provider-stalls.md) and which becomes hers only if it stalls again |
 | `cancelled` | something stopped it rather than judged it — the operator, a killed process, or retirement after another run confirmed the item's merge |
-| `timed out` | the harness stopped it on time; nothing judged the change, and only checks a time limit left unfinished are acted on afterwards — [run again by the harness](#what-a-check-stage-may-cost-and-where-the-whole-suite-runs), then the development manager's once those reruns are spent |
+| `timed out` | the harness stopped it on time; nothing judged the change, and only checks a time limit left unfinished are acted on afterwards — [run again by the harness](guides/checks-and-review-limits.md#what-a-check-stage-may-cost-and-where-the-whole-suite-runs), then the development manager's once those reruns are spent |
 | `failed` | it ended without succeeding and without leaving anybody a blocker |
 | `pending`, `running` | it has not finished |
 

@@ -184,7 +184,7 @@ most twice, within three times the check's limit in all, and both bounds are
 shared by every path that runs them again and survive a restart. Once either is
 spent the change stays held and the stop is the development manager's
 decision. Waiting never makes an unfinished check pass. [What a check stage may
-cost](../../operations.md#what-a-check-stage-may-cost-and-where-the-whole-suite-runs)
+cost](../checks-and-review-limits.md#what-a-check-stage-may-cost-and-where-the-whole-suite-runs)
 has the whole of it.
 
 None of these is released by a pass deciding to. Releasing a stoppage would start a fresh run on top of a change that is still
