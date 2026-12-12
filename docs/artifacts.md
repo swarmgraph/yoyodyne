@@ -1373,10 +1373,23 @@ documents are read, and so is a creation filed anywhere else; any other kind of
 document at `docs/overview.md` is refused too. It names no parent and covers no
 code, because the part descriptions under it are what cover the code.
 
-Its first version waits for your approval whatever `approvals.designs` says,
-once. Every revision after that follows `approvals.designs`, like any document
-the architect owns: the overview restates the brief and the goals and adds no
-intent of its own, so a revision cannot change what the product is for.
+Its first real version waits for your approval whatever `approvals.designs`
+says, once. That is the write creating it, or, where the overview is still the
+starting page `yoyo setup` writes, the architect's first revision of that page.
+Setup's page is recognised by its header: its `changed` line is still the
+creation, with the reason `written by yoyo setup; the architect replaces it
+once the brief and goals are approved`. Every revision after the first real
+version follows `approvals.designs`, like any document the architect owns: the
+overview restates the brief and the goals and adds no intent of its own, so a
+revision cannot change what the product is for.
+
+Once the project has an overview, every new document but the overview and an
+invariant names its `parent` when it is written, and a creation naming none is
+refused there and then, with the reason and the parent its kind usually takes:
+the overview for a part description or the brief, the brief for the other
+documents of the product's intent, and the part description it is about for a
+design, decision, specification or guide. A revision of an older document that
+has no parent is not refused, so older documents can be placed one at a time.
 
 ## Retiring a document into the history folder
 

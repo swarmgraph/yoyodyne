@@ -69,7 +69,7 @@ The store and its checks are in the documents folder, `internal/artifact`; the t
 - the checks of what documents name upstream;
 - the shape of a part description;
 - the guide kind: filed in the guides folder or a folder inside it, owned by the architect, confirmed under the designs approval setting, supporting nothing, and kept out of the documents a work item's done-condition may not name for a developer run (that last part is in `internal/protectedpath`);
-- the overview kind: its one file, the refusals of an overview filed elsewhere, and where the files of the set are listed (`overview.go`); its approval is described in the writing and publishing part;
+- the overview kind: its one file, the refusals of an overview filed elsewhere, the parent a new document names once it exists, and where the files of the set are listed (`overview.go`); its approval is described in the writing and publishing part;
 - the history folder and retiring into it, with the refusal while files link to the document (`history.go`); the files linking to a document are found by `doclink.LinkingDocuments` in `internal/doclink`, which also leaves the links inside docs/history unchecked;
 - the tree check: building the tree from the set, each document's level and its limit, the rules and which of them fail (`internal/doctree/doctree.go`), and the history rule read from Git (`internal/doctree/history.go`). The command that prints the tree, `yoyo artifact check`, which runs the check for any project, and the test over this repository are in `internal/cli` (`documenttree.go`, `artifact_check_tree.go`, `document_tree_repository_test.go`).
 
