@@ -9,9 +9,10 @@ covers:
     - internal/recovery
     - internal/followup
     - internal/runstate/stopclass.go
-checked_at: 3fb8c4ccacb70f21ceabb8510449c31f5c75b075
+checked_at: 4547bf7010ecf9b953f2e12560c9a1873910615b
+parent: overview
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
@@ -19,12 +20,14 @@ changed:
     reason: 'Placing documents in the document tree (yoyodyne-fq4h): the stopped runs part description linked to none of the seven documents that name it as their parent, read at main 3fb8c4ccacb7. This adds a list of them after the six existing entries, which are unchanged; nothing else in the part changes, and its list of code is restated unchanged.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-09T01:21:25.144527Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5769, for document-5769.1 under the automatic approval policy
+    at: 2026-12-12T08:01:29.832259Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5849, for document-5849.1 under the automatic approval policy
 ---
 # Stopped runs: why a run stopped, waiting out dropped connections, the recovery tool, and the waits one role leaves for another
+
+Part of: overview
 
 ## What the part does
 
