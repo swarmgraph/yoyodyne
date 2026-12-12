@@ -6,9 +6,10 @@ supports:
     - design-document-upkeep
 covers:
     - internal/beads
-checked_at: 411730a1e7028a04fe9e2e3d87c155fecf4f4f99
+checked_at: 0d99ca86fcf05dabb2052cd7a1ddc21d16510ca2
+parent: overview
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
@@ -16,12 +17,14 @@ changed:
     reason: 'Placing documents in the document tree (yoyodyne-fq4h): the tracker part description linked to none of the five documents that name it as their parent, read at main 411730a1e702. This adds a list of them after the six existing entries, which are unchanged; nothing else in the part changes, and its list of code is restated unchanged.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-09T01:34:08.035712Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5770, for document-5770.1 under the automatic approval policy
+    at: 2026-12-12T06:17:46.111205Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5833, for document-5833.1 under the automatic approval policy
 ---
 # The tracker and how the harness reads and writes it
+
+Part of: overview
 
 ## What the part does
 
