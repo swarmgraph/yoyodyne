@@ -3,18 +3,18 @@ id: overview
 kind: overview
 title: 'Yoyodyne: what it is, who it serves, and its parts'
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-12T05:58:21.048351Z
-    reason: 'yoyodyne-z8mc: the ownership, releases and supervisor part descriptions were written after the overview''s first version and the overview did not link down to them. Releases joins the landing section, renamed ''Landing and releasing''; ownership joins the section on talking to the roles, beside status; the supervisor gets a new section, ''Keeping the product running'', and the configuration line moves into it. Nothing else on the page changes. Written from main 09593956.'
+    at: 2026-12-12T10:54:30.926436Z
+    reason: 'yoyodyne-huoe: the v1 harness design is to be placed under the overview, and the overview did not link down to it, so a child would sit under a parent that does not name it. One paragraph in ''Who does what'' now links to it; nothing else on the page changes. Written from main e28fab14.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-12T05:58:21.048351Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5830, for document-5830.1 under the automatic approval policy
+    at: 2026-12-12T10:54:30.926436Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5871, for document-5871.1 under the automatic approval policy
 ---
 # Yoyodyne
 
@@ -33,6 +33,8 @@ A person states what they want, approves the brief and the goals, and answers wh
 - Program managers each watch one area of the work.
 
 No agent pushes or merges: the harness does both on the roles' behalf. A role that does not own a document proposes a change to it rather than making one. The standing rules the operator gave are in [the operating rules](product/operating-rules.md), and the rules that bind all the code are [the architectural invariants](decisions/invariants/README.md).
+
+How these roles, the records they keep and the boundaries between them were designed as a whole for the first version is in [the v1 harness design](designs/v1-harness-design.md). Where it and a part description below disagree, the part description says how the code works now.
 
 ## The goals
 
