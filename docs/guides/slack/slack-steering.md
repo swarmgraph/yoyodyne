@@ -44,7 +44,7 @@ writes. Who may do each of these is set up in
 An instruction in a work item's thread is a **directive** against that item: the
 same record [`yoyo directive record`](../conversation/steering-the-work.md#directives-and-the-work-they-pause)
 writes, kept where every run of that item reads it before it starts, before it
-resumes, and before it puts a change through the gate. Nothing about the channel
+resumes, and before it sends a change to its checks. Nothing about the channel
 is a second kind of instruction — it is one more way into the record you already
 have, which is why steering from a phone is as enforceable as steering from the
 terminal the harness is running on.
@@ -109,7 +109,7 @@ artifact: slack-reporting-design whether product threads may carry directives
 `ambiguous:` is one nobody can act on without deciding something you did not.
 `artifact: <name> <what has to be decided>` is one that rewrites a governed
 document — the brief, a goal, a design — so work derived from it waits until the
-change is decided. Either one stops the item at its next gate without cancelling
+change is decided. Either one stops the item the next time its run reads its directives, without cancelling
 anything: the run keeps its claim, its branch, and its worktree.
 
 Lift it by saying how it was settled, in the thread it was said in. **Nothing

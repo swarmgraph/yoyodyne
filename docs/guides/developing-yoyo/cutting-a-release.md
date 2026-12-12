@@ -46,7 +46,7 @@ time when a failure would mean a botched or missing release.
 
 ## Cutting a release
 
-`make release VERSION=<tag>` is that build with its gate in front, so a daily
+`make release VERSION=<tag>` is that build with its checks in front, so a daily
 cadence costs two commands rather than a procedure once
 [this tag's notes are on `main`](#every-cut-writes-its-notes) and
 [carry their readiness result](#release-readiness):
@@ -56,11 +56,11 @@ make release VERSION=v0.3.0
 git push origin v0.3.0
 ```
 
-It gates on [this release's notes](../../releases/README.md), on [release
-readiness](#release-readiness) and on that result being in the notes `main`
+It checks for [this release's notes](../../releases/README.md), checks [release
+readiness](#release-readiness) and that its result is in the notes `main`
 holds, walks [the README's getting-started steps](../../../scripts/walk-getting-started.sh), runs
 `check`, builds and verifies the archives for `<tag>`, then tags the commit
-they were built from — in that order, so a red gate refuses the cut, names what
+they were built from — in that order, so a check that fails refuses the cut, names what
 was red, and leaves nothing to undo. It also refuses a tag that is not
 `vMAJOR.MINOR.PATCH` or that already exists, a dirty working tree, a checkout
 that is not on `main`, and a `HEAD` that is not where `origin/main` is; where
@@ -68,7 +68,7 @@ origin is unreachable it says that last one went unchecked rather than passing
 over it.
 
 **A cut writes nothing to `main`.** The tag names the commit `origin/main`
-held when the gates started, which is the commit the gates ran on; the cut
+held when the checks started, which is the commit the checks ran on; the cut
 makes no commit of its own, on `main` or anywhere the tag could name, and the
 push it prints is the tag alone. That is what a protected default branch
 allows, and it is why the v0.5.0 cut could not finish: the verb
@@ -99,7 +99,7 @@ tracker's own exports — `.beads/interactions.jsonl` and `.beads/issues.jsonl`
 a store that is authoritative elsewhere, the archives a release ships are not
 built from them (the notes are drafted from one, and are committed before the
 cut), a harness running beside the cut refreshes them for readers and the
-walkthrough this gate runs rewrites them itself, so refusing on them would
+walkthrough the cut runs rewrites them itself, so refusing on them would
 stall most days of a daily cadence and committing them would be a commit
 `main` cannot take. They are excluded from the tree check and left where they
 lie; the tag is placed on the commit by hash, so what they look like on disk
@@ -107,7 +107,7 @@ changes nothing about what it names. And the readiness result reaches
 `docs/releases/<tag>.md` ahead of the tag rather than under it, [through a pull
 request of its own](#release-readiness), so the cut that finds it absent stops
 there and the cut after the merge goes through. Between them, integration may
-land more on `main`; the cut says so and tags the commit its gates ran on,
+land more on `main`; the cut says so and tags the commit its checks ran on,
 which `main` still holds, and refuses only a `main` that was rewritten
 underneath it.
 
@@ -158,10 +158,10 @@ validated and compiled before the first check runs, and walked by the workflow
 runtime one durable transition at a time. It is the first sequence this harness
 runs that never existed as Go control flow, which is the point of it: the same
 checks, ordered by a file a project can read and replace, and no way for that
-file to make the gate perform anything but reads.
+file to make the readiness check perform anything but reads.
 
 The cut asks for it as the Markdown section a release's notes carry, and there
-is one invocation rather than two — a gate read one way and a notes section
+is one invocation rather than two — a check read one way and a notes section
 written from a second run would be two results, and only one of them would be
 the one that refused or did not. On a green cut that section has to be in
 `docs/releases/<tag>.md` on `main` before the tag exists, between two
@@ -188,7 +188,7 @@ anything is stamped.
 ## Every cut writes its notes
 
 A release nobody can read is a release nobody adopts, so
-[`docs/releases/<tag>.md`](../../releases/README.md) is a gate rather than a courtesy.
+[`docs/releases/<tag>.md`](../../releases/README.md) is a requirement rather than a courtesy.
 For a release the Lead Product Manager decided, the loop below is the release
 item's reviewed run, not yours. It drafts the notes with
 `scripts/release-notes.sh`, curates them, puts the section
@@ -220,7 +220,7 @@ so `git commit -a` stages nothing and stops with "no changes added to commit".
 **The push is not optional, and it is not the tag push.** The cut
 refuses a `HEAD` that is not where `origin/main` is, so a notes commit that
 exists only in your checkout stops the *second* `make release` rather than the
-first — and it stops it before the notes gate, so the message you get names the
+first — and it stops it before the check for the notes, so the message you get names the
 remote rather than the notes. This repository protects `main` against direct
 pushes, so its own notes commit reaches `main` the way every other change does,
 through a branch and a merged pull request; the direct push above is the short
@@ -279,8 +279,8 @@ The releases cut before this shape existed — [`v0.3.0`](../../releases/v0.3.0.
 [`v0.4.0`](../../releases/v0.4.0.md), and [`v0.5.0`](../../releases/v0.5.0.md) — carry
 titles and goals only. Redrafting one of them is `bash scripts/release-notes.sh <tag> --force`, and
 it is a person's commit rather than a run's: with every description in it,
-v0.5.0 redrafts to some 300 KB, which is more than the review gate's patch
-bound will show a reviewer and more than [the forge accepts as a release
+v0.5.0 redrafts to some 300 KB, which is more than the size limit on a reviewed
+patch will show a reviewer and more than [the forge accepts as a release
 page's body](#what-a-release-page-carries), and the draft writes over the
 intro and the placement the Lead Product Manager made by hand, so both have to be
 carried back into it.

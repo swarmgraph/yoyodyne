@@ -73,7 +73,7 @@ priority with, or takes a slot the queue left empty. A pull that gave a decision
 no slot writes onto the item, where her docket shows it, and onto its own
 account of the pass, which ready items of higher priority went first. No fresh
 run is started on an item a decision is about, whichever goes first. None of
-this changes what a decision costs or which gate refuses it. A document a role wrote and the harness confirmed is outside both:
+this changes what a decision costs or which check refuses it. A document a role wrote and the harness confirmed is outside both:
 its landing run takes no developer slot. It is counted against
 `execution.document_landings` instead, and one that found every document
 landing taken waits in the run store and starts as soon as a landing frees,
@@ -88,7 +88,7 @@ re-arm she recorded is fired by the same pass, whether the merge it makes is one
 the forge dropped or one nothing ever asked the forge for — on every pull and
 outside the developer slots, because it is one merge request rather than a run —
 through the action `yoyo triage rearm` takes, which is what fires one now. Its
-gates are that action's own: the forge's merge state, the request's head and
+checks are that action's own: the forge's merge state, the request's head and
 checks where nothing had asked for the merge before, the pre-merge check on the
 remote target, and a decision standing that nothing has carried out; your pause
 and your intake hold stop it as they stop the other two, and a run of the item
@@ -100,13 +100,13 @@ one about a stoppage docketed as a stopped run, and the item's latest decision
 where it names a run no such entry stands for. A re-run recorded again about a
 stoppage whose one re-run was already claimed is attempted as well, and refused
 on the record — triage re-runs one docketed stoppage once — naming the item's
-latest stoppage as where the decision belongs. It runs under every gate those verbs
-already ask: your pause, your intake hold,
+latest stoppage as where the decision belongs. It runs under every check those verbs
+already make: your pause, your intake hold,
 [the epics you named](../../operations.md#which-epics-the-factory-works-on), the item's own triage budgets,
 developer capacity, and the preserved worktree being what a continued developer
 could be handed back. A refusal spends nothing and is never silent: it is
 written onto the item's triage record and the docket entry she reads comes back
-carrying the decision and the gate, naming what would clear it. From then on the
+carrying the decision and the check that refused it, naming what would clear it. From then on the
 decision is hers rather than the harness's: the entry's next mover names her, and
 so does the item's held line, which says what was refused and what clears it,
 because a line naming the harness over a decision the harness cannot carry out
@@ -114,7 +114,7 @@ is one nobody acts on. A decision waiting on your pause, your intake hold or the
 epics you named, or one no pass has attempted yet, stays the harness's. A repair counts as carried
 out once its run records being handed back since the decision, however few of
 its granted rounds were judged, so a repaired run that stops again is hers to
-decide about too. A gate shut for
+decide about too. A refusal that holds for
 one item — a directive, work it waits on, a worktree somebody has been in — is
 retried at a paced interval rather than every poll, so one decision that cannot
 fire does not starve the ones behind it. **A refusal whose cause will not clear
@@ -141,13 +141,13 @@ ready work, and does the same where the try has not said within two minutes
 whether its run began.
 The refusal is delivered to her
 as a new stoppage even when the original stoppage was already delivered; later
-pulls neither attempt it nor deliver the same gate again. A new decision,
+pulls neither attempt it nor deliver the same refusal again. A new decision,
 including a newly recorded decision of the same kind, is attempted at the next
 eligible pull. A failed reading of a branch or worktree proves neither gone and
 keeps its paced retry. [The run-stop inventory](../run-stops/causes-and-refusals.md#decisions-the-harness-refuses-to-carry-out)
-names the causes. A gate shut for everything at once —
+names the causes. A refusal that holds for everything at once —
 your pause, your intake hold, a full harness — is attempted once while it
-stands and again on the first pull after it opens. Before this, thirty-three
+stands and again on the first pull after it lifts. Before this, thirty-three
 decided items stood unfired for days because the only executor was a person
 typing one of the two verbs.
 
@@ -216,7 +216,7 @@ any other, because the entry is still there to act on. A re-run of a run the
 docket holds **no** stoppage of — a re-run the harness cancelled before it took
 its item, say — is carried out too. The item is started again
 from the target branch, claimed under the key the docket would have given the
-run, so that run is re-run once like any stoppage. Every gate a re-run asks
+run, so that run is re-run once like any stoppage. Every check a re-run makes
 still applies, and the run only has to have ended. It is carried out whether or
 not anything else of the item is on the docket: the pass looks for decisions on
 every item the harness holds a run of, which are the items whose holds it reads,
@@ -282,7 +282,7 @@ note her decision leaves all say who stopped it and why. What differs from your
 stop is the docket: yours is docketed for the development manager to decide what
 becomes of the run, while hers is docketed as the stopped run it is and closed by her decision in the same
 write, so it reads as a stoppage already decided rather than one waiting on her.
-The stop spends no budget and starts nothing, so none of the carry-out gates
+The stop spends no budget and starts nothing, so none of the checks on carrying out a decision
 above apply to it; what it is refused for is a run that has already ended, whose
 stoppage is decided about rather than stopped. Only her conversation can make it
 — the `stop` decision is a triage action, which no other role holds, and the

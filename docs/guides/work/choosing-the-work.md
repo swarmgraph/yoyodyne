@@ -196,7 +196,7 @@ being answered, or by the publication being settled — at which point the recor
 stop saying the item is held, and it becomes pullable without anybody having
 edited its status. The first and the third are a person's. The second is the
 pass's own: a repair, a re-run, or a merge re-arm she recorded is fired at the
-next pull, under the gates [carrying out her decisions](decisions-and-watching.md#carrying-out-her-decisions) names, and the hold goes with it
+next pull, under the checks [carrying out her decisions](decisions-and-watching.md#carrying-out-her-decisions) names, and the hold goes with it
 — so an item awaiting carry-out waits on an interval, unless a permanent
 refusal requires her to record a new decision. The fourth is
 [`yoyo reconcile`](../../operations.md#recovering-interrupted-runs)'s: every sweep
@@ -312,7 +312,7 @@ passed over with the hold named. A stoppage nobody has decided about is, like
 the parking, not a wait for anything and will not clear on its own; one she has
 decided into something for the harness to do — a repair handed back, a re-run, a
 merge re-armed — is a wait on the pass carrying that decision out, which the next pull
-does unless a gate stops it — and a gate that stops it is written onto the item
+does unless a check stops it — and a check that stops it is written onto the item
 and her docket rather than left silent. An unfinished publication is the other
 hold that is a wait: the next `yoyo reconcile` re-asks the remote, and a merge
 the forge has since made — queued and then landed, landed among others, or made
@@ -434,7 +434,7 @@ was read as the guard holding a slot on it.
 
 Not everything in the backlog is a developer run. Promoting a document the
 architect owns, settling a decomposition, recording a decision: those happen in a
-conversation with a role, and the harness's own gates already say so — the
+conversation with a role, and the harness's own checks already say so — the
 artifact homes are default-deny for a developer's diff, so a run pointed at one
 of them produces a correctly refused empty change. What it also produces is a
 spent run, two review rounds, and two rounds counted against that item's cap, so
@@ -622,7 +622,7 @@ Two readings, both cheap, and neither of them a judgement about the work:
   list, calibrated against this backlog rather than chosen for how they read: over
   the 435 items the tracker held when it was written, the whole check fires on 15
   of them and on 6 of the unfinished ones, and each of those six states a real
-  gate. A sentence that is about what comes after the item is not read as one,
+  prerequisite. A sentence that is about what comes after the item is not read as one,
   even where one of those phrasings is inside it: one that says the work it
   names comes *later*, *afterwards*, or as a *follow-up*, or that it *waits
   on*, *depends on*, or *will build on* this item — said as "this item", "this
@@ -696,8 +696,8 @@ sentence.
 
 ## A step only a person can take
 
-**A step only a person can take is a gate, and closing an item never passes
-one.** Some work must not start until somebody has actually done something —
+**A step only a person can take holds the work until a person records taking
+it, and closing an item never records it.** Some work must not start until somebody has actually done something —
 read a soak, signed a release off, checked a migration against production. The
 tracker cannot say that. It knows one kind of completion, an item being closed,
 and machinery closes items: once the parity soak's done condition
@@ -714,8 +714,8 @@ appends each run's record to:
 human-gate: soak-reviewed — the operator has read a week of soak runs and is content to flip
 ```
 
-Nothing is inferred: a gate invented out of prose would stop work nobody meant
-to stop, so the marker is the whole of it. An item carrying an undischarged gate
+Nothing is inferred: a step invented out of prose would stop work nobody meant
+to stop, so the marker is the whole of it. An item carrying a step nobody has recorded taking
 keeps its place in the order, is listed as
 waiting on a person wherever the queue is shown, is named on the status's
 needs-a-human line with what the person has to do, and is never selected however
@@ -723,15 +723,15 @@ far the queue drains. It is not a wait: no run passes it, no check passes it, an
 neither does closing anything — not the item that declares it, and not the item
 it depends on.
 
-The gate holds selection — every route by which the harness chooses the work —
+The step holds selection — every route by which the harness chooses the work —
 and not every route into a run. The pull above refuses it, and so does a re-run
 the development manager decides: `yoyo triage rerun` is the harness choosing the
 work, which is why the intake hold applies to it, and the same classification
-puts it behind the gate, refused before the stoppage's one re-run is claimed and
+puts it behind the step, refused before the stoppage's one re-run is claimed and
 in the same words the queue holds the item with. Naming the item yourself is
 unaffected, exactly as with parking and the executor: `yoyo run <id>` is you
-deciding, and the step a gate reserves is yours to take or to waive. Waiving it
-that way leaves no record. A gate is listed only while its item is admitted, so
+deciding, and the step it reserves is yours to take or to waive. Waiving it
+that way leaves no record. A step is listed only while its item is admitted, so
 it leaves `yoyo gate list` and the needs-a-human line the moment your run claims
 the item, and a run that lands closes the item with no act recorded and nothing
 saying the step was passed without one. Record the act first if you want the
@@ -742,7 +742,7 @@ and the sentence, nothing said about the act — holds the work in exactly the s
 way, and the queue and the status both say what is wrong with it. That is
 deliberate and it is the same failure in miniature: you wrote a line meaning to
 reserve your own step, and a reader that quietly dropped what it could not parse
-would turn that into an item with no gate, pulled past a step nobody was ever
+would turn that into an item with no step declared, pulled past a step nobody was ever
 asked to take. Nothing records an act against one of these, because there is no
 name to record against; what clears it is correcting the line on the item.
 `yoyo gate list` names the item and the problem.
@@ -750,41 +750,41 @@ name to record against; what clears it is correcting the line on the item.
 What passes it is
 `yoyo gate record <name> --for <item> --by <you> --did "<what you did>"`, and
 that is the only thing that does. The record says who took the step and what
-they say they did, because a gate passed by nobody in particular and described by
-nothing is the flag this replaced; a gate already passed is refused rather than
+they say they did, because a step passed by nobody in particular and described by
+nothing is the flag this replaced; a step already recorded is refused rather than
 overwritten, so the record keeps saying whose act it was. `yoyo gate list` shows
 what is still waiting, on which item, and what has been recorded.
 
 **A name is not spent by being recorded once.** The act is recorded against the
-item that declared the gate, and passes it there and nowhere else. That is what
+item that declared the step, and passes it there and nowhere else. That is what
 makes the useful names usable: `release-signed` is a step taken once per release
 and `soak-reviewed` once per soak, not once ever. Declare either on the next
 piece of work and it holds that work until somebody signs that one off, whatever
 was recorded before — which is why `--for` is required and not a nicety. If the
 name alone decided it, the first act would pass every later declaration of the
 word, the next release would be pullable on the strength of the last one's
-signature, and you could not even record the new act, because the gate would
+signature, and you could not even record the new act, because the step would
 already read as passed. That is this mechanism's own failure arriving through
 the namespace rather than through the tracker.
 
 A workflow definition declares one the same way, as `gate:` on a state, and the
 executor performs nothing at that state until the act is on the record — the
 instance stands exactly where it was, and steps on when it is next stepped after
-somebody records it. A gate whose record cannot be read is never treated as open.
+somebody records it. A step whose record cannot be read is never treated as taken.
 There the act is recorded against the instance rather than a work item, and for
 a sharper version of the same reason: every instance of one definition reaches
 that same state, so an act against the name alone would approve one run's step
 and every run the harness made afterwards.
 That half is less visible than this one, and it holds less than this one does
-today. An instance held at a gated state says so in the refusal raised when
-something tries to step it, and no status surface lists it. And a gate on a state
+today. An instance held at a state waiting on a person says so in the refusal raised when
+something tries to step it, and no status surface lists it. And a step declared on a state
 holds what the executor performs — nothing more. Under the delivery trial the
 definition observes the run rather than performing it, so a `gate:` written on a
 delivery state in a project's own copy does not hold the run: the pipeline
 delivers as it always has, the observing instance stops being stepped at the
-gated state, and the run records a `workflow_divergence` saying so. That is this
+state waiting on a person, and the run records a `workflow_divergence` saying so. That is this
 mechanism's own failure by another encoding, and it stays so until the executor
-is what delivers. Nothing shipped declares a gate on a state today, so there is
+is what delivers. Nothing shipped declares a step on a state today, so there is
 no such instance to miss; a definition that declares the first one wants that
 surface, and the executor performing, with it.
 

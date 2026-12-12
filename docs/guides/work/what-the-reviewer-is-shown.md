@@ -358,7 +358,7 @@ than quietly missing from the harness's total.
 
 What a `repair` verdict here does is deliberate and narrow: **nothing to the work
 already integrated.** Every commit under review was checked, reviewed, and
-promoted by a run that has since settled, so there is no gate left to hold and
+promoted by a run that has since settled, so there is no landing left to hold back and
 the harness does not revert or reopen a promotion on a second opinion — the
 branch review is wired with no run store and no integration, so it could not if
 it were asked to. What it does instead is answer one question, and enforce the

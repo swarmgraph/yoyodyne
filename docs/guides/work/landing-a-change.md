@@ -217,7 +217,7 @@ finishes, the harness commits it, pushes the run branch to `execution.remote`,
 and opens a pull request against the target branch — and each repair attempt
 updates that same request. The approving reviewer verdict is what merges it: the
 harness asks the forge to merge the pull request, subject to exactly the checks,
-independence evidence, and fast-forward rule that gate integration, plus a fresh
+independence evidence, and fast-forward rule that integration must pass, plus a fresh
 check that the remote target has not moved. The harness makes every push and
 every merge request itself and routes neither through an agent: no role is given
 a credential, a tool, or a request for either, and the reviewer — the role whose
@@ -392,7 +392,7 @@ limit, or a push refused for anything else is never yours this way. The first pa
 ## Landing through a merge queue
 
 With `execution.merge_queue` on, an approved change does not land at the end of
-its own run. The run earns its gate as it always does — the protected-path gate,
+its own run. The run passes its checks as it always does — the check on protected paths,
 the configured checks, and an independent review — and then admits the change to
 the merge queue of its target branch and ends. The run is recorded succeeded,
 the item stays claimed, and the item's notes name the queue and the entry the
@@ -421,7 +421,7 @@ place it first, or leave it. The full rules are in
 [the merge queue design](../../designs/integration-through-a-merge-queue.md#the-order-the-queue-takes-entries-in).
 It builds a candidate — the target as it stands with the
 change merged onto it — and lands that candidate only once the candidate itself
-has passed the protected-path gate, the configured checks, and an independent
+has passed the check on protected paths, the configured checks, and an independent
 review: the run's own approval admitted the change and authorizes no landing.
 The one exception is a candidate whose files are identical to the approved
 head's, as happens when the target has not moved since the change was cut. That
