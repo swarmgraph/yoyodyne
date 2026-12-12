@@ -10,9 +10,10 @@ covers:
     - internal/readmodel/amendments.go
     - internal/runstate/amendment.go
     - internal/chat/amendmentdecision.go
-checked_at: 9e4be41c87012f4a59b125ad486a827c798d7e39
+checked_at: e28fab1453142d1b735a33d4d9d75d4085ad519b
+parent: overview
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
@@ -20,12 +21,14 @@ changed:
     reason: 'yoyodyne-t837: rule 2 now lists every reason on the ownership design''s closed list, install included, and says there are eight. Written from main 9e4be41c, where internal/ownership still holds seven and a provider program that cannot be found is still named under credential, so the part says install is designed and not yet built rather than describing it as code. Rule 2''s sentence on adding a reason, the opening and the test section now follow the design: a reason is added by revising the design''s closed list, checked against the invariant''s wording, which is amended first only where it does not already cover the act. A known trap says what changes once install is built.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-08T13:31:42.196867Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5643, for document-5643.1 under the automatic approval policy
+    at: 2026-12-12T10:41:08.538868Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5870, for document-5870.1 under the automatic approval policy
 ---
 # Ownership: who moves each waiting thing next, and when that is the operator
+
+Part of: overview
 
 ## What the part does
 
