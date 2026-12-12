@@ -61,7 +61,7 @@ product whose state is kept at that root, which is every product on the machine
 unless one of them was [moved](setting-up.md#where-the-state-is-and-moving-it).
 
 A run that meets the pause parks exactly as one waiting out a
-[usage limit](../operations.md#waiting-out-a-provider-usage-limit) does, on the same machinery
+[usage limit](waiting-out-a-provider-or-network.md#waiting-out-a-provider-usage-limit) does, on the same machinery
 with you as its reset instead of a clock: the park is durable before any waiting
 starts, and the item stays claimed with its branch, worktree, and developer
 session all preserved. A process already parked acts on `yoyo resume` within
