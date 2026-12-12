@@ -36,13 +36,22 @@ func (g Gate) Authorize(role domain.AgentRole) error {
 func Untouched() string { return "nothing here refuses anything" }
 `
 
-// inventoryDocument is a whole inventory, written the way the real one is.
-func inventoryDocument(rows, exemptions string) string {
+// inventoryDocument is a whole inventory, written the way the real one is: its
+// own table, and the heading the exemptions moved out from with a line pointing
+// at them, so a table left under that heading here would not be read.
+func inventoryDocument(rows string) string {
 	return "# The authority inventory\n\nProse above the tables.\n\n" +
 		InventoryHeading + "\n\n" +
 		"| Check | Binds | File | Declaration | Refuses |\n| --- | --- | --- | --- | --- |\n" +
 		rows + "\n" +
-		ExemptionsHeading + "\n\n" +
+		"## Not an authority check\n\nThe exemptions are in the guide.\n"
+}
+
+// exemptionsDocument is a whole exemptions guide, written the way the real one
+// is, header included.
+func exemptionsDocument(exemptions string) string {
+	return "---\nid: not-authority-checks\nkind: guide\n---\n" +
+		ExemptionsHeading + "\n\nPart of: checks\n\nProse above the table.\n\n" +
 		"| File | Declaration | Why it is not one |\n| --- | --- | --- |\n" +
 		exemptions
 }
@@ -60,13 +69,30 @@ func fabricate(t *testing.T, rows, exemptions string) string {
 	if err := os.WriteFile(filepath.Join(root, "internal", "gate", "gate.go"), []byte(gateSource), 0o644); err != nil {
 		t.Fatalf("write the fabricated package: %v", err)
 	}
-	if err := os.MkdirAll(filepath.Join(root, "docs"), 0o755); err != nil {
-		t.Fatalf("make the fabricated docs home: %v", err)
+	write := func(relative, content string) {
+		path := filepath.Join(root, filepath.FromSlash(relative))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatalf("make the folder for %s: %v", relative, err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatalf("write %s: %v", relative, err)
+		}
 	}
-	if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(InventoryPath)), []byte(inventoryDocument(rows, exemptions)), 0o644); err != nil {
-		t.Fatalf("write the fabricated inventory: %v", err)
-	}
+	write(InventoryPath, inventoryDocument(rows))
+	write(ExemptionsPath, exemptionsDocument(exemptions))
 	return root
+}
+
+// onlyProblemAt is the one problem reported, which has to be about a row in the
+// file named.
+func onlyProblemAt(t *testing.T, problems []Problem, file string) string {
+	t.Helper()
+
+	reason := onlyProblem(t, problems)
+	if !strings.HasPrefix(problems[0].Where, file+":") {
+		t.Errorf("the problem is reported at %q, and the row it is about is in %s", problems[0].Where, file)
+	}
+	return reason
 }
 
 func checkFabricated(t *testing.T, rows, exemptions string) []Problem {
@@ -136,9 +162,15 @@ func TestAListedCheckThatMovedFails(t *testing.T) {
 	t.Parallel()
 
 	moved := strings.Replace(listedRows, "`(Gate).Authorize`", "`(Gate).AuthorizeRole`", 1)
-	reasons := joinedReasons(checkFabricated(t, moved, ""))
+	problems := checkFabricated(t, moved, "")
+	reasons := joinedReasons(problems)
 	if !strings.Contains(reasons, "(Gate).AuthorizeRole") || !strings.Contains(reasons, "moved or was renamed") {
 		t.Errorf("Check() reported %q, and it does not name the check that moved", reasons)
+	}
+	for _, problem := range problems {
+		if strings.Contains(problem.Reason, "moved or was renamed") && !strings.HasPrefix(problem.Where, InventoryPath+":") {
+			t.Errorf("the moved check is reported at %q, and its row is in %s", problem.Where, InventoryPath)
+		}
 	}
 }
 
@@ -146,9 +178,15 @@ func TestAListedCheckInAFileThatIsNotThereFails(t *testing.T) {
 	t.Parallel()
 
 	gone := strings.Replace(listedRows, "`internal/gate/gate.go`", "`internal/gate/elsewhere.go`", 1)
-	reasons := joinedReasons(checkFabricated(t, gone, ""))
+	problems := checkFabricated(t, gone, "")
+	reasons := joinedReasons(problems)
 	if !strings.Contains(reasons, "internal/gate/elsewhere.go") {
 		t.Errorf("Check() reported %q, and it does not name the file that is not there", reasons)
+	}
+	for _, problem := range problems {
+		if strings.Contains(problem.Reason, "elsewhere.go") && !strings.HasPrefix(problem.Where, InventoryPath+":") {
+			t.Errorf("the row naming a missing file is reported at %q, and it is in %s", problem.Where, InventoryPath)
+		}
 	}
 }
 
@@ -157,8 +195,13 @@ func TestAnAuthorizationSiteOutsideTheListFails(t *testing.T) {
 
 	unlisted := "| gate.authorize | the architect | `internal/gate/gate.go` | `(Gate).Authorize` | Any role but the architect. |\n"
 	reason := onlyProblem(t, checkFabricated(t, unlisted, ""))
-	if !strings.Contains(reason, "ErrUnauthorized") || !strings.Contains(reason, "lists it nowhere") {
+	if !strings.Contains(reason, "ErrUnauthorized") || !strings.Contains(reason, "lists it") {
 		t.Errorf("Check() reported %q, and it does not name the site nothing lists", reason)
+	}
+	// The site is in neither file, so the message names both: where to list it
+	// and where to excuse it.
+	if !strings.Contains(reason, InventoryPath) || !strings.Contains(reason, ExemptionsPath) {
+		t.Errorf("Check() reported %q, and it does not name both files the site could go in", reason)
 	}
 }
 
@@ -176,7 +219,7 @@ func TestAStaleExemptionFails(t *testing.T) {
 	t.Parallel()
 
 	stale := "| `internal/gate/gate.go` | `Untouched` | It refuses nothing. |\n"
-	reason := onlyProblem(t, checkFabricated(t, listedRows, stale))
+	reason := onlyProblemAt(t, checkFabricated(t, listedRows, stale), ExemptionsPath)
 	if !strings.Contains(reason, "Untouched") || !strings.Contains(reason, "remove the exemption") {
 		t.Errorf("Check() reported %q, and it does not name the exemption that has stopped being true", reason)
 	}
@@ -186,9 +229,13 @@ func TestADeclarationBothListedAndExcusedFails(t *testing.T) {
 	t.Parallel()
 
 	both := "| `internal/gate/gate.go` | `ErrUnauthorized` | It is what the refusal returns. |\n"
-	reason := onlyProblem(t, checkFabricated(t, listedRows, both))
+	reason := onlyProblemAt(t, checkFabricated(t, listedRows, both), ExemptionsPath)
 	if !strings.Contains(reason, "two answers to one question") {
 		t.Errorf("Check() reported %q, and it does not name the declaration answered twice", reason)
+	}
+	// The other answer is in the other file, and the message says where.
+	if !strings.Contains(reason, InventoryPath+":") {
+		t.Errorf("Check() reported %q, and it does not name the inventory row the declaration is also listed on", reason)
 	}
 }
 
@@ -212,6 +259,54 @@ func TestOneDeclarationMayCarryTwoChecks(t *testing.T) {
 		"| gate.authorize.unnamed-role | the architect | `internal/gate/gate.go` | `(Gate).Authorize` | A mutation naming no role at all. |\n"
 	if problems := checkFabricated(t, twoChecks, ""); len(problems) != 0 {
 		t.Errorf("Check() reported %v on one declaration listed as two checks", problems)
+	}
+}
+
+// TestAMissingDocumentFailsTheCheck holds each of the two files to being there:
+// a missing file is an error naming it, never a table read as empty, which for
+// the exemptions would report every excused site as unlisted and for the
+// inventory would be a check reading nothing.
+func TestAMissingDocumentFailsTheCheck(t *testing.T) {
+	t.Parallel()
+
+	for _, missing := range []string{InventoryPath, ExemptionsPath} {
+		root := fabricate(t, listedRows, "")
+		if err := os.Remove(filepath.Join(root, filepath.FromSlash(missing))); err != nil {
+			t.Fatalf("remove %s: %v", missing, err)
+		}
+		problems, err := Check(root)
+		if err == nil {
+			t.Errorf("Check() with %s missing reported %v and no error", missing, problems)
+			continue
+		}
+		if !strings.Contains(err.Error(), missing) {
+			t.Errorf("Check() with %s missing failed with %v, which does not name it", missing, err)
+		}
+		if _, _, err := Inventory(root); err == nil {
+			t.Errorf("Inventory() with %s missing read it as empty", missing)
+		}
+	}
+}
+
+// TestATableLeftInTheInventoryIsNotReadAsExemptions keeps the move honest: the
+// exemptions are read from the guide alone, so a row left under the old heading
+// in the inventory excuses nothing.
+func TestATableLeftInTheInventoryIsNotReadAsExemptions(t *testing.T) {
+	t.Parallel()
+
+	root := fabricate(t, listedRows, "")
+	inventory := filepath.Join(root, filepath.FromSlash(InventoryPath))
+	leftBehind := inventoryDocument(listedRows) + "\n| File | Declaration | Why it is not one |\n| --- | --- | --- |\n" +
+		"| `internal/gate/gate.go` | `Untouched` | It refuses nothing. |\n"
+	if err := os.WriteFile(inventory, []byte(leftBehind), 0o644); err != nil {
+		t.Fatalf("rewrite the inventory: %v", err)
+	}
+	_, exemptions, err := Inventory(root)
+	if err != nil {
+		t.Fatalf("Inventory() error = %v", err)
+	}
+	if len(exemptions) != 0 {
+		t.Errorf("Inventory() read exemptions %v out of the inventory", exemptions)
 	}
 }
 

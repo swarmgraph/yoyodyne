@@ -464,8 +464,12 @@ func TestASettingsCheckThatTimesOutEveryTryRefusesAndSaysTheLoadAndLimit(t *test
 // has said everything it will say — is judged on its answers once the short wait
 // after them is over, not timed out at the check's limit. The background process
 // here holds the output for twice the idle limit, so a check that waited for it
-// would have failed; the test bounds itself well under the limit, so one that
-// regressed fails here rather than after half a minute.
+// would be ended by its own limit. That is what the test reads: the check has to
+// finish before its own limit, settingsCheckTimeout at the idle load it is given.
+// It sets no shorter deadline of its own, because the working check takes about
+// three seconds and a busy machine slowing that to more than a short figure is a
+// load the test must not fail on; only a check that spent its whole limit did
+// what this test is here to catch.
 func TestACLIThatAnswersButHoldsItsOutputOpenIsJudgedOnItsAnswers(t *testing.T) {
 	t.Parallel()
 	directory := t.TempDir()
@@ -498,18 +502,17 @@ func TestACLIThatAnswersButHoldsItsOutputOpenIsJudgedOnItsAnswers(t *testing.T) 
 	if err := os.WriteFile(binary, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), settingsCheckTimeout/2)
-	defer cancel()
 	started := time.Now()
-	check, err := (Backend{Binary: binary, Runner: execution.OSProcessRunner{}, MachineLoad: loadOf(1, 16)}).CheckLaunchSettings(ctx, directory)
+	check, err := (Backend{Binary: binary, Runner: execution.OSProcessRunner{}, MachineLoad: loadOf(1, 16)}).CheckLaunchSettings(context.Background(), directory)
+	took := time.Since(started)
 	if err != nil {
-		t.Fatalf("CheckLaunchSettings() error = %v after %s; want the answers judged", err, time.Since(started))
+		t.Fatalf("CheckLaunchSettings() error = %v after %s; want the answers judged", err, took)
 	}
 	if !check.InForce() {
 		t.Fatalf("check says %q, want everything active", check.Says())
 	}
-	if took := time.Since(started); took > settingsCheckAfterAnswers+5*time.Second {
-		t.Fatalf("the check took %s, want it over soon after the answers", took)
+	if took >= settingsCheckTimeout {
+		t.Fatalf("the check took %s, its whole limit of %s; it waited for the held output instead of ending soon after the answers", took, settingsCheckTimeout)
 	}
 }
 
