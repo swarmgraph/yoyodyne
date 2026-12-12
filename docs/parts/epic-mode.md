@@ -12,9 +12,10 @@ covers:
     - internal/epiccheck
     - internal/epicwake
     - internal/epiccost
-checked_at: 800b0674cdbefab40765a6f4a4aa3b317f48e85f
+checked_at: 0d99ca86fcf05dabb2052cd7a1ddc21d16510ca2
+parent: overview
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
@@ -22,12 +23,14 @@ changed:
     reason: Replaces the refused revision document-5764.1, which put the part 617 bytes over the size limit for a part description. The section now links down to all eight documents placed under the part (six designs and two guides), as the document tree design asks of a parent. To fit, the three lines on what the check of the whole epic reads become one, and the command line is shortened; no connection is dropped and nothing else in the part changes.
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-09T01:15:16.699771Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5765, for document-5765.1 under the automatic approval policy
+    at: 2026-12-12T06:22:22.251894Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5835, for document-5835.1 under the automatic approval policy
 ---
 # Epic mode and how the harness keeps to the epics the operator named
+
+Part of: overview
 
 ## What the part does
 
