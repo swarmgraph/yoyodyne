@@ -102,7 +102,7 @@ stoppage whose one re-run was already claimed is attempted as well, and refused
 on the record — triage re-runs one docketed stoppage once — naming the item's
 latest stoppage as where the decision belongs. It runs under every check those verbs
 already make: your pause, your intake hold,
-[the epics you named](../../operations.md#which-epics-the-factory-works-on), the item's own triage budgets,
+[the epics you named](../epic-mode/which-epics-the-factory-works-on.md#which-epics-the-factory-works-on), the item's own triage budgets,
 developer capacity, and the preserved worktree being what a continued developer
 could be handed back. A refusal spends nothing and is never silent: it is
 written onto the item's triage record and the docket entry she reads comes back
@@ -170,7 +170,7 @@ A re-run held back because the item is parked is neither: it is written down at
 the next pass as waiting on the unparking, in place of any earlier wait, it is
 not put ahead of the walk, and `yoyo status` counts the item as parked work.
 A fresh run or a repair held back because its item is
-[outside the epics you named](../../operations.md#which-epics-the-factory-works-on) is
+[outside the epics you named](../epic-mode/which-epics-the-factory-works-on.md#which-epics-the-factory-works-on) is
 neither as well: it is written down at the next pass as waiting on those epics,
 in place of any earlier wait, it is not put ahead of the walk, and `yoyo status`
 counts the item as waiting on them. No pass attempts it while they leave its item
