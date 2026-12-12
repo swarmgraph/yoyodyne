@@ -74,7 +74,7 @@ func isGitRepository(directory string) bool {
 // leaves one that is already there exactly as it is.
 //
 // A repository it creates gets the directory index every artifact home gets,
-// written through the confined-write primitive rooted at the new repository; a
+// and the starting overview, written through the confined-write primitive rooted at the new repository; a
 // cloned one already carries whatever its owners wrote. Nothing is committed:
 // what lands in the new repository is the operator's to commit and push, as
 // every document the harness writes for them is.
@@ -145,6 +145,14 @@ func establishIntentRepository(ctx context.Context, runner execution.ProcessRunn
 			return outcome
 		}
 		outcome.Written = append(outcome.Written, written)
+	}
+	wrote, err := writeStartingOverview(root, product, time.Now())
+	if err != nil {
+		outcome.Reason = "the repository was created, and its starting overview could not be written: " + err.Error()
+		return outcome
+	}
+	if wrote {
+		outcome.Written = append(outcome.Written, filepath.Join(root.Path(), filepath.FromSlash(product.OverviewPath())))
 	}
 	return outcome
 }

@@ -263,6 +263,8 @@ func Diagnose(ctx context.Context, env Environment) Report {
 		report.Findings = append(report.Findings, diagnosis.checkIntentRepository(repository, resolved))
 	}
 	report.Findings = append(report.Findings, diagnosis.checkArtifactHomes(project, repository, resolved))
+	report.Findings = append(report.Findings, diagnosis.checkOverview(project, repository, resolved))
+	report.Findings = append(report.Findings, diagnosis.checkDocumentChecks(resolved)...)
 	report.Findings = append(report.Findings, diagnosis.checkProviders(ctx, resolved)...)
 	report.Findings = append(report.Findings, diagnosis.checkProviderAuthentication(resolved))
 	report.Findings = append(report.Findings, diagnosis.checkFailover(resolved))
@@ -885,6 +887,101 @@ func (d *diagnosis) checkArtifactHomes(project, repository string, resolved conf
 		Summary: fmt.Sprintf("every one of the %s says what is filed there, who owns it, and the hand-edit policy", countOf(len(statuses), "artifact home")),
 		Detail:  strings.Join(artifacthome.Paths(statuses), "; "),
 	}
+}
+
+// checkOverview asks whether the document tree has its top: the overview at
+// its one file, in whichever repository holds the project's intent. Setup
+// writes a starting one (docs/designs/document-tree-for-every-project.md,
+// decision 3); a project configured before it did, one whose configuration is
+// kept outside the repository with no companion intent repository, and one
+// whose overview somebody deleted have none. It is a warning: a missing
+// overview stops no run, and documents written meanwhile are only unplaced.
+func (d *diagnosis) checkOverview(project, repository string, resolved config.Resolved) Finding {
+	const check = "overview"
+	product := resolved.Config.Product
+	root := product.IntentRoot(repository)
+	path := filepath.Join(root, filepath.FromSlash(product.OverviewPath()))
+	if _, err := os.Lstat(path); err == nil {
+		return Finding{
+			Check:   check,
+			Status:  StatusOK,
+			Summary: "the document tree has its overview",
+			Detail:  path,
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return Finding{
+			Check:   check,
+			Status:  StatusWarning,
+			Summary: "the overview could not be looked at, so nothing here says whether the document tree has its top",
+			Detail:  err.Error(),
+			Remedy:  "ls -l " + shellQuote(path),
+		}
+	}
+	// Setup writes the starting page wherever it writes into the repository
+	// that holds the intent. A configuration kept outside the repository with
+	// no intent repository writes nothing into it, so there the architect's
+	// first document creates the overview.
+	remedy := "yoyo setup" + inDirectory(project)
+	if !product.HasIntentRepository() && filepath.Base(filepath.Dir(resolved.Path)) != config.DirectoryName && filepath.Base(resolved.Path) != config.LegacyFileName {
+		remedy = artifacthome.ConversationCommand(domain.RoleArchitect)
+	}
+	return Finding{
+		Check:   check,
+		Status:  StatusWarning,
+		Summary: fmt.Sprintf("there is no overview at %s, so the document tree has no top and documents written now have nothing to be placed under", product.OverviewPath()),
+		Detail:  path,
+		Remedy:  remedy,
+	}
+}
+
+// checkDocumentChecks asks whether a document landing runs `yoyo artifact
+// check`, which holds the governed documents and the document tree in any
+// language (docs/designs/document-tree-for-every-project.md, decision 2).
+// Setup names it for a new project; a list the project wrote is the project's,
+// so this names the line to add rather than anything rewriting it. A project
+// keeping its intent in a companion repository lands its documents there,
+// under that repository's own checks, so it is not asked.
+func (d *diagnosis) checkDocumentChecks(resolved config.Resolved) []Finding {
+	const check = "document-checks"
+	if resolved.Config.Product.HasIntentRepository() {
+		return nil
+	}
+	for _, command := range resolved.Config.DocumentChecks {
+		if runsArtifactCheck(command) {
+			return []Finding{{
+				Check:   check,
+				Status:  StatusOK,
+				Summary: "a document landing runs yoyo artifact check, so the governed documents and the document tree are held to their rules",
+				Detail:  strings.Join(resolved.Config.DocumentChecks, "; "),
+			}}
+		}
+	}
+	line := "  - " + config.DefaultDocumentCheck
+	summary := "document_checks does not run yoyo artifact check, so a document landing is not held to the document tree's rules"
+	detail := fmt.Sprintf("add this line under document_checks in %s: %q", resolved.Path, line)
+	if len(resolved.Config.DocumentChecks) == 0 {
+		summary = "document_checks is empty, so a document landing runs every check rather than yoyo artifact check, and is not held to the document tree's rules"
+		detail = fmt.Sprintf("add these lines to %s: \"document_checks:\" and, under it, %q", resolved.Path, line)
+	}
+	return []Finding{{
+		Check:   check,
+		Status:  StatusWarning,
+		Summary: summary,
+		Detail:  detail,
+		Remedy:  fmt.Sprintf("${EDITOR:-vi} %s", shellQuote(resolved.Path)),
+	}}
+}
+
+// runsArtifactCheck reports a command that runs `yoyo artifact check`, by any
+// path to yoyo and with any flags after it.
+func runsArtifactCheck(command string) bool {
+	fields := strings.Fields(command)
+	for index := 0; index+2 < len(fields); index++ {
+		if filepath.Base(fields[index]) == "yoyo" && fields[index+1] == "artifact" && fields[index+2] == "check" {
+			return true
+		}
+	}
+	return false
 }
 
 // checkIntentRepository asks whether the companion intent repository the

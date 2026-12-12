@@ -69,6 +69,7 @@ const (
 	stepTrackerRemote   = "tracker-remote"
 	stepIntent          = "intent-repository"
 	stepArtifactReadmes = "artifact-readmes"
+	stepOverview        = "overview"
 	stepSlack           = "slack"
 	stepSlackSecrets    = "slack-secrets"
 	stepDolt            = "dolt"
@@ -293,6 +294,7 @@ func (s *setup) converge(ctx context.Context) setupReport {
 			resolved = reloaded
 		}
 		s.record(s.ensureArtifactHomeIndexes(resolved))
+		s.record(s.ensureStartingOverview(resolved))
 		s.record(s.ensureSlackReporting(resolved))
 		// Reloaded rather than reused: the step above may have just turned
 		// reporting on, and the secrets are namespaced by a product id that only
@@ -716,6 +718,79 @@ func (s *setup) ensureArtifactHomeIndexes(resolved config.Resolved) setupStep {
 	}
 }
 
+// ensureStartingOverview writes the starting overview where there is no file at
+// the overview's path, in the repository the indexes go into, so the document
+// tree has its top before the first document is written
+// (docs/designs/document-tree-for-every-project.md, decision 3). A file that is
+// there is never replaced. A configuration kept outside the repository with no
+// companion intent repository writes nothing into the repository, so it gets no
+// overview from setup either; the architect's first write creates one.
+func (s *setup) ensureStartingOverview(resolved config.Resolved) setupStep {
+	product := resolved.Config.Product
+	if !product.HasIntentRepository() && !configurationInRepository(resolved.Path) {
+		return setupStep{
+			Step:    stepOverview,
+			Status:  setupSkipped,
+			Summary: "the configuration is kept outside the repository and names no companion intent repository, so setup writes no overview into the repository; the architect's first document creates it",
+			Detail:  product.OverviewPath(),
+			Remedy:  artifacthome.ConversationCommand(domain.RoleArchitect),
+		}
+	}
+	repository := product.IntentRoot(s.repository())
+	root, err := repowrite.NewRoot(repository)
+	if err == nil {
+		var missing bool
+		if missing, err = overviewMissing(root, product); err == nil && !missing {
+			return setupStep{
+				Step:    stepOverview,
+				Status:  setupAlready,
+				Summary: "the document tree already has its overview",
+				Detail:  filepath.Join(repository, filepath.FromSlash(product.OverviewPath())),
+			}
+		}
+	}
+	if err != nil {
+		return setupStep{
+			Step:    stepOverview,
+			Status:  setupHandedOff,
+			Summary: "the overview could not be looked at, so none was written",
+			Detail:  err.Error(),
+			Remedy:  s.setupCommand(),
+		}
+	}
+	question := fmt.Sprintf("Write the starting overview %s? It is the top of the document tree every document is placed under, and the architect replaces it once the brief and goals are approved", product.OverviewPath())
+	if !s.ask.confirm(question, true) {
+		return setupStep{
+			Step:    stepOverview,
+			Status:  setupSkipped,
+			Summary: "the document tree has no overview, so documents written now have nothing to be placed under",
+			Detail:  product.OverviewPath(),
+			Remedy:  s.setupCommand(),
+		}
+	}
+	if _, err := writeStartingOverview(root, product, time.Now()); err != nil {
+		return setupStep{
+			Step:    stepOverview,
+			Status:  setupHandedOff,
+			Summary: "the starting overview could not be written",
+			Detail:  err.Error(),
+			Remedy:  s.setupCommand(),
+		}
+	}
+	return setupStep{
+		Step:    stepOverview,
+		Status:  setupDone,
+		Summary: "wrote the starting overview at the top of the document tree; the architect replaces it once the brief and goals are approved",
+		Detail:  filepath.Join(repository, filepath.FromSlash(product.OverviewPath())),
+	}
+}
+
+// configurationInRepository reports a configuration committed in the
+// repository it describes, rather than one kept on this machine outside it.
+func configurationInRepository(path string) bool {
+	return filepath.Base(filepath.Dir(path)) == config.DirectoryName || filepath.Base(path) == config.LegacyFileName
+}
+
 // ensureIntentRepository settles where the project's intent is kept, and says
 // what that is: the specifications, the designs, and the decision records with
 // their invariants.
@@ -731,7 +806,7 @@ func (s *setup) ensureIntentRepository(ctx context.Context, resolved config.Reso
 	repository := s.repository()
 	holds := intentHolds(product)
 	if !product.HasIntentRepository() {
-		if filepath.Base(filepath.Dir(resolved.Path)) == config.DirectoryName || filepath.Base(resolved.Path) == config.LegacyFileName {
+		if configurationInRepository(resolved.Path) {
 			return setupStep{
 				Step:    stepIntent,
 				Status:  setupAlready,
