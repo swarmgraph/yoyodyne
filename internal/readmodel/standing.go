@@ -1678,6 +1678,10 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	// nobody who will move it, so it is a problem of that role's, said where
 	// the operator looks first (epicstepnottaken.go).
 	needs = append(needs, standing.Epics.stepNotTakenAttention()...)
+	// A conversation whose turn cannot be made small enough to send takes no
+	// turn until the harness is fixed, and nothing else says so
+	// (conversationturntoolarge.go).
+	needs = append(needs, readConversationsTurnTooLarge(sources)...)
 	if runningProblem == "" {
 		standing.settleEmptySlotsForEpics(slots.free)
 	}

@@ -141,6 +141,12 @@ const (
 	// member is the WorkItemID, the epic the ID, and the registry names the
 	// role the step is with as the mover.
 	KindEpicStepNotTaken Kind = "epic-step-not-taken"
+	// KindConversationTurnTooLarge is a role's conversation whose latest turn
+	// was not sent because, with everything that may be shortened shortened,
+	// it was still past the limit on one turn's input, so every later turn
+	// meets the same refusal (runstate.TurnTooLarge). The conversation is the
+	// ID.
+	KindConversationTurnTooLarge Kind = "conversation-turn-too-large"
 )
 
 // CapacityStand is where one run or conversation stands against the
@@ -213,6 +219,7 @@ func AttentionKinds() []Kind {
 		KindMergeQueueOverdue,
 		KindConcern,
 		KindEpicStepNotTaken,
+		KindConversationTurnTooLarge,
 	}
 }
 

@@ -219,44 +219,45 @@ type Rule func(Record) (Answer, bool)
 // registry is the table: one rule per kind. A test fails on a kind in Kinds
 // with no rule here.
 var registry = map[Kind]Rule{
-	KindAmendment:         amendmentRule,
-	KindCarriedItem:       carriedItemRule,
-	KindReports:           reportsRule,
-	KindAmendmentQueue:    amendmentQueueRule,
-	KindOwedStep:          owedStepRule,
-	KindPublication:       publicationRule,
-	KindDegradedService:   degradedServiceRule,
-	KindFailingTask:       failingTaskRule,
-	KindConfigMismatch:    configMismatchRule,
-	KindServiceCopies:     serviceCopiesRule,
-	KindHold:              holdRule,
-	KindDirective:         directiveRule,
-	KindOutage:            outageRule,
-	KindStall:             stallRule,
-	KindHeldWork:          heldWorkRule,
-	KindOperatorAction:    operatorActionRule,
-	KindAddressedReport:   addressedReportRule,
-	KindProductDecision:   productDecisionRule,
-	KindHumanGate:         humanGateRule,
-	KindUntracedPass:      untracedPassRule,
-	KindFactoryStall:      factoryStallRule,
-	KindTrackerUnanswered: trackerUnansweredRule,
-	KindForgeCertificate:  forgeCertificateRule,
-	KindUnrunCheck:        unrunCheckRule,
-	KindCapacityDegraded:  capacityDegradedRule,
-	KindKeptHeavyCheck:    keptHeavyCheckRule,
-	KindLaneHumanBlock:    laneHumanBlockRule,
-	KindDocumentApproval:  documentApprovalRule,
-	KindUnreadableRun:     unreadableRunRule,
-	KindCapacityBlocked:   capacityBlockedRule,
-	KindMergeQueueOverdue: mergeQueueOverdueRule,
-	KindConcern:           concernRule,
-	KindEpicStepNotTaken:  epicStepNotTakenRule,
-	KindStoppage:          stoppageRule,
-	KindFollowUp:          followUpRule,
-	KindEmptySlot:         emptySlotRule,
-	KindStaleBuild:        staleBuildRule,
-	KindHeldDocument:      heldDocumentRule,
+	KindAmendment:                amendmentRule,
+	KindCarriedItem:              carriedItemRule,
+	KindReports:                  reportsRule,
+	KindAmendmentQueue:           amendmentQueueRule,
+	KindOwedStep:                 owedStepRule,
+	KindPublication:              publicationRule,
+	KindDegradedService:          degradedServiceRule,
+	KindFailingTask:              failingTaskRule,
+	KindConfigMismatch:           configMismatchRule,
+	KindServiceCopies:            serviceCopiesRule,
+	KindHold:                     holdRule,
+	KindDirective:                directiveRule,
+	KindOutage:                   outageRule,
+	KindStall:                    stallRule,
+	KindHeldWork:                 heldWorkRule,
+	KindOperatorAction:           operatorActionRule,
+	KindAddressedReport:          addressedReportRule,
+	KindProductDecision:          productDecisionRule,
+	KindHumanGate:                humanGateRule,
+	KindUntracedPass:             untracedPassRule,
+	KindFactoryStall:             factoryStallRule,
+	KindTrackerUnanswered:        trackerUnansweredRule,
+	KindForgeCertificate:         forgeCertificateRule,
+	KindUnrunCheck:               unrunCheckRule,
+	KindCapacityDegraded:         capacityDegradedRule,
+	KindKeptHeavyCheck:           keptHeavyCheckRule,
+	KindLaneHumanBlock:           laneHumanBlockRule,
+	KindDocumentApproval:         documentApprovalRule,
+	KindUnreadableRun:            unreadableRunRule,
+	KindCapacityBlocked:          capacityBlockedRule,
+	KindMergeQueueOverdue:        mergeQueueOverdueRule,
+	KindConcern:                  concernRule,
+	KindEpicStepNotTaken:         epicStepNotTakenRule,
+	KindConversationTurnTooLarge: conversationTurnTooLargeRule,
+	KindStoppage:                 stoppageRule,
+	KindFollowUp:                 followUpRule,
+	KindEmptySlot:                emptySlotRule,
+	KindStaleBuild:               staleBuildRule,
+	KindHeldDocument:             heldDocumentRule,
 }
 
 // HasRule reports whether the registry keeps a rule for a kind.
@@ -843,6 +844,15 @@ func concernRule(Record) (Answer, bool) {
 // role it moved up from, which is woken for it again.
 func epicStepNotTakenRule(r Record) (Answer, bool) {
 	return roleOwned(r.Role, "take the step the epic waits on, or send it back to the role it moved up from; no pass starts for it on its own", "yoyo epic send-back")
+}
+
+// conversationTurnTooLargeRule is the harness's: the parts of the turn that
+// never give way are the role's instructions, the picture's fixed sections and
+// the turn's own message and evidence, all of which the harness composed or
+// bounded, so a turn they alone make too large is a defect in the harness that
+// waiting will not end. The first turn the provider serves clears it.
+func conversationTurnTooLargeRule(Record) (Answer, bool) {
+	return owned(MoverHarness, "fix what makes the conversation's turn too large to send", "harness fix")
 }
 
 // followUpRule is the owner the follow-up recorded. The operator is that owner

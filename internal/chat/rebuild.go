@@ -36,6 +36,7 @@ import (
 	"strings"
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
+	"github.com/mason-bryant/yoyodyne/internal/contextbundle"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/modelfailover"
 )
@@ -218,20 +219,150 @@ func (s *Session) rebuiltPrompt(systemPrompt, prompt, why string) (string, error
 	// here rather than inheriting a pass it was not part of. Anything recognizably
 	// sensitive leaves the harness once per invocation, and a crossing is one more
 	// invocation to a provider that has never seen any of it.
-	rebuilt := execution.NewRedactor(s.options.RedactValues...).Redact(s.rebuiltContext(events, why))
+	redactor := execution.NewRedactor(s.options.RedactValues...)
+	briefing := s.workingBriefing()
+	rebuilt := redactor.Redact(s.rebuiltContext(events, why, briefing, s.rebuildMessageBudget(), false))
 	if rebuilt == "" {
 		// A conversation with nothing recorded is one whose first turn is being
 		// taken, and its prompt already carries the briefing. There is nothing to
 		// rebuild and nothing missing, so the request stands as it is.
 		return prompt, nil
 	}
-	if len(rebuilt)+len(systemPrompt)+len(prompt) > MaxTurnInputBytes {
-		return prompt, fmt.Errorf(
-			"the rebuilt context and this turn are %d bytes together, limit is %d",
-			len(rebuilt)+len(systemPrompt)+len(prompt), MaxTurnInputBytes)
+	var fitted *briefingFit
+	if room := MaxTurnInputBytes - len(systemPrompt) - len(prompt); len(rebuilt) > room {
+		rebuilt, fitted, err = s.fitRebuild(events, why, briefing, room, redactor)
+		if err != nil {
+			return prompt, err
+		}
 	}
-	s.rebuiltFrom = &rebuildInput{systemPrompt: systemPrompt, prompt: prompt, why: why}
+	s.rebuiltFrom = &rebuildInput{systemPrompt: systemPrompt, prompt: prompt, why: why, fitted: fitted}
 	return rebuilt + prompt, nil
+}
+
+// fitRebuild makes a rebuild that does not fit beside the turn within
+// MaxTurnInputBytes smaller until it does, rather than refusing the turn: a
+// refusal here is met again by every later turn, because each rebuilds the same
+// record, so it would leave the conversation unable to take a turn at all.
+//
+// The picture gives way first, section by section in contextbundle.GiveWayOrder,
+// because nearly all of a rebuild is the picture: what has been said is already
+// held to maxRebuiltContextBytes, so dropping it frees little and costs the role
+// the thread of its own conversation. Only where the picture's fixed sections
+// alone still do not fit does what has been said give way too, oldest first.
+// Both say in the rebuild what they left out. Only the request is changed; the
+// conversation's record, and every write, proposal and question waiting on it,
+// stay as they are.
+//
+// Where nothing left may give way, the turn is refused with a RebuildTooLarge
+// naming the size of each part.
+func (s *Session) fitRebuild(events []execution.Event, why, briefing string, room int, redactor execution.Redactor) (string, *briefingFit, error) {
+	messages := s.rebuildMessageBudget()
+	render := func(picture string, budget int, shortened bool) string {
+		return redactor.Redact(s.rebuiltContext(events, why, picture, budget, shortened))
+	}
+	rebuilt := render(briefing, messages, false)
+	shortest := briefing
+	var fitted *briefingFit
+	if briefing != "" {
+		target := len(briefing) - (len(rebuilt) - room)
+		for attempt := 0; attempt < maxBriefingFitAttempts && target > 0; attempt++ {
+			fit := contextbundle.FitProductContext(briefing, target)
+			if !fit.Fits {
+				break
+			}
+			rebuilt = render(fit.Text, messages, true)
+			if len(rebuilt) <= room {
+				return rebuilt, &briefingFit{full: briefing, text: fit.Text, sections: fit.Sections}, nil
+			}
+			// Redaction can make the text longer than its bytes before it; take
+			// off what is left over and fit again.
+			target -= len(rebuilt) - room
+		}
+		fit := contextbundle.FitProductContext(briefing, 0)
+		shortest = fit.Text
+		fitted = &briefingFit{full: briefing, text: fit.Text, sections: fit.Sections}
+	}
+	for {
+		rebuilt = render(shortest, messages, fitted != nil)
+		if len(rebuilt) <= room {
+			if messages < s.rebuildMessageBudget() {
+				// Keep the smaller allowance, so a later shortening of this
+				// turn starts from it rather than from the default.
+				s.rebuiltMessageBytes = messages
+				if messages == 0 {
+					s.rebuiltMessageBytes = -1
+				}
+			}
+			return rebuilt, fitted, nil
+		}
+		if messages <= 0 {
+			break
+		}
+		messages /= 2
+	}
+	return "", nil, &RebuildTooLarge{
+		TotalBytes: len(rebuilt) + MaxTurnInputBytes - room, LimitBytes: MaxTurnInputBytes,
+		RebuiltBytes: len(rebuilt), PictureBytes: len(shortest), FullPictureBytes: len(briefing),
+		TurnBytes: MaxTurnInputBytes - room,
+	}
+}
+
+// fitTurnBriefing is the turn's prompt with the picture it carries shortened
+// until the turn fits within MaxTurnInputBytes beside the system prompt, and
+// the prompt unchanged where it already fits or carries no picture. A
+// conversation's first turn carries the whole picture, and so does a turn
+// after a refresh with no earlier picture to compare against; a picture past
+// the limit would otherwise refuse that turn and every one after it. The
+// sections give way in contextbundle.GiveWayOrder and are listed at the
+// picture's end with how to read each in full; the standing goals and the
+// fixed sections never give way. Where even those do not fit, the prompt comes
+// back with the picture at its shortest and the caller refuses the turn.
+func (s *Session) fitTurnBriefing(systemPrompt, prompt string) string {
+	s.turnFitted = nil
+	room := MaxTurnInputBytes - len(systemPrompt)
+	if len(prompt) <= room {
+		return prompt
+	}
+	found, full := s.briefingIn(prompt)
+	if found == "" {
+		return prompt
+	}
+	at := strings.Index(prompt, found)
+	target := len(found) - (len(prompt) - room)
+	for attempt := 0; attempt < maxBriefingFitAttempts && target > 0; attempt++ {
+		fit := contextbundle.FitProductContext(full, target)
+		if !fit.Fits {
+			break
+		}
+		fitted := prompt[:at] + fit.Text + prompt[at+len(found):]
+		if len(fitted) <= room {
+			s.turnFitted = &briefingFit{full: full, text: fit.Text, sections: fit.Sections}
+			return fitted
+		}
+		target -= len(fitted) - room
+	}
+	shortest := contextbundle.FitProductContext(full, 0)
+	return prompt[:at] + shortest.Text + prompt[at+len(found):]
+}
+
+// RebuildTooLarge is a turn whose rebuilt conversation does not fit beside the
+// turn within MaxTurnInputBytes even with every section of the picture that may
+// give way left out and nothing that has been said carried. It names each
+// part's size, because what has to change is one of them: most often the turn's
+// own message and evidence, or the role's instructions.
+type RebuildTooLarge struct {
+	TotalBytes       int
+	LimitBytes       int
+	RebuiltBytes     int
+	PictureBytes     int
+	FullPictureBytes int
+	TurnBytes        int
+}
+
+func (e *RebuildTooLarge) Error() string {
+	return fmt.Sprintf("the rebuilt context and this turn are %d bytes together, limit is %d, with every section of the picture that may give way left out and nothing said earlier carried: "+
+		"the rebuilt context is %d bytes, of which the picture's fixed sections are %d (%d in full), and the role's instructions with this turn's message and evidence are %d bytes",
+		e.TotalBytes, e.LimitBytes, e.RebuiltBytes, e.PictureBytes, e.FullPictureBytes, e.TurnBytes)
 }
 
 // rebuildInput is what a turn's rebuild was made from: the turn's own prompt
@@ -242,6 +373,9 @@ type rebuildInput struct {
 	systemPrompt string
 	prompt       string
 	why          string
+	// fitted is the picture as the rebuild carried it, where the rebuild had
+	// to shorten it to fit beside the turn; nil where it carried it whole.
+	fitted *briefingFit
 }
 
 // rebuildMessageBudget is what this turn's rebuild may spend on what has been
@@ -297,12 +431,20 @@ const (
 	sessionCompacted = "Its provider session had grown too large to keep sending, so the harness compacted it: this turn is served in a fresh session and none of the old one reaches you."
 )
 
+// rebuiltPictureShortened is what a rebuild says where its picture was cut to
+// fit beside the turn. The list at the end of the picture names each section
+// that gave way and how to read it in full.
+const rebuiltPictureShortened = "The picture below was too large to carry whole beside your instructions and this turn within what one turn may hold, so the harness shortened it: the sections listed at its end gave way, and each can be read in full with a repository read. Only this request is shortened. Your memories, the documents you have written that are held or waiting, your undecided proposals, your unanswered questions and the conversation's own record are kept as they were."
+
 // rebuiltContext is what the provider is told before the turn itself: which
 // conversation this is and why it is being handed this at all, the picture the
 // conversation is working from, and the account of what has been said.
-func (s *Session) rebuiltContext(events []execution.Event, why string) string {
-	said := recordedMessages(events, s.rebuildMessageBudget())
-	briefing := s.workingBriefing()
+//
+// briefing is the picture to carry, and budget what may be spent on what has
+// been said. shortened says the picture was cut to fit beside the turn, which
+// the rebuild then says in its opening, beside the list at the picture's end.
+func (s *Session) rebuiltContext(events []execution.Event, why, briefing string, budget int, shortened bool) string {
+	said := recordedMessages(events, budget)
 	if said == "" && briefing == "" {
 		return ""
 	}
@@ -311,6 +453,9 @@ func (s *Session) rebuiltContext(events []execution.Event, why string) string {
 	rebuilt.WriteString(fmt.Sprintf(
 		"You are continuing conversation %s, which has taken %d turn(s) so far. %s What follows is assembled from the harness's own durable record of the conversation, and it is the whole of what you have.\n\n",
 		s.state.ConversationID, s.state.Turns, why))
+	if shortened {
+		rebuilt.WriteString(rebuiltPictureShortened + "\n\n")
+	}
 	if briefing != "" {
 		rebuilt.WriteString(briefing)
 		rebuilt.WriteString("\n")

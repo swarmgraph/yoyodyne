@@ -139,7 +139,7 @@ func problemKindOf(a Attention) ProblemKind {
 	switch a.Kind {
 	case AttentionDegradedService, AttentionFailingTask, AttentionConfigMismatch, AttentionServiceCopies,
 		AttentionTrackerUnanswered, AttentionForgeCertificate, AttentionUnrunCheck, AttentionUnreadableRun,
-		AttentionUntracedPass:
+		AttentionUntracedPass, AttentionTurnTooLarge:
 		return ProblemBroken
 	case AttentionStall, AttentionFactoryStall, AttentionOwedStep, AttentionPublication, AttentionKeptHeavyCheck, AttentionMergeQueueOverdue,
 		AttentionEpicStepNotTaken:
@@ -235,6 +235,8 @@ func problemFacts(a Attention) (since, latest time.Time, count, runs, waiting in
 		return a.QueueOverdue.Since, time.Time{}, 0, 0, 0
 	case a.EpicStep != nil:
 		return a.EpicStep.Since, a.EpicStep.Raised, 0, 0, 0
+	case a.TurnTooLarge != nil:
+		return a.TurnTooLarge.Refused.FirstAt, a.TurnTooLarge.Refused.At, a.TurnTooLarge.Refused.Refusals, 0, 0
 	case a.OwedStep != nil:
 		return a.OwedStep.EndedAt, time.Time{}, 0, 1, 0
 	case a.Publication != nil:

@@ -224,6 +224,13 @@ type Conversation struct {
 	// while one is already recorded is therefore the second in a row, and is
 	// escalated rather than woken for; see TrackerRefusal.
 	RefusedBlock *TrackerRefusal `json:"refused_block,omitempty"`
+	// TurnTooLarge is the latest turn of this conversation that was not sent
+	// because, with everything that may be shortened shortened, it was still past
+	// the limit on one turn's input. Status lists it as a problem, naming the role
+	// and the sizes, because every later turn of the conversation meets the same
+	// refusal until what makes it too large changes. The first turn the provider
+	// serves clears it.
+	TurnTooLarge *TurnTooLarge `json:"turn_too_large,omitempty"`
 	// ContextGatheredAt is when the picture of the product the agent is working
 	// from was assembled, and ContextCommit is the repository commit it was
 	// assembled against. They are durable because the process that briefed the
@@ -1017,6 +1024,19 @@ func (c *Conversation) Hold(held HeldProviderSession) {
 	if held.Model != "" {
 		c.Backend, c.ProviderModel, c.AccountAlias, c.ProviderEffort = held.Backend, held.Model, held.AccountAlias, held.Effort
 	}
+}
+
+// TurnTooLarge is a conversation's turns refused as too large to send. FirstAt
+// is the first of the refusals in a row and At the latest; Refusals counts them.
+// RequestBytes and LimitBytes are the latest refusal's size and the limit it
+// was held to, and Problem its own words, bounded.
+type TurnTooLarge struct {
+	FirstAt      time.Time `json:"first_at"`
+	At           time.Time `json:"at"`
+	Refusals     int       `json:"refusals"`
+	RequestBytes int       `json:"request_bytes"`
+	LimitBytes   int       `json:"limit_bytes"`
+	Problem      string    `json:"problem"`
 }
 
 // MaxPassCarriedForwardBytes bounds the account one recurring turn carries to
