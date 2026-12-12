@@ -9,9 +9,10 @@ covers:
     - internal/readmodel/spend.go
     - internal/readmodel/ownerinterventions.go
     - internal/intervention
-checked_at: a1d0687f245e3b5a9d16b474958bd836b7a7eb6b
+checked_at: 27573490429f3b649631105da39cb4239b89a66b
+parent: overview
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
@@ -19,12 +20,14 @@ changed:
     reason: 'yoyodyne-fq4h: the cost-reduction design is being placed under this part by a revision waiting for the development manager. A parent must link to what sits under it, so this adds the link down now, and that placement can land without failing the tree check. Every other line of the section and the covered code are unchanged from main a1d0687f.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-09T02:43:54.279596Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5806, for document-5806.1 under the automatic approval policy
+    at: 2026-12-12T10:25:59.756575Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5869, for document-5869.1 under the automatic approval policy
 ---
 # Cost: how spend is recorded, kept apart by kind, and counted by the week
+
+Part of: overview
 
 ## What the part does
 
