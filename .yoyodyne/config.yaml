@@ -73,6 +73,7 @@ product:
     - docs/guides/configuration/artifacts.md
     - docs/guides/configuration/protected-paths-and-proposals.md
     - docs/guides/documents/writing-a-document.md
+    - docs/guides/documents/keeping-documents-true.md
     - docs/guides/configuration/goals.md
     - docs/guides/configuration/runs.md
     - docs/guides/configuration/scheduling.md

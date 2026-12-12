@@ -5800,7 +5800,7 @@ another document in the document tree is at needs update, with each
 contradiction quoted under it, both passages and the commit they were read at,
 and the summary counts how many there are; the number beside the main page's
 link says how many of those due contradict another document
-([the artifacts guide](artifacts.md#contradictions-between-a-document-and-the-documents-above-and-below-it)).
+([keeping documents true of the code](guides/documents/keeping-documents-true.md#contradictions-between-a-document-and-the-documents-above-and-below-it)).
 Above the tree, a choice shows every
 document, only those needing review, only those needing an update, or those
 needing either, and a switch beside it shows only what can be worked now; while
@@ -5820,7 +5820,7 @@ terminal, `due` with what each last check found and the week's budget,
 `yoyo document check <id>` checks one document by hand, `yoyo status`
 counts them, those held until epic mode ends, and the code with no part
 description in one line, and
-[the artifacts guide](artifacts.md#what-a-document-covers) says how a
+[keeping documents true of the code](guides/documents/keeping-documents-true.md#what-a-document-covers) says how a
 document records the code it covers and how the quick check after each landing
 decides its state.
 

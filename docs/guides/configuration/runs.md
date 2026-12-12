@@ -662,7 +662,7 @@ intent:
 `yoyo artifact check` reads every governed document, its index, the links
 written in them, and the document tree under the overview, and exits non-zero
 on a document that is malformed or a tree rule that is ready to hold
-([the document tree check](../../artifacts.md#the-document-tree-check)).
+([the document tree check](../documents/keeping-documents-true.md#the-document-tree-check)).
 `yoyo goals check` reads the goals the same way `yoyo goals list` does and exits
 non-zero when a goals document could not be read, a goal is not linked to the
 brief, or a goal is not written on one line.
