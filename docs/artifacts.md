@@ -1438,14 +1438,27 @@ That every link outside `docs/history` resolves is the link check's, which
 
 While any document has no parent, the tree rules are logged and fail nothing,
 so documents are placed one landing at a time. From the landing that places the
-last one they fail `make test`, except two that stay reported only: how many
+last one they fail `make test`, except three that stay reported only: how many
 code files no part description covers (every tracked file outside `docs/` but
-tests and testdata folders), and a `Part of` line that no longer matches, which
-the harness mends. The history rule fails from the start. A checkout made
+tests and testdata folders), a `Part of` line that no longer matches, which
+the harness mends, and a parent missing its link down to a child, because a new
+document and that link land separately and whichever lands first would
+otherwise fail. The history rule fails from the start. A checkout made
 without its whole history that lacks the commit creating `docs/history`, as a
 CI checkout usually is, says it could not tell whether a commit edited a file
 there and checks only what is uncommitted; the merge queue's checks run with the
 whole history, so they hold the rule on every landing.
+
+`yoyo artifact check` runs the same check for any project, in any language,
+since it needs only the documents and Git. It fails on what `make test` fails
+on, with one more rule reported only: that no code file is covered by two part
+descriptions, because a code change can break it and a document landing failing
+over a code change would hold up an unrelated document. Each finding names the
+role that owns the document to fix. While a document is still to place it says
+how many are left, and everything it found that fails nothing now is listed
+after the defects under "the document tree check reports". In a directory Git
+cannot read a commit in, the rules that need Git are named as not checked
+rather than passed.
 
 `yoyo document tree` prints the tree from the overview down, and
 `yoyo document tree <id>` from that document down under its own `Part of` line.

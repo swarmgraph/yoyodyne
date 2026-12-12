@@ -448,8 +448,11 @@ its file does not carry is still its owner's.
 
 Where the escalated ones do fail is `yoyo artifact check`, which reads the
 artifacts, the goals stated in them, the invariants, the index at the door of
-each home, and every Markdown link written in a protected file, and exits
-non-zero on any defect in them. It decides which links are its own by asking
+each home, every Markdown link written in a protected file, and the document
+tree, and exits non-zero on any defect in them. Of the tree's rules it fails
+what `TestThisRepositoryDocumentTreeHolds` fails, except that no code file is
+covered by two part descriptions, which it reports only, because a code change
+can break it. It decides which links are its own by asking
 `governeddoc.Protected`, the same question the escalation is decided by, so a
 defect escalated here is never one it passes over. It is the command the index
 at the door of each home tells an owner to run after editing there — the index

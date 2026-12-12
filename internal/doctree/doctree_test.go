@@ -165,9 +165,6 @@ func TestOnceEveryDocumentIsPlacedEachTreeRuleFails(t *testing.T) {
 			f.put("docs/designs/b.md", "b", "design", "a", nil, "[a](a.md)\n")
 			f.put("docs/designs/c.md", "c", "design", "a", nil, "Words.\n")
 		},
-		RuleChildLink: func(f *fixture) {
-			f.put("docs/designs/unlinked.md", "unlinked", "design", "merge-queue", nil, "Words.\n")
-		},
 		RuleSize: func(f *fixture) {
 			f.put("docs/overview.md", "overview", "overview", "", nil, "[The merge queue](parts/merge-queue.md)\n"+strings.Repeat("x", OverviewLimit))
 		},
@@ -193,6 +190,42 @@ func TestOnceEveryDocumentIsPlacedEachTreeRuleFails(t *testing.T) {
 				t.Fatalf("failing = %v, want one for %q", rules(report.Failing()), rule)
 			}
 		})
+	}
+}
+
+// A new document and its parent's line linking down to it land separately, so
+// whichever lands first would break a rule: the link that a parent misses is
+// listed and never fails, in this repository or any other
+// (docs/designs/document-tree-for-every-project.md, decision 4).
+func TestAParentMissingItsLinkDownIsReportedAndNeverFails(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	f.put("docs/designs/unlinked.md", "unlinked", "design", "merge-queue", nil, "Words.\n")
+	report := Check(f.tree(t), tracked, History{})
+	if !report.Placed || !hasRule(report.Findings, RuleChildLink) {
+		t.Fatalf("placed = %v, findings = %v", report.Placed, rules(report.Findings))
+	}
+	if len(report.Failing()) != 0 || len(report.FailingDocuments()) != 0 {
+		t.Fatalf("failing = %v, failing documents = %v", rules(report.Failing()), rules(report.FailingDocuments()))
+	}
+}
+
+// A code change can make two part descriptions cover one file, so the check a
+// document landing runs reports that and never fails on it, while this
+// repository's own test still fails on it.
+func TestTwoPartDescriptionsCoveringOneFileFailOnlyThisRepositorysTest(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	f.put("docs/parts/other.md", "other", "part", "overview", []string{"internal/queue"}, partBody(""))
+	f.put("docs/overview.md", "overview", "overview", "", nil, "[q](parts/merge-queue.md) [o](parts/other.md)\n")
+	report := Check(f.tree(t), tracked, History{})
+	if !report.Placed || !hasRule(report.Failing(), RuleCoveredTwice) {
+		t.Fatalf("placed = %v, failing = %v", report.Placed, rules(report.Failing()))
+	}
+	if hasRule(report.FailingDocuments(), RuleCoveredTwice) {
+		t.Fatalf("failing documents = %v, want the rule reported only", rules(report.FailingDocuments()))
 	}
 }
 
