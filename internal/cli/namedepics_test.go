@@ -106,7 +106,7 @@ func TestEveryPartThatBeginsARunIsWiredTheDecisionOnTheNamedEpics(t *testing.T) 
 		t.Fatal(err)
 	}
 	wiredTo[maystart.JoiningJudgment] = []orchestrator.StartDecision{joiner.MayStart}
-	checker, err := epicChecks{parts, parts.runner}.checker()
+	checker, err := epicChecks{parts, parts.runner, nil}.checker()
 	if err != nil {
 		t.Fatal(err)
 	}
