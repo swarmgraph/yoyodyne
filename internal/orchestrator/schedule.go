@@ -1068,12 +1068,24 @@ func (p Pull) validate(needs pullNeeds) error {
 	return errors.Join(problems...)
 }
 
+// ended tells Ended, where set, that a run or pass of this session has ended.
+func (s Scheduler) ended() {
+	if s.Ended != nil {
+		s.Ended()
+	}
+}
+
 // Scheduler starts the work the harness chooses for itself, up to the
 // configured developer capacity, and waits for every run it started.
 type Scheduler struct {
 	// Open assembles one pull. It is called once per pull rather than once per
 	// scheduler, which is the whole of how a configuration change is picked up.
 	Open func(ctx context.Context) (Pull, error)
+	// Ended, where set, is told each time a run this session started, or a
+	// recurring pass or turn it took beside the pull, has ended. It is called on
+	// the session's own goroutine and decides nothing; the harness uses it to
+	// know a status picture it keeps between pulls may have changed.
+	Ended func()
 	// CarryOutStartWait bounds how long a pull waits to hear whether the decided
 	// recoveries it fired began, before giving a slot one of them handed back to
 	// the decisions behind it. Zero is carryOutStartWait; see carryoutstart.go.
@@ -2316,6 +2328,7 @@ func (s Scheduler) Schedule(ctx context.Context) (Schedule, error) {
 	// can take a run back differently from the others.
 	finish := func(done completed) {
 		running--
+		s.ended()
 		forgetStart(mine, schedule.Started[done.index].WorkItemID, done.index)
 		handedBack.forget(done.index)
 		settle(done)

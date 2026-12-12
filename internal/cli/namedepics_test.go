@@ -38,7 +38,7 @@ func TestEveryPartThatBeginsARunIsWiredTheDecisionOnTheNamedEpics(t *testing.T) 
 	if _, err := operator.Start(epicscope.Naming{Epic: "yoyodyne-9k1y", From: "terminal", Members: []string{"yoyodyne-9k1y.1"}}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	pull, err := openPull(configPath, io.Discard)
+	pull, err := openPull(configPath, io.Discard, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
