@@ -7,9 +7,10 @@ supports:
 covers:
     - internal/review
     - internal/separation
-checked_at: 411730a1e7028a04fe9e2e3d87c155fecf4f4f99
+checked_at: 1db5b2a97e88e38d7ebf9c267acd5e85d6393b4a
+parent: overview
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
@@ -17,12 +18,14 @@ changed:
     reason: 'Placing documents in the document tree (yoyodyne-fq4h): three documents name the independent review part as their parent, and it linked to none of them. The existing paragraph is kept word for word, and a list of links to the two decisions and the one guide is added. Read at main 411730a1e702. The rules section is not touched, because its separate revision waits on yoyodyne-yg62.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-09T01:36:17.021045Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5771, for document-5771.1 under the automatic approval policy
+    at: 2026-12-12T11:10:00.040224Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5873, for document-5873.1 under the automatic approval policy
 ---
 # Independent review
+
+Part of: overview
 
 ## What the part does
 
