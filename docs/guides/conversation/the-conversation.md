@@ -292,7 +292,7 @@ where the approved document is written into your checkout for you to commit. A
 project that keeps its intent in a separate companion repository has the run cut
 from that repository, and the document lands there. Whose
 approval it carries and the owning role are recorded in the document; see [writing a document from a
-conversation](../../artifacts.md#writing-a-document-from-a-conversation). A change that
+conversation](../documents/writing-a-document.md). A change that
 moves what the goals admit or refuse is still yours to decide, and it says so.
 
 ## The rest of this guide

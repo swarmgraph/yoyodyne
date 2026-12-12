@@ -5192,7 +5192,7 @@ and took something else. A pass took an item where one of its tracker actions
 changed the item, or where its account names the item in a finding it did
 something about; reading an item takes nothing. An item whose design or ruling
 the role finished, in a document its conversation keeps held for sending
-([a hold on sending](artifacts.md#writing-a-document-from-a-conversation)), was
+([a hold on sending](guides/documents/writing-a-document.md)), was
 taken too, and is said apart from items ruled: `taken, finished and HELD FOR
 SENDING as document-7.1, not yet ruled`, and `it took 2 of the 4, 1 of them
 HELD FOR SENDING rather than ruled`. An item the account lists as held with no
