@@ -259,7 +259,7 @@ which is the capacity it fills — be dedicated to the `reliability` label, and
 this is the block that does it, by giving the slot that seat fills a preference
 for the label. The block is the operator's to paste into the project's
 configuration by hand, because `.yoyodyne/` is a
-[protected path](artifacts.md#protected-paths-in-a-developers-change) no run may write, so
+[protected path](protected-paths-and-proposals.md#protected-paths-in-a-developers-change) no run may write, so
 a project whose file does not yet carry it has a reliability seat that is
 directed and not yet configured:
 

@@ -241,7 +241,7 @@ developer runs on Opus were 64% of $1,431: the largest spend line is developer
 runs that do not all need the developer's model, and the label already says
 which do. The block is the operator's to paste into the project's own
 configuration by hand, because `.yoyodyne/` is a
-[protected path](artifacts.md#protected-paths-in-a-developers-change) no run may write, so
+[protected path](protected-paths-and-proposals.md#protected-paths-in-a-developers-change) no run may write, so
 a project whose file does not yet carry it runs every item on the developer's
 configured model.
 
