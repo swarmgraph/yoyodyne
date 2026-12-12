@@ -167,7 +167,8 @@ execution:
   # 2026-11-26 ("let's reduce this down to 2 developer seats. One of them
   # should be epic mode").
   max_concurrent_developers: 2  # slot 1 no preference; slot 2 epic-mode (dedicated)
-  # docs/configuration.md, "A developer slot that prefers a label", explains
+  # docs/guides/configuration/scheduling.md, "A developer slot that prefers a
+  # label", explains
   # what a preference does and does not change: it selects what a slot pulls
   # first, and never what it may do.
   developer_slots:
@@ -198,8 +199,8 @@ execution:
   integration_retries_before_reconciliation: 2
   # Approved changes integrate through the harness's own merge queue, which
   # checks and has reviewed the change combined with main as it stands and
-  # lands exactly that: docs/configuration.md, "Integrating through a merge
-  # queue". Turned on by yoyodyne-ifd.429.59.7 once GitHub's own merge-queue
+  # lands exactly that: docs/guides/configuration/merge-queue-integration.md,
+  # "Integrating through a merge queue". Turned on by yoyodyne-ifd.429.59.7 once GitHub's own merge-queue
   # requirement was taken off main; were that requirement to come back, every
   # approved change would be held, not merged, until it is removed again or
   # this is set back to false. Setting it to false admits nothing new, lets
@@ -212,7 +213,8 @@ execution:
   # failing the run. Nothing here is a fault in the change, so a relaunch spends
   # no repair attempt. A run that spends this budget stops and records a blocker.
   transient_relaunches_before_blocking: 2
-  # Checks on CI (yoyodyne-ifd.429.76, docs/configuration.md, "Checks on CI"):
+  # Checks on CI (yoyodyne-ifd.429.76, docs/guides/configuration/where-checks-run.md,
+  # "Checks on CI"):
   # a run's checks before review are the short local ones below, then the
   # harness pushes the candidate and waits for GitHub's required checks on that
   # exact commit. The local check is formatting, vet, a build, and the tests only
@@ -267,7 +269,8 @@ execution:
   # time limit. These are the ruled starting numbers, not measured ones: once
   # "yoyo heavy-checks measurements" proposes numbers from enough real launches,
   # the development manager applies them here through a reviewed change.
-  # docs/configuration.md, "How many of a heavy check may run at once".
+  # docs/guides/configuration/where-checks-run.md, "How many of a heavy check
+  # may run at once".
   heavy_checks:
     make race: 1
     make test: 2
@@ -471,8 +474,8 @@ approvals:
 # nothing reaches the forge on narrowed checks. The unset-only default runs the
 # whole module wherever the harness did not set the variable, and the Makefile
 # widens to the whole module for a change it cannot narrow; the Makefile's race
-# target says when, and docs/configuration.md, "Where the whole suite runs",
-# says how the two passes fit.
+# target says when, and docs/guides/configuration/where-checks-run.md, "Where
+# the whole suite runs", says how the two passes fit.
 checks:
   - make fmtcheck
   - make test CHANGED_GO_PACKAGES="${YOYODYNE_CHANGED_GO_PACKAGES-./...}"
@@ -488,8 +491,8 @@ checks:
 # "FAIL<tab>import/path" for the package; the module path is taken off that to
 # give the package's directory. A failure naming no test, such as a package that
 # did not build or a test binary that timed out, cannot be read this way, and
-# the record says so. docs/configuration.md, "Naming a failed check's failing
-# tests", says how a reading is written.
+# the record says so. docs/guides/configuration/runs.md, "Naming a failed
+# check's failing tests", says how a reading is written.
 failing_tests:
   - checks: [make test, make race, make test-macos]
     test: '^\s*--- FAIL: (?P<test>[^\s/]+)'
@@ -502,7 +505,8 @@ failing_tests:
 # each merge-queue candidate (yoyodyne-ifd.429.142) without losing it. Decided by
 # the Lead Product Manager on 2026-11-16 (report-e0f46040, for
 # yoyodyne-ifd.429.190), under the queue-speed fixes the operator agreed on
-# 2026-11-15. docs/configuration.md, "The checks run on main", says how it runs.
+# 2026-11-15. docs/guides/configuration/where-checks-run.md, "The checks run on
+# main", says how it runs.
 main_checks:
   - make race
 
@@ -528,7 +532,8 @@ merge_queue_race_check: make race CHANGED_GO_PACKAGES="${YOYODYNE_CHANGED_GO_PAC
 # document landing changes only Markdown in those homes, so it cannot introduce
 # a data race, and the race detector would rerun the same document tests
 # several times slower.
-# docs/configuration.md, "The document checks", says what the list does.
+# docs/guides/configuration/runs.md, "The document checks", says what the list
+# does.
 document_checks:
   - make doccheck
 
@@ -567,8 +572,9 @@ environments:
     test: make dashboard-browser
     time_limit: 15m
 
-# MCP servers the harness calls on the roles' behalf (docs/configuration.md,
-# "MCP servers"). The git server is the operator's choice of 2026-11-15 for the
+# MCP servers the harness calls on the roles' behalf
+# (docs/guides/configuration/conversations-and-reach.md, "MCP servers, and the
+# tools each agent may ask for"). The git server is the operator's choice of 2026-11-15 for the
 # real-server trial: read tools only, confined to this repository. It is
 # installed once with `uv tool install mcp-server-git==2026.11.11`, because a
 # first start under uvx fetches it for longer than a call's one-minute limit.

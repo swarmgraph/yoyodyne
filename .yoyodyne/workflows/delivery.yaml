@@ -5,7 +5,8 @@
 # under `.yoyodyne/workflows/<workflow id>.yaml` is read in place of the one the
 # build ships, nothing is merged between the two, and a copy that does not
 # compile stops the run that would have executed it rather than quietly falling
-# back to anything. docs/configuration.md#running-a-work-item-against-the-workflow-definition
+# back to anything.
+# docs/guides/configuration/publishing.md#running-a-work-item-against-the-workflow-definition
 # says what a copy may change and what it may not.
 #
 # It is the built-in verbatim today, so that adopting it changed the sequence
