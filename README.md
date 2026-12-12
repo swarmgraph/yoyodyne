@@ -398,7 +398,7 @@ Nothing is left in your checkout for you to commit. The exception is a project
 with no reviewer configured: there the document is written into your checkout and
 committing it is yours. A project that keeps its intent in a separate companion
 repository has the run cut from that repository, and the document lands in it. [Writing a document from a
-conversation](docs/artifacts.md#writing-a-document-from-a-conversation) has the
+conversation](docs/guides/documents/writing-a-document.md) has the
 rest. Goals are what work is admitted against, so without them it will ask you
 for one.
 
