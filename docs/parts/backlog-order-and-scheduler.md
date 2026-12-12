@@ -7,9 +7,10 @@ supports:
 covers:
     - internal/backlog
     - internal/developerslot
-checked_at: 079823c3253c5aba602232fbc7386c21ada01359
+checked_at: 0d99ca86fcf05dabb2052cd7a1ddc21d16510ca2
+parent: overview
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
@@ -17,12 +18,14 @@ changed:
     reason: Part of placing documents in the document tree (yoyodyne-fq4h). Six documents name this part as their parent, and it linked to none of them. This adds one point listing them under 'What it connects to' and leaves the existing points word for word. Checked against main at 079823c3253c.
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-09T01:42:32.030337Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5777, for document-5777.1 under the automatic approval policy
+    at: 2026-12-12T06:20:05.920429Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5834, for document-5834.1 under the automatic approval policy
 ---
 # Backlog order and scheduler: which ready item a free developer seat takes next, and whether it may start
+
+Part of: overview
 
 ## What the part does
 
