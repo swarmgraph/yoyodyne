@@ -73,7 +73,7 @@ role's reason. While epic mode is on, work of an epic that moved up to her
 because two passes of the role that carried it left it as it was can go back to
 that role with `send-back`, naming the item and her reason: that role is woken for
 it again with its count of passes started over, and the item is noted
-([operations](../../operations.md) has the rules, and `yoyo epic send-back` is yours).
+([which epics the factory works on](../epic-mode/which-epics-the-factory-works-on.md#which-epics-the-factory-works-on) has the rules, and `yoyo epic send-back` is yours).
 An item you raised on
 purpose stays where you put it: the Lead Product Manager records it with
 `operator_raised`, quoting your own words from a message you sent, and the
