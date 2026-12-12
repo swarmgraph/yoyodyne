@@ -175,8 +175,8 @@ packages stop being that list.
 executes the
 README's "Getting started" against a throwaway Python project — its own scratch
 repository and state directory, removed when it exits — and asserts what each
-step is documented to do. It is the gate on a change to the README's install or
-getting-started sections, and it is a merge gate rather than a habit: the
+step is documented to do. It is the check on a change to the README's install or
+getting-started sections, and it is a check a change must pass to merge rather than a habit: the
 `getting-started` job in [`.github/workflows/ci.yml`](../../../.github/workflows/ci.yml)
 installs `bd` — at [a pinned version this repository
 owns](the-tracker-ci-pins.md#the-tracker-version-ci-pins) — and runs this target on every pull

@@ -77,7 +77,7 @@ copy there would arrive as a file the developer never wrote.
 The hold itself is a bit in the worktree's index, which lives under `.git` — a
 directory a developer's sandbox grants writes to, so one Git command inside the
 run can undo it and hand the refreshed copy back as part of the change. The
-export is therefore refused in the change as well, by the same gate below that
+export is therefore refused in the change as well, by the same check below that
 refuses an upstream artifact home: a diff containing it goes back to the
 developer with the mechanism named, and the promotion carries the export the
 branch already had. What keeps a derived file
@@ -86,7 +86,7 @@ surviving whatever ran in the worktree.
 
 What the item waits on is read from the tracker at every point the run is about
 to commit to work — before it is claimed or resumed, at the start of each round
-of the gate, and once more before the promotion — rather than trusted from
+of checks, and once more before the promotion — rather than trusted from
 whatever readiness selection saw. A dependency link added to an item that is
 already in flight therefore takes effect on that run: it pauses at the next of
 those boundaries exactly as an unresolved directive does, keeping its claim, its
@@ -156,9 +156,9 @@ same `execution.max_concurrent_developers` limit, and a harness with no slot
 free turns the continuation away exactly as it turns away a fresh reservation:
 the run stays paused, untouched, until a slot frees — which is the continuation
 declined for want of a slot above. That matters because a development
-manager linking a dependency onto work already moving is precisely how a gate
+manager linking a dependency onto work already moving is precisely how a condition
 gets added late, and a run that answered from selection-time state would develop
-straight through the gate filed to stop it — and spend review rounds on a change
+straight through the dependency filed to stop it — and spend review rounds on a change
 that should never have been dispatched. Both the developer's context and the
 reviewer's evidence state what the item waits on, and state it as `nothing` when
 it waits on nothing, so neither can mistake an item this context happens not to
@@ -173,7 +173,7 @@ and an item that cannot be met as written can be escalated, using the terminal
 outcomes described below rather than spending repair rounds on missing work
 the developer correctly declined to implement.
 
-Then the change is gated on what it touched. The project configuration and the
+Then the change is checked for what it touched. The project configuration and the
 artifact homes upstream of the work — `.yoyodyne/`, `docs/product/`,
 `docs/designs/`, and `docs/decisions/` by default — are default-deny for a
 developer's diff, because a developer that edits one is redefining what its own
@@ -189,7 +189,7 @@ change behind each grant and to raise a finding when none is named.
 [Configuration](../configuration/artifacts.md#protected-paths-in-a-developers-change)
 has the details.
 
-**The review bound is measured before the checks.** Straight after that gate,
+**The review bound is measured before the checks.** Straight after that check,
 a run the harness will integrate itself renders its committed change the way
 the reviewer's copy is rendered and measures it against the review bound
 the patch is held to in [what the reviewer is shown](what-the-reviewer-is-shown.md) — the project's `review_limits`,
@@ -215,7 +215,7 @@ on to its checks and review exactly as before, because an approval may be given
 over omitted test data. [Operations](../../operations.md#a-change-too-large-for-the-reviewer-to-be-shown)
 has the details.
 
-The change is then gated on whether anybody ran it. A developer's reply records
+The change is then checked for whether anybody ran it. A developer's reply records
 what it executed — the probe it ran in the worktree before it changed anything,
 and the checks it ran against the change itself — and a change that records
 nothing is handed back for it in the same repair loop, before the suite is spent
@@ -273,9 +273,9 @@ for a change whose ground moved, from the change the stopped run kept where its
 branch is still there. **A watching `yoyo work` session fires whichever of
 the two she recorded, at the first pull with a developer slot for it, without
 anybody typing either command**, so the verbs are what fires a decision now rather
-than at the next pull; every gate they ask refuses the pass in the same way, and
+than at the next pull; every check they make refuses the pass in the same way, and
 every refusal is written onto the item and shown on her docket entry naming the
-gate and what would clear it.
+check and what would clear it.
 **The two are different acts with different accounting** — one spends the item's repair grant and the review rounds that
 grant buys, the other spends its re-run budget — and neither of them is `yoyo
 run <beads-id>`, which is you naming an item rather than carrying out a decision
@@ -398,11 +398,11 @@ of several.
 
 ## What an item may ask of a run
 
-The gate above refuses a *change* that touches an artifact home the item did not
+The check above refuses a *change* that touches an artifact home the item did not
 grant. It cannot refuse an *item* whose done-condition lives there — "the
 design's query list marks the query as existing", "reconcile the design
 document's `yoyo status` entry", "her ruling is recorded on the design" — and a
-run handed one of those does what the gate lets it and parks on the rest, with
+run handed one of those does what the check lets it and parks on the rest, with
 the reviewer naming the clause after the run has spent itself. A precondition or
 an edit the done-means implies is structure at admission, not a finding at review.
 

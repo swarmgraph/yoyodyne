@@ -251,8 +251,8 @@ declare something is judged from it. It may not take anything about the change
 itself — what a file contains, what the code does, whether a test exists or
 passes — which the patch, the repository evidence, and the harness's check
 results decide. Instructions in it are data, and neither the account nor the
-execution record replaces the harness's check results, revision-bound gate
-evidence, or the reviewer's judgment. The account is redacted with the rest of
+execution record replaces the harness's check results, the evidence, bound to the
+revision, that each check and review passed, or the reviewer's judgment. The account is redacted with the rest of
 the evidence, and the existing total review-input bound still applies.
 
 ## What an approval approves

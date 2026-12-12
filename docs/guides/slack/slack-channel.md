@@ -110,7 +110,7 @@ Into the work item's thread, as they happen:
 - what the landing checks made of the commit the run landed, once the run is
   over: a green landing is an ordinary fact in the thread; a red one is a
   `warning` naming the check that failed and the item the harness filed for it,
-  because it is the target branch broken by a change every gate passed, which
+  because it is the target branch broken by a change that passed every check, which
   nobody finds out about on their own; and one the checks could not run over
   is a `warning` too, because a landing nobody verified reads as green to
   anybody who was not told. See
@@ -302,7 +302,7 @@ whole point — silence has to keep meaning nothing to do, so that the times it
 does not are worth reading. Turning it off is not offered, because what that buys
 is silence that means waiting on you; how often is `--heartbeat`.
 
-**And one thing is the absence of a state.** All four of those are read from
+**And one thing is the absence of a state.** All five of those are read from
 something a process wrote down, which works only while that process is alive to
 write it: a watch session that crashes writes no stop, and one that wedges goes on
 recording that it is watching. So the harness watches for nothing having
@@ -421,7 +421,7 @@ somebody was paged for a machine doing exactly what the provider had
 told it to. The window accounts for the quiet only until the time the provider
 named — a session still choosing nothing after that is a stall again, which is
 what keeps this from being a way to switch the watchdog off. It is also why the
-window is not one of the four heartbeat states above: it has this message, and a
+window is not one of the five heartbeat states above: it has this message, and a
 second one saying the same silence with the cause second would be the thing the
 acceptance rules out.
 
@@ -601,7 +601,7 @@ Three things are worth knowing about it:
   settle instead of leaving a mark behind: whatever the opener is wearing when
   the next change comes, it is one of the four and it is not the one being set,
   so it comes off.
-- **It is never a gate, and not even a message.** A workspace that refuses the
+- **It never holds anything up, and is not even a message.** A workspace that refuses the
   reaction costs the channel its status board and not one message: the sink says
   so once in its own log and keeps posting.
 
