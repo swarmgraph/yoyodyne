@@ -218,7 +218,7 @@ and the run and item that landed it, under the goal the landed item served,
 because every run after it is cut from that commit and a red target branch is
 the thing to fix first. What the check printed goes in that item's notes and
 nowhere else: the title and the description are fields the
-[check on protected paths](artifacts.md#protected-paths-in-a-developers-change) reads grants
+[check on protected paths](protected-paths-and-proposals.md#protected-paths-in-a-developers-change) reads grants
 from, and check output is text a change can shape, so the harness keeps those
 two to its own words. In the notes it is quoted, a `> ` on every line, because
 the notes are read line by line for the item's `Goal served:` and for the
