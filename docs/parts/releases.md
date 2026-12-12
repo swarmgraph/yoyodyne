@@ -12,10 +12,11 @@ covers:
     - scripts/release-body.sh
     - .github/workflows/release.yml
     - .github/release-notes-preamble.md
-checked_at: 32abeb6398f12a7bc3db1b2c8c9907894ca3b742
+checked_at: d23ba4959cc87ee93eaff5513eec2d5375456cd5
 built: built
+parent: overview
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
@@ -23,11 +24,13 @@ changed:
     reason: 'Placement work under the document set epic (yoyodyne-fq4h): two documents name this part as their parent, the alpha releases design and the guide to cutting a release, and the part linked to neither. This adds one point linking both and leaves the existing points word for word. The covered-code list is unchanged except that a repeated entry for scripts/release-notes-test.sh is removed.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-09T01:49:06.080937Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5784, for document-5784.1 under the automatic approval policy
+    at: 2026-12-12T08:23:31.174781Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5856, for document-5856.1 under the automatic approval policy
 ---
+Part of: overview
+
 ## What the part does
 
 This part turns work that has landed on the default branch into a published release: a version's notes, a tag on a commit the default branch holds, and a release page with its archives.
