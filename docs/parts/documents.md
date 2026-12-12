@@ -7,22 +7,22 @@ supports:
 covers:
     - internal/artifact
     - internal/doctree
-checked_at: 0d99ca86fcf05dabb2052cd7a1ddc21d16510ca2
+checked_at: 3cac36c2e36350a7038cf2b41f98d73be8f4d22b
 built: built
 parent: overview
 status: active
-revision: 7
+revision: 8
 changed:
     action: amended
     by: architect
-    at: 2026-12-12T06:15:17.794754Z
-    reason: 'Replaces document-5822.1, refused for being 202 bytes over the part limit. Rule 7 now says what the tree check change (yoyodyne-oxa3) does: a parent missing its link down to a child stays reported only, as do a Part of line that does not match and uncovered code; yoyo artifact check also only reports a file covered by two parts. Trims a repeated link-check sentence and the missing-built trap, corrects which command prints the tree, and places the part under the overview (yoyodyne-huoe). Read from main at 0d99ca86.'
+    at: 2026-12-12T12:46:35.832476Z
+    reason: 'Answers the developer''s report on splitting the artifacts guides: this part had 137 bytes left and no link to the guide on keeping documents true of the code (yoyodyne-9hg1.3), which names it as parent. Trims a repeated account of the writing and publishing part and the missing-built trap, and adds the link. The guide on writing a document from a conversation moves under the writing and publishing part in a separate revision, since that is its subject. Read from main at baf9d847.'
 approved:
     policy: approvals.designs
-    revision: 7
+    revision: 8
     by: harness
-    at: 2026-12-12T06:15:17.794754Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5832, for document-5832.1 under the automatic approval policy
+    at: 2026-12-12T12:46:35.832476Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5876, for document-5876.1 under the automatic approval policy
 ---
 # Documents: how the harness keeps, checks, approves and publishes them
 
@@ -32,7 +32,7 @@ Part of: overview
 
 The product's governed documents are Markdown files in the folders the project configures: the brief, the goals and the documents saying where the goals stop, the operating rules, the designs, specifications, decision records and part descriptions, the guides in `docs/guides`, written for a person using or running the product, and the overview, the one document at docs/overview.md at the top of the document tree. A document that stopped applying is retired into docs/history, under the folder named after the home it was filed in, where it is kept and never edited. Each opens with a header in YAML naming its id, kind, title, the documents upstream of it, the code it covers, the commit it was last checked against, how much of it is built, the document it sits under, its status, and its revisions and approvals. Every write produces the short header: `revision`, the latest revision's number counting from zero; `changed`, the latest revision that said something, with who made it, when, why and, for the brief and goals, the intent (a revision that only gives goals their identifiers never replaces it, and nor does a placement); `amended`, the latest amendment, supersession or retirement where that is not the changed one; `approved`, the latest approval with the revision it names; and `since`, how many revisions after that approval changed what was approved without being delegated. The stale report reads `changed` and `amended`, and says where an older amendment's reason is; the approval state reads `approved` and `since`. A header written before the short form, listing every revision and approval, still reads, and the next write of that document shortens it. A design, specification, decision, part description or guide carries `built`, one of proposed, partly built or built, and any other value is refused; a revision that leaves it out keeps it. `parent` names the one existing document this one sits under; a revision that leaves it out keeps it, and every write puts a `Part of:` line under the title naming the chain of parent ids from the top. A revision that moves `parent` or `built`, whose text below the header is what it was apart from the `Part of:` line, and whose header differs in nothing else but its form, is recorded as a placement: it raises `revision`, leaves `changed` and `amended` as they were and does not count in `since`, so placing a document never makes what names it read as out of date. The store decides this itself, whatever the write was called. A document sent again with nothing changed, `parent` and `built` included, is an ordinary revision: it replaces `changed`, which is how an owner records reading what changed upstream and finding nothing to change, and it clears the document from the stale report. This part is the only code that reads that header and keeps it.
 
-Writing a document under a role's authority, deciding who owns each kind, approval, replacing one section, and preparing and landing a confirmed document are described in [Writing, approving and publishing documents](writing-and-publishing-documents.md), the part description filed beside this one. That part checks each write and then records it through the store described here.
+Writing, approving and landing a document are described in [Writing, approving and publishing documents](writing-and-publishing-documents.md), the part description filed beside this one, which checks each write and then records it through the store described here.
 
 This part does four things:
 
@@ -53,7 +53,7 @@ This part does four things:
 
 ## What it connects to
 
-- The writing and publishing part, which checks each write, decides ownership and approval, and lands confirmed documents, recording every write through this store.
+- The writing and publishing part, which records every write through this store.
 - The confined repository writer.
 - The document check folder beside this part, and the status and staleness reports, which read the set.
 - The invariants, written through this folder but kept in their own form in their own folder.
@@ -61,6 +61,7 @@ This part does four things:
 - Git, read through `internal/doccoverage`, for the files the tree check counts as code and for every change made under docs/history.
 - The designs filed under this part: [the artifact contract](../designs/artifact-contract.md), the shape and identity every document carries; [design document upkeep](../designs/design-document-upkeep.md), covered code, part descriptions and the check after each landing; and [a document tree for every project](../designs/document-tree-for-every-project.md), how a project's tree is built and held.
 - The decision records filed under this part: [design rulings land before closing](../decisions/design-rulings-land-before-closing.md); [directory indexes and stray identity](../decisions/index-and-stray-identity-governance.md); [Markdown as the source of truth](../decisions/markdown-source-of-truth.md); [one safe write proving containment](../decisions/safe-write-physical-containment.md); [staleness is worked out, never marked](../decisions/staleness-is-derived-not-marked.md); and [who approves a change to intent](../decisions/who-approves-a-change-to-intent.md).
+- The guide filed under this part: [keeping documents true of the code](../guides/documents/keeping-documents-true.md), for an operator: what a document covers, how one the code has moved past is noticed, retiring, and the tree check.
 
 ## Where its code is
 
@@ -87,11 +88,11 @@ Run the project's Go tests for the documents folder and for `internal/doctree`. 
 - **A part description's limit leaves the header out**, because a header in the long form grows with every amendment.
 - **Revision numbers are not slice positions.** A document read from a short header carries that header as its base and holds no revisions of its own; revisions and approvals recorded on it are held after the base. Read numbers and lines through `RevisionNumber`, `RevisionAt`, `LatestRevision`, `ChangedRevision`, `AmendedRevision` and `Summary`, never `len(Revisions)`.
 - **The since line, not the revisions held, decides the approval state.** A short header keeps the count of revisions since its approval that moved what was approved, worked out by the store as it records each revision, so an identity revision, a placement or a delegated rewording that only Git still holds never reads as an amendment. Work the count out in `header.go`'s fold and nowhere else.
-- **A document missing built is due.** The list of documents due puts every design, specification, decision, part description and guide without `built` at needs review, saying "built not stated", until its owner writes it or the weekly header landing writes the value an upkeep turn found. It comes after every document due for another reason, oldest last change first (`DueInOrder` in `internal/doccheck/upkeep.go`).
+- **A document missing built is due.** The list of documents due puts every design, specification, decision, part description and guide without `built` at needs review, after every document due for another reason, until its owner or the weekly header landing writes it (`DueInOrder` in `internal/doccheck/upkeep.go`).
 - **A revision recorded under the wrong role keeps loading.** It is reported every time the set loads rather than refused, because refusing would drop the document and everything that names it. The report reads only what the header holds: every entry of a long header, and the changed line of a short one. So it lasts until the owner's next write, which leaves a short header with the owner on its changed line; the crossing itself stays in the file's Git history.
 - **One unreadable file never hides the rest.** A file that is not a usable document is reported beside a set that still loads; a failure to read the folder at all stops the load, because an empty set would look like a repository with nothing written.
 - **A guide that names something it supports is refused**, and so is a `built` value other than the three (`proposed`, `partly built`, `built`; `history` is not one), or `built` on the brief, goals, non-goals or rules. Guides are not one of the protected folders, so a developer's change may touch them, and the landing route takes a change wholly inside the guides folder as a document landing.
 - **Unknown header keys are refused**, so a mistyped field fails visibly. A byte order mark before the header is allowed.
 - **The history folder's name for a kind is the name of its home**, so a guide in a folder inside `docs/guides` moves to docs/history/guides and a goals document under `docs/product/goals` to docs/history/product. Only those folders are read as documents; anything else in docs/history is not.
 - **A level comes from the kind first, then the depth.** The overview is level 0 with 12 KiB; a part description and the brief, goals, non-goals and rules are level 1 with 16 KiB, wherever they sit; any other document is its depth under the overview, at least 2, with 60 KiB. A header naming two parents is refused by the loader, and the tree check names that file too, so the reason is visible.
-- **The history rule cannot always tell.** On a checkout made without its whole history that lacks the commit which created docs/history, the committed edits are not read, and the check says so rather than passing them as none; uncommitted edits are still read. The merge queue's checks run with the whole history, so every landing is held to it.
+- **The history rule cannot always tell.** On a checkout made without its whole history that lacks the commit which created docs/history, the committed edits are not read, and the check says so rather than passing them as none; uncommitted edits are still read.
