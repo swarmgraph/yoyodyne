@@ -238,7 +238,7 @@ Each pass takes sixteen steps, in this order, and each is recorded:
   measurement left running is stopped by the next before its copy is removed.
   The measurement also counts the harness's own tracker calls over the hour
   before it by caller, from the log described under
-  [a tracker that does not answer a listing](../operations.md#a-tracker-that-does-not-answer-a-listing). The first measurement is taken at the first pass
+  [a tracker that does not answer a listing](waiting-out-a-provider-or-network.md#a-tracker-that-does-not-answer-a-listing). The first measurement is taken at the first pass
   after this step lands, and the next a week after the last one that finished,
   or a day after the last that failed. While it runs, which can take a while
   on a large store and is bounded at two hours, the pass waits for it.

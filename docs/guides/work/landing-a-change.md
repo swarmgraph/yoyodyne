@@ -123,7 +123,7 @@ sentinel the run's stop carries, a remote that refused the harness's SSH key or
 forge login on the push or the fetch around it (`remote-auth-refused`, the
 "Permission denied (publickey)" three approved changes each spent a re-run on)
 by the one the worktree manager declares for that, and a tracker, forge, or network that did not answer by the [recovery
-rule](../../operations.md#waiting-out-a-network-that-dropped)'s closed reading of the
+rule](../waiting-out-a-provider-or-network.md#waiting-out-a-network-that-dropped)'s closed reading of the
 error — the same reading that decides what the harness waits out at the
 boundaries that have a window, applied to a step that has none. What is read
 is the step's own failure, and not the failure of any write the run then
