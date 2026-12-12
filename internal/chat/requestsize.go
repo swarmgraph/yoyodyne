@@ -188,19 +188,19 @@ const maxBriefingFitAttempts = 4
 // briefing or where the briefing's fixed sections alone do not fit; the fit is
 // then the shortest briefing there is, for naming sizes.
 func (s *Session) fitBriefing(sizer backend.RequestSizer, request backend.RunRequest, size, budget int) (backend.RunRequest, briefingFit, bool) {
-	full := s.briefingIn(request.Prompt)
-	if full == "" {
+	found, full := s.briefingIn(request.Prompt)
+	if found == "" {
 		return request, briefingFit{}, false
 	}
-	at := strings.Index(request.Prompt, full)
-	target := len(full) - (size - budget)
+	at := strings.Index(request.Prompt, found)
+	target := len(found) - (size - budget)
 	for attempt := 0; attempt < maxBriefingFitAttempts && target > 0; attempt++ {
 		fit := contextbundle.FitProductContext(full, target)
 		if !fit.Fits {
 			break
 		}
 		candidate := request
-		candidate.Prompt = request.Prompt[:at] + fit.Text + request.Prompt[at+len(full):]
+		candidate.Prompt = request.Prompt[:at] + fit.Text + request.Prompt[at+len(found):]
 		measured, _ := sizer.RequestSize(candidate)
 		if measured <= budget {
 			return candidate, briefingFit{full: full, text: fit.Text, sections: fit.Sections}, true
@@ -210,11 +210,14 @@ func (s *Session) fitBriefing(sizer backend.RequestSizer, request backend.RunReq
 	return request, briefingFit{full: full, text: contextbundle.FitProductContext(full, 0).Text}, false
 }
 
-// briefingIn is the picture a request's prompt carries: the one this turn
-// carries itself, or the one a rebuild put in front of it, which is trimmed.
-// The longest that appears is the one fitted, so a picture is never mistaken
-// for part of a longer one.
-func (s *Session) briefingIn(prompt string) string {
+// briefingIn is the picture a request's prompt carries, as it appears there,
+// and the whole picture it came from: the one this turn carries itself, or the
+// one a rebuild put in front of it, which is trimmed; either may already have
+// been shortened to fit within MaxTurnInputBytes (fitTurnBriefing, fitRebuild). The longest that appears is
+// the one fitted, so a picture is never mistaken for part of a longer one, and
+// a shortened one is fitted again from the whole picture rather than from
+// itself, so its list of what gave way is written once.
+func (s *Session) briefingIn(prompt string) (found, full string) {
 	candidates := []string{s.options.Briefing.Text}
 	if s.carried != nil {
 		candidates = append(candidates, s.carried.Text)
@@ -222,15 +225,20 @@ func (s *Session) briefingIn(prompt string) string {
 	if s.refresh != nil {
 		candidates = append(candidates, s.refresh.briefing.Text)
 	}
-	found := ""
 	for _, candidate := range candidates {
 		for _, text := range []string{candidate, strings.TrimSpace(candidate)} {
 			if len(text) > len(found) && strings.Contains(prompt, text) {
-				found = text
+				found, full = text, text
 			}
 		}
 	}
-	return found
+	if from := s.rebuiltFrom; found == "" && from != nil && from.fitted != nil && strings.Contains(prompt, from.fitted.text) {
+		found, full = from.fitted.text, from.fitted.full
+	}
+	if fitted := s.turnFitted; found == "" && fitted != nil && strings.Contains(prompt, fitted.text) {
+		found, full = fitted.text, fitted.full
+	}
+	return found, full
 }
 
 // shortenRequest uses the existing reconstruction, oldest messages first. Keep

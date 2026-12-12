@@ -77,6 +77,7 @@ const (
 	AttentionMergeQueueOverdue = ownership.KindMergeQueueOverdue
 	AttentionConcern           = ownership.KindConcern
 	AttentionEpicStepNotTaken  = ownership.KindEpicStepNotTaken
+	AttentionTurnTooLarge      = ownership.KindConversationTurnTooLarge
 )
 
 // AttentionKinds is the whole vocabulary, so a test that has to cover every
@@ -144,6 +145,7 @@ func (a Attention) Label() string {
 		AttentionCapacityBlocked:   "held on provider capacity",
 		AttentionMergeQueueOverdue: "merge queue not moving",
 		AttentionEpicStepNotTaken:  "epic step not taken",
+		AttentionTurnTooLarge:      "conversation stopped: turn too large",
 		AttentionConcern:           "question waiting for your answer",
 	}[a.Kind]
 }
@@ -369,6 +371,9 @@ type Attention struct {
 	// EpicStep is the step an open epic waits on that its role's passes ran
 	// out on, on an AttentionEpicStepNotTaken entry; the event's key is the ID.
 	EpicStep *EpicStepNotTaken `json:"epic_step_not_taken,omitempty"`
+	// TurnTooLarge is the conversation and its refused turns, on an
+	// AttentionTurnTooLarge entry; the conversation is the ID.
+	TurnTooLarge *ConversationTurnTooLarge `json:"turn_too_large,omitempty"`
 	// LaneHumanBlock is the program manager's entry and the instance that wrote
 	// it, on an AttentionLaneHumanBlock entry.
 	LaneHumanBlock *LaneHumanBlock `json:"blocked_on_a_human,omitempty"`
@@ -852,6 +857,10 @@ func (a Attention) What() string {
 		if a.EpicStep != nil {
 			return a.EpicStep.Says()
 		}
+	case AttentionTurnTooLarge:
+		if a.TurnTooLarge != nil {
+			return a.TurnTooLarge.Says()
+		}
 	case AttentionLaneHumanBlock:
 		if a.LaneHumanBlock != nil {
 			return a.LaneHumanBlock.Says()
@@ -1084,6 +1093,8 @@ func (a Attention) Whose() string {
 		if a.EpicStep != nil {
 			return a.EpicStep.whose(a.Mover)
 		}
+	case AttentionTurnTooLarge:
+		return a.Mover.Possessive() + " — the role's instructions, the picture's fixed sections and the turn's own message and evidence never give way, and they alone are past the limit, so every later turn of the conversation meets the same refusal until the harness is fixed; the first turn the provider serves clears this"
 	case AttentionKeptHeavyCheck:
 		return a.Mover.Possessive() + " — the place is given back by itself once the last of those processes goes; if it is a hang, `yoyo heavy-checks release " + a.ID + " --by <name> --reason <why>` gives it back now and records who and why"
 	case AttentionLaneHumanBlock:

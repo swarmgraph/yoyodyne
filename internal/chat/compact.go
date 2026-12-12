@@ -110,6 +110,10 @@ func (s *Session) saveBeforeCompaction(ctx context.Context, permit budget.Permis
 	stream := s.stream
 	s.stream = nil
 	defer func() { s.stream = stream }()
+	// The save is a turn of its own, and must not forget the picture the
+	// waiting turn's prompt had shortened to fit (fitTurnBriefing).
+	fitted := s.turnFitted
+	defer func() { s.turnFitted = fitted }()
 	answer, err := s.takeTurn(ctx, permit, notice, "", nil, true, "")
 	reply.RecordCuts = append(reply.RecordCuts, s.turnCuts...)
 	s.turnCuts = nil
@@ -284,6 +288,11 @@ func (s *Session) compact(systemPrompt, prompt string, due compaction) (string, 
 		)
 	}
 	payload["rebuilt_bytes"] = len(rebuilt) - len(prompt)
+	if from := s.rebuiltFrom; from != nil && from.fitted != nil {
+		payload["briefing_bytes"] = len(from.fitted.full)
+		payload["briefing_fitted_bytes"] = len(from.fitted.text)
+		payload["briefing_sections"] = from.fitted.sections
+	}
 	if err := s.emit(execution.EventSessionCompacted, payload); err != nil {
 		s.compacting = false
 		return prompt, err

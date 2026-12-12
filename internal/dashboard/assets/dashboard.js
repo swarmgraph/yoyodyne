@@ -2791,6 +2791,19 @@ var standingWarningAgeSeconds = 5 * 60;
           add("Finding", failing.report_id, "card-field-id");
         }
         break;
+      case "conversation-turn-too-large":
+        var stopped = entry.turn_too_large;
+        add("Conversation", entry.id, "card-field-id");
+        if (!stopped) {
+          break;
+        }
+        add("Role", stopped.role);
+        add("Turns not sent", String(stopped.refused.refusals));
+        add("First refused", moment(stopped.refused.first_at));
+        add("Latest", moment(stopped.refused.at));
+        add("Size of the latest turn", stopped.refused.request_bytes + " bytes, limit " + stopped.refused.limit_bytes);
+        add("What stopped it", stopped.refused.problem, "card-field-prose");
+        break;
       case "untraced-pass":
         var untraced = entry.untraced_pass;
         add("Task", entry.id);

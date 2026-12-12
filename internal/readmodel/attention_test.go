@@ -207,6 +207,13 @@ func attentionOfEveryKind(t *testing.T) map[AttentionKind]struct {
 			Since: moment.Add(-time.Hour), ResetsAt: &capacity.ResetsAt, Remedy: waitingRunRemedy,
 		}}}.Attention()[0],
 			"the run run-parked for yoyodyne-ifd.150 is waiting on an exhausted usage limit, since " + saidAt("2026-08-30T11:00:00Z") + "; it resets at " + saidAt("2026-08-30T13:00:00Z") + ""},
+		AttentionTurnTooLarge: {ConversationsTurnTooLarge([]runstate.Conversation{{
+			ConversationID: "chat-3", Role: domain.RoleArchitect, Agent: string(domain.RoleArchitect),
+			TurnTooLarge: &runstate.TurnTooLarge{FirstAt: moment.Add(-2 * time.Hour), At: moment.Add(-time.Hour), Refusals: 2,
+				RequestBytes: 6520164, LimitBytes: 4194304, Problem: "the rebuilt context and this turn are 6520164 bytes together, limit is 4194304"},
+		}})[0],
+			"the " + domain.RoleArchitect.Title() + "'s conversation chat-3 is stopped: 2 turns not sent since " + saidAt("2026-08-30T10:00:00Z") +
+				", because the latest was 6520164 bytes with everything that may be shortened shortened, and one turn may carry at most 4194304; latest: the rebuilt context and this turn are 6520164 bytes together, limit is 4194304"},
 		AttentionEpicStepNotTaken: {epicStepNotTakenAttention(EpicStepNotTaken{
 			Key: "step:yoyodyne-fh@x:k", Epic: "yoyodyne-fh", WorkItemID: "yoyodyne-fh.3", Role: domain.RoleProductManager,
 			Step: "closed without its change having landed", Passes: 2, Since: moment.Add(-3 * time.Hour), Raised: moment.Add(-time.Hour),
