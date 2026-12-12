@@ -204,6 +204,7 @@ var HarnessShippedDocumentation = []string{
 	"docs/artifacts.md",
 	"docs/guides/documents/writing-a-document.md",
 	"docs/guides/documents/keeping-documents-true.md",
+	"docs/guides/documents/goals-and-staleness.md",
 	"docs/operations.md",
 	"docs/guides/developing-yoyo/running-the-checks.md",
 	"docs/guides/developing-yoyo/what-the-checks-hold.md",
