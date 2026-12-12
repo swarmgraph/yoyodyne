@@ -8,9 +8,10 @@ covers:
     - internal/orchestrator/mergequeue*.go
     - internal/runstate
     - internal/gitworktree
-checked_at: 4e64d95d9de8c1e236fe476562c6679933dc7f42
+checked_at: 795c5ccbd0c7c4a6457ac76a0a90cc6400a4aaf9
+parent: overview
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
@@ -18,12 +19,14 @@ changed:
     reason: 'Placing documents under their parents (yoyodyne-fq4h): at main 4e64d95d eight documents name the merge queue part as their parent and it linked none of them. One point is added at the end of ''What it connects to'' linking all eight; the eight existing points are unchanged word for word, and the covers list is sent unchanged in full.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-09T02:08:24.070317Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5789, for document-5789.1 under the automatic approval policy
+    at: 2026-12-12T08:46:17.179489Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5858, for document-5858.1 under the automatic approval policy
 ---
 # The merge queue
+
+Part of: overview
 
 ## What the part does
 

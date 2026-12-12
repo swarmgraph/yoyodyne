@@ -9,9 +9,10 @@ covers:
     - internal/dashboard/token.go
     - internal/dashboard/readiness.go
     - internal/dashboard/listen_shared.go
-checked_at: 4e64d95d9de8c1e236fe476562c6679933dc7f42
+checked_at: 795c5ccbd0c7c4a6457ac76a0a90cc6400a4aaf9
+parent: overview
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
@@ -19,12 +20,14 @@ changed:
     reason: 'yoyodyne-fq4h: four designs name this part as their parent, and it linked only two of them. This adds one entry linking the other two: the observability and dashboard design and the browser tests design. Every other line in the section is unchanged, and the covered code is restated whole. Checked against main at 4e64d95d.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-09T02:11:19.149127Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5791, for document-5791.1 under the automatic approval policy
+    at: 2026-12-12T08:47:36.688921Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5859, for document-5859.1 under the automatic approval policy
 ---
 # Dashboard
+
+Part of: overview
 
 This description was written on December 3, 2026 from six code files in the dashboard folder at main 63886c302fce: the server, the readings it keeps, the operator's acts, the access token, readiness, and the code that shares a port with the dashboard being replaced. The other code files in that folder (the chart library check, the node code, the listening code for platforms that cannot share a port, and the platform port option numbers), its tests, and the page's own script and style were not read, and nothing here describes them.
 

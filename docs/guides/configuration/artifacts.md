@@ -7,20 +7,26 @@ covers:
     - internal/artifact
     - internal/artifacthome
     - internal/contextbundle
-checked_at: d04f66e57504ebf6c8c3cc71a6eff96fd7a6dd35
+checked_at: 795c5ccbd0c7c4a6457ac76a0a90cc6400a4aaf9
 built: built
 parent: configuration
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-07T10:00:00Z
-    reason: "Moved from docs/configuration/artifacts.md into the guides folder (configuration move, the artifacts guide, yoyodyne-fxc0.7), and the sections it duplicated deleted from docs/configuration.md. The text is moved, with an opening paragraph added, links corrected for the new folder, and each use of a retired word reworded in plain words."
+    at: 2026-12-12T08:48:52.226577Z
+    reason: The reviewer reported (report-0268ab57) that this section's count of Yoyodyne's own shipped documentation ('thirty-two') and its hand-written list had drifted from HarnessShippedDocumentation, which holds 34 entries at d23ba495 and grows with every piece of the operations guide split. The section now names the code list as the only record, describes the set by kind, and gives no count, so it stops drifting. The rest of the section is unchanged.
+approved:
+    policy: approvals.designs
+    revision: 1
+    by: harness
+    at: 2026-12-12T08:48:52.226577Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5860, for document-5860.1 under the automatic approval policy
 ---
 # Configuring artifact homes, identity, and ownership
 
-Part of: configuration
+Part of: overview > configuration
 
 This guide is for an operator setting up or changing, in
 `.yoyodyne/config.yaml`, where the product's documents live and who may change
@@ -180,27 +186,24 @@ found. The list is replaced wholesale rather than merged, as `checks` is.
 **There is no default, and that is the point.** A project that names none is
 shown none, and the section says so — that what the product ships is not
 written down here, rather than that the repository holds no documentation.
-Yoyodyne's own documentation layout is thirty-two generic paths (`docs/work.md`,
-`docs/guides/reporting/what-the-work-cost.md`, `docs/operations.md`, and twenty-nine
-more), and a repository
-that happens to hold a file at one of them means something else by it. Handing
-those to an adopting project's Lead Product Manager labeled "what the product
-ships" is a stranger's prose arriving as description of your product, so the
-harness does not do it: **that set applies only to Yoyodyne's own repository**,
-which it identifies by the Go module that repository declares, and every other
-project is shown what it names and nothing else.
+Yoyodyne's own documentation is a set of generic paths, such as `docs/work.md`,
+`docs/guides/reporting/what-the-work-cost.md` and `docs/operations.md`, and a
+repository that happens to hold a file at one of them means something else by
+it. Handing those to an adopting project's Lead Product Manager labeled "what
+the product ships" is a stranger's prose arriving as description of your
+product, so the harness does not do it: **that set applies only to Yoyodyne's
+own repository**, which it identifies by the Go module that repository
+declares, and every other project is shown what it names and nothing else.
 
-**What Yoyodyne itself carries**, from that set, is `README.md`; the six
-operator documents the README split put beside it — [the conversation guide](../conversation/the-conversation.md), every file of it, [how work flows](../../work.md), now a list of the guides under
-`docs/guides/work`, and six of those guides, [what comes back to
-you](../reporting/README.md), every file of it, [artifacts, goals, and invariants](../../artifacts.md),
-[operations and recovery](../../operations.md), and the four guides to [working on yoyo
-itself](../developing-yoyo/running-the-checks.md): running the checks,
-[what the checks hold](../developing-yoyo/what-the-checks-hold.md), [cutting a
-release](../developing-yoyo/cutting-a-release.md) and [the tracker version CI
-pins](../developing-yoyo/the-tracker-ci-pins.md) — and [the configuration index](../../configuration.md). It lives in
-`HarnessShippedDocumentation` in `internal/contextbundle/product.go`, and it is
-deliberately narrower than the README's [further-reading
+**What Yoyodyne itself carries** is the list `HarnessShippedDocumentation` in
+`internal/contextbundle/product.go`, and that list, not this guide, is the
+record of which files are in it. This guide gives no count and copies no
+entries, because the list grows each time a guide is split out of a longer
+one. By kind, it holds `README.md`; the operator guides beside it on the
+conversation, on how work flows, on what comes back to you, on setting up,
+starting and stopping, and running and recovering the harness; the remaining
+single files those guides were split from; and the guides to working on yoyo
+itself. It is deliberately narrower than the README's [further-reading
 index](../../../README.md#further-reading): the provider-plugin format, the
 coined-term register, the Slack setup, the release notes, the setup skill, and
 the design are all reachable from there and none of them is carried here. So
@@ -270,6 +273,7 @@ none of the documentation it named is told so rather than getting a section that
 quietly carries less than it says it does — and a project that named none is
 told *that*, in different words, because a setting nobody wrote and a document
 nobody wrote are two different things to go and do something about.
+
 ### Where the code is
 
 **`product.code_folders`** lists the repository paths, each a folder or a file,
