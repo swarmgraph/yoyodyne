@@ -87,7 +87,7 @@ interval paces what is sent fresh into a limit with no reset named: a watching
 session sends no new developer run, and fires no scheduled role turn, on the
 refused model until one interval after the later of the refusal and the last
 probe of it, and then sends one as the probe (see
-[a limit with no reset is probed on a paced interval](../../operations.md#a-watch-session-inside-a-recorded-window)).
+[a limit with no reset is probed on a paced interval](../waiting-out-a-provider-or-network.md#a-watch-session-inside-a-recorded-window)).
 
 The same interval is how often a run asks again when the provider is
 [not authenticated or cannot be reached](../../operations.md#waiting-out-a-provider-nobody-can-reach),
@@ -114,7 +114,7 @@ its own once the limit resets. Lowering it — say to `1h` — makes the process
 sleep probes until it has spent that hour on the run and then exit, with the run
 still in flight and its deadline recorded. Two things continue that same run,
 and either process gets the whole bound again: running `yoyo run` on the same
-item, or [`yoyo reconcile`](../../operations.md#waiting-out-a-provider-usage-limit),
+item, or [`yoyo reconcile`](../waiting-out-a-provider-or-network.md#waiting-out-a-provider-usage-limit),
 which continues it itself once the recorded deadline has passed and no process
 is serving the wait, so a run left this way does not hold a developer slot
 until somebody types the verb.
@@ -153,7 +153,7 @@ such as one turned away because the item now waits on unfinished work, is
 counted on the run, and the third in a row stops the run for the development
 manager with its branch and worktree kept, as on every path the sweep continues
 a run by; see
-[Waiting out a provider usage limit](../../operations.md#waiting-out-a-provider-usage-limit).
+[Waiting out a provider usage limit](../waiting-out-a-provider-or-network.md#waiting-out-a-provider-usage-limit).
 
 A reset time that is unreadable or already in the past stops the run with a
 blocker naming what refused it. A reset that is not in the future is refused
@@ -201,7 +201,7 @@ the development manager, a recurring firing, a correction, the Slack sink's —
 read none of this and fail on the refusal as they always did, because each of
 them already paces itself on it and a `yoyo work` session that slept through a
 window inside one turn would be a session choosing nothing for hours.
-[A provider refusal outside a run](../../operations.md#a-provider-refusal-outside-a-run)
+[A provider refusal outside a run](../waiting-out-a-provider-or-network.md#a-provider-refusal-outside-a-run)
 covers what an operator sees while it happens.
 
 `server_overload_pause` is the same discipline on a different clock, for the
