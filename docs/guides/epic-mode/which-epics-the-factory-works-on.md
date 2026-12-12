@@ -484,7 +484,13 @@ it recorded is on its target branch, by the same test as a member's own run, or,
 companion intent repository, where it recorded its landing. A document that landed
 with no run of its own, because the harness found it already on the target branch or
 you recorded it with `/landed`, counts through its conversation's record of that
-landing. Status names the document and the commit, as `<member> is done: its document
+landing. Only the document's first landing counts: a revision of a document already
+on the target branch finishes no member, whatever it names. For a run in this
+repository, Git says which commit first added the document's file, and that commit has
+to be the run's own rather than one the branch held before the run began or before it
+landed. In a companion intent repository, and for a document that landed with no run,
+the harness's record of the write says it instead: written as a new document, with no
+copy of it there. A retire finishes nothing either. Status names the document and the commit, as `<member> is done: its document
 <document> landed on main as commit <commit>, published by run <run>`. A document that
 only covers the member's code, or answers only the epic, does not count, and nothing is
 read from its text. A closed member whose only document is written and not landed yet

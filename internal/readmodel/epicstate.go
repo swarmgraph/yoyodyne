@@ -351,6 +351,9 @@ type epicStandings struct {
 	// run, read once and only when a member needs it (epicdocuments.go).
 	landings     []documentLanding
 	landingsRead bool
+	// firsts is asked which commit first brought a document to its branch, so
+	// that only a document's first landing finishes a member (epicdocuments.go).
+	firsts DocumentFirstLandings
 	// passes is every pass an event of a named epic started, replies each
 	// role's replies, read once and only where a wait needs them, and answered
 	// the key of each step event a role answered by asking the operator for a
@@ -365,6 +368,7 @@ func newEpicStandings(ctx context.Context, facts epicFacts, sources Sources, sta
 		held: map[string]Refused{}, capacity: map[string]bool{}, paused: map[string]RunningRun{}, unfinished: map[string]struct{}{}}
 	s.ctx, s.carried, s.onBranch, s.onBranchAt = ctx, map[[2]string]bool{}, map[string]EpicLandedCommit{}, map[string]EpicLandedCommit{}
 	s.contents, _ = sources.Remains.(TargetContents)
+	s.firsts, _ = sources.Remains.(DocumentFirstLandings)
 	s.runs, _ = sources.Runs.(itemRuns)
 	s.budgets, _ = sources.Epics.(EpicBudgets)
 	s.costs, _ = sources.Epics.(EpicCosts)

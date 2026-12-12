@@ -1,14 +1,14 @@
 package readmodel
 
 // A closed member whose work is a design or a ruling has a document as its
-// change, and it is done when a revision of a document that answers it has
-// landed: the first way to be done, not a fourth
+// change, and it is done when the document that answers it has first landed:
+// the first way to be done, not a fourth
 // (docs/designs/epic-mode-second-part.md, "When a member is done").
 //
 // What ties the document to the member is a record the harness wrote, never
 // the document's text or the item's close reason:
 //
-//   - the run that published the revision, which records each item its
+//   - the run that published the document, which records each item its
 //     document answers (runstate.DocumentPublication.AnsweredItems), counted
 //     where a commit it recorded is on its target branch by the same test as a
 //     member's own run, or, for a run in the companion intent repository the
@@ -20,17 +20,32 @@ package readmodel
 //     the commit. The harness read the file at that commit when it recorded the
 //     landing, so the recorded landing stands.
 //
+// Only the write that first brought the document to the branch finishes a
+// member. A later revision of a document already there finishes nothing,
+// whatever it names: the architect's upkeep of a document is frequent, and a
+// revision that had to name an open member to be published would otherwise
+// count that member done (the architect's ruling on yoyodyne-o95i). For a run
+// in this repository that is read from Git: the commit that first added the
+// document's file, in the history of the commit the run landed, has to be
+// the run's own, so it is not in the history of the commit the run started
+// from or of the branch as the run found it when it landed (firstLanding).
+// Where Git cannot be read, it is read from the harness's record of the write
+// alone: a write recorded as creating the document, which the harness confirms
+// only where no copy of the document is there.
+//
 // A document that only lists the member as code it covers answers nothing, and
 // a revision written and not landed finishes nothing; the member is then put to
 // the Lead Product Manager as now, with the waiting document named beside it.
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
@@ -42,12 +57,25 @@ type documentRunsAnswering interface {
 	DocumentRunsAnswering(workItemID string) ([]runstate.State, error)
 }
 
+// DocumentFirstLandings is the repository asked which commit first brought a
+// document's file into a commit's history, and whether one commit is in
+// another's. It is an optional capability of Remains, satisfied by
+// *gitworktree.Manager, and reads that repository only. A reading without it
+// counts a document run of this repository as finishing nothing, because it
+// cannot tell the document's first landing from a revision of it.
+type DocumentFirstLandings interface {
+	FirstAdded(ctx context.Context, commit, path string) (string, error)
+	CommitDescendsFrom(ctx context.Context, ancestor, descendant string) (bool, error)
+}
+
 // documentLanding is one landing of a document a conversation recorded with no
-// run of its own, and the items the write it landed answers.
+// run of its own, the items the write it landed answers, and whether that write
+// was recorded as creating the document rather than revising or retiring it.
 type documentLanding struct {
 	conversation, document, commit, branch string
 	at                                     time.Time
 	answers                                []string
+	creates                                bool
 }
 
 // documentLanded is the landed document that is a closed member's change, as
@@ -67,13 +95,20 @@ func (s *epicStandings) documentLanded(id string, by time.Time) (EpicLandedCommi
 			if err != nil {
 				return EpicLandedCommit{}, false, err
 			}
-			if commit != "" {
+			if commit == "" {
+				continue
+			}
+			first, err := s.firstLanding(run, commit)
+			if err != nil {
+				return EpicLandedCommit{}, false, err
+			}
+			if first {
 				return EpicLandedCommit{WorkItemID: id, RunID: run.RunID, Commit: commit, Branch: run.TargetBranch, Document: run.Document.Candidate.Artifact.ID}, true, nil
 			}
 		}
 	}
 	for _, landing := range s.documentLandings() {
-		if slices.Contains(landing.answers, id) && (by.IsZero() || !landing.at.After(by)) {
+		if landing.creates && slices.Contains(landing.answers, id) && (by.IsZero() || !landing.at.After(by)) {
 			return EpicLandedCommit{WorkItemID: id, Commit: landing.commit, Branch: landing.branch, Document: landing.document, Conversation: landing.conversation}, true, nil
 		}
 	}
@@ -103,6 +138,65 @@ func (s *epicStandings) documentOnTarget(run runstate.State) (string, error) {
 	return s.firstOnTarget(run, commits)
 }
 
+// firstLanding reports whether a document run whose commit landed is on its
+// target branch is the write that first brought its document there, rather
+// than a revision of a document already there, or a retire.
+//
+// For a run in this repository it asks Git for the commit that first added the
+// document's file in landed's history. That commit is the run's own where it
+// is in the history of none of the commits that stood before the run's change:
+// the commit the run was cut from, the base its review was given, and the
+// branch as the run's landing found it. A run that recorded none of those
+// counts only where that commit is one it recorded. For a run in the companion
+// intent repository, which the read model cannot read, it is the harness's
+// record of the write: confirmed with no copy of the document there before it.
+func (s *epicStandings) firstLanding(run runstate.State, landed string) (bool, error) {
+	candidate := run.Document.Candidate
+	if candidate.From != "" {
+		return false, nil
+	}
+	if run.Repository == runstate.RepositoryIntent {
+		return candidate.Before == "", nil
+	}
+	path := candidate.Artifact.Path
+	if s.firsts == nil || strings.TrimSpace(path) == "" {
+		return false, nil
+	}
+	added, err := s.firsts.FirstAdded(s.ctx, landed, path)
+	if err != nil {
+		return false, fmt.Errorf("the commit that first added %s could not be read: %w", path, err)
+	}
+	if added == "" {
+		return false, nil
+	}
+	var before []string
+	for _, commit := range []string{run.BaseCommit, run.ReviewBaseCommit} {
+		if strings.TrimSpace(commit) != "" {
+			before = append(before, commit)
+		}
+	}
+	if run.Integration != nil && strings.TrimSpace(run.Integration.PreviousTargetCommit) != "" {
+		before = append(before, run.Integration.PreviousTargetCommit)
+	}
+	if len(before) == 0 {
+		own := append(recordedCommits(run), landed)
+		if run.Integration != nil {
+			own = append(own, run.Integration.SourceCommit, run.Integration.TargetCommit)
+		}
+		return slices.Contains(own, added), nil
+	}
+	for _, commit := range before {
+		already, err := s.firsts.CommitDescendsFrom(s.ctx, added, commit)
+		if err != nil {
+			return false, fmt.Errorf("whether %s was on %s before %s could not be read: %w", path, run.TargetBranch, run.RunID, err)
+		}
+		if already {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
 // documentLandings is every document a conversation recorded as landed with no
 // run, read from the conversations' logs once for a reading and only when a
 // member needs it. A log that cannot be read is left out, as for the questions
@@ -129,9 +223,10 @@ func (s *epicStandings) documentLandings() []documentLanding {
 
 // landingsOf is each landing one conversation's log records, with what the
 // write it landed answers: the items named when it was written, by its
-// "answers" or its reason's first word, and those tied to it since.
+// "answers" or its reason's first word, and those tied to it since; and whether
+// the write was drafted as creating its document, with no copy of it there.
 func landingsOf(conversation string, events []execution.Event) []documentLanding {
-	answers := map[string][]string{}
+	answers, creates := map[string][]string{}, map[string]bool{}
 	add := func(write string, ids ...string) {
 		for _, id := range ids {
 			if id = strings.TrimSpace(id); id != "" && !slices.Contains(answers[write], id) {
@@ -148,6 +243,7 @@ func landingsOf(conversation string, events []execution.Event) []documentLanding
 			var drafted struct {
 				ID    string `json:"id"`
 				Write struct {
+					Action  string   `json:"action"`
 					Answers []string `json:"answers"`
 					Reason  string   `json:"reason"`
 				} `json:"write"`
@@ -156,6 +252,8 @@ func landingsOf(conversation string, events []execution.Event) []documentLanding
 			if json.Unmarshal(event.Payload, &drafted) != nil || drafted.ID == "" {
 				continue
 			}
+			creates[drafted.ID] = drafted.Write.Action == string(artifact.WriteCreate) &&
+				(drafted.Publication == nil || drafted.Publication.Candidate.Before == "" && drafted.Publication.Candidate.From == "")
 			add(drafted.ID, drafted.Write.Answers...)
 			add(drafted.ID, runstate.ReasonAnswers(drafted.Write.Reason))
 			if drafted.Publication != nil {
@@ -184,7 +282,7 @@ func landingsOf(conversation string, events []execution.Event) []documentLanding
 		}
 	}
 	for at := range landed {
-		landed[at].answers = answers[landedWrites[at]]
+		landed[at].answers, landed[at].creates = answers[landedWrites[at]], creates[landedWrites[at]]
 	}
 	return landed
 }
