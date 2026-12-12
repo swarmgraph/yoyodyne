@@ -16,8 +16,10 @@
 // The vocabulary is in two halves, and the second is why the first is no longer
 // the whole of it. The delivery names below are what the pipeline's own steps
 // need; the names after them are derived from the authority inventory —
-// `docs/authority-inventory.md`, held to the code by `internal/authority` — which
-// is the enumeration of what the harness authorizes today. Deriving them from
+// `docs/guides/developing-yoyo/authority-inventory.md` and the rest of its rows
+// in `authority-inventory-runs.md` beside it, held to the code by
+// `internal/authority` — which is the enumeration of what the harness authorizes
+// today. Deriving them from
 // the inventory rather than inventing them is the order the design records: a
 // name here that answers no check the inventory lists is authority nobody
 // enforces.

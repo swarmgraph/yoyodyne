@@ -55,7 +55,7 @@ bounds; changing a figure requires updating its account there and in
 Some recognized syntax does not end a run: a status can be a projection, a
 continuation can write `running`, and a scheduler's `stop` can end its own pull.
 Those are listed in that guide with a reason, rather than silently filtered out.
-This is a mechanical floor like the [authority inventory](../../authority-inventory.md):
+This is a mechanical floor like the [authority inventory](../developing-yoyo/authority-inventory.md):
 it does not prove that every error returned through an existing ending has
 been explained, or recognize a new ending primitive with unrelated syntax.
 Those semantic changes still need review. The tables in [what stops a run](what-stops-a-run.md) explain

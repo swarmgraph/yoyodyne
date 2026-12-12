@@ -1497,7 +1497,7 @@ func TestRunKeepsTheManagementRolesToolless(t *testing.T) {
 
 // TestReadOnlyPostureIsTheContractsPostureFor pins where this backend's
 // read-only posture comes from. The authority inventory's backend.read-only-role
-// and backend.no-tools-for-read-only rows (docs/authority-inventory.md) say the
+// and backend.no-tools-for-read-only rows (docs/guides/developing-yoyo/authority-inventory-runs.md) say the
 // roles no caller can grant a tool here -- toolless, or the reviewer with only
 // the adapter's own reads -- are the ones backend.PostureFor derives as
 // read-only, the program manager among them; a table restated beside PostureFor could agree

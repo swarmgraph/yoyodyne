@@ -23,13 +23,14 @@ For someone changing yoyo itself whose change fails `make test` because
 `internal/authority` found a place in the code that looks like an authorization
 site, or who is reading why a place the sweep finds is not one. It answers which
 declarations the sweep finds that [the authority
-inventory](../../authority-inventory.md) deliberately does not list, and the
+inventory](authority-inventory.md) deliberately does not list, and the
 reason for each. A new row here excuses a declaration; a row in the inventory
-lists it as a check; `internal/authority` reads both files and fails when one
-declaration is in both, or when a row here names something the sweep no longer
+or in [the rest of it](authority-inventory-runs.md) lists it as a check;
+`internal/authority` reads all three files and fails when one declaration is
+both listed and excused, or when a row here names something the sweep no longer
 finds.
 
-Everything the sweep finds and [this inventory](../../authority-inventory.md#the-inventory) deliberately does not list, with
+Everything the sweep finds and [this inventory](authority-inventory.md#the-inventory) deliberately does not list, with
 the reason. It is a table rather than a rule because each line is a judgement
 somebody made, and writing the judgement down is the point: something that
 arrives and is neither listed nor excused fails the check, so the next person has
