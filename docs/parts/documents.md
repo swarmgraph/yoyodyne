@@ -7,23 +7,26 @@ supports:
 covers:
     - internal/artifact
     - internal/doctree
-checked_at: d20a006c585cb6078feb9e27ddf353395d4037c1
+checked_at: 0d99ca86fcf05dabb2052cd7a1ddc21d16510ca2
 built: built
+parent: overview
 status: active
-revision: 6
+revision: 7
 changed:
     action: amended
     by: architect
-    at: 2026-12-09T02:15:54.660046Z
-    reason: 'yoyodyne-fq4h: ten documents name this part description as their parent but it linked only to the documents pass design, so the tree check''s rule that each parent links to each child failed for nine of them. Adds two entries linking the three designs and six decision records filed under it; every other line is unchanged. Read from main at d20a006c.'
+    at: 2026-12-12T06:15:17.794754Z
+    reason: 'Replaces document-5822.1, refused for being 202 bytes over the part limit. Rule 7 now says what the tree check change (yoyodyne-oxa3) does: a parent missing its link down to a child stays reported only, as do a Part of line that does not match and uncovered code; yoyo artifact check also only reports a file covered by two parts. Trims a repeated link-check sentence and the missing-built trap, corrects which command prints the tree, and places the part under the overview (yoyodyne-huoe). Read from main at 0d99ca86.'
 approved:
     policy: approvals.designs
-    revision: 6
+    revision: 7
     by: harness
-    at: 2026-12-09T02:15:54.660046Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5793, for document-5793.1 under the automatic approval policy
+    at: 2026-12-12T06:15:17.794754Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5832, for document-5832.1 under the automatic approval policy
 ---
 # Documents: how the harness keeps, checks, approves and publishes them
+
+Part of: overview
 
 ## What the part does
 
@@ -46,7 +49,7 @@ This part does four things:
 4. A part description has six sections in a fixed order and at most 16 KiB below its header. It is checked when created, when revised and when loaded; one that breaks the shape is left out of the set. A developer correcting one may change every section but this one, and the reviewer, not this code, holds that line.
 5. Broken relationships are reported, never refused. The brief, decision records and part descriptions need not trace to the brief.
 6. Limits: a file at most 512 KiB; a written body at most 128 KiB; one document per reply; a reason at most 1 KiB; a title at most 200 bytes; at most 20 documents upstream; at most 50 covered paths of 512 bytes; at most 10 work items answered; at most 8 waiting documents and 4 held per role.
-7. The tree check fails `make test` only on what is ready to hold. The history rule fails from the start. Every other tree rule is reported and fails nothing while the overview is missing or any document names no parent, and fails from the landing that places the last one. Two stay reported only even then: a `Part of:` line that does not match its chain, which the harness mends itself, and the count of code files no part description covers. That every link outside docs/history resolves is the link check's rule, not repeated here.
+7. The tree check fails `make test` only on what is ready to hold. The history rule fails from the start. Every other tree rule is reported and fails nothing while the overview is missing or any document names no parent, and fails from the landing that places the last one. Three stay reported only even then: a parent missing its link down to a child, because a new document and that link land separately; a `Part of:` line that does not match its chain, which the harness mends itself; and the count of code files no part description covers. `yoyo artifact check`, which a document landing runs, also only reports a code file covered by two part descriptions, because a code change can break that rule.
 
 ## What it connects to
 
@@ -71,7 +74,7 @@ The store and its checks are in the documents folder, `internal/artifact`; the t
 - the guide kind: filed in the guides folder or a folder inside it, owned by the architect, confirmed under the designs approval setting, supporting nothing, and kept out of the documents a work item's done-condition may not name for a developer run (that last part is in `internal/protectedpath`);
 - the overview kind: its one file, the refusals of an overview filed elsewhere, and where the files of the set are listed (`overview.go`); its approval is described in the writing and publishing part;
 - the history folder and retiring into it, with the refusal while files link to the document (`history.go`); the files linking to a document are found by `doclink.LinkingDocuments` in `internal/doclink`, which also leaves the links inside docs/history unchecked;
-- the tree check: building the tree from the set, each document's level and its limit, the rules and which of them fail (`internal/doctree/doctree.go`), and the history rule read from Git (`internal/doctree/history.go`). The command that prints the tree, `yoyo artifact check`, which runs the check for any project, and the test over this repository are in `internal/cli` (`documenttree.go`, `artifact_check_tree.go`, `document_tree_repository_test.go`).
+- the tree check: building the tree from the set, each document's level and its limit, the rules and which of them fail (`internal/doctree/doctree.go`), and the history rule read from Git (`internal/doctree/history.go`). The commands, `yoyo document tree`, which prints the tree, and `yoyo artifact check`, which runs the check for any project, and the test over this repository are in `internal/cli` (`documenttree.go`, `artifact_check_tree.go`, `document_tree_repository_test.go`).
 
 The write action, ownership, approval, publication and section replacement (`write.go`, `ownership.go`, `approval.go`, `publication.go`, `section.go`) are described in the writing and publishing part. The same folder also holds code neither description yet covers: revisions that only give goals identifiers, rewordings marked consistent with intent, writing an invariant, and linked revisions. A developer changing any of those reads the code first, and adds what it does to the part that covers it in the same change.
 
@@ -84,7 +87,7 @@ Run the project's Go tests for the documents folder and for `internal/doctree`. 
 - **A part description's limit leaves the header out**, because a header in the long form grows with every amendment.
 - **Revision numbers are not slice positions.** A document read from a short header carries that header as its base and holds no revisions of its own; revisions and approvals recorded on it are held after the base. Read numbers and lines through `RevisionNumber`, `RevisionAt`, `LatestRevision`, `ChangedRevision`, `AmendedRevision` and `Summary`, never `len(Revisions)`.
 - **The since line, not the revisions held, decides the approval state.** A short header keeps the count of revisions since its approval that moved what was approved, worked out by the store as it records each revision, so an identity revision, a placement or a delegated rewording that only Git still holds never reads as an amendment. Work the count out in `header.go`'s fold and nowhere else.
-- **A document missing built is due.** The list of documents due puts every design, specification, decision, part description and guide without `built` at needs review, saying "built not stated", until its owner writes it or the weekly header landing writes the value an upkeep turn found for it. Within needs review it comes after every document due for another reason (`DueInOrder` in `internal/doccheck/upkeep.go`), and among such documents the oldest last change goes first.
+- **A document missing built is due.** The list of documents due puts every design, specification, decision, part description and guide without `built` at needs review, saying "built not stated", until its owner writes it or the weekly header landing writes the value an upkeep turn found. It comes after every document due for another reason, oldest last change first (`DueInOrder` in `internal/doccheck/upkeep.go`).
 - **A revision recorded under the wrong role keeps loading.** It is reported every time the set loads rather than refused, because refusing would drop the document and everything that names it. The report reads only what the header holds: every entry of a long header, and the changed line of a short one. So it lasts until the owner's next write, which leaves a short header with the owner on its changed line; the crossing itself stays in the file's Git history.
 - **One unreadable file never hides the rest.** A file that is not a usable document is reported beside a set that still loads; a failure to read the folder at all stops the load, because an empty set would look like a repository with nothing written.
 - **A guide that names something it supports is refused**, and so is a `built` value other than the three (`proposed`, `partly built`, `built`; `history` is not one), or `built` on the brief, goals, non-goals or rules. Guides are not one of the protected folders, so a developer's change may touch them, and the landing route takes a change wholly inside the guides folder as a document landing.
