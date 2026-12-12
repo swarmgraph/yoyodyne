@@ -34,17 +34,30 @@ func (g Gate) Authorize(role domain.AgentRole) error {
 }
 
 func Untouched() string { return "nothing here refuses anything" }
+
+func Refuses() string { return "listed in the second part, and not a site the sweep finds" }
 `
 
-// inventoryDocument is a whole inventory, written the way the real one is: its
-// own table, and the heading the exemptions moved out from with a line pointing
-// at them, so a table left under that heading here would not be read.
+// inventoryDocument is the first part of the inventory, written the way the
+// real one is: header, prose, its own table, and a heading after it with a line
+// pointing at the exemptions, so a table left under that heading here would not
+// be read.
 func inventoryDocument(rows string) string {
-	return "# The authority inventory\n\nProse above the tables.\n\n" +
+	return "---\nid: authority-inventory\nkind: guide\n---\n# The authority inventory\n\nPart of: checks\n\nProse above the tables.\n\n" +
 		InventoryHeading + "\n\n" +
 		"| Check | Binds | File | Declaration | Refuses |\n| --- | --- | --- | --- | --- |\n" +
 		rows + "\n" +
 		"## Not an authority check\n\nThe exemptions are in the guide.\n"
+}
+
+// inventoryRunsDocument is the rest of the inventory, written the way the real
+// one is: header, prose, and the rest of the table under the same column
+// headings.
+func inventoryRunsDocument(rows string) string {
+	return "---\nid: authority-inventory-runs\nkind: guide\n---\n" +
+		InventoryRunsHeading + "\n\nPart of: authority-inventory\n\nProse above the table.\n\n" +
+		"| Check | Binds | File | Declaration | Refuses |\n| --- | --- | --- | --- | --- |\n" +
+		rows
 }
 
 // exemptionsDocument is a whole exemptions guide, written the way the real one
@@ -56,10 +69,22 @@ func exemptionsDocument(exemptions string) string {
 		exemptions
 }
 
+// runsRows is what the second part lists when a test is about the first: one
+// row naming a declaration that is there and that the sweep does not find, so it
+// changes nothing the test is looking at.
+const runsRows = "| gate.refuses | the harness | `internal/gate/gate.go` | `Refuses` | Nothing; it is here so the second part lists something. |\n"
+
 const listedRows = "| gate.authorize | the architect | `internal/gate/gate.go` | `(Gate).Authorize` | Any role but the architect. |\n" +
 	"| gate.unauthorized-error | the architect | `internal/gate/gate.go` | `ErrUnauthorized` | What a refusal returns. |\n"
 
 func fabricate(t *testing.T, rows, exemptions string) string {
+	t.Helper()
+
+	return fabricateParts(t, rows, runsRows, exemptions)
+}
+
+// fabricateParts is fabricate with the second part of the inventory said too.
+func fabricateParts(t *testing.T, rows, restRows, exemptions string) string {
 	t.Helper()
 
 	root := t.TempDir()
@@ -79,6 +104,7 @@ func fabricate(t *testing.T, rows, exemptions string) string {
 		}
 	}
 	write(InventoryPath, inventoryDocument(rows))
+	write(InventoryRunsPath, inventoryRunsDocument(restRows))
 	write(ExemptionsPath, exemptionsDocument(exemptions))
 	return root
 }
@@ -133,8 +159,11 @@ func TestInventoryReadsBothTables(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Inventory() error = %v", err)
 	}
-	if len(entries) != 2 {
-		t.Fatalf("Inventory() read %d entries, want 2: %v", len(entries), entries)
+	if len(entries) != 3 {
+		t.Fatalf("Inventory() read %d entries, want 3: %v", len(entries), entries)
+	}
+	if entries[0].Source != InventoryPath || entries[2].Source != InventoryRunsPath || entries[2].Check != "gate.refuses" {
+		t.Errorf("the entries were not read from both parts in order: %+v", entries)
 	}
 	if entries[0].Check != "gate.authorize" || entries[0].File != "internal/gate/gate.go" || entries[0].Declaration != "(Gate).Authorize" {
 		t.Errorf("the first entry read as %+v", entries[0])
@@ -262,14 +291,14 @@ func TestOneDeclarationMayCarryTwoChecks(t *testing.T) {
 	}
 }
 
-// TestAMissingDocumentFailsTheCheck holds each of the two files to being there:
-// a missing file is an error naming it, never a table read as empty, which for
-// the exemptions would report every excused site as unlisted and for the
-// inventory would be a check reading nothing.
+// TestAMissingDocumentFailsTheCheck holds each of the three files to being
+// there: a missing file is an error naming it, never a table read as empty, which
+// for the exemptions would report every excused site as unlisted and for either
+// part of the inventory would be a check reading less than all of it.
 func TestAMissingDocumentFailsTheCheck(t *testing.T) {
 	t.Parallel()
 
-	for _, missing := range []string{InventoryPath, ExemptionsPath} {
+	for _, missing := range []string{InventoryPath, InventoryRunsPath, ExemptionsPath} {
 		root := fabricate(t, listedRows, "")
 		if err := os.Remove(filepath.Join(root, filepath.FromSlash(missing))); err != nil {
 			t.Fatalf("remove %s: %v", missing, err)
@@ -361,5 +390,89 @@ func TestALeaseNamedForItsReleaseIsNotASite(t *testing.T) {
 		if _, matched := matchStem(name); !matched {
 			t.Errorf("matchStem(%q) found nothing, and it names a boundary the sweep exists to find", name)
 		}
+	}
+}
+
+// TestARowInTheSecondPartIsChecked holds the second part of the inventory to
+// what the first is held to: a row there lists a site, and a row there naming a
+// declaration that is not there fails at that row.
+func TestARowInTheSecondPartIsChecked(t *testing.T) {
+	t.Parallel()
+
+	first := "| gate.authorize | the architect | `internal/gate/gate.go` | `(Gate).Authorize` | Any role but the architect. |\n"
+	rest := "| gate.unauthorized-error | the architect | `internal/gate/gate.go` | `ErrUnauthorized` | What a refusal returns. |\n"
+	problems, err := Check(fabricateParts(t, first, rest, ""))
+	if err != nil {
+		t.Fatalf("Check() error = %v", err)
+	}
+	if len(problems) != 0 {
+		t.Errorf("Check() reported %v on a site the second part lists", problems)
+	}
+
+	moved := strings.Replace(rest, "`ErrUnauthorized`", "`ErrRefused`", 1)
+	problems, err = Check(fabricateParts(t, first, moved, ""))
+	if err != nil {
+		t.Fatalf("Check() error = %v", err)
+	}
+	found := false
+	for _, problem := range problems {
+		if strings.Contains(problem.Reason, "ErrRefused") && strings.Contains(problem.Reason, "moved or was renamed") {
+			found = true
+			if !strings.HasPrefix(problem.Where, InventoryRunsPath+":") {
+				t.Errorf("the moved check is reported at %q, and its row is in %s", problem.Where, InventoryRunsPath)
+			}
+		}
+	}
+	if !found {
+		t.Errorf("Check() reported %v, and none of it names the row in the second part that moved", problems)
+	}
+}
+
+// TestOneCheckInBothPartsFails is a row copied into both parts rather than
+// moved: the check is listed twice, and the problem names where the first copy
+// is.
+func TestOneCheckInBothPartsFails(t *testing.T) {
+	t.Parallel()
+
+	copied := "| gate.authorize | the architect | `internal/gate/gate.go` | `(Gate).Authorize` | Any role but the architect. |\n"
+	problems, err := Check(fabricateParts(t, listedRows, copied, ""))
+	if err != nil {
+		t.Fatalf("Check() error = %v", err)
+	}
+	reason := onlyProblemAt(t, problems, InventoryRunsPath)
+	if !strings.Contains(reason, "is listed again") || !strings.Contains(reason, InventoryPath+":") {
+		t.Errorf("Check() reported %q, and it does not name the check listed in both parts and where the first is", reason)
+	}
+}
+
+// TestADeclarationListedInTheSecondPartAndExcusedFails is the rule against two
+// answers to one question, across the second part and the exemptions.
+func TestADeclarationListedInTheSecondPartAndExcusedFails(t *testing.T) {
+	t.Parallel()
+
+	first := "| gate.authorize | the architect | `internal/gate/gate.go` | `(Gate).Authorize` | Any role but the architect. |\n"
+	rest := "| gate.unauthorized-error | the architect | `internal/gate/gate.go` | `ErrUnauthorized` | What a refusal returns. |\n"
+	excused := "| `internal/gate/gate.go` | `ErrUnauthorized` | It is what the refusal returns. |\n"
+	problems, err := Check(fabricateParts(t, first, rest, excused))
+	if err != nil {
+		t.Fatalf("Check() error = %v", err)
+	}
+	reason := onlyProblemAt(t, problems, ExemptionsPath)
+	if !strings.Contains(reason, "two answers to one question") || !strings.Contains(reason, InventoryRunsPath+":") {
+		t.Errorf("Check() reported %q, and it does not name the row in the second part the declaration is also listed on", reason)
+	}
+}
+
+// TestAnEmptySecondPartIsRefused keeps a heading renamed in the second part from
+// reading as a part with nothing in it, which would drop every row there.
+func TestAnEmptySecondPartIsRefused(t *testing.T) {
+	t.Parallel()
+
+	_, err := Check(fabricateParts(t, listedRows, "", ""))
+	if err == nil {
+		t.Fatal("Check() accepted a second part listing nothing")
+	}
+	if !strings.Contains(err.Error(), InventoryRunsPath) || !strings.Contains(err.Error(), InventoryRunsHeading) {
+		t.Errorf("Check() error = %v, and it does not say which part was empty", err)
 	}
 }
