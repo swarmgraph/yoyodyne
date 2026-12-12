@@ -12,21 +12,21 @@ covers:
     - internal/epiccheck
     - internal/epicwake
     - internal/epiccost
-checked_at: 8d624d9633fc2ec2c73ff43742e62e041f9b66b5
+checked_at: 1db504d0321e0b83589a44b4c9ef1fce2239fe09
 parent: overview
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-12T08:05:54.918736Z
-    reason: 'Two changes in one revision, written from main at 8d624d96. First, the check of the whole epic now has its own part description, checking-a-whole-epic, filed under this one, so the text that moved there comes out of this part: the long folder line shrinks to one sentence with a link down, rule 14 shrinks to a pointer (its number is kept so citations hold), the connections line for the check points to the child part, and the two traps about refused answers and checks stopped by a restart become one pointer because they are stated whole in the child. This settles the size problem in report 7c03c166. Second, the part names the overview as its parent, placing it in the document tree (yoyodyne-huoe); the earlier placement never landed. Nothing else changes and the list of code is unchanged.'
+    at: 2026-12-12T13:17:22.098493Z
+    reason: Carries out the approved proposal (amendment 30a7) to link the epic mode part down to its child guide, which-epics-the-factory-works-on, which names this part as its parent but was not linked from it. Written from main at 1db504d0; only the guides line in this section changes, and the list of code is restated unchanged.
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-12T08:05:54.918736Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5851, for document-5851.1 under the automatic approval policy
+    at: 2026-12-12T13:17:22.098493Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5901, for document-5901.1 under the automatic approval policy
 ---
 # Epic mode and how the harness keeps to the epics the operator named
 
@@ -74,7 +74,7 @@ It is seven folders:
 - For the check of the whole epic, the declared checks, the environment results and the path checks, as [checking a whole epic](checking-a-whole-epic.md) lists them.
 - The operator's commands: `yoyo epic` with start, end, add, remove, budget, send-back and off.
 
-The part below it: [checking a whole epic](checking-a-whole-epic.md). The designs below it: [the first part](../designs/epic-mode-first-part.md) (naming, the decision, status), [the second part](../designs/epic-mode-second-part.md) (progress, cost, pacing), [joining](../designs/epic-mode-joining.md), [the check of the whole epic](../designs/epic-mode-whole-check.md), [naming again](../designs/naming-an-epic-again.md) and [managing work as epics](../designs/managing-work-as-epics.md). Guides: [working on one epic](../guides/epic-mode/working-on-one-epic.md), [choosing what the factory works on](../guides/choosing-what-the-factory-works-on.md).
+The part below it: [checking a whole epic](checking-a-whole-epic.md). The designs below it: [the first part](../designs/epic-mode-first-part.md) (naming, the decision, status), [the second part](../designs/epic-mode-second-part.md) (progress, cost, pacing), [joining](../designs/epic-mode-joining.md), [the check of the whole epic](../designs/epic-mode-whole-check.md), [naming again](../designs/naming-an-epic-again.md) and [managing work as epics](../designs/managing-work-as-epics.md). Guides: [working on one epic](../guides/epic-mode/working-on-one-epic.md), [which epics the factory works on](../guides/epic-mode/which-epics-the-factory-works-on.md) (what the factory does while epic mode is on, and where each named epic stands), [choosing what the factory works on](../guides/choosing-what-the-factory-works-on.md).
 
 ## Where its code is
 
