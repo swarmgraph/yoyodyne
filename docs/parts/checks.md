@@ -11,9 +11,10 @@ covers:
     - internal/publish/cichecks.go
     - internal/orchestrator/cichecks.go
     - internal/orchestrator/ciconflict.go
-checked_at: d20a006c585cb6078feb9e27ddf353395d4037c1
+checked_at: 3dff507e5a60afa72c5ccae438f14c7dd1174a4e
+parent: overview
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
@@ -21,12 +22,14 @@ changed:
     reason: 'yoyodyne-fq4h: eight documents name this part as their parent, but it linked only the main-checks-from-the-forge and checks-on-CI designs. This adds one entry linking the other four designs and two guides, and shortens the forge adapter entry without changing its meaning to stay inside the part size limit. Every other line in the section is unchanged; the covered code is restated whole. Checked against main 4e64d95d.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-09T02:13:42.780571Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5792, for document-5792.1 under the automatic approval policy
+    at: 2026-12-12T09:48:04.403816Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5864, for document-5864.1 under the automatic approval policy
 ---
 # Checks: how the project's declared checks are run, and the run on the main branch
+
+Part of: overview
 
 ## What the part does
 
