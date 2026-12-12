@@ -63,6 +63,7 @@ Two things the part keeps beside the folder follow from the same rule. The recor
 - The conversations, where an owning role records its decision on a proposed change and where every role's escalations, handlings and questions to the operator are checked against the closed list.
 - The operator's own switches: his pause over spending, his hold on intake, and epic mode, read to tell whether a hold he placed still stands.
 - The role contracts and shipped personas, which teach the closed list from the one text this folder holds; tests in this folder and in the configuration package fail on a contract or guide that teaches only part of it.
+- [Steps only you can take](../guides/steps-only-you-can-take.md): the guide for the operator, saying which steps are the operator's and how the operator is told of them.
 
 ## Where its code is
 

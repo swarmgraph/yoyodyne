@@ -684,7 +684,7 @@ the firing's report in `yoyo sweeps` lists what she recommended.
 
 **What she recommends to you reaches you once, as one decision list.** Each pass
 that argued something you decide that is still undecided is a [finding that
-needs your hand](../../operations.md#where-a-finding-that-needs-your-hand-goes): it is
+needs your hand](../steps-only-you-can-take.md#where-a-finding-that-needs-your-hand-goes): it is
 sent to you directly, tagged by member id, through the same operator-action
 message every such finding uses, naming each proposal with what she recommends
 and why, and it is not sent again. `yoyo status` names it on the needs-a-human

@@ -204,7 +204,7 @@ of its next pass; one to you reaches [the pile you
 read](../reporting/what-agents-report.md#what-agents-report-and-where-it-reaches-you). Prose alone is
 not an escalation, and the harness refuses one carrying no such report rather
 than blocking an item nobody was told about. An escalation to you is
-[a finding that needs your hand](../../operations.md#where-a-finding-that-needs-your-hand-goes):
+[a finding that needs your hand](../steps-only-you-can-take.md#where-a-finding-that-needs-your-hand-goes):
 it is said to you directly once, and named under `Needs a human` on
 `yoyo status` while it stands as the decision on the item's latest stopped run.
 One to a role is that role's, and is never on your line. **A `retire-raise` lifts the raise's own parking and the blocked status it

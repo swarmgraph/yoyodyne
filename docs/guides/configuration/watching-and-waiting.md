@@ -259,7 +259,7 @@ summons the development manager and never the operator — and you are told: the
 hold is sent to you as escalated once, directly and tagged by member id, the
 moment the first escalation is recorded — one message for the hold whichever of
 the two escalated it, and none more if the other follows. It is not
-[a finding for you](../../operations.md#where-a-finding-that-needs-your-hand-goes),
+[a finding for you](../steps-only-you-can-take.md#where-a-finding-that-needs-your-hand-goes),
 and the hourly line that carries it afterwards stays in the channel.
 The trip itself is sent to you directly too, once and tagged, the moment it is
 recorded, naming the runs it counted and `yoyo release`: it is not yours to

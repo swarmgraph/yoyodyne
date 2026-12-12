@@ -284,7 +284,7 @@ it. Whenever `start` turns epic mode on, it prints every other open epic that is
 worked on again, with the command that ends each.
 
 The record is `epic-scope.json` in the product's state directory. All but `list`
-are [refused from a process the harness launched](../operations.md#where-a-finding-that-needs-your-hand-goes),
+are [refused from a process the harness launched](steps-only-you-can-take.md#where-a-finding-that-needs-your-hand-goes),
 for a role or on its own schedule.
 
 The harness keeps what it remembers about each epic in `epic-progress.json` beside
