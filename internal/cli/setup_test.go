@@ -354,7 +354,7 @@ func TestSetupWritesTheIndexesAProjectConfiguredEarlierNeverGot(t *testing.T) {
 		t.Fatalf("RemoveAll() error = %v", err)
 	}
 
-	world.answers = "y\nn\n" // write the indexes, and leave reporting off
+	world.answers = "y\ny\nn\n" // write the indexes and the overview, and leave reporting off
 	report := world.walk()
 
 	step := world.step(report, stepArtifactReadmes)

@@ -41,7 +41,10 @@ This guide is for someone installing the product, or finding out why it cannot r
 `yoyo setup` walks a project to an installation that can run work, as
 questions: the tracker, the configuration, the checks read from what the
 repository already declares, the tracker's sync remote, the index at the door of
-each artifact home, the optional offer of
+each artifact home, the starting overview at the top of the document tree
+(`docs/overview.md`, written only where no file is there, and never into a
+repository a configuration kept outside it describes unless the project keeps
+its intent in a companion intent repository), the optional offer of
 [reporting into Slack](reporting/reporting-into-slack.md#reporting-into-slack), and, on macOS, the
 [launch agent](starting-and-stopping.md) that starts the product
 with the machine, ending with `yoyo doctor`. Everything it does is something you could have typed, and it
@@ -86,7 +89,10 @@ exported in this shell, which is an authentication the harness no longer
 carries, whether every agent runs on
 one model with nothing to fail over to, forge access when the project publishes,
 when reporting is on, this project's own Slack secrets and the sink that is
-supposed to be using them, and each part the [`services`](configuration/configuration-services.md#services)
+supposed to be using them, whether the document tree has its overview
+(`overview`) and whether a document landing runs `yoyo artifact check`
+(`document-checks`, naming the line to add to `document_checks`) — both
+warnings, since neither stops a run — and each part the [`services`](configuration/configuration-services.md#services)
 section declares — off, on with what it needs stored, or on with it missing.
 
 **Every finding that is not healthy carries a remedy, and a remedy is a

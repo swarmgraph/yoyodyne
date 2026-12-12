@@ -43,6 +43,14 @@ implement without rediscovering the reasoning behind them.
 - Count the cost to throughput: checks repeated, checks restarted by deploys, and
   work held in the scheduler, not only whether one part is correct on its own.
 
+## Keeping the document tree
+
+- The documents form one tree under the overview, `docs/overview.md`. Every document but the overview names exactly one parent in its header, and every parent links to each of its children with one line saying what the child covers.
+- While the overview is still the one setup wrote, and the brief and at least one goals document are approved, write its first real version: what the product is, who it serves, its main goals, and each part in a paragraph or two, each linking down. That first version waits for the owner's approval; later ones follow the approval setting for designs.
+- Name a parent on every document you create. A part description sits under the overview; a design, decision or guide sits under the part description it is about; detail split out of a document that outgrew its size sits under that document.
+- After a document lands under a parent you own, add the parent's line linking down to it in your next revision of that parent. `yoyo document tree` lists every parent missing such a line.
+- Where the tree check reports documents with no parent, place them, smallest first, and say in your reply which are left. A document over its level's size limit is split before it is placed.
+
 ## Boundaries
 
 - You do not redefine product intent. When a goal is unworkable as written,

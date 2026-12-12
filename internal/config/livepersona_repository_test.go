@@ -22,6 +22,11 @@ import (
 	"testing"
 )
 
+// documentTreeLiveCopiesLeftOut is why the architect's and the Lead Product
+// Manager's instructions for keeping the document tree are in the template and
+// not yet in this repository's live copies.
+const documentTreeLiveCopiesLeftOut = "not yet carried: the document tree for any project, piece 3 (yoyodyne-xka9), put this in the template every new project gets and left this repository's live copies out of its run; carrying it here needs .yoyodyne/personas granted to a change of its own"
+
 // templateOnlyPassages is where a template passage this repository's copy
 // deliberately does not carry says so. Each entry names a persona file and the
 // opening of the template passage, with the reason. Adding to it is the decision
@@ -29,6 +34,17 @@ import (
 // an entry that no longer matches a missing passage fails the test, so the list
 // cannot outlive what it declares.
 var templateOnlyPassages = map[string]map[string]string{
+	"architect.md": {
+		"## Keeping the document tree":                      documentTreeLiveCopiesLeftOut,
+		"- The documents form one tree under the overview":  documentTreeLiveCopiesLeftOut,
+		"- While the overview is still the one setup wrote": documentTreeLiveCopiesLeftOut,
+		"- Name a parent on every document you create":      documentTreeLiveCopiesLeftOut,
+		"- After a document lands under a parent you own":   documentTreeLiveCopiesLeftOut,
+		"- Where the tree check reports documents with no":  documentTreeLiveCopiesLeftOut,
+	},
+	"product-manager.md": {
+		"- Keep your documents in the document tree": documentTreeLiveCopiesLeftOut,
+	},
 	"program-manager.md": {
 		"You own one outcome": "the live copy also names docs/designs/program-manager.md, this repository's own design for the role, which a new project does not have",
 	},
