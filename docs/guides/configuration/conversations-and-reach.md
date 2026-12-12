@@ -359,7 +359,7 @@ merge step needs. Where the record's `license_file` has a record of its own and
 the target branch does not hold it yet, the same run fetches and lands the
 license too, so the file's checks see the license beside it, and the license's
 record does not start a run of its own meanwhile. While the factory works only
-on [the epics you named](../../operations.md#which-epics-the-factory-works-on), a
+on [the epics you named](../epic-mode/which-epics-the-factory-works-on.md#which-epics-the-factory-works-on), a
 record whose `for` is outside them is passed over, with nothing fetched, counted
 or reported, and a later record is brought in instead; a license brought in with
 a file is judged by that file's record, and by its own where that file is passed

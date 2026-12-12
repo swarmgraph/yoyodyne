@@ -81,7 +81,7 @@ An unfinished publication is docketed too: one the harness already recorded as
 outstanding — a merge the forge dropped, or one it performed that could not be
 confirmed — and one that has simply been sitting unmerged past
 `triage.stuck_merge_age`, unless an update of it is due and
-[the epics the operator named](../../operations.md#which-epics-the-factory-works-on)
+[the epics the operator named](../epic-mode/which-epics-the-factory-works-on.md#which-epics-the-factory-works-on)
 refuse that update. A merge the forge is still holding is never docketed
 as only that: its entry carries the checks the last reconcile sweep read — which
 failed and on what files, and how far behind its target the head is — or says
