@@ -65,7 +65,7 @@ role's existing authority is unaffected by those addition rules.
 reads the definitions even when no agent names them, and an invalid definition
 refuses the configuration whole. A file no agent names is inert: it changes no
 agent's capabilities, contract, or effective configuration revision.
-[`yoyo role activate`](../../operations.md#activating-a-role-definition-and-reading-its-history)
+[`yoyo role activate`](../steps-only-you-can-take.md#activating-a-role-definition-and-reading-its-history)
 records a person's activation of the file's exact content digest and where the
 file stood. `yoyo role list` compares the current file with that decision — an
 amended file, or one that has moved to another path, is not activated as it
