@@ -42,6 +42,8 @@ Part of: provider-adapters
 
 This guide is for the operator. It answers what the factory does when a provider refuses work or a network fails — how a run, a conversation turn and a watching session wait out a provider's usage limit or an overloaded provider, what clears such a wait early, what a run does when its provider dies mid-run, how everything waits on a provider that is not logged in, cannot be reached or cannot be found, how a run, the merge queue, a dispatch and a watching session wait out a network or a tracker that dropped or did not answer, and how the harness reads a provider that is refusing every role at once — and what you can do about it, such as releasing one run's wait with `yoyo resume`.
 
+What happens when a provider goes silent or runs past its time budget, rather than refusing, is in [when a provider stalls or runs out of budget](when-a-provider-stalls.md), a guide of its own under this one.
+
 ## Waiting out a provider usage limit
 
 None of what follows is specific to one provider. What a provider said is read by
@@ -78,7 +80,7 @@ process holds its lease — in the same worktree and developer session, through
 the same continuation `yoyo run` makes, with the run's record saying the sweep
 did it. Until yoyodyne-ifd.428.5 the verb was the only continuation, and a run
 nobody typed it for had exactly the shape of
-[a stopped provider nothing continued](../operations.md#when-a-provider-stalls-or-runs-out-of-budget):
+[a stopped provider nothing continued](when-a-provider-stalls.md):
 no live process, no ending, a developer slot held and the in-flight guard
 refusing every item beside it — indefinitely, because neither that settlement
 nor the claim audit touches a run that is only waiting. A run whose deadline
