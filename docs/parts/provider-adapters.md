@@ -6,9 +6,10 @@ supports:
     - design-document-upkeep
 covers:
     - internal/backend
-checked_at: 079823c3253c5aba602232fbc7386c21ada01359
+checked_at: 8d624d9633fc2ec2c73ff43742e62e041f9b66b5
+parent: overview
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
@@ -16,12 +17,14 @@ changed:
     reason: 'yoyodyne-fq4h: the provider adapters part linked to none of the four documents that name it as their parent. Only ''What it connects to'' changes: its existing points are kept word for word, and one point links the two designs, the decision record and the guide filed under the part. Checked against main 411730a1e702. The covers list is given whole and unchanged.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-09T01:40:34.945111Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5775, for document-5775.1 under the automatic approval policy
+    at: 2026-12-12T08:13:44.709237Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5853, for document-5853.1 under the automatic approval policy
 ---
 # Provider adapters: how the harness asks a provider for one invocation, and what it reads back
+
+Part of: overview
 
 ## What the part does
 

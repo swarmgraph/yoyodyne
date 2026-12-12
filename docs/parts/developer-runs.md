@@ -7,9 +7,10 @@ supports:
 covers:
     - internal/orchestrator
     - internal/execution
-checked_at: 61a93cbe36a0ce9afe51c50a50c42d7f60973a37
+checked_at: d23ba4959cc87ee93eaff5513eec2d5375456cd5
+parent: overview
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
@@ -17,12 +18,14 @@ changed:
     reason: 'yoyodyne-fq4h: twenty-one documents name the developer runs part as their parent, and its ''What it connects to'' section linked to none of them. The five existing points stay word for word; one new point lists the designs, decision records and guides filed under the part, checked against main at 61a93cbe36a0. The covers list is sent again unchanged.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-09T01:45:08.373064Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5780, for document-5780.1 under the automatic approval policy
+    at: 2026-12-12T08:17:02.268443Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5854, for document-5854.1 under the automatic approval policy
 ---
 # Developer runs
+
+Part of: overview
 
 This part was written from the code at main c7fcdb85e044. Each rule says what it rests on: "code" where the code itself was read, and "code map" where it rests on the orchestrator folder's own map of its code, which names the functions but was not checked line by line. Not read for this description: how a developer slot is assigned, how the provider process is started and bounded, how a run's scratch folder and the services folder are handled, how the development manager's decisions are carried out, and the second half of the code map.
 

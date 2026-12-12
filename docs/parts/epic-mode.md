@@ -12,22 +12,25 @@ covers:
     - internal/epiccheck
     - internal/epicwake
     - internal/epiccost
-checked_at: 800b0674cdbefab40765a6f4a4aa3b317f48e85f
+checked_at: 8d624d9633fc2ec2c73ff43742e62e041f9b66b5
+parent: overview
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-09T01:15:16.699771Z
-    reason: Replaces the refused revision document-5764.1, which put the part 617 bytes over the size limit for a part description. The section now links down to all eight documents placed under the part (six designs and two guides), as the document tree design asks of a parent. To fit, the three lines on what the check of the whole epic reads become one, and the command line is shortened; no connection is dropped and nothing else in the part changes.
+    at: 2026-12-12T08:05:54.918736Z
+    reason: 'Two changes in one revision, written from main at 8d624d96. First, the check of the whole epic now has its own part description, checking-a-whole-epic, filed under this one, so the text that moved there comes out of this part: the long folder line shrinks to one sentence with a link down, rule 14 shrinks to a pointer (its number is kept so citations hold), the connections line for the check points to the child part, and the two traps about refused answers and checks stopped by a restart become one pointer because they are stated whole in the child. This settles the size problem in report 7c03c166. Second, the part names the overview as its parent, placing it in the document tree (yoyodyne-huoe); the earlier placement never landed. Nothing else changes and the list of code is unchanged.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-09T01:15:16.699771Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5765, for document-5765.1 under the automatic approval policy
+    at: 2026-12-12T08:05:54.918736Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5851, for document-5851.1 under the automatic approval policy
 ---
 # Epic mode and how the harness keeps to the epics the operator named
+
+Part of: overview
 
 ## What the part does
 
@@ -39,7 +42,7 @@ It is seven folders:
 - The one decision on whether something may start, `internal/maystart`: it answers may, may not, or could not tell, with the reason and what would let the same start go ahead.
 - What is remembered of each naming, `internal/epicprogress`: the pieces that joined it, the pieces judged and how, the review comments acted on, the checks of the whole epic, its delivery, every start and paid call reserved for it, member texts copied late, and items outside it found able to block a member.
 - The joining judgment, `internal/epicjoin`: a fresh reviewer session judges whether a piece made inside an epic asks only for what the epic's description, or the text of what the piece came from, already asks. An answer of outside or cannot tell goes to the Lead Product Manager as a report, and her handling of that report is the answer.
-- The check of the whole epic, `internal/epiccheck`: a reviewer session that did none of the epic's work reads the declared checks' results on the commit and says, for each thing the description asks, whether it is delivered. It is also given the latest check and test of each environment that passed where the harness runs the declared checks, in any run of a member, of an item the operator took out of the epic, or of a child either holds, naming the run; taking an item out does not undo a step taken on the machine, so its pass still counts. A step the description reserves for a person that sets up one of those environments, such as installing something for the whole machine, counts as taken on that pass, because the environment's check cannot pass otherwise. A step with no such pass is still reported as not taken, saying what would settle it. A pass under the developer's restrictions is not given, because it says nothing about the machine. An environment's test names the commit it ran on, and where that is not the commit the check reads, the session is told whether the pass stands for it: it does where nothing the test covers differs between the two commits, which is every file listed by the path check that runs the same command as the test, and that list itself. A pass stands only for its own commit where no path check runs the test, or the two commits cannot be compared. So a later landing that leaves the test's files alone does not make the check ask for the test again on the newer commit. Where a run of a member, or of an item the operator took out, passed an environment's test and no such pass stands for the commit read, the harness runs that test itself on that commit before the session, after its install steps, reserved in the epic's progress and charged to it; a failure is given as what the epic lacks.
+- The check of the whole epic, `internal/epiccheck`: a reviewer session that did none of the epic's work says, for each thing the description asks, whether it is delivered. What it is given, and how its answer is kept, is described in [checking a whole epic](checking-a-whole-epic.md), the part below this one.
 - The pacing of role passes, `internal/epicwake`: while epic mode is on, a pass of the Lead Product Manager, the development manager or the architect is started by an event of an open epic that the role owes a step for, never by the clock. Two passes of the Lead Product Manager start outside those events while an epic is open: one delivering a critical report to her, and one for an architect's design or ruling that landed naming build pieces, which she is woken to admit (`internal/orchestrator`, `designlandingwake.go`).
 - The cost of an epic and its budget, `internal/epiccost`: what each naming has cost in provider reported cost, and whether its limit refuses its next new start.
 
@@ -58,7 +61,7 @@ It is seven folders:
 11. A member's text is copied when the operator puts it in, and a piece split from it is judged against that copy, so a later edit of the member cannot widen what its pieces may ask. A piece's text, for judging, is its title, description and acceptance criteria only. A piece that joined and was edited since starts no developer until its new text is judged.
 12. At most twelve pieces may join one naming, and nothing raises that. A piece the operator took out still counts; an item he added does not.
 13. Every paid call is reserved in the epic's progress before it is made, and its identifier is written down before the call. A reservation with no answer kept is looked up before anything is sent again, so a restart never pays twice for one judgment. A result nobody can know is kept as unknown and shown in status.
-14. The answer to a check of the whole epic is kept only where the session that gave it wrote, reviewed or judged none of the epic's work. Any other answer is refused and nothing of it is kept.
+14. The answer to a check of the whole epic is kept only from a session that did none of the epic's work; [checking a whole epic](checking-a-whole-epic.md) states this rule whole.
 15. A report the harness files for a question about scope has its identifier written into the piece first, so a stop between the two writes files the same report once at the next round, never a second.
 
 ## What it connects to
@@ -68,10 +71,10 @@ It is seven folders:
 - The pile of reports, where questions about scope and evidence go to the Lead Product Manager and her handlings are read back.
 - The run records and the cost log, which price an epic's runs and paid calls.
 - The provider sessions that judge pieces and check the whole epic: fresh, never resumed, allowed to write nothing.
-- For the check of the whole epic: the declared checks, taken from merge queue candidates or the scheduled check of the target branch, or run on the commit, and an environment's install steps and test (`internal/maincheck`, `environment.go`); the environment results each run recorded (`internal/runstate`, `environment.go`); and the path checks' lists (`internal/checks`) with Git in the primary checkout, which say whether a pass on one commit stands for another.
+- For the check of the whole epic, the declared checks, the environment results and the path checks, as [checking a whole epic](checking-a-whole-epic.md) lists them.
 - The operator's commands: `yoyo epic` with start, end, add, remove, budget, send-back and off.
 
-The designs below it: [the first part](../designs/epic-mode-first-part.md) (naming, the decision, status), [the second part](../designs/epic-mode-second-part.md) (progress, cost, pacing), [joining](../designs/epic-mode-joining.md), [the check of the whole epic](../designs/epic-mode-whole-check.md), [naming again](../designs/naming-an-epic-again.md) and [managing work as epics](../designs/managing-work-as-epics.md). Guides: [working on one epic](../guides/epic-mode/working-on-one-epic.md), [choosing what the factory works on](../guides/choosing-what-the-factory-works-on.md).
+The part below it: [checking a whole epic](checking-a-whole-epic.md). The designs below it: [the first part](../designs/epic-mode-first-part.md) (naming, the decision, status), [the second part](../designs/epic-mode-second-part.md) (progress, cost, pacing), [joining](../designs/epic-mode-joining.md), [the check of the whole epic](../designs/epic-mode-whole-check.md), [naming again](../designs/naming-an-epic-again.md) and [managing work as epics](../designs/managing-work-as-epics.md). Guides: [working on one epic](../guides/epic-mode/working-on-one-epic.md), [choosing what the factory works on](../guides/choosing-what-the-factory-works-on.md).
 
 ## Where its code is
 
@@ -81,7 +84,7 @@ In the seven folders named above, with a test file beside each file. This descri
 - in the decision, the main decision and each kind of start it judges;
 - in the joining judgment, finding what is owed, judging a piece, filing its question about scope, and reading her handling;
 - in what is remembered, the shape of an entry, pieces and their judgments, and why a joined piece waits;
-- the pacing of passes, the cost and budget, and the check of the whole epic, whole.
+- the pacing of passes and the cost and budget, whole. The check of the whole epic is described in its own part, whose list of Go files decides for that folder's files.
 
 The same folders hold code this description does not yet cover: the operator's acts that write the record and his answers about held documents; the stores that write the progress and wake files; the judgment of review comments; the questions about evidence, findings and items that could block a member; results nobody can know and the operator's own question; how a check gathers the declared checks' results; and the decision's files on held documents, what counts as inside, the list of paths work starts by, and the record of refused starts. A developer changing any of those reads the code first, and adds what it does here in the same change.
 
@@ -102,7 +105,6 @@ Run the project's Go tests for the seven folders. The records are plain files un
 - **A member a role's conversation carries.** While a piece broken out of it, or an item it or an item it was broken out of depends on, is unfinished, it waits on nobody and wakes no role. Then one with pieces is the Lead Product Manager's to close; any other is its role's (`carriedByConversation` in `internal/readmodel/epicstate.go`).
 - **A step answered with a command only the operator can run.** Where a role's reply to a pass started for a member's step quotes `yoyo epic add` or `yoyo epic remove` naming that member and its epic, the read model (`internal/readmodel`, `epicaskedofoperator.go`) says the member waits on the operator, quoting the command and when it was asked. The step is then no role's event, so no further pass starts for it and it is not put on status as a problem. Only replies in that role's conversations between a pass's start and end are read, and a command still carrying a placeholder such as `<text>` is not an answer. A step the role has not answered this way stays with the role.
 - **Sending work back** needs a reason of at most 1000 bytes, starts the count of passes again, and is refused whole where the role it would go back to has no conversation a pass could be taken in.
-- **A refused answer to the check of the whole epic** is kept as the call's result, marked as one whose result cannot be known and saying why it was refused, so the check is not started again under a new identifier with the same inputs. It goes to the development manager as any such result does, and is made once more under the same identifier when she handles the report. An answer of taken out may begin with the item's identifier and go on with its title; only the identifier is kept, and it must match an item taken out whole.
-- **Checks stopped by a restart are not a result.** The project's checks, and an environment's test, run for the check of the whole epic run inside the long-running harness process, so when it stops or restarts, such as to move onto a new build, it stops them part way, and a check cut short reads as failed with exit code -1, naming no failing test. Where the work making the check was stopped, nothing is kept under the checks' reservation, no session is asked, and the check stays under way, so the restarted harness runs the checks again on the same commit (`internal/epiccheck`, `ErrChecksStopped`). A check stopped for any other reason, such as reaching its time limit or printing nothing for too long, is a result, and its line says what stopped it (`internal/maincheck`, `endedNamingNoTest`).
+- **The check of the whole epic** has traps of its own, a refused answer and checks stopped by a restart among them; [checking a whole epic](checking-a-whole-epic.md) states them.
 - **The event for a held document** wakes its writer once and never comes back.
 - **Skipped lines of the cost log** are said beside the figure where the epic has paid calls priced from that log, because nobody can say which call a skipped line belonged to.

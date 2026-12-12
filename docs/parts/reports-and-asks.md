@@ -5,22 +5,25 @@ title: 'Reports and asks: how a role says what it noticed, and how one role asks
 covers:
     - internal/report
     - internal/exchange
-checked_at: 411730a1e7028a04fe9e2e3d87c155fecf4f4f99
+checked_at: 8d624d9633fc2ec2c73ff43742e62e041f9b66b5
+parent: overview
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-09T01:38:13.544532Z
-    reason: The part linked to none of the four documents that name it as their parent. This adds one point linking them, with a line on what each covers, and leaves the existing points word for word. Part of placing documents in the document tree (yoyodyne-fq4h).
+    at: 2026-12-12T08:09:49.760032Z
+    reason: 'Places the part under the overview, and writes approved amendment-486c8943: the rule that the harness''s repeated filings of one finding count as one entry moves from ''What the part does'' into the report rules, word for word. The code it describes (internal/report/findings.go) is unchanged since the last revision. Part of placing documents in the document tree (yoyodyne-huoe).'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-09T01:38:13.544532Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5772, for document-5772.1 under the automatic approval policy
+    at: 2026-12-12T08:09:49.760032Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5852, for document-5852.1 under the automatic approval policy
 ---
 # Reports and asks between roles
+
+Part of: overview
 
 This describes two parts as main e106835d5c88 holds them: how a role reports something it noticed, and how one role puts a question to another. They sit together because an ask that runs out of rounds ends as a report, and the same passes read both.
 
@@ -28,7 +31,7 @@ This describes two parts as main e106835d5c88 holds them: how a role reports som
 
 Reports. A report is something a role noticed while its own work went on: a risk it worked around, an assumption that may not hold, a defect outside its work. It is kept beside the work and never on it. Nothing waits on a report, and the run or turn that filed it ends exactly as it would have. The role writes a severity, a message, and optionally the role the report is for and the standing report it repeats. The harness adds everything else: the reporting role and agent, the run or conversation, the work item, the epic the item was in, the harness build that ran, the project, the time, and the work items the message names. Once filed, a report is never changed. What became of it is a separate record, a handling, written later by whoever dealt with it. A program manager files one report per pass in a fixed shape, its digest, carrying everything it has to say outside its lane.
 
-The harness files some reports itself, each time a check it runs on a schedule finds the same thing again; maintenance's warning that the tracker is past its limits is filed hourly while it lasts. Such a report names its finding. Wherever the waiting reports are read, the harness's undecided filings of one finding, for the same role, at the same severity, about the same work item, and from the same factory, are one entry: the latest filing, with its figures, saying how many times it was filed and when the first and latest were. Filings copied from different factories stay separate entries. Status, the dashboard and the count of what waits on each role count that entry once. Handling it records the same handling against every filing in it, each copy naming the report that was handled, and a filing after that starts a new entry. Warnings from the limits step filed before reports named their finding are named from their words. The full listing of reports still shows every filing.
+The harness files some reports itself, each time a check it runs on a schedule finds the same thing again; maintenance's warning that the tracker is past its limits is filed hourly while it lasts. How those repeated filings are counted is a rule below.
 
 Asks. An ask is one role putting a question to another through the harness, and the whole thread, called an exchange, is kept where the operator can read it. The asking role writes one block. The harness records the round, reads any records the question names, invokes the answering role in a session of its own, checks what came back, records it, and hands it to the asker inside the reply it was writing. The asker then asks again in the same thread or closes it with what it took from it.
 
@@ -44,6 +47,7 @@ Reports:
 - Status and the reports listing count the waiting reports from one summary, so they cannot disagree: how many are collected and unhandled, how old the oldest is, the worst severity, how many are critical, and how many wait on each role.
 - A listing says, for each report, how many changes the target branch holds that the report's build did not, so a reader can check whether a fix has landed since before admitting work from it. It asks Git once per build. A build that could not be counted is marked on its report, and the reason is given once for the whole listing. A report with no build recorded says so rather than reading as current.
 - A report that says again what a standing unhandled report says is kept as a repeat of it, and the standing report counts its repeats. It is a repeat only in the same project, for the same role or both for none, at the same severity or lower, and either named by the run from the list it was handed or equal to the standing one once case, spacing, identifiers, hashes, dates, times and numbers are set aside. The list a run is handed holds at most 10 reports, most repeated first and then newest, each cut to 160 bytes, at most 2 KiB together.
+- A report the harness files itself names its finding. Wherever the waiting reports are read, the harness's undecided filings of one finding, for the same role, at the same severity, about the same work item, and from the same factory, are one entry: the latest filing, with its figures, saying how many times it was filed and when the first and latest were. Filings copied from different factories stay separate entries. Status, the dashboard and the count of what waits on each role count that entry once. Handling it records the same handling against every filing in it, each copy naming the report that was handled, and a filing after that starts a new entry. Warnings from the limits step filed before reports named their finding are named from their words. The full listing of reports still shows every filing.
 - A digest is filed only by a program manager, one per pass. It lists the items the pass admitted, requests outside the lane (each with the work, the goal, a priority from 0 to 4, and why), objections to admissions (each an item and a concern), earlier requests still open by identifier, and one line per repeated cause of stopped runs. Each list holds at most 20 entries, each field at most 1 KiB, each identifier at most 128 bytes and a single word, and the whole digest at most 12 KiB. It is filed at note, or at warning where it carries an objection, and never at critical. The harness stamps the lane and the pass; a digest naming either is refused. An empty digest is refused. Two digests in one reply file neither. A refused digest is dropped alone, so the reports beside it are still filed. A digest never repeats and is never repeated, and it is shown as ordinary report text, so every surface reads it without knowing it is one.
 
 Asks:
