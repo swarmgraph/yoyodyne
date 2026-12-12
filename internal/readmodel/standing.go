@@ -461,6 +461,9 @@ type Sources struct {
 	// optional, and a reading without it tells no earlier copy of the
 	// supervisor's from one somebody else started.
 	Dashboards Dashboards
+	// CPUUse is the parts' readings of their own processor time. It is
+	// optional, and a reading without it says nothing about processor use.
+	CPUUse CPUUses
 	// ProgramManagers is every configured agent on the program manager role,
 	// with its lane and its schedule, and RestartRequests is the log of their
 	// requests that the supervisor restart a part. LaneReports, Passes, and
@@ -1287,6 +1290,13 @@ type Standing struct {
 	Services        *Services `json:"services,omitempty"`
 	ServicesProblem string    `json:"services_problem,omitempty"`
 
+	// PartsCPU is each running part's share of one processor core over the
+	// last ten minutes, from the readings the parts take of their own
+	// processor time (cpuuse.go). It is not a fifth line and asks nothing of
+	// anybody; it is empty where no part is recording.
+	PartsCPU        []PartCPU `json:"parts_cpu,omitempty"`
+	PartsCPUProblem string    `json:"parts_cpu_problem,omitempty"`
+
 	// ProgramManagers is each program manager instance as its one query carries
 	// it: its lane, its status, what its report is blocked on, and its open
 	// restart requests. It is not a fifth line: nothing here is waiting on a
@@ -1655,6 +1665,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	// the standing surfaces: it is said here with the reason the supervisor
 	// recorded, and the record is carried whole beside the lines.
 	standing.Services, standing.ServicesProblem = readServices(sources)
+	standing.PartsCPU, standing.PartsCPUProblem = readPartsCPU(sources, now)
 	// The tracker is listed once, for the program managers' opening lists and,
 	// below, for the titles every line is read beside.
 	var listed []beads.WorkItem
