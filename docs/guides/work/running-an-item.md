@@ -60,7 +60,7 @@ carried. No tracker write rewrites the whole snapshot: harness writes disable bd
 automatic export with `BD_EXPORT_AUTO=false`, and the harness exports at most
 every five minutes when the tracker changed, before a worktree is prepared, and
 before any commit that carries the export
-([the snapshot section](../../operations.md#tracker-export-snapshots-and-abandoned-temporary-files)).
+([the snapshot section](../waiting-out-a-provider-or-network.md#tracker-export-snapshots-and-abandoned-temporary-files)).
 The snapshot is published only after the export succeeds; a failed export
 refuses worktree preparation rather than passing an older copy off as current.
 That export is derived from a store Git is not

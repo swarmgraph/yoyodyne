@@ -606,6 +606,7 @@ operator message shared by every call in it, each wait recorded on the
 conversation as a `tracker.retried` event, and only a call that spent the
 window reported the way it always was. Nothing about that is configured either.
 
-[Waiting out a network that dropped](../../operations.md#waiting-out-a-network-that-dropped)
-in the operations guide is the same thing said for an operator reading a run,
-and says what the conversation shows on screen while it waits.
+[Waiting out a network that dropped](../waiting-out-a-provider-or-network.md#waiting-out-a-network-that-dropped)
+in the guide to waiting out a provider or a network is the same thing said for
+an operator reading a run, and says what the conversation shows on screen while
+it waits.
