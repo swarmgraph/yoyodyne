@@ -109,6 +109,14 @@ func brokenInstallations() map[string]func(*world) {
 		"the repository's .gitignore ignores the configuration": func(w *world) {
 			w.runner.reply("check-ignore", succeeded(".gitignore:1:.yoyodyne\t.yoyodyne/config.yaml\n"))
 		},
+		"the document tree has no overview": func(w *world) {
+			if err := os.Remove(filepath.Join(w.project, filepath.FromSlash(config.DefaultOverview))); err != nil {
+				w.t.Fatalf("Remove() error = %v", err)
+			}
+		},
+		"document_checks does not run yoyo artifact check": func(w *world) {
+			w.configuration = strings.Replace(healthyConfig, "  - yoyo artifact check\n", "  - make docs\n", 1)
+		},
 		"no checks are configured": func(w *world) {
 			w.configuration = strings.Replace(healthyConfig, "  - go test ./...\n", "", 1)
 			w.configuration = strings.Replace(w.configuration, "checks:\n", "checks: []\n", 1)
@@ -477,7 +485,7 @@ func TestAHealthyInstallationSaysSo(t *testing.T) {
 	if _, warnings, problems := report.Counts(); warnings != 0 || problems != 0 {
 		t.Fatalf("Diagnose() = %d warnings, %d problems: %s", warnings, problems, render(report))
 	}
-	for _, want := range []string{"path", "binary", "git", "repository", "tracker", "state", "dolt", "checks", "artifact-readmes", "provider:claude-code", "failover", "forge", "slack", "service:slack", "service:dashboard", "service:scheduler", "service:maintenance"} {
+	for _, want := range []string{"path", "binary", "git", "repository", "tracker", "state", "dolt", "checks", "artifact-readmes", "overview", "document-checks", "provider:claude-code", "failover", "forge", "slack", "service:slack", "service:dashboard", "service:scheduler", "service:maintenance"} {
 		if finding, found := findingFor(report, want); !found {
 			t.Fatalf("Diagnose() never checked %q: %s", want, render(report))
 		} else if finding.Status != StatusOK {
@@ -574,6 +582,80 @@ func TestAnUndocumentedArtifactHomeIsAWarningWithTheFileNamed(t *testing.T) {
 	// would be one nobody reads to the end of.
 	if strings.Contains(finding.Detail, "docs/designs/README.md") {
 		t.Fatalf("detail = %q, want the homes that are documented left out of it", finding.Detail)
+	}
+}
+
+// A missing overview is a warning that names the file and the command that
+// writes it: documents written meanwhile are unplaced, and no run stops.
+func TestAMissingOverviewIsAWarningNamingTheCommandThatWritesIt(t *testing.T) {
+	t.Parallel()
+
+	world := newWorld(t)
+	if err := os.Remove(filepath.Join(world.project, filepath.FromSlash(config.DefaultOverview))); err != nil {
+		t.Fatalf("Remove() error = %v", err)
+	}
+	report := world.diagnose()
+
+	finding, found := findingFor(report, "overview")
+	if !found {
+		t.Fatalf("Diagnose() never checked the overview: %s", render(report))
+	}
+	if finding.Status != StatusWarning {
+		t.Fatalf("overview = %s, want a warning: a missing overview stops no work", finding.Status)
+	}
+	if !report.Healthy() {
+		t.Fatalf("Diagnose() = %s, want an installation that still runs work: %s", report.Status, render(report))
+	}
+	if !strings.Contains(finding.Summary, config.DefaultOverview) {
+		t.Fatalf("summary = %q, want the overview's file named", finding.Summary)
+	}
+	if !strings.Contains(finding.Remedy, "yoyo setup") {
+		t.Fatalf("remedy = %q, want the command that writes it", finding.Remedy)
+	}
+}
+
+// A document_checks list without yoyo artifact check, and an empty one, are
+// each a warning naming the line to add; a list that runs it, by any path to
+// yoyo and with flags, is not.
+func TestDocumentChecksWithoutTheArtifactCheckNameTheLineToAdd(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		replacement string
+		want        Status
+	}{
+		"another command":           {replacement: "document_checks:\n  - make docs\n", want: StatusWarning},
+		"none at all":               {replacement: "", want: StatusWarning},
+		"the command with a path":   {replacement: "document_checks:\n  - ./bin/yoyo artifact check --json\n", want: StatusOK},
+		"the command beside others": {replacement: "document_checks:\n  - make docs\n  - yoyo artifact check\n", want: StatusOK},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			world := newWorld(t)
+			world.configuration = strings.Replace(healthyConfig, "document_checks:\n  - yoyo artifact check\n", tc.replacement, 1)
+			report := world.diagnose()
+
+			finding, found := findingFor(report, "document-checks")
+			if !found {
+				t.Fatalf("Diagnose() never checked document_checks: %s", render(report))
+			}
+			if finding.Status != tc.want {
+				t.Fatalf("document-checks = %s (%s), want %s", finding.Status, finding.Summary, tc.want)
+			}
+			if tc.want == StatusOK {
+				return
+			}
+			if !report.Healthy() {
+				t.Fatalf("Diagnose() = %s, want an installation that still runs work: %s", report.Status, render(report))
+			}
+			if !strings.Contains(finding.Detail, "- yoyo artifact check") || !strings.Contains(finding.Detail, "document_checks") {
+				t.Fatalf("detail = %q, want the line to add named", finding.Detail)
+			}
+			if !strings.Contains(finding.Remedy, "config.yaml") {
+				t.Fatalf("remedy = %q, want the configuration named as what to edit", finding.Remedy)
+			}
+		})
 	}
 }
 
@@ -1335,6 +1417,8 @@ func newWorld(t *testing.T) *world {
 	// A project `yoyo init` configured has an index at the door of every artifact
 	// home, so a machine where everything answers has them too.
 	w.documentArtifactHomes()
+	// And the starting overview it writes beside them.
+	w.writeOverview()
 	dolttooltest.Install(t, w.stateRoot)
 	t.Cleanup(func() {
 		for _, held := range w.leases {
@@ -1363,6 +1447,19 @@ func (w *world) documentArtifactHomes() {
 		if _, err := artifacthome.Write(root, home); err != nil {
 			w.t.Fatalf("Write(%s) error = %v", home.Path(), err)
 		}
+	}
+}
+
+// writeOverview puts a file at the overview's path, which is what `yoyo init`
+// leaves at the top of the document tree. Its content is not read here.
+func (w *world) writeOverview() {
+	w.t.Helper()
+	path := filepath.Join(w.project, filepath.FromSlash(config.DefaultOverview))
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		w.t.Fatalf("MkdirAll() error = %v", err)
+	}
+	if err := os.WriteFile(path, []byte("---\nid: overview\n---\n# yoyodyne\n"), 0o644); err != nil {
+		w.t.Fatalf("WriteFile() error = %v", err)
 	}
 }
 
@@ -1730,6 +1827,8 @@ approvals:
   publishing: human
 checks:
   - go test ./...
+document_checks:
+  - yoyo artifact check
 agents:
   developer:
     role: developer

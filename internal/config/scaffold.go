@@ -83,6 +83,15 @@ func NewScaffold(bundleName string, options ScaffoldOptions) (Scaffold, error) {
 	effective.Product.ID = domain.ProductID(strings.TrimSpace(options.ProductID))
 	effective.Product.Repository = strings.TrimSpace(options.Repository)
 	effective.Checks = options.Detection.Commands()
+	// A document landing runs the project's document checks in place of its
+	// checks, and the tree and the governed documents are what `yoyo artifact
+	// check` holds, in any language. It goes here and never into Checks: a
+	// developer's change may not touch a governed document, so a check failing
+	// every run over one would stop work nobody in the run can mend
+	// (docs/designs/document-tree-for-every-project.md, decision 2).
+	if len(effective.DocumentChecks) == 0 {
+		effective.DocumentChecks = []string{DefaultDocumentCheck}
+	}
 	effective.Intent.Repository = strings.TrimSpace(options.IntentRepository)
 	// Validate what loading the rendered file will see rather than what the
 	// struct happens to hold, so the repository id is derived from the product
@@ -623,6 +632,7 @@ approvals:
 	renderScaffoldRecurring(&builder)
 
 	renderScaffoldChecks(&builder, detection)
+	renderScaffoldDocumentChecks(&builder, effective.DocumentChecks)
 
 	renderScaffoldAccounts(&builder, effective)
 
@@ -1228,6 +1238,24 @@ checks: []
 	renderScaffoldCandidates(builder, detection.Candidates, listed)
 	renderScaffoldAlternatives(builder, detection.Alternatives)
 	renderScaffoldLandingChecks(builder)
+}
+
+// renderScaffoldDocumentChecks writes the document checks: what a landing of
+// one governed document runs in place of the checks above.
+func renderScaffoldDocumentChecks(builder *strings.Builder, checks []string) {
+	builder.WriteString(`
+# Document checks run in place of the checks above when a landing carries only
+# a governed document: the brief, goals, designs, decision records, part
+# descriptions, guides, or the overview. "yoyo artifact check" reads every one
+# of them and the document tree under docs/overview.md, and exits non-zero on a
+# defect, whatever language the project is in. It is not added to the checks
+# above, because a developer's change may not touch these documents and a check
+# failing over one would stop runs that cannot mend it.
+document_checks:
+`)
+	for _, check := range checks {
+		fmt.Fprintf(builder, "  - %s\n", check)
+	}
 }
 
 // renderScaffoldLandingChecks writes the landing checks commented out: what to

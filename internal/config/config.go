@@ -107,6 +107,13 @@ const DefaultHistory = "docs/history"
 // reader names it.
 const DefaultOverview = "docs/overview.md"
 
+// DefaultDocumentCheck is the document check `yoyo init` writes for a project
+// that names none, and the one `yoyo doctor` asks a project's document checks
+// to carry: it reads every governed document and the document tree, and exits
+// non-zero on a defect (docs/designs/document-tree-for-every-project.md,
+// decision 2).
+const DefaultDocumentCheck = "yoyo artifact check"
+
 type Config struct {
 	Version int `yaml:"version" json:"version"`
 	// Extends names the built-in bundle this configuration inherits from, and

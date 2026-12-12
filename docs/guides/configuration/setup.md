@@ -101,6 +101,27 @@ for what it reads and what it does with an answer it cannot settle. A run with
 nothing to verify has no check a change must pass before it lands, so `yoyo run` refuses one
 whatever `init` found; read what it proposed before running work.
 
+The other is `document_checks`, which `init` writes as `yoyo artifact check`
+where the project names none, so a landing of one governed document is held to
+the documents' rules and the document tree's whatever language the project is
+in ([the document checks](runs.md#the-document-checks)). It is never added to
+`checks`: a developer's change may not touch a governed document, so a check
+failing over one would stop runs that cannot mend it.
+
+Beside the index at the door of each document folder, `init` writes a starting
+overview at `docs/overview.md`, the top of the document tree every document is
+placed under. It is a short page titled with the product's id, saying the brief
+and goals are not written yet and linking to the product folder's index. Its
+header records it as created at setup and approved by you, since running setup
+is your own act; it names no parent and covers no code. The architect replaces
+it with the first real overview once the brief and goals are approved, and that
+first version waits for your approval. An overview already there is left as it
+is, `--force` included. A configuration kept outside the repository with no
+companion intent repository writes nothing into the repository, so no overview
+either; `yoyo doctor` reports it missing, and the architect's first document
+creates it. A companion intent repository `init` creates gets the starting
+overview there.
+
 `init --json` reports it. `checks` is the list that was written; `detected`
 carries every proposal with the artifact it came from, in the three lists the
 generated file keeps apart — `checks` written, `candidates` found and not
@@ -354,7 +375,7 @@ landing_checks: []  # what runs whole, once per landing; see "Where the whole su
 path_checks: []     # checks a change runs only when it touches what they vouch for
 install: []         # what installs the project's dependencies; see guides/configuration/check-environment.md
 environments: []    # what a run needs to judge an item's criteria; see guides/configuration/check-environment.md
-document_checks: [] # what a confirmed document's landing runs; see "The document checks"
+document_checks: [yoyo artifact check] # what a confirmed document's landing runs; see "The document checks"
 main_checks: []     # what runs whole on the branch's head every four hours; see "The checks run on main"
 main_forge_checks: [] # the forge's checks whose result for the branch's head is read instead; same section
 merge_queue_checks: [] # which of the checks above the merge queue runs; see "The checks the merge queue runs"
