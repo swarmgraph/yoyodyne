@@ -60,7 +60,7 @@ and end are noted: its entry names the run, the document and its pull request, a
 `retry`, which lands the same confirmed text through a fresh run and closes the
 stopped run's pull request, or `retire`, which closes the pull request with her
 reason, each naming the run and no `id` — see [writing a document from a
-conversation](../../artifacts.md#writing-a-document-from-a-conversation). A clean-up
+conversation](../documents/writing-a-document.md). A clean-up
 of a finished run that the maintenance pass handed her, after it failed the same
 way on three passes in a row, is decided on its run too: `retry-cleanup` has the
 next pass try it again rather than wait out its day, and `stop-cleanup` has the
