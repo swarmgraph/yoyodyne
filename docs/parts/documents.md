@@ -6,22 +6,22 @@ supports:
     - design-document-upkeep
 covers:
     - internal/artifact
-checked_at: 422c416e7a3d6fe949a8b42f8fd45440f30ac090
+checked_at: c83b1097ccae2007e7840318befe3267bd6c204c
 built: built
 parent: overview
 status: active
-revision: 11
+revision: 12
 changed:
     action: amended
     by: architect
-    at: 2026-12-13T08:00:22.704419Z
-    reason: 'Splitting the documents part description (yoyodyne-hqe8), step 1 of 3, sent again after review: the earlier copy left out the title line, which this restores. The part stops covering internal/doctree, and the tree check''s description, its rule on what fails the tests and its two pitfalls come out, replaced by a pointer to decisions 12 to 14 of the documents pass design. A new part description for the tree check and the link check follows once this lands. Read from main at 422c416e.'
+    at: 2026-12-13T10:08:35.45528Z
+    reason: 'Splitting the documents part description (yoyodyne-hqe8), last step: the sentence about the tree check now points to the new tree check and link check part description, which landed at fe5e632f and is linked from the overview, instead of to decisions 12 to 14 of the documents pass design. Nothing else in the section changes. Read from main at c83b1097.'
 approved:
     policy: approvals.designs
-    revision: 11
+    revision: 12
     by: harness
-    at: 2026-12-13T08:00:22.704419Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5946, for document-5946.1 under the automatic approval policy
+    at: 2026-12-13T10:08:35.45528Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5951, for document-5951.1 under the automatic approval policy
 ---
 # Documents: how the harness keeps, checks, approves and publishes them
 
@@ -39,7 +39,7 @@ This part does three things:
 - Records a creation, revision, supersession or retirement of a document once the write has been checked, and records approvals in the header. Retiring moves the file into the history folder, clears its covered code, checked commit and parent, and records the reason as its changed line; it is refused while any Markdown file outside docs/history links to the document, naming each.
 - Reports what is wrong between documents: a document named upstream that does not exist, a document nothing connects back to the brief, and a revision recorded under a role that does not own the document.
 
-The tree check, which holds every document to its place under the overview, reads this set but is not part of it: its rules are decisions 12 to 14 of [the documents pass design](../designs/documents-pass.md), and its code is in `internal/doctree`.
+The tree check, which holds every document to its place under the overview, reads this set but is not part of it: it is described in [the tree check and the link check](tree-and-link-checks.md), the part description filed beside this one, and its code is in `internal/doctree`.
 
 ## Rules that must hold
 
