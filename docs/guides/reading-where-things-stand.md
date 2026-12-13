@@ -26,7 +26,7 @@ changed:
 
 Part of: overview > status-and-factory-health
 
-This guide is for an operator opening `yoyo status` or the dashboard to see where things stand. It answers what the summary at the top says in its five answers — what landed, what is in progress, what is blocked and on whom, what ended without landing, and what needs your decision — and what the first of the four lines under it, Running, says about each developer run in flight, each developer slot left empty while ready work waits, and each run with no process behind it; what the second, Working, says about the role conversations with a turn in flight; and what the third, Not startable, says about each admitted item that cannot be started now, the developer slots all being taken, the groups the refused work is counted in, and the items held after a stopped run. The fourth line, Needs a human, is described in [the operations guide](../operations.md#where-the-harness-stands-the-four-lines) until it moves to a guide of its own.
+This guide is for an operator opening `yoyo status` or the dashboard to see where things stand. It answers what the summary at the top says in its five answers — what landed, what is in progress, what is blocked and on whom, what ended without landing, and what needs your decision — and what the first of the four lines under it, Running, says about each developer run in flight, each developer slot left empty while ready work waits, and each run with no process behind it; what the second, Working, says about the role conversations with a turn in flight; and what the third, Not startable, says about each admitted item that cannot be started now, the developer slots all being taken, the groups the refused work is counted in, and the items held after a stopped run. The fourth line, Needs a human, is described in [what waits on you, and who owns it](what-waits-on-you.md#the-fourth-line-needs-a-human).
 
 ## Where things stand, in five answers: the summary
 
@@ -107,7 +107,7 @@ Summary, today, since 00:00 PDT on Sunday October 25 (read at 20:00 PDT):
   your hand to carry out. Nothing else is put to you here. A document waiting
   for your approval, a proposed change to a document, and a question a role
   stopped to ask you are each a line of their own, never a count, with
-  [what you decide from](../operations.md#what-each-decision-says) printed under it. A step
+  [what you decide from](what-waits-on-you.md#what-each-decision-says) printed under it. A step
   only you can take is a line of its own too, naming the item it is about (or
   the report that records it, where it names no item), what its record asks
   you to do, command included, as its next step, and the reason recorded for
@@ -532,3 +532,6 @@ has the rule.
   two the queue is full of. Reporting both as one thing is what cost 2026-09-07:
   thirty-three items read as a decision backlog for days while the development
   manager had decided every one of them and the gap was the carry-out.
+
+The fourth line, **Needs a human**, and the heads under it are described in
+[what waits on you, and who owns it](what-waits-on-you.md#the-fourth-line-needs-a-human).

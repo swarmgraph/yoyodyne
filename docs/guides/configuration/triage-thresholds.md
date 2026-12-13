@@ -73,7 +73,7 @@ development manager conversation opens, and every firing of a
 [recurring task](recurring-tasks.md) of hers, which carries the docket in the
 message that wakes her — and beside it the "Needs a human" entries whose move is
 the operator's, each with its age
-([operations](../../operations.md#where-the-harness-stands-the-four-lines)). Only that last is scheduled, and only where a project
+([what waits on you](../what-waits-on-you.md#the-fourth-line-needs-a-human)). Only that last is scheduled, and only where a project
 configures one, so `stuck_merge_age` is a floor rather than a promise — a
 publication becomes docketable at that age and is docketed the next time one of
 those happens.
