@@ -116,7 +116,7 @@ being one; the checks and review the replay must
 pass charge the budget if the replayed change
 stops on the change, as above. A run that cannot be replayed at all is handed
 back instead
-([operations](../../operations.md#recovering-interrupted-runs)).
+([recovering interrupted runs](../recovering-interrupted-runs.md)).
 
 Before any of that, a queued merge whose checks on GitHub fail only in tests
 the change does not touch is given one more run of the failing job. The sweep
