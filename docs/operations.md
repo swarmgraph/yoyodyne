@@ -197,7 +197,7 @@ Moved to [where things stand, in five answers: the summary](guides/reading-where
 
 ## Where the harness stands: the four lines
 
-The opening of this section — the example of the four lines, how the work items on them are named — and the Running, Working, and Not startable lines moved to [where the harness stands: the four lines](guides/reading-where-things-stand.md#where-the-harness-stands-the-four-lines) in the guide on reading where things stand. The fourth line, Needs a human, moved to [the fourth line: Needs a human](guides/what-waits-on-you.md#the-fourth-line-needs-a-human) in the guide on what waits on you and who owns it. Who owns each kind of entry, and what is printed above and under the four lines down to the program managers' lines, moved to [who owns each kind of entry](guides/what-waits-on-you.md#who-owns-each-kind-of-entry) in the guide on what waits on you and who owns it. The rest of the section — the recurring passes over conversation work and what `--json` carries beside the four lines — follows here.
+The opening of this section — the example of the four lines, how the work items on them are named — and the Running, Working, and Not startable lines moved to [where the harness stands: the four lines](guides/reading-where-things-stand.md#where-the-harness-stands-the-four-lines) in the guide on reading where things stand. The fourth line, Needs a human, moved to [the fourth line: Needs a human](guides/what-waits-on-you.md#the-fourth-line-needs-a-human) in the guide on what waits on you and who owns it. Who owns each kind of entry, and what is printed above and under the four lines down to the program managers' lines, moved to [who owns each kind of entry](guides/what-waits-on-you.md#who-owns-each-kind-of-entry) in the guide on what waits on you and who owns it. The recurring passes over conversation work moved to [recurring passes over conversation work](guides/reading-where-things-stand.md#recurring-passes-over-conversation-work), and what `--json` carries beside the four lines to [what the JSON carries beside the four lines](guides/reading-where-things-stand.md#what-the-json-carries-beside-the-four-lines), both in the guide on reading where things stand. The rest of the section — what `--json` carries under `standing.needs_human`, the capacity and problems lists, and the Blocked list — follows here.
 
 ### What each decision says
 
@@ -207,124 +207,7 @@ Moved to [what each decision says](guides/what-waits-on-you.md#what-each-decisio
 
 Moved to [who owns each kind of entry](guides/what-waits-on-you.md#who-owns-each-kind-of-entry) in the guide on what waits on you and who owns it, with what is printed above and under the four lines — the provider banners, the pull requests waiting for a person to merge, each account's provider usage, the operator's interventions, and the program managers' lines — which moved to [what is printed above and under the four lines](guides/what-waits-on-you.md#what-is-printed-above-and-under-the-four-lines) in the same guide.
 
-**Under the program managers, one line per recurring task whose passes are
-handed the work waiting in a role's conversation**, where any pass has recorded
-what it was handed:
-
-```text
-Recurring passes over conversation work (1):
-  architect-pass (architect) — its last answered pass, at 2026-10-06 09:25 PDT, was handed 4 items; first in its order: yoyodyne-ifd.414.1 (P0), NOT TAKEN — no reason given; it took 1 of the 4; its latest firing, at 2026-10-06 10:10 PDT, was missed
-```
-
-A pass is handed that work in the Lead Product Manager's order, highest
-priority first, then the items she placed first among their priority, and then
-oldest admitted, so the first item is the one the role
-was asked to reach first. The line names it, says whether the last pass that
-answered with its account took it, and gives the role's reason where it did
-not, or `no reason given`. Where a later firing of the task gave no account —
-missed, failed before its first turn, or failed after it — the line says so, so
-a role whose passes stopped running reads differently from one whose passes ran
-and took something else. A pass took an item where one of its tracker actions
-changed the item, or where its account names the item in a finding it did
-something about; reading an item takes nothing. An item whose design or ruling
-the role finished, in a document its conversation keeps held for sending
-([a hold on sending](guides/documents/writing-a-document.md)), was
-taken too, and is said apart from items ruled: `taken, finished and HELD FOR
-SENDING as document-7.1, not yet ruled`, and `it took 2 of the 4, 1 of them
-HELD FOR SENDING rather than ruled`. An item the account lists as held with no
-such document behind it was not taken, and its reason says so. `--json` carries the lines
-under `standing.conversation_passes`, each with its `task`, `role`, `at`,
-`handed`, the `first` item with its `id`, `priority`, `taken`, `reason` and
-`held_for_sending`, `took`, `held`, `since`, and `left_again` where the
-first item's note was repeated (its `noted_at`, `times` and `latest`); a pass log that could not be read to the end is said
-under the line and in `conversation_passes_problem`.
-
-The architect's pass is not handed an item whose ruling stands: its newest note
-is the note her document left on it, and nothing about it has changed since the
-pass that dealt with it — no new note, edit, priority, label or status change, no
-change to a document it cites by file (under `docs` or the directories the
-project files its documents in, in its companion intent repository too where it
-has one), every one of those documents can be read, and no report naming it. Her own notes
-from earlier passes do not count as new. A changed item is handed to every pass
-until one deals with it: a pass that only leaves it, and a change that arrives
-while a pass runs, never make the ruling stand again. The pass's message tells her which
-items were left out and what puts one back, and `yoyo sweeps` says it under the
-pass: `left out 1 item waiting in the architect's conversation because the
-architect's ruling on each stands and nothing about it had changed since it
-was dealt with: yoyodyne-ab2`.
-
-**The item first in a pass's order that the pass did not take says so on
-itself.** The harness appends a note to the item naming the pass, its time, the
-item's place in what the pass was handed, and the role's reason or `no reason
-given`. Only a pass that answered with its account writes one: a pass handed
-nothing, one that took no turn, and one that failed before giving its account
-leave no note on any item, and their own records in
-[`yoyo sweeps`](#reading-what-the-recurring-tasks-found) say what happened.
-`yoyo status <item>` ends with the last pass that was handed the item — which
-task, when, its place in the order, and whether that pass took it — and the
-dashboard's item card says the same under **Last pass**.
-
-The note is written once per reason. Where the task's latest pass that answered
-also left the same item first in its order, for the same reason, the item
-already carries the note this pass would write, so the pass writes none, because
-every note is kept forever in the tracker's store
-([keeping the tracker store small](designs/tracker-store-size.md)). The pass's
-record marks it as a repeat instead, and the status line, `yoyo status <item>`
-and the item card add how many passes have left the item again since the note,
-with the latest in local time: `(the note written on the item at 2026-10-31
-09:00 PDT gives this reason; left again 3 times since, most recently at
-2026-10-31 12:00 PDT)`. Before writing, the pass also reads the item: where the
-last note that task wrote there gives the same reason, at the same stage, it
-writes none either, even if a pass in between took the item or put another
-first, or the records of earlier passes were kept on another machine. A changed
-reason writes a new note. A pass that reaches a new stage of leaving it in a row — the second
-in a row, after which the next pass is told to decide it or ask, and the first
-to leave it after being told — writes its note too, since that note says
-something the earlier one did not. A note the tracker refused is not counted as
-written, so the next pass writes it. Notes already on an item are never removed
-or merged.
-
-**An item a role's passes keep leaving is decided or asked about.** Every pass
-that leaves the item first in its order records how many of the task's passes
-in a row have left it, this one included, and the reason each gave is on its
-record and, once per reason, in a note on the item. Only an item nothing outside the role holds is counted: one
-the tracker says depends on an unfinished item, or records as blocked, carries
-what holds it on the pass's record instead, may be left for as long as it is
-held, and its passes are never told to decide it or ask about it; a parked item is never handed to a pass at all. The
-count is of passes, not of identical reasons, so a role that rewords its reason
-has still left the same item. Once two passes in a row have left it, the next
-pass is told so at its start, with their reasons, and asked to do one of two
-things: decide the item, writing down at least one assumption its decision makes, or
-put one question about it to whoever can answer — another role, or the operator
-only where the decision is his. Its account says which under `settled`, and the
-harness writes on the item what was decided with its assumptions, or the
-question and who it was put to. A pass that ends having left the item anyway is
-sent back once, in one more turn of the same pass even where that is past the
-task's turn bound, with everything else it did kept. A pass that still leaves
-it is not failed: its record says it left the item again, the note on the item
-says so, and the development manager's passes are told of the item until a
-later pass takes it. A decision or a question ends the count as taking the
-item does; passes that go on leaving it afterwards are counted again from one,
-so two more leaves after a question bring the same demand again. The status line says `DECIDED` or
-`ASKED` beside an item taken that way, and the count beside an item left more
-than once in a row, in capitals from the third.
-
-Naming an item leaves the four lines out. They are about the product, and a
-question about one piece of work is a different question. `--json` carries the
-same derivation under `standing`, so a second surface reads the answer rather
-than parsing the rendering. Two things it carries are not printed, because the
-lines say them by omission: `standing.startable` is how many admitted items
-nothing refuses — the work the harness pulls next, counted over the same
-entries as the refusals, and zero whenever the pass-level stall stands, except
-a full machine, whose ready items are counted here because they are next — and
-each running run's `stage` is its phase folded onto `developing`, `reviewing`,
-or `integrating`. Both are there for the dashboard's pipeline, so it reads the
-model's count and the model's fold rather than making its own. Beside the
-counts, `standing.admitted_items` and `standing.startable_items` name the
-items each count counts, by id and title, in the Lead Product Manager's order — so
-the page's pop-up on a grouping lists what the figure counted rather than a
-list assembled from the other lines — and both are absent, like the refusals,
-where the queue could not be read.
+The lines under the program managers for the recurring passes over conversation work — what each pass was handed and whether it took the first item, the architect's pass leaving out items whose ruling stands, the note on an item a pass did not take and when it is written once, and an item a role's passes keep leaving — moved to [recurring passes over conversation work](guides/reading-where-things-stand.md#recurring-passes-over-conversation-work) in the guide on reading where things stand, and what `--json` carries beside the four lines when an item is not named — `standing.startable`, each running run's `stage`, and the admitted and startable item lists — moved to [what the JSON carries beside the four lines](guides/reading-where-things-stand.md#what-the-json-carries-beside-the-four-lines) in the same guide.
 
 Each entry under `standing.needs_human` is the thing waiting rather than a
 sentence about it: its `kind`, from a closed set — `amendment`,
