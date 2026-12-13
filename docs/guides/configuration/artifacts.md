@@ -400,7 +400,7 @@ owner's.
 | `status` | `draft` (written, not yet active), `active` (what the product currently intends), `superseded` (replaced by a later artifact), or `retired` (stopped applying, not replaced). |
 | `revision` | The number of the latest revision, counting from zero. Revision numbers are never reused, so an approval names one for good. |
 | `changed` | The latest revision that said something: what changed (`created`, `amended`, `superseded`, `retired`), the role it was recorded under, when, and why. A revision that only gives a goals document's goals their identifiers raises `revision` and leaves `changed` as it was. The role must be the one that [owns the kind](#who-may-change-an-artifact). A creation or an amendment may also say what it did to the product's intent — `intent: consistent` or `intent: fundamental` — which on a document of the product's intent decides [whether it is approved without you](#approving-a-document). |
-| `amended` | Written only where the latest amendment, supersession or retirement is not the revision `changed` names: that revision, with who, when, why and the intent. [`yoyo stale`](../../artifacts.md#what-a-change-upstream-leaves-stale) reads it, so a later revision never hides an amendment upstream. |
+| `amended` | Written only where the latest amendment, supersession or retirement is not the revision `changed` names: that revision, with who, when, why and the intent. [`yoyo stale`](../documents/goals-and-staleness.md#what-a-change-upstream-leaves-stale) reads it, so a later revision never hides an amendment upstream. |
 | `approved` | Optional: the latest [approval of the document](#approving-a-document), naming the revision it was given for. |
 | `since` | Written beside `approved`: how many revisions after the approved one changed what the document says without being delegated to the Lead Product Manager. The harness counts it as it records each revision, and the approval state reads it. |
 
@@ -582,7 +582,7 @@ the Lead Product Manager as `intent: consistent`, with a reason that opens with
 the work item that directed it, leaves the document approved: work naming its
 goals is admitted exactly as before, `yoyo artifact show` says the approval
 stands through that many rewordings, and
-[`yoyo stale`](../../artifacts.md#what-a-change-upstream-leaves-stale) lists it as a
+[`yoyo stale`](../documents/goals-and-staleness.md#what-a-change-upstream-leaves-stale) lists it as a
 rewording rather than an amendment. One she writes from her conversation is
 recorded as approved by her, not by you and not by a setting:
 

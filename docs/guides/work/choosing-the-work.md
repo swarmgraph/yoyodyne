@@ -792,7 +792,7 @@ surface, and the executor performing, with it.
 
 A fourteenth thing deliberately keeps nothing out: an item whose goal was amended
 after it was admitted is pulled exactly as it would have been, because
-[staleness reports rather than decides](../../artifacts.md#what-a-change-upstream-leaves-stale),
+[staleness reports rather than decides](../documents/goals-and-staleness.md#what-a-change-upstream-leaves-stale),
 and what changed goes into the run's recorded reason instead.
 
 Two things make this accountable rather than work happening behind your back.

@@ -510,7 +510,8 @@ replaces it first. Links inside `docs/history` are not checked, because a file
 there is never edited and rightly points at what was there. The overview is
 never retired; it is revised. An invariant is retired with
 `yoyo invariant retire`, which
-[the artifacts guide](../../artifacts.md#architectural-invariants) describes.
+[the guide to goals, staleness and invariants](goals-and-staleness.md#architectural-invariants)
+describes.
 
 ## The document tree check
 
