@@ -132,7 +132,7 @@ waiting on such a fix goes on finishing designs. A held document is let go only
 while fewer than eight are waiting: when several holds lift at once, the rest
 stay held, the role is told why, and they are sent as the waiting ones settle. A recurring pass's record says
 an item whose finished document is held is *held for sending*, not ruled; see
-[the status line for recurring passes](../../operations.md#where-the-harness-stands-the-four-lines).
+[the status line for recurring passes](../reading-where-things-stand.md#recurring-passes-over-conversation-work).
 
 This also applies to documents already waiting in a conversation's store:
 when that conversation resumes, the harness uses their saved identities and
