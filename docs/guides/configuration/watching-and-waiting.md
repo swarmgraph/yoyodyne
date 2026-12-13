@@ -162,7 +162,7 @@ the only thing that holds intake. Only verdicts and check failures on a change
 that was present count: a stop the environment made — a dirty checkout, a
 tracker or a forge that did not answer, a sandbox that would not spawn, a
 target branch that has
-[diverged from the forge](../../operations.md#unwedging-a-target-branch-that-diverged-from-the-forge)
+[diverged from the forge](../git-maintenance-and-a-diverged-target.md#unwedging-a-target-branch-that-diverged-from-the-forge)
 so the harness will not catch it up — is a verdict on nothing and counts
 toward nothing, and neither does a dispatch or a run the provider turned away
 because nobody is logged into it or nobody can reach it, nor any run whose

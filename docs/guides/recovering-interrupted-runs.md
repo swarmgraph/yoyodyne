@@ -643,7 +643,7 @@ for one nothing ever asked for.
 **A re-arm the harness cannot make is refused, not skipped.** A re-arm
 decided about a run whose record cannot describe the merge — most often a run
 that stopped before it promoted, such as one refused at a
-[diverged target](../operations.md#unwedging-a-target-branch-that-diverged-from-the-forge) —
+[diverged target](git-maintenance-and-a-diverged-target.md#unwedging-a-target-branch-that-diverged-from-the-forge) —
 is attempted at the next pull like any other. It is refused with the reason,
 which names the re-run or an escalation as the decision that applies. This is
 a permanent gate: no later pull retries it until she records a new decision.

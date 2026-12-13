@@ -170,7 +170,7 @@ stays completely silent on an idle line with nothing a run could take and nothin
 waiting on the forge — silence has to keep
 meaning nothing to do, which is what makes the times it does not worth reading.
 
-A [diverged target](../../operations.md#unwedging-a-target-branch-that-diverged-from-the-forge)
+A [diverged target](../git-maintenance-and-a-diverged-target.md#unwedging-a-target-branch-that-diverged-from-the-forge)
 is said louder than the rest: at `warning`, tagged to the operators every time,
 with the recovery steps named as the operator's move. It is the one of these
 nothing but a person ends, and the only thing that said it before was the

@@ -80,7 +80,9 @@ Each pass takes sixteen steps, in this order, and each is recorded:
   [one run record that will not read](clearing-up-after-interrupted-runs.md#one-run-record-that-will-not-read).
 - **reconcile** — [`yoyo reconcile`](recovering-interrupted-runs.md), run from the
   supervisor's own binary: it settles what interrupted runs left behind,
-  converges the checkout and the worktrees, and takes the
+  converges the checkout and the worktrees, clearing any
+  [registration a run never finished writing](git-maintenance-and-a-diverged-target.md#a-registration-a-run-never-finished-writing),
+  and takes the
   [stall reading](../operations.md#when-nothing-happened-at-all). The pull requests waiting
   for a person to merge them are not read here but by
   [the forge check](#the-supervisors-forge-check). It runs beside the

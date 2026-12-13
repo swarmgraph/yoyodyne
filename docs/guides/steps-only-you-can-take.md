@@ -343,7 +343,7 @@ on its work item could not be written. A probe stopped from outside the work
 spends no cycle and summons nobody, and the next probe still waits the
 cooldown, so probes never start back to back. A
 promotion refused because the target branch
-[diverged from the forge](../operations.md#unwedging-a-target-branch-that-diverged-from-the-forge)
+[diverged from the forge](git-maintenance-and-a-diverged-target.md#unwedging-a-target-branch-that-diverged-from-the-forge)
 is in the same class: a catch-up the harness will not make is a stop the
 harness made, every run that reaches integration meets the same one until a
 person settles the branches, and the brake does not trip on any number of them.
@@ -351,7 +351,7 @@ What tells you is the run's own blocker — the item is stopped with both branch
 positions and the recovery steps, said in its thread at `critical` and put on
 the development manager's docket — and, since `yoyodyne-ifd.428.26`, a record of
 the divergence against the product that
-[holds the line by itself](../operations.md#unwedging-a-target-branch-that-diverged-from-the-forge)
+[holds the line by itself](git-maintenance-and-a-diverged-target.md#unwedging-a-target-branch-that-diverged-from-the-forge)
 until the branches converge, so the one refusal is the only run it costs. On
 2026-09-21 three identical diverged-target refusals tripped the brake, which
 held the line a second time over the one cause the first blocker had already
