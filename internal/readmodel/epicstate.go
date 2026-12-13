@@ -124,7 +124,9 @@ type EpicStanding struct {
 // member done, and the run it was recorded for. For a ruling or design member
 // it is the commit its document landed as: Document names the document, and
 // RunID the run that published it, or Conversation the conversation that
-// recorded it landed with no run of its own.
+// recorded it landed with no run of its own. Revision is set where the write
+// that counted did not create the document, which counts only for a member a
+// role's conversation carries (epicdocuments.go).
 type EpicLandedCommit struct {
 	WorkItemID   string `json:"work_item_id"`
 	RunID        string `json:"run_id,omitempty"`
@@ -132,6 +134,7 @@ type EpicLandedCommit struct {
 	Branch       string `json:"branch,omitempty"`
 	Document     string `json:"document,omitempty"`
 	Conversation string `json:"conversation,omitempty"`
+	Revision     bool   `json:"revision,omitempty"`
 	// name is the member as status names it.
 	name string
 }
@@ -153,7 +156,11 @@ func (l EpicLandedCommit) Line() string {
 	if l.RunID == "" {
 		by = fmt.Sprintf("as conversation %s recorded it", l.Conversation)
 	}
-	return fmt.Sprintf("%s is done: its document %s %s as commit %s, %s", name, l.Document, where, shortCommit(l.Commit), by)
+	what := "its document"
+	if l.Revision {
+		what = "its revision of document"
+	}
+	return fmt.Sprintf("%s is done: %s %s %s as commit %s, %s", name, what, l.Document, where, shortCommit(l.Commit), by)
 }
 
 // EpicFeedback is one comment left after delivery and the item it became, which
