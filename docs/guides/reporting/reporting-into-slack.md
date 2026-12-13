@@ -345,7 +345,7 @@ waiting. The stall is counted from the later of that moment and the last held
 slot. Work that became ready a minute after an idle night has
 waited a minute, and a scheduler that restarts just after work became ready is
 not a stall at its first reading.
-[The operations guide](../../operations.md#when-nothing-happened-at-all) has the rest.
+[Why work is not starting](../why-work-is-not-starting.md#when-nothing-happened-at-all) has the rest.
 
 ### What notices a stall
 
@@ -362,7 +362,7 @@ Both take the threshold under that name. That division
 exists because everything on this page is opt-in: reporting is an observation
 and nothing waits on it, so while the sink was the only thing taking this reading, a
 product that never started one recorded no stalls at all and its
-[`yoyo status` history](../../operations.md#when-nothing-happened-at-all) was
+[`yoyo status` history](../why-work-is-not-starting.md#when-nothing-happened-at-all) was
 permanently empty — the instrument that exists so silence is impossible, absent
 for exactly the installations least able to notice. The sink says where the
 reading is taken every time it starts, so an installation that had it cannot lose
@@ -469,7 +469,7 @@ keeps its own hourly read and this surface spends none of its own on stalls. Whe
 it clears the record closes, saying what accounted for it, and the channel hears
 nothing — what cleared it said so itself, as the run that started. The whole history is
 read back afterwards by
-[`yoyo status`](../../operations.md#when-nothing-happened-at-all), which is the only
+[`yoyo status`](../why-work-is-not-starting.md#when-nothing-happened-at-all), which is the only
 place it exists: a stall leaves no other trace, because the process that would
 have left one is the process a stall means has died.
 
