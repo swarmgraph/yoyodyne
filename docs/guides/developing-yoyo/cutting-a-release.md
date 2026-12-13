@@ -144,7 +144,7 @@ Under `human`, the default, everything above is yours, unchanged.
 
 `make check` says the code does what its tests say. A tag says more than that:
 that the system still matches what it records about itself. So the cut runs
-[`yoyo conformance`](../../artifacts.md#asking-all-of-this-at-once-before-a-tag)
+[`yoyo conformance`](../documents/document-identity.md#asking-all-of-this-at-once-before-a-tag)
 before it spends the walkthrough — the artifacts and their references, the links
 the documentation makes to itself, the invariants, and every admitted work
 item's attribution to a goal, with staleness surveyed alongside and refusing

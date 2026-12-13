@@ -458,8 +458,11 @@ is dropped.
   [letting the harness choose the work](docs/guides/work/choosing-the-work.md)
   and [carrying out decisions and keeping a session watching](docs/guides/work/decisions-and-watching.md).
 - [What comes back to you](docs/guides/reporting/README.md) — cost, reports, and Slack.
-- [Artifacts, goals, and invariants](docs/artifacts.md) — the documents work
-  traces to.
+- The documents work traces to:
+  [what identifies a document](docs/guides/documents/document-identity.md),
+  [writing a document from a conversation](docs/guides/documents/writing-a-document.md),
+  [keeping documents true of the code](docs/guides/documents/keeping-documents-true.md)
+  and [goals, staleness and invariants](docs/guides/documents/goals-and-staleness.md).
 - [`skills/yoyo-operator-questions/SKILL.md`](skills/yoyo-operator-questions/SKILL.md)
   — a prompt for your own assistant: ask it "anything waiting on me?" and it
   gathers what waits on you, settles what you have allowed it to, and asks your

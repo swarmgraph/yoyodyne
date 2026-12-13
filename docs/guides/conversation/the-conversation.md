@@ -134,7 +134,7 @@ the product ships today**, which is the README, the six operator documents the
 README split put beside it — this guide, every file of it in this folder,
 [how work flows](../../work.md),
 [what comes back to you](../reporting/README.md),
-[artifacts, goals, and invariants](../../artifacts.md),
+[the guides on documents](../documents/document-identity.md),
 [operations and recovery](../../operations.md), and
 [working on yoyo itself](../developing-yoyo/running-the-checks.md) — the configuration guide, and
 the help every command prints. It is labeled as exactly that — a description of
