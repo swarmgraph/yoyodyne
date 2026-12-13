@@ -107,3 +107,70 @@ func TestAnIndexInTheEarlierFormatIsRebuiltSoALandedDocumentIsFound(t *testing.T
 		t.Fatalf("the index read after = version %d, %v, %v; want it rebuilt in this build's format", index.Version, ok, err)
 	}
 }
+
+// An index in the format before it kept the item an approval names is rebuilt
+// from the records, so a write that only approved its document, with a reason
+// opening with the item, is found for that item (yoyodyne-cm05).
+func TestAnIndexBeforeApprovalsAnsweredIsRebuiltSoAnApprovingWriteIsFound(t *testing.T) {
+	t.Parallel()
+
+	store := newTestStore(t)
+	// A design as a write that only placed it left it, as the brief's placement
+	// did: a short header whose changed line names the earlier revision's item,
+	// and the approval that write recorded opening with the item that directed
+	// it.
+	content := `---
+id: blocked-list-groups
+kind: design
+title: The Blocked list in groups
+parent: overview
+status: active
+revision: 5
+changed:
+    action: amended
+    by: architect
+    at: 2026-12-08T15:32:04Z
+    reason: 'yoyodyne-ja9v: the ruling.'
+approved:
+    policy: approvals.designs
+    revision: 5
+    by: harness
+    at: 2026-12-12T07:20:14Z
+    reason: yoyodyne-sd2t - confirmed by the harness for this placement
+---
+# The Blocked list in groups
+`
+	parsed, err := artifact.ParseDocument([]byte(content))
+	if err != nil {
+		t.Fatalf("ParseDocument() error = %v", err)
+	}
+	parsed.Path = "docs/designs/blocked-list-groups.md"
+	candidate := artifact.ConfirmedDocument{Artifact: parsed, Content: content, Before: artifact.DocumentIdentity([]byte("the copy it placed"))}
+	approving := createDocumentRun(t, store, "document-1.1", candidate, []string{"yoyodyne-lssw"}, nil)
+
+	// The index as a build of format 11 left it: the run answering only what its
+	// owner named and its revision names.
+	encoded, err := os.ReadFile(store.runIndexPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var earlier map[string]any
+	if err := json.Unmarshal(encoded, &earlier); err != nil {
+		t.Fatal(err)
+	}
+	earlier["version"] = 11
+	for _, entry := range earlier["runs"].(map[string]any) {
+		entry.(map[string]any)["answers"] = []string{"yoyodyne-lssw", "yoyodyne-ja9v"}
+	}
+	if encoded, err = json.Marshal(earlier); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(store.runIndexPath(), encoded, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	answering, err := store.DocumentRunsAnswering("yoyodyne-sd2t")
+	if err != nil || len(answering) != 1 || answering[0].RunID != approving.RunID {
+		t.Fatalf("DocumentRunsAnswering() = %d runs, %v; want the approving write found once the index is rebuilt", len(answering), err)
+	}
+}
