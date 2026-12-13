@@ -202,6 +202,7 @@ var HarnessShippedDocumentation = []string{
 	"docs/guides/choosing-what-the-factory-works-on.md",
 	"docs/guides/steps-only-you-can-take.md",
 	"docs/guides/waiting-out-a-provider-or-network.md",
+	"docs/guides/waiting-out-a-network-or-tracker.md",
 	"docs/guides/when-a-provider-stalls.md",
 	"docs/guides/checks-and-review-limits.md",
 	"docs/guides/documents/writing-a-document.md",
