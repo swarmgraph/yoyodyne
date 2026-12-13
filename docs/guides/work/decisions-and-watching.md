@@ -597,7 +597,7 @@ confirms then is left for the session that comes back to land. That stop is reco
 a restart rather than an ending, so `yoyo status` and the Slack sink say a
 session is coming back on the new build instead of telling you to start one,
 and the drain and its bound are on every line the session writes while it
-lasts. [Operations](../../operations.md#a-session-draining-to-restart-into-a-deployed-build)
+lasts. [A session draining to restart into a deployed build](../restarting-into-a-deployed-build.md)
 says what a drain does and does not stop.
 
 The product's supervisor holds to the same rules rather than adding its own. It

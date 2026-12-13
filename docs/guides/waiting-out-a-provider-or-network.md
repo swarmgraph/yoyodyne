@@ -550,7 +550,7 @@ What the wait costs is nothing, and that is the whole of the rule:
   is asked about by pulling into it again once the probe interval has passed,
   because nothing cheaper says whether the network is back. A draining pass
   (`yoyo work` without `--watch` — the pass that returns when the queue empties,
-  not the [redeploy drain](../operations.md#a-session-draining-to-restart-into-a-deployed-build)
+  not the [redeploy drain](restarting-into-a-deployed-build.md)
   below) stops on the wait instead, since it is a command you are waiting on
   the return of.
 - **A recurring task records the wait rather than a failed turn.** A firing due

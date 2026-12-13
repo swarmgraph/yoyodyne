@@ -293,7 +293,7 @@ the part is doing:
   the binary replaced and, at once, stops pulling, waits out the runs it hosts
   under `execution.redeploy_drain_limit`, pausing the rest with their work kept,
   and re-executes in place
-  ([a session draining to restart into a deployed build](../operations.md#a-session-draining-to-restart-into-a-deployed-build)).
+  ([a session draining to restart into a deployed build](restarting-into-a-deployed-build.md)).
   The supervisor waits for it rather than stopping it, since stopping it would
   cancel those runs. The moment the session lets its lease go to re-execute is
   read as that restart rather than as a death, and a session that has not taken
