@@ -809,7 +809,7 @@ has the rule.
   ```
 
   What ends it depends on what it was parked on, because the
-  [sweep](#recovering-interrupted-runs) does not settle every park. A run
+  [sweep](guides/clearing-up-after-interrupted-runs.md) does not settle every park. A run
   parked on your pause says the sweep leaves it alone while the pause stands,
   that `yoyo run` continues it, and that the sweep settles it once the pause is
   lifted. A run waiting out a usage limit or an overloaded provider says the
@@ -2225,7 +2225,7 @@ to bring a queued head up to date, which the reconciling sweep hosts as its last
 step, and one whose provider
 [the harness stopped on time](guides/when-a-provider-stalls.md).
 The audit leaves each of those as a wait, and the reconciling sweep, not the
-audit, [settles](#recovering-interrupted-runs) every one of them but the usage
+audit, [settles](guides/clearing-up-after-interrupted-runs.md) every one of them but the usage
 limit, the overload, work its item depends on, and a pause that still stands
 once nothing has continued it for half an hour. Each of those returns and
 lets its process exit, so its record goes as still as a killed one's, and its
@@ -2312,7 +2312,7 @@ Any other release says instead that nothing was working on the item, "so it was
 released to be pulled again".
 
 A release written before the audit looked says none of that, so
-[the convergence sweep](#recovering-interrupted-runs) corrects it: where a
+[the convergence sweep](guides/clearing-up-after-interrupted-runs.md) corrects it: where a
 released claim's run still has its branch standing and the release did not say
 so, the sweep appends a correction to the item naming the branch, the commit it
 is at, and why it is kept, and records on the run that it did, so the item is
