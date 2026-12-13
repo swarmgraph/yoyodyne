@@ -168,7 +168,7 @@ parking is held all the same. When the refusals standing cover the model every
 agent's turn ends on, and at least one of them stopped a turn or parked a run
 rather than being served through by an alternate, **the provider is holding
 every role**, and that is said as a state rather than as one more refusal: it
-heads [the four lines](../operations.md#where-the-harness-stands-the-four-lines)
+heads [the four lines](what-waits-on-you.md#what-is-printed-above-and-under-the-four-lines)
 with the reset the provider named, it is on the attention line as your move,
 and the channel [says it again while it stands](reporting/reporting-into-slack.md#the-provider-holding-every-role).
 It is the message that was missing between 2026-09-08 and 09-13, when 134
