@@ -485,7 +485,7 @@ hand.
 
 **The harness clears such an entry itself now, and says so.** Two things do it:
 every worktree creation, just before its own `git worktree add`, and the
-convergence sweep [`yoyo reconcile`](#recovering-interrupted-runs) runs. Both
+convergence sweep [`yoyo reconcile`](guides/clearing-up-after-interrupted-runs.md) runs. Both
 hold the registry lease the harness's own creations take, so under it an
 unfinished entry cannot be a creation of the harness's own still writing; and
 both leave alone an entry younger than a minute, because an add somebody else
@@ -1305,7 +1305,7 @@ has the rule.
   manager's too for a request nothing ever asked it to merge, which is on her
   docket to arm or re-run rather than yours to merge by hand, and the harness's
   for a promotion whose record holds no request at all — the next
-  [`yoyo reconcile`](#recovering-interrupted-runs) looks the request up by the
+  [`yoyo reconcile`](guides/clearing-up-after-interrupted-runs.md) looks the request up by the
   run's branch and arms its merge. A merge withdrawn because its checks failed on
   the target itself is the harness's as well, saying it waits on the target's red
   check and naming the item filed for it, which the harness takes up once that
@@ -2294,7 +2294,7 @@ surface reads a dead machine as a quiet one — which is exactly what happened o
 reading as it polls, at most once per `--stall-after`: that is the harness's own
 loop, and it catches the session that is alive and has stopped starting anything —
 a queue whose ready items are all claimed by runs that died, say. A session that
-died itself writes nothing at all, so [`yoyo reconcile`](#recovering-interrupted-runs)
+died itself writes nothing at all, so [`yoyo reconcile`](guides/clearing-up-after-interrupted-runs.md)
 takes the same reading as the last reading of the sweep that settles what a dead
 process left behind — after every settlement, and before the two steps that
 follow it and host runs: [continuing a usage-limit wait](guides/waiting-out-a-provider-or-network.md#waiting-out-a-provider-usage-limit)
