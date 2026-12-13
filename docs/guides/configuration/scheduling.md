@@ -373,7 +373,7 @@ preference first and in a preferring slot only once those are full — which is
 that slot having fallen back. Labels are read from what each run recorded at
 its claim, so a run started by `yoyo run` counts against the slots exactly as a
 scheduled one does. Where any slot prefers a label, the running line of
-[`yoyo status`](../../operations.md#where-the-harness-stands-the-four-lines) says which slot each run is in and what that slot
+[`yoyo status`](../reading-where-things-stand.md#where-the-harness-stands-the-four-lines) says which slot each run is in and what that slot
 prefers, and names each free slot with its preference under the runs; where
 none does, the line reads as it always did. [The dashboard's Running now
 section](../../operations.md#watching-from-a-browser-the-dashboard) names every slot whatever it prefers: each run's

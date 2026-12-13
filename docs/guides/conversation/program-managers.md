@@ -182,7 +182,7 @@ it kept out, a slot still counted as taken and for what, no eligible item and
 why the first ready items were passed over, or that the reason is not known —
 with since when and who moves it. Its identity is the reason's kind, so the same
 reason recurs across passes and a different one is a new condition.
-[The running line](../../operations.md#where-the-harness-stands-the-four-lines) says the same.
+[The running line](../reading-where-things-stand.md#where-the-harness-stands-the-four-lines) says the same.
 
 A run carrying an unresolved recovery hold is reported as its own condition,
 owned by the role the hold names and needing the hold's next action. So is a
