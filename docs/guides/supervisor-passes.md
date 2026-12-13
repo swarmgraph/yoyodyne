@@ -379,7 +379,7 @@ release's own item. Nothing here runs `bd update --status`, so there is none
 for anybody to miss, which is what an operator's script
 beside the old job did to four items on 2026-09-18. And the scheduler is never
 stopped by it: a watch session takes a deployed build up itself, between the
-runs it hosts, under [`execution.redeploy_drain_limit`](../operations.md#a-session-draining-to-restart-into-a-deployed-build),
+runs it hosts, under [`execution.redeploy_drain_limit`](restarting-into-a-deployed-build.md),
 exactly as it does with no supervisor at all. The old job's bounce-when-idle
 step, which cancelled a live run, is not carried.
 

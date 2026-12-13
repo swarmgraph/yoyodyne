@@ -351,7 +351,7 @@ one still held by a run stopped for the restart, with nothing else holding the
 restart back. Then the run is stopped part-way through its check, and a merge
 queue candidate's checks likewise, and the session restarts at its next look,
 so the new build fills that slot and runs the check again; see
-[Operations](../../operations.md#a-session-draining-to-restart-into-a-deployed-build). A run waiting for a heavy check's place or
+[a session draining to restart into a deployed build](../restarting-into-a-deployed-build.md). A run waiting for a heavy check's place or
 between checks is stopped at the bound. Every check that
 passed before the stop keeps its result, so the session that comes back runs
 only the checks that had not finished — and only when the change is exactly the
@@ -371,7 +371,7 @@ configured or ten minutes past the bound, whichever comes first. What a run the 
 minutes its current phase had spent, and a developer attempt and a review
 resume where they were. Set it longer if that trade is wrong for your project, and never to
 nothing — a drain with no bound is the wait this exists to end, and the
-configuration refuses it. [Operations](../../operations.md#a-session-draining-to-restart-into-a-deployed-build)
+configuration refuses it. [A session draining to restart into a deployed build](../restarting-into-a-deployed-build.md)
 says what a drain does and does not stop.
 
 What deploys cost is one restart for each build found installed: every build

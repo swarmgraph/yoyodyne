@@ -206,7 +206,7 @@ bound of one, and the entry and the item's note say it was the budget rather
 than a silent session; both are the harness's own stop and judge nothing. A
 stop whose cause is inside the work — reviewer findings, a failing check — is
 never continued this way. Where the run had been stopped
-for a [redeploy](../operations.md#a-session-draining-to-restart-into-a-deployed-build) and
+for a [redeploy](restarting-into-a-deployed-build.md) and
 re-adopted before it stalled, the entry and the item's note say so. Where it
 stalled at the phase it was re-adopted at, they say the stall began in the
 session that re-adoption resumed; where it stalled later, they say only that
