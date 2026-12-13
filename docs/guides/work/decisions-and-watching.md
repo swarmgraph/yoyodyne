@@ -519,7 +519,7 @@ nothing started for that long, work the tracker calls ready and that the
 session's own record of empty slots shows waiting for that long too, and no
 hold, full
 machine, still-moving run or provider usage window to account for it is
-[recorded against the product as a stall](../../operations.md#when-nothing-happened-at-all),
+[recorded against the product as a stall](../why-work-is-not-starting.md#when-nothing-happened-at-all),
 which `yoyo status` reads back and the Slack sink, where one is running, takes to
 the operators once. What this loop catches is the session that is alive and has
 stopped starting anything — a queue whose ready items are all claimed by runs
