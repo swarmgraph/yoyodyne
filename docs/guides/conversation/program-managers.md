@@ -311,7 +311,7 @@ out does not remove it. A report's entry is cleared once the report's latest
 handling no longer says it needs the operator, an amendment's once it is
 decided, and a directive's once it is resolved, withdrawn, or resolved into
 what carries it. Each entry is also on [the "Needs a human"
-line](../../operations.md#where-the-harness-stands-the-four-lines), once per item
+line](../what-waits-on-you.md#the-fourth-line-needs-a-human), once per item
 however many passes or instances name it, as a `blocked-on-a-human` entry the
 operator moves; the registry names the Lead Product Manager instead for an
 entry whose reason is not on the list.
