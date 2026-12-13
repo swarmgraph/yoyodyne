@@ -4,21 +4,24 @@ kind: design
 title: Yoyodyne V1 Harness Design
 supports:
     - v1-goals
+parent: overview
 status: active
-revision: 43
+revision: 44
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T20:25:21.189102Z
-    reason: 'The split of the v1 harness design (yoyodyne-9a7l): its sections on the agent model, the operator''s interaction and approvals, persistence, the backend boundary and configuration landed unchanged in v1-harness-roles-and-stores at ea373da8, so they are cut from here and replaced by one paragraph pointing there, and Status says the split happened. No file links to a moved heading of this design, and every section other files or the code name keeps its heading.'
+    at: 2026-12-13T07:14:00.740657Z
+    reason: 'Placing the v1 harness design under the overview (yoyodyne-huoe): names the overview as its parent and says why in Status. The earlier attempt failed only because the guide on waiting out a provider or a network was over its size limit, so this is held until that guide''s split (yoyodyne-y7r2) closes.'
 approved:
     policy: approvals.designs
-    revision: 43
+    revision: 44
     by: harness
-    at: 2026-12-07T20:25:21.189102Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5467, for document-5467.1 under the automatic approval policy
+    at: 2026-12-13T07:14:00.740657Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5938, for document-5938.1 under the automatic approval policy
 ---
 # Yoyodyne V1 Harness Design
+
+Part of: overview
 
 ## Status
 
@@ -29,6 +32,8 @@ The most recent implementation of this system is described here: https://github.
 This design deliberately names no code in its header. It describes the whole harness at the level of roles, stores and boundaries, and every part it describes has its own design, decision or part description that names the code it covers and is checked when that code changes. If this design named the code too, nearly every change landed would mark it as behind the code and pay for a check whose answer would almost always be that the overview still holds. The alternative of naming only the command entry point, `cmd/yoyo`, was rejected because this design says nothing about how that code works that the designs for the command line and for configuration do not say more exactly. When a statement here and a design that names the code disagree, the design that names the code describes what is built, and this document is revised to match.
 
 On December 7, 2026, the split of the v1 harness design (yoyodyne-9a7l) moved this design's sections on the agent model and default roles, the operator's interaction and approvals, persistence, the backend boundary and configuration, unchanged, into [the v1 harness roles and stores design](v1-harness-roles-and-stores.md), because this design had grown past the 60 KiB a document below the first level may hold. What stays here is the summary, the design invariants, the artifact model and artifact ownership, how work is executed and integrated, the Git model, recovery, the command line, the milestones, testing, safety, and what is deferred beyond v1, because other files link to several of those sections by heading.
+
+This design sits directly under the overview, because it describes the whole harness rather than one part of it.
 
 ## Summary
 
