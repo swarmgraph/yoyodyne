@@ -150,3 +150,60 @@ func TestAFileStampSaysWhetherTheFileChanged(t *testing.T) {
 		t.Fatal("a stamp of a file replaced by a rename is the same as the file it replaced")
 	}
 }
+
+// A record the reader sets aside is held as its stamp alone and left out of
+// every listing while its file is unchanged, so what is held whole does not
+// grow with the records set aside; one whose file changes is decoded and shown
+// to the reader again.
+func TestAKeptListingHoldsASetAsideRecordAsItsStampAlone(t *testing.T) {
+	store := newTestStore(t)
+	running := testState(t, StatusRunning)
+	if err := store.Create(running); err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	finished := func(state State) bool { return state.Status.Terminal() }
+	kept := &KeptRecords{SetAside: finished}
+	var last State
+	for round, count := range []int{3, 30} {
+		for range count {
+			last = testState(t, StatusSucceeded)
+			if err := store.Create(last); err != nil {
+				t.Fatalf("Create() error = %v", err)
+			}
+		}
+		for range 2 {
+			states, _, err := store.RecordedKept(kept)
+			if err != nil {
+				t.Fatalf("RecordedKept() error = %v", err)
+			}
+			if len(states) != 1 || states[0].RunID != running.RunID {
+				t.Fatalf("round %d listed %d records, want only the one in flight", round, len(states))
+			}
+			if kept.Whole() != 1 {
+				t.Fatalf("round %d holds %d records whole, want only the one in flight", round, kept.Whole())
+			}
+		}
+		if kept.Decoded() != 0 {
+			t.Fatalf("a listing over nothing changed decoded %d records, want none", kept.Decoded())
+		}
+	}
+	if aside := len(kept.Aside()); aside != 33 {
+		t.Fatalf("set aside %d records, want all 33 finished", aside)
+	}
+
+	last.UpdatedAt = last.UpdatedAt.Add(time.Minute)
+	if err := store.Save(last); err != nil {
+		t.Fatalf("Save() error = %v", err)
+	}
+	var shown []string
+	kept.SetAside = func(state State) bool {
+		shown = append(shown, state.RunID)
+		return finished(state)
+	}
+	if _, _, err := store.RecordedKept(kept); err != nil {
+		t.Fatalf("RecordedKept() error = %v", err)
+	}
+	if kept.Decoded() != 1 || len(shown) != 2 {
+		t.Fatalf("decoded %d and showed %v, want the changed record decoded and shown beside the one held whole", kept.Decoded(), shown)
+	}
+}

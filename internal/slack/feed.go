@@ -450,11 +450,14 @@ type HarnessFeed struct {
 	unread map[string]string
 
 	// What the last pass read, kept so the next decodes only what changed
-	// (keptreadings.go): the run records, how far each conversation's log was
-	// read, and what was derived from the sweep log.
-	runs   *runstate.KeptRecords
-	logs   map[string]keptLog
-	passes keptPasses
+	// (keptreadings.go): the run records, what is kept of each run set aside
+	// and of each set-aside stoppage escalated to the operator, how far each
+	// conversation's log was read, and what was derived from the sweep log.
+	runs      *runstate.KeptRecords
+	finished  map[string]finishedRun
+	escalated map[string]runstate.State
+	logs      map[string]keptLog
+	passes    keptPasses
 }
 
 // Poll reads every stream and reports what the cursors say has not been posted.
@@ -482,9 +485,14 @@ func (f *HarnessFeed) Poll(ctx context.Context, cursors Cursors) (Batch, error) 
 	// read is a reason to say nothing about that run and not about every other
 	// stream as well. Its stream is kept among the pass's streams, so its cursor
 	// is where it was when the record reads again.
-	states, unreadable, err := f.recordedRuns()
+	states, unreadable, err := f.recordedRuns(cursors)
 	if err != nil {
 		return Batch{}, fmt.Errorf("read the recorded runs: %w", err)
+	}
+	// A run set aside has nothing left to say, and its stream is kept so its
+	// closed cursor is not forgotten and the run caught up on again.
+	for runID := range f.finished {
+		batch.Streams[runStream(runID)] = struct{}{}
 	}
 	for _, record := range unreadable {
 		batch.Streams[runStream(record.Record)] = struct{}{}
@@ -527,7 +535,7 @@ func (f *HarnessFeed) Poll(ctx context.Context, cursors Cursors) (Batch, error) 
 	// selected from, for the reason the in-flight count is: a status derived from
 	// a second reading a moment later could contradict the messages posted beside
 	// it in the same pass.
-	batch.Statuses = itemStatuses(states, since)
+	batch.Statuses = itemStatuses(f.summaries(states), since)
 
 	conversed, err := f.conversationDeliveries(ctx, cursors, &batch, unread)
 	if err != nil {
@@ -577,7 +585,7 @@ func (f *HarnessFeed) Poll(ctx context.Context, cursors Cursors) (Batch, error) 
 	if err != nil {
 		return Batch{}, fmt.Errorf("read the proposed changes: %w", err)
 	}
-	findings, err := f.operatorActionDeliveries(cursors.Streams[operatorActionStream], filed, states, records, cursors.Since, batch.Streams)
+	findings, err := f.operatorActionDeliveries(cursors.Streams[operatorActionStream], filed, f.escalationRuns(states, unread), records, cursors.Since, batch.Streams)
 	if err != nil {
 		return Batch{}, err
 	}
@@ -821,19 +829,23 @@ func (f *HarnessFeed) readyOnce() func(context.Context) (int, error) {
 // channel was never told about, and a thread opened today by something else —
 // a report, the backlog moving — must not acquire a status from a run nobody
 // here has said a word about.
-func itemStatuses(states []runstate.State, since time.Time) map[string]notify.Status {
-	latest := map[string]runstate.State{}
-	for _, state := range states {
-		if predates(since, completion(state)) {
+//
+// It reads every run the feed knows of, the ones set aside included, in run
+// order, because a finished run is still what marks its item until a later one
+// starts.
+func itemStatuses(runs []finishedRun, since time.Time) map[string]notify.Status {
+	latest := map[string]finishedRun{}
+	for _, run := range runs {
+		if predates(since, run.completedAt) {
 			continue
 		}
-		if held, found := latest[state.WorkItemID]; found && !later(state, held) {
+		if held, found := latest[run.workItemID]; found && !later(run, held) {
 			continue
 		}
-		latest[state.WorkItemID] = state
+		latest[run.workItemID] = run
 	}
 	statuses := make(map[string]notify.Status, len(latest))
-	for item, state := range latest {
+	for item, run := range latest {
 		topic, err := notify.WorkItem(item)
 		if err != nil {
 			// A run nothing can be addressed to is already said once and read past
@@ -841,7 +853,7 @@ func itemStatuses(states []runstate.State, since time.Time) map[string]notify.St
 			// a second time on every pass.
 			continue
 		}
-		statuses[topic.Key()] = notify.StatusOfRun(state)
+		statuses[topic.Key()] = run.status
 	}
 	return statuses
 }
@@ -850,11 +862,11 @@ func itemStatuses(states []runstate.State, since time.Time) map[string]notify.St
 // orders them — a second attempt begins after the first, whatever either goes on
 // to do — and the last update settles the tie a repaired record could otherwise
 // leave.
-func later(state, held runstate.State) bool {
-	if !state.StartedAt.Equal(held.StartedAt) {
-		return state.StartedAt.After(held.StartedAt)
+func later(run, held finishedRun) bool {
+	if !run.startedAt.Equal(held.startedAt) {
+		return run.startedAt.After(held.startedAt)
 	}
-	return state.UpdatedAt.After(held.UpdatedAt)
+	return run.updatedAt.After(held.updatedAt)
 }
 
 // sessions reads what the watch sessions did, in the order they did it, and
