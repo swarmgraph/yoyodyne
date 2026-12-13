@@ -200,6 +200,7 @@ var HarnessShippedDocumentation = []string{
 	"docs/guides/supervisor-passes.md",
 	"docs/guides/recovering-interrupted-runs.md",
 	"docs/guides/clearing-up-after-interrupted-runs.md",
+	"docs/guides/git-maintenance-and-a-diverged-target.md",
 	"docs/guides/choosing-what-the-factory-works-on.md",
 	"docs/guides/steps-only-you-can-take.md",
 	"docs/guides/waiting-out-a-provider-or-network.md",
