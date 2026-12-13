@@ -730,7 +730,7 @@ nights of throughput in one week once went that way.
 The audit is the watch loop's rather than the sink's, because giving a claim back
 is directing work and this surface does not direct work. What arrives here is
 what it did:
-[the harness gives the claim back and ends the record of the run that left it](../../operations.md#claims-with-nothing-working-on-them),
+[the harness gives the claim back and ends the record of the run that left it](../why-work-is-not-starting.md#claims-with-nothing-working-on-them),
 so the developer slot is free, and the item is pullable again unless its run is
 the development manager's to decide, which the message then says. The sink says
 each release once — in the item's own thread, shown at the top of the channel as

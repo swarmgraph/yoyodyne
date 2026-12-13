@@ -8,6 +8,11 @@ covers:
     - internal/runstate/stall.go
     - internal/readmodel/stall.go
     - internal/readmodel/stalllines.go
+    - internal/orchestrator/claims.go
+    - internal/beads/claimassignee.go
+    - internal/orchestrator/leftoverassignees.go
+    - internal/runstate/assigneecleanup.go
+    - internal/orchestrator/conversationlanding.go
 checked_at: e3ab752f0038cb66bd284d3462c44e74e8fced1e
 built: built
 parent: status-and-factory-health
@@ -23,7 +28,7 @@ changed:
 
 Part of: overview > status-and-factory-health
 
-This guide is for an operator who sees ready work in `yoyo status` or on the dashboard and nothing starting it. It answers why the scheduler passed a particular item over, where that reason is kept and when it is cleared, when a reason that has stood too long is shown as a problem and whose move ends it, and, for the case where nothing started at all, how a stretch of silence is recorded as a stall, how its start is dated, what a move onto a new build accounts for, which two readings notice it, and where it is read back. What becomes of a claim a dead run left behind is in [claims with nothing working on them](../operations.md#claims-with-nothing-working-on-them).
+This guide is for an operator who sees ready work in `yoyo status` or on the dashboard and nothing starting it. It answers why the scheduler passed a particular item over, where that reason is kept and when it is cleared, when a reason that has stood too long is shown as a problem and whose move ends it, and, for the case where nothing started at all, how a stretch of silence is recorded as a stall, how its start is dated, what a move onto a new build accounts for, which two readings notice it, and where it is read back. It then covers the work that left the ready queue without anything working on it: a claim a dead run left behind, and how the harness gives it back; who holds an item, and the assignee a claim sets and clears; and work a role's conversation carried, which a pull closes once its revision has landed.
 
 ## Reading why the scheduler has not started an item
 
@@ -251,3 +256,271 @@ A product that has never gone quiet says nothing here at all. The five most
 recent stalls are printed, newest first, and `--json` carries every one of them
 under `stalls`; naming an item leaves them out, because a stall is about the
 product rather than about any piece of work.
+
+## Claims with nothing working on them
+
+[The stall reading](#when-nothing-happened-at-all) catches a line that has stopped over a queue with work in it,
+and it is blind by construction to the case beside it. The harness claims a work
+item at the start of every run, and nothing gives the claim back when the process
+holding it dies — so what a killed run leaves is an item the tracker calls in
+progress, a run record nobody is writing to, and a scheduler that will never
+choose the item again, because it chooses from what the tracker calls ready and a
+claimed item is not ready. An item under a dead claim has left the ready queue,
+so a machine whose only startable work is sitting under one reads from every
+surface here as a drained queue: nothing held, nothing running, nothing ready,
+nothing wrong.
+
+That cost four nights of throughput in the week of 2026-09-01, twice inside an
+hour on the last of them, and each time the line was idle until somebody looked
+in the morning.
+
+A watching session now audits the claims against the runs on every pull, before
+it consults the intake hold or its own capacity, and before it sits out
+[a provider nobody can reach](waiting-out-a-provider-or-network.md#waiting-out-a-provider-nobody-can-reach) — which
+is the placement that matters, because a held queue is often the session's own
+brake, placed exactly when runs are failing one after another, a machine whose
+every slot is held by a run that died never gets as far as reading the queue at
+all, and a run killed before a login expired is exactly as dead through the wait.
+A claim with no run alive behind it for half an hour is given back:
+
+```text
+yoyodyne-ifd.264 was claimed with nothing working on it and was given back to the queue: its run run-264 ended failed at 2026-09-03T22:14:00Z and the claim outlived it
+```
+
+Giving the claim back is only half of it, and the other half is what makes the
+item actually startable. A killed process leaves a run record that still says it
+is in flight, so it goes on filling a developer slot and the scheduler goes on
+passing the item over as already running however open the tracker says it is. So
+the audit ends that record too, under the run's own lease — which is also the
+only test of liveness that is not a guess, because a lease belongs to a live
+process and the operating system drops it when that process dies, so a lease the
+audit can take is a process that is gone. The ending is recorded as **cancelled**:
+nothing here judged the change, and the branch and worktree the killed run left
+are untouched, exactly where they were. Where neither is there, the item is pulled
+again on the same pass, with nobody having typed anything. Where either is, the
+run is on the development manager's list of stopped runs, and the item is held
+until she decides what happens to what it left. Every run that ends cancelled
+while it holds its item is on that list, with how it ended and who or what
+cancelled it, unless she stopped it herself, until she decides or a later run of
+the item starts; the health check names the same runs.
+
+This settles a much narrower set than [`yoyo reconcile`](recovering-interrupted-runs.md)
+does and never overlaps it: it moves no refs, removes nothing, closes nothing,
+and touches only runs that have gone quiet past the threshold with no wait
+recorded on them.
+
+A tracker that will not answer costs the audit and nothing else. It is the one
+reading in the pass that is reported rather than retried by the session — the
+listing itself is asked again, twice, when its bound kills it, as
+[every listing is](waiting-out-a-network-or-tracker.md#a-tracker-that-does-not-answer-a-listing) — because the pass has
+answers that need no tracker at all — a held intake is read from a switch — and
+an operator running `yoyo work` on a machine whose tracker is down should still
+be told what is holding it.
+
+Alive means the run's own record still moving, not the status field saying it is
+in flight: a killed process leaves a record that goes on claiming to be running,
+so the test is whether anything has been written to it within the hour — and then
+whether its lease can be taken, which is the answer the timestamps were standing
+in for.
+
+Four kinds of claim are never given back. A run that stopped short and is owed a
+continuation keeps its claim however quiet it has gone — one waiting out a
+[usage limit](waiting-out-a-provider-or-network.md#waiting-out-a-provider-usage-limit) or an
+[overloaded provider](waiting-out-a-provider-or-network.md#waiting-out-an-overloaded-provider), which the
+reconciling sweep continues itself once the deadline has passed and no process
+is serving the wait, one waiting out
+[a provider nobody can reach](waiting-out-a-provider-or-network.md#waiting-out-a-provider-nobody-can-reach), one parked by
+[`yoyo pause`](choosing-what-the-factory-works-on.md#pausing-everything-and-resuming-it), one held up by an
+unresolved directive or by work its item depends on, one parked because
+[the tracker would not answer](waiting-out-a-network-or-tracker.md#waiting-out-a-network-that-dropped) the read a
+gate boundary makes, one [put back at its promotion](recovering-interrupted-runs.md)
+to bring a queued head up to date, which the reconciling sweep hosts as its last
+step, and one whose provider
+[the harness stopped on time](when-a-provider-stalls.md).
+The audit leaves each of those as a wait, and the reconciling sweep, not the
+audit, [settles](clearing-up-after-interrupted-runs.md) every one of them but the usage
+limit, the overload, work its item depends on, and a pause that still stands
+once nothing has continued it for half an hour. Each of those returns and
+lets its process exit, so its record goes as still as a killed one's, and its
+item is claimed on purpose with the worktree and developer session that
+continuation needs. Every one of those is a wait that is still pending, which is
+the whole rule: how many repair rounds a run has already been through is history
+rather than a wait, so it says nothing about whether the run is coming back and a
+run killed after one is a dead claim like any other. The question is asked again
+under the run's lease before anything is written, so a run that parks between the
+two keeps its claim.
+
+And a claim with no recorded run behind it at all is left alone: the harness
+reserves a run before it claims anything, so such a claim is somebody's own and
+not the harness's to take back.
+
+An item whose latest run already promoted its change is left alone too, and that
+one is left for `yoyo reconcile` rather than for a person: the change is on the
+target branch and the item wants closing rather than developing a second time,
+which is what the sweep does from the promotion the record holds.
+
+**And an item whose latest run ended holding its change is left alone, whatever
+the claim says.** A claim there is not a claim nothing is working on: it is the
+one thing saying an item whose change is sitting on a branch is spoken for, and
+giving it back buys a fresh run started over the top of that change. Five
+endings are in the class, and they are the same five the pull's own
+[hold](work/choosing-the-work.md#what-holds-an-item-whose-run-stopped) reads, so the two cannot
+disagree about one run:
+
+- **An approved change the environment stopped** short of its promotion, which
+  `yoyo triage resume` finishes. The audit leaves it for that verb, as it leaves
+  a wait for the sweep.
+- **A run that left somebody a blocker** with its change still on its branch — a
+  replay that conflicted against a target that moved, first among them.
+- **A run that died inside its own process** with its change still on its
+  branch. This one is the ending nothing announced: such a run deliberately
+  hands nobody a blocker, so its record ends `failed` rather than `stopped` and
+  every rule that looked for a blocker read it as an item with nothing holding
+  it.
+- **A run whose check stage its bound stopped**, which ends `timed out` with
+  its finished change on the branch. The harness
+  [continues it at its checks](checks-and-review-limits.md#what-a-check-stage-may-cost-and-where-the-whole-suite-runs)
+  once the load allows, and the audit leaves it for that.
+- **A run that ended cancelled while it held its item**, with its branch or
+  worktree still there, which is on the development manager's list of stopped
+  runs. One that kept neither, whatever stopped it — the operator, a move to a
+  new build, the AI provider's usage limit, or a process that went away — holds
+  nothing: it is not on her list, its claim is given back, and the item is pulled
+  again in its ordinary priority order, neither ahead of fresh work nor behind
+  it. A run already on her list leaves it at the next build of the list once its
+  branch and worktree are both gone, closed by the harness as `nothing kept`.
+
+The death inside a run's own process is what this rule was written for. On 2026-09-22 run-b0b6d18d's
+change on yoyodyne-ifd.436.4 was approved and then stopped at the promotion by a
+tracker read that timed out; the run ended `failed` at 04:04Z with its branch
+preserved and its pull request open, and the docket named the harness and `yoyo
+triage resume`. At 05:00Z the audit read the item as a claim with nothing
+working on it and gave it back, the next pull started a run from scratch, and
+that run spent a developer and a reviewer re-deriving the change that was
+already on the branch and integrated it a second time.
+
+A run whose process was killed has no ending on its record, so the audit ends it
+and gives its claim back however much of its half-finished change is on disk.
+What is on disk decides what comes next: where the branch or worktree is there,
+the run is on the development manager's list and the item is held until she
+decides; where neither is, the item is pulled again.
+
+Whether the change is still there is asked of the repository as the audit reads
+the claim — the run's branch and its checkout, looked for — and never of the
+run's removal flags, which are what a cleanup remembered to write. A look that
+could not be made keeps the claim. And every release says on the item what the
+look found, because "nothing was working on it" is a sentence about processes
+and was read as one about the change: on 2026-09-23 the development manager
+crossed yoyodyne-ifd.432.10's re-run cap reasoning that run-838ffc48 had left no
+preserved change, from a release that said nothing either way, while the run's
+branch held the approved change. A release whose item is held for the
+development manager reads:
+
+```text
+The harness released the claim on this item at 2026-09-23T01:43:04Z: its run run-838ffc48… was recorded as still in flight and last wrote to its own record at 2026-09-23T01:01:32Z, so the process holding it is gone. Nothing was working on it. Its run ended cancelled while it held the item, so what happens to it is the development manager's to decide, and nothing pulls the item until she has.
+What the run left: branch yoyodyne/yoyodyne-ifd-432-10/838ffc48 (checked and there at 2026-09-23T01:43:04Z); worktree …/yoyodyne-ifd-432-10-838ffc48 (checked and NOT there at 2026-09-23T01:43:04Z). That change is still there; a run started for this item should pick it up rather than derive it again.
+```
+
+Any other release says instead that nothing was working on the item, "so it was
+released to be pulled again".
+
+A release written before the audit looked says none of that, so
+[the convergence sweep](clearing-up-after-interrupted-runs.md) corrects it: where a
+released claim's run still has its branch standing and the release did not say
+so, the sweep appends a correction to the item naming the branch, the commit it
+is at, and why it is kept, and records on the run that it did, so the item is
+told once. `yoyo reconcile` prints the branch as kept with its item corrected.
+
+Each release is
+[sent to the operators once](reporting/reporting-into-slack.md#reporting-into-slack), in the item's
+own thread, as the degraded harness it is. It is said once and never repeated:
+what follows is the item being pulled again, or the development manager deciding
+about a run the release says is hers, and each says so itself.
+
+The two deaths are worded apart because they are two different histories and a
+reader acts on the difference: a run that ended left the claim behind by
+finishing without giving it back, which is a hole in the pipeline, and a run
+still recorded as in flight is a process something killed. What is done about
+them is the same either way, so neither line hands you a chore.
+
+### Who holds an item, and the assignee a claim sets
+
+A claim also sets the item's assignee, to this machine's Git name, because that
+is what `bd update --claim` does. The claim records in the item's metadata
+(`yoyodyne_claim_assignee`) that it set that name, and every write that gives
+the item back afterwards — closing it, blocking it, releasing it, reopening it
+after an evidence landing, returning it labelled for the architect's design,
+clearing a stale block — clears an assignee so
+marked. An assignee a person set by hand is never marked, so nothing the harness
+does clears it. If the clear after a give-back fails, the give-back still
+stands, and the name stays marked as the claim's, so every surface below says
+it was left by an ended run's claim rather than set by a person. The next run
+on the item keeps the mark, and its own give-back clears the name.
+
+Nobody reads the assignee to decide anything; it is there for people reading
+the tracker. The dashboard's card on an item and `yoyo status <item>` say who
+holds the item in so many words: a running run; a person, where the name is not
+marked as a claim's and no run has ever claimed the item; or nobody, saying
+when the name was left by an ended run's claim, or most likely was, where a run
+has claimed the item before and nothing marks the name. The tracker view the
+roles read does not read the run records, so a name nothing marks is said there
+only to be the assignee and not recorded as set by a run's claim.
+
+Claims made before they recorded their name left it on every item they
+touched. The scheduler clears those names by itself, on its first pass after
+this change: it clears the assignee on every unfinished item a recorded run
+claimed and no run is working on now, appending a note to each, and leaves the
+name where no run ever claimed the item, because a person set it. It does not
+clear a name from under a run that holds the item; where a recorded run's
+claim set that name, it marks it as the claim's instead, so the give-back that
+ends the hold clears it like any other. That pass prints one line saying how
+many it cleared and left, and the whole list is kept in `assignee-cleanup.json`
+in the product's state directory, beside the run records; that file is also
+what stops the clean-up running again. A pass that cannot read the tracker,
+that the tracker refuses a clear or a mark in, or that cannot write the file
+writes no record and says so, and the next pass runs the clean-up again, so
+nothing here waits on a person. `yoyo tracker unassign` runs the same clean-up
+by hand whenever you want it again, and `--dry-run` lists what it would do and
+changes nothing.
+
+## Conversation-carried work that has landed
+
+The other thing a pull closes for you is work no run ever carried. An item
+admitted for a role's conversation — `executor: conversation:architect` — lands
+as a revision in a document that role owns, and until 2026-09-20 nothing read
+that revision back to the tracker: the Lead Product Manager closed such items on
+evidence some turns later, and one of them had a developer run spent on it
+first. Now every pull reads the documents each marked role owns, along with
+each item's title, description, design and acceptance criteria. A revision by
+that role whose reason opens with the item's identifier counts toward closing
+it. An item whose text names documents the role owns, by path
+(`docs/designs/artifact-contract.md`) or by identifier (`artifact-contract`),
+is closed at the pull that finds every one of those documents carrying such a
+revision. An item that names none is closed at the pull that finds the first
+one, in any document the role owns:
+
+```text
+yoyodyne-ifd.330 was closed: its architect landed as the 2026-09-07 05:30:00Z revision of docs/designs/management-and-supervision.md
+```
+
+The close reason on the item names the document, the revision, the convention
+it was read by, and the revision's own words, so a close you disagree with is
+one you can read and reopen with a note — and the reopen holds, because the
+revision is recorded on the item ahead of the close and a pull that finds the
+item open and still carrying it leaves it alone until a later revision lands.
+The close reason also says which kind of close it was: for an item that names
+documents it lists the revision of each, and for one that names none it says
+no named document was checked. A revision opening with the item's identifier in
+a document the item's text does not name closes nothing: it is written onto the
+item's notes once, as related, with the named documents that still have no such
+revision, and the item stays open. A revision that mentions an item further
+into its reason closes nothing either. A parked item is never closed this way,
+whatever has landed: the pull names it, saying what it is parked for, and it
+stays open until the Lead Product Manager closes or retires it, or releases it,
+when the next pull closes it. A landing the tracker will not close is
+reported on the pass and left for you, and so is the one case a person has to clear by hand — a close the tracker
+refused after the revision was recorded and the record could not be taken back
+off, which the pass names with the metadata key to clear. [How work
+flows](work/choosing-the-work.md#work-a-conversation-carries) says what is read and why,
+and [what identifies a document](documents/document-identity.md#artifact-identity) says how to write
+the revision so it is read.

@@ -159,7 +159,7 @@ Into the work item's thread, as they happen:
   to whoever you grant `direct-work` too, because the item had left the ready
   queue and nothing else in the record says the line was idle behind it. What
   follows it is the run that starts again, which says so itself. See
-  [claims with nothing working on them](../../operations.md#claims-with-nothing-working-on-them)
+  [claims with nothing working on them](../why-work-is-not-starting.md#claims-with-nothing-working-on-them)
 
 At the top level of the channel, unthreaded, goes what is about the whole line
 rather than any one item: the operator holding and releasing intake, the
