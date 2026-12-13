@@ -352,7 +352,7 @@ not a stall at its first reading.
 The sink says it and does not notice it. What notices is the harness's own
 loop — [`yoyo work --watch`](../work/decisions-and-watching.md#noticing-that-nothing-is-starting), on
 every pull and at most once per `--stall-after` — and
-[`yoyo reconcile`](../../operations.md#recovering-interrupted-runs), which takes the
+[`yoyo reconcile`](../clearing-up-after-interrupted-runs.md), which takes the
 same reading on every sweep for the case the loop cannot see: itself being dead.
 The product's supervisor runs that sweep on its
 [maintenance pass](../supervisor-passes.md#the-supervisors-maintenance-pass), every

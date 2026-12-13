@@ -528,7 +528,7 @@ rather than from the session's own account of itself: a poll that started nothin
 is not a start, so a session polling all night does not move the moment this is
 measured from, and one that has never started anything is dated from the first
 thing its log holds. A session that died writes no polls at all, and
-[`yoyo reconcile`](../../operations.md#recovering-interrupted-runs) takes the same
+[`yoyo reconcile`](../clearing-up-after-interrupted-runs.md) takes the same
 reading for that case, under the same flag name. Nothing on the path asks a
 provider anything, and noticing is all it does — restarting whatever died is the
 session's own exit and the supervisor that starts it. It costs one tracker read

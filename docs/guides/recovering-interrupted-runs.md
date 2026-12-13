@@ -713,4 +713,4 @@ same refusal; undelivered finding notes are retried too. Once the answer is
 recorded, the saved finding is delivered and cleared under the run's lease even
 if the publication no longer needs refreshing.
 
-What the sweep does after that — the publications it asks about, runs recorded as merged that are not on their target branch, the exchanges the roles put to each other, catching up local state, and closing superseded pull requests — carries on in [clearing up after interrupted runs](clearing-up-after-interrupted-runs.md).
+What the sweep does after that — the publications it asks about, runs recorded as merged that are not on their target branch, the exchanges the roles put to each other, catching up local state, closing superseded pull requests and the requests nothing else can reach, retiring leftover checkouts, and the last reading of whether anything is happening — carries on in [clearing up after interrupted runs](clearing-up-after-interrupted-runs.md).
