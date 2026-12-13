@@ -253,7 +253,7 @@ except for the control-plane exports the harness declares (Beads' passive JSONL
 dumps), whose churn is discarded, because they are derived from a store that is
 authoritative elsewhere. A merge that landed after its run was over, and any
 catch-up that was held, are swept by
-[`yoyo reconcile`](../../operations.md#recovering-interrupted-runs).
+[`yoyo reconcile`](../clearing-up-after-interrupted-runs.md).
 Your target branch itself is never pushed, so a branch protected against
 direct pushes is merged into normally; a forge that refuses reports which
 requirement was unmet, and a merge that did not carry the promotion is reported

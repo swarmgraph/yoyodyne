@@ -215,7 +215,7 @@ carries work that landed by another vehicle and will never merge, so it is close
 with a comment naming that vehicle and the remote branch it published is
 deleted. The run's own record keeps which vehicle retired it — `superseded` on
 its `pull_request` — which is what stops the
-[convergence sweep](../../operations.md#recovering-interrupted-runs) asking the forge
+[convergence sweep](../clearing-up-after-interrupted-runs.md) asking the forge
 about a request that is already closed. That sweep closes the same requests for
 every stopped run nothing triaged, so a project wired without forge access here
 loses timeliness rather than the cleanup. The fresh run integrating nothing
