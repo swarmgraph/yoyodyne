@@ -8,6 +8,12 @@ covers:
     - internal/readmodel/documentapprovals.go
     - internal/readmodel/concernwaits.go
     - internal/ownership/hand.go
+    - internal/ownership/registry.go
+    - internal/readmodel/capacityhold.go
+    - internal/readmodel/waitingpullrequests.go
+    - internal/readmodel/usagewindows.go
+    - internal/readmodel/ownerinterventions.go
+    - internal/readmodel/programmanagers.go
 checked_at: bd17ba69d85ec44d085a0e386b419945e3ca200f
 built: built
 parent: status-and-factory-health
@@ -23,7 +29,7 @@ changed:
 
 Part of: overview > status-and-factory-health
 
-This guide is for an operator reading the fourth of the four lines `yoyo status` and the dashboard print, Needs a human, to see what is waiting on them and on whom everything else is waiting. It answers what the line lists under *Yours to decide* and under *A role's decision that needs your hand*, what each head under it for a role, the harness, the forge, or the provider carries, what a document waiting for approval and a run that still owes a step say there, what each kind of entry is called on the dashboard, and what each decision put to you prints under it so you can decide it from the line alone. The first three lines and the summary above them are in [reading where things stand](reading-where-things-stand.md), and the rule for who owns each kind of entry is in [the operations guide](../operations.md#who-owns-each-kind-of-entry).
+This guide is for an operator reading the fourth of the four lines `yoyo status` and the dashboard print, Needs a human, to see what is waiting on them and on whom everything else is waiting. It answers what the line lists under *Yours to decide* and under *A role's decision that needs your hand*, what each head under it for a role, the harness, the forge, or the provider carries, what a document waiting for approval and a run that still owes a step say there, what each kind of entry is called on the dashboard, and what each decision put to you prints under it so you can decide it from the line alone. The first three lines and the summary above them are in [reading where things stand](reading-where-things-stand.md), and the rule for who owns each kind of entry is [below](#who-owns-each-kind-of-entry), followed by [what is printed above and under the four lines](#what-is-printed-above-and-under-the-four-lines): the provider banners, the pull requests waiting for a person to merge, each account's provider usage, the operator's interventions, and the program managers' lines.
 
 ## The fourth line: Needs a human
 
@@ -40,7 +46,7 @@ This guide is for an operator reading the fourth of the four lines `yoyo status`
   ```
 
   **Yours to decide** is what you own: an entry the
-  [ownership registry](../operations.md#who-owns-each-kind-of-entry) names you for, which it
+  [ownership registry](#who-owns-each-kind-of-entry) names you for, which it
   does only for a reason on your closed list, and each entry ends on that
   reason. The line's count is this head's count and no other. **A role's
   decision that needs your hand** is what a role decided and owns, where the
@@ -292,3 +298,273 @@ would cut against one, or work that fits the goals and that it judges to be
 against what the product is for. Each answer decides what the goals admit, so
 it is under **Yours to decide**, for a change of fundamental intent, whichever
 role asked, and it leaves the line once you answer it.
+
+## Who owns each kind of entry
+
+
+Who owns an entry is the ownership registry's answer (`internal/ownership`),
+one rule per kind, resolved once as the standing is read and carried on the
+entry as `ownership`; no surface works it out for itself. You are the owner
+only for a reason on your closed list, and an entry no rule can classify is
+the Lead Product Manager's to classify, never yours. Where a role owns the
+decision and the harness has no way yet of carrying it out, the role stays the
+owner and the answer carries `hand` — under **A role's decision that needs
+your hand**, never under **Yours to decide**.
+
+| Kind | Who owns it |
+| --- | --- |
+| `amendment`, `amendment-queue` | the role that owns the document; yours only for a change to the brief or the goals that does not say it is consistent with their intent (`fundamental-intent`); with your hand where the owning role cannot decide it |
+| `conversation-carried-item` | the role the item's executor marker names |
+| `report` | the Lead Product Manager, who works the pile |
+| `addressed-report` | the role the report is addressed to |
+| `owed-step` | the harness; the development manager where reconcile cannot settle it without her deciding what becomes of the run's work |
+| `publication` | the harness while it can look up, re-read, re-run, or wait on a red target; the forge while it holds the merge; the development manager for a merge dropped or never asked for |
+| `degraded-service`, `config-mismatch`, `tracker-unanswered`, `forge-certificate`, `factory-stall` | the harness |
+| `failing-task` | the harness for a firing refused before its first turn; for a repeatedly failing pass, the role that resolves its failures, and yours only for a recorded person-only step |
+| `service-copies`, `check-could-not-run`, `heavy-check-kept`, `product-decision`, `unreadable-run` | the development manager |
+| `epic-step-not-taken` | the role the step is with, which is the Lead Product Manager once work has moved up to her |
+| `conversation-turn-too-large` | the harness: what is left in the turn once everything that may be shortened is shortened is the role's instructions, the picture's fixed sections and the turn itself, so the fix is in the harness |
+| `merge-queue-overdue` | the development manager; yours only for a change the queue's worker stopped on the same way pass after pass because the forge refused the harness's token, or the Git remote refused its key or login (`credential`) |
+| `hold` | yours for your own pause or intake hold (`own-hold`); for the brake's hold, the development manager, the harness while it carries her decision out, and the Lead Product Manager once it is escalated; the harness for the provider holding every role |
+| `directive` | the Lead Product Manager |
+| `outage` | yours for a lapsed login (`credential`); nobody's for a provider nobody can reach |
+| `stall` | by its reason: yours for a target branch that diverged (`diverged-history`) or your own hold; the harness for a session to start or a read to retry; nobody's for waits that clear by themselves |
+| `held-work` | the development manager for a decision, the harness for a carry-out or named work, the Lead Product Manager for parked work |
+| `operator-action` | yours for the closed-list reason it was recorded with; the role that decided it, with your hand, where it was recorded with a hand; otherwise back to the role that handled the report, or, for an escalation, to the development manager |
+| `human-gate` | yours (`human-gate`); the Lead Product Manager for a declaration nothing could read |
+| `untraced-pass` | the role whose pass it was |
+| `capacity-degraded` | nobody's |
+| `blocked-on-a-human` | yours for the closed-list reason the program manager gave; otherwise the Lead Product Manager's to correct |
+| `document-approval` | the harness for a document it confirms by itself under its kind's approval setting, or as the Lead Product Manager's change consistent with intent, until it sends it to be published, labelled `document waiting to be published`; the owning role's, with your hand, for one already confirmed that a person has to put in place, whatever its kind; yours for any other document stating the product's intent (`fundamental-intent`); otherwise the owning role's, with your hand |
+| `concern` | yours (`fundamental-intent`), whichever role raised it |
+
+A role records a decision that needs your hand with `hand` in place of a
+reason of yours: a report handling, by whichever role may handle the report,
+with `"hand": "operational-configuration"`. It is said to you directly once, like
+any finding, and stands until a later handling ends it. A raise past the
+development manager's five is the Lead Product Manager's to grant and needs no
+hand: a new escalation naming `"hand": "cap-crossing"` is refused, and one
+recorded before is listed under her as the one deciding.
+
+A line with nothing in it says `nothing` in words, and a line whose records could
+not be read says that instead — never `nothing`, which would be a confident
+emptiness assembled from a file nobody could open. There is no fifth line and no
+residual bucket: a state that will not render into these four is a bug in the
+state.
+
+## What is printed above and under the four lines
+
+**One thing is printed above them, and only one.** While the harness is waiting
+out the provider's usage window, the reading opens with that and nothing else:
+
+```text
+Paused on the provider's usage limit until 2026-09-05 06:43 PDT
+Running: nothing
+Working: nothing
+Not startable (3 of 7 admitted items):
+  ...
+```
+
+It is a banner rather than a fifth line — the four are unchanged and are all
+still printed — and it is there because a reading is one of the messages that
+reaches you when you want to know why nothing is happening, and the reason for it
+should be the first thing you read rather than the third line down beside one
+item. It is the same sentence the channel says and the same one the refusals
+carry, from the one derivation, and it is off the moment the window lifts.
+
+The same place carries the other capacity state, which the session choosing
+work never records because it is not the thing being refused: **the provider
+holding every role at once**.
+
+```text
+Every role is paused on the provider's usage limit until 2026-09-12 20:00 PDT: all 5 agents run on opus and none names an alternate, so nothing fails over; 134 turns refused since 2026-09-08 00:38 PDT
+Running: nothing
+...
+Needs a human: nothing
+Waiting on the harness (1):
+  every role is held by the provider's usage limit, since 2026-09-08 00:38 PDT, until 2026-09-12 20:00 PDT — the harness's — the window lifts on the provider's clock, and enabling failover on the agents is what would move the work onto another model before it does
+```
+
+It is read from the [refusals the harness records outside a run](waiting-out-a-provider-or-network.md#a-provider-refusal-outside-a-run)
+and from the runs parked on a limit — each run's own record, since a park is
+written there and not in the log — against what each agent is configured to
+ask for and to fail over to: a hold stands while a refusal the provider has
+not said lifts yet covers the model every agent's turn ends on — its alternate
+where it names one, its own model otherwise — and at least one of those
+refusals was a turn that actually stopped, or a run that actually parked,
+rather than one an alternate served through. A refusal is not standing once
+the provider has served the same account and model since it was recorded, or
+once its conversation is no longer its role's, so a window lifted early by
+added capacity ends the hold at the first served turn rather than at the
+quoted reset — see [a watch session inside a recorded
+window](waiting-out-a-provider-or-network.md#a-watch-session-inside-a-recorded-window). The sentence counts the two as
+what they are, `2 runs parked and 20 turns refused since …`, and a run is one
+refusal however many probes it makes while it waits. A refusal that names no model,
+which is every one recorded before 2026-09-13, counts only where every agent
+asks for the same thing, because on a project whose agents differ it cannot be
+attributed — and it counts as a refusal of the model they ask for first, never
+of an alternate, so enabling failover after such refusals were written ends
+the hold they made rather than turning it into one over an alternate that is
+being served. Unlike the session's window it is on the attention line as well,
+because it is the one capacity state with a move in it: the window is the
+provider's, and the configuration that let one window hold every role is yours.
+Between 2026-09-08 and 09-13 the harness recorded 134 of these refusals and
+said nothing about what they added up to; this is what says it. Where the
+session's own window and this are both true, the session's is the banner —
+it is the same fact with less inference — and the hold is still on the
+attention line.
+
+Where nothing pauses the harness on the provider, the same place says why **no
+new work is starting because pull requests are waiting for a person to merge**,
+once as many are waiting as
+[`execution.max_waiting_pull_requests`](configuration/watching-and-waiting.md#pull-requests-waiting-for-a-person-to-merge)
+allows, naming each one by number and by its work item:
+
+```text
+Not starting new work because 5 pull requests are waiting for a person to merge (the limit is 5): #41 for (P1) Retry the merge (ex-7); ... New work starts again by itself once one of them is merged or closed.
+Running: ...
+```
+
+It goes once the count falls below the limit, with nothing to release. Nothing
+else is ever put above the four lines: every other reason the harness is
+choosing nothing is inside them.
+
+**Under the four lines, each account's provider usage**, as Claude Code last
+reported it:
+
+```text
+Provider usage (as the provider last reported it):
+  default: 41% of the week used (fable 62%), resets 2026-10-16 20:00 PDT; five hours 7%, resets 2026-10-11 04:00 PDT; read 4 minutes ago
+  second: no reading yet
+```
+
+Claude Code reports its usage limits on nearly every invocation, and each
+reading is recorded as it arrives under `usage-windows.json` in the product's
+state directory: the five-hour and seven-day share used, when each resets, the
+limit's status and overage, and the model, session, and moment that heard it,
+one entry per account and limit, a newer reading replacing an older one. Each
+account says the share of the week used first, with the share of any model's
+own week beside it — Fable's, where the readings carry one — then the five
+hours, each reset in this machine's local time with the zone named, and how
+long ago the reading arrived. An account no invocation has reported a limit
+for says `no reading yet` rather than a zero, and a limit whose reset has
+passed since it was read says so rather than standing as the share used now.
+It is information and waits on nobody; a limit past
+`execution.usage_window_degraded_percent` (90 by default) is said among the
+dashboard's factory problems instead. `yoyo status --json` carries it under
+`standing.usage_windows`. Codex reports no usage limit reading in the stream
+the harness reads, so a Codex account has none.
+
+**Under those, the operator's interventions** — the asks put to him, his
+messages to the roles, and the hand steps recorded — over the last 24 hours and
+each of the last four weeks, printed only once anything in those weeks is
+recorded or a record behind them could not be read. It waits on nobody;
+[counting your hand steps](steps-only-you-can-take.md#counting-your-hand-steps) says what each kind is and
+when to record one, and `--json` carries it as `standing.owner_interventions`.
+
+**Under those, one line per [program manager](../designs/program-manager.md)
+instance**, where any is configured or any has a restart request open:
+
+```text
+Program managers (2):
+  factory-pgm — lane reliability — stale: no pass has completed since 2026-09-25 00:00 PDT, and its schedule is every 1h0m0s; blocked on a human for 1 thing
+    Completed (last 24 hours):
+      - "Retire the operator's maintenance job" (yoyodyne-ifd.434.9) — closed, 2026-09-25 06:40 PDT
+    Handed off (last 24 hours):
+      - "Move the checkout timeout out of the hot path" (yoyodyne-ifd.434.12) — admitted, to a developer, 2026-09-25 05:58 PDT
+    Blocked on a human:
+      - "Read the forge job logs behind pull request 866" (yoyodyne-ifd.434.15): grant the harness's token read access to the repository's Actions — a repository setting the harness's token cannot change; since 2026-09-24 09:40 PDT; cleared when the act is recorded on report-…
+  writing-pgm — lane writing — blocked: blocked on 1 open ask (exchange-0123456789abcdef); 1 blocker its report names that the record does not bear out
+    Completed (last 24 hours): none
+    Handed off (last 24 hours): none
+    Blocked on a human: none
+```
+
+Under each instance's line come the three lists its [lane
+report](conversation/program-managers.md#a-program-managers-lane-report) opens with, one line
+per entry and `none` where a list is empty: what it completed and what it
+handed off in the last 24 hours, which the read model derives from its
+recorded acts, and what its report lists as blocked on a human, carried from
+pass to pass until the operator's act is recorded on the record each entry
+cites.
+
+It is not a fifth line, and nothing on it waits on you: you read an instance
+when you choose. Each instance says its name, its lane, and one word — **blocked**,
+**stale**, or **working** — and, where the word is not `working` or a pass was
+missed, why. The word
+is derived by the read model, and nothing an instance writes sets it:
+
+- **Blocked** is a blocker in the instance's latest
+  [lane report](conversation/program-managers.md#a-program-managers-lane-report) whose `cites`
+  names a record of the instance's own that is still open: a report the Lead Product
+  Manager has not handled, an amendment nobody has decided, an exchange still
+  open, or a restart request nothing has answered — or a Blocked on a human
+  entry whose record does not yet carry the operator's clearing act. A citation that names
+  nothing, names another instance's record, or names one already decided blocks
+  nothing; it is carried as a claim, with the reason, and the line counts them.
+- **Stale** is no completed pass within twice the instance's `triggers.every`,
+  measured from the last pass that ended in an account. A pass the provider
+  refused, a turn the size backstop rejected, and a scheduler that died all look
+  the same here, which is the point: it is the sign that the watcher is not
+  watching, and it is plain Go over the pass records with no provider call on
+  the path, held there by the sweep in `internal/watchdog` that holds the stall
+  reading to the same. An instance that has never completed a pass is measured
+  from when the harness first saw it in the loaded configuration: the first load
+  that carries an instance — `yoyo status`, the dashboard or the Slack sink as
+  it starts, or any verb that builds the harness — records that moment under the
+  state root at `projects/<product>/state/program-managers/first-seen.json`, and no
+  later load moves it. The dashboard and Slack sink also record their own
+  build and the configuration keys it reads as they start, under
+  `projects/<product>/state/config-readers/`. These records direct no work; the
+  surfaces otherwise only read. The first-seen record is on them on purpose:
+  the dead scheduler this word is for is
+  exactly the case in which nothing else loads the configuration. So an
+  instance the scheduler has never woken reads stale twice its schedule after
+  it was first seen; the line says `first seen in the configuration at …`.
+  Where its first conversation is earlier — an instance configured before the
+  record existed — that is the moment instead, said as `first woken at …`. The
+  moment is kept when an instance is taken out of the configuration, so one put
+  back under the same name long afterwards, with no pass completed in between,
+  reads stale at once until its first pass completes. One with no `every` is
+  never stale.
+- **Working** is neither. Stale outranks blocked in the word, and both are
+  carried.
+
+**A pass the instance missed is said on its line under any of the three
+words**, since its last completed pass: the
+[missed pass](../operations.md#reading-what-the-recurring-tasks-found) its sweep record holds —
+which trigger owed it, whether no pass followed or the pass was cancelled
+before it completed, when, and the record's own account of the cause — as the
+harness's move, which the next completed pass ends:
+
+```text
+  factory-pgm — lane reliability — working: its scheduled pass was cancelled before it completed at 2026-09-26T19:04:00Z — the harness's — the scheduled pass of the program manager instance factory-pgm, taken at 2026-09-26T19:04:00Z, was cancelled before it completed: nothing recorded how it ended, …
+```
+
+It does not change the word: a missed pass is the stall before the instance
+reads stale, named while it stands rather than two schedules later.
+
+`--json` carries each instance under `standing.program_managers`: its `agent`,
+`lane`, `status`, `stale` and `blocked` separately, `stale_says`,
+`last_completed_pass_at`, the three opening lists as `completed` and
+`handed_off` (each entry with its `item`, `title`, `record`, `what`, `at`, and
+for a handoff `to`) and `blocked_on_a_human` (each with its `item`, `title`,
+`what`, `reason`, `reason_says`, `cites`, `record`, `since`, `carried`, and
+`mover`), the `missed_pass` where one stands — its `trigger`,
+`how`, the `what` the line opens the miss with, `at`, `recorded_at`, what it `says`, and its mover under `waiting_on`,
+always `harness` — the `blockers` each with its mover (`waiting_on`),
+its citation, and the kind of record it resolved to, the `claims` each with its
+`reason`, the report's `report_path` and `report_written_at`, its open
+`restart_requests`, and its `pass_requests` — every request for its pass still
+open and the latest five of the rest, each carried whole with its `state`
+(`waiting`, `taken`, `joined`, `completed`, or `failed`) and `since`, when it
+reached that state. The text lists the same requests under the instance's
+opening lists, one line each, as `Pass requests:`, and lists nothing for an
+instance nobody has asked. A record behind them that could not be read is said under
+the line and in `program_managers_problem`, and never read as none: a pass log
+nobody could open calls nobody stale. The channel's hourly line counts the
+stale instances — `Program managers stale: 1 of 2 (factory-pgm)` — inside the
+message it already posts for a stopped line, and posts nothing for a stale
+instance alone. The dashboard's
+[program managers section](../operations.md#what-the-page-presents) lists the same instances
+from the same field, and opens each one's report.

@@ -203,7 +203,7 @@ who typed it, and what @-mentioning the app is answered with — both of those a
 asks.
 
 Under the four lines it counts the [program managers that are
-stale](../../operations.md#where-the-harness-stands-the-four-lines) — `Program managers
+stale](../what-waits-on-you.md#what-is-printed-above-and-under-the-four-lines) — `Program managers
 stale: 1 of 2 (factory-pgm)` — where any is. That count rides on this message
 and on nothing else: a stale instance is something you review when you choose,
 so it never causes a message of its own.
@@ -598,7 +598,7 @@ that: the turn that is served says it. It lifts sooner on evidence: a turn or
 a run the provider served on the same account and model after a refusal was
 recorded reads that refusal as lifted, whatever reset it quoted, and a
 refusal of a conversation its role has since replaced holds nobody — the
-same reading [`yoyo status`](../../operations.md#where-the-harness-stands-the-four-lines)
+same reading [`yoyo status`](../what-waits-on-you.md#what-is-printed-above-and-under-the-four-lines)
 and the dashboard take, so the channel never says a hold the terminal has
 cleared. A parked run is read on the same rule:
 it stands until the reset it is parked on where the provider named that reset,

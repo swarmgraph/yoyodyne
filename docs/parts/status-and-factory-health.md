@@ -65,7 +65,7 @@ The documents filed under this part:
 - [Clearing leftovers of finished work](../designs/clearing-leftovers-of-finished-work.md): kept changes on closed items, maintenance tasks that keep failing, and what the dashboard counts as work standing still.
 - [How work items and wording are shown to you](../guides/reporting/names-and-wording.md): the guide to how the status lines and reports name work items and choose their words.
 - [Reading where things stand](../guides/reading-where-things-stand.md): the guide to the summary `yoyo status` and the dashboard open with, and to the Running, Working, and Not startable lines under it.
-- [What waits on you, and who owns it](../guides/what-waits-on-you.md): the guide to the fourth line, Needs a human: what waits on the operator, on whom everything else waits, and what each decision put to the operator says.
+- [What waits on you, and who owns it](../guides/what-waits-on-you.md): the guide to the fourth line, Needs a human: what waits on the operator, on whom everything else waits, what each decision put to the operator says, who owns each kind of entry, and what is printed above and under the four lines.
 
 ## Where its code is
 
