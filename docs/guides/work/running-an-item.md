@@ -212,7 +212,7 @@ back once where it was, and the development manager's docket entry carries the
 same words. The branch and worktree are kept for her decision, which is usually
 to split the item. A change whose only files over the bound are test data goes
 on to its checks and review exactly as before, because an approval may be given
-over omitted test data. [Operations](../../operations.md#a-change-too-large-for-the-reviewer-to-be-shown)
+over omitted test data. [The guide to checks and review limits](../checks-and-review-limits.md#a-change-too-large-for-the-reviewer-to-be-shown)
 has the details.
 
 The change is then checked for whether anybody ran it. A developer's reply records
