@@ -290,7 +290,7 @@ nothing ready at all says so as long as there is one. It is the same derivation
 the attention line of `yoyo status` names each of them on, so what the count says
 is waiting is what the terminal lists, with who it is waiting on against each; and
 it stops counting a publication the moment the forge records the merge, which
-[`yoyo reconcile`](../../operations.md#recovering-interrupted-runs) writes onto the
+[`yoyo reconcile`](../recovering-interrupted-runs.md) writes onto the
 record whether the harness made the merge or somebody made it by hand.
 
 It is otherwise deliberately narrow about when it speaks. A run in flight is not

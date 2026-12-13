@@ -107,7 +107,7 @@ dropped and waiting to be brought up to date, this long after it was queued is
 asked about by `yoyo reconcile`, withdrawn where the forge still holds it, and
 recorded as not merged with the forge's reason, on the development manager's
 docket of stopped runs
-([operations](../../operations.md#recovering-interrupted-runs)).
+([recovering interrupted runs](../recovering-interrupted-runs.md)).
 
 It is also how long a decision to `wait` leaves that entry alone, whether the
 entry is a publication or a stopped run. Waiting says "not yet" rather than
