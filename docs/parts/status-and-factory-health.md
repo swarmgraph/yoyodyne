@@ -64,7 +64,7 @@ The documents filed under this part:
 - [Fresh factory health and recovering kept runs](../designs/fresh-factory-health-and-preserved-run-recovery.md): why an observation is always taken fresh from the records, and how a run whose work was kept is picked up again.
 - [Clearing leftovers of finished work](../designs/clearing-leftovers-of-finished-work.md): kept changes on closed items, maintenance tasks that keep failing, and what the dashboard counts as work standing still.
 - [How work items and wording are shown to you](../guides/reporting/names-and-wording.md): the guide to how the status lines and reports name work items and choose their words.
-- [Reading where things stand](../guides/reading-where-things-stand.md): the guide to the summary `yoyo status` and the dashboard open with, and to the Running line under it.
+- [Reading where things stand](../guides/reading-where-things-stand.md): the guide to the summary `yoyo status` and the dashboard open with, and to the Running, Working, and Not startable lines under it.
 
 ## Where its code is
 
