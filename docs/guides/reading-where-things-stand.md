@@ -99,7 +99,7 @@ Summary, today, since 00:00 PDT on Sunday October 25 (read at 20:00 PDT):
   registry](what-waits-on-you.md#who-owns-each-kind-of-entry) answers for it. While epic mode is
   on, an entry for work outside every open epic is left out: that work waits
   by design until it is added to an epic, and
-  [the Blocked list](../operations.md#the-blocked-list-in-groups) shows it in a group of its
+  [the Blocked list](blocked-list-and-problems.md#the-blocked-list-in-groups) shows it in a group of its
   own. **Ended without
   landing** is the runs that stopped in the period, one line per cause, each
   cause in the same words the rest of the harness uses for it. A run whose
