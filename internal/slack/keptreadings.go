@@ -1,6 +1,11 @@
 package slack
 
 import (
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/mason-bryant/yoyodyne/internal/notify"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
@@ -15,13 +20,165 @@ import (
 // held, and a file that changed in any way is read again
 // (runstate/keptreading.go says why a file's stamp is enough to tell).
 
-// recordedRuns lists every run record as RecordedReadable does, decoding only
+// recordedRuns lists the run records the feed still needs whole, decoding only
 // the records whose files changed since the last pass.
-func (f *HarnessFeed) recordedRuns() ([]runstate.State, []runstate.Unreadable, error) {
+//
+// A run the feed has finished with is set aside: it is over, owes no step, is
+// not waiting on the forge, and its stream's cursor is closed, so nothing more
+// will be said about it while its record is unchanged. Of such a run the
+// listing keeps its file's stamp, to see it change, and the feed keeps the
+// little a status mark and an escalation are read from (finishedRun), so what
+// is held whole between passes is bounded by the work in flight rather than by
+// every run the product has had. Every listing still says which runs it set
+// aside, and their streams are kept, so their cursors stay closed.
+func (f *HarnessFeed) recordedRuns(cursors Cursors) ([]runstate.State, []runstate.Unreadable, error) {
 	if f.runs == nil {
 		f.runs = &runstate.KeptRecords{}
 	}
-	return f.Runs.RecordedKept(f.runs)
+	if f.finished == nil {
+		f.finished = map[string]finishedRun{}
+	}
+	f.runs.SetAside = func(state runstate.State) bool {
+		if !finishedWith(state, cursors.Streams[runStream(state.RunID)]) {
+			return false
+		}
+		f.finished[state.RunID] = finishedOf(state)
+		// A record read again has changed, so what was read back of it for an
+		// escalation is read again too.
+		delete(f.escalated, state.RunID)
+		return true
+	}
+	states, unreadable, err := f.Runs.RecordedKept(f.runs)
+	f.runs.SetAside = nil
+	if err != nil {
+		return nil, nil, err
+	}
+	aside := make(map[string]bool, len(f.finished))
+	for _, runID := range f.runs.Aside() {
+		aside[runID] = true
+	}
+	for runID := range f.finished {
+		if !aside[runID] {
+			delete(f.finished, runID)
+		}
+	}
+	return states, unreadable, nil
+}
+
+// finishedWith reports a run the feed has nothing left to do with: over, owing
+// no step, not counted as waiting on the forge, and with nothing left to say,
+// which is what a closed cursor records.
+func finishedWith(state runstate.State, cursor Cursor) bool {
+	return cursor.Closed && !state.Outstanding() && !state.AwaitingForge()
+}
+
+// finishedRun is what the feed keeps of a run it set aside: what a thread's
+// status mark is read from, and whether the run is a stoppage triage may have
+// escalated to the operator.
+type finishedRun struct {
+	runID       string
+	workItemID  string
+	startedAt   time.Time
+	updatedAt   time.Time
+	completedAt time.Time
+	status      notify.Status
+	stopped     bool
+}
+
+func finishedOf(state runstate.State) finishedRun {
+	return finishedRun{
+		runID:       state.RunID,
+		workItemID:  state.WorkItemID,
+		startedAt:   state.StartedAt,
+		updatedAt:   state.UpdatedAt,
+		completedAt: completion(state),
+		status:      notify.StatusOfRun(state),
+		stopped:     stoppage(state),
+	}
+}
+
+// stoppage is a run an escalated stoppage can be read from, by the rule
+// readmodel.Escalations reads them by.
+func stoppage(state runstate.State) bool {
+	return state.WorkItemID != "" && state.Status.Terminal() && strings.TrimSpace(state.Blocker) != ""
+}
+
+// summaries is every run the feed knows of, whole or set aside, in run order.
+func (f *HarnessFeed) summaries(states []runstate.State) []finishedRun {
+	runs := make([]finishedRun, 0, len(states)+len(f.finished))
+	for _, state := range states {
+		runs = append(runs, finishedOf(state))
+	}
+	for _, run := range f.finished {
+		runs = append(runs, run)
+	}
+	sort.Slice(runs, func(i, j int) bool { return runs[i].runID < runs[j].runID })
+	return runs
+}
+
+// escalationRuns is the runs an escalated stoppage is read from: the runs held
+// whole, with each item's latest stoppage in place of any earlier one. Where
+// that latest stoppage was set aside, it is read back from its record only if
+// triage escalated it to the operator, since that is the only stoppage the
+// reading names, and what was read is kept while the record is unchanged and
+// the escalation stands. A record that cannot be read back is read past and
+// said once.
+func (f *HarnessFeed) escalationRuns(states []runstate.State, unread map[string]bool) []runstate.State {
+	if f.Decisions == nil || len(f.finished) == 0 {
+		f.escalated = nil
+		return states
+	}
+	// The latest stoppage per item, newest first as readmodel.Escalations
+	// orders them: the later start, and the lower run id between equal starts.
+	latest := map[string]finishedRun{}
+	for _, run := range f.summaries(states) {
+		if !run.stopped {
+			continue
+		}
+		if held, found := latest[run.workItemID]; found && !run.startedAt.After(held.startedAt) {
+			continue
+		}
+		latest[run.workItemID] = run
+	}
+	runs := make([]runstate.State, 0, len(states))
+	for _, state := range states {
+		if stoppage(state) && latest[state.WorkItemID].runID != state.RunID {
+			continue
+		}
+		runs = append(runs, state)
+	}
+	items := make([]string, 0, len(latest))
+	for item, run := range latest {
+		if _, aside := f.finished[run.runID]; aside {
+			items = append(items, item)
+		}
+	}
+	sort.Strings(items)
+	kept := map[string]runstate.State{}
+	for _, item := range items {
+		run := latest[item]
+		// A triage record that cannot be read is left for the reading to say,
+		// so the run is read back for it as if it were escalated.
+		if counters, err := f.Decisions.Counters(item); err == nil {
+			decision, decided := counters.DecisionOf(run.runID)
+			if !decided || !decision.EscalatesToOperator() {
+				continue
+			}
+		}
+		state, held := f.escalated[run.runID]
+		if !held {
+			read, err := f.Runs.Read(run.runID)
+			if err != nil {
+				f.readPast(unread, "run "+run.runID, err)
+				continue
+			}
+			state = read
+		}
+		kept[run.runID] = state
+		runs = append(runs, state)
+	}
+	f.escalated = kept
+	return runs
 }
 
 // keptLog is one conversation's event log as the last pass read it: the file,
