@@ -189,7 +189,7 @@ has the whole of it.
 
 None of these is released by a pass deciding to. Releasing a stoppage would start a fresh run on top of a change that is still
 there, and releasing an outstanding publication would start one over work the
-promotion has already put on the target branch — which is what one item [cost](../../operations.md#recovering-interrupted-runs), three developer runs and three reviews each re-deriving that the change
+promotion has already put on the target branch — which is what one item [cost](../recovering-interrupted-runs.md), three developer runs and three reviews each re-deriving that the change
 was already on `main`. So a hold is lifted only by the development manager
 deciding the stoppage, by her decision being carried out, by the escalation
 being answered, or by the publication being settled — at which point the records

@@ -69,7 +69,7 @@ seconds and carries on unaided; one that exited while the pause stood is
 continued by `yoyo run <beads-id>`. While the pause stands nothing settles such
 a run, however long it stands. Once it is lifted, one that nothing continues
 within half an hour is settled by the next
-[`yoyo reconcile`](../operations.md#recovering-interrupted-runs) as a run with no process behind
+[`yoyo reconcile`](clearing-up-after-interrupted-runs.md) as a run with no process behind
 it — its change kept and its stoppage docketed for the development manager —
 rather than holding a developer slot until somebody types the command. Nothing is cancelled, so nothing has to be
 reconciled afterwards — which is the whole difference between this and killing
