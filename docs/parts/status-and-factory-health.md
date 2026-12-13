@@ -66,6 +66,7 @@ The documents filed under this part:
 - [How work items and wording are shown to you](../guides/reporting/names-and-wording.md): the guide to how the status lines and reports name work items and choose their words.
 - [Reading where things stand](../guides/reading-where-things-stand.md): the guide to the summary `yoyo status` and the dashboard open with, and to the Running, Working, and Not startable lines under it.
 - [What waits on you, and who owns it](../guides/what-waits-on-you.md): the guide to the fourth line, Needs a human: what waits on the operator, on whom everything else waits, what each decision put to the operator says, who owns each kind of entry, and what is printed above and under the four lines.
+- [The Blocked list and the problems list](../guides/blocked-list-and-problems.md): the guide to what `yoyo status --json` carries under `standing.needs_human`, `standing.capacity_blocked`, and `standing.problems`, and to the Blocked list and the reports not yet handled printed under the four lines.
 
 ## Where its code is
 
