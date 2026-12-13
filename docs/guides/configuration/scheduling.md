@@ -314,7 +314,7 @@ Three things follow from a preference, in the order a pull applies them:
   slot once none of its own label's work is ready. While every free slot has
   its own labelled work instead, the pass reports the item as waiting for a
   developer slot with none of its own labelled work ready, naming it and what
-  the slot took, and [`yoyo status`](../../operations.md#where-the-harness-stands-the-four-lines)
+  the slot took, and [`yoyo status`](../reading-where-things-stand.md#where-the-harness-stands-the-four-lines)
   says how long it has waited.
 - **A slot with no preference leaves labelled work to a preferring slot that is
   free to take it.** With slots 1 and 2 both free, the reliability item goes to

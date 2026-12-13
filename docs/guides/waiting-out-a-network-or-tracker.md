@@ -449,7 +449,7 @@ carried, and its problem on the pass says that none was judged on its item being
 closed and that the tracker is read again on the next pass. Nothing about a
 listing that did not answer fails a pass. The watching session's own reads of
 the queue keep the retry they already had — read again for up to five minutes,
-[with the session line saying so](../operations.md#where-the-harness-stands-the-four-lines) —
+[with the session line saying so](reading-where-things-stand.md#where-the-harness-stands-the-four-lines) —
 and a conversation's calls keep
 [theirs](#the-read-a-dispatch-makes-before-there-is-a-run).
 
