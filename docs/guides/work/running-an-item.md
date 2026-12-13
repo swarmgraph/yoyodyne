@@ -51,7 +51,7 @@ crossing is retried rather than failing the run, in every form Git reports it,
 up to three attempts; where a watch session started the run, each retry is
 named on the watch log with the item, the Git command, and Git's own words.
 [A registration a run never finished
-writing](../../operations.md#a-registration-a-run-never-finished-writing) lists the
+writing](../git-maintenance-and-a-diverged-target.md#a-registration-a-run-never-finished-writing) lists the
 forms.
 
 Before giving a new worktree `.beads/issues.jsonl`, the harness asks bd for a

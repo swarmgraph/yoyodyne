@@ -218,7 +218,7 @@ run's leftover branch whose work the target already carries is deleted. Both
 refuse on evidence rather than on a record: a remote that has diverged from
 your local branch is reported for you to decide rather than reconciled — the
 steps for deciding it are
-[here](../operations.md#unwedging-a-target-branch-that-diverged-from-the-forge) — a
+[here](git-maintenance-and-a-diverged-target.md#unwedging-a-target-branch-that-diverged-from-the-forge) — a
 branch carrying work nothing promoted is
 kept, and a branch a checkout still holds is left alone. Catching a branch up
 takes that branch's promotion lease, so it never races a run promoting into it.
@@ -368,7 +368,7 @@ retirement. Registrations whose
 checkout is no longer on disk are pruned, whichever run or person left them
 behind. A registration a killed `git worktree add` never finished filling in is
 cleared on the same pass, and named — see
-[a registration a run never finished writing](../operations.md#a-registration-a-run-never-finished-writing)
+[a registration a run never finished writing](git-maintenance-and-a-diverged-target.md#a-registration-a-run-never-finished-writing)
 for what that shape is and why nothing else clears it. A run still in flight is
 never a candidate — that is a live developer's checkout. Neither is a run whose
 publication records a merge the forge still holds, for its checkout or for its
