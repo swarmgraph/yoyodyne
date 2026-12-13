@@ -16,22 +16,22 @@ covers:
     - internal/orchestrator/headerlanding.go
     - internal/staleness
     - internal/doctree
-checked_at: 34c2adf0193a25f0418504e53775ec194aa41be7
+checked_at: 2236406a9d38d18f2ad8f9154d56f0f74b4e3efc
 built: partly built
 parent: documents
 status: active
-revision: 25
+revision: 26
 changed:
     action: amended
     by: architect
-    at: 2026-12-13T04:53:55.992534Z
-    reason: 'yoyodyne-9hg1.8: piece 13 now names the guides in docs/guides/documents and docs/guides/developing-yoyo that hold the text of the two old pages, which are pointer pages, and no longer names either old path. Checked against main at 34c2adf0, which also brings pieces 6, 11 and 12 up to date (piece 11 is on main) and names the one guide still over 60 KB, waiting out a provider or a network, as piece 13''s.'
+    at: 2026-12-13T06:59:14.016359Z
+    reason: 'Reviewer''s report 8e99c333 on the fix to the tree check (yoyodyne-mhnp), for the documents epic (yoyodyne-lssw): decision 11 said the skip for a design or decision directly under a part description was still to be built and that the work item references design still had to move. The fix builds the skip, and the design moved under the dashboard part on December 12. Only the paragraph on the change to the tree check is changed; no rule changes. Read from main at 1819be1a. Sent once the fix''s item closes.'
 approved:
     policy: approvals.designs
-    revision: 25
+    revision: 26
     by: harness
-    at: 2026-12-13T04:53:55.992534Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5919, for document-5919.1 under the automatic approval policy
+    at: 2026-12-13T06:59:14.016359Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5932, for document-5932.1 under the automatic approval policy
 ---
 # One pass over the whole document set
 
@@ -239,7 +239,7 @@ Rejected: the operator approving every revision, as this decision first said, be
 
 Rejected: placing each configuration guide under the part that holds most of its code, such as the runs guide under the checks part, because it scatters the configuration guides across the tree and a reader looking for a setting would have to know which part carries it out. Rejected: widening the configuration part description's covers to take in the code its guides describe, because that code belongs to other parts and the same file would then be covered by two part descriptions. Rejected: cutting each guide's covers to its parent's, for the reason above. Rejected: leaving the configuration guides without a parent, because then the tree's strict rules, which switch on only when every document is placed, never switch on. Rejected, for designs and decisions: cutting each one's covers to its part's, for the same reason, and because it would take about ninety revisions written one at a time before the last placement could land. Rejected: keeping the rule reported only until no code file is left uncovered, because once it switched on it would still be wrong for a design that spans two parts.
 
-The change to the tree check is in `internal/doctree`. The covers rule in `Check` skips a node whose kind is `guide`, which is on main. This revision adds that it also skips a node whose parent is a part description, unless the node is itself a part description. A test shows a design and a decision under a part covering code outside it raise no finding, while a part under a part and a design under a design doing the same still do. That second half is about 30 lines with its test, under the size a work item should be, so it goes with the next change admitted to `internal/doctree`, or alone if none is admitted first. The last placement waits for it: on December 12 the placement of the v1 harness design under the overview, the last document without a parent, did not land, because it switched the strict rules on while dozens of designs and decisions broke this rule. One document breaks the rule as it now reads and is settled by a revision before the last placement: the work item references design, under the observability and dashboard design, covers `internal/workref`, which its parent does not, and moves to the dashboard part.
+The change to the tree check is in `internal/doctree`. The covers rule in `Check` skips a node whose kind is `guide`, and a node whose parent is a part description unless the node is itself a part description. A test shows a design and a decision under a part covering code outside it raise no finding, while a part under a part and a design under a design doing the same still do. The second skip was built by the fix to the tree check (yoyodyne-mhnp), together with reading links a paragraph at a time. The last placement waited for it: on December 12 the placement of the v1 harness design under the overview, the last document without a parent, did not land, because it switched the strict rules on while dozens of designs and decisions broke this rule. It is sent once that fix has landed. The one document that broke the rule as it now reads, the work item references design, which covers `internal/workref`, moved on December 12 from under the observability and dashboard design to the dashboard part.
 
 The configuration part description links down to each configuration guide with one line, in a revision the architect makes after this one, so that the configuration part links to every guide that names it as parent, as the tree check requires, whether the guide was placed by the architect or by the developer change that split it.
 
