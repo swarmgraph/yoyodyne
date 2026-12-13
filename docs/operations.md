@@ -173,206 +173,7 @@ Moved to [a session draining to restart into a deployed build](guides/restarting
 
 ## Recovering interrupted runs
 
-The opening of this section — what `yoyo reconcile` settles and from where, the runs it leaves alone, the findings it records, retiring a run whose item already merged, what it puts on the development manager's list, finishing a run whose change landed or whose merge the forge has queued, how a merge the forge still holds is read with its checks, how the forge's account of a red check is carried onto the item, withdrawing a queued merge, a merge that waits past `triage.stuck_merge_age`, the three outcomes that leave a publication outstanding, a publication nothing asked the forge to merge, re-arms, and asking the forge again about every other publication — moved to [recovering interrupted runs](guides/recovering-interrupted-runs.md), a guide of its own. What follows it — which publications a pass asks about, runs recorded as merged that are not on their target branch, a promoted run whose record names no pull request, the exchanges the roles put to each other, catching local state up onto the forge, and closing the pull requests whose work landed by another vehicle — moved to [clearing up after interrupted runs](guides/clearing-up-after-interrupted-runs.md), the guide that carries on from it. The rest of the section is below, and starts right after that last step.
-
-Right after that step, the same sweep takes the requests it cannot reach: the
-request of a run retired after its item merged, the request of a run whose item
-was closed or retired in the tracker with no landing the harness recorded, and
-a request whose change is already on the target branch through another pull
-request (a different commit with the same content, found by merging the run's
-head into the target in memory and seeing nothing change). Each open request of
-an ended run is decided on three facts — whether its change is on the target and
-through which pull request, whether its item is open, closed or retired, and
-whether a replacement is on record — and the rules are these:
-
-- A request whose change landed through another pull request is closed naming
-  that pull request, whatever the state of its item.
-- Otherwise a request whose item is open is never touched, whether it is waiting
-  in a merge queue, held for the development manager, or about to be repaired.
-- A closed item's request is closed where its change is on the target or a
-  replacement is on record (the merge a retirement names, or a later run of the
-  item that landed). Where neither holds it is **kept**, with its branch and
-  checkout: an item can be closed while its work never reached the target, and
-  that request is then the only copy. The reason is written on the item and the
-  run is put on the development manager's list to decide.
-- A retired item's request with neither is kept the same way on the first pass,
-  and closed on a later pass once the development manager has been shown it, with
-  a comment saying the item was retired; its branches are kept.
-- A kept request on a closed item is not kept for ever. It is closed, with its
-  branch and checkout still kept, at the first pass where the item's closing
-  names a commit on the target branch or another item that has landed (not one
-  retired without being done), where the development manager has recorded
-  `retire-kept-change` on the run, or where the item has been closed more than
-  a week with no run going on it. The same holds for a promoted run whose merge
-  the forge dropped, or was never asked to make, once its item is closed; a
-  merge the forge still holds is left to the sweeps that read its checks. The
-  close comment says the branch is kept, the run records what ended the request
-  and which branch keeps the change, and the item's note says so and that
-  reopening the item does not reopen the pull request. A request the forge
-  already closed is recorded without a second comment, and one it already
-  merged is left for the sweep that records merges. The entry on the
-  development manager's list clears once the request is closed. This follows
-  [clearing leftovers of finished work](designs/clearing-leftovers-of-finished-work.md).
-
-Every close comment names the work item by its title and identifier and says
-why, the close is recorded on the run's `pull_request` and as a note on the item,
-and where the work landed or was replaced the run's remote branch, checkout and
-local branch are let go — the checkout's uncommitted work kept on a run-scoped ref
-first, each branch deleted only at the exact commit the request carried, which the
-forge keeps on the closed request. A close the forge refuses is recorded on the
-run and the item and put on the development manager's list; one refused because
-the harness's forge account lacks the right is put to you, as a repository
-setting, saying which request to close. A document run that stopped is left to
-the document clean-up. A document run whose change was promoted and whose merge
-the forge dropped, or was never asked to make, is cleared like any other kept
-change, with two differences. Its record holds its own run identifier where a
-work item belongs, so it is read as the item the run records for its
-publication — the item the harness filed for it, or the one its revision names —
-and as having no item where there is neither; the close comment and the note go
-to that item, and a publication with no item is noted on the run alone. And a
-later run of the same document, onto the same target branch, that landed a
-revision written no earlier is a replacement whatever the item says, or where
-there is no item: the copy on the target is the newer one, so the request is
-closed naming that landing, with its branch kept. `yoyo reconcile --json`
-carries each one under `convergence.closed_items`.
-
-The same sweep retires the leftover checkouts, which is what makes the worktree
-registrations a machine carries live runs, outstanding recovery, and a bounded tail rather than
-something that grows with the harness's history. That growth is not cosmetic: an
-agent's sandbox profile denies every registered worktree path on every command it
-spawns, so a machine that keeps them all eventually cannot spawn a command in its
-next worktree at all — no `make check`, no `go test`, nothing. Settled runs past
-the most recent few have their checkout unregistered unless a recovery decision
-still needs it. A standing repair or re-run keeps the checkout and branch,
-including when a gate refused to carry the decision out; a stopped integration
-keeps them too. An outstanding automatic continuation at checks or after a silent
-provider stall also keeps them, including while intake or capacity delays it.
-A run retired because another run confirmed its item's merge keeps its branch
-and checkout too, regardless of the cleanup tail, until the step above closes
-its pull request naming that merge and lets them go. A recovery record that cannot
-be read keeps the artifacts rather than granting
-retirement. Registrations whose
-checkout is no longer on disk are pruned, whichever run or person left them
-behind. A registration a killed `git worktree add` never finished filling in is
-cleared on the same pass, and named — see
-[a registration a run never finished writing](#a-registration-a-run-never-finished-writing)
-for what that shape is and why nothing else clears it. A run still in flight is
-never a candidate — that is a live developer's checkout. Neither is a run whose
-publication records a merge the forge still holds, for its checkout or for its
-branch, however far past the tail it is: until the forge's merge is confirmed
-or dropped, the kept branch and worktree are what a head that falls behind is
-replayed from, and retiring them would turn that replay into a drop handed to
-a person. They are removed by the settlement that confirms the merge, as
-[above](guides/recovering-interrupted-runs.md), and by nothing earlier —
-`TestConvergeNeverRetiresTheCheckoutOrBranchOfAnUnsettledQueuedMerge` in
-`internal/orchestrator` holds the sweep to that. Each retirement is taken under the run's own lease and written onto its
-record, and so is a checkout the sweep finds already gone — removed by you, or by
-an external `git worktree prune` — so `yoyo status` and the triage docket stop
-advertising a directory that is not there rather than sending you after it.
-If delivery of a preservation or finding note fails after retirement, later
-passes retry the note under the run's lease even though the checkout is gone.
-The item is checked for a note already delivered before appending it again,
-and the finding clears once those delivery obligations are settled.
-Because the sweep is part of `yoyo reconcile`, this is owned and recurring rather
-than something anybody has to remember.
-
-Nothing is lost by it, including the case that made this worth doing carefully.
-Most preserved checkouts belong to runs that stopped without promoting anything,
-which is the population most likely to have a half-finished change sitting in the
-working tree — and that change is the one thing no branch, commit, or record
-holds a copy of. So the sweep moves it rather than declining to act: the tree is
-recorded on `refs/yoyodyne/preserved-work/<run-id>` and proven to be there, and
-only then does the directory go.
-
-```
-/…/worktrees/yoyodyne-ifd-140-a1b2c3d4 retired: run run-4f2a…9c1b is settled
-  uncommitted work preserved at refs/yoyodyne/preserved-work/run-4f2a…9c1b
-```
-
-That ref is on the run's own record too, and the sweep writes it onto the work
-item as well, naming the checkout it retired and the command that opens the ref.
-The item is where somebody picking the work up actually reads, and what it
-already carries is that run's own failure note — written while the checkout was
-still there and naming it. Without the correction, that note goes on pointing at
-a directory that is gone: run-48216ea9's 23 files were reported destroyed on
-exactly that gap, while the ref holding them was two commands away. A note the
-tracker refuses is reported on the sweep rather than failing it, because the
-work is on the ref either way.
-
-Open it as a checkout again with `git worktree add --detach <path> <ref>`, or
-read it with `git show` and `git diff`. It is deliberately not a branch: a branch
-would be swept by the branch sweep above, listed by `git branch`, and answer the
-containment proofs the harness makes about run branches. A capture that cannot be
-written leaves the checkout exactly where it was, reported as kept with the
-reason — as are the other things the sweep will not touch, a directory Git is not
-managing and a registration on a branch its run never recorded. Those are
-anomalies rather than a category: a `yoyo reconcile` printing one is telling you
-about something that should not be there.
-
-A recorded repair can restore a missing checkout from a surviving branch at the
-exact commit the harness recorded. It continues the same run and developer
-session, with consumed budgets retained and check approval cleared before the
-checkout is restored. A conflicting path, a missing or changed branch, or an
-unfinished developer attempt refuses restoration and leaves the decision
-standing. Captured uncommitted work remains on its recorded ref; checking out
-the branch does not recover it. The development manager decides what follows
-such a refusal.
-
-The restoration writer holds the directories open while creating files and
-registration data; replacing a root with a symlink cannot redirect its writes.
-Existing index and export files are replaced with new files, preserving the
-contents of files hard-linked elsewhere.
-Restoration refuses checkout filters selected by the recorded tree's attributes
-because committed objects alone cannot prove those filters' output was recovered;
-unused filter definitions do not refuse restoration.
-
-The last reading the sweep takes — after every settlement above and before the
-runs it continues, below — is whether anything is happening at all. When
-no developer run has started or ended for `--stall-after` — ten minutes by
-default — the tracker reports work ready, the scheduler's own records show it
-waiting that long too, and no hold, no still-moving run, no provider usage window
-and no move onto a new build within its limit accounts for it, that is recorded against the product as a stall and said here.
-The stall is counted from the later of the last run start or end and when the
-scheduler's records date the wait, so work that has just become ready after an
-idle spell, or that a just-restarted scheduler has not yet pulled, is not a
-stall
-([when nothing happened at all](#when-nothing-happened-at-all) says more):
-
-```
-nothing has started on this product for 2h14m0s, with 3 item(s) ready
-  the session choosing work last recorded watching at 2026-08-31 23:05 PDT, and has said nothing since
-```
-
-The second line is the one to act on: a session whose last word was `stopped`
-wants starting, and one still claiming to be `watching` wants killing first. A
-machine that is behaving says nothing here at all. Where the record goes and why
-this is the sweep that writes it is
-[when nothing happened at all](#when-nothing-happened-at-all); what it costs is
-one tracker read per sweep, and only on a sweep where nothing else already
-accounts for the quiet.
-
-Repeating the whole thing is safe — a settled run is no longer outstanding, a
-branch already level with the remote has nothing to catch up to, cleanup over
-artifacts that are already gone does nothing, and a stall already standing is not
-recorded twice. A run another process still holds
-is left to that process, and a run `yoyo run` can continue on its own — one
-inside its repair loop, one paused for a provider usage limit whose deadline
-has not passed, one parked on an
-[operator pause](guides/choosing-what-the-factory-works-on.md#pausing-everything-and-resuming-it) that still stands, and,
-one paused for work its item depends on, for as long as that work is open,
-one a watch session
-[stopped for its own redeploy](guides/restarting-into-a-deployed-build.md),
-and, for the half hour below, one whose provider the harness stopped on time,
-one paused for an [unresolved
-directive](guides/conversation/steering-the-work.md#directives-and-the-work-they-pause), one parked on a
-tracker that would not answer, one waiting out a provider nobody could reach,
-and one parked on an operator pause since lifted — is left exactly as it is for
-that command to pick up. A run paused for a usage limit whose deadline has
-passed with no process serving the wait is the one the sweep
-[continues itself](guides/waiting-out-a-provider-or-network.md#waiting-out-a-provider-usage-limit), as the last thing it
-does, and a run paused for work its item depends on is continued by a watching
-`yoyo work` session at the first pull after that work closes
-([how work flows](guides/work/running-an-item.md)).
+The opening of this section — what `yoyo reconcile` settles and from where, the runs it leaves alone, the findings it records, retiring a run whose item already merged, what it puts on the development manager's list, finishing a run whose change landed or whose merge the forge has queued, how a merge the forge still holds is read with its checks, how the forge's account of a red check is carried onto the item, withdrawing a queued merge, a merge that waits past `triage.stuck_merge_age`, the three outcomes that leave a publication outstanding, a publication nothing asked the forge to merge, re-arms, and asking the forge again about every other publication — moved to [recovering interrupted runs](guides/recovering-interrupted-runs.md), a guide of its own. What follows it — which publications a pass asks about, runs recorded as merged that are not on their target branch, a promoted run whose record names no pull request, the exchanges the roles put to each other, catching local state up onto the forge, closing the pull requests whose work landed by another vehicle, closing the requests nothing else can reach, retiring leftover checkouts, and the last reading, of whether anything is happening at all — moved to [clearing up after interrupted runs](guides/clearing-up-after-interrupted-runs.md), the guide that carries on from it. The rest of the section is below, and starts with how the sweep settles a run whose process vanished.
 
 **A run whose process vanished is settled here, and nobody edits its record by
 hand.** A run whose provider [the harness stopped on time](guides/when-a-provider-stalls.md)
@@ -684,7 +485,7 @@ hand.
 
 **The harness clears such an entry itself now, and says so.** Two things do it:
 every worktree creation, just before its own `git worktree add`, and the
-convergence sweep [`yoyo reconcile`](#recovering-interrupted-runs) runs. Both
+convergence sweep [`yoyo reconcile`](guides/clearing-up-after-interrupted-runs.md) runs. Both
 hold the registry lease the harness's own creations take, so under it an
 unfinished entry cannot be a creation of the harness's own still writing; and
 both leave alone an entry younger than a minute, because an add somebody else
@@ -1504,7 +1305,7 @@ has the rule.
   manager's too for a request nothing ever asked it to merge, which is on her
   docket to arm or re-run rather than yours to merge by hand, and the harness's
   for a promotion whose record holds no request at all — the next
-  [`yoyo reconcile`](#recovering-interrupted-runs) looks the request up by the
+  [`yoyo reconcile`](guides/clearing-up-after-interrupted-runs.md) looks the request up by the
   run's branch and arms its merge. A merge withdrawn because its checks failed on
   the target itself is the harness's as well, saying it waits on the target's red
   check and naming the item filed for it, which the harness takes up once that
@@ -2493,7 +2294,7 @@ surface reads a dead machine as a quiet one — which is exactly what happened o
 reading as it polls, at most once per `--stall-after`: that is the harness's own
 loop, and it catches the session that is alive and has stopped starting anything —
 a queue whose ready items are all claimed by runs that died, say. A session that
-died itself writes nothing at all, so [`yoyo reconcile`](#recovering-interrupted-runs)
+died itself writes nothing at all, so [`yoyo reconcile`](guides/clearing-up-after-interrupted-runs.md)
 takes the same reading as the last reading of the sweep that settles what a dead
 process left behind — after every settlement, and before the two steps that
 follow it and host runs: [continuing a usage-limit wait](guides/waiting-out-a-provider-or-network.md#waiting-out-a-provider-usage-limit)

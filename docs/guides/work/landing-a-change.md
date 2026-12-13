@@ -184,7 +184,7 @@ be closed or waiting on other work, and the harness has to have a free slot —
 a full one waits rather than refusing, and so does a held intake. A refused
 resume leaves the run exactly as it stopped, and asking again once the cause
 has cleared resumes the same run. A worktree the [convergence
-sweep](../../operations.md#recovering-interrupted-runs) retired while the run stood
+sweep](../clearing-up-after-interrupted-runs.md) retired while the run stood
 stopped is not a refusal either:
 the branch still holds the reviewed commit, so the resume puts the checkout
 back from the branch at exactly that commit before it asks the two worktree
