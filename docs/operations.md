@@ -4045,7 +4045,7 @@ reported on the pass and left for you, and so is the one case a person has to cl
 refused after the revision was recorded and the record could not be taken back
 off, which the pass names with the metadata key to clear. [How work
 flows](guides/work/choosing-the-work.md#work-a-conversation-carries) says what is read and why,
-and [the artifacts manual](artifacts.md#artifact-identity) says how to write
+and [what identifies a document](guides/documents/document-identity.md#artifact-identity) says how to write
 the revision so it is read.
 
 ## What became of the runs, and what remains of them
