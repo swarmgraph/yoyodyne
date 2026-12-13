@@ -137,7 +137,7 @@ run waiting on an unresolved directive or on work its item depends on does. It
 says so on the item, naming the read, the attempts, the time, and the last thing
 the store said; `yoyo status` reads it as a parked run, `yoyo reconcile` leaves
 it resumable for half an hour and then, with nothing having continued it,
-[settles it](../operations.md#recovering-interrupted-runs) as a run with no process behind it,
+[settles it](clearing-up-after-interrupted-runs.md) as a run with no process behind it,
 the claim audit leaves its claim alone, and
 the channel says it as a `warning`, since nobody chose it. The store answering is
 what lifts it: `yoyo run <beads-id>` continues the same run from the boundary it

@@ -132,7 +132,7 @@ names it — on the entry of the fresh run where one was recorded, and otherwise
 on the stopped run's own entry, which comes back onto her list until she decides
 about the claim. Whether it goes back is her decision, which the harness carries
 out — [a re-run claim spent on a run that bought
-nothing](../../operations.md#recovering-interrupted-runs) says how. Nobody edits the
+nothing](../clearing-up-after-interrupted-runs.md) says how. Nobody edits the
 record by hand.
 
 **A pause the fresh run meets gives the claim back too**, and for the same

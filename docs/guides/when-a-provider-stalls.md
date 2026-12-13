@@ -125,7 +125,7 @@ docketed stoppage, because the run never recorded one. Two runs stood that way
 from 2026-09-20 07:20 until somebody asked, a day and a half later. So a sweep
 that finds a stopped run nothing has continued for thirty minutes — measured
 from the stop, which is the last thing the record wrote — settles it as
-[a run whose process vanished](../operations.md#recovering-interrupted-runs): the item is
+[a run whose process vanished](clearing-up-after-interrupted-runs.md): the item is
 blocked with what the sweep observed, the stoppage is docketed, and the slot is
 free. Inside the half hour the sweep still reports the run resumable and says
 when the grace ends.
