@@ -133,7 +133,7 @@ next `yoyo reconcile` or status reading records that.
   `yoyo status` and the dashboard drop it as
   soon as they read that. The branch and worktree are looked for in the
   repository, never read off the run's removal flags. The next
-  [`yoyo reconcile`](../operations.md#recovering-interrupted-runs) writes what ended it
+  [`yoyo reconcile`](recovering-interrupted-runs.md) writes what ended it
   on the item once — `The development manager's escalation of run … to the
   operator has ended: <item> was parked, so nothing about it waits on the
   operator: <the parking reason>` — and on the run's record as
