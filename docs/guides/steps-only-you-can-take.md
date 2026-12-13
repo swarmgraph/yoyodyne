@@ -119,7 +119,7 @@ next `yoyo reconcile` or status reading records that.
   reaches this line. A publication nothing
   asked the forge to merge is not one of these: it is hers to decide, by a
   re-arm the harness carries out or a re-run
-  ([below](../operations.md#recovering-interrupted-runs)). That decision is the finding, standing while it is
+  ([recovering interrupted runs](recovering-interrupted-runs.md)). That decision is the finding, standing while it is
   the decision on the item's latest stopped run and nothing has settled what it
   handed you. A later decision on the run or a later run ends it. So does the
   item being **parked**, **retired**, or **closed** by a role, or the escalated
