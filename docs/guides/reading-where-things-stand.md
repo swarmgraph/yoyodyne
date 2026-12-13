@@ -48,7 +48,7 @@ checkout with uncommitted changes in it:
 No new run can start: uncommitted changes in the primary checkout (.yoyodyne/config.yaml); commit or stash to release (since 12:13 PST) — next: runs are retried at the next poll once the refusing condition clears; waiting on the harness
 ```
 
-Who it waits on is [the ownership registry's](../operations.md#who-owns-each-kind-of-entry)
+Who it waits on is [the ownership registry's](what-waits-on-you.md#who-owns-each-kind-of-entry)
 answer. Where that is you, the same line is also listed under **Needs your
 decision**, unless that answer already carries it as your hold or the provider
 login. The line is gone at the first reading after the condition clears. An
@@ -92,7 +92,7 @@ Summary, today, since 00:00 PDT on Sunday October 25 (read at 20:00 PDT):
   back to has it.
 - **Blocked** is everything waiting on somebody other than you, each with who
   it waits on and what happens next, as [the ownership
-  registry](../operations.md#who-owns-each-kind-of-entry) answers for it. While epic mode is
+  registry](what-waits-on-you.md#who-owns-each-kind-of-entry) answers for it. While epic mode is
   on, an entry for work outside every open epic is left out: that work waits
   by design until it is added to an epic, and
   [the Blocked list](../operations.md#the-blocked-list-in-groups) shows it in a group of its
