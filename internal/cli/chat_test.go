@@ -308,7 +308,7 @@ func TestAnApprovalSentAsASingleMessageCreatesTheProposedWorkItem(t *testing.T) 
 }
 
 // A document approved as a single message is the path both the README and
-// `docs/artifacts.md` tell an operator to use, and it runs through a dispatch
+// `docs/guides/documents/writing-a-document.md` tell an operator to use, and it runs through a dispatch
 // where the proposal decider is asked first and the two grammars share their
 // verbs. What keeps them apart is the `document-` prefix, so this exercises the
 // dispatch itself with a proposal pending at the same time: an approval that

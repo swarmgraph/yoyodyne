@@ -539,7 +539,7 @@ absolute or leaves the repository, is refused when the configuration loads.
 
 A design, a decision record, a part description, or the goals a role writes
 and the harness confirms lands through a reviewed run of its own, a document landing, with no
-developer in it ([documents written in conversation](../../artifacts.md)). Those runs
+developer in it ([documents written in conversation](../documents/writing-a-document.md)). Those runs
 are counted apart from the developer slots: at most
 `execution.document_landings` of them go at once, two unless you say otherwise,
 and none of them takes or waits for a developer slot, so a document is never

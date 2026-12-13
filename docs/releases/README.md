@@ -146,7 +146,7 @@ One section is not the Lead Product Manager's: the
 **Release readiness** result, between the markers
 `<!-- yoyodyne:release-readiness -->` and `<!-- /yoyodyne:release-readiness -->`
 at the end of the file. It is what
-[`yoyo conformance`](../artifacts.md#asking-all-of-this-at-once-before-a-tag)
+[`yoyo conformance`](../guides/documents/document-identity.md#asking-all-of-this-at-once-before-a-tag)
 found when the cut ran ahead of the tag — the artifacts, the references, the
 links, the invariants, the goal every admitted item serves, and what a change
 upstream left unanswered downstream — so a published release says what was
