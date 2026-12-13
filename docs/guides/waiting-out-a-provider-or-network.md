@@ -800,7 +800,7 @@ What it does not do is the other two halves:
 The practical difference is what you go and look at. A run parked on this says so
 on its item and on every surface; a dispatch refused by it says so to whoever
 typed the command, and to the
-[docket entry](../operations.md#recovering-interrupted-runs) for an attempt that never became a
+[docket entry](recovering-interrupted-runs.md) for an attempt that never became a
 run where the scheduler made it.
 
 **A conversation's tracker calls are under the same rule.** Every decision a

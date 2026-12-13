@@ -143,7 +143,7 @@ waiting for each to let go of its lease. A part that is not running is reported
 so, and the parts are stopped whether or not a supervisor was running — a
 supervisor that died left them running, and this is what stops them. One thing
 to know before typing it: stopping the scheduler cancels the runs it is hosting,
-as stopping a watch session always has, and [`yoyo reconcile`](../operations.md#recovering-interrupted-runs)
+as stopping a watch session always has, and [`yoyo reconcile`](recovering-interrupted-runs.md)
 settles what that leaves. A scheduler that has not let go of its lease when
 the wait runs out is forced to stop, and the runs it was carrying are kept for
 the next start to continue, as a forced restart keeps them. When what you want is for the runs to keep what they
