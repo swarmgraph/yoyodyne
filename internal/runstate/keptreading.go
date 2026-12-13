@@ -54,11 +54,24 @@ func (s FileStamp) Same(other FileStamp) bool {
 // listing, as RecordedReadable tries it, because what refused it may have
 // passed.
 //
-// It holds every record it decoded for as long as it is kept, which is about
-// as much memory as one listing allocates; it is meant for a reader that lists
-// them all again every few seconds. It is not safe for concurrent use.
+// Without SetAside it holds every record it decoded for as long as it is kept,
+// which is about as much memory as one listing allocates. With it, a record
+// the reader has finished with is held as its file's stamp alone, so what is
+// held whole is bounded by the records the reader still needs rather than by
+// every run the product has had. It is meant for a reader that lists them all
+// again every few seconds, and it is not safe for concurrent use.
 type KeptRecords struct {
-	kept map[string]keptRecord
+	// SetAside, where set, is shown each record a listing holds whole, and
+	// reports the ones the reader has finished with. Each of those is left out
+	// of that listing and every later one while its file is unchanged, and is
+	// held as its stamp alone; a record whose file changes is decoded and
+	// shown again. Whatever the reader keeps of a record it sets aside, it
+	// keeps itself, before it answers. It may change from one listing to the
+	// next, as what the reader still needs does.
+	SetAside func(State) bool
+
+	kept  map[string]keptRecord
+	aside map[string]FileStamp
 	// decoded is how many records the last listing read from disk.
 	decoded int
 }
@@ -77,28 +90,53 @@ func (k *KeptRecords) Decoded() int {
 	return k.decoded
 }
 
+// Whole is how many run records are held whole between listings.
+func (k *KeptRecords) Whole() int {
+	if k == nil {
+		return 0
+	}
+	return len(k.kept)
+}
+
+// Aside is every run the last listing left out because SetAside had set it
+// aside, by run id in order.
+func (k *KeptRecords) Aside() []string {
+	if k == nil {
+		return nil
+	}
+	runs := make([]string, 0, len(k.aside))
+	for runID := range k.aside {
+		runs = append(runs, runID)
+	}
+	sort.Strings(runs)
+	return runs
+}
+
 // RecordedKept lists every run record RecordedReadable does, in run order, and
 // beside it each record that would not read, decoding only the records whose
-// files changed since kept last listed them. It still looks at every record's
-// file, so it is a reader of every record; what it saves is the decoding. The
-// states share what they hold with kept, so a caller must not change them.
+// files changed since kept last listed them. A record kept.SetAside set aside
+// is left out while its file is unchanged. It still looks at every record's
+// file, so it is a reader of every record; what it saves is the decoding, and
+// with SetAside the holding. The states share what they hold with kept, so a
+// caller must not change them.
 func (s *Store) RecordedKept(kept *KeptRecords) ([]State, []Unreadable, error) {
 	return s.keptScanning(kept)
 }
 
 // keptScanning is scanning, with each record taken from kept where its file is
-// the one kept last read.
+// the one kept last read, and left out where kept set it aside.
 func (s *Store) keptScanning(k *KeptRecords) ([]State, []Unreadable, error) {
 	k.decoded = 0
 	entries, err := os.ReadDir(s.root)
 	if errors.Is(err, os.ErrNotExist) {
-		k.kept = nil
+		k.kept, k.aside = nil, nil
 		return nil, nil, nil
 	}
 	if err != nil {
 		return nil, nil, fmt.Errorf("read run state directory: %w", err)
 	}
 	kept := make(map[string]keptRecord, len(k.kept))
+	aside := make(map[string]FileStamp, len(k.aside))
 	states := make([]State, 0, len(k.kept))
 	var unreadable []Unreadable
 	for _, entry := range entries {
@@ -116,15 +154,23 @@ func (s *Store) keptScanning(k *KeptRecords) ([]State, []Unreadable, error) {
 		if err != nil || !found {
 			stamp = FileStamp{}
 		}
-		if previous, held := k.kept[runID]; held && previous.stamp.Same(stamp) {
-			kept[runID] = previous
-			states = append(states, previous.state)
+		if previous, held := k.aside[runID]; held && previous.Same(stamp) {
+			aside[runID] = previous
 			continue
 		}
-		k.decoded++
-		state, err := s.Read(runID)
-		if err != nil {
-			unreadable = append(unreadable, s.unreadableAt(runID, err))
+		var state State
+		if previous, held := k.kept[runID]; held && previous.stamp.Same(stamp) {
+			state = previous.state
+		} else {
+			k.decoded++
+			state, err = s.Read(runID)
+			if err != nil {
+				unreadable = append(unreadable, s.unreadableAt(runID, err))
+				continue
+			}
+		}
+		if stamp.info != nil && k.SetAside != nil && k.SetAside(state) {
+			aside[runID] = stamp
 			continue
 		}
 		if stamp.info != nil {
@@ -132,7 +178,7 @@ func (s *Store) keptScanning(k *KeptRecords) ([]State, []Unreadable, error) {
 		}
 		states = append(states, state)
 	}
-	k.kept = kept
+	k.kept, k.aside = kept, aside
 	sort.Slice(states, func(i, j int) bool {
 		return states[i].RunID < states[j].RunID
 	})

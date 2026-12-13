@@ -133,23 +133,23 @@ Moved to [waiting out a provider nobody can reach](guides/waiting-out-a-provider
 
 ## Waiting out a network that dropped
 
-Moved to [waiting out a network that dropped](guides/waiting-out-a-provider-or-network.md#waiting-out-a-network-that-dropped) in the guide to waiting out a provider or a network.
+Moved to [waiting out a network that dropped](guides/waiting-out-a-network-or-tracker.md#waiting-out-a-network-that-dropped) in the guide to waiting out a network or a tracker.
 
 ### The merge queue's own passes
 
-Moved to [the merge queue's own passes](guides/waiting-out-a-provider-or-network.md#the-merge-queues-own-passes) in the guide to waiting out a provider or a network.
+Moved to [the merge queue's own passes](guides/waiting-out-a-network-or-tracker.md#the-merge-queues-own-passes) in the guide to waiting out a network or a tracker.
 
 ### The read a dispatch makes before there is a run
 
-Moved to [the read a dispatch makes before there is a run](guides/waiting-out-a-provider-or-network.md#the-read-a-dispatch-makes-before-there-is-a-run) in the guide to waiting out a provider or a network.
+Moved to [the read a dispatch makes before there is a run](guides/waiting-out-a-network-or-tracker.md#the-read-a-dispatch-makes-before-there-is-a-run) in the guide to waiting out a network or a tracker.
 
 ### Tracker export snapshots and abandoned temporary files
 
-Moved to [tracker export snapshots and abandoned temporary files](guides/waiting-out-a-provider-or-network.md#tracker-export-snapshots-and-abandoned-temporary-files) in the guide to waiting out a provider or a network.
+Moved to [tracker export snapshots and abandoned temporary files](guides/waiting-out-a-network-or-tracker.md#tracker-export-snapshots-and-abandoned-temporary-files) in the guide to waiting out a network or a tracker.
 
 ### A tracker that does not answer a listing
 
-Moved to [a tracker that does not answer a listing](guides/waiting-out-a-provider-or-network.md#a-tracker-that-does-not-answer-a-listing) in the guide to waiting out a provider or a network.
+Moved to [a tracker that does not answer a listing](guides/waiting-out-a-network-or-tracker.md#a-tracker-that-does-not-answer-a-listing) in the guide to waiting out a network or a tracker.
 
 ## When a provider stalls or runs out of budget
 
@@ -3307,7 +3307,7 @@ recorded on them.
 A tracker that will not answer costs the audit and nothing else. It is the one
 reading in the pass that is reported rather than retried by the session — the
 listing itself is asked again, twice, when its bound kills it, as
-[every listing is](guides/waiting-out-a-provider-or-network.md#a-tracker-that-does-not-answer-a-listing) — because the pass has
+[every listing is](guides/waiting-out-a-network-or-tracker.md#a-tracker-that-does-not-answer-a-listing) — because the pass has
 answers that need no tracker at all — a held intake is read from a switch — and
 an operator running `yoyo work` on a machine whose tracker is down should still
 be told what is holding it.
@@ -3327,7 +3327,7 @@ is serving the wait, one waiting out
 [a provider nobody can reach](guides/waiting-out-a-provider-or-network.md#waiting-out-a-provider-nobody-can-reach), one parked by
 [`yoyo pause`](guides/choosing-what-the-factory-works-on.md#pausing-everything-and-resuming-it), one held up by an
 unresolved directive or by work its item depends on, one parked because
-[the tracker would not answer](guides/waiting-out-a-provider-or-network.md#waiting-out-a-network-that-dropped) the read a
+[the tracker would not answer](guides/waiting-out-a-network-or-tracker.md#waiting-out-a-network-that-dropped) the read a
 gate boundary makes, one [put back at its promotion](#recovering-interrupted-runs)
 to bring a queued head up to date, which the reconciling sweep hosts as its last
 step, and one whose provider
