@@ -11,6 +11,12 @@ covers:
     - internal/orchestrator/docketredispatch.go
     - internal/orchestrator/docketsupersededruns.go
     - internal/orchestrator/docketnothingkept.go
+    - internal/orchestrator/queuedchecks.go
+    - internal/orchestrator/forgererun.go
+    - internal/orchestrator/redtarget.go
+    - internal/publish/checks.go
+    - internal/publish/queuedchecks.go
+    - internal/publish/queueremoval.go
 checked_at: 7753c5961696bb2b74c8d59561a7ae705442dbee
 built: built
 parent: supervisor-passes
@@ -26,7 +32,7 @@ changed:
 
 Part of: overview > supervisor > supervisor-passes
 
-This guide is for someone recovering after a process was killed in the middle of a run, or reading what `yoyo reconcile` did. It answers what `yoyo reconcile` settles and from where it can be run; which runs it leaves alone to be continued; how it records a settlement it could not make; how it retires a run whose item already merged; how a stopped run, a run that died before it started, and a dispatch that never became a run reach the development manager's list; and how it finishes a run whose change reached the target branch or whose merge the forge has queued. [The rest of what the sweep does](../operations.md#recovering-interrupted-runs) is still in the operations guide.
+This guide is for someone recovering after a process was killed in the middle of a run, or reading what `yoyo reconcile` did. It answers what `yoyo reconcile` settles and from where it can be run; which runs it leaves alone to be continued; how it records a settlement it could not make; how it retires a run whose item already merged; how a stopped run, a run that died before it started, and a dispatch that never became a run reach the development manager's list; how it finishes a run whose change reached the target branch or whose merge the forge has queued; how it reads a merge the forge still holds with its checks, and what it does about a red one; how the forge's account of a red check reaches the work item; and how it withdraws a queued merge. [The rest of what the sweep does](../operations.md#recovering-interrupted-runs) is still in the operations guide.
 
 
 A process that is killed mid-run leaves durable state describing where it got
@@ -224,3 +230,234 @@ dead branch and a settled item rather than an item that reads as unfinished
 work. It
 is asked again on the recoverable-failure backoff before it gives up, and what
 it leaves if it does is recorded below.
+
+**A merge the forge still holds is read with its checks.** "Queued" says the
+forge will merge the request once the base branch's requirements are met, and
+nothing about whether they ever will be: pull request 609 sat queued for 33
+hours against a red build, and 713 sat 31 commits behind main failing two tests
+its change never touched while the development manager waited on it because the
+record said the merge was queued. So every sweep that finds a merge still queued
+also asks the forge for the head's checks — which failed, the files each failing
+check's annotations name, and how many commits the target has that the head
+does not — writes that onto the run's publication record, and decides on it.
+A request the forge's merge queue has taken counts as a merge the forge still
+holds: the queue consumes the request's auto-merge as it takes it, and the
+request stays open until the queue lands it, so the harness asks the forge
+whether the request is in the queue before it reads an open request with no
+auto-merge as dropped, and a forge that does not answer that leaves the merge
+queued for the next sweep. On 2026-09-27, the morning after main gained a merge
+queue, pull requests 832 and 834 were each handed to a person as dropped while
+the queue was landing them.
+
+- **Checks passing, or still running.** The merge stays queued, and the reading
+  goes with it everywhere the merge is named: the sweep's line, the
+  publication's entry on `yoyo status`'s fourth line — under `Waiting on the
+  forge`, since a queued merge is the forge's to land — and the docket entry once the request has
+  sat past `triage.stuck_merge_age`.
+- **A head behind its target whose failing checks name no file the change
+  touches.** The failure is one the change met on a target that has moved on,
+  not one it brought, so the harness does what a promotion that lost its race
+  does. The sweep withdraws the queued merge first — a merge left armed would
+  land the rewritten head the moment its checks passed, before any reviewer
+  saw it — tells the item, and puts the run back at its promotion (an
+  integration resumption of cause `queued-head-behind`). The sweep's last step
+  hosts it, beside the usage-limit continuations: the promotion finds the target
+  moved, replays the change onto it, runs the checks again, gets a fresh
+  independent review, and queues the merge again. That is a lost race, and like
+  every lost race it is never handed back for being one: the replay's own gate
+  charges `execution.integration_retries_before_reconciliation` if the replayed
+  change stops on the change. Only a run that cannot be replayed at all is
+  handed back. `yoyo reconcile
+  --json` carries what each came to under `updates`. Where the moment is wrong
+  rather than the run — intake held, every developer slot taken, or a pass that
+  hosts no runs, such as the settle a conversation makes — the merge is left
+  queued with the checks beside it and the reason, for the next `yoyo reconcile`,
+  until it has waited past `triage.stuck_merge_age` (below).
+- **A job the forge ended itself.** A check the forge reports as cancelled,
+  timed out, or never started (`startup_failure`), whose only annotation is the
+  forge's own on `.github` or that has none, was ended before any step decided
+  anything, so before anything is decided on it the sweep asks the forge to run
+  that job again on the same head
+  (`POST /repos/{owner}/{repo}/actions/jobs/{id}/rerun`) and leaves the merge
+  queued. A re-run that passes is the forge landing the merge. Each head gets at
+  most two re-runs, counted on the publication's check reading with the check
+  runs sent back; the forge gives a re-run a check run of its own, so a sweep
+  that reads the old one again before the re-run has started spends nothing. A
+  job ended again after both re-runs, or one the forge will not run again (a
+  check no Actions job ran, or a `gh` token without the right to re-run jobs),
+  is handed back as below, saying the forge ended it. A job waiting on a
+  person's approval is not re-run. Neither is a step that failed: GitHub files
+  "Process completed with exit code 2" on `.github` too, and that is what a
+  genuine red test looks like, so a failed step annotated only there is not
+  re-run. It names no file the change touches, so on a head level with its
+  target it is confirmed as the target's failure or found to be the change's,
+  and filed and waited on or handed back, as the next bullet says, with the forge's account of the job carried on the filed item; on a
+  head behind its target it is brought up to date as the bullet above says.
+- **A head level with its target whose failing checks name no file the change
+  touches.** Nothing but the change differs from the target, so bringing the
+  head up to date would change nothing, and the failure is the target's own — a
+  required check red on main itself, or flaky there, which every merge queued
+  behind this one meets too. **It is filed as the target's only once the harness
+  has confirmed it is.** A check that names no file can still be the change's:
+  a test runner that reports failures per package annotates nothing, and on
+  2026-09-29 pull request 907 failed the build on a test in a package its own
+  change added, was filed as main's failure, and had its approved merge
+  withdrawn while `make test` passed on main (yoyodyne-c02). So before filing,
+  the harness asks the forge how the same check ended on the commit the target
+  branch points at. Red there too, it is the target's. Passing there, it is the
+  change's. Where the forge cannot say — the read fails, or the check has not
+  run or not finished on the target's head — the harness reads the check's
+  annotations and the last 400 lines of its job's log, and counts any file the
+  change adds or modifies, or the directory one sits in, named there as the
+  change's; a directory at the top of the repository counts only where it is
+  named as part of a path. A failure that is the change's is handed back to be
+  repaired exactly as the **Anything else red** bullet below says, with the
+  reason naming what made it the change's, and nothing is filed against the
+  target. The filed item says in its notes how the check was confirmed: red on
+  the target's own head, or not confirmed there with nothing of the change in
+  its log. Once confirmed, it is filed as the target's, exactly as a
+  [red landing](checks-and-review-limits.md#what-a-check-stage-may-cost-and-where-the-whole-suite-runs) is:
+  one bug at priority 0 per target branch and failing check, naming the branch,
+  the head, the check, and the run and item that met it, under the goal the item
+  served, with the forge's account of the check (below) in the item's notes.
+  A later request meeting the same check while that item is open finds it by
+  the `Red forge check: <check> on <branch>` line in its notes and is noted on
+  it rather than filing again. The queued merge is withdrawn, the
+  work item is told and made to wait on the filed item in the tracker, and the
+  publication is recorded as waiting on it (`target_red` on the pull request)
+  with **the harness as the one to move**. Nothing is handed to a person: no
+  blocker, no dropped merge, and no decision on the development manager's
+  docket. The docket entry says `Waiting on the target` with the check and the
+  item and names the harness as next mover; `yoyo status` carries it under
+  `Waiting on the harness`, saying the request waits on the target's red check
+  and naming the item; and the channel is told once, as a warning, naming both.
+  A filing the tracker refuses leaves the merge queued, writes nothing, and the
+  next sweep tries again. **What ends the wait is the harness's too.** Once
+  every item it waits on is closed, `yoyo reconcile` reads the head's checks
+  again: a head the fix left behind the target is brought up to date from the
+  kept branch, checked, reviewed, and queued again, exactly as a queued head
+  behind its target is; a head still level and failing the same way is filed
+  again, since the items closed with the check still red; and a head still level
+  whose checks now pass is armed again by a watching `yoyo work` session's
+  re-arm carry-out at its next pull, with nobody deciding anything and no re-arm
+  spent. `yoyo reconcile` says what each waiting publication came to on every
+  pass, and `--json` carries it under `red_targets`. Until that arming, `yoyo triage rearm` refuses the publication while an
+  item it waits on is open, naming the item. A head still level whose only
+  failures are jobs the forge ended itself is neither of those: the jobs are
+  run again on the same head, at most twice, with the wait standing meanwhile,
+  and a job ended again past that, or one the forge will not run again, is
+  handed back as below, saying the forge ended it. Until filing a red forge
+  check as the target's own failure (yoyodyne-m5p) this case was handed back
+  like the one below, and on 2026-09-28 a red adoption check on main made pull
+  request 863 a hand step.
+- **Anything else red** — a failing check whose annotations name a file the
+  change touches, or a check on a level head found to be the change's as the
+  bullet above says — is handed back for repair. The harness withdraws the
+  queued merge and records a failing check on the run, naming the forge check,
+  the checked commit, its conclusion, annotations, and the captured job log
+  where available. It keeps the branch, worktree and developer session, but
+  clears the promotion and review credit. The docket says a repair is the way
+  on and offers no re-arm of the unchanged red revision. A repair the
+  development manager grants is carried out by `yoyo triage repair` on that
+  same change and session, under the existing repair budget; fresh configured
+  checks and independent review must pass before it is published again.
+  This failure is recorded even if the forge already dropped the merge and
+  the run cannot replay its head. On a level head, a check passing on the target
+  or a job log naming changed files or their directories attributes the failure
+  before replay eligibility is considered, even without annotations naming
+  those files: replay limits or missing artifacts never
+  authorize re-arming the red revision. If the developer session or preserved
+  change cannot be recovered, the repair refusal and docket name a re-run
+  decided by the development manager, through `yoyo triage rerun`, as the
+  supported alternative. A change already promoted locally keeps that
+  promotion as cleanup history with the failing check, without current
+  promotion or review credit. When a repair continues its preserved change,
+  the old promotion and failing check stay in the continuation's history;
+  the repaired change must earn its own checks, review and cleanup evidence.
+  An older stopped run that kept its failing forge checks only on the
+  publication cannot supply this repair input: the repair refusal names a
+  development-manager-decided re-run, carried out by `yoyo triage rerun`, as
+  the supported alternative.
+  Other red merges keep the dropped-merge recovery below: a head level with
+  its target where nothing is wired to file the target's failure, or a head
+  that fell behind and cannot be replayed because it was promoted onto the
+  local target first or its worktree or branch is gone.
+
+**The forge's account of a red check is carried onto the item.** Whenever the
+sweep withdraws a queued merge over a failing check, or hands one back — to
+bring its head up to date, to wait on the target's red check, or to a person —
+the note it writes on the work item carries, for each failing check, what the
+forge says of it, read under the harness's own forge access: the check's name
+and how the forge ended it, the commit it ran on, the forge's own annotations
+(file, line, level, and message), the name of the job and of the step in it
+that failed, the end of that step's output — the lines the forge stamped
+between the step's start and end, with the stamps taken off, ending at the last
+error the log marks rather than at the clean-up steps after it, and at most six
+kilobytes, saying so where earlier lines were left out — and a link to the
+job's log. The bound is on bytes rather than lines because a test runner can
+print its failure well above the line the step failed on, with a line per
+passing package below it. Where the forge cannot say which step failed, the
+item says why and carries the end of the whole job's log instead. The item filed for a
+check red on the target carries the same account, and a change the forge's
+checks fail is handed to the development manager with it, as the failing
+check's output on the stopped run. A developer run does not
+reach the forge at all — its sandbox refuses `github.com` and `api.github.com` —
+so this record is what a run given the item works from, and nothing on the item
+asks it to fetch anything; until yoyodyne-ifd.429.35 the hand-back said the
+forge's log would say why, and on 2026-09-28 the two logs behind pull requests
+863 and 866 had to be read by a person. Where the forge will not let the
+harness's token read a job's log, or run a job again, the item says so in the
+forge's words and names granting that access as the operator's: reading a log
+needs the token to read the repository's Actions, and a re-run needs it to
+write them. A log the forge no longer holds, or a check no Actions job ran, is
+said as that instead. The link and the annotations are kept on the run's record
+beside the reading, as `url` and `annotations` on each failing check.
+
+**Withdrawing a queued merge takes the request out of the merge queue too.**
+Turning the request's auto-merge off is not enough on a target with a merge
+queue: the queue consumes the auto-merge as it takes the request, so a request
+already in the queue stays there with nothing armed, and the queue could land
+the head the harness withdrew it to rewrite — the queue usually drops a request
+whose checks go red itself, and "usually" is the hole. So the withdrawal turns
+the auto-merge off first, so that nothing can put the request back, and then
+asks the forge whether the queue holds it and, where it does, takes it out
+(`dequeuePullRequest`). A forge with no merge queue answers that nothing is
+queued, and there is nothing more to do. A withdrawal whose dequeue the forge
+refuses, or that cannot learn whether the queue holds the request, is refused
+rather than reported done: nothing is written, the merge stays recorded as
+queued, and the next sweep asks again, so the harness never rewrites or hands
+back a head the queue may still land.
+
+A merge the forge has stopped holding is read the same way before it is handed
+to anybody. Where the change landed through its pull request, the request is
+still open, and its head is behind the target with no failing check naming a
+file the change touches, the drop is the race a replay answers: the sweep puts
+the run back at its promotion exactly as above — with nothing to withdraw — and
+the change is brought up to date from the kept branch, checked, reviewed, and
+queued again. Where its head is level with the target and failing only checks
+that name no file the change touches, the drop is the target's red check once
+the harness has confirmed it as above, and is filed and waited on exactly as
+above, with nothing to withdraw; one found to be the change's is handed back. A drop is
+handed back, to the development manager's docket, only when the change cannot
+be replayed: a local promotion, a run whose branch, worktree, approval, or
+sessions are gone, a request the forge closed, a head level with its target
+failing some other way, or checks failing on the change itself. A reading of
+the checks the forge could not give records the unread state and its error on
+the publication and leaves the merge's disposition as it stands for the next
+sweep.
+
+A check that annotates no file says nothing by its annotations about whose
+failure it is: a head behind its target failing only such checks is brought up
+to date, and if it still fails once level with its target it is confirmed as
+above — against the target's own head, or its log — and filed as the target's
+failure and waited on, or handed back as the change's. A reading the forge could not give leaves the merge queued and records its
+check state as unread, with the error and when the reading was attempted, on
+the publication (`read_error` under `checks` in the run record). A check state
+nobody read is not a red one, and an earlier reading is not reported as the
+current state. The publication appears under `Waiting on the harness` on
+`yoyo status`, saying `checks unread` with the error and naming the next
+`yoyo reconcile` sweep as what reads the checks again. Nothing about a failed
+read asks the operator to decide anything. A later successful reading replaces
+the unread state; a merge nobody has attempted to read the checks of yet is
+docketed saying exactly that rather than as approved and queued with nothing
+beside it.
