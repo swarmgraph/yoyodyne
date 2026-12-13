@@ -132,6 +132,13 @@ func ReadFailingTasks(sources Sources) ([]FailingTask, string) {
 		return nil, ""
 	}
 	passes, _, err := sources.Passes.List()
+	return FailingTasksRead(passes, err)
+}
+
+// FailingTasksRead is ReadFailingTasks from one listing of the sweep log and
+// the error that listing ended on, for a reader that keeps what it derived
+// from the log between its passes.
+func FailingTasksRead(passes []runstate.Sweep, err error) ([]FailingTask, string) {
 	if err != nil && len(passes) == 0 {
 		return nil, fmt.Sprintf("the recurring tasks' firings could not be read: %v", err)
 	}
