@@ -9,6 +9,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
@@ -223,6 +224,73 @@ func TestAnEndedEpicCountsADocumentOnlyWhereItLandedBeforeTheEnd(t *testing.T) {
 			b.deliver(hours(2))
 			b.end(hours(3))
 			b.wants(test.want)
+		})
+	}
+}
+
+// A member a role's conversation carries is finished by any landed write of
+// that role answering it, a revision included, whether the member was closed
+// before or after the write landed. A write of another role still has to be a
+// first landing, a write not landed finishes nothing, and a developer's member
+// stays under the first-landing rule whole (yoyodyne-0qni).
+func TestAMemberAConversationCarriesIsDoneWhenARevisionOfItsRoleLands(t *testing.T) {
+	t.Parallel()
+	member := "Title " + stateTwo + " (" + stateTwo + ")"
+	byRun := member + " is done: its revision of document " + rulingDocument + " landed on main as commit " + shortCommit(mergeCommit) + ", published by run run-document"
+	byConversation := member + " is done: its revision of document " + rulingDocument + " landed on main as commit " + shortCommit(mergeCommit) + ", as conversation chat-1 recorded it"
+	notLanded := "Waiting on the Lead Product Manager: " + member + " was closed without its change having landed"
+	revisedBy := func(owner domain.AgentRole) func(*runstate.State) {
+		return func(run *runstate.State) {
+			run.Document.Owner, run.Document.Candidate.Before = owner, "the identity of the copy it revised"
+		}
+	}
+	revision := firstAddedBy(squashCommit, true)
+	for name, test := range map[string]struct {
+		executor domain.WorkItemExecutor
+		closedAt time.Time
+		given    func(*stateBench)
+		want     EpicState
+		says     []string
+	}{
+		"closed after its role's revision landed": {domain.ConversationWith(domain.RoleArchitect), hours(2),
+			func(b *stateBench) { b.documentRun(revisedBy(domain.RoleArchitect)) }, EpicIntegrated, []string{byRun}},
+		"closed before its role's revision landed": {domain.ConversationWith(domain.RoleArchitect), hours(0),
+			func(b *stateBench) { b.documentRun(revisedBy(domain.RoleArchitect)) }, EpicIntegrated, []string{byRun}},
+		"carried in a conversation whose marker names no role": {domain.WorkItemExecutorConversation, hours(2),
+			func(b *stateBench) { b.documentRun(revisedBy(domain.RoleArchitect)) }, EpicIntegrated, []string{byRun}},
+		"its role's revision is written and not landed": {domain.ConversationWith(domain.RoleArchitect), hours(2), func(b *stateBench) {
+			b.documentRun(func(run *runstate.State) { revisedBy(domain.RoleArchitect)(run); run.Integration = nil })
+			saved := b.sources.Conversations.(loggedConversations)
+			saved.recorded[0].PendingWrites = append(saved.recorded[0].PendingWrites,
+				runstate.PendingWrite{ID: rulingWrite, Artifact: rulingDocument, Answers: []string{stateTwo}, Reason: "the ruling"})
+			b.sources.Conversations = saved
+		}, EpicWorking, []string{notLanded, "its document written and not landed yet: " + rulingDocument + " (" + rulingWrite + ")"}},
+		"the only landed write answering it is another role's revision": {domain.ConversationWith(domain.RoleArchitect), hours(2),
+			func(b *stateBench) { b.documentRun(revisedBy(domain.RoleProductManager)) }, EpicWorking, []string{notLanded}},
+		"a developer's member named by a landed revision of the architect's": {"", hours(2),
+			func(b *stateBench) { b.documentRun(revisedBy(domain.RoleArchitect)) }, EpicWorking, []string{notLanded}},
+		"its role's revision landed with no run of its own": {domain.ConversationWith(domain.RoleProductManager), hours(2), func(b *stateBench) {
+			b.draftedAs(artifact.WriteRevise, stateTwo)
+			b.landedByHand(hours(1))
+		}, EpicIntegrated, []string{byConversation}},
+		"another role's revision landed with no run of its own": {domain.ConversationWith(domain.RoleArchitect), hours(2), func(b *stateBench) {
+			b.draftedAs(artifact.WriteRevise, stateTwo)
+			b.landedByHand(hours(1))
+		}, EpicWorking, []string{notLanded}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			b := newStateBench(t)
+			b.sources.Remains = revision
+			b.landed(stateOne)
+			b.status(stateTwo, "closed")
+			b.set(stateTwo, func(item *beads.WorkItem) { item.Executor, item.ClosedAt = test.executor, test.closedAt })
+			test.given(b)
+			b.check(epicprogress.FoundAllMet, hours(3))
+			standing := b.wants(test.want, test.says...)
+			if done := test.want == EpicIntegrated; done != (len(standing.Landed) == 1 && standing.Landed[0].Revision) {
+				t.Errorf("the members named done by a landed change are %+v, want one revision only where it is done", standing.Landed)
+			}
 		})
 	}
 }

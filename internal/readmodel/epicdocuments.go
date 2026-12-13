@@ -33,6 +33,20 @@ package readmodel
 // alone: a write recorded as creating the document, which the harness confirms
 // only where no copy of the document is there.
 //
+// A member a role's conversation carries is the exception
+// (docs/designs/epic-mode-second-part.md, yoyodyne-0qni). Its executor, set in
+// the tracker when the Lead Product Manager admitted it, names that role's
+// conversation, so its work can only be documents that role writes, and a
+// revision, a placement or a retire is often the whole of it. Such a member is
+// finished by any landed write answering it whose owner is that role: for a
+// run, the owner its publication record holds; for a landing with no run, the
+// role of the conversation whose log holds it. The bare executor written before
+// markers named a role accepts a write of any management role. firstLanding is
+// not asked of such a write. A write of another role still has to be a first
+// landing, and a developer's member, which names no conversation, stays under
+// the first-landing rule whole, so a revision of the architect's naming it
+// still finishes nothing.
+//
 // A document that only lists the member as code it covers answers nothing, and
 // a revision written and not landed finishes nothing; the member is then put to
 // the Lead Product Manager as now, with the waiting document named beside it.
@@ -46,6 +60,7 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
+	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
@@ -69,19 +84,41 @@ type DocumentFirstLandings interface {
 }
 
 // documentLanding is one landing of a document a conversation recorded with no
-// run of its own, the items the write it landed answers, and whether that write
-// was recorded as creating the document rather than revising or retiring it.
+// run of its own, the role of that conversation, the items the write it landed
+// answers, and whether that write was recorded as creating the document rather
+// than revising or retiring it.
 type documentLanding struct {
 	conversation, document, commit, branch string
+	role                                   domain.AgentRole
 	at                                     time.Time
 	answers                                []string
 	creates                                bool
+}
+
+// managementRoles are the roles whose conversations write documents, which the
+// bare conversation executor accepts a write of.
+var managementRoles = []domain.AgentRole{domain.RoleProductManager, domain.RoleArchitect, domain.RoleDevelopmentManager, domain.RoleProgramManager}
+
+// carriedWriter reports whether a write owned by the role given finishes a
+// member with the executor given whatever the write did to its document: the
+// member is carried in that role's conversation, or carried in a conversation
+// whose marker names no role and the writer is a management role. It is false
+// for every developer's member and for a marker the harness does not recognise.
+func carriedWriter(executor domain.WorkItemExecutor, owner domain.AgentRole) bool {
+	if owner == "" {
+		return false
+	}
+	if role := executor.Role(); role != "" {
+		return owner == role
+	}
+	return domain.WorkItemExecutor(strings.TrimSpace(string(executor))) == domain.WorkItemExecutorConversation && slices.Contains(managementRoles, owner)
 }
 
 // documentLanded is the landed document that is a closed member's change, as
 // status names it, and whether there is one. A moment that is not zero is an
 // ended epic's end: only what was started or recorded by then counts.
 func (s *epicStandings) documentLanded(id string, by time.Time) (EpicLandedCommit, bool, error) {
+	executor := s.items[id].Executor
 	if lister, can := s.runs.(documentRunsAnswering); can {
 		runs, err := lister.DocumentRunsAnswering(id)
 		if err != nil {
@@ -98,18 +135,27 @@ func (s *epicStandings) documentLanded(id string, by time.Time) (EpicLandedCommi
 			if commit == "" {
 				continue
 			}
+			found := EpicLandedCommit{WorkItemID: id, RunID: run.RunID, Commit: commit, Branch: run.TargetBranch, Document: run.Document.Candidate.Artifact.ID}
+			if carriedWriter(executor, run.Document.Owner) {
+				candidate := run.Document.Candidate
+				found.Revision = candidate.Before != "" || candidate.From != ""
+				return found, true, nil
+			}
 			first, err := s.firstLanding(run, commit)
 			if err != nil {
 				return EpicLandedCommit{}, false, err
 			}
 			if first {
-				return EpicLandedCommit{WorkItemID: id, RunID: run.RunID, Commit: commit, Branch: run.TargetBranch, Document: run.Document.Candidate.Artifact.ID}, true, nil
+				return found, true, nil
 			}
 		}
 	}
 	for _, landing := range s.documentLandings() {
-		if landing.creates && slices.Contains(landing.answers, id) && (by.IsZero() || !landing.at.After(by)) {
-			return EpicLandedCommit{WorkItemID: id, Commit: landing.commit, Branch: landing.branch, Document: landing.document, Conversation: landing.conversation}, true, nil
+		if !slices.Contains(landing.answers, id) || !by.IsZero() && landing.at.After(by) {
+			continue
+		}
+		if landing.creates || carriedWriter(executor, landing.role) {
+			return EpicLandedCommit{WorkItemID: id, Commit: landing.commit, Branch: landing.branch, Document: landing.document, Conversation: landing.conversation, Revision: !landing.creates}, true, nil
 		}
 	}
 	return EpicLandedCommit{}, false, nil
@@ -210,13 +256,26 @@ func (s *epicStandings) documentLandings() []documentLanding {
 	if !can {
 		return nil
 	}
+	// Each conversation's role is read from its record, for a member a role's
+	// conversation carries. A record that cannot be read names no role, so its
+	// landings count only where they created their document.
+	roles := map[string]domain.AgentRole{}
+	if recorded, err := s.conversations.Recorded(); err == nil {
+		for _, conversation := range recorded {
+			roles[conversation.ConversationID] = conversation.Role
+		}
+	}
 	logged, _ := events.LoggedConversations()
 	for _, conversation := range logged {
 		found, _, err := events.EventsOfType(conversation, execution.EventDocumentDrafted, execution.EventDocumentTied, execution.EventDocumentLanded)
 		if err != nil {
 			continue
 		}
-		s.landings = append(s.landings, landingsOf(conversation, found)...)
+		landings := landingsOf(conversation, found)
+		for at := range landings {
+			landings[at].role = roles[conversation]
+		}
+		s.landings = append(s.landings, landings...)
 	}
 	return s.landings
 }

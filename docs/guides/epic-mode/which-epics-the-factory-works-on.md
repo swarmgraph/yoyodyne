@@ -484,14 +484,27 @@ it recorded is on its target branch, by the same test as a member's own run, or,
 companion intent repository, where it recorded its landing. A document that landed
 with no run of its own, because the harness found it already on the target branch or
 you recorded it with `/landed`, counts through its conversation's record of that
-landing. Only the document's first landing counts: a revision of a document already
-on the target branch finishes no member, whatever it names. For a run in this
+landing. Except for a member a role's conversation carries, below, only the
+document's first landing counts: a revision of a document already on the target
+branch finishes no member, whatever it names. For a run in this
 repository, Git says which commit first added the document's file, and that commit has
 to be the run's own rather than one the branch held before the run began or before it
 landed. In a companion intent repository, and for a document that landed with no run,
 the harness's record of the write says it instead: written as a new document, with no
 copy of it there. A retire finishes nothing either. Status names the document and the commit, as `<member> is done: its document
-<document> landed on main as commit <commit>, published by run <run>`. A document that
+<document> landed on main as commit <commit>, published by run <run>`.
+A member carried in a role's conversation is the exception: one whose executor,
+recorded when the Lead Product Manager admitted it, names that role's conversation,
+such as `conversation:architect`. Its work can only be documents that role writes,
+so any landed write of that role answering it finishes it, a revision, a placement
+or a retire included, whether the member was closed before or after the write
+landed. For a run, the role is the owner its publication record holds; for a
+document landed with no run, it is the role of the conversation that recorded the
+landing. A member marked with the bare `conversation`, from before markers named a
+role, accepts a write of any management role. A write of another role still has to
+be a first landing, and a member a developer carries stays under the first-landing
+rule, so a revision of the architect's naming it finishes nothing. Status then says
+`its revision of document <document>` in place of `its document <document>`. A document that
 only covers the member's code, or answers only the epic, does not count, and nothing is
 read from its text. A closed member whose only document is written and not landed yet
 stays with the Lead Product Manager, and status names that document beside it. A
