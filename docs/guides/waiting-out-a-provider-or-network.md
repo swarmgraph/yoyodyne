@@ -66,7 +66,7 @@ provider now reports. A run sleeps probes inside this process until it has spent
 `execution.usage_limit_in_process_pause` on this run, and then exits with the
 run still in flight instead of sleeping the next one. Two things continue it,
 each with the whole bound available to its process again: running `yoyo run`
-on the same item, and [`yoyo reconcile`](../operations.md#recovering-interrupted-runs), which
+on the same item, and [`yoyo reconcile`](recovering-interrupted-runs.md), which
 continues such a run itself once its recorded deadline has passed and no
 process holds its lease — in the same worktree and developer session, through
 the same continuation `yoyo run` makes, with the run's record saying the sweep
@@ -526,7 +526,7 @@ What the wait costs is nothing, and that is the whole of the rule:
   however long it lasts. A wait whose process died is different, because
   nothing but `yoyo run` ever continues it: once half an hour has passed since
   its recorded probe with no process holding it, the next
-  [`yoyo reconcile`](../operations.md#recovering-interrupted-runs) settles it as a run with no
+  [`yoyo reconcile`](clearing-up-after-interrupted-runs.md) settles it as a run with no
   process behind it. The item is blocked with that account, the branch,
   worktree, and developer session are kept, and the stoppage is docketed for
   the development manager, whose repair-continue picks it up in its own

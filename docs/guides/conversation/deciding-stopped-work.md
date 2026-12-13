@@ -52,7 +52,7 @@ bought nothing: `give-back-claim` gives it back, so her re-run decision is
 carried out again, and `leave-claim-spent` leaves it spent. Each names the item
 and that fresh run, and the harness carries a give-back out at its next pull
 or by `yoyo triage give-back` — see [a re-run claim spent on a run that bought
-nothing](../../operations.md#recovering-interrupted-runs). A stopped
+nothing](../clearing-up-after-interrupted-runs.md). A stopped
 document publication is decided on its run rather than its work item, so none of
 those is recorded on it, though the run is recorded against a work item (the one
 its revision names, or the one the harness filed for it) where its start, stops,

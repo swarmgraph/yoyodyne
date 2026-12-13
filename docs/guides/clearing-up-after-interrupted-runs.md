@@ -19,6 +19,15 @@ covers:
     - internal/gitworktree/preserved.go
     - internal/gitworktree/restorecheckout.go
     - internal/readmodel/stall.go
+    - internal/orchestrator/processgone.go
+    - internal/cli/statusprocessgone.go
+    - internal/orchestrator/promptstop.go
+    - internal/orchestrator/rerun.go
+    - internal/orchestrator/claimgiveback.go
+    - internal/runstate/rerun.go
+    - internal/cli/triage.go
+    - internal/readmodel/unreadableruns.go
+    - internal/runstate/runindex.go
 checked_at: 90d0fc815c3a035cba4d9a96c3a66c545928b415
 built: built
 parent: supervisor-passes
@@ -34,7 +43,7 @@ changed:
 
 Part of: overview > supervisor > supervisor-passes
 
-This guide is for someone reading what `yoyo reconcile` did after it settled the runs a killed process left behind, and it carries on from [recovering interrupted runs](recovering-interrupted-runs.md). It answers which publications a sweep asks the forge about and how long that and the tracker took; what the sweep does with a run recorded as merged whose change is not on its target branch; how it finds a promoted run whose record names no pull request; how it recovers the exchanges the roles put to each other; how it catches your local branches up onto the forge; how it closes the pull requests whose work landed by another vehicle, and names the ones it leaves open; how it decides the pull requests nothing else can reach, those of retired runs and of closed or retired items; how it retires leftover checkouts without losing the work in them, and how a repair restores one; and the last reading it takes, of whether anything is happening at all. [The rest of what the sweep does](../operations.md#recovering-interrupted-runs) is still in the operations guide.
+This guide is for someone reading what `yoyo reconcile` did after it settled the runs a killed process left behind, and it carries on from [recovering interrupted runs](recovering-interrupted-runs.md). It answers which publications a sweep asks the forge about and how long that and the tracker took; what the sweep does with a run recorded as merged whose change is not on its target branch; how it finds a promoted run whose record names no pull request; how it recovers the exchanges the roles put to each other; how it catches your local branches up onto the forge; how it closes the pull requests whose work landed by another vehicle, and names the ones it leaves open; how it decides the pull requests nothing else can reach, those of retired runs and of closed or retired items; how it retires leftover checkouts without losing the work in them, and how a repair restores one; the last reading it takes, of whether anything is happening at all; how it settles a run whose process vanished, and how every command that reads runs does the same first; how it honours a stop asked for on a run with no process behind it; how a re-run claim spent on a run that bought nothing is given back; and what happens when one run record will not read.
 
 **Which publications a pass asks about.** Only the unsettled ones. A request
 the record already holds as merged, as closed, as superseded by the
@@ -477,3 +486,195 @@ passed with no process serving the wait is the one the sweep
 does, and a run paused for work its item depends on is continued by a watching
 `yoyo work` session at the first pull after that work closes
 ([how work flows](work/running-an-item.md)).
+
+**A run whose process vanished is settled here, and nobody edits its record by
+hand.** A run whose provider [the harness stopped on time](when-a-provider-stalls.md)
+is left in flight to be continued, and so is a run parked on anything else its
+process returns from and exits over — an unresolved directive, a tracker that
+would not answer, a provider nobody could reach, an operator pause since
+lifted. Nothing continues any of those on its own; a run
+nobody typed `yoyo run` for therefore goes on reading as running with no live
+process behind it and no ending ever recorded. The sweep settles one of those,
+whatever it was parked on, once thirty minutes have passed since its record last
+moved with nothing continuing it — measured, for a provider nobody could reach,
+from the probe it recorded — and the lease it takes to settle a run is what says
+no process holds it, since a continuation somebody did start would be holding
+that lease. It ends the run and records the cause as outside the work, rather than
+as a verdict on anything. The run's record
+and the work item both carry what the sweep observed and nothing more: that no
+live process held the run, that no ending was recorded, when the record last
+moved, and what the run was parked on. Three parks are left out, because each
+has something else that ends it: a usage limit or an overloaded provider, which
+the sweep's own last step continues once its deadline passes; work its item
+depends on, which a watching `yoyo work` session continues at the first pull
+after that work closes, however long it stays open; and the operator's pause
+while it still stands. Until the sweep settled every park nothing continues (yoyodyne-ifd.428.49), only a provider stop was
+settled here, and on 2026-09-26 a run parked on a dependency held developer
+slot 1 for twenty hours while every sweep reported it resumable
+([the diagnosis](../history/diagnoses/yoyodyne-ifd-428-49-dead-run-held-its-slot.md)).
+A dependency park was settled here too from then until the watch came to
+continue it (yoyodyne-ifd.428.51); a stop recorded on such a run is still
+honoured here at once. The branch and worktree are left
+exactly as a stopped run's are, the item is blocked with that account, and the
+stoppage goes on the triage docket, so a repair-continue the development
+manager decides about it carries out as it does for any stopped run — on the
+change the run already has, in its own worktree and developer session. Both
+shapes of stoppage are carried out: a run stopped inside its repair loop, with a
+failing check or the reviewer's findings handed back to it, is continued on that
+failure; one stopped in its first attempt, with nothing handed back, is
+continued at the attempt it was stopped in, and counts no review round and no
+repair attempt because a stall judges nothing; one stopped at its review or its
+checks after the attempt finished is continued at that step, with no developer
+invoked — the entry says which, and
+[what a stall is owed](when-a-provider-stalls.md) is the
+whole of it. A first stall of a provider stream that went silent, including
+during a repair already underway, is the exception to waiting on her: the
+harness continues it
+itself at a watching session's next pull, once per run, and only a second
+stall is hers — [the same section](when-a-provider-stalls.md)
+says how. The
+slot the run was holding and the in-flight guard's hold over the items beside it
+release with the record going terminal. `yoyo status <item>` reads the run as
+`stopped` with that reason under it. Whether the round it ends spent anything
+is decided as every round ended from outside the work is: one that left a change behind spent
+what it spent, and one that left nothing gives back the repair grant that bought
+it. What you never do is open a run's JSON and change `status` yourself: a
+record edited by hand carries no account of who ended the run or why, the
+docket and every status surface are derived from the record rather than from
+the edit, and the sweep already writes the whole of it on the next
+`yoyo reconcile`.
+
+**A command that reads runs settles a run whose process is gone first, so a
+project with no watch is not left reading it as running.** The sweep above runs
+in every maintenance pass of a watching session, but a project run by hand has
+no watch, and nothing ran it until somebody typed `yoyo reconcile`. So `yoyo
+status`, and every other command that reads runs — `triage`, `cost`,
+`invocations`, `doctor`, `dashboard`, `chat`, `agent`, `slack`, `queue`,
+`gate`, `landing`, `epic`, `exchange`, `intervention`, `tracker`, `project`,
+`conformance`, `merge-check`, `forge-check`, `pull-request` and `model-trial` —
+looks first at every run in flight. Each one whose worker's process is shown to
+be gone — it exited, its process number now belongs to another process, or the
+program it ran was replaced — is settled through the sweep's own settlement of
+that run, under the run's lease, exactly as `yoyo reconcile` would settle it: a
+run parked on something is left or ended on the same terms as above, and a run
+that was working when its process died is ended with its branch and worktree
+kept, its item blocked for the development manager, and no repair attempt
+charged. `yoyo status` then opens with a line naming the run, what showed its
+process gone, and the time it was found in local time with its zone, and its
+listing reads the run as what it now is; `--json` carries the same under
+`process_gone`. Every other command says the same lines on standard error, so
+its own answer is unchanged. The commands that act on a run themselves — `yoyo
+run`, `resume`, `stop`, `work` and `start` — do not settle first, because
+settling would change what they were asked to do: `yoyo run` on an item whose
+run died continues that run. Nor does `yoyo tracker export`, which the
+repository's pre-commit hook runs inside a commit: settling a run writes the
+tracker, and a process that held the tracker's write lock while it committed
+would have its own hook wait on it until the commit was refused, so the export
+only reads and the next command outside a commit settles what it would have.
+The harness's own commits run with Git's hooks turned off, so they never run
+the export at all. A run whose worker can be shown neither alive nor
+gone, or whose program is still running with nothing holding the run, is left
+to the sweep.
+
+**A stop asked for on a run with no process behind it is honoured by the sweep,
+at once.** A stop — yours, or one the development manager decided — is read by
+the run's own process at the run's next step, and a run whose process is gone
+reaches no step. So the sweep reads it too, before anything else it decides
+about an in-flight run: a run whose lease it can take and that somebody asked
+to stop is ended there and then, without waiting out the half
+hour, exactly as the run would have ended itself — `cancelled`, its branch and
+worktree left where they are, the stop and who asked for it on the item, and, for
+a stop she decided, the stoppage docketed as settled by her decision. The slot
+is free as the record goes terminal. `yoyo reconcile` says `cancelled` against
+the run, with the stop's own words and that the sweep ended it in the dead
+process's place. The one exception is a run whose checks have already passed on
+the change it holds: cancelling it would throw away a change that has earned
+its checks (a run still waiting for GitHub's has not), so the sweep records the stop as having arrived late, keeps the
+change, and settles the run as it would any run in flight, leaving it for its
+own pipeline to carry on to its review.
+
+**A re-run claim spent on a run that bought nothing goes back by the
+development manager's decision, and nobody edits the claims by hand.** A re-run
+the development manager decided is carried out once per stoppage: the harness
+records a claim against the stoppage under
+`<state root>/projects/<product id>/state/reruns/` before the fresh run starts,
+and the claim counts as spent whatever the fresh run came to. The harness gives
+a claim back by itself only where it can prove the fresh run bought nothing —
+the run was refused before it was reserved, the environment refused it before
+any agent of it ran, or it ended before it took the work item, its tracker claim
+refused or never confirmed ([triage thresholds](configuration/triage-thresholds.md#triage-thresholds)
+says which). A fresh run that died after taking the item, while its worktree
+was being prepared, with nothing classifying why, is not provable that way, and
+neither is a give-back the harness tried and could not write. Such a claim stays
+spent, and her re-run decision reads as carried out by a run that did nothing.
+What happens next is hers to decide and the harness's to carry out:
+
+1. **It is put in front of her.** The docket entry of the fresh run the claim
+   was spent on says which claim started it — the stopped run the re-run was
+   decided about, when the claim was taken, and the decision it carried out —
+   and what spending it cost: how many of the item's decided re-runs now read as
+   carried out, so the stopped work is not run again on the decision that stands.
+   A claim the harness could not give back is recorded as spent on its fresh run
+   so the entry can name it. Where no fresh run was ever recorded — the run was
+   refused before it was reserved and giving the claim back could not be saved —
+   the claim is named on the stopped run's own entry instead, which comes back
+   onto her list, though her re-run decision had closed it, until she decides
+   about the claim.
+2. **She decides, in her conversation.** `give-back-claim` gives it back;
+   `leave-claim-spent` leaves it spent, and the fresh run's stoppage is still
+   hers to decide. Each names the item and the fresh run (or, where no fresh run
+   was recorded, the stopped run the claim was taken for), carries her reason,
+   and spends nothing. The decision is written onto the claim itself with who
+   decided it, in which conversation, on which turn, and why, and noted on the
+   item. A give-back also closes the fresh run's docket entry, since running the
+   stopped work again is the answer to it.
+3. **The harness carries it out.** A watching `yoyo work` session gives back
+   every claim she decided to give back at its next pull, outside the developer
+   slots, before it reads what decisions are outstanding. `yoyo triage give-back
+   <run-id>` does the same now:
+
+   ```sh
+   ./bin/yoyo triage give-back run-d234e83c6c426420648e95a01f9e5211
+   ```
+
+   Either way the claim's record keeps the give-back — her decision and its
+   reason, the run it had been spent on, who carried it out (`the harness's
+   watching session`, or `<you> with yoyo triage give-back`), and when — and the
+   item is told. Her re-run decision is then outstanding again, and the next
+   pull carries it out under every gate a re-run already asks; the stoppage's
+   record keeps every earlier give-back when it is claimed again.
+
+A give-back is refused, with nothing written, where no give-back decision
+stands on the claim, while the run the claim was spent on is still going, and
+where the item has been run again since by some other run — giving the claim
+back then would start the item a second time; the decision is then hers to
+change. `yoyo triage give-back` is also refused from any process the harness
+launched for a role, including a shell an agent opened. Editing or deleting a
+file under `reruns/` by hand is never the recovery: a claim changed that way
+carries no account of who changed it or why, and the docket, the carry-out, and
+every status surface read the record rather than the edit.
+
+### One run record that will not read
+
+A run record can stop reading: a newer build wrote a value the build reading
+it does not know, or the file was damaged. One such record does not empty
+everything that lists runs.
+
+- **What you see.** The dashboard's standing and `yoyo status` read past it.
+  The running panel lists every run in flight that reads, and every other
+  section that lists runs does the same. The record is named among the
+  **Problems** and on the needs-a-human line as an **unreadable run**:
+  the run, its file under the product's state, and what refused it. It is the
+  development manager's to look into.
+- **What acts on runs.** The scheduler, reservations, reconcile, and the
+  development manager's list of stopped runs never act on the record and never
+  take it for a run that finished. A record whose readable part still says the
+  run ended is left out of what they count. One that may be a run still going
+  makes the listing they read refuse rather than count it as absent, because a
+  run counted as absent is one a second start could duplicate.
+- **What clears it.** The harness reads the record again as soon as its file
+  changes, so the record put right, or the product moved onto a build that
+  reads it, clears the entry. The harness also rebuilds the index of run
+  records by itself when an entry in it will not read, as a watch session
+  starts, and on every maintenance pass. Nobody has to remove
+  `.run-index.json` by hand.

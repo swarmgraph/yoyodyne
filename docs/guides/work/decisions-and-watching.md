@@ -272,7 +272,7 @@ records and says that the stop arrived late. The short local check does not coun
 as that: a run still waiting for GitHub's checks is stopped. A run with no process behind it —
 parked on a dependency, say, with the process that parked it long gone —
 reaches no step, so the next
-[`yoyo reconcile`](../../operations.md#recovering-interrupted-runs) honours the stop
+[`yoyo reconcile`](../clearing-up-after-interrupted-runs.md) honours the stop
 in its place, at once, and ends the run exactly as it would have ended itself,
 except a run whose checks passed on its change: that one the sweep keeps, with
 the stop recorded as late, for its own pipeline to carry on to its review.
