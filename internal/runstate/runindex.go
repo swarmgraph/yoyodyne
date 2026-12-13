@@ -63,8 +63,10 @@ const (
 	// KeptCheckout flag for the same reason, format 5 the CheaperFirst flag,
 	// format 6 ConflictAt, format 7 SlotAskedAt, and format 8 the ConflictModel
 	// flag, format 9 the LeftProcesses flag, format 10 the DesignPieces
-	// flag, and format 11 the items each document run answers.
-	runIndexVersion = 11
+	// flag, format 11 the items each document run answers, and format 12 the
+	// item an approval a document run recorded names among them
+	// (ApprovalAnswers).
+	runIndexVersion = 12
 	runIndexName    = ".run-index.json"
 	runIndexLock    = ".run-index.lock"
 	// maxEncodedRunIndexBytes bounds what reading the index will take in. An
@@ -127,7 +129,8 @@ type runIndexEntry struct {
 	// (DocumentPublication.AnsweredItems), which epic status reads to find the
 	// document that is a closed ruling or design member's change
 	// (DocumentRunsAnswering). Format 10 did not hold it, so documents that
-	// landed before it are found once the index is rebuilt in this format.
+	// landed before it are found once the index is rebuilt in this format, and
+	// format 11 left out the item an approval the run recorded names.
 	Answers []string `json:"answers,omitempty"`
 }
 

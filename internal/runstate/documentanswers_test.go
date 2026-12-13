@@ -3,6 +3,7 @@ package runstate
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
 )
@@ -47,5 +48,36 @@ func TestADocumentIsInTheEpicsByWhatItAnswersAndTheMembersWhoseCodeItCovers(t *t
 	other.Covering = nil
 	if !document.SameHandoff(other) {
 		t.Error("a handoff that also names the members whose code it covers reads as a different one")
+	}
+}
+
+// A write that only approved or placed a document keeps a short header whose
+// changed line names an earlier revision's item; the approval it recorded opens
+// with the item that directed it, and that is answered too. An approval older
+// than the latest revision was carried over from an earlier write and answers
+// nothing, and one that names an item only later in its reason answers nothing
+// (yoyodyne-cm05).
+func TestADocumentAnswersTheItemItsNewApprovalOpensWith(t *testing.T) {
+	t.Parallel()
+	changed := artifact.Revision{Action: artifact.ActionAmended, At: time.Date(2026, 12, 8, 15, 0, 0, 0, time.UTC), Reason: "yoyodyne-ja9v: intent: consistent."}
+	approvedAt := time.Date(2026, 12, 12, 7, 20, 0, 0, time.UTC)
+	for name, test := range map[string]struct {
+		at     time.Time
+		reason string
+		want   []string
+	}{
+		"its approval opens with the item":        {approvedAt, "yoyodyne-sd2t - approved by the Lead Product Manager", []string{"yoyodyne-lssw", "yoyodyne-ja9v", "yoyodyne-sd2t"}},
+		"its approval names the item only later":  {approvedAt, "approved by the Lead Product Manager for yoyodyne-sd2t", []string{"yoyodyne-lssw", "yoyodyne-ja9v"}},
+		"its approval is older than its revision": {changed.At.Add(-time.Hour), "yoyodyne-sd2t - approved by the Lead Product Manager", []string{"yoyodyne-lssw", "yoyodyne-ja9v"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			document := DocumentPublication{Answers: []string{"yoyodyne-lssw"}}
+			document.Candidate.Artifact.Base = &artifact.Summary{Revision: 5, Changed: changed,
+				Approved: &artifact.Approval{Revision: 5, By: artifact.ApproverProductManager, At: test.at, Reason: test.reason}}
+			if got := document.AnsweredItems(); !slices.Equal(got, test.want) {
+				t.Fatalf("AnsweredItems() = %v, want %v", got, test.want)
+			}
+		})
 	}
 }
