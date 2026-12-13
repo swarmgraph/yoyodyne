@@ -179,7 +179,7 @@ sent to you the same way and stands until the same records end it, but it
 stays the deciding role's: `yoyo status` lists it under **A role's decision
 that needs your hand**, with what to type and the work item that ends the
 need, counted as the harness's missing capability rather than in your count
-([the four lines](../operations.md#where-the-harness-stands-the-four-lines)). An escalation
+([the Needs a human line](what-waits-on-you.md#the-fourth-line-needs-a-human)). An escalation
 recorded with a hand is not sent back to the development manager for giving
 no reason, since it names a capability the harness lacks rather than one of
 yours.

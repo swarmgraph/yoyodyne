@@ -315,7 +315,7 @@ each running part and its build. A part started from a build older than the
 record writes none, and the comparison says nothing about it rather than
 calling it current. `yoyo config validate` says the same on its standard error
 and under `unreadable_by_running` in `--json`, without moving its exit code,
-and `yoyo status` carries each one on its [fourth line](../operations.md#where-the-harness-stands-the-four-lines), as the
+and `yoyo status` carries each one on its [fourth line](what-waits-on-you.md#the-fourth-line-needs-a-human), as the
 harness's move. A landing makes the same comparison against the configuration
 as the integrated commit holds it, read from Git rather than from the primary
 checkout, which can still be behind the forge's merge. Each running part that
