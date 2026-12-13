@@ -185,6 +185,7 @@ var HarnessShippedDocumentation = []string{
 	"docs/work.md",
 	"docs/guides/reporting/what-the-work-cost.md",
 	"docs/guides/reporting/names-and-wording.md",
+	"docs/guides/reading-where-things-stand.md",
 	"docs/guides/reporting/what-agents-report.md",
 	"docs/guides/reporting/reporting-into-slack.md",
 	"docs/guides/reporting/slack-messages-that-need-you.md",

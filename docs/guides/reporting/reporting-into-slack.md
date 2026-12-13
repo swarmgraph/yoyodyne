@@ -191,7 +191,7 @@ waits on somebody who does not know it is theirs. So the count of promotions the
 forge has not published rides with the hourly line while any of them stands, and
 it is why a line with nothing at all ready still says something.
 
-Under that sentence it carries [the four lines](../../operations.md#where-the-harness-stands-the-four-lines)
+Under that sentence it carries [the four lines](../reading-where-things-stand.md#where-the-harness-stands-the-four-lines)
 — Running, Working, Not startable, Needs a human, with the fourth line's head
 for each other mover under it, such as `Waiting on the development manager (30)` —
 from the same derivation `yoyo status` prints them from, so the channel and the terminal answer one
@@ -428,8 +428,8 @@ as evidence instead, which is the same hour a run's own record gets and
 deliberately not the alarm bar: a session that died inside an untimed wait must
 not go on accounting for every hour after it. `yoyo status` opens with the same
 sentence while the window
-stands, above [the summary](../../operations.md#where-things-stand-in-five-answers-the-summary)
-and [the four lines](../../operations.md#where-the-harness-stands-the-four-lines).
+stands, above [the summary](../reading-where-things-stand.md#where-things-stand-in-five-answers-the-summary)
+and [the four lines](../reading-where-things-stand.md#where-the-harness-stands-the-four-lines).
 
 ### A stall gets louder as it stands
 
