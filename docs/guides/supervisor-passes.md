@@ -83,7 +83,7 @@ Each pass takes sixteen steps, in this order, and each is recorded:
   converges the checkout and the worktrees, clearing any
   [registration a run never finished writing](git-maintenance-and-a-diverged-target.md#a-registration-a-run-never-finished-writing),
   and takes the
-  [stall reading](../operations.md#when-nothing-happened-at-all). The pull requests waiting
+  [stall reading](why-work-is-not-starting.md#when-nothing-happened-at-all). The pull requests waiting
   for a person to merge them are not read here but by
   [the forge check](#the-supervisors-forge-check). It runs beside the
   supervisor's looks at the parts rather than holding them up, and is marked

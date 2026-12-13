@@ -449,7 +449,7 @@ The stall is counted from the later of the last run start or end and when the
 scheduler's records date the wait, so work that has just become ready after an
 idle spell, or that a just-restarted scheduler has not yet pulled, is not a
 stall
-([when nothing happened at all](../operations.md#when-nothing-happened-at-all) says more):
+([when nothing happened at all](why-work-is-not-starting.md#when-nothing-happened-at-all) says more):
 
 ```
 nothing has started on this product for 2h14m0s, with 3 item(s) ready
@@ -460,7 +460,7 @@ The second line is the one to act on: a session whose last word was `stopped`
 wants starting, and one still claiming to be `watching` wants killing first. A
 machine that is behaving says nothing here at all. Where the record goes and why
 this is the sweep that writes it is
-[when nothing happened at all](../operations.md#when-nothing-happened-at-all); what it costs is
+[when nothing happened at all](why-work-is-not-starting.md#when-nothing-happened-at-all); what it costs is
 one tracker read per sweep, and only on a sweep where nothing else already
 accounts for the quiet.
 

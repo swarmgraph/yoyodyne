@@ -363,7 +363,7 @@ The chooser's last word is the other thing to act on: a session whose last word
 was `stopped` wants starting, and one still claiming to be watching wants killing
 first. When it clears the record closes and the channel hears nothing — the run
 that started says that itself — and
-[`yoyo status`](../../operations.md#when-nothing-happened-at-all) reads the whole
+[`yoyo status`](../why-work-is-not-starting.md#when-nothing-happened-at-all) reads the whole
 history back afterwards, which is the only place it exists.
 
 **Ten minutes is a default, and `--stall-after` on either of those commands is
