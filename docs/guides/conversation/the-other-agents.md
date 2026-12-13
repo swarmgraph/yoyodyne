@@ -341,7 +341,7 @@ and the role that asked can close one from any conversation of its own, not only
 the one it asked from; the role that answered cannot. A thread waits on the
 answering role only while a question in it has no answer: once answered, nothing
 that waits on open questions, such as an epic, waits on it. One nobody closed is
-closed by [the maintenance sweep](../../operations.md#recovering-interrupted-runs) once every work item it names
+closed by [the maintenance sweep](../clearing-up-after-interrupted-runs.md) once every work item it names
 is closed, and its record says so.
 
 **You are not on the channel, and an ask names you only for a reason on your
