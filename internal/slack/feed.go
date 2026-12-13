@@ -448,6 +448,13 @@ type HarnessFeed struct {
 	// than once a pass. A record that reads again is forgotten, so it is said
 	// afresh if it breaks again later.
 	unread map[string]string
+
+	// What the last pass read, kept so the next decodes only what changed
+	// (keptreadings.go): the run records, how far each conversation's log was
+	// read, and what was derived from the sweep log.
+	runs   *runstate.KeptRecords
+	logs   map[string]keptLog
+	passes keptPasses
 }
 
 // Poll reads every stream and reports what the cursors say has not been posted.
@@ -475,7 +482,7 @@ func (f *HarnessFeed) Poll(ctx context.Context, cursors Cursors) (Batch, error) 
 	// read is a reason to say nothing about that run and not about every other
 	// stream as well. Its stream is kept among the pass's streams, so its cursor
 	// is where it was when the record reads again.
-	states, unreadable, err := f.Runs.RecordedReadable()
+	states, unreadable, err := f.recordedRuns()
 	if err != nil {
 		return Batch{}, fmt.Errorf("read the recorded runs: %w", err)
 	}
@@ -1265,17 +1272,26 @@ func (f *HarnessFeed) conversationDeliveries(ctx context.Context, cursors Cursor
 		f.readPast(unread, "the conversation record "+record.Record, record.Err)
 	}
 	var deliveries []Delivery
+	listed := make(map[string]bool, len(conversations))
 	for _, conversation := range conversations {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
 		stream := conversationStream(conversation.ConversationID)
 		batch.Streams[stream] = struct{}{}
+		listed[conversation.ConversationID] = true
+		// A log already read to its end and unchanged since has nothing to say,
+		// and the largest of them run to hundreds of megabytes.
+		stamp, unchanged := f.logUnchanged(conversation.ConversationID, cursors.Streams[stream])
+		if unchanged {
+			continue
+		}
 		events, skipped, err := f.Conversations.ScanEvents(conversation.ConversationID)
 		if err != nil {
 			f.readPast(unread, "the log of conversation "+conversation.ConversationID, err)
 			continue
 		}
+		f.keepLog(conversation.ConversationID, stamp, len(events)+len(skipped))
 		said, err := f.logDeliveries(stream, conversationLog(conversation), cursors.Streams[stream], len(events), skipped, cursors.Since,
 			func(index int) (time.Time, notify.Notification, error) {
 				notification, err := notify.FromConversation(conversation, events, index)
@@ -1286,6 +1302,7 @@ func (f *HarnessFeed) conversationDeliveries(ctx context.Context, cursors Cursor
 		}
 		deliveries = append(deliveries, said...)
 	}
+	f.forgetLogs(listed)
 	return deliveries, nil
 }
 
@@ -1575,7 +1592,12 @@ func (f *HarnessFeed) operatorActionDeliveries(cursor Cursor, filed []report.Rep
 	actions := readmodel.OperatorActions(filed, handlings, recheck)
 	passFailuresRead := true
 	if f.Runs != nil {
-		passActions, problem := readmodel.PassFailureOperatorActions(readmodel.Sources{Passes: f.Runs.Sweeps(), Reports: f.Reports})
+		read := f.passesOf(f.Runs.Sweeps())
+		var passActions []readmodel.OperatorAction
+		problem := read.failuresProblem
+		if problem == "" {
+			passActions, problem = readmodel.PassFailureOperatorActionsOf(read.failures, readmodel.Sources{Reports: f.Reports})
+		}
 		if problem != "" {
 			// An unreadable log does not establish that a finding ended. Keep
 			// its mark while continuing to deliver unrelated findings.
@@ -1675,11 +1697,13 @@ func (f *HarnessFeed) amendmentBatches(proposals []amendment.Record) ([]readmode
 	if f.Runs == nil {
 		return nil, true
 	}
-	sweeps, _, err := f.Runs.Sweeps().List()
-	if err != nil {
-		f.say("the recurring passes could not be read to the end, so an owner's batch of recommendations may not be said this pass: %v", err)
+	// Only the passes that recommended something are kept between passes, which
+	// is every pass the recommendations are read from.
+	read := f.passesOf(f.Runs.Sweeps())
+	if read.err != nil {
+		f.say("the recurring passes could not be read to the end, so an owner's batch of recommendations may not be said this pass: %v", read.err)
 	}
-	return readmodel.AmendmentBatchActions(readmodel.OperatorsRecommendations(readmodel.RecommendedAmendments(sweeps, proposals), proposals)), err == nil
+	return readmodel.AmendmentBatchActions(readmodel.OperatorsRecommendations(readmodel.RecommendedAmendments(read.recommending, proposals), proposals)), read.err == nil
 }
 
 func (f *HarnessFeed) say(format string, args ...any) {
