@@ -364,7 +364,7 @@ run is on the development manager's list of stopped runs and the item is held
 until she decides. The audit runs before the intake hold and the capacity check, because a held or
 full session is exactly where a dead claim hides, and it asks no provider
 anything. Each release is on the pass and
-[reaches the operators once](../../operations.md#claims-with-nothing-working-on-them).
+[reaches the operators once](../why-work-is-not-starting.md#claims-with-nothing-working-on-them).
 
 A stoppage the harness tried to deliver and gave up on is not restated by every
 pass after that. It is not lost either: the item stays held, undecided on the

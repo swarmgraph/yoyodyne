@@ -139,7 +139,7 @@ something has to remember to write, and the Lead Product Manager's repair once c
 run's branch and worktree were checked and there.
 
 **The same look is what every surface says preservation from.** The hold, the
-[claim audit](../../operations.md#claims-with-nothing-working-on-them) and the note a
+[claim audit](../why-work-is-not-starting.md#claims-with-nothing-working-on-them) and the note a
 release writes on the item, the triage docket entry — as the run stops, and again
 each time the docket is built into the development manager's context — `yoyo
 status`, `yoyo cost`, the Slack sink, the dashboard's item card, and the
@@ -167,7 +167,7 @@ refuse to resume — so its record ends `failed` with no blocker on it while its
 branch sits there exactly as a stoppage's does. Reading only the blocker is what once cost an item a second run: its run's change was
 approved and then stopped short of `main` by a tracker read that timed out, and
 the pull found nothing holding the item. The [claim
-audit](../../operations.md#claims-with-nothing-working-on-them) reads the same endings
+audit](../why-work-is-not-starting.md#claims-with-nothing-working-on-them) reads the same endings
 and leaves such an item's claim alone for the same reason.
 
 **A run that ended `timed out` at its checks is held the same way.** Whether
@@ -349,7 +349,7 @@ otherwise — and the hold and the docket both say the branch is gone and that a
 re-run is the way on, naming the development manager, the harness where her
 decision is waiting to be carried out, or — where the hold has let the item go —
 the next pull. The
-[claim audit](../../operations.md#claims-with-nothing-working-on-them) reads the same
+[claim audit](../why-work-is-not-starting.md#claims-with-nothing-working-on-them) reads the same
 look and gives such a run's claim back once branch and checkout are both gone, so
 where nothing is decided the pull and the audit both let the item go; where a
 re-run is decided the hold is the harness's carry-out, which takes a claim of its

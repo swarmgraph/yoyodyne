@@ -75,7 +75,7 @@ rather than holding a developer slot until somebody types the command. Nothing i
 reconciled afterwards — which is the whole difference between this and killing
 processes, where the run lands cancelled and the work has to be developed again
 from scratch once
-[the claim it left behind](../operations.md#claims-with-nothing-working-on-them) is given back. A
+[the claim it left behind](why-work-is-not-starting.md#claims-with-nothing-working-on-them) is given back. A
 conversation turn is refused
 rather than parked, because there is a person in front of it: saying the same
 thing again once the pause is lifted takes the turn that was refused. `yoyo
