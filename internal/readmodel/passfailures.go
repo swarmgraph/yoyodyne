@@ -29,6 +29,15 @@ func PassFailureOperatorActions(sources Sources) ([]OperatorAction, string) {
 	return actions, problem
 }
 
+// PassFailureOperatorActionsOf is PassFailureOperatorActions from failures the
+// caller already derived from the sweep log with runstate.PassFailuresOf, for
+// a reader that keeps that derivation between its passes rather than reading
+// the whole log again each time. sources.Passes is not read.
+func PassFailureOperatorActionsOf(failures []runstate.PassFailure, sources Sources) ([]OperatorAction, string) {
+	_, actions, problem := passFailureFindings(failures, sources)
+	return actions, problem
+}
+
 // PassFailureKeyPrefix lets a delivery cursor retain these findings when their
 // sweep log cannot be read, without retaining unrelated findings that ended.
 const PassFailureKeyPrefix = "pass-failure:"
@@ -37,11 +46,28 @@ func readPassFailures(sources Sources) ([]Attention, []OperatorAction, string) {
 	if sources.Passes == nil {
 		return nil, nil, ""
 	}
-	passes, unreadable, err := sources.Passes.List()
-	if err != nil || len(unreadable) > 0 {
-		return nil, nil, fmt.Sprintf("product pass failures could not be read whole: %v; %d unreadable sweep line(s)", err, len(unreadable))
+	failures, problem := PassFailuresRead(sources.Passes.List())
+	if problem != "" {
+		return nil, nil, problem
 	}
+	return passFailureFindings(failures, sources)
+}
+
+// PassFailuresRead is the failures one listing of the sweep log holds, or why
+// none can be named: a log not read whole does not establish that a failure
+// ended, so a partial listing names none.
+func PassFailuresRead(passes []runstate.Sweep, unreadable []runstate.UnreadableSweep, err error) ([]runstate.PassFailure, string) {
+	if err != nil || len(unreadable) > 0 {
+		return nil, fmt.Sprintf("product pass failures could not be read whole: %v; %d unreadable sweep line(s)", err, len(unreadable))
+	}
+	return runstate.PassFailuresOf(passes), ""
+}
+
+// passFailureFindings is what the failures the sweep log holds say, with the
+// owner of each read from the report handlings.
+func passFailureFindings(failures []runstate.PassFailure, sources Sources) ([]Attention, []OperatorAction, string) {
 	var handlings []report.Handling
+	var err error
 	if sources.Reports != nil {
 		handlings, err = sources.Reports.Handlings()
 		if err != nil {
@@ -52,7 +78,7 @@ func readPassFailures(sources Sources) ([]Attention, []OperatorAction, string) {
 	watcher := FactoryFlowAgent(sources.ProgramManagers)
 	var entries []Attention
 	var actions []OperatorAction
-	for _, f := range runstate.PassFailuresOf(passes) {
+	for _, f := range failures {
 		if !f.ClearedAt.IsZero() {
 			continue
 		}

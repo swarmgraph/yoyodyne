@@ -44,8 +44,10 @@ import (
 )
 
 // everyRecordListings is where working out what reads every record starts:
-// the store's own walk over its directory.
-var everyRecordListings = []string{"scan", "scanning"}
+// the store's own walks over its directory. keptScanning decodes only the
+// records that changed since its caller last listed them, but it still looks at
+// every record's file on every listing, so its callers are counted here too.
+var everyRecordListings = []string{"scan", "scanning", "keptScanning"}
 
 // everyRecordReadersAllowed is every function outside the list that may read
 // every record, and why: maintenance, and test support nothing the harness
@@ -113,7 +115,7 @@ var everyRecordReaders = []everyRecordSite{
 	{"internal/readmodel/standing.go", "readRunning"},
 	{"internal/readmodel/throughput.go", "ReadThroughput"},
 	{"internal/readmodel/unrunchecks.go", "ReadUnrunChecks"},
-	{"internal/slack/feed.go", "(*HarnessFeed).Poll"},
+	{"internal/slack/keptreadings.go", "(*HarnessFeed).recordedRuns"},
 	{"internal/watchdog/factory.go", "(*FactoryWatch).Check"},
 	{"internal/watchdog/watchdog.go", "(Checker).Check"},
 }
@@ -159,7 +161,7 @@ func TestTheBoundedReadSweepNamesAnAddedReader(t *testing.T) {
 	}
 	ownFiles, ownInfo := typeCheckBounded(t, module, own)
 	readers := everyRecordMethods(ownFiles, ownInfo, module.path)
-	for _, want := range []string{"Recorded", "RecordedReadable", "Prices"} {
+	for _, want := range []string{"Recorded", "RecordedReadable", "RecordedKept", "Prices"} {
 		if _, ok := readers[want]; !ok {
 			t.Errorf("the sweep did not work out that %s reads every record; it found %v", want, readers)
 		}

@@ -50,7 +50,10 @@ func (f *HarnessFeed) failingTaskDeliveries(cursor Cursor, streams map[string]st
 		return nil
 	}
 	streams[failingTaskStream] = struct{}{}
-	failing, problem := readmodel.ReadFailingTasks(*f.Standing)
+	// The same derivation ReadFailingTasks makes, from the sweep log as the last
+	// pass read it where the log has not changed since.
+	read := f.passesOf(f.Standing.Passes)
+	failing, problem := read.failing, read.failingProblem
 	if problem != "" {
 		f.say("whether a recurring task is failing before its first turn could not be read in full: %s", problem)
 		if len(failing) == 0 {
