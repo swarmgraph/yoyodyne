@@ -199,7 +199,7 @@ pass's own: a repair, a re-run, or a merge re-arm she recorded is fired at the
 next pull, under the checks [carrying out her decisions](decisions-and-watching.md#carrying-out-her-decisions) names, and the hold goes with it
 — so an item awaiting carry-out waits on an interval, unless a permanent
 refusal requires her to record a new decision. The fourth is
-[`yoyo reconcile`](../../operations.md#recovering-interrupted-runs)'s: every sweep
+[`yoyo reconcile`](../recovering-interrupted-runs.md)'s: every sweep
 asks the remote again whether it carries a publication the record says is
 unfinished, and where it does — a merge that landed among others, a dropped merge
 somebody then made by hand, a consumed branch somebody removed — the sweep
