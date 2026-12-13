@@ -70,10 +70,11 @@ func (d DocumentPublication) EpicItems() []string {
 }
 
 // AnsweredItems is every work item the document answers: each one its owner said
-// it is the design or ruling for, and the one its latest revision names.
+// it is the design or ruling for, the one its latest revision names, and the one
+// an approval this write recorded names (ApprovalAnswers).
 func (d DocumentPublication) AnsweredItems() []string {
 	var answered []string
-	for _, id := range append(slices.Clone(d.Answers), DocumentAnswers(d.Candidate)) {
+	for _, id := range append(slices.Clone(d.Answers), DocumentAnswers(d.Candidate), ApprovalAnswers(d.Candidate)) {
 		if id = strings.TrimSpace(id); id != "" && !slices.Contains(answered, id) {
 			answered = append(answered, id)
 		}
@@ -350,6 +351,29 @@ func DocumentAnswers(document artifact.ConfirmedDocument) string {
 		return ""
 	}
 	return ReasonAnswers(latest.Reason)
+}
+
+// ApprovalAnswers is the work item a confirmed document's latest approval names
+// by its reason's first word, where that approval is newer than the document's
+// latest revision, so it was recorded by this write rather than carried over
+// from an earlier one; empty otherwise.
+//
+// A write that only places a document in the tree, or only approves it, keeps
+// a short header whose changed line still names the earlier revision's item:
+// a placement is not a revision that says something (artifact.Summary). The
+// approval it records opens with the item that directed the write
+// (artifact.DelegatedApprovalReason), so that is where such a write names it.
+// Only the first word is read, so an approval that mentions an item later in
+// its reason answers nothing.
+func ApprovalAnswers(document artifact.ConfirmedDocument) string {
+	approval, ok := document.Artifact.LatestApproval()
+	if !ok {
+		return ""
+	}
+	if latest, ok := document.Artifact.LatestRevision(); ok && !approval.At.After(latest.At) {
+		return ""
+	}
+	return ReasonAnswers(approval.Reason)
 }
 
 // ReasonAnswers is the work item a revision reason names by its first word, or

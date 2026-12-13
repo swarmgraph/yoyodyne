@@ -47,6 +47,12 @@ package readmodel
 // the first-landing rule whole, so a revision of the architect's naming it
 // still finishes nothing.
 //
+// A write answers an item where its owner named it, or where the item opens the
+// write's reason: its revision's reason, or, for a write that only placed or
+// approved a document already there, the reason of the approval it recorded
+// (runstate.ApprovalAnswers, yoyodyne-cm05). An item a reason mentions only
+// later is not answered.
+//
 // A document that only lists the member as code it covers answers nothing, and
 // a revision written and not landed finishes nothing; the member is then put to
 // the Lead Product Manager as now, with the waiting document named beside it.

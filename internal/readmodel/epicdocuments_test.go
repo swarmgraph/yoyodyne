@@ -228,11 +228,28 @@ func TestAnEndedEpicCountsADocumentOnlyWhereItLandedBeforeTheEnd(t *testing.T) {
 	}
 }
 
+// approvedWith is a write of the Lead Product Manager's that only approved a
+// document already on main, as the brief's placement did: what it answers names
+// the epic, its short header's changed line names an earlier revision's item,
+// and the approval it recorded, newer than that revision, has the reason given.
+func approvedWith(reason string) func(*runstate.State) {
+	return func(run *runstate.State) {
+		run.Document.Owner, run.Document.Answers = domain.RoleProductManager, []string{stateEpic}
+		run.Document.Candidate.Before = "the identity of the copy it approved"
+		run.Document.Candidate.Artifact.Base = &artifact.Summary{Revision: 5,
+			Changed:  artifact.Revision{Action: artifact.ActionAmended, By: domain.RoleProductManager, At: hours(-1), Reason: "yoyodyne-other: an earlier revision"},
+			Approved: &artifact.Approval{Revision: 5, By: artifact.ApproverProductManager, At: hours(1), Reason: reason}}
+	}
+}
+
 // A member a role's conversation carries is finished by any landed write of
 // that role answering it, a revision included, whether the member was closed
-// before or after the write landed. A write of another role still has to be a
-// first landing, a write not landed finishes nothing, and a developer's member
-// stays under the first-landing rule whole (yoyodyne-0qni).
+// before or after the write landed. A write answers it where its owner named
+// it, or where the write's reason, or an approval the write recorded, opens
+// with it, and not where a reason only mentions it later (yoyodyne-cm05). A
+// write of another role still has to be a first landing, a write not landed
+// finishes nothing, and a developer's member stays under the first-landing rule
+// whole (yoyodyne-0qni).
 func TestAMemberAConversationCarriesIsDoneWhenARevisionOfItsRoleLands(t *testing.T) {
 	t.Parallel()
 	member := "Title " + stateTwo + " (" + stateTwo + ")"
@@ -275,6 +292,32 @@ func TestAMemberAConversationCarriesIsDoneWhenARevisionOfItsRoleLands(t *testing
 		}, EpicIntegrated, []string{byConversation}},
 		"another role's revision landed with no run of its own": {domain.ConversationWith(domain.RoleArchitect), hours(2), func(b *stateBench) {
 			b.draftedAs(artifact.WriteRevise, stateTwo)
+			b.landedByHand(hours(1))
+		}, EpicWorking, []string{notLanded}},
+		// The brief's placement item (yoyodyne-sd2t): its only landed write added an
+		// approval whose reason opens with it, while the brief's changed line still
+		// names the earlier revision's item (yoyodyne-cm05).
+		"its role's approval opening with it landed": {domain.ConversationWith(domain.RoleProductManager), hours(2),
+			func(b *stateBench) { b.documentRun(approvedWith(stateTwo + " - approved by the Lead Product Manager")) }, EpicIntegrated, []string{byRun}},
+		"its role's approval names it only later in its reason": {domain.ConversationWith(domain.RoleProductManager), hours(2),
+			func(b *stateBench) {
+				b.documentRun(approvedWith("approved by the Lead Product Manager for " + stateTwo))
+			}, EpicWorking, []string{notLanded}},
+		"an approval opening with it was recorded before the revision that landed": {domain.ConversationWith(domain.RoleProductManager), hours(2),
+			func(b *stateBench) {
+				b.documentRun(func(run *runstate.State) {
+					approvedWith(stateTwo + " - approved by the Lead Product Manager")(run)
+					run.Document.Candidate.Artifact.Base.Approved.At = hours(-2)
+				})
+			}, EpicWorking, []string{notLanded}},
+		"its role's revision landed with no run, its reason opening with it": {domain.ConversationWith(domain.RoleProductManager), hours(2), func(b *stateBench) {
+			b.logged(execution.EventDocumentDrafted, hours(1), map[string]any{"id": rulingWrite,
+				"write": map[string]any{"action": artifact.WriteRevise, "reason": stateTwo + ": places the brief"}})
+			b.landedByHand(hours(1))
+		}, EpicIntegrated, []string{byConversation}},
+		"its role's revision landed with no run, its reason naming it only later": {domain.ConversationWith(domain.RoleProductManager), hours(2), func(b *stateBench) {
+			b.logged(execution.EventDocumentDrafted, hours(1), map[string]any{"id": rulingWrite,
+				"write": map[string]any{"action": artifact.WriteRevise, "reason": "places the brief for " + stateTwo}})
 			b.landedByHand(hours(1))
 		}, EpicWorking, []string{notLanded}},
 	} {

@@ -100,8 +100,9 @@ item is added or joins, or epic mode is turned off, a change still unpublished
 past `triage.stuck_merge_age` is listed again.
 
 A document may be published where the work items it answers include a member of
-an open epic, or the open epic itself. It answers each item its owner listed and
-the one its latest revision names. A refused document stays confirmed and waiting
+an open epic, or the open epic itself. It answers each item its owner listed,
+the one its latest revision names, and the one the approval it recorded names by
+its reason's first word. A refused document stays confirmed and waiting
 with nothing counted against it, and the harness starts it once it is allowed; a
 document run already recorded carries on to its end.
 
@@ -498,7 +499,10 @@ recorded when the Lead Product Manager admitted it, names that role's conversati
 such as `conversation:architect`. Its work can only be documents that role writes,
 so any landed write of that role answering it finishes it, a revision, a placement
 or a retire included, whether the member was closed before or after the write
-landed. For a run, the role is the owner its publication record holds; for a
+landed. A write that only placed or approved a document already there leaves its
+changed line naming the earlier revision's item, so such a write answers the
+member its recorded approval's reason opens with, as well as the items named the
+ways above; a reason that mentions the member only later does not count. For a run, the role is the owner its publication record holds; for a
 document landed with no run, it is the role of the conversation that recorded the
 landing. A member marked with the bare `conversation`, from before markers named a
 role, accepts a write of any management role. A write of another role still has to
