@@ -7,22 +7,22 @@ supports:
 covers:
     - internal/artifact
     - internal/doctree
-checked_at: 64397ec2cb18ab90ea96b5de54484b0f236292c0
+checked_at: 1819be1a566c4e80740a2106ab87c77c2e1b1b88
 built: built
 parent: overview
 status: active
-revision: 9
+revision: 10
 changed:
     action: amended
     by: architect
-    at: 2026-12-12T13:58:19.078313Z
-    reason: 'yoyodyne-huoe: places this part description under the overview. It already names the overview as its parent and links down to every document under it, so the text is unchanged; this revision records the placement the item asks for. Read from main at 64397ec2.'
+    at: 2026-12-13T06:10:48.385492Z
+    reason: 'Report 14fe31f6 on the tree-check fix (yoyodyne-mhnp): this part was 16,378 bytes below its header, 6 short of its 16 KiB limit, so the fix''s two-line update to it failed the document-loading tests in the merge queue. This shortens the opening paragraph by about 1.1 KB, leaving the header-field meanings to the artifact contract and the document identity guide, which already state them. It changes nothing the part says the code does. The tree-check bullet and the link-check line that the fix edits are left word for word, so its change still merges. Read from main at 1819be1a.'
 approved:
     policy: approvals.designs
-    revision: 9
+    revision: 10
     by: harness
-    at: 2026-12-12T13:58:19.078313Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5908, for document-5908.1 under the automatic approval policy
+    at: 2026-12-13T06:10:48.385492Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5928, for document-5928.1 under the automatic approval policy
 ---
 # Documents: how the harness keeps, checks, approves and publishes them
 
@@ -30,7 +30,7 @@ Part of: overview
 
 ## What the part does
 
-The product's governed documents are Markdown files in the folders the project configures: the brief, the goals and the documents saying where the goals stop, the operating rules, the designs, specifications, decision records and part descriptions, the guides in `docs/guides`, written for a person using or running the product, and the overview, the one document at docs/overview.md at the top of the document tree. A document that stopped applying is retired into docs/history, under the folder named after the home it was filed in, where it is kept and never edited. Each opens with a header in YAML naming its id, kind, title, the documents upstream of it, the code it covers, the commit it was last checked against, how much of it is built, the document it sits under, its status, and its revisions and approvals. Every write produces the short header: `revision`, the latest revision's number counting from zero; `changed`, the latest revision that said something, with who made it, when, why and, for the brief and goals, the intent (a revision that only gives goals their identifiers never replaces it, and nor does a placement); `amended`, the latest amendment, supersession or retirement where that is not the changed one; `approved`, the latest approval with the revision it names; and `since`, how many revisions after that approval changed what was approved without being delegated. The stale report reads `changed` and `amended`, and says where an older amendment's reason is; the approval state reads `approved` and `since`. A header written before the short form, listing every revision and approval, still reads, and the next write of that document shortens it. A design, specification, decision, part description or guide carries `built`, one of proposed, partly built or built, and any other value is refused; a revision that leaves it out keeps it. `parent` names the one existing document this one sits under; a revision that leaves it out keeps it, and every write puts a `Part of:` line under the title naming the chain of parent ids from the top. A revision that moves `parent` or `built`, whose text below the header is what it was apart from the `Part of:` line, and whose header differs in nothing else but its form, is recorded as a placement: it raises `revision`, leaves `changed` and `amended` as they were and does not count in `since`, so placing a document never makes what names it read as out of date. The store decides this itself, whatever the write was called. A document sent again with nothing changed, `parent` and `built` included, is an ordinary revision: it replaces `changed`, which is how an owner records reading what changed upstream and finding nothing to change, and it clears the document from the stale report. This part is the only code that reads that header and keeps it.
+The product's governed documents are Markdown files in the folders the project configures: the brief, the goals and the documents saying where the goals stop, the operating rules, the designs, specifications, decision records and part descriptions, the guides in `docs/guides`, written for a person using or running the product, and the overview at docs/overview.md, the top of the document tree. A document that stopped applying is retired into docs/history, under the folder named after its home, and is never edited there. Each opens with a header in YAML naming its id, kind, title, the documents upstream of it, the code it covers, the commit it was last checked against, `built`, `parent`, its status, and the short record of its revisions: `revision`, `changed`, `amended`, `approved` and `since`, whose meanings [the artifact contract](../designs/artifact-contract.md) and [document identity](../guides/documents/document-identity.md) set out. A header in the older long form still reads, and the next write shortens it. `built` is one of proposed, partly built or built, and is carried by designs, specifications, decisions, part descriptions and guides; a revision that leaves out `built` or `parent` keeps it, and every write puts a `Part of:` line under the title naming the chain of parent ids from the top. A revision that moves only `parent` or `built`, whose text below the header is unchanged apart from the `Part of:` line, is recorded as a placement: it raises `revision` but leaves `changed` and `amended` as they were and does not count in `since`, so placing a document never makes what names it read as out of date. The store decides this itself, whatever the write was called. A document sent again with nothing changed is an ordinary revision: it replaces `changed`, which is how an owner records finding nothing to change, and clears the document from the stale report. This part is the only code that reads that header and keeps it.
 
 Writing, approving and landing a document are described in [Writing, approving and publishing documents](writing-and-publishing-documents.md), the part description filed beside this one, which checks each write and then records it through the store described here.
 
