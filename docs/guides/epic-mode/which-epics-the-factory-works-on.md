@@ -265,7 +265,7 @@ when it was first refused, and when it was last refused, which is brought up to
 date at most every ten minutes while the reason stays the same. Recording one
 spends nothing, and it is not a report. An entry is taken away when the item
 starts, when it may start because you added it or it joined, when epic mode is turned off,
-and, after the item closes, by the next [`yoyo reconcile`](../../operations.md#recovering-interrupted-runs).
+and, after the item closes, by the next [`yoyo reconcile`](../recovering-interrupted-runs.md).
 A refused document has one entry of its own, whatever it answers, which a newer
 revision updates. It is taken away when a run of the document starts or may
 start, when the document is withdrawn, handed back or otherwise settled, and when

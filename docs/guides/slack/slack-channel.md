@@ -428,7 +428,7 @@ acceptance rules out.
 A run in flight quiets it as well, and only while that run is
 still moving. That distinction is the difference between this working and not:
 a killed run leaves a record saying it is in flight until
-[`yoyo reconcile`](../../operations.md#recovering-interrupted-runs) settles it, so
+[`yoyo reconcile`](../recovering-interrupted-runs.md) settles it, so
 reading "in flight" as "working" would silence the watchdog for exactly the
 crash it is watching for. What separates the two is the run's own record — a
 working run stamps every provider event onto it as it goes — so a run whose

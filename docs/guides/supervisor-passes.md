@@ -78,7 +78,7 @@ Each pass takes sixteen steps, in this order, and each is recorded:
   to remove the index file by hand. The step names each record that could not
   be read, which is not a failure of the step: see
   [one run record that will not read](../operations.md#one-run-record-that-will-not-read).
-- **reconcile** — [`yoyo reconcile`](../operations.md#recovering-interrupted-runs), run from the
+- **reconcile** — [`yoyo reconcile`](recovering-interrupted-runs.md), run from the
   supervisor's own binary: it settles what interrupted runs left behind,
   converges the checkout and the worktrees, and takes the
   [stall reading](../operations.md#when-nothing-happened-at-all). The pull requests waiting
