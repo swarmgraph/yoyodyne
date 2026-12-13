@@ -3,18 +3,18 @@ id: overview
 kind: overview
 title: 'Yoyodyne: what it is, who it serves, and its parts'
 status: active
-revision: 2
+revision: 3
 changed:
     action: amended
     by: architect
-    at: 2026-12-12T10:54:30.926436Z
-    reason: 'yoyodyne-huoe: the v1 harness design is to be placed under the overview, and the overview did not link down to it, so a child would sit under a parent that does not name it. One paragraph in ''Who does what'' now links to it; nothing else on the page changes. Written from main e28fab14.'
+    at: 2026-12-13T09:55:02.626813Z
+    reason: 'Splitting the documents part description (yoyodyne-hqe8), step 3 of 3: the new part description for the tree check and the link check landed on main at fe5e632f, and the overview, its parent, gains the one line linking down to it. The other two lines of the section are unchanged.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-12T10:54:30.926436Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5871, for document-5871.1 under the automatic approval policy
+    at: 2026-12-13T09:55:02.626813Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5950, for document-5950.1 under the automatic approval policy
 ---
 # Yoyodyne
 
@@ -68,6 +68,7 @@ Each part below has a description saying how that part of the code works now, an
 ### Documents
 
 - [Documents](parts/documents.md) says how the governed documents are kept: their kinds and homes, the header each carries, the tree under this page, and the history folder where a document that stopped applying is kept and never edited.
+- [The tree check and the link check](parts/tree-and-link-checks.md) hold every document to its place in the tree under this page and to the size limit for its level, and make sure every link in the documents leads to a file and heading that are there.
 - [Writing, approving and publishing documents](parts/writing-and-publishing-documents.md) says how a role's document is checked, approved under the project's settings, and landed through a reviewed run of its own.
 
 ### Talking to the roles, and seeing what they do
