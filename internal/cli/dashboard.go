@@ -89,7 +89,7 @@ func serveDashboard(ctx context.Context, args []string, stdout, stderr io.Writer
 	// request. They are opened again on every request after that, because a
 	// dashboard left running for a week must not go on serving a state root
 	// that has since stopped being readable.
-	reader := dashboardReader{configPath: *configPath, checkLaunches: &readmodel.CheckLaunchMemo{}}
+	reader := dashboardReader{configPath: *configPath, checkLaunches: &readmodel.CheckLaunchMemo{}, kept: &readmodel.KeptReadings{}}
 	if err := reader.ready(); err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
@@ -441,6 +441,10 @@ type dashboardReader struct {
 	// heavy checks between the delivery readings, which are taken every
 	// minute (readmodel.CheckLaunchMemo). Nil reads every log every time.
 	checkLaunches *readmodel.CheckLaunchMemo
+	// kept is what the standing, built every ten seconds, keeps of the run
+	// records, the sweep log and the cost log between its builds
+	// (readmodel.KeptReadings). Nil reads every record every time.
+	kept *readmodel.KeptReadings
 }
 
 // ready opens what the reading needs and closes nothing else: the configuration,
@@ -470,7 +474,7 @@ func (r dashboardReader) Standing(ctx context.Context) (readmodel.Standing, erro
 	if err := r.ready(); err != nil {
 		return readmodel.Standing{}, err
 	}
-	return readmodel.ReadStanding(ctx, standingSources(r.configPath)), nil
+	return readmodel.ReadStanding(ctx, r.kept.Over(standingSources(r.configPath))), nil
 }
 
 // The readers the throughput and the work item are handed are the terminal's

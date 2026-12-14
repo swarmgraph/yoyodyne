@@ -7,6 +7,7 @@ package runstate
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -66,6 +67,37 @@ func TestOnlyTheQueuesWorkerWritesALanding(t *testing.T) {
 	read, found, err := store.Landing(mainQueue, entry.EntryID)
 	if err != nil || !found || read.RunID != entry.RunID || read.Publication != entry.Publication || len(read.Attempts) != 1 {
 		t.Fatalf("Landing() = %#v, %v, %v", read, found, err)
+	}
+}
+
+// A queue opened once for its landings reads each entry's landing as Landing
+// reads it: none where nothing is recorded, the record where one is, and a
+// refusal for a name that is not an entry's.
+func TestAQueueOpenedForItsLandingsReadsThemAsLandingDoes(t *testing.T) {
+	t.Parallel()
+
+	store := newMergeQueueStore(t, t.TempDir())
+	entry := admittedEntry(t, store)
+	landings, err := store.OpenLandings(mainQueue)
+	if err != nil {
+		t.Fatalf("OpenLandings() error = %v", err)
+	}
+	defer landings.Close()
+	if _, found, err := landings.Landing(entry.EntryID); err != nil || found {
+		t.Fatalf("Landing() = found %t, %v; want none recorded", found, err)
+	}
+	landing := NewMergeQueueLanding(entry)
+	landing.Attempts = []MergeQueuePromotionAttempt{intendedAttempt(entry.EntryID, 1)}
+	if err := store.RecordLanding(workerLease(t, store, mainQueue), mainQueue, landing); err != nil {
+		t.Fatal(err)
+	}
+	opened, found, err := landings.Landing(entry.EntryID)
+	want, wantFound, wantErr := store.Landing(mainQueue, entry.EntryID)
+	if err != nil || wantErr != nil || !found || !wantFound || !reflect.DeepEqual(opened, want) {
+		t.Fatalf("Landing() through the opened queue = %#v, %t, %v; want %#v, %t, %v", opened, found, err, want, wantFound, wantErr)
+	}
+	if _, _, err := landings.Landing("not-an-entry"); err == nil {
+		t.Fatal("Landing() of a name that is not an entry's was not refused")
 	}
 }
 

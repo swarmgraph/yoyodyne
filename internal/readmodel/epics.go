@@ -60,11 +60,14 @@ type itemRuns interface {
 type epicRecords struct {
 	stateRoot string
 	product   domain.ProductID
+	// kept, where set, is what the surface building the standing keeps between
+	// its builds, which the cost of each epic is read through (KeptReadings).
+	kept *KeptReadings
 }
 
 // NewEpicRecords reads one product's records under a state root.
 func NewEpicRecords(stateRoot string, product domain.ProductID) EpicRecords {
-	return epicRecords{stateRoot, product}
+	return epicRecords{stateRoot: stateRoot, product: product}
 }
 
 func (e epicRecords) Named() (epicscope.Record, error) {
@@ -85,6 +88,9 @@ func (e epicRecords) Progress(record epicscope.Record) (epicprogress.View, strin
 }
 
 func (e epicRecords) Cost(view epicprogress.View, epic epicscope.Epic) (epiccost.Standing, error) {
+	if e.kept != nil {
+		return e.kept.cost(e, view, epic)
+	}
 	return epiccost.Read(e.stateRoot, e.product, view, epic)
 }
 

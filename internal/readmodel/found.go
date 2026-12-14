@@ -3,6 +3,7 @@ package readmodel
 import (
 	"context"
 	"fmt"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -155,4 +156,46 @@ func LookForPrices(ctx context.Context, remains Remains, recorded Recorded, pric
 			price.Remains = found.DescribeRemains()
 		}
 	}
+}
+
+// BranchListing is a repository that can list every local branch at once and
+// answer a run's look from that list. It is satisfied by *gitworktree.Manager,
+// with the questions a named epic asks of the same repository beside it.
+type BranchListing interface {
+	Remains
+	TargetContents
+	DocumentFirstLandings
+	LocalBranches(ctx context.Context) (map[string]bool, error)
+	SurvivesAmong(worktree gitworktree.Worktree, branches map[string]bool) (gitworktree.Survival, error)
+}
+
+// oneLook is the repository as one reading looks in it: every stopped run's
+// branch is answered from one listing of the branches, made the first time a
+// run is looked at, rather than by a Git command per run. A reading looks at
+// every stopped run the product has kept, which on a product with thousands of
+// runs was thousands of Git commands and most of a build's time. A listing
+// that fails leaves each look to ask Git itself, as it did before.
+type oneLook struct {
+	BranchListing
+	once     sync.Once
+	branches map[string]bool
+	err      error
+}
+
+func (l *oneLook) Survives(ctx context.Context, worktree gitworktree.Worktree) (gitworktree.Survival, error) {
+	l.once.Do(func() { l.branches, l.err = l.BranchListing.LocalBranches(ctx) })
+	if l.err != nil {
+		return l.BranchListing.Survives(ctx, worktree)
+	}
+	return l.BranchListing.SurvivesAmong(worktree, l.branches)
+}
+
+// lookingOnce is the sources with the repository answering one reading's looks
+// from one listing of its branches (oneLook). A repository that cannot list
+// them is used as it is.
+func (s Sources) lookingOnce() Sources {
+	if listing, ok := s.Remains.(BranchListing); ok {
+		s.Remains = &oneLook{BranchListing: listing}
+	}
+	return s
 }

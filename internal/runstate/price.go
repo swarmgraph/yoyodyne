@@ -650,7 +650,16 @@ func (s *Store) Price(workItemID string) (ItemPrice, error) {
 	if id == "" {
 		return ItemPrice{}, errors.New("a work item is required to price it")
 	}
-	states, err := s.scan("recorded", func(state State) bool { return state.PricedAgainst() == id })
+	keep := func(state State) bool { return state.PricedAgainst() == id }
+	// A store opened for one reading prices from the reading's one listing of
+	// every record, which it makes once however many runs it prices. Where that
+	// listing read past a record, the scan below is what refuses over it.
+	if s.reading != nil {
+		if recorded, err := s.Recorded(); err == nil && len(s.ReadPast()) == 0 {
+			return s.price(id, filterStates(recorded, keep)), nil
+		}
+	}
+	states, err := s.scan("recorded", keep)
 	if err != nil {
 		return ItemPrice{}, err
 	}
@@ -770,7 +779,7 @@ func (s *Store) priceRun(state State) RunPrice {
 		run.Unknown = err.Error()
 		return run
 	}
-	scanned, err := scanEventSpend(path)
+	scanned, err := s.memo.eventSpend(path)
 	if err != nil {
 		run.Unknown = err.Error()
 		return run

@@ -354,7 +354,7 @@ func (s *Store) chargeQueueReviews(run *RunPrice, state State) {
 		missing = append(missing, problem)
 	}
 	for _, charge := range charges {
-		scanned, err := scanEventSpend(filepath.Join(events, mergeQueueEventLogName(charge.Stream)))
+		scanned, err := s.memo.eventSpend(filepath.Join(events, mergeQueueEventLogName(charge.Stream)))
 		if err != nil || scanned.spend.Invocations() == 0 {
 			if charge.Sessioned {
 				reason := "its event log holds no invocation to price"

@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 )
 
 // FileStamp is what says a file is the one an earlier reading saw: the same
@@ -194,4 +195,130 @@ func (s *ConversationStore) EventLogStamp(conversationID string) (FileStamp, boo
 		return FileStamp{}, false, err
 	}
 	return StampFile(path)
+}
+
+// RecordMemo is what Read decoded of each run record, kept between readings by
+// a reader that builds the same picture again every few seconds: the
+// dashboard's standing. Every reading still looks at every record's file, as
+// often as it did, but decodes only the records whose files changed since an
+// earlier reading decoded them, by the rule FileStamp says is enough to tell.
+// A record that would not read is kept for no reading, so it is tried again
+// every time, because what refused it may have passed.
+//
+// It holds every record its readings decoded, which is about as much memory as
+// one reading allocates. It is safe for concurrent use, and it is for one
+// product's run store: a memo handed to two stores would answer one store's
+// run from the other's directory.
+type RecordMemo struct {
+	mu   sync.Mutex
+	kept map[string]keptRecord
+	// spends is what pricing a run read of each event log, by the log's path:
+	// a run's own log and each merge queue review log charged to it. An event
+	// log is only appended to, so a log whose stamp is unchanged prices the
+	// same.
+	spends map[string]keptSpend
+	// decoded is how many records readings through the memo have read from
+	// disk since it was made.
+	decoded int
+}
+
+// Remembering is a store over the same records whose Read takes each record
+// from memo where its file is the one memo last decoded. Every listing over
+// it reads through Read, so they all decode only what changed. The states it
+// returns share what they hold with memo, so a caller must not change them;
+// the readings it is for show runs and change none.
+func (s *Store) Remembering(memo *RecordMemo) *Store {
+	remembering := *s
+	remembering.memo = memo
+	return &remembering
+}
+
+// Decoded is how many run records readings through the memo have read from
+// disk rather than taken from it, since it was made.
+func (m *RecordMemo) Decoded() int {
+	if m == nil {
+		return 0
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.decoded
+}
+
+// read is Read through the memo. The stamp is taken before the record is
+// read, so a record replaced between the two is stamped older than what was
+// decoded and is read again next time, never kept past a change.
+func (m *RecordMemo) read(s *Store, runID string) (State, error) {
+	path, err := s.statePath(runID)
+	if err != nil {
+		return State{}, err
+	}
+	stamp, found, stampErr := StampFile(path)
+	stamped := stampErr == nil && found
+	m.mu.Lock()
+	if previous, held := m.kept[runID]; held && stamped && previous.stamp.Same(stamp) {
+		m.mu.Unlock()
+		return previous.state, nil
+	}
+	m.decoded++
+	m.mu.Unlock()
+	state, err := s.load(runID, true)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err != nil || !stamped {
+		delete(m.kept, runID)
+		return state, err
+	}
+	if m.kept == nil {
+		m.kept = map[string]keptRecord{}
+	}
+	m.kept[runID] = keptRecord{stamp: stamp, state: state}
+	return state, nil
+}
+
+// keepOnly forgets every record a listing of the whole directory did not find,
+// so what is kept is bounded by the records there are.
+func (m *RecordMemo) keepOnly(listed map[string]bool) {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for runID := range m.kept {
+		if !listed[runID] {
+			delete(m.kept, runID)
+		}
+	}
+}
+
+type keptSpend struct {
+	stamp   FileStamp
+	scanned eventSpend
+}
+
+// eventSpend is scanEventSpend through the memo, and scanEventSpend itself on
+// a nil memo. A log that could not be read is kept for no reading.
+func (m *RecordMemo) eventSpend(path string) (eventSpend, error) {
+	if m == nil {
+		return scanEventSpend(path)
+	}
+	stamp, found, err := StampFile(path)
+	stamped := err == nil && found
+	m.mu.Lock()
+	if previous, held := m.spends[path]; held && stamped && previous.stamp.Same(stamp) {
+		m.mu.Unlock()
+		return previous.scanned, nil
+	}
+	m.mu.Unlock()
+	scanned, err := scanEventSpend(path)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err != nil || !stamped {
+		delete(m.spends, path)
+		return scanned, err
+	}
+	if m.spends == nil {
+		m.spends = map[string]keptSpend{}
+	}
+	m.spends[path] = keptSpend{stamp: stamp, scanned: scanned}
+	return scanned, nil
 }

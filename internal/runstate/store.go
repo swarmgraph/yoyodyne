@@ -86,6 +86,10 @@ type Store struct {
 	// already made (OneReading). It is nil in every store but the ones a
 	// reading opens for itself.
 	reading *oneReading
+	// memo, where it is set, is what earlier readings decoded of each record,
+	// kept between them (Remembering). It is nil in every store but the ones a
+	// reader that builds the same picture every few seconds opens.
+	memo *RecordMemo
 }
 
 type ExistingWorkItemError struct {
@@ -979,6 +983,9 @@ func (s *Store) Load(runID string) (State, error) {
 // lease — so the field this steps over is one nothing here could have saved
 // anyway.
 func (s *Store) Read(runID string) (State, error) {
+	if s.memo != nil {
+		return s.memo.read(s, runID)
+	}
 	return s.load(runID, true)
 }
 
@@ -1341,6 +1348,7 @@ func (s *Store) scanning(label string, keep func(State) bool, readPast bool) ([]
 	}
 	states := make([]State, 0)
 	var unreadable []Unreadable
+	listed := make(map[string]bool, len(entries))
 	for _, entry := range entries {
 		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
 			continue
@@ -1352,6 +1360,7 @@ func (s *Store) scanning(label string, keep func(State) bool, readPast bool) ([]
 		if !runIDPattern.MatchString(runID) {
 			continue
 		}
+		listed[runID] = true
 		state, err := s.Read(runID)
 		if err != nil && readPast {
 			unreadable = append(unreadable, s.unreadableAt(runID, err))
@@ -1364,6 +1373,9 @@ func (s *Store) scanning(label string, keep func(State) bool, readPast bool) ([]
 			states = append(states, state)
 		}
 	}
+	// A record whose file has gone is not kept for a reading that will never
+	// ask for it again.
+	s.memo.keepOnly(listed)
 	sort.Slice(states, func(i, j int) bool {
 		return states[i].RunID < states[j].RunID
 	})

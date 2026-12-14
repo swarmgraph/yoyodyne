@@ -172,6 +172,13 @@ func Read(stateRoot string, product domain.ProductID, view epicprogress.View, ep
 	if err != nil {
 		return Standing{}, fmt.Errorf("read the cost log: %w", err)
 	}
+	return ReadFrom(stateRoot, product, store, log, view, epic)
+}
+
+// ReadFrom is Read over a run store and a reading of the cost log the caller
+// already holds, for a caller that reads the cost of every open epic at once
+// and keeps what it read between readings.
+func ReadFrom(stateRoot string, product domain.ProductID, store *runstate.Store, log runstate.SpendLog, view epicprogress.View, epic epicscope.Epic) (Standing, error) {
 	wakes, err := epicwake.Read(stateRoot, product)
 	if err != nil {
 		return Standing{}, err
