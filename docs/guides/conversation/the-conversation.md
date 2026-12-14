@@ -230,7 +230,7 @@ was refused and why at the start of its next turn, or in the same message where
 that message is already handing it results, so it can send the block again
 corrected. Where a recurring task's pass took the turn, the refusal is written
 onto the pass's record beside what the pass decided, which is what
-[`yoyo sweeps`](../../operations.md#reading-what-the-recurring-tasks-found) reads.
+[`yoyo sweeps`](../reading-what-the-recurring-tasks-found.md#reading-what-the-recurring-tasks-found) reads.
 
 ## Bringing it an idea rather than a work item
 

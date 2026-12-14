@@ -594,7 +594,7 @@ item's place in what the pass was handed, and the role's reason or `no reason
 given`. Only a pass that answered with its account writes one: a pass handed
 nothing, one that took no turn, and one that failed before giving its account
 leave no note on any item, and their own records in
-[`yoyo sweeps`](../operations.md#reading-what-the-recurring-tasks-found) say what happened.
+[`yoyo sweeps`](reading-what-the-recurring-tasks-found.md#reading-what-the-recurring-tasks-found) say what happened.
 `yoyo status <item>` ends with the last pass that was handed the item — which
 task, when, its place in the order, and whether that pass took it — and the
 dashboard's item card says the same under **Last pass**.
