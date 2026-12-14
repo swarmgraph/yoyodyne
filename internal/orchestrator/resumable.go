@@ -1,6 +1,10 @@
 package orchestrator
 
-import "github.com/mason-bryant/yoyodyne/internal/runstate"
+import (
+	"reflect"
+
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
+)
 
 // resumeShapes is every shape of in-flight run Pipeline.Run takes up again
 // when it adopts one, each a predicate on the run's record alone. A run that
@@ -36,6 +40,11 @@ var resumeShapes = []func(runstate.State) bool{
 	// owed what it was doing when the drain stopped it.
 	stoppedProviderIsResumable,
 	stoppedForRedeployIsResumable,
+	// A run whose process died inside a developer launch on its slot's pair is
+	// owed that launch settled and its operation carried on (developerrouting.go).
+	// Nothing was written to say so, so a caller writing a stop for a process it
+	// knows is gone still writes it on such a run (saysHowItIsContinued).
+	launchInterruptedIsResumable,
 	// A run put back at its checks after the check stage's time limit, and a
 	// run inside its repair loop, are continued at the step their record names.
 	continuedAtCheckStage,
@@ -52,6 +61,23 @@ var resumeShapes = []func(runstate.State) bool{
 // resumable reports whether Pipeline.Run may take up this in-flight run from
 // its record: whether it matches one of resumeShapes.
 func resumable(state runstate.State) bool {
+	return matchesShape(state, nil)
+}
+
+// saysHowItIsContinued reports whether the run's record carries something
+// written to say how it is continued: one of resumeShapes other than
+// launchInterruptedIsResumable. A launch interrupted by its process dying left
+// nothing written, and a process still working leaves the same record, so a
+// caller that writes a stop for a process it knows is gone
+// (PreserveRunsOfForcedHost) asks this rather than resumable, and writes its
+// stop on such a run.
+func saysHowItIsContinued(state runstate.State) bool {
+	return matchesShape(state, launchInterruptedIsResumable)
+}
+
+// matchesShape reports whether the run matches one of resumeShapes, leaving out
+// the one shape named by except where it is given.
+func matchesShape(state runstate.State, except func(runstate.State) bool) bool {
 	// A run that resolves a team branch conflict hands its merge to the update
 	// and is never a change for the pipeline to promote, so whatever paused it,
 	// Run does not take it up (teambranchresolve.go).
@@ -59,6 +85,9 @@ func resumable(state runstate.State) bool {
 		return false
 	}
 	for _, shape := range resumeShapes {
+		if except != nil && reflect.ValueOf(shape).Pointer() == reflect.ValueOf(except).Pointer() {
+			continue
+		}
 		if shape(state) {
 			return true
 		}

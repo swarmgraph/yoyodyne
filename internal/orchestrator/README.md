@@ -351,7 +351,12 @@ run's logical operation (`beginDeveloperOperation`), reserves and gates each
 attempt (`prepareDeveloperAttempt`, `Pipeline.EndpointLimits` for a primary
 already known to be limited), records how it ended (`finishDeveloperAttempt`),
 and on a classified usage limit makes the operation's one switch
-(`switchDeveloperEndpoint`), which rewrites those fields to the alternate. The
+(`switchDeveloperEndpoint`), which rewrites those fields to the alternate. A
+run whose process died inside one of those launches is one `Pipeline.Run`
+takes up (`launchInterruptedIsResumable`, one of `resumeShapes` in
+`resumable.go`), and its `develop` settles the launch first. The supervisor's
+stop for a watch session it killed still covers such a run: it asks
+`saysHowItIsContinued`, which is the same list without that one shape. The
 slot comes from the scheduler on the run's context (`withDeveloperSlot`). Every
 developer run records a slot, pair or none: a run started with none named on
 its context, as a re-run decision starts one, takes the first free slot in the

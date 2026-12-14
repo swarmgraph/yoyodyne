@@ -144,7 +144,18 @@ pair records nothing more and runs exactly as it would in a project with none.
   began is launched again under its own identity, one that stopped without a
   result is recorded as interrupted, and one that may still be running is
   waited for, for up to two minutes, after which the run stops with the reason,
-  its work kept, rather than launching beside it.
+  its work kept, rather than launching beside it. A run whose harness was
+  killed partway through a launch is taken up again by `yoyo run <item>`, or
+  by a watching `yoyo work` session once the development manager decides to
+  continue it. Whichever takes it up does this settling before anything else,
+  then carries the same operation on, on the endpoint it was on, with nothing
+  spent or given back and no second switch. `yoyo reconcile` reaching such a
+  run first settles it as it settles any run whose process died: it keeps the
+  change and the run's files, records the stop, and lists the run for the
+  development manager, launching nothing and changing no attempt, switch or
+  allowance. A watch session the supervisor had to kill is different: the
+  supervisor records a stop on each of its runs at a developer step, these
+  included, and the session that comes back continues them.
 - **One switch per operation, for a usage limit only.** When the provider
   refuses the primary for its usage limit, the operation moves to the alternate
   at once, without waiting the limit out, provided `enabled` is true. Where the

@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -87,6 +88,16 @@ func resumableRuns() map[string]runstate.State {
 	redeploy.RedeployStop = &runstate.RedeployStop{Phase: runstate.PhaseChecking, At: at}
 	runs["stoppedForRedeployIsResumable"] = redeploy
 
+	launch := preservedRun(runstate.PhaseDeveloping)
+	launch.Routing = &runstate.RunRouting{
+		Developer: &runstate.RoutingSnapshot{Slot: 1, Explicit: true},
+		Operations: []runstate.RoutedOperation{{
+			ID: "op-1", Role: domain.RoleDeveloper, Kind: runstate.OperationDevelop,
+			Attempts: []runstate.InvocationAttempt{{ID: "att-1", State: runstate.AttemptLaunched, LaunchedAt: &at}},
+		}},
+	}
+	runs["launchInterruptedIsResumable"] = launch
+
 	checks := preservedRun(runstate.PhaseChecking)
 	checks.CheckStageContinuations = []runstate.CheckStageContinuation{{}}
 	runs["continuedAtCheckStage"] = checks
@@ -153,8 +164,19 @@ func TestResumableRefusesWhatNoShapeRecognizes(t *testing.T) {
 	refusedRecovery := preservedRun(runstate.PhaseDeveloping)
 	refusedRecovery.RecoveryContinuation = &runstate.RecoveryContinuation{Action: runstate.RecoverContinue, Refused: "no"}
 
+	settledLaunch := preservedRun(runstate.PhaseDeveloping)
+	settledLaunch.Routing = &runstate.RunRouting{
+		Developer: &runstate.RoutingSnapshot{Slot: 1, Explicit: true},
+		Operations: []runstate.RoutedOperation{{
+			ID: "op-1", Role: domain.RoleDeveloper, Kind: runstate.OperationDevelop,
+			Attempts: []runstate.InvocationAttempt{{ID: "att-1", State: runstate.AttemptEnded, LaunchedAt: &at,
+				Ended: &runstate.AttemptEnding{Classification: "served", Termination: runstate.TerminationConfirmed}}},
+		}},
+	}
+
 	for name, run := range map[string]runstate.State{
 		"a run with nothing on its record":             preservedRun(runstate.PhaseDeveloping),
+		"a routed run whose every launch has ended":    settledLaunch,
 		"a run parked on a tracker write":              writePark,
 		"a paused run with no worktree":                noWorktree,
 		"an ended run carrying a usage-limit pause":    ended,
@@ -267,6 +289,23 @@ func TestEveryPauseMarkerIsConsideredByResumable(t *testing.T) {
 			if !listed[function.Name.Name] {
 				t.Errorf("%s declares %s, a pause kind resumable does not consider: add it to resumeShapes in resumable.go", name, function.Name.Name)
 			}
+		}
+	}
+}
+
+// A run whose process died inside a routed launch is taken up again, being one
+// of resumeShapes, but nothing written on it says how it is continued, so a
+// stop for a process known to be gone is still written on it. Every other
+// shape says so itself.
+func TestOnlyAnInterruptedLaunchIsResumableWithoutSayingHowItIsContinued(t *testing.T) {
+	t.Parallel()
+	for name, run := range resumableRuns() {
+		want := name != "launchInterruptedIsResumable"
+		if got := saysHowItIsContinued(run); got != want {
+			t.Errorf("saysHowItIsContinued(%s's run) = %t, want %t", name, got, want)
+		}
+		if !resumable(run) {
+			t.Errorf("resumable(%s's run) = false", name)
 		}
 	}
 }
