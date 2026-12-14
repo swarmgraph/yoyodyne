@@ -7,22 +7,22 @@ supports:
 covers:
     - internal/readmodel/emptyslots.go
     - internal/cli/schedule.go
-checked_at: 9dab362bb52aa9b78d3e89e728b5279ce19a7e1f
-built: proposed
+checked_at: 58ff2c7c3ed8d0aa88d06f77af41fbd618fa15ce
+built: built
 parent: forward-progress
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-14T03:03:32.640041Z
-    reason: Rules on the scheduler-stall item (yoyodyne-yrcv). The previous copy failed the document check because its code list named files its parent forward-progress does not list; the list is now the two the parent lists, and the text still names all five files.
+    at: 2026-12-14T04:47:51.309129Z
+    reason: The scheduler-stall fix (yoyodyne-yrcv) builds everything this design decides, so it moves from proposed to built and names the one extra file the fix changed.
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-14T03:03:32.640041Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5968, for document-5968.1 under the automatic approval policy
+    at: 2026-12-14T04:47:51.309129Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5988, for document-5988.1 under the automatic approval policy
 ---
 Part of: overview > status-and-factory-health > forward-progress
 
@@ -69,3 +69,5 @@ The 1.9 to 4.3 minutes between a chain piece closing and the next piece starting
 - The scheduler's own check is unchanged.
 
 The item's first point of done is met by the developer's diagnosis above. Its third point, recording which step the loop is in, is not needed, because the records showed the cause.
+
+The scheduler-stall fix (yoyodyne-yrcv) built all of this. Besides the files named above, it also changed `internal/orchestrator/schedule.go` to start each pull by writing down its time, so a reviewer of later changes to how a pull begins should check that file too.
