@@ -1057,6 +1057,10 @@ func (p preparedChat) open(ctx context.Context, hold *runstate.ConversationHold,
 		// Where a finding the Lead Product Manager admits naming an open epic is
 		// recorded for its judgment.
 		EpicFindings: conversationEpicFindings(parts),
+		// Where a close naming the item that delivered a member checks that item's
+		// own landed change, as epic status reads it, and records the tie.
+		EpicTies:     conversationEpicTies(parts),
+		ItemLandings: readmodel.ItemLandings{Sources: func() readmodel.Sources { return standingSources(parts.configPath) }},
 		// Feedback on a delivered epic's members, which waits on the Lead Product
 		// Manager and is put in front of each of her turns.
 		EpicFeedback: epicFeedbackOf{parts},
@@ -2233,6 +2237,17 @@ func conversationEpicCorrections(parts components) chat.EpicCorrections {
 // an open epic is recorded, or nil where it cannot be opened, which refuses such a
 // finding.
 func conversationEpicFindings(parts components) chat.EpicFindings {
+	store, err := parts.epicProgress()
+	if err != nil {
+		return nil
+	}
+	return store
+}
+
+// conversationEpicTies is the epics' progress, where a tie of a member to the
+// item that delivered it is written, or nil where it cannot be opened, which
+// refuses every close naming one.
+func conversationEpicTies(parts components) chat.EpicTies {
 	store, err := parts.epicProgress()
 	if err != nil {
 		return nil

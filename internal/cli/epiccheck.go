@@ -61,11 +61,18 @@ func (e epicChecks) Owed(ctx context.Context) (bool, error) {
 	return len(due) > 0, err
 }
 
+// dueCheck is an epic whose check is owed, and each member status counted done
+// by a tie to the item that delivered it, at the same reading.
+type dueCheck struct {
+	epicscope.Epic
+	delivered map[string]readmodel.EpicLandedCommit
+}
+
 // due is each open epic whose check the harness owes, from the same reading of
 // where the epic stands that status shows. That reading is built only where an
 // open epic's own records say a check may be owed (mayBeDue), so an idle pull
 // does not rebuild the whole standing.
-func (e epicChecks) due(ctx context.Context) ([]epicscope.Epic, error) {
+func (e epicChecks) due(ctx context.Context) ([]dueCheck, error) {
 	record, err := epicscope.Read(e.parts.stateRoot, e.parts.config.Product.ID)
 	if err != nil || !record.On() {
 		return nil, err
@@ -84,10 +91,16 @@ func (e epicChecks) due(ctx context.Context) ([]epicscope.Epic, error) {
 	if standing.Epics == nil {
 		return nil, nil
 	}
-	var due []epicscope.Epic
+	var due []dueCheck
 	for _, open := range standing.Epics.Open {
 		if epic, named := record.Named(open.WorkItemID); named && epic.Open() && open.CheckDue() {
-			due = append(due, epic)
+			owed := dueCheck{Epic: epic, delivered: map[string]readmodel.EpicLandedCommit{}}
+			for _, landed := range open.Landed {
+				if landed.DeliveredBy != "" {
+					owed.delivered[landed.WorkItemID] = landed
+				}
+			}
+			due = append(due, owed)
 		}
 	}
 	return due, nil
@@ -164,9 +177,10 @@ func (e epicChecks) Check(ctx context.Context) (cost float64, err error) {
 		return e.judge(ctx, request, func(line runstate.Spend) { cost += line.AmountUSD })
 	}
 	var problems []error
-	for _, epic := range due {
+	for _, owed := range due {
+		epic := owed.Epic
 		naming := epicprogress.Of(epic)
-		given, id, err := e.given(ctx, epic)
+		given, id, err := e.given(ctx, epic, owed.delivered)
 		if err == nil {
 			_, _, err = checker.Check(ctx, naming, id, given)
 		}
@@ -355,7 +369,9 @@ func (e epicChecks) runChecks(ctx context.Context, commit string, commands []str
 // given is what the check of epic reads, and the identifier it is made under: the
 // one begun and not finished, with the commits it read, or a new one reading the
 // target branch's head, or each approved head where changes were handed over.
-func (e epicChecks) given(ctx context.Context, epic epicscope.Epic) (epiccheck.Given, string, error) {
+// delivered is each member counted done by its tie, which is given that tie with
+// the tied item's landed change as its own.
+func (e epicChecks) given(ctx context.Context, epic epicscope.Epic, delivered map[string]readmodel.EpicLandedCommit) (epiccheck.Given, string, error) {
 	record, err := epicscope.Read(e.parts.stateRoot, e.parts.config.Product.ID)
 	if err != nil {
 		return epiccheck.Given{}, "", err
@@ -395,6 +411,9 @@ func (e epicChecks) given(ctx context.Context, epic epicscope.Epic) (epiccheck.G
 				title = fmt.Sprintf("%s, part of %s", title, id)
 			}
 			member, handed := memberOf(part, title, runs)
+			if err := e.tiedChange(view, delivered[part], &member); err != nil {
+				return epiccheck.Given{}, "", err
+			}
 			given.Members = append(given.Members, member)
 			given.Environments = append(given.Environments, epiccheck.EnvironmentsPassed(part, runs)...)
 			if handed {
@@ -425,6 +444,25 @@ func (e epicChecks) given(ctx context.Context, epic epicscope.Epic) (epiccheck.G
 		given.Commits = []string{head}
 	}
 	return given, id, nil
+}
+
+// tiedChange gives a member counted done by its tie the tied item's landed change
+// and the reason the closing role gave, and counts the sessions of that item's
+// runs among the member's, since its work is now the epic's.
+func (e epicChecks) tiedChange(view epicprogress.View, counted readmodel.EpicLandedCommit, member *epiccheck.Member) error {
+	tie, tied := view.Tie(member.WorkItemID)
+	if counted.DeliveredBy == "" || !tied || tie.DeliveredBy != counted.DeliveredBy {
+		return nil
+	}
+	member.Delivered = &epiccheck.Delivered{By: tie.DeliveredBy, Commit: counted.Commit, Document: counted.Document, Reason: tie.Reason}
+	runs, err := e.parts.store.Runs(tie.DeliveredBy)
+	if err != nil {
+		return fmt.Errorf("read the runs of %s, which delivered %s: %w", tie.DeliveredBy, member.WorkItemID, err)
+	}
+	for _, run := range runs {
+		member.Sessions = append(member.Sessions, run.ProviderSessionID, run.ReviewSessionID)
+	}
+	return nil
 }
 
 // takenOutEnvironments adds the environments that passed where the harness runs

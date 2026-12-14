@@ -54,6 +54,8 @@ type stateBench struct {
 	// documents is the document runs the run store lists by what they answer
 	// (epicdocuments_test.go); with none, the store cannot list them.
 	documents []runstate.State
+	// ties is each tie the epics' progress holds beside its entries (epictie_test.go).
+	ties []epicprogress.Tie
 }
 
 type budgetedRecords struct {
@@ -198,7 +200,7 @@ func (b *stateBench) remove(id string, at time.Time) {
 func (b *stateBench) write() {
 	b.t.Helper()
 	for name, content := range map[string]any{
-		"epic-progress.json":       epicprogress.Progress{SchemaVersion: 1, ProductID: "yoyodyne", Entries: []epicprogress.Entry{b.entry}},
+		"epic-progress.json":       epicprogress.Progress{SchemaVersion: 1, ProductID: "yoyodyne", Entries: []epicprogress.Entry{b.entry}, Ties: b.ties},
 		"epic-progress-begun.json": epicprogress.Begun{SchemaVersion: 1, ProductID: "yoyodyne", Namings: []epicprogress.Naming{b.entry.Naming}},
 	} {
 		encoded, err := json.Marshal(content)
