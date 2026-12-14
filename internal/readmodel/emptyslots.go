@@ -150,6 +150,13 @@ const EmptySlotsProblemAfter = DefaultStallThreshold
 // EmptySlotsProblemAfter; the forward-progress design keeps it at five minutes.
 const forgeWaitStands = 5 * time.Minute
 
+// NewestWatchSession is newestSession for a reader outside this package: the
+// stall check `yoyo reconcile` takes asks whether the session holding the watch
+// is the one the watch log says is running, before trusting its pull stamp.
+func NewestWatchSession(sessions []runstate.WatchTransition) string {
+	return newestSession(sessions)
+}
+
 // newestSession is the watch session that started last among those that have
 // not recorded a stop, or empty where none has. A session's start is its
 // earliest entry on the log, notes included, since an account of empty slots

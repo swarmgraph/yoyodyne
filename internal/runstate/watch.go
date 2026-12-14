@@ -1082,7 +1082,7 @@ func (s *WatchStore) Lease(sessionID string) (*Lease, bool, error) {
 		return nil, held, err
 	}
 	holder := filepath.Join(s.root, watchHolderFile)
-	if err := s.stampHolder(holder, sessionID); err != nil {
+	if err := s.stampHolder(lease, holder, sessionID); err != nil {
 		return nil, false, errors.Join(err, lease.Release())
 	}
 	lease.holder = holder
@@ -1124,6 +1124,14 @@ type WatchHolder struct {
 	// scheduler has moved. It is empty for a holder from a build older than the
 	// field, or one that carries no revision.
 	Build string `json:"build,omitempty"`
+	// PulledAt is when the holding session began its latest pull, rewritten at
+	// the start of every pull by that session alone (StampPull). It is what a
+	// stall check outside the scheduler dates a wait from, because a pull that
+	// leaves the session's account of itself unchanged writes nothing to the
+	// watch log (docs/designs/dating-a-stall-from-outside-the-scheduler.md). It
+	// is absent before the session's first pull, and from a holder stamped by a
+	// build older than the field.
+	PulledAt *time.Time `json:"pulled_at,omitempty"`
 }
 
 // Holder is the session that stamped itself as watching this product, reported
@@ -1133,7 +1141,8 @@ type WatchHolder struct {
 // refused rather than instead of trying to take one.
 //
 // It is the tolerant door of the two in tolerantread.go. The stamp is written
-// whole by the session that holds the watch and never read to be written back,
+// whole by the session that holds the watch, from what that session remembers
+// writing, and never read to be written back,
 // and its readers — the supervisor naming the scheduler it adopts, the sentence
 // that refuses a second watch — are exactly the ones that meet a session on a
 // newer build than their own.
@@ -1165,7 +1174,39 @@ func (s *WatchStore) Holder() (WatchHolder, bool, error) {
 // stampHolder writes this process's stamp for the watch it now holds. It is
 // replaced by rename rather than written in place, so a reader sees the whole of
 // one stamp or none of it and never half of one.
-func (s *WatchStore) stampHolder(path, sessionID string) error {
+func (s *WatchStore) stampHolder(lease *Lease, path, sessionID string) error {
+	holder := WatchHolder{SessionID: sessionID, PID: os.Getpid(), HeldAt: time.Now().UTC(), Build: buildinfo.Commit()}
+	if err := s.replaceHolder(path, holder); err != nil {
+		return err
+	}
+	lease.watchStamp = &holder
+	return nil
+}
+
+// StampPull records on the holder stamp when this session began its latest
+// pull, keeping everything else the stamp says as it is. Only the session
+// holding the watch writes it, through the lease it took: a lease that is not
+// this store's watch, or that has been let go of, is refused. The stamp is
+// rebuilt from what the lease remembers writing rather than read back from the
+// file, because the holder is read tolerantly and a tolerant read is never
+// written back (tolerantread.go).
+func (s *WatchStore) StampPull(lease *Lease, pulled time.Time) error {
+	path := filepath.Join(s.root, watchHolderFile)
+	if lease == nil || lease.file == nil || lease.holder != path || lease.watchStamp == nil {
+		return errors.New("this process does not hold the watch, so it does not stamp its pulls")
+	}
+	holder := *lease.watchStamp
+	at := pulled.UTC()
+	holder.PulledAt = &at
+	if err := s.replaceHolder(path, holder); err != nil {
+		return err
+	}
+	lease.watchStamp = &holder
+	return nil
+}
+
+// replaceHolder writes a holder stamp whole.
+func (s *WatchStore) replaceHolder(path string, holder WatchHolder) error {
 	temporary, err := os.CreateTemp(s.root, ".watch-holder-*.tmp")
 	if err != nil {
 		return fmt.Errorf("create temporary watch holder: %w", err)
@@ -1176,7 +1217,6 @@ func (s *WatchStore) stampHolder(path, sessionID string) error {
 		temporary.Close()
 		return fmt.Errorf("secure temporary watch holder: %w", err)
 	}
-	holder := WatchHolder{SessionID: sessionID, PID: os.Getpid(), HeldAt: time.Now().UTC(), Build: buildinfo.Commit()}
 	if err := writeJSONFile(temporary, "watch holder", holder); err != nil {
 		temporary.Close()
 		return err

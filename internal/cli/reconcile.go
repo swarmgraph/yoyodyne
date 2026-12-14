@@ -673,6 +673,9 @@ func checkForStall(ctx context.Context, parts components, threshold time.Duratio
 	if err != nil {
 		return nil, err.Error()
 	}
+	// Taken from outside the scheduler, so it is dated from the live scheduler's
+	// latest pull where that session stamped one beside its watch lock, and not
+	// from when that session started, often hours before the work became ready.
 	reading, err := watchdog.Checker{
 		Runs:     parts.store,
 		Sessions: parts.watch,
@@ -693,7 +696,7 @@ func checkForStall(ctx context.Context, parts components, threshold time.Duratio
 		Backlog:   readyBacklog{tracker: parts.tracker(), stateRoot: parts.stateRoot, product: parts.config.Product.ID},
 		Stalls:    stalls,
 		Threshold: threshold,
-	}.Check(ctx)
+	}.CheckFromOutside(ctx, parts.watch)
 	if err != nil {
 		return nil, err.Error()
 	}
