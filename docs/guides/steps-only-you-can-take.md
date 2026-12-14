@@ -37,11 +37,11 @@ This guide is for the operator. It answers which steps are yours, the ones only 
 
 Some of what the roles find can be acted on only by a person: a hook that has to
 go into `.claude/settings.json`, a credential to renew, a setting in a workspace,
-a change to a file the harness may not write. Until 2026-09-19 such a finding
+a change to a file the harness may not write. Such a finding once
 went where every other report went — into [the collected pile](reporting/what-agents-report.md#what-agents-report-and-where-it-reaches-you),
 worked through on the Lead Product Manager's cadence, and from there onto a checklist
 in her conversation that you saw when you asked. Six developer reports of that
-class sat in the pile from 2026-08-17 until the sweep of 2026-09-14 reached
+class sat in the pile for nearly a month until a sweep reached
 them, and the finding it produced reached you a month after the first of them
 was filed, because you asked why.
 
@@ -145,10 +145,10 @@ next `yoyo reconcile` or status reading records that.
   that failed its check: the sweep
   puts that stoppage back on her docket as one nobody has decided about, and
   the note on the item says it is her decision now. Her held work on `yoyo
-  status` counts it under her. Until
-  yoyodyne-ifd.428.54, parking the item and losing the change ended nothing:
-  on 2026-09-28 the escalation of run-95b34031 still named you over
-  yoyodyne-ifd.78 two days after the Lead Product Manager parked it, with
+  status` counts it under her. Before that,
+  parking the item and losing the change ended nothing:
+  one run's escalation still named you over
+  its item two days after the Lead Product Manager parked it, with
   that run's branch and worktree long gone. (Her escalation already carries
   a warning-or-above report into the pile; that report is what she may
   handle as yours, and the finding is the decision rather than the report,
@@ -226,7 +226,7 @@ Where each goes:
    falls among the operator's entries and never folded into `and N things not
    named here`:
    `report-… needs your hand: <what> (found by …; recorded in …)`,
-   `yoyodyne-ifd.272 (<its title>) needs your hand: <the development manager's reason> (found
+   `<item-id> (<its title>) needs your hand: <the development manager's reason> (found
    by the development manager, escalating the stopped run to the operator;
    recorded in …)`, `the architect's batch of 3 proposed changes needs your
    hand: decide amendment-… approve; …`, and for the brake `intake is held, since <trip time>: …;
@@ -279,7 +279,7 @@ path: a run's change carrying it is refused before any check runs or any
 reviewer sees it, whatever wrote it, and that is tested end to end
 (`TestAChangeRewritingTheProductsGoalsIsRefusedWithTheGoalsDocumentNamed` in
 `internal/orchestrator`, with the join to the path `approve` writes pinned
-beside the refusal tests in `internal/cli`). The holds and gate acts live under
+beside the refusal tests in `internal/cli`). The holds and the recorded steps live under
 the state root, outside any worktree, and nothing the harness tests stands between a
 stripped environment and a write there: a developer run enables Claude Code's
 OS-level sandbox over its shell (`sandbox.enabled`, failing if it is
@@ -292,8 +292,8 @@ theirs again.
 manager decides it, and once it is escalated — by her, or by the harness at the
 bound on its own loop — the Lead Product Manager does; you are told, and may
 release it.
-That was not always so: the brake tripped on
-2026-09-02, 09-05, 09-13, 09-17, and 09-19, and each time the line sat held
+That was not always so: the brake tripped five times in under three
+weeks, and each time the line sat held
 until somebody noticed — on the last of them for about two hours, with a free
 developer slot idle. The operator's decision that day, recorded as a directive,
 was that the brake may trip so long as the development manager is always
@@ -349,11 +349,11 @@ harness made, every run that reaches integration meets the same one until a
 person settles the branches, and the brake does not trip on any number of them.
 What tells you is the run's own blocker — the item is stopped with both branch
 positions and the recovery steps, said in its thread at `critical` and put on
-the development manager's docket — and, since `yoyodyne-ifd.428.26`, a record of
+the development manager's docket — and a record of
 the divergence against the product that
 [holds the line by itself](git-maintenance-and-a-diverged-target.md#unwedging-a-target-branch-that-diverged-from-the-forge)
-until the branches converge, so the one refusal is the only run it costs. On
-2026-09-21 three identical diverged-target refusals tripped the brake, which
+until the branches converge, so the one refusal is the only run it costs. Once,
+three identical diverged-target refusals tripped the brake, which
 held the line a second time over the one cause the first blocker had already
 put in front of a person.
 
@@ -435,47 +435,47 @@ as its `role:`, and only while the definition is activated as it stands.
 
 Some work must not start until you have actually done something — read a soak,
 signed a release off, checked a migration against production. Work that reserves
-such a step declares it as a gate, by naming it after `human-gate:` on a line of
+such a step declares it by naming it after `human-gate:` on a line of
 its own, and a workflow definition declares one on a state as `gate:`. Until the
 act is on the record, the item is never pulled and the executor performs nothing
 at that state.
 
-What the gate holds is every route by which the harness chooses the work: the
+What the reserved step holds is every route by which the harness chooses the work: the
 pull `yoyo work` makes, and a re-run the development manager decides, which
 `yoyo triage rerun` refuses before it claims anything, saying the stoppage keeps
 its re-run for after the act is recorded. What it does not hold is you naming the
-item: `yoyo run <id>` starts it as it starts a parked item, because the step the
-gate reserves is yours and naming the item is you deciding to take it or to waive
-it. Naming it waives the gate for that run, and the waiver leaves no trace: the
-gate is listed only while its item is admitted, so it leaves `yoyo gate list` and
+item: `yoyo run <id>` starts it as it starts a parked item, because the reserved
+step is yours and naming the item is you deciding to take it or to waive
+it. Naming it waives the step for that run, and the waiver leaves no trace: the
+step is listed only while its item is admitted, so it leaves `yoyo gate list` and
 the needs-a-human line the moment the run claims the item, and a run that lands
 closes the item with no act ever recorded and nothing afterwards saying the step
 was passed without one. If the step matters enough to be on the record, record
-the act first and then name the item — a gate you run past by hand is one only
+the act first and then name the item — a reserved step you run past by hand is one only
 you remember.
 
 The two are not equally visible yet, and it is worth knowing which you are
-looking at. A gated work item says it is waiting on a person wherever the queue
+looking at. A work item holding such a step says it is waiting on a person wherever the queue
 is shown and on the needs-a-human line of `yoyo status`, with the step named. A
-workflow instance standing at a gated state says so only in the refusal raised
-when something tries to step it — no status surface lists it — so a gated
-definition is something to watch for rather than something the four lines will
+workflow instance standing at a state that declares one says so only in the refusal raised
+when something tries to step it — no status surface lists it — so a definition
+declaring one is something to watch for rather than something the four lines will
 tell you about. Nor does it hold a run today: under the delivery trial the
 definition observes the pipeline rather than performing it, so a `gate:` on a
 delivery state stops the observation at that state and records a
-`workflow_divergence`, while the run itself delivers. A gate on a state holds
+`workflow_divergence`, while the run itself delivers. A step declared on a state holds
 what the executor performs, and until the executor is what delivers, that is not
 the run. Nothing shipped declares one today.
 
 ```sh
 ./bin/yoyo gate list
-./bin/yoyo gate record soak-reviewed --for yoyodyne-ifd.209.7 --by mason --did "read a week of soak runs; they diverge nowhere"
+./bin/yoyo gate record soak-reviewed --for <item-id> --by mason --did "read a week of soak runs; they diverge nowhere"
 ```
 
-`yoyo gate record` is the only thing that passes a gate. No run passes one, no
+`yoyo gate record` is the only thing that passes a reserved step. No run passes one, no
 check passes one, and closing a work item does not pass one — which is the whole
-reason gates exist. Before them, the only way to write down "a person has to sign
-this off first" was an item somebody closes, and on 2026-09-04 machinery closed
+reason reserved steps exist. Before them, the only way to write down "a person has to sign
+this off first" was an item somebody closes, and once machinery closed
 exactly such an item and the work behind it became pullable with the reserved
 step untaken.
 
@@ -484,7 +484,7 @@ the configuration or state is opened. Naming a person with `--by`, or accepting
 the default from `$USER`, does not lift that refusal:
 
 ```text
-yoyo gate record is refused from a process the harness launched for the developer: a person records gates, and an agent's process is not one
+yoyo gate record is refused from a process the harness launched for the developer: a person records the steps only a person can take, and an agent's process is not one
 ```
 
 `--json` carries the same sentence under `error`, and no act is recorded. This
@@ -492,21 +492,21 @@ uses `YOYODYNE_AGENT_ROLE` and has the same environment boundary described
 [in the guide to steps only you can take](#where-a-finding-that-needs-your-hand-goes): stripping the variable
 removes the check.
 
-The record names who took the step and what they say they did, because a gate
+The record names who took the step and what they say they did, because a step
 passed by nobody in particular and described by nothing is the flag that failed.
-A gate already passed on that subject is refused rather than overwritten, so the
-record keeps saying whose act it was. A gate whose record cannot be read is never
+A step already passed on that subject is refused rather than overwritten, so the
+record keeps saying whose act it was. A step whose record cannot be read is never
 treated as open.
 
 `--for` is required, and names the work item or workflow instance that declared
-the gate. The act passes it there and nowhere else, which is what makes a name
+the step. The act passes it there and nowhere else, which is what makes a name
 reusable: `release-signed` is a step taken once per release, not once ever, so
 declaring it on the next release holds that release until you sign that one off,
 whatever you signed before. Were the name alone the identity, your first
 signature would pass every later declaration of the word, and you could not
-record the new act at all, because the gate would already read as passed. For a
+record the new act at all, because the step would already read as passed. For a
 workflow the reason is sharper still — every instance of one definition reaches
-the same gated state, so an act against the name would approve one run's step and
+the same state declaring it, so an act against the name would approve one run's step and
 every run made after it.
 
 ## Counting your hand steps
@@ -571,8 +571,8 @@ change:
 ./bin/yoyo intervention record --kind restart --by mason --subject "the scheduler" \
   --unblocked part:scheduler --person-only no \
   --at 2026-10-05T09:30:00-07:00 "restarted the scheduler after it stopped pulling work"
-./bin/yoyo intervention record --kind reset --by mason --item yoyodyne-ifd.432 \
-  --unblocked item:yoyodyne-ifd.432 --person-only no \
+./bin/yoyo intervention record --kind reset --by mason --item <item-id> \
+  --unblocked item:<item-id> --person-only no \
   "reset main by hand to drop a commit that broke the build"
 ./bin/yoyo intervention record --kind other --by mason --subject "the Xcode licence" \
   --unblocked none --person-only yes \

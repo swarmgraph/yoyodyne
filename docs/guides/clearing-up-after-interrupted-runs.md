@@ -68,7 +68,7 @@ in nanoseconds as `took_ns`; the
 the sweep prints, so its record carries the line too. Just before it, the pass
 says how many times it asked the tracker, how long that took in all, and the
 three longest calls — `asked the tracker 61 time(s), which took 3m12s in all;
-the longest: reading work item yoyodyne-ifd.429.96 (1m47s), …` — and `--json`
+the longest: reading work item <item-id> (1m47s), …` — and `--json`
 carries the same line under `tracker`. Any tracker call that took 30 seconds or
 more, or was stopped at its limit, is also said on standard error the moment it
 ends: `the tracker took 47s to answer reading work item …`, or `the tracker did
@@ -88,9 +88,9 @@ ahead is given out more than five minutes after it was read; and a batch the
 tracker does not answer is not asked again, so each item is then read on its
 own as before.
 [The diagnosis](../history/diagnoses/yoyodyne-ifd-428-126-4-14-1-reconcile-tracker-waits.md)
-says why those reads are slow. Until yoyodyne-ifd.429.38
+says why those reads are slow. Once,
 every recorded request that was not merged was asked about on every pass, one
-listing and one merge-queue question at a time: on 2026-09-29, over 798
+listing and one merge-queue question at a time: over 798
 recorded publications, one pass ran past an hour while the two runs a redeploy
 drain had preserved held both developer slots with 49 items ready.
 
@@ -141,7 +141,7 @@ sweep asks the forge by the run's branch, which is the one durable handle it has
 left, writes the request the forge holds onto the record — number, state, and
 whether a merge is queued for it — and then makes the merge request the run
 itself never made. That is the run's own merge made late, on the run's own
-evidence and through the run's own gate: the record has to carry the promotion
+evidence and through the run's own checks: the record has to carry the promotion
 and the approving verdict, and the verdict is read off the record by the sweep
 before it asks rather than inferred from the promotion beside it; the request's
 head has to be the promoted commit; the remote target has to pass the same
@@ -233,7 +233,7 @@ item attempted again — after a killed process, as the loser of a duplicate
 selection, or as a re-run triage decided — publishes a new branch and opens a new
 request, and nothing revisited the first one: it sat open with a green build and
 no queued merge, indistinguishable from pending work until somebody asked why.
-Thirty of them had accumulated on this project's forge by 2026-09-07. The sweep
+Thirty of them once accumulated on this project's forge. The sweep
 pairs each run that ended without integrating, or whose merge was dropped,
 with the latest run of the same
 item that did integrate, and where that landing came after the dead run began,
@@ -244,7 +244,7 @@ the supersession on the run's own `pull_request` so no later sweep asks the forg
 about it again:
 
 ```
-pull request #109 of yoyodyne-ifd.113 closed: pull request #111, which the forge merged for run run-813384f1… superseded it
+pull request #109 of <item-id> closed: pull request #111, which the forge merged for run <run-id> superseded it
 ```
 
 It refuses on evidence here too. A run that integrated something of its own is
@@ -266,7 +266,7 @@ merge it cannot see. Those are what is left open, and they are named rather than
 left in silence, on one line:
 
 ```
-3 open pull request(s) belong to runs that ended without landing, and no later run of their item has landed to supersede them; each is a person's to merge or close: #125 (yoyodyne-ifd.121), #244 (yoyodyne-ifd.158), #342 (yoyodyne-ifd.241)
+3 open pull request(s) belong to runs that ended without landing, and no later run of their item has landed to supersede them; each is a person's to merge or close: #125 (<item-id>), #244 (<item-id>), #342 (<item-id>)
 ```
 
 Each of those is one of two things, and the two call for opposite actions:
@@ -357,7 +357,7 @@ spawns, so a machine that keeps them all eventually cannot spawn a command in it
 next worktree at all — no `make check`, no `go test`, nothing. Settled runs past
 the most recent few have their checkout unregistered unless a recovery decision
 still needs it. A standing repair or re-run keeps the checkout and branch,
-including when a gate refused to carry the decision out; a stopped integration
+including when a check refused to carry the decision out; a stopped integration
 keeps them too. An outstanding automatic continuation at checks or after a silent
 provider stall also keeps them, including while intake or capacity delays it.
 A run retired because another run confirmed its item's merge keeps its branch
@@ -398,8 +398,8 @@ recorded on `refs/yoyodyne/preserved-work/<run-id>` and proven to be there, and
 only then does the directory go.
 
 ```
-/…/worktrees/yoyodyne-ifd-140-a1b2c3d4 retired: run run-4f2a…9c1b is settled
-  uncommitted work preserved at refs/yoyodyne/preserved-work/run-4f2a…9c1b
+/…/worktrees/<worktree> retired: run <run-id> is settled
+  uncommitted work preserved at refs/yoyodyne/preserved-work/<run-id>
 ```
 
 That ref is on the run's own record too, and the sweep writes it onto the work
@@ -407,7 +407,7 @@ item as well, naming the checkout it retired and the command that opens the ref.
 The item is where somebody picking the work up actually reads, and what it
 already carries is that run's own failure note — written while the checkout was
 still there and naming it. Without the correction, that note goes on pointing at
-a directory that is gone: run-48216ea9's 23 files were reported destroyed on
+a directory that is gone: one run's 23 files were reported destroyed on
 exactly that gap, while the ref holding them was two commands away. A note the
 tracker refuses is reported on the sweep rather than failing it, because the
 work is on the ref either way.
@@ -510,12 +510,12 @@ has something else that ends it: a usage limit or an overloaded provider, which
 the sweep's own last step continues once its deadline passes; work its item
 depends on, which a watching `yoyo work` session continues at the first pull
 after that work closes, however long it stays open; and the operator's pause
-while it still stands. Until the sweep settled every park nothing continues (yoyodyne-ifd.428.49), only a provider stop was
-settled here, and on 2026-09-26 a run parked on a dependency held developer
+while it still stands. Until the sweep settled every park nothing continues, only a provider stop was
+settled here, and once a run parked on a dependency held developer
 slot 1 for twenty hours while every sweep reported it resumable
 ([the diagnosis](../history/diagnoses/yoyodyne-ifd-428-49-dead-run-held-its-slot.md)).
 A dependency park was settled here too from then until the watch came to
-continue it (yoyodyne-ifd.428.51); a stop recorded on such a run is still
+continue it; a stop recorded on such a run is still
 honoured here at once. The branch and worktree are left
 exactly as a stopped run's are, the item is blocked with that account, and the
 stoppage goes on the triage docket, so a repair-continue the development
@@ -636,14 +636,14 @@ What happens next is hers to decide and the harness's to carry out:
    <run-id>` does the same now:
 
    ```sh
-   ./bin/yoyo triage give-back run-d234e83c6c426420648e95a01f9e5211
+   ./bin/yoyo triage give-back <run-id>
    ```
 
    Either way the claim's record keeps the give-back — her decision and its
    reason, the run it had been spent on, who carried it out (`the harness's
    watching session`, or `<you> with yoyo triage give-back`), and when — and the
    item is told. Her re-run decision is then outstanding again, and the next
-   pull carries it out under every gate a re-run already asks; the stoppage's
+   pull carries it out under every check a re-run already asks; the stoppage's
    record keeps every earlier give-back when it is claimed again.
 
 A give-back is refused, with nothing written, where no give-back decision

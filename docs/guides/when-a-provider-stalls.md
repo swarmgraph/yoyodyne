@@ -74,8 +74,8 @@ attempt, without spending a repair attempt; [a turn left running background
 work](work/how-a-run-ends.md#a-turn-left-running-background-work) says why and what follows.
 Nothing is recorded as a stall, so
 the harness does not spend its one resumption of a stalled run on it, and no
-decision is asked of the development manager. Until yoyodyne-ifd.435.6 that state was read as silence: on
-2026-09-28 run-008b0e25 wrote its final reply at 11:58:33 PDT and was stopped as
+decision is asked of the development manager. That state was once read as silence:
+one run wrote its final reply at 11:58:33 PDT and was stopped as
 a stall five minutes later, over the `make test` and `make race` it had
 backgrounded.
 
@@ -92,8 +92,8 @@ One local Git command is budgeted to the work rather than to the command, and it
 is the one that does work: `git worktree add` writes the whole tree out, so its
 budget is the figure above plus fifty milliseconds for every file in the commit
 being checked out, load-scaled like the rest. A checkout bounded by the
-command's own figure is what killed three runs of yoyodyne-ifd.441 in three
-hours on 2026-09-22, each of them with no Git error at all — the runner's exit
+command's own figure is what once killed three runs of one item in three
+hours, each of them with no Git error at all — the runner's exit
 code, and a stderr holding nothing but the checkout's progress meter, one
 stopped at 87% of 1099 files — each leaving a half-written registration, holding
 a developer slot until the claim audit gave the item back half an hour later,
@@ -121,8 +121,8 @@ ever recorded. Each one held a developer slot,
 the in-flight guard refused every item beside it as a race, the claim audit left
 it alone as a wait, `yoyo reconcile` reported it resumable on every pass, and the
 development manager's repair-continue about it was refused for want of a
-docketed stoppage, because the run never recorded one. Two runs stood that way
-from 2026-09-20 07:20 until somebody asked, a day and a half later. So a sweep
+docketed stoppage, because the run never recorded one. Two runs once stood that way
+until somebody asked, a day and a half later. So a sweep
 that finds a stopped run nothing has continued for thirty minutes — measured
 from the stop, which is the last thing the record wrote — settles it as
 [a run whose process vanished](clearing-up-after-interrupted-runs.md): the item is
@@ -157,14 +157,14 @@ stalled in: the review is asked again (or the checks re-run) on the change the
 attempt left, on the same branch and in the same worktree, with no developer
 invoked. That continuation counts no repair attempt either, and it is held to
 the checks a repair is — the worktree has to be as the harness left it and has
-to still hold the change, because that change is what the step judges. Before
-2026-09-24 only a stall in the developing phase was continuable, so a stalled
+to still hold the change, because that change is what the step judges. Once,
+only a stall in the developing phase was continuable, so a stalled
 review left a re-run as the only decision, and a re-run discards the branch the
 finished attempt produced.
 A run already in its repair loop that stalls at its review or checks is not
 this: a failure was returned to it, so it is re-entered as a repair.
 
-Until 2026-09-23 the repair was refused for a stoppage like that, for want of a
+The repair was once refused for a stoppage like that, for want of a
 repair input, which left a re-run as the only decision that could be carried
 out — and a re-run then started the item over from the target branch, discarding the
 session and whatever the stalled attempt had left uncommitted in the preserved
@@ -212,11 +212,11 @@ stalled at the phase it was re-adopted at, they say the stall began in the
 session that re-adoption resumed; where it stalled later, they say only that
 the re-adoption came first. That was the case for the second of the two stalls
 this was built on:
-[the account of run-008b0e25](../history/diagnoses/yoyodyne-a0s-stall-after-readoption.md)
+[the account of it](../history/diagnoses/yoyodyne-a0s-stall-after-readoption.md)
 shows it stalled in the session its re-adoption resumed, after that session had
 already written its final reply and was kept alive by background checks it had
-started. Until the harness continued first stalls itself (yoyodyne-a0s),
+started. Until the harness continued first stalls itself,
 every such stall waited on her decision after the half hour — two runs in two
-days, on the unmeetable-item-returns item (yoyodyne-ifd.428.44) and the program
-manager pass-and-query item (yoyodyne-ifd.430.13.8), each for a continuation
+days, on the unmeetable-item-returns item and the program
+manager pass-and-query item, each for a continuation
 its own docket entry said cost nothing.

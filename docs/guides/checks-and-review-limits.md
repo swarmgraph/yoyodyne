@@ -36,7 +36,7 @@ Output past the bound is truncated with a marker, and the process carries on to
 its own end:
 
 ```text
-[output truncated at 8388608 bytes; the whole of it is in the event log of run-32e3f059…]
+[output truncated at 8388608 bytes; the whole of it is in the event log of <run-id>…]
 ```
 
 The marker follows the rule a cut Slack message already follows: it names the
@@ -54,7 +54,7 @@ somebody watching and to somebody reading back months later.
 This used to end the run. The output bound was a read error, so a verbose run
 failed with its provider's own result event never parsed — no cost recorded, no
 verdict, and a claimed work item left sitting behind a process that was not
-coming back. `run-32e3f059` died that way on 2026-09-03, with zero dollars
+coming back. One run died that way, with zero dollars
 recorded and six hours of silence after it. Keeping traces in files was the
 workaround; nothing needs it now.
 
@@ -141,7 +141,7 @@ as a local Git command's budget is, multiplied by how far the load is above the
 number of cores and capped at ten times, read again as each check begins and
 never lowered. [What a whole check stage may
 cost](configuration/runs.md#what-a-whole-check-stage-may-cost) says why. The second exists because the first says
-nothing about the list: on 2026-09-19 a run on this repository sat in its
+nothing about the list: once a run on this repository sat in its
 checks for over two hours under load, every check inside its own budget and
 `make race` alone past ninety minutes, holding a developer seat and the watch
 session's drain for the whole of it. Twenty-one timing-flake reports in the
@@ -170,23 +170,23 @@ the same load reading, with the same ten-times ceiling, and is never above the
 stage's scaled bound. A check that reaches it is unfinished — neither passed
 nor failed — and the run stops as one stopped from outside the work, of cause
 `check-time-limit`, with the change preserved, nothing handed to the developer,
-and nothing at the gate: a pass recorded earlier is cleared, so an unfinished
+and no check recorded as passed: a pass recorded earlier is cleared, so an unfinished
 check can never let the change through. The reason names the check, its
 configured and scaled limits and the load, the attempt and commit it was
 judging, and what it has spent of its allowance.
 
 **The harness continues a stage the bound stopped, at its checks, by itself.**
 What stops a stage at its bound is nearly always the machine — three runs' race
-suites beside each other — rather than the change, and until
-yoyodyne-ifd.429.25 the only thing that fired for one was a re-run from the
+suites beside each other — rather than the change, and once
+the only thing that fired for one was a re-run from the
 target branch: repair was refused because nothing was handed back, resumption
 covers only approved changes, and the claim audit gave the item back half an
 hour later to a fresh run that redid the development while the finished change
 sat on its branch. Now the stopped run is docketed as it ends, and the watching
 session's pull continues it itself — no development manager decision — on the
 first pull where a developer slot is free, ahead of fresh work at equal or
-lower priority. Machine load does not gate a continuation, just as it does
-not gate fresh work. The run is made live again at its checks, on the same
+lower priority. Machine load does not hold back a continuation, just as it does
+not hold back fresh work. The run is made live again at its checks, on the same
 branch and in the same worktree, and the checks are re-run
 on the change it already has; no developer is invoked, and no review round,
 repair grant, or re-run is spent. It is held to the conditions a repair is: the
@@ -194,7 +194,7 @@ worktree has to be as the harness left it and still hold the change, and the
 item has to be one a run may continue on. The operator's pause and the intake
 hold stop it exactly as they stop a recorded decision's carry-out. The claim
 audit leaves such an item's claim alone. After 30 minutes from the durable
-record of the run ending, any remaining gate and what clears it are noted on
+record of the run ending, anything still holding it and what clears it are noted on
 the item. Restarting the watcher does not reset that wait or repeat the same
 note. Intake holds, the spending pause, capacity, item eligibility, and the
 worktree checks still apply; elapsed waiting never counts a check as passed.
@@ -214,7 +214,7 @@ claimed recovered.
 The docket entry and the run's line in the channel say it in one sentence:
 
 ```text
-the check stage was stopped by load at its execution.check_stage_timeout bound, not by the change: nothing was judged and nothing was handed back to the developer; the harness continues it itself, re-running the checks on the change the run already has, on the same branch and worktree, at the next pull with a developer slot free, ahead of fresh work at equal or lower priority, without waiting on machine load; after 30 minutes waiting, the item names any remaining gate and what clears it — no developer is invoked and no review round, repair grant, or re-run is spent (rerun 1 of 2 on this candidate)
+the check stage was stopped by load at its execution.check_stage_timeout bound, not by the change: nothing was judged and nothing was handed back to the developer; the harness continues it itself, re-running the checks on the change the run already has, on the same branch and worktree, at the next pull with a developer slot free, ahead of fresh work at equal or lower priority, without waiting on machine load; after 30 minutes waiting, the item names anything it still waits on and what clears it — no developer is invoked and no review round, repair grant, or re-run is spent (rerun 1 of 2 on this candidate)
 ```
 
 and the entry's next mover is the harness. The continuation is recorded on the
@@ -248,14 +248,14 @@ load raised, and which check it is on:
 
 ```text
 Running (2 developer runs):
-  yoyodyne-ifd.389 (Timing-bound tests do not fail the gate under machine load) — checks: 14m of 30m, on make race, 1h02m elapsed, $4.10 so far
-  yoyodyne-ifd.432.13 (…) — checks: 41m of 90m (30m configured, scaled for a one-minute load average of 48.0 on 16 cores), on make race, 1h20m elapsed, $6.75 so far
+  <item-id> (Timing-bound tests do not fail the checks under machine load) — checks: 14m of 30m, on make race, 1h02m elapsed, $4.10 so far
+  <item-id> (…) — checks: 41m of 90m (30m configured, scaled for a one-minute load average of 48.0 on 16 cores), on make race, 1h20m elapsed, $6.75 so far
 ```
 
 `yoyo status <beads-id>` prints the same line under a run that is in its checks
 or that the bound stopped, and the item's notes carry `Check stage: 14m0s of
 the 30m0s execution.check_stage_timeout bound` above the per-check lines, with
-what the gate was narrowed to. The run's Slack thread says what the stage spent
+what the checks were narrowed to. The run's Slack thread says what the stage spent
 of its bound when the checks pass, so the thread reads "checks passed in 14m0s
 of the 30m0s bound" rather than only "passed".
 
@@ -270,14 +270,14 @@ harness did not set the variable — runs over those alone before review. Once
 the reviewer approves, the same checks run again over the merge candidate told
 `./...`, and a change is promoted only on that whole pass; the item's notes say
 `the whole module (the merge candidate is checked whole before it is promoted);
-before review:` and what the gate was narrowed to.
+before review:` and what the checks were narrowed to.
 `landing_checks`, where a project names them, run whole once per landing on
 the target branch: after a run has integrated, closed its item, and removed its worktree,
 the harness cuts a detached checkout of the integrated commit under the
 worktree root, runs the list there, and removes the checkout. The landing has
 a budget of its own, `execution.landing_check_timeout` (two hours by default,
 per check, with no stage bound over the list), because what is moved there is
-the suite the gate's stage bound cannot hold. The run is over before they
+the suite the check stage's bound cannot hold. The run is over before they
 start, so they hold no seat, no claim, and no place in the run queue, and the
 next developer run starts beside them; what they do hold is the process that
 ran the landing — `yoyo run` reports only once they end, a `yoyo work` drain or
@@ -292,7 +292,7 @@ start beside the first: landings queue on a lease per target branch — an
 advisory file lock beside the branch's promotion lease, dropped by the
 operating system when its holder dies, and separate from it, so a landing
 holds nobody out of integration. Without it, two runs landing back to back
-would run two whole race suites at once beside the next runs' gates, which is
+would run two whole race suites at once beside the next runs' checks, which is
 the load the suite was moved to the landing to escape. A landing that
 finds another running records when it began waiting before it waits, and its
 checkout is not cut until the first landing's is removed. While it waits,
@@ -300,7 +300,7 @@ checkout is not cut until the first landing's is removed. While it waits,
 are running:
 
 ```text
-  landing checks waiting over 3d3d367a1b2c behind another landing on main, since 2026-09-19T14:02:10Z
+  landing checks waiting over 3d3d367a1b2c behind another landing on main, since 2026-09-19 07:02 PDT
 ```
 
 The wait is bounded by what the landing ahead may take — the budget times the
@@ -315,18 +315,18 @@ item and in the thread:
 ```text
 green landing: 1 landing check passed over 3d3d367a1b2c in 18m
 green landing: 1 landing check passed over 3d3d367a1b2c in 18m, after waiting 12m behind another landing on main
-red landing: make race exited 1 over 3d3d367a1b2c; filed as yoyodyne-ifd.402
+red landing: make race exited 1 over 3d3d367a1b2c; filed as <item-id>
 unverified landing: the landing checks did not run to the end over 3d3d367a1b2c (make race ran for 2h0m0s from when it started and was stopped at its own 2h0m0s execution.landing_check_timeout limit, and judged nothing)
 unverified landing: the landing checks did not run to the end over 3d3d367a1b2c (the landing checks never started: wait to land on main: another landing held the lease for the whole 2h15m0s wait)
 ```
 
-A landing check stopped at its budget judged nothing, exactly as a gate check
+A landing check stopped at its budget judged nothing, exactly as a run's check
 the harness stops on time judged nothing, so the landing is unverified rather
 than red and files nothing: the record and the channel say which check was
 stopped and at what budget, and raising `landing_check_timeout` is the remedy.
 
 **A red landing files its own item and blocks nothing.** The run that landed
-the change passed its gate and was approved, so the run stays succeeded and its
+the change passed its checks and was approved, so the run stays succeeded and its
 item stays closed. What the harness does is admit a bug at priority 0 — the
 front of the queue — naming the target branch, the commit, the failing check,
 and the run and the item that landed it, with the check's bounded output in

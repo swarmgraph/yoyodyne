@@ -134,13 +134,13 @@ first.
 **The silence is measured from the last moment anything held a developer
 slot**: the later of the last run start and the last run end. That is the
 `from` in the first line. A slot is held for the whole of a run, so a run
-ending moves this moment on just as a run starting does. Until
-yoyodyne-ifd.428.19 it was measured from the last start alone, and that was
+ending moves this moment on just as a run starting does. It was once
+measured from the last start alone, and that was
 wrong in one repeating way. The watch fills every free slot in one pull, and
 runs take more than an hour. So when a batch ended there was an instant with
 nothing in flight and a last start over an hour old. The watch read a stall at
 exactly that instant, a second before the pull that refilled the slots. On
-2026-09-24 the last twenty alarms were all that shape. A slot free for seconds
+one day the last twenty alarms were all that shape. A slot free for seconds
 before a pull is not a stall now. Slots free for the whole threshold still are.
 One kind of end does not count. A run whose process was already gone is ended
 by the harness: `yoyo reconcile` settles it, or the claim audit cancels its
@@ -220,8 +220,8 @@ session that read it.
 This is the one history in the harness that nothing else keeps, and the reason it
 exists is that the process which would have recorded a stall is the process a
 stall means has died. A session that crashes writes no stop, so every other
-surface reads a dead machine as a quiet one — which is exactly what happened on
-2026-09-01, for seven and a half hours, until a person noticed.
+surface reads a dead machine as a quiet one — which is exactly what once happened,
+for seven and a half hours, until a person noticed.
 
 **Two things notice, and between them they cover the two ways it happens.**
 [`yoyo work --watch`](work/decisions-and-watching.md#noticing-that-nothing-is-starting) takes the
@@ -247,8 +247,7 @@ Reporting has nothing to do with either. A product that never turned Slack on
 records its stalls and reads them back here, and a product that did gets the same
 record [taken to the operators](reporting/reporting-into-slack.md#reporting-into-slack) — again every
 heartbeat and louder as it stands — by a sink that reads it rather than produces
-it. That was the other way round until
-`yoyodyne-ifd.295`, and it meant the products least able to notice a stopped
+it. That was once the other way round, and it meant the products least able to notice a stopped
 harness were the ones with no stall history at all.
 
 How promptly a stall is noticed is `--stall-after` — ten minutes by default, and
@@ -279,7 +278,7 @@ so a machine whose only startable work is sitting under one reads from every
 surface here as a drained queue: nothing held, nothing running, nothing ready,
 nothing wrong.
 
-That cost four nights of throughput in the week of 2026-09-01, twice inside an
+That once cost four nights of throughput in one week, twice inside an
 hour on the last of them, and each time the line was idle until somebody looked
 in the morning.
 
@@ -293,7 +292,7 @@ all, and a run killed before a login expired is exactly as dead through the wait
 A claim with no run alive behind it for half an hour is given back:
 
 ```text
-yoyodyne-ifd.264 was claimed with nothing working on it and was given back to the queue: its run run-264 ended failed at 2026-09-03T22:14:00Z and the claim outlived it
+<item-id> was claimed with nothing working on it and was given back to the queue: its run <run-id> ended failed at 2026-09-03 15:14 PDT and the claim outlived it
 ```
 
 Giving the claim back is only half of it, and the other half is what makes the
@@ -341,8 +340,8 @@ is serving the wait, one waiting out
 [a provider nobody can reach](waiting-out-a-provider-or-network.md#waiting-out-a-provider-nobody-can-reach), one parked by
 [`yoyo pause`](choosing-what-the-factory-works-on.md#pausing-everything-and-resuming-it), one held up by an
 unresolved directive or by work its item depends on, one parked because
-[the tracker would not answer](waiting-out-a-network-or-tracker.md#waiting-out-a-network-that-dropped) the read a
-gate boundary makes, one [put back at its promotion](recovering-interrupted-runs.md)
+[the tracker would not answer](waiting-out-a-network-or-tracker.md#waiting-out-a-network-that-dropped) the read made
+where a run decides whether to go on, one [put back at its promotion](recovering-interrupted-runs.md)
 to bring a queued head up to date, which the reconciling sweep hosts as its last
 step, and one whose provider
 [the harness stopped on time](when-a-provider-stalls.md).
@@ -399,11 +398,11 @@ disagree about one run:
   it. A run already on her list leaves it at the next build of the list once its
   branch and worktree are both gone, closed by the harness as `nothing kept`.
 
-The death inside a run's own process is what this rule was written for. On 2026-09-22 run-b0b6d18d's
-change on yoyodyne-ifd.436.4 was approved and then stopped at the promotion by a
-tracker read that timed out; the run ended `failed` at 04:04Z with its branch
+The death inside a run's own process is what this rule was written for. Once a run's
+change was approved and then stopped at the promotion by a
+tracker read that timed out; the run ended `failed` with its branch
 preserved and its pull request open, and the docket named the harness and `yoyo
-triage resume`. At 05:00Z the audit read the item as a claim with nothing
+triage resume`. Within the hour the audit read the item as a claim with nothing
 working on it and gave it back, the next pull started a run from scratch, and
 that run spent a developer and a reviewer re-deriving the change that was
 already on the branch and integrated it a second time.
@@ -419,15 +418,15 @@ the claim — the run's branch and its checkout, looked for — and never of the
 run's removal flags, which are what a cleanup remembered to write. A look that
 could not be made keeps the claim. And every release says on the item what the
 look found, because "nothing was working on it" is a sentence about processes
-and was read as one about the change: on 2026-09-23 the development manager
-crossed yoyodyne-ifd.432.10's re-run cap reasoning that run-838ffc48 had left no
+and was read as one about the change: once the development manager
+crossed an item's re-run cap reasoning that its run had left no
 preserved change, from a release that said nothing either way, while the run's
 branch held the approved change. A release whose item is held for the
 development manager reads:
 
 ```text
-The harness released the claim on this item at 2026-09-23T01:43:04Z: its run run-838ffc48… was recorded as still in flight and last wrote to its own record at 2026-09-23T01:01:32Z, so the process holding it is gone. Nothing was working on it. Its run ended cancelled while it held the item, so what happens to it is the development manager's to decide, and nothing pulls the item until she has.
-What the run left: branch yoyodyne/yoyodyne-ifd-432-10/838ffc48 (checked and there at 2026-09-23T01:43:04Z); worktree …/yoyodyne-ifd-432-10-838ffc48 (checked and NOT there at 2026-09-23T01:43:04Z). That change is still there; a run started for this item should pick it up rather than derive it again.
+The harness released the claim on this item at 2026-09-22 18:43 PDT: its run <run-id> was recorded as still in flight and last wrote to its own record at 2026-09-22 18:01 PDT, so the process holding it is gone. Nothing was working on it. Its run ended cancelled while it held the item, so what happens to it is the development manager's to decide, and nothing pulls the item until she has.
+What the run left: branch <branch> (checked and there at 2026-09-22 18:43 PDT); worktree …/<worktree> (checked and NOT there at 2026-09-22 18:43 PDT). That change is still there; a run started for this item should pick it up rather than derive it again.
 ```
 
 Any other release says instead that nothing was working on the item, "so it was
@@ -496,7 +495,7 @@ changes nothing.
 
 The other thing a pull closes for you is work no run ever carried. An item
 admitted for a role's conversation — `executor: conversation:architect` — lands
-as a revision in a document that role owns, and until 2026-09-20 nothing read
+as a revision in a document that role owns, and once nothing read
 that revision back to the tracker: the Lead Product Manager closed such items on
 evidence some turns later, and one of them had a developer run spent on it
 first. Now every pull reads the documents each marked role owns, along with
@@ -509,7 +508,7 @@ revision. An item that names none is closed at the pull that finds the first
 one, in any document the role owns:
 
 ```text
-yoyodyne-ifd.330 was closed: its architect landed as the 2026-09-07 05:30:00Z revision of docs/designs/management-and-supervision.md
+<item-id> was closed: its architect landed as the 2026-09-06 22:30 PDT revision of docs/designs/management-and-supervision.md
 ```
 
 The close reason on the item names the document, the revision, the convention

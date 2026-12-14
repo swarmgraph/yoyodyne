@@ -35,7 +35,7 @@ by a slow tracker does not hold the move back: the drain is dated from the
 moment the timer found the move due, and the pull it found it in starts
 nothing more. Between the move falling due and restarting, the
 session is **draining**, and it is worth being exact about what that does and
-does not stop, because on 2026-09-19 it stopped everything: at 07:35Z the
+does not stop, because once it stopped everything: the
 session logged that it was restarting, then did nothing for over two hours
 while the one run it hosted sat in `make race` under load — no pull into the
 second seat, no recurring task, two hourly passes missed, and the operator
@@ -98,8 +98,8 @@ attempt, as the point on promotions below says:
   it from the recorded phase: a developer attempt resumes in the same session,
   or, where the provider had not yet reported one when the run was stopped, in a
   new developer session in the same worktree with what the attempt had written
-  kept, and a run stopped at its checks or its review re-earns the gate from the
-  checks — where it was stopped at its checks, keeping the checks that had
+  kept, and a run stopped at its checks or its review passes its checks and
+  review again, starting from the checks — where it was stopped at its checks, keeping the checks that had
   already passed on the same change, as the next point but one says. Its selection reason says it was handed over rather than chosen. A
   re-adoption the pipeline could not take at that moment — a lease another
   process held, a tracker that did not answer — is made again at the next

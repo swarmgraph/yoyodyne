@@ -37,7 +37,7 @@ the entry in. A prune reaching that window deletes the registration out from
 under the add, the add fails with
 
 ```text
-fatal: could not open '.git/worktrees/yoyodyne-ifd-334-0db8dc56/locked' for writing
+fatal: could not open '.git/worktrees/<worktree>/locked' for writing
 ```
 
 and the run is lost to nothing but timing. Every worktree the harness cuts
@@ -88,7 +88,7 @@ walks the bookkeeping in between reads a file that has been created and not yet
 written, and Git refuses the whole command rather than skipping the one entry:
 
 ```text
-fatal: failed to read .git/worktrees/yoyodyne-ifd-334-0db8dc56/commondir: Result too large
+fatal: failed to read .git/worktrees/<worktree>/commondir: Result too large
 ```
 
 The listing is the obvious walker — every inspection, cleanup and sweep the
@@ -163,7 +163,7 @@ and a directory it left on disk is left where it is, named in the line so you
 know it is not a worktree any more.
 
 ```text
-cleared the worktree registration yoyodyne-ifd-334-0db8dc56, left by a git worktree add that never finished: its lock still says initializing, which the add removes only once it has checked the worktree out; the directory it named at /…/worktrees/yoyodyne-ifd-334-0db8dc56 is not a worktree any more, and is left where it is
+cleared the worktree registration <worktree>, left by a git worktree add that never finished: its lock still says initializing, which the add removes only once it has checked the worktree out; the directory it named at /…/worktrees/<worktree> is not a worktree any more, and is left where it is
 ```
 
 A creation says it on standard error; the sweep prints it and carries it in
@@ -180,7 +180,7 @@ describes the repository without it rather than failing, saying so on standard
 error:
 
 ```text
-the worktree listing left out yoyodyne-ifd-334-0db8dc56, registered and not yet filled in, which Git refused the whole listing over: list worktrees failed with exit code 128: fatal: failed to read .git/worktrees/yoyodyne-ifd-334-0db8dc56/commondir: Result too large
+the worktree listing left out <worktree>, registered and not yet filled in, which Git refused the whole listing over: list worktrees failed with exit code 128: fatal: failed to read .git/worktrees/<worktree>/commondir: Result too large
 ```
 
 That line means runs are not being lost to the entry, not that it has gone. If
@@ -191,7 +191,7 @@ say — and that one is yours to look at, because the checkout it names may hold
 somebody's work. `yoyo status` says what is running; when nothing is:
 
 ```sh
-rm -r .git/worktrees/yoyodyne-ifd-334-0db8dc56
+rm -r .git/worktrees/<worktree>
 git worktree list --porcelain   # describes the repository again
 ```
 
@@ -216,7 +216,7 @@ history is right. Nothing sweeps it away in the meantime, and no later
 the divergence against the product — the branch, both positions, the catch-up's
 own words, and the run it stopped — and a watching `yoyo work` session reads that
 record at every pull and chooses nothing while it stands; a drain stops on it.
-Before `yoyodyne-ifd.428.26` the line went on pulling, and every item it pulled
+The line once went on pulling, and every item it pulled
 spent a whole development and review before stopping on the same divergence. It
 is neither [the brake](choosing-what-the-factory-works-on.md#pausing-everything-and-resuming-it) nor an intake hold
 somebody placed: it counts nothing, nobody placed it, and `yoyo release` does not
@@ -226,7 +226,7 @@ section as what settles it:
 ```text
 Needs a human (1):
   Yours to decide (1):
-    the target branch main will not catch up to the remote's, so the harness chooses no work for it: main on origin is at 9f1c2ab, which does not contain the local main at 4d7e805; only a person can say which history is right; 1 promotion refused since 2026-09-21T08:00:00Z — the operator's — follow "Unwedging a target branch that diverged from the forge" in docs/guides/git-maintenance-and-a-diverged-target.md, and the next `yoyo reconcile` that finds the branches converged lifts it; nothing needs releasing (the operator's because it is saying which history is right on a target branch that diverged from the forge, which needs rights on the protected branch no role holds)
+    the target branch main will not catch up to the remote's, so the harness chooses no work for it: main on origin is at 9f1c2ab, which does not contain the local main at 4d7e805; only a person can say which history is right; 1 promotion refused since 2026-09-21 01:00 PDT — the operator's — follow "Unwedging a target branch that diverged from the forge" in docs/guides/git-maintenance-and-a-diverged-target.md, and the next `yoyo reconcile` that finds the branches converged lifts it; nothing needs releasing (the operator's because it is saying which history is right on a target branch that diverged from the forge, which needs rights on the protected branch no role holds)
 ```
 
 Every ready item on the "Not startable" line is refused for it in the same words,
@@ -240,15 +240,15 @@ chooses again at its next poll with nothing to release. The record lives at
 the branch the primary checkout is on, which is what every run promotes into, so
 while one stands the session chooses nothing at all.
 
-Runs that predate the fix in `yoyodyne-ifd.177` could produce this by losing a
+Runs from earlier builds could produce this by losing a
 cross-machine race after promoting, and a repository still standing in that state
 is what this section is for. A run today cannot produce it that way: it settles
 where the remote target stands before promoting, and stops without closing
-anything if the remote moves afterwards. Runs before `yoyodyne-ifd.429.5` could
+anything if the remote moves afterwards. Runs from earlier builds could
 also produce it on a target the forge protects, by promoting onto the local
 branch and then having the forge refuse or hold the merge: the local branch was
 left ahead of the remote with the run's commits, which is how the product stalled
-on 2026-09-20 and again on 2026-09-24. A run today lands a protected target
+twice in one week. A run today lands a protected target
 through its pull request and moves the local branch only by a fast-forward onto
 the remote ([configuration](configuration/publishing.md#a-protected-target-lands-through-its-pull-request)).
 Reaching this state now takes somebody pushing to the target directly. The
