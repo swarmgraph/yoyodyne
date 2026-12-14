@@ -19,22 +19,22 @@ covers:
     - internal/cli/epicdocuments.go
     - internal/readmodel/epicstate.go
     - internal/readmodel/epicdocuments.go
-checked_at: 1db504d0321e0b83589a44b4c9ef1fce2239fe09
+checked_at: a51e6fd900dd05d8dd39cfafbca0c92e49c03b56
 built: partly built
 parent: epic-mode
 status: active
-revision: 36
+revision: 37
 changed:
     action: amended
     by: architect
-    at: 2026-12-12T13:15:08.011805Z
-    reason: 'yoyodyne-0qni: eleven closed members carried in the architect''s or the Lead Product Manager''s conversation had a revision as their whole work, and the first-landing rule (yoyodyne-o95i) counts no revision, so they could never be done. This rules that a member whose recorded executor is a role''s conversation is finished by any landed write of that role that answers it, creation or revision, and keeps the first-landing rule for every other member. It names the piece and its tests, and why the item''s executor, set at admission, is the record that separates the two. Checked against main at 38a46fb4.'
+    at: 2026-12-14T03:12:45.767896Z
+    reason: 'yoyodyne-0qni: says what is built, from main at a51e6fd9. The counting of members carried in a role''s conversation (yoyodyne-0qni) and the reviewer''s evidence for runs with no change (yoyodyne-nmcq) have both landed; the section still called them unbuilt. No rule changes. Keeping landings in each conversation''s record is still unbuilt, so the design stays partly built.'
 approved:
     policy: approvals.designs
-    revision: 36
+    revision: 37
     by: harness
-    at: 2026-12-12T13:15:08.011805Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5899, for document-5899.1 under the automatic approval policy
+    at: 2026-12-14T03:12:45.767896Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5972, for document-5972.1 under the automatic approval policy
 ---
 # Epic mode, second part
 
@@ -151,20 +151,17 @@ A member closed with none of these is not done, and status names it, with any ch
 
 An item the operator took out is no longer a member and is not waited for. A member cancelled or given up by a role, or with an unanswered question, leaves the epic open and is named. It is never shown as delivered.
 
-**What the read model does.** The fix for ruling and design members (yoyodyne-ifd.428.240) is built. The run index keeps, for each document run, the items it answers, and its format moved on so the index was rebuilt from every run record; documents that landed before the fix, such as the ruling on grouping the Blocked list (yoyodyne-sg5o), are found that way. The run store lists the document runs that answer one item. Epic status (internal/readmodel/epicstate.go and internal/readmodel/epicdocuments.go) counts a closed member finished by its own runs first, then through those document runs, then through the conversations' records of documents landed with no run, and names the document and the commit that counted it. The fix that stops a revision finishing a member (yoyodyne-o95i) is built too: the read model asks the repository's Git which commit first added a document's file and whether one commit is in another's history (FirstAdded and CommitDescendsFrom in internal/gitworktree/firstadded.go), and firstLanding in internal/readmodel/epicdocuments.go applies the test above. A member whose work is only a check needs nothing new in the read model: approvedSummary in internal/readmodel/epicstate.go already counts its approved run.
+**What the read model does.** Checked against main at commit a51e6fd9 on December 13, 2026. The fix for ruling and design members (yoyodyne-ifd.428.240) is built. The run index keeps, for each document run, the items it answers, and its format moved on so the index was rebuilt from every run record; documents that landed before the fix, such as the ruling on grouping the Blocked list (yoyodyne-sg5o), are found that way. The run store lists the document runs that answer one item. Epic status (internal/readmodel/epicstate.go and internal/readmodel/epicdocuments.go) counts a closed member finished by its own runs first, then through those document runs, then through the conversations' records of documents landed with no run, and names the document and the commit that counted it. The fix that stops a revision finishing a member (yoyodyne-o95i) is built too: the read model asks the repository's Git which commit first added a document's file and whether one commit is in another's history (FirstAdded and CommitDescendsFrom in internal/gitworktree/firstadded.go), and firstLanding in internal/readmodel/epicdocuments.go applies the test above. A member whose work is only a check needs nothing new in the read model: approvedSummary in internal/readmodel/epicstate.go already counts its approved run.
 
-**Counting members carried in a conversation** (yoyodyne-0qni) is not built yet. It is one piece, sized at about 150 to 300 changed lines with its tests:
+**Counting members carried in a conversation** (yoyodyne-0qni) is built, and landed on December 12, 2026. carriedWriter in internal/readmodel/epicdocuments.go takes the member's executor, as the status reading already holds it from the item, and the owner of the write. Where the executor names a role's conversation, a document run counts without firstLanding when its publication record's owner is that role, and a landing with no run counts without its creating mark when the conversation whose record holds it is that role's; the bare `conversation` executor accepts any management role. Every other member goes through firstLanding as before. The commit that counted carries a mark saying the write was a revision (Revision on EpicLandedCommit in internal/readmodel/epicstate.go), and status then says "its revision of document" where it would otherwise say "its document".
 
-- documentLanded in internal/readmodel/epicdocuments.go is given the member's executor, read from the item the status reading already holds (domain.WorkItemExecutor and its Role). Where the executor names a conversation, a document run counts without firstLanding when its publication record's owner is that role, and a landing with no run counts without its creating mark when the conversation whose record holds it is that role's. Every other member goes through firstLanding exactly as now.
-- Status names the document and the commit that counted, as for any ruling member, and says the write was a revision where it was one.
-- Tests cover: a conversation-carried member closed before its revision landed, and one closed after, each counted done; one whose answering revision is written and not landed, still named for the Lead Product Manager; one whose only landed write answering it is another role's, not counted; a developer's member named by a landed revision of the architect's, still not counted; and the bare `conversation` executor. make test passes.
-- The builder checks the eleven members the item names against their epics' status after the change. One that still does not count, because no landed write of its role names it, is reported to the Lead Product Manager by name rather than counted another way.
+A reviewer of a later change here checks that these still hold: a conversation-carried member closed before its revision landed, and one closed after, each count done; one whose answering revision is written and not landed is still named for the Lead Product Manager; one whose only landed write answering it is another role's does not count; a developer's member named by a landed revision of the architect's still does not count; and the bare `conversation` executor accepts any management role. Whether each of the eleven members the item named now counts in its epic's status was not checked when this was written. One that does not, because no landed write of its role names it, is reported to the Lead Product Manager by name rather than counted another way.
 
-It needs no ruling under [the rule on new records of waiting work](../decisions/invariants/new-waiting-records-need-a-ruling.md): it reads records that already exist, the item's executor and the owner already on each document run, and writes none.
+It needed no ruling under [the rule on new records of waiting work](../decisions/invariants/new-waiting-records-need-a-ruling.md): it reads records that already exist, the item's executor and the owner already on each document run, and writes none.
 
 Rejected for counting members carried in a conversation: a label or field a role sets on the item to say which revision finished it, because that is a record a role writes and can get wrong, where the executor is set by the Lead Product Manager at admission and the owner of each write by the harness; marking each write as the one a member asked for, for the same reason and because nothing would check the mark; dropping the first-landing rule for every member, because that brings back the error it was made for on developer members; and asking the Lead Product Manager to take the eleven out of their epics, because a removal records them as not delivered, and their work did land.
 
-For the last of the ways a landing is found, status today reads every conversation's event log, once per status reading and only when some closed member is not counted done another way. The reader passes over lines of other kinds without decoding them, but it still reads every byte, and the busiest logs are tens of megabytes while the dashboard reads status often. The answer is right; the cost is the problem. The piece below replaces it.
+For the last of the ways a landing is found, status today reads every conversation's event log, once per status reading and only when some closed member is not counted done another way. The reader passes over lines of other kinds without decoding them, but it still reads every byte, and the busiest logs are tens of megabytes while the dashboard reads status often. The answer is right; the cost is the problem. The piece below replaces it, and it is not built yet: at a51e6fd9 the conversation record in internal/runstate/conversation.go keeps no list of landings.
 
 **Keeping the documents landed with no run,** one follow-up piece after yoyodyne-ifd.428.240, sized at about 250 to 400 changed lines with its tests:
 
@@ -180,7 +177,7 @@ Rejected for the follow-up: keeping the log reading, because its cost grows with
 
 A builder who finds that a conversation's record of a document landed with no run does not keep what the write answered stops and asks the architect, rather than reading it from the document's text.
 
-**The fix for members whose work is only a check** (yoyodyne-nmcq) is one piece in the reviewer's evidence, not in epic status. The account of environment results given to the reviewer (describeEnvironmentEvidence in internal/orchestrator/environmenttests.go) shows only results recorded at the run's submitted commit. The piece makes a run with no change show the results recorded on the commit it started from, which is the commit under review, and shows a result recorded before the review began even where it arrived after the evidence was first gathered. Tests cover: a run with no change and a passing environment test shows that result to the reviewer; an approved such run counts its member done in epic status; a run with no change the reviewer escalated does not; and a member closed with no run, change or document is still named. make test passes. It is sized at about 150 to 300 changed lines with its tests. A builder who finds the result missing for another reason than the commit it was recorded on stops and asks the architect.
+**The fix for members whose work is only a check** (yoyodyne-nmcq) is built, in the reviewer's evidence rather than in epic status. The account of environment results given to the reviewer (describeEnvironmentEvidence in internal/orchestrator/environmenttests.go) shows the results recorded on the commit under review, which SubmittedHead in internal/runstate/environment.go gives as the run's submitted head or, for a run with no change, the commit it started from. A reviewer of a later change here checks that a run with no change and a passing environment test still shows that result, that an approved such run counts its member done in epic status, that one the reviewer escalated does not, and that a member closed with no run, change or document is still named.
 
 Rejected for members whose work is only a check: counting any run with passing checks and no change, because that finishes work nobody reviewed and the brief says nothing lands unreviewed; counting a run the reviewer escalated once a role closes the item on its record, because that reads the close reason or needs a mark a role sets; and a new record of such work, because the run already records everything needed and the rule on new records of waiting work would apply.
 
