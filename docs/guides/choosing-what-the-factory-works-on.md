@@ -294,9 +294,15 @@ call, written down before it is made. For now the starts of runs are written the
 each pointing to the run's own record, and [the pieces that may join](#what-joins-a-named-epic)
 with their judgments. There is one entry for each time you
 named an epic, so an epic you ended and named again starts with an empty one and
-the old entry is kept. `epic-progress-begun.json` lists the namings whose entry was
+the old entry is kept. Beside the entries, not in any one of them, it keeps each
+member tied to the other item whose landed change delivered it, written when the Lead
+Product Manager closes the member with `delivered_by`, so naming an epic again keeps
+those ties; a later tie for the same member replaces the earlier one, which is kept
+as history ([which epics the factory works on](epic-mode/which-epics-the-factory-works-on.md)
+says how status counts one). A build older than ties refuses a progress file holding
+one, and so starts nothing while epic mode is on. `epic-progress-begun.json` lists the namings whose entry was
 begun, which shows that an entry once existed. Neither file is made until the first
-run starts in an epic you named or the first piece is put to be judged, and neither is read to decide a start while epic
+run starts in an epic you named, the first piece is put to be judged, or the first tie is written, and neither is read to decide a start while epic
 mode is off. While it is on:
 
 - Either file being there and not readable whole refuses every start that asks

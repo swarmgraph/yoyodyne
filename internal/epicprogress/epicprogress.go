@@ -73,6 +73,12 @@ type Progress struct {
 	SchemaVersion int              `json:"schema_version"`
 	ProductID     domain.ProductID `json:"product_id"`
 	Entries       []Entry          `json:"entries"`
+	// Ties is each member tied to the item whose landed change delivered it, one
+	// standing for a member, and EarlierTies each one a later tie replaced. They
+	// are kept beside the entries, not in one naming's, so naming an epic again
+	// keeps them (tie.go).
+	Ties        []Tie `json:"ties,omitempty"`
+	EarlierTies []Tie `json:"earlier_ties,omitempty"`
 }
 
 // Begun is epic-progress-begun.json.
@@ -851,7 +857,7 @@ func (p Progress) validate(product domain.ProductID) error {
 			return fmt.Errorf("epic %s: %w", entry.WorkItemID, err)
 		}
 	}
-	return nil
+	return validateTies(p.Ties, p.EarlierTies)
 }
 
 // validate refuses an entry with a part that is not whole or is listed twice.

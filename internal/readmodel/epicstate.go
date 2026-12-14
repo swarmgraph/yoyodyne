@@ -135,6 +135,10 @@ type EpicLandedCommit struct {
 	Document     string `json:"document,omitempty"`
 	Conversation string `json:"conversation,omitempty"`
 	Revision     bool   `json:"revision,omitempty"`
+	// DeliveredBy is the item a tie names as having delivered the member, where
+	// the member is counted done by that tie: the commit, run and document are
+	// then that item's own landed change (epictie.go).
+	DeliveredBy string `json:"delivered_by,omitempty"`
 	// name is the member as status names it.
 	name string
 }
@@ -144,6 +148,9 @@ func (l EpicLandedCommit) Line() string {
 	name := l.name
 	if name == "" {
 		name = l.WorkItemID
+	}
+	if l.DeliveredBy != "" {
+		return l.deliveredLine(name)
 	}
 	if l.Document == "" {
 		return fmt.Sprintf("%s is done: commit %s, recorded for its run %s, is on %s", name, l.Commit, l.RunID, l.Branch)
@@ -881,7 +888,11 @@ func (s *epicStandings) doneAt(epic epicscope.Epic, entry epicprogress.Entry, id
 		handed = handed || pieceHanded
 	}
 	if pieces == 0 && closedBy {
-		return s.childrenDoneAt(epic, entry, id, at, seen)
+		done, handed, err := s.childrenDoneAt(epic, entry, id, at, seen)
+		if err != nil || done {
+			return done, handed, err
+		}
+		return s.tiedAt(id, at)
 	}
 	return pieces > 0, handed, nil
 }
@@ -1139,6 +1150,9 @@ func (s *epicStandings) member(epic epicscope.Epic, entry epicprogress.Entry, id
 		if err != nil || held > 0 && len(notDone) == 0 {
 			return epicMember{done: err == nil}, err
 		}
+		if counted, err := s.countTie(id); err != nil || counted {
+			return epicMember{done: err == nil}, err
+		}
 		return s.replaced(epic, entry, id, returned, budgetRefuses, seen, notDone...)
 	}
 	if held, owed := s.heldRevisionWait(id); owed && !s.ready[id] {
@@ -1315,22 +1329,36 @@ func (s *epicStandings) finished(id string) (bool, error) {
 	if s.items[id].Landing != "" || slices.ContainsFunc(runs, func(run runstate.State) bool { return landed(run) || approvedSummary(run) }) {
 		return true, nil
 	}
-	for _, run := range runs {
-		commit, err := s.onTarget(run)
-		if err != nil {
-			return false, err
-		}
-		if commit != "" {
-			s.onBranch[id] = EpicLandedCommit{WorkItemID: id, RunID: run.RunID, Commit: commit, Branch: run.TargetBranch}
-			return true, nil
-		}
-	}
-	found, landed, err := s.documentLanded(id, time.Time{})
+	found, landed, err := s.ownLandedChange(id)
 	if err != nil || !landed {
 		return false, err
 	}
 	s.onBranch[id] = found
 	return true, nil
+}
+
+// ownLandedChange is the change an item is done by under the first way, and
+// whether it has one: a commit recorded for any of its own runs that is on its
+// target branch, or a document answering it that landed (epicdocuments.go). It
+// reads nothing else: not a landing named only by the tracker, a run with no
+// change, a tie, or the item's children, so a tie that names an item is
+// checked against that item's own change alone and ties never chain
+// (docs/designs/when-an-epic-member-is-done.md).
+func (s *epicStandings) ownLandedChange(id string) (EpicLandedCommit, bool, error) {
+	runs, err := s.runsOf(id)
+	if err != nil {
+		return EpicLandedCommit{}, false, err
+	}
+	for _, run := range runs {
+		commit, err := s.onTarget(run)
+		if err != nil {
+			return EpicLandedCommit{}, false, err
+		}
+		if commit != "" {
+			return EpicLandedCommit{WorkItemID: id, RunID: run.RunID, Commit: commit, Branch: run.TargetBranch}, true, nil
+		}
+	}
+	return s.documentLanded(id, time.Time{})
 }
 
 // recordedCommits is each commit the harness recorded for a run that is its
@@ -1432,6 +1460,11 @@ func (s *epicStandings) children(id string, seen map[string]bool) (held int, not
 			}
 		}
 		if s.done(child) && !done {
+			if done, err = s.countTie(child); err != nil {
+				return 0, nil, err
+			}
+		}
+		if s.done(child) && !done {
 			below, belowNotDone, err := s.children(child, seen)
 			if err != nil {
 				return 0, nil, err
@@ -1490,6 +1523,9 @@ func (s *epicStandings) replaced(epic epicscope.Epic, entry epicprogress.Entry, 
 	}
 	if waiting := s.waitingDocuments(id); len(waiting) > 0 {
 		why += "; its document written and not landed yet: " + strings.Join(waiting, ", ")
+	}
+	if tie, tied := s.view.Tie(id); tied {
+		why += fmt.Sprintf("; it is tied as delivered by %s, whose own landed change is not on its target branch, so the tie counts for nothing", s.name(tie.DeliveredBy, ""))
 	}
 	return epicMember{waits: []EpicWait{{Owner: MoverProductManager, Says: fmt.Sprintf(
 		"%s %s: admit it again, have it replaced, or ask the operator to take it out (yoyo epic remove %s %s --words <text>)", s.name(id, ""), why, epic.WorkItemID, id)}}}, nil

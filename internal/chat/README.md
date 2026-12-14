@@ -332,6 +332,7 @@ not be paired with its concern instead.
 | `documentreturns.go` | a revision held after three returned runs, and the development manager's `held_document` action that releases or declines it |
 | `waitingdocuments.go` | one waiting revision per document, eight waiting documents per role, replacing, withdrawing and listing a role's own, and answering every write; `keepWritesPerMessage`, which refuses a write past `Options.WritesPerMessage` (one, for the architect's document upkeep conversation, `internal/cli/docupkeep.go`), and `Turns` / `WrittenAfter`, which say what one message wrote |
 | `epicdocuments.go` | documents while epic mode is on: the refusal of a write inside no open epic, the line naming the open epics, and `tie` |
+| `epictie.go` | a close naming `delivered_by`: `closeDeliveredBy` checks the named item's own landed change (`Options.ItemLandings`), writes the tie through `Options.EpicTies`, then closes the member, or records the tie alone on a member already closed |
 | `contradictions.go` | the line at the top of every turn counting the documents found contradicting another document in the document tree (`renderContradictionLine`, read through `Options.DocumentContradictions`) |
 | `sendinghold.go` | a hold on sending one document, lifted when its named work item closes, and its links checked against the target branch then; the notes a document leaves on the items it answers |
 | `compact.go`, `memory.go` | session compaction and the role's own memory |

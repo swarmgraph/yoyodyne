@@ -41,13 +41,27 @@ type Request struct {
 // Member is one member of the epic as the session is given it. Change is the
 // commit its change landed as, or the approved head handed over, and is empty for
 // a member done with no change. Review is what its reviewer decided and said.
-// Sessions are every developer and reviewer session of its runs.
+// Sessions are every developer and reviewer session of its runs. Delivered is
+// set for a member counted done by a tie to the item whose landed change did its
+// work, and that change is then read as the member's.
 type Member struct {
 	WorkItemID string
 	Title      string
 	Change     string
 	Review     string
 	Sessions   []string
+	Delivered  *Delivered
+}
+
+// Delivered is a member's tie as the check is given it: the item that delivered
+// it, that item's landed change, and the reason the role closing the member gave.
+// That the change did the member's work is that role's judgment, which this check
+// is the one to test (docs/designs/when-an-epic-member-is-done.md).
+type Delivered struct {
+	By       string
+	Commit   string
+	Document string
+	Reason   string
 }
 
 // Given is what one check reads. Epic is the operator's record of the naming,

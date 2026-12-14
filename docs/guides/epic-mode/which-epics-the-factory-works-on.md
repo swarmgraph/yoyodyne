@@ -516,8 +516,22 @@ closed member that holds child items in the tracker
 counts as done when every child is done in the same ways, at any depth, and status names
 each child that is not. The children do not become members, start nothing, and do not
 count toward the twelve; the check of the whole epic is given each child's change with
-its member's. For an epic you ended, a commit on the target counts only for a member the
-tracker had closed by then, because the commit does not say when it got there. An item with an unanswered question that names it keeps its
+its member's. A closed member whose work landed under another item counts as done
+by a tie: the Lead Product Manager closes it with `delivered_by` naming that item, and
+the harness first checks that the item is closed and has its own landed change on its
+target branch, a commit its runs recorded or a landed document answering it, and that
+the member is in an epic you have not ended. An item done only by a tie of its own, by
+its children, or by an approved run with no change cannot deliver another, so ties never
+chain. The tie is kept in `epic-progress.json` beside the entries, so ending an epic and
+naming it again keeps it, and giving the same close on a member already closed records
+the tie without closing it again. Status checks the tied item's change again at every
+reading and names it, as `<member> is done, delivered by <item>, landed on main as
+commit <commit>`; where that change is no longer on the target, the member is named as
+closed without its change having landed, with the tie beside it. The check of the whole
+epic is given the tied item's change as the member's, with the reason she gave. For an
+epic you ended, a commit on the target counts only for a member the
+tracker had closed by then, because the commit does not say when it got there, and a
+tie only where it was written by then. An item with an unanswered question that names it keeps its
 epic from being shown as delivered. A member added after delivery, a piece that joined,
 or a pull request closed unmerged opens the epic again, and status says when it had
 been delivered. A state that cannot be worked out is said with why.

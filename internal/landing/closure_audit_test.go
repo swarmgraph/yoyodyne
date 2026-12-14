@@ -140,6 +140,11 @@ var auditedClosures = []closureSite{
 		Why: "the product manager closing or retiring an item in conversation. Nothing integrated, no developer claimed anything and no reviewer approved anything, so there is nothing to read; what authorizes it is the role, and the two calls are the close and the retirement.",
 	},
 	{
+		File: "internal/chat/epictie.go", Declaration: "(*Session) closeDeliveredBy", Calls: 1,
+		ConsultsDischarge: false, Kind: kindHuman,
+		Why: "the product manager closing an epic member as delivered by another item, in conversation. The close is the role's act, as for carryOutTrackerAction; the run that landed the change was the other item's and settled that item, and this closes the member only after checking that item's own change is on the target branch and recording the tie.",
+	},
+	{
 		File: "internal/chat/trackerrecovery.go", Declaration: "(recoveringTracker) Complete", Calls: 1,
 		ConsultsDischarge: false, Kind: kindHuman,
 		Why: "the conversation's tracker with the recovery rule around it, forwarding the one closure above to the configured tracker and asking again while it fails recoverably. It decides nothing: the only route that reaches it is carryOutTrackerAction, so what authorizes the closure is the role that asked for it there, and what this adds is the wait.",

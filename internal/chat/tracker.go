@@ -341,7 +341,7 @@ var trackerActionArguments = map[string][]string{
 	actionLink:           {"depends_on"},
 	actionUnlink:         {"depends_on"},
 	actionRepair:         {"state", "depends_on", "goal"},
-	actionClose:          {},
+	actionClose:          {"delivered_by"},
 	actionRetire:         {},
 	actionTriage:         {"run", "decision", "budget", "superseded_by", "waits_on", "to", "operator_reason", "credential", "hand", "pull_request", "feedback"},
 	actionInFlight:       {"decision", "superseded_by"},
@@ -622,6 +622,12 @@ type TrackerAction struct {
 	// alone. A reviewer session then judges whether that epic already asks for it,
 	// and it joins only where it does (epicfinding.go).
 	EpicFinding string `json:"epic_finding,omitempty"`
+	// DeliveredBy names the one work item whose own landed change did a member's
+	// work, and is taken by a close and by nothing else. The harness checks that
+	// item's change is on the target branch and records the tie before it closes
+	// the member, or records it alone where the member is already closed
+	// (epictie.go).
+	DeliveredBy string `json:"delivered_by,omitempty"`
 	// Proposal names the undecided proposal a withdrawal takes back, exactly as
 	// it was listed, and is taken by a withdrawal and by nothing else.
 	Proposal string `json:"proposal,omitempty"`
@@ -1442,6 +1448,8 @@ func (a TrackerAction) validateArguments() []error {
 		problems = append(problems, a.correctionProblems()...)
 		problems = append(problems, a.epicCheckProblems()...)
 		problems = append(problems, a.epicFindingProblems()...)
+	case actionClose:
+		problems = append(problems, a.deliveredByProblems()...)
 	case actionWithdraw:
 		problems = append(problems, proposalReferenceProblems(a.Proposal)...)
 	case actionAgree:
@@ -1735,6 +1743,9 @@ func (a TrackerAction) arguments() []string {
 	}
 	if strings.TrimSpace(a.EpicFinding) != "" {
 		carried = append(carried, "epic_finding")
+	}
+	if strings.TrimSpace(a.DeliveredBy) != "" {
+		carried = append(carried, "delivered_by")
 	}
 	if strings.TrimSpace(a.Proposal) != "" {
 		carried = append(carried, "proposal")
@@ -2062,7 +2073,7 @@ func (s *Session) applyTrackerAction(ctx context.Context, outcome *TrackerOutcom
 		outcome.Failure = refusal
 		return
 	}
-	if outcome.Action.readsTargetFirst() {
+	if outcome.Action.readsTargetFirst() && !outcome.Action.tiesClosed() {
 		if refusal := refuseWhenClosed(outcome.Action.Action, strings.TrimSpace(outcome.Action.ID), outcome.TargetStatus); refusal != "" {
 			outcome.Failure = refusal
 			return
@@ -2686,6 +2697,10 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 		}
 		outcome.applied("unlinked %s from %s", id, dependsOn)
 	case actionClose:
+		if strings.TrimSpace(action.DeliveredBy) != "" {
+			s.closeDeliveredBy(ctx, outcome)
+			return
+		}
 		if _, err := s.options.Tracker.Complete(ctx, id, s.trackerProvenance("Closed as done", action.Reason)); err != nil {
 			outcome.fail(err)
 			return
