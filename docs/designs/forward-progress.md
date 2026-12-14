@@ -12,26 +12,26 @@ covers:
     - internal/developerslot
     - internal/cli/schedule.go
     - internal/cli/status.go
-checked_at: 450bafb05722085129314387ea73f6d570fa8e96
+checked_at: d3d293334cfb633a48dca89e87eab14a910ee616
 built: partly built
 parent: status-and-factory-health
 status: active
-revision: 7
+revision: 8
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T21:39:20.029153Z
-    reason: 'Repointing the links to failure accounts at docs/history/diagnoses (yoyodyne-ezq6): the second reading of the design review moved there with the other failure accounts (yoyodyne-ouh4), and the Build section''s link now points at it. Read at main 450bafb0. Nothing else in the section changes.'
+    at: 2026-12-14T03:24:36.868726Z
+    reason: 'yoyodyne-yrcv: adds the line linking down to the child design dating-a-stall-from-outside-the-scheduler, which landed on main at 17c03b6b on December 13, 2026. Nothing else in the section changes.'
 approved:
     policy: approvals.designs
-    revision: 7
+    revision: 8
     by: harness
-    at: 2026-12-08T21:39:20.029153Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5726, for document-5726.1 under the automatic approval policy
+    at: 2026-12-14T03:24:36.868726Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5976, for document-5976.1 under the automatic approval policy
 ---
 # Forward progress: every admitted item moves or stops with an owner, slots fill when work and capacity exist, recovery ends, and the harness repairs within bounds when management cannot
 
-Part of: status-and-factory-health
+Part of: overview > status-and-factory-health
 
 ## What this is for
 
@@ -141,6 +141,8 @@ Every reason that is a hold or a pause already has its follow-up under [follow-u
 ### An empty slot beside ready work is a defect
 
 A developer slot whose provider can be used, left empty for ten minutes while at least one ready item it accepts was not started, is a problem: a slot empty beside ready work. That holds unless the recorded reason is a hold or a pause with an open follow-up. Where the latest pull recorded no reason, or recorded only a reason that does not apply to that slot, the harness files a reliability bug at priority 0, as the operating rule on reliability defects says. It files through the same intake as any filing, with its origin recorded as the harness. While that bug is open, a later occurrence is added to it as a note rather than filed again. The ten minutes is `execution.idle_slot_after`, which the development manager sets under section 6 of [portable agent configuration](portable-agent-configuration.md).
+
+How the stall check that runs outside the scheduler learns when the scheduler last pulled, so it does not date a wait from when the scheduler's session started, is settled in [dating a stall from outside the scheduler](dating-a-stall-from-outside-the-scheduler.md).
 
 ### Capacity is counted where it is, and only there
 
