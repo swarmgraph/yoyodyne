@@ -11,26 +11,26 @@ covers:
     - internal/readmodel
     - internal/dashboard
     - internal/cli/document.go
-checked_at: e273419069bbe743dbfc3e1e33f4239a752a3aad
+checked_at: 9dab362bb52aa9b78d3e89e728b5279ce19a7e1f
 built: partly built
 parent: documents-pass
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-08T22:19:24.413671Z
-    reason: 'yoyodyne-ny8m, reviewer finding 1: the documents pass design is about 30 bytes under its 60 KB limit and has to be split before it is revised again. This moves its decisions 15 to 17 (contradictions counted, held until epic mode ends, the tree page) into a child design, word for word and keeping their numbers, and adds what is built of pieces 8 to 10 as read at main e2734190. Decisions 11 to 14 stay in the parent because the documents part description cites decisions 12 to 14 there. The parent''s revision removing the three decisions and linking this design follows in the next write.'
+    at: 2026-12-14T03:07:31.030206Z
+    reason: 'yoyodyne-b31m1: decision 17 now has the page for one document show it formatted, with a switch to the text as written. It sets the pinned library, the HTML and link rules, and how links to other documents resolve, records what is not yet built, and adds the reviewer''s checks. Decisions 15 and 16 are unchanged.'
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-08T22:19:24.413671Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5747, for document-5747.1 under the automatic approval policy
+    at: 2026-12-14T03:07:31.030206Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5971, for document-5971.1 under the automatic approval policy
 ---
 # Documents pass, what is shown: contradictions counted, documents held until epic mode ends, and the tree page
 
-Part of: documents > documents-pass
+Part of: overview > documents > documents-pass
 
 ## What this is for
 
@@ -38,7 +38,7 @@ This design holds decisions 15, 16 and 17 of [the documents pass](documents-pass
 
 It serves the plain-language goal in [the v1 goals](../product/goals/v1-goals.md) for the same reason the documents pass does: a reader finds the one document that answers their question, and sees at a glance which documents are out of date and which of those can be worked now.
 
-The text of each decision below is unchanged from the documents pass at main e2734190. Only this introduction, the section on what is built, and the reviewer's checks are new.
+Decisions 15 and 16 are unchanged from the documents pass at main e2734190. Decision 17 was revised on December 13, 2026 for yoyodyne-b31m1, so the page for one document now shows it formatted as well as as written.
 
 ## Decisions
 
@@ -69,17 +69,34 @@ The Design Documents page shows the tree. Every branch opens and closes with a c
 
 **Where the tree's shape and counts are worked out.** The read model works out the tree, and the page only shows it. That covers which documents are children of which, the branch of documents not placed yet, and every count shown on a branch: how many need work, how many contradict another document, and how many are held until epic mode ends. It reads parents the same way the tree check does, through `internal/doctree`. The Design Documents page, `yoyo status` and `yoyo document tree` all show what the read model hands them, so the three can never disagree about a count. On main at 55470d45 the page still built the tree and its counts in its own script (`internal/dashboard/assets/documents.js`), from the flat list of documents. Each piece that touches these counts moves its part into the read model: piece 9 moves the tree's shape and the branch not placed yet, piece 8 the count of contradictions, and piece 10 the held counts. None of them adds counting to the script. Rejected: leaving the counting in the script, because then `yoyo status` and `yoyo document tree` would each need a second copy of the same rules, and the copies would drift apart.
 
-**Where a line's name leads (yoyodyne-e749).** A document's name on a tree line is a link that opens, in a tab of its own, the dashboard's own page for that one document: `/documents/<id>`, where the id is the document's file name without its extension. That page shows the document as the target branch holds it, at the same commit the tree page's reading was taken at and names, so the two never disagree. It reads the file through the same Git read the tree page's reading already uses, never from the project's checkout. It shows the header fields, the whole text as it is written, and that commit; it does not turn the Markdown into formatted text. The page itself is served without the token, as `/documents` is today, and its content is read from `/api/documents/<id>`, which the token guards like every other reading. Because the token is kept in the browser's local storage, a new tab already has it. An id that names no active document gets the same answer the dashboard gives for any path it does not serve. The editor link (Open) and the comparison link (Compare) the line has today stay beside the name, unchanged.
+**Where a line's name leads (yoyodyne-e749).** A document's name on a tree line is a link that opens, in a tab of its own, the dashboard's own page for that one document: `/documents/<id>`, where the id is the document's file name without its extension. That page shows the document as the target branch holds it, at the same commit the tree page's reading was taken at and names, so the two never disagree. It reads the file through the same Git read the tree page's reading already uses, never from the project's checkout. It shows the header fields, that commit, and the text in one of the two views below. The page itself is served without the token, as `/documents` is today, and its content is read from `/api/documents/<id>`, which the token guards like every other reading. Because the token is kept in the browser's local storage, a new tab already has it. An id that names no active document gets the same answer the dashboard gives for any path it does not serve. The editor link (Open) and the comparison link (Compare) the line has today stay beside the name, unchanged.
 
-Rejected: linking the name to GitHub's view of the file, because a project with no GitHub remote, or one that lands work on a local branch, would get a dead link, and it needs the network. Rejected: leaving the editor link as the only way in, because it depends on an editor being set up on the machine reading the page. Rejected: showing the Markdown formatted, because that needs either a pinned outside library or a renderer of our own to keep up, and the text as written is readable; that can be decided later without changing the address.
+Rejected: linking the name to GitHub's view of the file, because a project with no GitHub remote, or one that lands work on a local branch, would get a dead link, and it needs the network. Rejected: leaving the editor link as the only way in, because it depends on an editor being set up on the machine reading the page.
+
+**Formatted and Raw (yoyodyne-b31m1).** The page for one document opens in the Formatted view: the Markdown shown as headings, lists, tables, code blocks and links. A switch above the text changes to the Raw view, which is the text exactly as written, as the page showed it before this revision. The view chosen is kept in the page's address as `?view=raw`; an address with no view opens Formatted, so a reload or a copied link opens the view it was copied from.
+
+The formatting is done in the browser by an outside Markdown library, pinned and checked in exactly as the chart library `chart.umd.js` is under [pinned outside files](pinned-outside-files.md): one file under `internal/dashboard/assets`, with its source record beside it naming the library, its version and the address it was fetched from, and its license beside that, fetched by a run and never edited by hand. The build piece chooses the library; it must let HTML in the text be turned off, and must refuse `javascript:` links by default, as the widely used ones do. It is served from the dashboard's own assets, so the security policy the dashboard sends with every page (its Content-Security-Policy header) is unchanged and nothing is loaded from the network. Where the library is not present, the page shows Raw only and says the Formatted view is not available, in the way the delivery page leaves out its charts when the chart library is missing.
+
+What the Formatted view may do is fixed:
+
+- The library runs with HTML turned off, so any HTML written in a document, a `<script>` element included, is shown as text and never run.
+- The library's own link check is left as it comes, so a `javascript:` link, and the other kinds it refuses, is shown as text rather than as a link.
+- A relative link to a `.md` file that resolves, from the document's own folder, to an active document leads to that document's page, `/documents/<id>`, keeping any `#heading` it names. It is an ordinary link: a click opens it in the same tab, and a click with Command or Control held, or a middle click, opens it in a new one, as the browser does for any link.
+- A relative link to any other path in the repository, including a `.md` file that is not an active document, is shown as its text with no link, because the dashboard serves no other file.
+- An `http` or `https` link opens in a new tab and carries `rel="noopener"`.
+
+Which paths are active documents is worked out on the server, not in the page: the answer from `/api/documents/<id>` carries, beside the text, the repository path and id of every active document at the same commit, worked out by the read model. The page's script only looks a link up in that list, so the rule above that the page counts nothing of its own holds here too.
+
+Rejected: formatting on the server in Go, because the project has no Go Markdown library, so it would add a module dependency and a second way of pinning outside code beside the one the chart library already uses. Rejected: a Markdown formatter of our own, because it would have to keep up with what documents are written in, which a maintained library already does. Rejected: turning HTML on for documents that use it, because a document is written by an agent and the dashboard holds the token; showing it as text costs nothing a reader needs. Rejected: opening every link in a new tab, because it takes away the reader's choice that an ordinary link leaves them.
 
 ## What is built
 
-Read at main e2734190:
+Read at main e2734190, and for the Formatted view at main 9dab362b:
 
 - **Piece 8, contradictions counted (yoyodyne-pk98), is on main.** The question after a landing is in `internal/doccheck/contradiction.go`, the finding on the upkeep record in `internal/doccoverage/contradiction.go`, and the count in `internal/staleness`, the read model and each role's turn.
 - **Piece 9, the tree page (yoyodyne-e749), is on main**, with the page for one document at `/documents/<id>` and its reading at `/api/documents/<id>`.
 - **Piece 10, held until epic mode ends, is partly built.** The Design Documents page shows the label on a tree line and the split in its summary. `internal/cli/document.go` does not use the words, so `yoyo document due` does not yet show the label; status and each turn's count were not checked for it. What remains of piece 10 is the label and the held counts in `yoyo document due`, status and each turn's count, worked out in the read model rather than the page's script.
+- **The Formatted and Raw views (yoyodyne-b31m1) are not built.** At main 9dab362b the page for one document (`internal/dashboard/assets/document.js`) shows the text as written only, and no Markdown library is checked in. They are one build piece, admitted beside yoyodyne-b31m1: the pinned library with its record and license, the switch and the view in the address, the list of active document paths on `/api/documents/<id>`, and the link handling above.
 
 The piece numbers are the documents pass's own, and that design's list of build pieces stays the one list.
 
@@ -89,3 +106,8 @@ The piece numbers are the documents pass's own, and that design's list of build 
 - A document needing work outside every open epic shows `held until epic mode ends` on the page, in `yoyo document due` and in status.
 - The name on every tree line links to `/documents/<id>` in a new tab; the document page and the tree page name the same commit; nothing on the document page reads the project's checkout; `/api/documents/<id>` refuses a request without the token; an unknown id gets the answer for a path the dashboard does not serve; and the Open and Compare links are unchanged.
 - No change adds counting of children, contradictions or held documents to `documents.js`, and status and the page show the same figures for the same commit.
+- The page for one document opens Formatted, the switch changes to Raw and back, and `?view=raw` opens Raw on a reload. A browser test covers both views and the switch.
+- The Markdown library is one checked-in file under `internal/dashboard/assets` with its source record and license beside it, and the Content-Security-Policy header is unchanged.
+- In a browser test, a document holding a `<script>` element shows it as text and nothing runs; a `javascript:` link is not a link; a relative link to another active document leads to its `/documents/<id>` page with its heading kept; a relative link to any other repository path is plain text; an `https` link opens in a new tab with `rel="noopener"`; and the page records no security policy violation.
+- The list of active document paths comes from `/api/documents/<id>`, not from anything the page's script works out.
+- With the library file removed, the page shows Raw and says the Formatted view is not available.
