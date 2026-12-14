@@ -1,0 +1,11 @@
+# markdown-it's license text, from the same package and version as
+# markdown-it.min.js, brought in by the harness from this record once it is on
+# main, in the same run as markdown-it.min.js, whose record names it
+# (docs/designs/pinned-outside-files.md). The harness alone writes sha256,
+# size, fetched_from and fetched_at.
+file: markdown-it-LICENSE
+url: https://cdn.jsdelivr.net/npm/markdown-it@14.1.0/LICENSE
+version: 14.1.0
+license: MIT
+license_file: markdown-it-LICENSE
+for: yoyodyne-xty1c

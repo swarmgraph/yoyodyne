@@ -1743,3 +1743,76 @@ span.tree-caret {
   border-radius: var(--radius);
   padding: 0.6rem 0.8rem;
 }
+
+/* The page for one document: the switch between the formatted text and the
+   text as written. The heading beside it names the view shown in words; the
+   pressed button only repeats it, with an underline as well as a colour. */
+.document-view-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.document-view-switch {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.document-view-switch button {
+  background: var(--panel);
+  border-color: var(--rule-strong);
+  color: var(--ink);
+  font-weight: 400;
+  padding: 0.3rem 0.7rem;
+}
+
+.document-view-switch button[aria-pressed="true"] {
+  background: var(--accent-paper);
+  border-color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.document-view-switch button:disabled {
+  cursor: not-allowed;
+  color: var(--muted);
+}
+
+.document-formatted {
+  overflow-wrap: anywhere;
+}
+
+.document-formatted pre {
+  font-family: var(--mono);
+  white-space: pre-wrap;
+  background: var(--panel-inset);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 0.6rem 0.8rem;
+}
+
+.document-formatted code {
+  font-family: var(--mono);
+}
+
+.document-formatted blockquote {
+  margin-left: 0;
+  padding-left: 0.8rem;
+  border-left: 3px solid var(--rule-strong);
+}
+
+.document-formatted table {
+  border-collapse: collapse;
+  display: block;
+  overflow-x: auto;
+}
+
+.document-formatted th,
+.document-formatted td {
+  border: 1px solid var(--rule);
+  padding: 0.3rem 0.5rem;
+  text-align: left;
+  vertical-align: top;
+}

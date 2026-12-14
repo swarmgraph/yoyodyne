@@ -557,8 +557,15 @@ found:
   name links to `/documents/<id>` in a tab of its own, with nothing on the
   page cancelling a click made with Cmd, Ctrl or the middle button; that the
   page at that address shows the document's header and text and the commit;
-  and that an id naming no document gets the answer for a path the dashboard
-  does not serve. These run in both windows, except the test that clicks a
+  that an id naming no document gets the answer for a path the dashboard
+  does not serve; and the switch between the formatted text and the text as
+  written. That last test asks the page whether the build carries the
+  Markdown library. Where it does, it checks that the page opens Formatted,
+  with headings, lists, a table, code and links drawn; that HTML in the text
+  is shown as text and never run; where each kind of link leads; and that the
+  switch changes to Raw, keeps `?view=raw` across a reload, and changes back.
+  Where it does not, it checks that the page shows Raw and says the formatted
+  view is not available. These run in both windows, except the test that clicks a
   name with Ctrl or Cmd held and follows the new tab: it runs only in the desktop
   window, and only in `make dashboard-browser`. In the one-process run it is
   skipped, because Chromium as one process closes when a second page opens,
