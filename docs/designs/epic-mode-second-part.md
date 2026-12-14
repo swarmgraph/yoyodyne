@@ -19,22 +19,22 @@ covers:
     - internal/cli/epicdocuments.go
     - internal/readmodel/epicstate.go
     - internal/readmodel/epicdocuments.go
-checked_at: a51e6fd900dd05d8dd39cfafbca0c92e49c03b56
+checked_at: 0d4284a5716d8de8b8125ecb22de64d5340c0006
 built: partly built
 parent: epic-mode
 status: active
-revision: 37
+revision: 38
 changed:
     action: amended
     by: architect
-    at: 2026-12-14T03:12:45.767896Z
-    reason: 'yoyodyne-0qni: says what is built, from main at a51e6fd9. The counting of members carried in a role''s conversation (yoyodyne-0qni) and the reviewer''s evidence for runs with no change (yoyodyne-nmcq) have both landed; the section still called them unbuilt. No rule changes. Keeping landings in each conversation''s record is still unbuilt, so the design stays partly built.'
+    at: 2026-12-14T12:11:09.818429Z
+    reason: 'yoyodyne-j14nj: rules how a closed member whose work landed under another item counts as done. The rule is a tie the harness checks and records when the member is closed, never the close wording. This declines amendment-a5974c6d. The section is otherwise unchanged.'
 approved:
     policy: approvals.designs
-    revision: 37
+    revision: 38
     by: harness
-    at: 2026-12-14T03:12:45.767896Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5972, for document-5972.1 under the automatic approval policy
+    at: 2026-12-14T12:11:09.818429Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6014, for document-6014.1 under the automatic approval policy
 ---
 # Epic mode, second part
 
@@ -117,7 +117,7 @@ A check of the whole epic whose answers include both a step the description rese
 
 ### When a member is done
 
-Ruled on November 26, 2026, for yoyodyne-9k1y.22, and widened on December 5, 2026, for the fix to epic status for ruling and design members (yoyodyne-ifd.428.240). Narrowed for the fix that stops a revision finishing a member (yoyodyne-o95i): only a document's first landing counts. Widened again on December 12, 2026, for the miscount of members carried in a role's conversation (yoyodyne-0qni): for those, a revision counts too. Only the two delivered states and cancelled finish an epic. A member is done in one of three ways, read from the records each time.
+Ruled on November 26, 2026, for yoyodyne-9k1y.22, and widened on December 5, 2026, for the fix to epic status for ruling and design members (yoyodyne-ifd.428.240). Narrowed for the fix that stops a revision finishing a member (yoyodyne-o95i): only a document's first landing counts. Widened again on December 12, 2026, for the miscount of members carried in a role's conversation (yoyodyne-0qni): for those, a revision counts too. Widened again on December 14, 2026, for members whose work landed under another item (yoyodyne-j14nj): a tie the harness checked and recorded counts, and the close wording still does not. Only the two delivered states and cancelled finish an epic. A member is done in one of three ways, read from the records each time.
 
 1. **Its change is on the target branch,** however it got there: through the merge queue, merged on the forge outside the queue, or merged by hand. What shows it is a commit the harness recorded for that member, contained in the target branch at the commit the read model reads: the approved head of the member's run, or the merge commit of its pull request as the harness recorded it when it confirmed the merge. The forge reporting a merge is not enough on its own, and neither is a commit on the branch that no record ties to the member. A member whose pull request the harness has not yet confirmed as merged is shown as waiting for that confirmation, not as closed without a change. The read model asks the forge nothing itself.
 
@@ -139,7 +139,19 @@ Ruled on November 26, 2026, for yoyodyne-9k1y.22, and widened on December 5, 202
 
    A member whose ruling can only be written as a revision of an existing design, and which no conversation carries, is therefore not finished by that revision. The architect also records the ruling as a new decision record answering the member, which finishes it when it lands; otherwise the member is put to the Lead Product Manager as any closed member without a landed change is.
 
-   Only answering counts. A document that names only the epic, or lists the member only as code it covers, does not finish the member. Neither does a write not yet landed, and nothing is read from a document's text or an item's close reason. A closed member whose only document is written and not landed is put to the Lead Product Manager as any closed member without a landed change is, and status names the waiting document beside it, so she can see it is on its way.
+   **A member whose work landed under another item is finished by a tie the harness checked and recorded.** An example is the split of the guide on waiting (yoyodyne-9f8d.43). Its work reached main as commit 4c7ef195 on December 12, 2026, under the split of the guide on waiting out a provider or a network (yoyodyne-y7r2), and the Lead Product Manager closed it saying so. Nothing the harness wrote tied the two, so the epic counted the member as closed without a landed change. The tie is made this way:
+
+   - **Who writes it.** The role closing the item, through the close action's optional `delivered_by`, which names one work item. The close action already needs the right to admit work, so the roles that may close may tie, and no other role can.
+   - **What the harness checks first.** All of the following are checked, and where any fails the action is refused with the reason, and nothing is closed or recorded. The named item exists, and it is not the member itself. It is closed. It is done by its own landed change under this first way, and that change is contained in the target branch as the harness reads it at that moment. That change is either a commit its own runs recorded, or a landed write answering it. An item done only by a tie of its own, only by its children, or only by an approved run with no change is refused, so ties never chain. The member is in an epic the operator has not ended. A tie matters nowhere else, so for any other item the field is refused and the item can be closed plainly.
+   - **What it writes.** The package that keeps the progress record keeps, in that record's files and beside the entries for each naming, a list of ties found by the member. Each tie holds: the member; the item that delivered it; the commit or document landing the check found; the role, conversation and turn that wrote it; when; and the reason given. It is written under the progress lock, whole, as the rest of the record is. It is not kept inside one naming's entry, so ending and naming an epic again keeps it. The tie is written first and the tracker close second. A stop between the two leaves a tie on an open item, which counts for nothing, because only a closed member is judged by a tie. The next close writes the same tie again.
+   - **An item already closed.** The close action with `delivered_by` on an item already closed records the tie and closes nothing. This is how a member closed before this piece is mended, such as the split of the guide on waiting. A second tie for the same member replaces the first, and the record keeps the first as history.
+   - **What the read model does.** A closed member is done this way when its tie names an item whose own landed change, by the tests of this first way, is contained in the target branch at the commit the read model reads. That is checked again at every reading, not taken from the check made when the tie was written. A tie whose item's change is no longer found there counts for nothing. The member is then named as closed without a landed change, with the tie beside it. Status says, for example: done, delivered by yoyodyne-y7r2, landed on main as commit 4c7ef195.
+   - **Who checks the judgment.** That another item's change did this member's work is the closing role's judgment. The harness cannot check it, and the check of the whole epic does. The harness gives that check each tie (the member, the item that delivered it, its landed change and the reason given) as the member's change. A finding there becomes a correcting piece, as any other does.
+   - **Losing it.** Losing both progress files loses the ties with everything else, as described under what shows that an entry once existed. Each tied member is then named as closed without a landed change again, and repeating the close action with `delivered_by` mends it.
+
+   This needs no ruling under [the rule on new records of waiting work](../decisions/invariants/new-waiting-records-need-a-ruling.md). It holds no waiting work, only a finished judgment, and it is written by the package that already writes the progress record, in that record's own way.
+
+   Only answering counts, and a tie counts as above. A document that names only the epic, or lists the member only as code it covers, does not finish the member. Neither does a write not yet landed, and nothing is read from a document's text or an item's close reason. A closed member whose only document is written and not landed is put to the Lead Product Manager as any closed member without a landed change is, and status names the waiting document beside it, so she can see it is on its way.
 2. **Its item is judged by its summary and the reviewer approved it.** Nothing in the tracker marks such an item. It is read from the item's run: the run ended complete, the reviewer approved it as that item's work, and it recorded no change and no pull request.
 
    **A member whose whole work is a check that changes no file is done this way and no other.** Ruled on December 6, 2026, for the bug that counted such a member as closed without a landed change (yoyodyne-nmcq). An example is the dashboard epic's piece that records a passing browser check on main (yoyodyne-9515.5): its run changed nothing and the harness recorded the browser suite passing 98 of 98. Such a member is done when its run ended complete with no change and the reviewer approved it, having been shown every environment test result the harness recorded for that run on the commit under review. A passing check is not a fourth way to be done. Checks passing says the commands passed, not that the item asked for nothing more, and only the reviewer judges that. A run the reviewer escalated does not count, even where a role later closed the item on that run's record, because nothing is read from a close reason.
@@ -161,6 +173,19 @@ It needed no ruling under [the rule on new records of waiting work](../decisions
 
 Rejected for counting members carried in a conversation: a label or field a role sets on the item to say which revision finished it, because that is a record a role writes and can get wrong, where the executor is set by the Lead Product Manager at admission and the owner of each write by the harness; marking each write as the one a member asked for, for the same reason and because nothing would check the mark; dropping the first-landing rule for every member, because that brings back the error it was made for on developer members; and asking the Lead Product Manager to take the eleven out of their epics, because a removal records them as not delivered, and their work did land.
 
+**The tie for a member delivered under another item** (yoyodyne-j14nj) is not built at commit ead5a317. One build piece, sized at about 400 to 600 changed lines with its tests:
+
+- the close action's `delivered_by` field and the checks above, in the conversation's tracker actions (internal/chat/tracker.go), refused for any action but close;
+- the list of ties in the progress record's files (internal/epicprogress), with a function that gives the ties for a member as a reading;
+- epic status counting a tied member after its own runs and documents and before its children, and the status line naming the item and the commit (internal/readmodel);
+- the check of the whole epic given each tie as the member's change (internal/epiccheck);
+- the epic-mode guide saying how a role closes a member whose work landed elsewhere;
+- tests: a member tied to an item whose change landed counts done; one tied to an item whose change never reached the target branch is refused at close and, where the tie was written and the change later left the branch, counts for nothing; one with no tie is named as now; a tie to an item done only by a tie is refused; the close action with `delivered_by` on an already closed member records the tie and closes nothing; and a tie written before the close, with the close not made, counts for nothing. make test passes.
+
+The change kept from the first build (pull request 4735) read the close reason, so it is not reviewed again as it stands. Its reading of the named item's own runs and documents (internal/readmodel/epicdeliveredby.go) may be kept, with its source changed from the close reason to the tie. Once the piece lands, the Lead Product Manager closes the split of the guide on waiting (yoyodyne-9f8d.43) again with `delivered_by` naming the split of the guide on waiting out a provider or a network (yoyodyne-y7r2), and the documents epic then counts it done with no other change.
+
+Rejected for the tie: reading the close reason as a pointer to the item that delivered the member (amendment-a5974c6d), because words such as 'superseded by' or 'depends on' would finish a member, and nothing checks the named item's landing when the words are written. Keeping the tie inside one naming's entry, because ending and naming an epic again would lose it and name the member again. A new kind of tracker dependency, because the tracker client here knows only the parent and blocking kinds and the roles' link action writes blocking ones, so a new kind would need the tracker's support, which was not checked. Reading the item that delivered it from that item's own run, because a developer run records only its own item. Asking that run's reviewer, because that run is over before anyone knows another member needed it.
+
 For the last of the ways a landing is found, status today reads every conversation's event log, once per status reading and only when some closed member is not counted done another way. The reader passes over lines of other kinds without decoding them, but it still reads every byte, and the busiest logs are tens of megabytes while the dashboard reads status often. The answer is right; the cost is the problem. The piece below replaces it, and it is not built yet: at a51e6fd9 the conversation record in internal/runstate/conversation.go keeps no list of landings.
 
 **Keeping the documents landed with no run,** one follow-up piece after yoyodyne-ifd.428.240, sized at about 250 to 400 changed lines with its tests:
@@ -181,7 +206,7 @@ A builder who finds that a conversation's record of a document landed with no ru
 
 Rejected for members whose work is only a check: counting any run with passing checks and no change, because that finishes work nobody reviewed and the brief says nothing lands unreviewed; counting a run the reviewer escalated once a role closes the item on its record, because that reads the close reason or needs a mark a role sets; and a new record of such work, because the run already records everything needed and the rule on new records of waiting work would apply.
 
-Rejected for the fix itself: a fourth way to be done, because a document is a ruling member's change and one test for a change on the branch is easier to check than two; reading the close reason or the document's text, because anyone who writes either could then finish a member; requiring a run of the member's own, because work done in a role's conversation never has one; and a mark a role sets on the item when it closes it, because that is a second record a role writes and can get wrong, where the harness already records what a document answers.
+Rejected for the fix itself: a fourth way to be done, because a document is a ruling member's change and one test for a change on the branch is easier to check than two; reading the close reason or the document's text, because anyone who writes either could then finish a member; requiring a run of the member's own, because work done in a role's conversation never has one; and a mark a role sets on the item when it closes it with nothing checked, because that is a second record a role writes and can get wrong, where the harness already records what a document answers. The tie for a member delivered under another item is not such a mark: the harness checks the landing before writing it and at every reading, and the check of the whole epic reviews it.
 
 Rejected for the first-landing rule (yoyodyne-o95i): counting any revision that names the member, because every revision in epic mode must name an open member to be published, so the name says nothing about the member's work; counting the latest landing, for the same reason; and asking a role to mark which revision finishes a member, because that is a record a role writes and can get wrong, where Git and the harness's record of each write already say which write created the document. That rule stands for every member no conversation carries.
 
