@@ -314,7 +314,7 @@ at its own domain, rather than because something happened. Its turns are taken
 beside the pass rather than inside it, in the role's own conversation, so a long
 pass holds neither the queue nor another role's firing, and every firing ends in
 a durable report that
-[`yoyo sweeps`](../../operations.md#reading-what-the-recurring-tasks-found) reads. A
+[`yoyo sweeps`](../reading-what-the-recurring-tasks-found.md#reading-what-the-recurring-tasks-found) reads. A
 firing of a development manager's task carries the [triage
 docket](../conversation/the-other-agents.md#roles-asking-each-other-things) as it stands, read for
 that firing, in the message that wakes her. A

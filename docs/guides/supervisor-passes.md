@@ -386,7 +386,7 @@ exactly as it does with no supervisor at all. The old job's bounce-when-idle
 step, which cancelled a live run, is not carried.
 
 Every pass is a record in the sweep log beside the recurring tasks', under the
-name `maintenance`, and [`yoyo sweeps`](../operations.md#reading-what-the-recurring-tasks-found)
+name `maintenance`, and [`yoyo sweeps`](reading-what-the-recurring-tasks-found.md#reading-what-the-recurring-tasks-found)
 shows it as the supervisor's own, one line per step, with a step that was
 skipped or failed in capitals and saying why:
 

@@ -260,7 +260,7 @@ writing it empty, is not a refusal; it is the role's model.
 **Every pass records the model it ran on**, beside its turns and its cost, as a
 run's record names its developer's model. It is the model that served — the
 task's own, the role's where the task names none, or the alternate where a
-failover answered — and [`yoyo sweeps`](../../operations.md#reading-what-the-recurring-tasks-found)
+failover answered — and [`yoyo sweeps`](../reading-what-the-recurring-tasks-found.md#reading-what-the-recurring-tasks-found)
 prints it on each pass's header. [`yoyo status --spend`](../following-a-run.md#following-a-run-a-conversation-or-a-branch-review)
 reads the same records and adds a table under its totals: each task's passes,
 turns, and cost, by the model they ran on. It is a split of the conversations
@@ -293,7 +293,7 @@ the harness's and not configured. Where it is reached, the firing that has
 waited longest since it fell due goes next, whatever kind it is; a [critical
 report's delivery](#working-the-report-pile-on-a-cadence) waits by when the
 oldest report it carries was filed, so it never takes a firing from another
-role that fell due before it. [`yoyo sweeps`](../../operations.md#reading-what-the-recurring-tasks-found)
+role that fell due before it. [`yoyo sweeps`](../reading-what-the-recurring-tasks-found.md#reading-what-the-recurring-tasks-found)
 says how long each pass waited after it fell due. Before 2026-09-30 a pull made
 one firing, tasks first, and took its turns inside the pull: on 2026-09-29 the
 Lead Product Manager's several-turn sweep kept the development manager's sweep
@@ -361,7 +361,7 @@ The value must be nonnegative. A recovered report resets the count, as does
 replacing the conversation. The pass record and `yoyo sweeps` name the old and
 new conversations and why the replacement happened. Existing conversations and
 their events remain durable. See
-[reading the passes](../../operations.md#reading-what-the-recurring-tasks-found).
+[reading the passes](../reading-what-the-recurring-tasks-found.md#reading-what-the-recurring-tasks-found).
 
 The development manager's continuation turns also carry the next slice of her
 live docket, through the same listing as the first turn. Entries already
@@ -565,7 +565,7 @@ cadence](#working-the-amendment-queue-on-a-cadence) for the task that exists for
 it.
 
 Every firing ends in a durable report, read with
-[`yoyo sweeps`](../../operations.md#reading-what-the-recurring-tasks-found). The reports
+[`yoyo sweeps`](../reading-what-the-recurring-tasks-found.md#reading-what-the-recurring-tasks-found). The reports
 outlive the session that produced them and are written once and never revised.
 
 ## Working the report pile on a cadence
