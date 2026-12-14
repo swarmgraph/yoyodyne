@@ -573,7 +573,7 @@ that takes a turn is told which findings they were, so the role can leave the
 trace then, and until that pass the untraced pass is an entry on the attention
 line with the role as the one to move, under `Waiting on the development
 manager` or whichever role's pass it was. It asks nothing of a person. The
-dashboard's [problems section](../../operations.md#what-the-page-presents) shows it as a
+dashboard's [problems section](../reading-the-dashboard-page.md#what-the-page-presents) shows it as a
 broken entry with the role as the one to move.
 
 **The Lead Product Manager's sweep report carries its audit of closed work.**

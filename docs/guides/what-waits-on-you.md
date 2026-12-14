@@ -566,5 +566,5 @@ nobody could open calls nobody stale. The channel's hourly line counts the
 stale instances — `Program managers stale: 1 of 2 (factory-pgm)` — inside the
 message it already posts for a stopped line, and posts nothing for a stale
 instance alone. The dashboard's
-[program managers section](../operations.md#what-the-page-presents) lists the same instances
+[program managers section](reading-the-dashboard-page.md#what-the-page-presents) lists the same instances
 from the same field, and opens each one's report.
