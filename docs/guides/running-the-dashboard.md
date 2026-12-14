@@ -263,7 +263,7 @@ each attempt's endpoint asked for and served, every switch and wait, and what
 each attempt cost, as
 [seeing which endpoint served a run](configuration/run-models.md#seeing-which-endpoint-served-a-run)
 describes) — which is what the page's
-[card on an item](../operations.md#opening-a-work-item) reads. It costs a tracker command, so
+[card on an item](reading-the-dashboard-page.md#opening-a-work-item) reads. It costs a tracker command, so
 the page asks for it when a card is opened and not before, and never reads the
 tracker itself. An id the tracker holds nothing under is refused as not found,
 in fixed words that do not name the id back; an id that is not the tracker's
