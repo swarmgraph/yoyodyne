@@ -118,7 +118,7 @@ This guide is for an operator reading the fourth of the four lines `yoyo status`
   [cannot read the configuration](setting-up.md#checking-the-installation) — the part, its
   build, and the keys, as the harness's move whichever part it is, with what
   brings the part onto a build that reads the file — a
-  [recurring task whose firings keep failing before their first turn](../operations.md#reading-what-the-recurring-tasks-found),
+  [recurring task whose firings keep failing before their first turn](reading-what-the-recurring-tasks-found.md#reading-what-the-recurring-tasks-found),
   with the failure and how many in a row, and a
   [pile of collected reports](reporting/what-agents-report.md#whether-the-pile-is-draining) whose
   oldest undecided entry has been waiting more than a week, and its sibling: a
@@ -532,7 +532,7 @@ is derived by the read model, and nothing an instance writes sets it:
 
 **A pass the instance missed is said on its line under any of the three
 words**, since its last completed pass: the
-[missed pass](../operations.md#reading-what-the-recurring-tasks-found) its sweep record holds —
+[missed pass](reading-what-the-recurring-tasks-found.md#reading-what-the-recurring-tasks-found) its sweep record holds —
 which trigger owed it, whether no pass followed or the pass was cancelled
 before it completed, when, and the record's own account of the cause — as the
 harness's move, which the next completed pass ends:

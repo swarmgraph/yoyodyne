@@ -73,7 +73,7 @@ completed pass, with what landed for each and the audits program manager
 instances made of their own lanes, on its first turn, for the audit of closed
 work against the standing goals that `yoyo init`'s commented
 `product-manager-sweep` example asks for as its third job.
-[The operations guide](../../operations.md#reading-what-the-recurring-tasks-found)
+[The guide on reading what the recurring tasks found](../reading-what-the-recurring-tasks-found.md#reading-what-the-recurring-tasks-found)
 says what the pass is handed and how a violation is corrected.
 
 Every recurring task turn also receives the live work assigned to that role's
@@ -493,7 +493,7 @@ where what stopped it was a restart into a new build — and one whose process
 died carrying it, which records nothing, is recorded by the next pull that
 considers the instance once the claim has stood five minutes with no ending and
 no turn in flight on its conversation. See
-[reading what the recurring tasks found](../../operations.md#reading-what-the-recurring-tasks-found).
+[reading what the recurring tasks found](../reading-what-the-recurring-tasks-found.md#reading-what-the-recurring-tasks-found).
 
 **The intake brake summons a development manager's task out of its cadence.**
 The first enabled task whose role is `development-manager` is the one the
