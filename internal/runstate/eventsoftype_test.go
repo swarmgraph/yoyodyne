@@ -1,8 +1,12 @@
 package runstate
 
 import (
+	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -219,4 +223,210 @@ func mustDecode(t *testing.T, line []byte) execution.Event {
 		t.Fatal(err)
 	}
 	return event
+}
+
+// keptLogs writes conversation logs for the tests of the limits on kept
+// readings: each log holds one agent message per text, and nothing else, so
+// every line of it is kept and the log's size is what its reading counts.
+type keptLogs struct {
+	t     *testing.T
+	store *ConversationStore
+}
+
+func newKeptLogs(t *testing.T) keptLogs {
+	t.Helper()
+	store, err := NewConversationStore(t.TempDir(), "yoyodyne")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return keptLogs{t: t, store: store}
+}
+
+// keptLogID turns a short name into a conversation identifier the store takes.
+func keptLogID(name string) string {
+	return fmt.Sprintf("chat-%032x", []byte(name))[:37]
+}
+
+func (logs keptLogs) write(name string, texts ...string) (string, int64) {
+	logs.t.Helper()
+	conversationID := keptLogID(name)
+	at := time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)
+	for sequence, text := range texts {
+		recorded, err := execution.NewEvent(conversationID, uint64(sequence+1), at, execution.EventAgentMessage, "test", map[string]string{"text": text})
+		if err != nil {
+			logs.t.Fatal(err)
+		}
+		if err := logs.store.AppendEvent(recorded); err != nil {
+			logs.t.Fatal(err)
+		}
+	}
+	path := filepath.Join(logs.store.Root(), conversationID+".events.jsonl")
+	info, err := os.Stat(path)
+	if err != nil {
+		logs.t.Fatal(err)
+	}
+	// The size a reading counts is its lines without their newlines.
+	return path, info.Size() - int64(len(texts))
+}
+
+// read asks the kept readings for a log's agent messages and holds the answer
+// to the answer from reading the log whole.
+func (logs keptLogs) read(kept *keptReadings, path, name string) {
+	logs.t.Helper()
+	conversationID := keptLogID(name)
+	types := []execution.EventType{execution.EventAgentMessage}
+	events, skipped, err := kept.eventsOfType(path, conversationID, types)
+	if err != nil {
+		logs.t.Fatal(err)
+	}
+	whole, wholeSkipped, err := eventsOfType(path, conversationID, types)
+	if err != nil {
+		logs.t.Fatal(err)
+	}
+	if !reflect.DeepEqual(events, whole) || !reflect.DeepEqual(skipped, wholeSkipped) {
+		logs.t.Fatalf("the kept reading of %s answered %d events and %v, where reading it whole answers %d and %v", conversationID, len(events), skipped, len(whole), wholeSkipped)
+	}
+}
+
+func keptReadingOf(kept *keptReadings, path string) *keptEventReading {
+	kept.mu.Lock()
+	defer kept.mu.Unlock()
+	return kept.readings[keptEventsKey(path, []execution.EventType{execution.EventAgentMessage})]
+}
+
+// A reading asked for within the age limit is kept, however long it has been
+// kept in all; one nothing asked for within the limit is dropped and read again
+// from the start of its log.
+func TestKeptReadingsDropAReadingUnusedPastTheAgeLimit(t *testing.T) {
+	logs := newKeptLogs(t)
+	now := time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)
+	kept := newKeptReadings(30*time.Minute, 64<<20, func() time.Time { return now }, nil)
+	const conversationID = "age"
+	path, size := logs.write(conversationID, "first", "second")
+
+	logs.read(kept, path, conversationID)
+	first := keptReadingOf(kept, path)
+	if first == nil || first.read != size+2 {
+		t.Fatalf("the first reading was not kept whole: %+v", first)
+	}
+	// Still in use: asked every 29 minutes, it is kept across an hour.
+	for range 2 {
+		now = now.Add(29 * time.Minute)
+		logs.read(kept, path, conversationID)
+		if got := keptReadingOf(kept, path); got != first || got.read != size+2 {
+			t.Fatalf("a reading asked for within the age limit was not kept: %+v", got)
+		}
+	}
+
+	now = now.Add(30 * time.Minute)
+	logs.read(kept, path, conversationID)
+	again := keptReadingOf(kept, path)
+	if again == nil || again == first {
+		t.Fatal("a reading nothing asked for in 30 minutes was kept")
+	}
+	if again.read != size+2 {
+		t.Fatalf("the dropped reading was read again from %d bytes, want the whole log's %d", again.read, size+2)
+	}
+}
+
+// Readings that together go over the size limit are dropped, the one asked for
+// longest ago first, until the rest fit; the reading just saved is kept, and the
+// process's log says so at most once an hour.
+func TestKeptReadingsDropTheReadingAskedForLongestAgoPastTheSizeLimit(t *testing.T) {
+	logs := newKeptLogs(t)
+	now := time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)
+	text := strings.Repeat("x", 1000)
+	paths := map[string]string{}
+	var size int64
+	for _, conversationID := range []string{"chat-a", "chat-b", "chat-c", "chat-d", "chat-e"} {
+		paths[conversationID], size = logs.write(conversationID, text)
+	}
+	var notices bytes.Buffer
+	// The age limit is a day, so only the size limit drops anything here.
+	kept := newKeptReadings(24*time.Hour, 2*size+size/2, func() time.Time { return now }, &notices)
+	ask := func(conversationID string) {
+		t.Helper()
+		now = now.Add(time.Minute)
+		logs.read(kept, paths[conversationID], conversationID)
+	}
+	keptNow := func() string {
+		t.Helper()
+		var names []string
+		var total int64
+		for _, conversationID := range []string{"chat-a", "chat-b", "chat-c", "chat-d", "chat-e"} {
+			if reading := keptReadingOf(kept, paths[conversationID]); reading != nil {
+				names = append(names, conversationID)
+				total += reading.size
+			}
+		}
+		if total > kept.sizeLimit {
+			t.Fatalf("the kept readings hold %d bytes, over the limit of %d", total, kept.sizeLimit)
+		}
+		return strings.Join(names, " ")
+	}
+
+	ask("chat-a")
+	ask("chat-b")
+	if got := keptNow(); got != "chat-a chat-b" {
+		t.Fatalf("within the limit the kept readings are %q", got)
+	}
+	if notices.Len() != 0 {
+		t.Fatalf("the log was written with nothing dropped: %q", notices.String())
+	}
+	ask("chat-c")
+	if got := keptNow(); got != "chat-b chat-c" {
+		t.Fatalf("past the limit the kept readings are %q, want the one asked for longest ago dropped", got)
+	}
+	if want := "kept conversation log readings: 1 readings dropped"; !strings.HasPrefix(notices.String(), want) || strings.Count(notices.String(), "\n") != 1 {
+		t.Fatalf("the first drop wrote %q to the log, want one line starting %q", notices.String(), want)
+	}
+
+	// Asking for b again makes c the one asked for longest ago.
+	ask("chat-b")
+	ask("chat-d")
+	if got := keptNow(); got != "chat-b chat-d" {
+		t.Fatalf("after b was asked for again the kept readings are %q, want c dropped", got)
+	}
+	if strings.Count(notices.String(), "\n") != 1 {
+		t.Fatalf("a second drop within the hour wrote to the log again: %q", notices.String())
+	}
+
+	now = now.Add(time.Hour)
+	ask("chat-b")
+	ask("chat-e")
+	if got := keptNow(); got != "chat-b chat-e" {
+		t.Fatalf("the kept readings are %q, want d dropped", got)
+	}
+	if lines := strings.Split(strings.TrimSuffix(notices.String(), "\n"), "\n"); len(lines) != 2 || !strings.HasPrefix(lines[1], "kept conversation log readings: 2 readings dropped") {
+		t.Fatalf("a drop an hour after the first notice wrote %q, want a second line counting both drops since", notices.String())
+	}
+
+	// A dropped reading is read again from the start of its log.
+	ask("chat-a")
+	if reading := keptReadingOf(kept, paths["chat-a"]); reading == nil || reading.read != size+1 {
+		t.Fatalf("the dropped reading of a was not read again whole: %+v", reading)
+	}
+}
+
+// A reading larger than the size limit on its own is answered and not kept, and
+// it drops nothing else.
+func TestKeptReadingsAnswerButDoNotKeepAReadingOverTheSizeLimit(t *testing.T) {
+	logs := newKeptLogs(t)
+	now := time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)
+	small, _ := logs.write("chat-small", "s")
+	large, size := logs.write("chat-large", strings.Repeat("l", 2000), strings.Repeat("m", 2000))
+	kept := newKeptReadings(30*time.Minute, size-1, func() time.Time { return now }, nil)
+
+	logs.read(kept, small, "chat-small")
+	logs.read(kept, large, "chat-large")
+	if keptReadingOf(kept, large) != nil {
+		t.Fatal("a reading over the size limit on its own was kept")
+	}
+	if keptReadingOf(kept, small) == nil {
+		t.Fatal("a reading over the size limit dropped another that fits")
+	}
+	logs.read(kept, large, "chat-large")
+	if got := fmt.Sprint(len(kept.readings)); got != "1" {
+		t.Fatalf("after asking twice for a reading over the limit %s readings are kept", got)
+	}
 }
