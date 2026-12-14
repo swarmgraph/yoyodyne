@@ -470,8 +470,16 @@ for an earlier run of the item as much as its last, and for a run whose landing 
 claimed as evidence, and status names the commit and the run, as `<member> is done:
 commit <commit>, recorded for its run <run>, is on main`. Work that reached the target
 only by a squash, rebase or cherry-pick the harness recorded no commit for cannot be
-seen this way, and the member stays with the Lead Product Manager; the words an item
-was closed with never count. For a pull request
+seen this way, and the member stays with the Lead Product Manager. The words an item
+was closed with never count on their own, with one exception: a closed member whose
+closing words name another work item, such as one closed as already delivered by
+another item's change, counts as landed where a commit the harness recorded for one
+of that item's own runs is on that run's target branch, by the same test, the commit
+its promotion landed through the merge queue included, or where a document answering
+that item landed. Status then says `<member> is done: it was closed as delivered by
+<item>, and commit <commit>, recorded for that item's run <run>, is on main`. A named
+item whose change never reached its branch counts nothing, and only the named item's
+own runs and documents are read, never what its own closing words name. For a pull request
 somebody merged on the forge outside the harness, the commit the forge names as its merge
 counts too, which is what a squash or rebase merge leaves on the target: the sweep that
 asks the forge about pull requests records it, and asks once more about a merge it

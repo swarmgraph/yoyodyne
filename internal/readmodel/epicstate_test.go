@@ -553,8 +553,9 @@ func TestAMemberWhoseRecordedCommitIsOnTheTargetBranchHasLanded(t *testing.T) {
 }
 
 // A closed member counts done when a commit recorded for any of its runs is on
-// main, not only its last run's, and status names that commit and run. Nothing
-// is read from the words the item was closed with.
+// main, not only its last run's, and status names that commit and run. Words
+// the item was closed with that name no other item count for nothing
+// (epicdeliveredby_test.go has the words that do).
 func TestAClosedMemberIsDoneByAnyOfItsRunsCommitsOnTheTargetBranch(t *testing.T) {
 	t.Parallel()
 	const later = "run-later"

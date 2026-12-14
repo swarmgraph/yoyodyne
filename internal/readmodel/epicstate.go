@@ -24,6 +24,7 @@ import (
 	"github.com/mason-bryant/yoyodyne/internal/exchange"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/workref"
 )
 
 // EpicState is where a named epic stands. It is empty where it could not be
@@ -135,6 +136,10 @@ type EpicLandedCommit struct {
 	Document     string `json:"document,omitempty"`
 	Conversation string `json:"conversation,omitempty"`
 	Revision     bool   `json:"revision,omitempty"`
+	// DeliveredBy is the other work item the member was closed as delivered by,
+	// where it is that item's change on the branch that counts the member, and
+	// the run, commit and document are that item's (epicdeliveredby.go).
+	DeliveredBy string `json:"delivered_by,omitempty"`
 	// name is the member as status names it.
 	name string
 }
@@ -144,6 +149,12 @@ func (l EpicLandedCommit) Line() string {
 	name := l.name
 	if name == "" {
 		name = l.WorkItemID
+	}
+	if l.DeliveredBy != "" {
+		if l.Document == "" {
+			return fmt.Sprintf("%s is done: it was closed as delivered by %s, and commit %s, recorded for that item's run %s, is on %s", name, l.DeliveredBy, l.Commit, l.RunID, l.Branch)
+		}
+		return fmt.Sprintf("%s is done: it was closed as delivered by %s, whose document %s landed as commit %s", name, l.DeliveredBy, l.Document, shortCommit(l.Commit))
 	}
 	if l.Document == "" {
 		return fmt.Sprintf("%s is done: commit %s, recorded for its run %s, is on %s", name, l.Commit, l.RunID, l.Branch)
@@ -368,6 +379,10 @@ type epicStandings struct {
 	passes   []epicwake.Pass
 	replies  map[domain.AgentRole][]roleReply
 	answered map[string]bool
+	// heldIDs finds the work items the tracker holds in the words an item was
+	// closed with, built once and only where a member needs it
+	// (epicdeliveredby.go).
+	heldIDs *workref.Index
 }
 
 func newEpicStandings(ctx context.Context, facts epicFacts, sources Sources, standing Standing, needs []Attention, needsProblem, problem string, progressErr error) *epicStandings {
@@ -867,6 +882,12 @@ func (s *epicStandings) doneAt(epic epicscope.Epic, entry epicprogress.Entry, id
 			s.onBranchAt[id] = found
 			return true, false, nil
 		}
+		if found, delivered, err := s.deliveredBy(id, at); err != nil || delivered {
+			if delivered {
+				s.onBranchAt[id] = found
+			}
+			return delivered, false, err
+		}
 	}
 	if done {
 		return done, handed, nil
@@ -1305,8 +1326,9 @@ func landed(run runstate.State) bool {
 // the tracker or a run recorded, a summary the reviewer approved, or a commit
 // recorded for any of its runs that is on its target branch however it got
 // there; or, for a ruling or design, by a document answering it that landed
-// (epicdocuments.go). Which commit counted it is kept in onBranch for status to
-// name.
+// (epicdocuments.go); or by the change of another item its closing words name
+// as having delivered it (epicdeliveredby.go). Which commit counted it is kept
+// in onBranch for status to name.
 func (s *epicStandings) finished(id string) (bool, error) {
 	runs, err := s.runsOf(id)
 	if err != nil {
@@ -1326,8 +1348,14 @@ func (s *epicStandings) finished(id string) (bool, error) {
 		}
 	}
 	found, landed, err := s.documentLanded(id, time.Time{})
-	if err != nil || !landed {
+	if err != nil {
 		return false, err
+	}
+	if !landed {
+		// Closed as delivered by another item whose change landed.
+		if found, landed, err = s.deliveredBy(id, time.Time{}); err != nil || !landed {
+			return false, err
+		}
 	}
 	s.onBranch[id] = found
 	return true, nil
