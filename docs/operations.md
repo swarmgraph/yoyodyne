@@ -489,7 +489,9 @@ dashboard is falling behind reading it, so what is shown may not be what the
 harness is doing now.` Failed builds and failed polls still get an explanation
 immediately. A reading whose latest build failed shows the failure beside its
 age — `The dashboard's last reading of the standing failed — bd list timed out
-after 2m0s — so what is shown is the reading taken 34 seconds ago.` A poll that fails
+after 2m0s — so what is shown is the reading taken 34 seconds ago.` A
+build past its deadline is said the same way, naming what it was doing when
+the deadline passed. A poll that fails
 after one that succeeded, of any of the three readings, says which reading
 failed and which it is still showing. The throughput and spend
 sections say the same under their own figures, rather than going blank on one

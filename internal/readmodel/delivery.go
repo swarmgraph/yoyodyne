@@ -493,9 +493,12 @@ func ReadDelivery(ctx context.Context, sources DeliverySources) Delivery {
 		earliest = days[0].Start
 	}
 
+	Step(ctx, "reading the tracker, the run records and the merged changes")
 	read := readDeliverySources(ctx, sources, earliest)
+	Step(ctx, "reading each merged change's events")
 	work := deliveredChanges(&read, sources.Runs, earliest, now)
 	reading.Sources = deliverySourceHealth(read)
+	Step(ctx, "reading how long the checks took")
 	launches := readDeliveryCheckLaunches(sources, read, earliest)
 
 	for _, series := range []*[]DeliveryPeriod{&days, &weeks} {

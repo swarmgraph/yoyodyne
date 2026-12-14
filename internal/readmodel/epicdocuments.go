@@ -273,6 +273,7 @@ func (s *epicStandings) documentLandings() []documentLanding {
 	}
 	logged, _ := events.LoggedConversations()
 	for _, conversation := range logged {
+		Step(s.ctx, "reading the documents landed with no run in the log of conversation "+conversation)
 		found, _, err := events.EventsOfType(conversation, execution.EventDocumentDrafted, execution.EventDocumentTied, execution.EventDocumentLanded)
 		if err != nil {
 			continue

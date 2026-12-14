@@ -749,12 +749,12 @@ func (q operatorQuestion) openAt(at, delivered time.Time) bool {
 // shows that it stood when an epic was ended.
 func (s *epicStandings) operatorQuestions() []operatorQuestion {
 	if !s.askedRead {
-		s.asked, s.askedRead = readOperatorQuestions(s.conversations), true
+		s.asked, s.askedRead = readOperatorQuestions(s.ctx, s.conversations), true
 	}
 	return s.asked
 }
 
-func readOperatorQuestions(conversations Conversations) (asked []operatorQuestion) {
+func readOperatorQuestions(ctx context.Context, conversations Conversations) (asked []operatorQuestion) {
 	events, can := conversations.(ConcernEvents)
 	if !can {
 		return nil
@@ -768,6 +768,7 @@ func readOperatorQuestions(conversations Conversations) (asked []operatorQuestio
 	}
 	logged, _ := events.LoggedConversations()
 	for _, conversation := range logged {
+		Step(ctx, "reading the questions to the operator in the log of conversation "+conversation)
 		found, _, err := events.EventsOfType(conversation, execution.EventConcernRaised, execution.EventConcernAnswered)
 		if err != nil {
 			continue
