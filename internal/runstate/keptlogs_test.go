@@ -104,28 +104,53 @@ func TestAKeptListingOfTheSweepLogDecodesOnlyWhatWasAppended(t *testing.T) {
 	sweepsAgree(t, store, kept)
 }
 
-// spendsAgree fails where a kept reading of the cost log says anything Read
-// would not, and returns how many bytes the kept reading decoded.
+// branchReviewLines is what Read answers of the lines charged to a branch
+// review call, which is what a kept reading of the cost log answers.
+func branchReviewLines(log SpendLog) SpendLog {
+	var lines []Spend
+	for _, line := range log.Lines {
+		if line.BranchReviewID != "" {
+			lines = append(lines, line)
+		}
+	}
+	return SpendLog{Lines: lines, Unreadable: log.Unreadable}
+}
+
+// spendsAgree fails where a kept reading of the cost log says anything other
+// than what Read says of the lines charged to a branch review call, and
+// returns how many bytes the kept reading decoded.
 func spendsAgree(t *testing.T, store *SpendStore, kept *KeptSpendLog) int64 {
 	t.Helper()
 	before := kept.DecodedBytes()
-	read, err := store.ReadKept(kept)
+	read, err := store.ReadBranchReviewsKept(kept)
 	if err != nil {
-		t.Fatalf("ReadKept() error = %v", err)
+		t.Fatalf("ReadBranchReviewsKept() error = %v", err)
 	}
 	fresh, err := store.Read()
 	if err != nil {
 		t.Fatalf("Read() error = %v", err)
 	}
-	if !reflect.DeepEqual(read, fresh) {
-		t.Fatalf("ReadKept() = %#v\nwant what Read says, %#v", read, fresh)
+	if want := branchReviewLines(fresh); !reflect.DeepEqual(read, want) {
+		t.Fatalf("ReadBranchReviewsKept() = %#v\nwant what Read says of the branch review lines, %#v", read, want)
 	}
 	return kept.DecodedBytes() - before
 }
 
-// A kept reading of the cost log reads what Read does — a resumed session's
-// running totals corrected, a later estimate folded onto its call, a line not
-// yet ended read without being kept — and decodes only what was appended.
+// branchReviewSpend is one call of a branch review: a judgment of what joins
+// a named epic, charged to the reservation id.
+func branchReviewSpend(id string, amount float64) Spend {
+	line := testSpend(SpendPhaseReview, amount)
+	line.RunID, line.WorkItemID, line.BranchReviewID = "", "", id
+	line.SessionID = "session-" + id
+	return line
+}
+
+// A kept reading of the cost log reads what Read does of the lines charged to
+// a branch review call — a resumed session's running totals corrected, a later
+// estimate folded onto its call, a line not yet ended read without being kept —
+// decodes only what was appended, and keeps only those lines however many
+// others the log holds. Totals over what it answers are the totals over the
+// whole log read afresh.
 func TestAKeptReadingOfTheCostLogDecodesOnlyWhatWasAppended(t *testing.T) {
 	store := newTestSpendStore(t, t.TempDir())
 	kept := &KeptSpendLog{}
@@ -137,44 +162,75 @@ func TestAKeptReadingOfTheCostLogDecodesOnlyWhatWasAppended(t *testing.T) {
 		}
 	}
 	// Two calls of one session whose provider reported running totals, the
-	// second of which Read prices at what the total rose by.
-	first := testSpend(SpendPhaseDevelopment, 4)
-	appendLine(first)
+	// second of which Read prices at what the total rose by, among calls of a
+	// run, which the reading does not keep.
+	appendLine(testSpend(SpendPhaseDevelopment, 4))
+	appendLine(branchReviewSpend("judgment-1", 2))
 	if decoded := spendsAgree(t, store, kept); decoded == 0 {
 		t.Fatal("the first reading decoded nothing")
 	}
 	if decoded := spendsAgree(t, store, kept); decoded != 0 {
 		t.Fatalf("a reading over nothing appended decoded %d bytes, want none", decoded)
 	}
-	second := testSpend(SpendPhaseRepair, 7)
-	appendLine(second)
+	appendLine(testSpend(SpendPhaseRepair, 7))
+	appendLine(branchReviewSpend("judgment-1", 5))
 	spendsAgree(t, store, kept)
 
-	estimated := testSpend(SpendPhaseReview, 0)
-	estimated.Classification, estimated.Unknown = SpendUnknown, "the provider did not say"
-	estimated.SessionID = "session-2"
-	estimated.InvocationID = "call-000000000000000000000001"
-	estimated.Cost = &pricing.Figure{Kind: pricing.KindEstimated, USD: 3, Entry: "opus", Schedule: "2026-11-01"}
-	appendLine(estimated)
-	revision := estimated
-	revision.InvocationID = "call-000000000000000000000002"
-	revision.Revises = estimated.InvocationID
-	revision.Replaces = "opus at rate data 2026-11-01"
-	revision.Cost = &pricing.Figure{Kind: pricing.KindEstimated, USD: 6, Entry: "opus", Schedule: "2026-11-28"}
-	appendLine(revision)
+	// A later estimate of a branch review call is folded onto it, and one of a
+	// run's call is folded onto that call and kept nowhere.
+	estimate := func(line Spend, invocation string, usd float64) (Spend, Spend) {
+		line.Classification, line.Unknown = SpendUnknown, "the provider did not say"
+		line.InvocationID = invocation
+		line.Cost = &pricing.Figure{Kind: pricing.KindEstimated, USD: usd, Entry: "opus", Schedule: "2026-11-01"}
+		revision := line
+		revision.InvocationID = invocation[:len(invocation)-1] + "9"
+		revision.Revises = line.InvocationID
+		revision.Replaces = "opus at rate data 2026-11-01"
+		revision.Cost = &pricing.Figure{Kind: pricing.KindEstimated, USD: 2 * usd, Entry: "opus", Schedule: "2026-11-28"}
+		return line, revision
+	}
+	judged, judgedAgain := estimate(branchReviewSpend("judgment-2", 0), "call-000000000000000000000001", 3)
+	ran, ranAgain := estimate(testSpend(SpendPhaseReview, 0), "call-000000000000000000000002", 4)
+	appendLine(judged)
+	appendLine(ran)
+	spendsAgree(t, store, kept)
+	appendLine(judgedAgain)
+	appendLine(ranAgain)
 	spendsAgree(t, store, kept)
 
-	// A third call of the first session, cut short and then written whole: the
-	// reading that finds it cut short corrects nothing it keeps.
+	// A third call of the branch review's session, cut short and then written
+	// whole: the reading that finds it cut short corrects nothing it keeps.
 	appendRaw(t, store.Path(), `{"schema_version":`)
 	for range 2 {
 		spendsAgree(t, store, kept)
 	}
 	appendRaw(t, store.Path(), "\n")
-	appendLine(testSpend(SpendPhaseRepair, 9))
+	appendLine(branchReviewSpend("judgment-1", 9))
+	for range 10 {
+		appendLine(testSpend(SpendPhaseRepair, 1))
+	}
 	spendsAgree(t, store, kept)
 	if decoded := spendsAgree(t, store, kept); decoded != 0 {
 		t.Fatalf("a reading over nothing appended decoded %d bytes, want none", decoded)
+	}
+	if held := kept.Held(); held != 4 {
+		t.Fatalf("the kept reading holds %d lines, want only the 4 charged to a branch review call", held)
+	}
+
+	// The totals a named epic's cost reads are the totals over the whole log.
+	read, err := store.ReadBranchReviewsKept(kept)
+	if err != nil {
+		t.Fatalf("ReadBranchReviewsKept() error = %v", err)
+	}
+	fresh, err := store.Read()
+	if err != nil {
+		t.Fatalf("Read() error = %v", err)
+	}
+	for _, id := range []string{"judgment-1", "judgment-2"} {
+		charged := func(line Spend) bool { return line.BranchReviewID == id }
+		if got, want := KindsOf(read.Lines, charged), KindsOf(fresh.Lines, charged); !reflect.DeepEqual(got, want) || got.Calls == 0 {
+			t.Fatalf("the totals of %s read through what was kept are %+v, want %+v", id, got, want)
+		}
 	}
 }
 
