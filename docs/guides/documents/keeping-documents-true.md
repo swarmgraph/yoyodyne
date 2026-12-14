@@ -146,7 +146,7 @@ it is your own command rather than something the harness starts.
 `yoyo document update <document>` writes a revision of one document
 ([the scheduled document pass](#the-scheduled-document-pass-and-the-weekly-budget)). The dashboard's Design Documents page lists the same
 states and the same count of code with no part description
-([the operations guide](../../operations.md#the-design-documents-page)), and
+([the guide on running the dashboard](../running-the-dashboard.md#the-design-documents-page)), and
 `yoyo status` says in one line how many documents need an update and how many
 a review, which has waited longest, while epic mode is on how many of them can
 be worked now and how many are held until epic mode ends, and how many code
