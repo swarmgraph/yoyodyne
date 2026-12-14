@@ -249,7 +249,7 @@ Moved to [what each invocation of a run was sent](guides/following-a-run.md#what
 
 ## Watching from a browser: the dashboard
 
-The opening of this section — starting `yoyo dashboard`, its token, and the answers it serves as JSON, through the one at `/api/backlog` — moved to [watching from a browser: the dashboard](guides/running-the-dashboard.md#watching-from-a-browser-the-dashboard) in the guide on running the dashboard, and so did the backlog, delivery, and Design Documents pages, which follow it there. How the dashboard runs under the product, and the main page it draws, follow here.
+The opening of this section — starting `yoyo dashboard`, its token, and the answers it serves as JSON, through the one at `/api/backlog` — moved to [watching from a browser: the dashboard](guides/running-the-dashboard.md#watching-from-a-browser-the-dashboard) in the guide on running the dashboard, and so did the backlog, delivery, and Design Documents pages and how the dashboard runs under the product, which follow it there. The main page it draws follows here.
 
 ### The backlog page
 
@@ -265,194 +265,7 @@ Moved to [the Design Documents page](guides/running-the-dashboard.md#the-design-
 
 ### The dashboard under the product
 
-With `services.dashboard.enabled` set, the dashboard is one of the parts the
-[supervisor](guides/starting-and-stopping.md) starts, keeps running,
-moves onto each new build, and stops with the product. Nobody starts or
-restarts it by hand. This follows the design's rules for the dashboard under
-the supervisor and for the generated token
-([observability and dashboard](designs/observability-and-dashboard.md#under-the-supervisor)).
-
-**It is started, and counted as started, only once it is confirmed.** The
-supervisor runs `yoyo dashboard --port <services.dashboard.port> --start-id
-<id>` detached, logging to `projects/<product>/state/dashboard.log`, and writes
-down the start identity it handed it, with the process and the build, in
-`projects/<product>/state/dashboard/supervised.json`. The dashboard records
-itself under that identity in `dashboard/instances/`, holding a lease for as
-long as it runs, publishes its token, and then serves nothing but its health
-answer, at `/api/health`, until the supervisor has made one request carrying
-the token, at `/api/ready`, and had it accepted. That request is made on a
-second loopback port the dashboard opens for it alone, so it reaches the
-dashboard just started and no other. A dashboard that does not become ready
-within a minute is stopped and the start counted as failed, against the same
-backoff and bound as a death. A dashboard is taken up as the product's only
-where its record carries the start identity the supervisor wrote down and its
-process is the one that start launched.
-
-**Where the token is.** A generated token is written to
-`projects/<product>/state/dashboard/token`, in a directory of mode 0700 and a
-file of mode 0600 owned by you, by writing a new file and renaming it over the
-old one, so a reader sees one whole token. A link, another owner, or wider
-permissions at either path is refused and left as it is: the dashboard then
-never becomes ready, serves nothing, and the supervisor leaves it down as
-degraded with the path and the reason on the "Needs a human" line. It never
-falls back to writing the token anywhere else. `yoyo dashboard token` prints
-it, for you; it is refused from a process the harness started for a role.
-`yoyo status` names the file and that command and never the value, and so do
-the dashboard's log, its records, and the supervisor's. A token from
-`services.dashboard.token: keychain` or `file` is never written there; the
-supervisor reads it from its store to make the readiness request, and the
-dashboard serves under it as before.
-
-**When the token changes.** Only a new dashboard process makes a new one. A
-supervisor that is restarted, or that takes up a new build itself, reattaches
-to the dashboard still running and keeps its token. A dashboard that is
-replaced — moved onto a new build, or started again after it died — makes a
-new one, and the page asks for it again; `yoyo dashboard token` prints the new
-one. A dashboard that stops cleanly removes the file it wrote, and never one a
-later dashboard wrote over it.
-
-**Moving onto a new build has no gap.** The new dashboard is started on the
-same port while the old one still serves it — a supervised dashboard binds its
-port so that the dashboard replacing it can bind it too — and the old one is
-stopped only once the new one has been confirmed ready. The supervisor knows
-the old one, and every earlier dashboard it started, by the start record it
-keeps of each start rather than by the port it serves on, so one left on a
-port the configuration has since moved away from is stopped too, and each stop
-is said in the supervisor's log. A dashboard somebody started by hand on the
-new one's port is stopped at the same moment; one started by hand on another
-port is left alone and reported as not started by the supervisor. A dashboard from a build before this, which cannot share
-its port, is stopped first where the new one's log says the port is held, and
-the new one is started again once; that is the one move with a moment of no
-dashboard, and it happens once, as the product takes the dashboard over.
-
-**It listens only on this machine.** The dashboard the supervisor starts
-listens on `services.dashboard.bind` where that is a loopback address —
-`127.0.0.1` unless the entry names another — and answers to that address,
-`localhost` beside it, and the names `services.dashboard.allowed_hosts` adds.
-An address that is not loopback is refused: the supervisor starts no dashboard
-on it, and leaves the part down as degraded at once with the reason, `services.dashboard.bind "…" is not a loopback
-address, and the dashboard listens only on this machine`, on `yoyo status`'s
-fourth line rather than starting it into the same refusal five times.
-
-**Who the dashboard accepts is applied while it runs, every ten seconds, with
-no restart.** Every ten seconds a running dashboard — the product's or one
-started by hand — reads the configuration and the token stores again and
-replaces whole who it accepts:
-
-- **the people bound under `operators`** — an entry with a `dashboard_token`
-  added, taken out, or given other grants;
-- **each one's own token** — the file `dashboard.<name>.token` under the
-  product's state directory, or the keychain item
-  `yoyo-dashboard.<product id>.<name>`, appearing, changing, or removed;
-- **its own shared token**, where `services.dashboard.token` is `keychain` or
-  `file`, changing or removed in that store;
-- **`services.dashboard.allowed_hosts`**, for the product's dashboard.
-
-So an operator bound in the configuration, and whose token is stored, is
-accepted within ten seconds of the later of the two, and an old token — one
-changed, removed, or no longer bound — is refused within ten seconds of the
-change. A person whose entry names
-`file` and whose token file is not there is given one: the dashboard creates it
-with a fresh token, readable and writable by the user the harness runs as alone,
-and says in its log where it is, so a token file taken out comes back holding a
-new token and the old one is refused. A file that is there is never replaced or
-rotated. A token that cannot be read is not accepted until it can be: a person
-whose keychain item is missing is left unbound, and a shared token taken out of its
-store is refused until it is stored again, with a person's own token still
-reading and acting. None of this restarts the dashboard, so a generated shared
-token a tab holds goes on working throughout. A configuration that does not
-load leaves who it accepts as it was. Each change is said in the dashboard's
-log, and what it could not apply — the person, and why, with the command that
-stores a missing token — is recorded on its own record (`access_problems`),
-said on its line under **Services** on `yoyo status` beside its health, and
-given by `yoyo doctor` as a `dashboard-access` warning, until a later re-read
-applies it. Until yoyodyne-ifd.434.33 all of this was read once, as the
-dashboard started, and an operator bound after that was refused until somebody
-restarted it by hand.
-
-**A changed port, address, token source, or summary setting is applied by the
-supervisor, with no new build.** These are what a dashboard holds from its
-start, because a new one is a new listener, a new shared token, or a new page.
-The dashboard reads `services.dashboard.port`, `services.dashboard.bind`,
-`services.dashboard.token`, and `services.dashboard.hide_summary` once, as it
-starts, and records the values it
-started on beside the configuration keys it reads (under
-`projects/<product>/state/config-readers/`). Every thirty seconds, on the same
-look at builds, the supervisor reads the configuration again and compares it
-with what the dashboard it runs started on. Where one has changed, it
-replaces the dashboard exactly as a deploy does — a new one started on the
-configuration as it stands now and confirmed ready, and only then the old one
-stopped — so a port change moves the dashboard to the new port within thirty
-seconds of the file being saved, and nobody stops anything by hand. It is held
-to the rules a deploy is held to: one part at a time, not while the provider
-cannot be reached or is not logged in, and never the scheduler, since stopping
-it cancels the runs it hosts. A replacement that cannot be made ready on the
-new value — a port another process holds — leaves the old dashboard serving
-and is tried again at the next look. A change to an address that is not
-loopback cannot be applied at all, so no replacement is started for it: the
-dashboard goes on serving where it is, the supervisor's record marks the
-change as one it cannot apply (`settings_refused`), and `yoyo status` and
-`yoyo doctor` say which setting and why until the configuration names a
-loopback address again. Each such restart is recorded on the
-dashboard's record apart from its deaths and its deploys, as
-`settings_restarts`, `settings_restarted_at`, and `settings_applied`, the
-last naming the setting, its new value, and the one it started with, and the
-supervisor's log says each one. A configuration that does not load leaves the
-dashboard as it is.
-
-While a changed setting has not been applied, `yoyo status` says so under
-**Services** and `yoyo doctor` gives a `changed-settings:dashboard` finding,
-both in the same words: which part, which setting, what it is now and what
-the part started on, and what becomes of it — that the supervisor restarts it
-at its next look, what it is waiting on (`settings` in `--json`), that no
-supervisor is running and `yoyo start` is what applies it, or that it is a
-dashboard somebody started by hand, which the supervisor leaves running, with
-the process to stop — or that the change cannot be applied and why, which
-`yoyo doctor` gives as a warning naming the configuration to edit. A dashboard
-started by hand serves on the port it was given and binds loopback, so only
-its token source is compared. The Slack sink and the scheduler
-record no such settings yet, so a change to a setting either of them holds
-from its start is not compared with anything.
-
-**What `yoyo status` says.** The dashboard's line under **Services** says the
-process, the address it serves at, whether it is ready and since when, where
-its token is, its log, and its build:
-
-```text
-  dashboard: running as pid 48216, serving at http://127.0.0.1:8765/ (ready since 2026-10-14 09:40 PDT), its token in …/projects/yoyodyne/state/dashboard/token, which `yoyo dashboard token` prints, logging to …/projects/yoyodyne/state/dashboard.log, on build 3d3d367a1b2c since 2026-10-14 09:40 PDT
-```
-
-`--json` carries the same under `standing.services.record.children` as the
-dashboard's `url`, `health`, and `token_file`.
-
-**A record its build does not know.** A dashboard reads the same run records
-every other part reads, and a newer build can write a value an older build has
-never heard of, such as a new stop cause or landing outcome, or a field it has
-never heard of. A reading that only shows or lists runs keeps such a record:
-the dashboard, `yoyo status`, and the development manager's list of stopped
-runs show the run, with the value said as unknown beside what was recorded —
-`stop cause: unknown to this build (recorded as "process-vanished")` — and the
-process says once in its log which values and fields it did not know. The same
-holds for the file beside a run naming the process that holds it. A run status
-the build does not know is the exception and is still refused, because the
-listings choose which runs are in flight by their status.
-
-Anything that acts on the run reads it strictly: resuming, continuing,
-re-arming, retrying, or settling a run, and every write. A value or field the
-build does not know refuses the record there, so the run is left for the
-development manager rather than continued by a build that cannot read it, and
-no build writes a value it does not know. The refusal says which record, which
-field, and which value, and which builds bear on it — the build reading it, the
-build on disk, and the build that made the record:
-
-```text
-the record …/runs/run-4f2a….json was refused: invalid run state: stop_class is invalid: "process-vanished" is not a value this build knows. This process runs build 0364141b2c3d, the binary on disk is build 3d3d367a1b2c, the record was made by build 3d3d367a1b2c. This process is older than the build deployed over it, so stop_class "process-vanished" is most likely a value the deployed build writes and this one predates: an incompatibility between builds, not damaged data. Restarting this process onto the deployed build reads it.
-```
-
-A reader that is itself the build on disk and still refuses a value says the
-record holds invalid data instead. Under the supervisor, a dashboard behind the
-build on disk is replaced within thirty seconds of the build landing, so the
-first kind does not last.
+Moved to [the dashboard under the product](guides/running-the-dashboard.md#the-dashboard-under-the-product) in the guide on running the dashboard.
 
 ### What the page presents
 
@@ -1027,7 +840,7 @@ and which could not be read, with the command that stores a missing keychain
 item, and reads them all again every ten
 seconds while it runs, so a token stored after it started is accepted and one
 changed or removed is refused without a restart ([who the dashboard accepts is
-applied while it runs](#the-dashboard-under-the-product)); a token shorter than sixty-four
+applied while it runs](guides/running-the-dashboard.md#the-dashboard-under-the-product)); a token shorter than sixty-four
 characters, the shared token itself, or a token two people bound binds nobody.
 For now only the operator binds a token: a `dashboard_token` on the entry of
 anybody who does not hold `own-intent`, which one human at most may hold, is
