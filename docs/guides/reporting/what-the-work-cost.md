@@ -139,7 +139,7 @@ product, the repository, the two roles in it, and the conversation the asker
 spoke from, and nothing that identifies a piece of work, so there is nothing to
 attribute it to rather than a judgement declined. Neither is left out of
 what the harness has spent altogether —
-[`yoyo status --spend`](../../operations.md#following-a-run-a-conversation-or-a-branch-review) prices
+[`yoyo status --spend`](../following-a-run.md#following-a-run-a-conversation-or-a-branch-review) prices
 conversations, branch reviews, side threads, and exchanges beside runs, and
 `yoyo cost` carries the exchanges and the side threads into its total on rows of
 their own, because a total that skipped any of them would be wrong rather than
@@ -182,7 +182,7 @@ priced retroactively rather than the ledger starting today.
 ```
 
 What shipped lately, and how long each item took as well as what it cost, is
-[`yoyo status --shipped`](../../operations.md#what-shipped-lately-and-what-it-took):
+[`yoyo status --shipped`](../following-a-run.md#what-shipped-lately-and-what-it-took):
 the same per-item join, read for the items whose work the harness promoted and
 sorted by when each shipped, with elapsed time from first claim to promotion and
 the part of it spent parked stated separately.
@@ -235,7 +235,7 @@ TOTAL                                     176         1   ≥ $1764.42    ≥ $2
 ```
 
 The rule above the total is the shape
-[`yoyo status --spend`](../../operations.md#following-a-run-a-conversation-or-a-branch-review)
+[`yoyo status --spend`](../following-a-run.md#following-a-run-a-conversation-or-a-branch-review)
 closes its table with, and the shipped ledger closes the same way: the operator
 reads all three and asked for one shape across them.
 

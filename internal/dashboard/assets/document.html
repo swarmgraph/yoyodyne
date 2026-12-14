@@ -42,11 +42,20 @@
       </div>
       <h3>Header</h3>
       <pre id="document-header" class="document-source"></pre>
-      <h3>Text, as it is written</h3>
+      <div class="document-view-head">
+        <h3 id="document-text-heading">Text, as it is written</h3>
+        <div class="document-view-switch" role="group" aria-label="How the text is shown">
+          <button type="button" id="view-formatted" aria-pressed="false">Formatted</button>
+          <button type="button" id="view-raw" aria-pressed="true">Raw</button>
+        </div>
+      </div>
+      <p id="document-view-note" class="note" hidden></p>
+      <div id="document-formatted" class="document-formatted" hidden></div>
       <pre id="document-text" class="document-source"></pre>
     </section>
   </div>
 </main>
-<script src="/assets/document.js"></script>
+{{if .MarkdownLibrary}}<script src="/assets/markdown-it.min.js"></script>
+{{end}}<script src="/assets/document.js"></script>
 </body>
 </html>

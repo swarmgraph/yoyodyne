@@ -93,7 +93,7 @@ Time a run spends held is accounted under its own kind, separately from what a
 provider's refusals are allowed to spend: a hold never eats a run's
 `execution.usage_limit_max_pause` budget, and nothing bounds it, because the
 thing that lifts it is you. `yoyo status` — on its "Needs a human" line, and as
-a banner over every one of [its live modes](../operations.md#following-a-run-a-conversation-or-a-branch-review)
+a banner over every one of [its live modes](following-a-run.md#following-a-run-a-conversation-or-a-branch-review)
 — and the conversation's `/status` all say when the pause was placed, because a
 system somebody paused and forgot looks exactly like a system that died.
 

@@ -136,6 +136,20 @@ func TestReadDesignDocumentsDrawsTheTreeAtTheReadingsCommit(t *testing.T) {
 		if err != nil || page.Commit != head || page.Header != "id: order\nparent: queue" || page.Text != strings.Repeat("x", 100)+"\n" {
 			t.Fatalf("the page for one document = %#v, %v", page, err)
 		}
+		// It carries every document in the tree by its path, the list the
+		// page resolves the text's links against, and nothing outside the tree.
+		paths := map[string]DocumentPath{}
+		for _, document := range page.Documents {
+			paths[document.Path] = document
+		}
+		if len(page.Documents) != len(reading.Tree) {
+			t.Fatalf("the page names %d documents; the tree holds %d", len(page.Documents), len(reading.Tree))
+		}
+		for _, line := range reading.Tree {
+			if got := paths[line.Path]; got.ID != line.ID || got.Address != "/documents/"+line.ID {
+				t.Fatalf("the page names %s as %#v", line.Path, got)
+			}
+		}
 		if _, err := ReadDocumentPage(context.Background(), reading, "an-invariant", git.Show); !errors.Is(err, ErrNoSuchDocument) {
 			t.Fatalf("a document outside the tree: %v, want ErrNoSuchDocument", err)
 		}
