@@ -1640,3 +1640,14 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 		}
 	}
 }
+
+// The item card shows the run's routing in the read model's own lines, the
+// ones `yoyo status <item>` prints, and words none of it itself.
+func TestTheCardShowsTheRunsRoutingInTheModelsLines(t *testing.T) {
+	t.Parallel()
+	w := serve(t, stubReader{standing: standingWith("title")})
+	_, script := w.get("/assets/dashboard.js", nil)
+	if !strings.Contains(script, "run.routing.says.forEach") {
+		t.Fatalf("the card does not show the routing's lines:\n%s", script)
+	}
+}

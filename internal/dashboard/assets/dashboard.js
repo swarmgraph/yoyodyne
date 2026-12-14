@@ -2560,6 +2560,15 @@ var standingWarningAgeSeconds = 5 * 60;
     var list = el("ul", "card-run-facts");
     facts.forEach(function (text) { list.appendChild(el("li", null, text)); });
     body.appendChild(list);
+    // The run's routing in the read model's own lines, the ones `yoyo status
+    // <item>` prints: the pinned pair, the pair configured now, and each
+    // attempt with the endpoint it asked for, the one that served it, and its
+    // cost. The page words none of it itself.
+    if (run.routing && run.routing.says && run.routing.says.length) {
+      var routing = el("ul", "card-run-routing");
+      run.routing.says.forEach(function (text) { routing.appendChild(el("li", null, text)); });
+      body.appendChild(routing);
+    }
     return row;
   }
 

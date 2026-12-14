@@ -182,9 +182,9 @@ The run's record holds the pinned pair, each operation, each attempt's
 endpoint, whether its process was confirmed stopped, how it ended, and which of
 the run's logged events carry the usage its provider reported; the switch records what
 triggered it and the attempt it came from. The model the provider reports
-actually serving is in the run's event log and spend log as before. What
-`yoyo status` and the dashboard say about a run's endpoint and any switch is
-separate work.
+actually serving is in the run's event log and spend log as before, and
+[seeing which endpoint served a run](#seeing-which-endpoint-served-a-run) says
+how to read all of it.
 
 ### What a review does with the reviewer's pair
 
@@ -204,6 +204,67 @@ cut off, late, or for another change is not a verdict. The run's record shows
 the pair, each attempt's endpoint and how it ended; for a merge queue candidate,
 the candidate's record and its review show the endpoint that served it. A
 project without `failover` enabled on the reviewer is reviewed as before.
+
+### Seeing which endpoint served a run
+
+`yoyo status <item>` prints, under each of the item's runs, the lines the
+dashboard's card on the item shows under its run; `--json` carries the same
+facts under each run's `routing`, and `/api/items/<item>` under `run.routing`.
+A listing of every run leaves them out, because it would read every run's
+event log again.
+
+```text
+  routing: developer slot 2
+    developer pinned to claude-code model opus on account default, alternate codex model gpt-6.1-sol on account codex-account, from configuration cfg-0123abcd
+      configured now, for new runs only: codex model gpt-6.1-sol on account codex-account, alternate claude-code model opus on account default
+    develop op-… on its alternate, completed at 2026-12-13 09:40 PST, $3.00 reported; …; no cost reported for 1 turn
+      switched from its primary to its alternate after attempt att-… reached a usage limit: the provider reported the plan's usage limit
+      attempt att-… on the primary: asked for claude-code model opus on account default; served on claude-code, the provider reporting model claude-opus-4 where opus was asked for; ended usage_limit; $3.00
+      attempt att-… on the alternate: asked for codex model gpt-6.1-sol on account codex-account; served on codex, the provider named no model; ended served; token usage not reported; no cost reported for 1 turn
+```
+
+- **Pinned, and configured now.** The `pinned to` line is the pair the run
+  recorded when it started, with the configuration revision it came from. The
+  `configured now` line under it is what the configuration gives that slot or
+  the reviewer today, resolved when the lines are read. It is a published
+  setting: it changes what new runs are pinned to and says nothing about what
+  any run used. Where it reads `the same pair`, nothing has changed since the
+  run was pinned.
+- **Asked for, and served.** Each attempt says the endpoint it was launched on
+  and, where its provider reported one, the model that served it. Claude Code
+  reports the model; Codex does not, so a Codex attempt says the provider named
+  no model rather than repeating the one asked for. A reported name other than
+  the one configured, such as a full model name for an alias, is shown beside
+  it and not corrected.
+- **Switches and waits.** A switch says which attempt reached the limit, or
+  that the primary was skipped before any invocation because it was known to
+  be limited; a skipped primary has no attempt and cost nothing. An operation
+  waiting on an endpoint says which, since when, and the reset the provider
+  named or the next time it is checked, in this machine's local time with the
+  zone named.
+- **What each attempt cost.** Each attempt is charged what its provider
+  reported for the invocations it made, by the rule that prices the whole run:
+  a resumed session's running total is charged by what it moved, a second
+  terminal to one invocation is added to it, and a usage report recorded twice
+  or arriving after the attempt ended is counted once, on the attempt that made
+  it. The attempts, with any invocations no attempt names, add up to the run's
+  price. A provider that reported no cost is said as such and never as $0; an
+  attempt with no usage report, or whose event log is gone, is unknown; and an
+  operation that includes one is shown as at least its known total.
+- **Runs from before routing.** A run recorded before its routing was kept
+  says its routing is unknown, and today's configuration is never used to fill
+  it in. A run whose routing was recorded after it began says so, and what it
+  spent before then is unknown.
+
+None of these lines carries a session identifier, a process, a machine name,
+or a credential; an account is named by its alias in the configuration.
+
+Whether a pair has been adopted is read from these lines, not from the
+configuration: a pair is in use once a run's `pinned to` line names it and an
+attempt under it was served, and fallback has been seen to work once a run
+shows a switch whose alternate was served. A pair accepted by
+`yoyo config validate`, or printed by `yoyo config show`, has only been
+published.
 
 These new keys require a compatible build: `execution.developer_slots[].number`,
 `execution.developer_slots[].routing` and its endpoint fields, and

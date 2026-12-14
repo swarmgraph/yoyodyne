@@ -600,6 +600,7 @@ func workItemSources(configPath string) (readmodel.WorkItemSources, error) {
 	sources := readmodel.WorkItemSources{
 		Tracker:        beads.Client{Runner: execution.OSProcessRunner{}, Dir: repository},
 		TrackerTimeout: chatTrackerTimeout,
+		Configured:     configuredRouting(resolved),
 	}
 	stateRoot, err := productStateRoot(resolved)
 	if err != nil {
