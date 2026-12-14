@@ -180,6 +180,15 @@ func scheduleWork(ctx context.Context, args []string, stdout, stderr io.Writer) 
 			recordCPUUse(ctx, resolved, string(config.ServiceScheduler), stderr)
 		}
 		scheduler.SessionID = sessionID
+		// Each pull's start is stamped beside the watch lock, so the stall check
+		// `yoyo reconcile` takes from outside this session dates a wait from the
+		// latest pull. A session that cannot stamp still watches: the check
+		// outside it then dates a wait as it did before the stamp existed.
+		if stamp, err := stampPullsOn(*configPath, watching, stderr); err != nil {
+			fmt.Fprintf(stderr, "this session will not stamp when each pull begins, so `yoyo reconcile` dates a wait from when it started: %v\n", err)
+		} else {
+			scheduler.PullBegan = stamp
+		}
 		// This loop is the harness's own, so it is one of the two places the stall
 		// reading is taken. Failing to assemble it does not stop the session: a
 		// watchdog that could not be built is a session with no watchdog, which is
@@ -491,6 +500,29 @@ func holdTheWatch(configPath, sessionID string) (*runstate.Lease, error) {
 		return nil, fmt.Errorf("another session is already watching this product%s; one session per product is what keeps two of them from choosing the same item", heldWatchBy(parts.watch))
 	}
 	return lease, nil
+}
+
+// stampPullsOn gives the scheduler what it calls as each pull begins: a write
+// of that moment onto the stamp beside the watch lock this session holds. A
+// stamp that cannot be written is said once rather than at every pull, and
+// said again only after a later stamp has gone through, so a disk that has
+// stopped taking writes is one line rather than one a minute.
+func stampPullsOn(configPath string, lease *runstate.Lease, stderr io.Writer) (func(time.Time), error) {
+	parts, err := buildComponents(configPath)
+	if err != nil {
+		return nil, err
+	}
+	failing := false
+	return func(at time.Time) {
+		if err := parts.watch.StampPull(lease, at); err != nil {
+			if !failing {
+				fmt.Fprintf(stderr, "when this pull began could not be stamped beside the watch lock, so `yoyo reconcile` may date a wait from an earlier pull: %v\n", err)
+			}
+			failing = true
+			return
+		}
+		failing = false
+	}, nil
 }
 
 // heldWatchBy names the session holding the watch, as the end of the sentence

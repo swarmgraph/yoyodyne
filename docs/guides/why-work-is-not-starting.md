@@ -165,10 +165,19 @@ pull left nothing waiting, and work that became ready while the session slept
 has not been pulled yet. Work that became ready a minute after an idle night
 has waited a minute, not the night, and a scheduler that restarts onto a new
 build just after work became ready is not a stall at its first reading. The
-sweep is told of no pull, so where its reading falls between work becoming
-ready and the session's next pull, after a session has stood idle with no
-stretch of empty slots for longer than the threshold, it can still date the
-wait from the session's start; that window is at most one poll.
+sweep, `yoyo reconcile`, takes its reading from outside the scheduler, so it
+reads when the scheduler's latest pull began from the stamp the scheduler
+keeps beside its watch lock: the session holding the lock rewrites the
+stamp's `pulled_at` at the start of every pull. Where the lock is held, the
+stamp names the newest running session on the watch log, and `pulled_at` is
+set, the sweep dates the wait no earlier than that pull, as the session does
+of itself. So the next piece of a chain, made ready seconds before a sweep by
+the piece before it landing, is not read as having waited since the session
+started. A scheduler whose loop has stopped stops stamping, so its `pulled_at`
+grows old and the wait is still dated from it. Where the lock is not held, the
+stamp names another session, or it has no `pulled_at` (one written by a build
+from before the field), the sweep dates the wait from the session's start as
+it did before.
 
 **A move onto a new build accounts for the quiet, up to the move's limit.**
 While the scheduler [winds down to restart onto a newly installed

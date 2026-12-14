@@ -123,6 +123,10 @@ type Lease struct {
 	// one. It is empty on the rest: a lease nobody has to watch from outside
 	// carries nothing to keep in step with the lock.
 	holder string
+	// watchStamp is what a watch lease last wrote to its holder stamp, so the
+	// session can stamp each pull without reading its own stamp back
+	// (WatchStore.StampPull). It is nil on every other lease.
+	watchStamp *WatchHolder
 	// scope names the one thing of its kind this lease owns, on the leases a
 	// write is asked to present: a merge queue's worker lease names its queue,
 	// so a worker for one queue cannot write another's generations.

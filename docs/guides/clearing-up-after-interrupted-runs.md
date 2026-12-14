@@ -448,7 +448,9 @@ and no move onto a new build within its limit accounts for it, that is recorded 
 The stall is counted from the later of the last run start or end and when the
 scheduler's records date the wait, so work that has just become ready after an
 idle spell, or that a just-restarted scheduler has not yet pulled, is not a
-stall
+stall. Where a live scheduler holds the watch lock, the wait is dated no
+earlier than the start of its latest pull, which it stamps beside that lock, so
+work a landing made ready since that pull is not a stall either
 ([when nothing happened at all](why-work-is-not-starting.md#when-nothing-happened-at-all) says more):
 
 ```
