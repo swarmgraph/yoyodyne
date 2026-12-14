@@ -45,7 +45,7 @@ lane against that goal on its passes, records each item it checked under
 `audits` in its account, and admits a priority 0 correction for a violation
 under the same bound and duplicate check the Lead Product Manager's sweep
 works under; her sweep is handed those audits rather than repeating them
-([the operations guide](../../operations.md#reading-what-the-recurring-tasks-found)).
+([the guide on reading what the recurring tasks found](../reading-what-the-recurring-tasks-found.md#reading-what-the-recurring-tasks-found)).
 Which lanes are standing goals is the instance's remit to say: every instance's
 pass message carries the audit's contract and tells an instance in such a lane
 to use it, and the program manager persona says so too, both the copy this
