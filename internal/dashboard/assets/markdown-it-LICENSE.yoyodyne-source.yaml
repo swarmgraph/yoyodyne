@@ -3,6 +3,8 @@
 # main, in the same run as markdown-it.min.js, whose record names it
 # (docs/designs/pinned-outside-files.md). The harness alone writes sha256,
 # size, fetched_from and fetched_at.
+# The license file belongs to the dashboard assets' content class in
+# internal/composition, which names it whole because it carries no suffix.
 file: markdown-it-LICENSE
 url: https://cdn.jsdelivr.net/npm/markdown-it@14.1.0/LICENSE
 version: 14.1.0

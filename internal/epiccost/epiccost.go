@@ -73,7 +73,15 @@ func NewSpendPrices(store *runstate.Store, lines []runstate.Spend) SpendPrices {
 
 // PriceCall is known where at least one line is recorded under id and every one
 // carries a provider reported cost.
+//
+// A reservation with no id prices nothing: no call is recorded under it, and
+// pricing it as every line charged to no call would count the whole log. It is
+// what lets a reader keep only the lines charged to a call and price exactly
+// what one holding every line prices.
 func (p SpendPrices) PriceCall(id string) (float64, bool, error) {
+	if id == "" {
+		return 0, false, nil
+	}
 	lines := p.Lines
 	if p.byCall != nil && id != "" {
 		lines = p.byCall[id]
