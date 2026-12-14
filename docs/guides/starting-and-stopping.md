@@ -47,7 +47,7 @@ the supervisor reads that section and starts every enabled part the way that
 part is started alone: the Slack sink exactly as
 [`yoyo slack ensure`](setting-up.md#checking-the-installation) starts it, from this product's
 own stored tokens into that one process and nowhere else; the dashboard as
-[`yoyo dashboard`](../operations.md#the-dashboard-under-the-product) on
+[`yoyo dashboard`](running-the-dashboard.md#the-dashboard-under-the-product) on
 `services.dashboard.port`; the scheduler as
 [`yoyo work --watch`](work/decisions-and-watching.md#watching-instead-of-draining) under its own
 watch lease. Each start is lease-checked, so a part that is already running is
@@ -67,7 +67,7 @@ stop it with `yoyo stop`; `yoyo status` says how each part stands
 The dashboard is counted as started only once it has accepted a request
 carrying its token, and its line says where it serves, whether it is ready,
 and where a person reads its token — never the token itself; [the dashboard
-under the product](../operations.md#the-dashboard-under-the-product) says how. The maintenance pass is no process at all: it is
+under the product](running-the-dashboard.md#the-dashboard-under-the-product) says how. The maintenance pass is no process at all: it is
 [the supervisor's own periodic pass](supervisor-passes.md#the-supervisors-maintenance-pass), and its
 line says how often it runs and what its last pass came to.
 
@@ -372,7 +372,7 @@ the part is doing:
   accepted a request carrying its token, and only then stops the old one —
   and every earlier dashboard it started, whatever port it serves on — so
   there is no moment at which no dashboard is ready
-  ([the dashboard under the product](../operations.md#the-dashboard-under-the-product)). A
+  ([the dashboard under the product](running-the-dashboard.md#the-dashboard-under-the-product)). A
   replacement that cannot be made ready is stopped, the old dashboard goes on
   serving, and the next look at builds tries again; the record's `redeploy`
   line says why. A part can only become a child by saying which build it runs
@@ -385,7 +385,7 @@ as one the supervisor started. The same look applies a changed setting a part
 holds from its start, with no new build: change `services.dashboard.port` and
 the supervisor replaces the dashboard with one on the new port within thirty
 seconds, under these same rules
-([the dashboard under the product](../operations.md#the-dashboard-under-the-product) says how). Every move is recorded as a restart and not as
+([the dashboard under the product](running-the-dashboard.md#the-dashboard-under-the-product) says how). Every move is recorded as a restart and not as
 a death — the part's `restarts` and `restarted_at` in the record, apart from
 the `failures` the backoff and the five-in-two-minutes bound count — so a day
 of deploys never leaves a part degraded, and a part that dies on its own with
