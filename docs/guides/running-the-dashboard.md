@@ -94,7 +94,7 @@ product's own dashboard is running, whose token the file then keeps; it says
 so in place of the last line.
 
 The line before the last is one per person who [binds a token of their
-own](../operations.md#deciding-from-the-page); with nobody bound it says the page reads only
+own](reading-the-dashboard-page.md#deciding-from-the-page); with nobody bound it says the page reads only
 and refuses every approve, decline, and ask.
 
 **A configured token outlives a restart.** Set `services.dashboard.token` to
@@ -278,7 +278,7 @@ shape is refused before anything is asked. A fifth is served the same way, one
 [program manager](../designs/program-manager.md) instance at a time, at
 `/api/program-managers/<agent>`: the instance exactly as the standing carries it
 under `standing.program_managers`, and its current lane report whole beside it,
-which is what the page's [card on a report](../operations.md#opening-a-program-managers-report)
+which is what the page's [card on a report](reading-the-dashboard-page.md#opening-a-program-managers-report)
 reads. A name the read model knows no instance under is refused as not found,
 in fixed words that do not name it back, and a name that is not an agent's
 shape is refused before anything is read.
