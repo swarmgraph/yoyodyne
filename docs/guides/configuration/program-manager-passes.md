@@ -34,7 +34,7 @@ the first turn; an instance's pass is taken beside the pull and beside other
 roles' firings, in the instance's own conversation, and where the bound on
 firings in flight is reached it waits its turn by how long it has stood due like
 a task's; a provider answering nobody is recorded as the wait; and every pass
-ends in a durable record [`yoyo sweeps`](../../operations.md#reading-what-the-recurring-tasks-found)
+ends in a durable record [`yoyo sweeps`](../reading-what-the-recurring-tasks-found.md#reading-what-the-recurring-tasks-found)
 reads, filed under the instance's name — `yoyo sweeps --task reliability-pm` —
 with the model its turns ran on. A recurring task named for a program manager
 instance is refused when the file loads, because the two would share one
@@ -91,7 +91,7 @@ where it was, says so on its record, and the next pass carries the same events.
 What the failed pass wrote into its memory and its lane report before it failed
 stands, and the next pass is told which of those writes are already saved so it
 does not make them twice; [reading what the recurring tasks
-found](../../operations.md#reading-what-the-recurring-tasks-found) says how the record
+found](../reading-what-the-recurring-tasks-found.md#reading-what-the-recurring-tasks-found) says how the record
 names them.
 
 **An event that arrives late is still carried.** The tracker's export is written
