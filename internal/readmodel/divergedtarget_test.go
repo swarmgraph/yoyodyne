@@ -89,7 +89,7 @@ func TestADivergedTargetIsOnTheAttentionLineOnce(t *testing.T) {
 	for _, attention := range standing.NeedsHuman {
 		if attention.ID == "diverged-target:main" {
 			found++
-			if attention.Mover != ownership.MoverOperator || !strings.Contains(attention.Whose(), "docs/operations.md") {
+			if attention.Mover != ownership.MoverOperator || !strings.Contains(attention.Whose(), "docs/guides/git-maintenance-and-a-diverged-target.md") {
 				t.Fatalf("attention = %+v, want the operator's with the recovery", attention)
 			}
 		}

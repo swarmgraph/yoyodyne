@@ -39,7 +39,7 @@ import (
 //
 // What it does not reach is a Git command nobody here launched -- a person's own
 // `git gc` in the checkout, or a tool they started themselves. That residual is
-// the operator's, and `docs/operations.md` says so rather than leaving it to be
+// the operator's, and `docs/guides/git-maintenance-and-a-diverged-target.md` says so rather than leaving it to be
 // rediscovered by a lost run.
 
 // The environment variables Git reads configuration from. The count names how

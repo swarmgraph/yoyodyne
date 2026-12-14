@@ -396,7 +396,7 @@ func options(reason readmodel.Reason) []string {
 		// the line resumes by itself once a sweep finds them converged. What an
 		// operator can say is whether that is in hand.
 		return []string{
-			"I am settling the branches by the recovery in docs/operations.md; the line resumes by itself once they converge",
+			"I am settling the branches by the recovery in docs/guides/git-maintenance-and-a-diverged-target.md; the line resumes by itself once they converge",
 			"the divergence needs somebody else; hold intake so nothing is chosen even once the branches converge",
 		}
 	default:

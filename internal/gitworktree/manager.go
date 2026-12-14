@@ -237,7 +237,8 @@ var crossedRegistration = regexp.MustCompile(
 // and a project's build tooling inside a worktree inherit them — see
 // execution.WithGitMaintenanceFence. What is left is a prune nobody here
 // started, a person's own `git gc` in the checkout, which is the operator's and
-// is written down as theirs in `docs/operations.md`.
+// is written down as theirs in
+// `docs/guides/git-maintenance-and-a-diverged-target.md`.
 var maintenanceOptions = []string{"-c", "maintenance.auto=false", "-c", "gc.auto=0", "-c", "maintenance.worktree-prune.auto=0"}
 
 type Manager struct {

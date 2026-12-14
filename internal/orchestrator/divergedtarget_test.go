@@ -106,7 +106,8 @@ func TestAWedgedTargetHoldsThePullUntilASweepFindsTheBranchesConverged(t *testin
 		t.Fatalf("Schedule() = %q with %d started, %v; want nothing started while the wedge stands", again.Stopped, len(again.Started), err)
 	}
 
-	// A person settles the branches the way docs/operations.md says: the target
+	// A person settles the branches the way
+	// docs/guides/git-maintenance-and-a-diverged-target.md says: the target
 	// is put back onto the remote's history.
 	runPipelineGit(t, repository, "fetch", "origin", "main")
 	runPipelineGit(t, repository, "reset", "--hard", "origin/main")

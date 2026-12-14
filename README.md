@@ -473,8 +473,8 @@ is dropped.
   delivered, leaving starting and merging to the harness.
 - [Choosing what the factory works on](docs/guides/choosing-what-the-factory-works-on.md) —
   pausing everything and resuming it, and naming the epics the factory works on.
-- [Operations and recovery](docs/operations.md) — starting, stopping,
-  provider limits, recovery, and `yoyo dashboard`.
+- [Operations and recovery](docs/operations.md) — an index of the operations
+  guides: starting, stopping, provider limits, recovery, and `yoyo dashboard`.
 - [The configuration guides](docs/configuration.md) — an index of the guide for each group of settings.
 - [Running on several Claude accounts](docs/guides/configuration/several-claude-accounts.md).
 - [Working on one epic](docs/guides/epic-mode/working-on-one-epic.md) — naming an epic so the factory
