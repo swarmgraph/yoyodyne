@@ -2606,6 +2606,34 @@ func (s Survival) Any() bool { return s.BranchExists || s.WorktreePresent }
 // run's — and it stops there: one stat and one ref lookup, because it is asked
 // of every stopped run on every pull.
 func (m *Manager) Survives(ctx context.Context, worktree Worktree) (Survival, error) {
+	survival, err := m.checkoutSurvives(worktree)
+	if err != nil {
+		return Survival{}, err
+	}
+	_, survival.BranchExists, err = m.optionalBranchCommit(ctx, worktree.Branch)
+	if err != nil {
+		return Survival{}, err
+	}
+	return survival, nil
+}
+
+// SurvivesAmong is Survives with whether the branch exists read from branches,
+// a listing LocalBranches made, rather than asked of Git for this one run. A
+// reading that looks at every stopped run lists the branches once and answers
+// each run from the list, so it starts one Git process rather than one or two
+// per run.
+func (m *Manager) SurvivesAmong(worktree Worktree, branches map[string]bool) (Survival, error) {
+	survival, err := m.checkoutSurvives(worktree)
+	if err != nil {
+		return Survival{}, err
+	}
+	survival.BranchExists = worktree.Branch != "" && branches[worktree.Branch]
+	return survival, nil
+}
+
+// checkoutSurvives proves the worktree is the run's and says whether its
+// checkout is on disk.
+func (m *Manager) checkoutSurvives(worktree Worktree) (Survival, error) {
 	path, err := m.ownedPath(worktree)
 	if err != nil {
 		return Survival{}, err
@@ -2614,12 +2642,30 @@ func (m *Manager) Survives(ctx context.Context, worktree Worktree) (Survival, er
 	if statErr != nil && !errors.Is(statErr, os.ErrNotExist) {
 		return Survival{}, fmt.Errorf("inspect worktree path: %w", statErr)
 	}
-	survival := Survival{WorktreePresent: statErr == nil}
-	_, survival.BranchExists, err = m.optionalBranchCommit(ctx, worktree.Branch)
+	return Survival{WorktreePresent: statErr == nil}, nil
+}
+
+// LocalBranches is every local branch in the repository, by name, listed by
+// one Git command. A listing Git cut short is refused rather than read as
+// complete, since a branch left out of it would read as gone.
+func (m *Manager) LocalBranches(ctx context.Context) (map[string]bool, error) {
+	listed, err := m.run(ctx, "-C", m.repositoryRoot, "for-each-ref", "--format=%(refname)", "refs/heads/")
 	if err != nil {
-		return Survival{}, err
+		return nil, err
 	}
-	return survival, nil
+	if listed.Status != execution.ProcessSucceeded {
+		return nil, fmt.Errorf("list the local branches failed with exit code %d: %s", listed.ExitCode, strings.TrimSpace(listed.Stderr))
+	}
+	if listed.OutputTruncation != "" {
+		return nil, fmt.Errorf("the listing of the local branches was cut short: %s", listed.OutputTruncation)
+	}
+	branches := map[string]bool{}
+	for _, line := range strings.Split(listed.Stdout, "\n") {
+		if name, ok := strings.CutPrefix(strings.TrimSpace(line), "refs/heads/"); ok && name != "" {
+			branches[name] = true
+		}
+	}
+	return branches, nil
 }
 
 // optionalBranchCommit resolves a branch that may legitimately be gone, which

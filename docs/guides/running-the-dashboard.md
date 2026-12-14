@@ -123,7 +123,14 @@ generated one is. The keychain is macOS's; on another platform the `keychain`
 source refuses by name and says the file is the store that platform has.
 
 Open the URL, paste the token into the page, and the page shows where the
-harness stands and asks again every ten seconds. The same answers are served as
+harness stands and asks again every ten seconds. Between those readings the
+dashboard keeps what it already read of the run records, the record of
+recurring passes, the cost log, the reports and what became of them, the
+record of watch sessions, the docket, and what each run of a named epic cost.
+It reads again only a file that changed since, and of a log that only grows,
+only the lines added, so each reading is as current as the files are while
+costing about a second of one processor rather than half a minute. The same
+answers are served as
 JSON to anything that sends the token as a bearer header: at `/api/standing`,
 the `standing` object `yoyo status --json` carries, from the same derivation,
 so the page and the terminal cannot disagree about a number; at

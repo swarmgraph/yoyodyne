@@ -1,0 +1,247 @@
+package runstate
+
+import (
+	"bufio"
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+	"sync"
+)
+
+// The sweep log and the cost log read again by a reader that builds the same
+// picture every few seconds, decoding only what was appended since the last
+// reading.
+//
+// Both logs are only ever appended to (SweepStore.Append, SpendStore.Append),
+// so a log that is still the same file and has grown holds every line the last
+// reading decoded, unchanged, followed by what was added. Only lines ended by
+// a newline are kept: a last line with no newline may be a write still under
+// way, so it is decoded for the reading that finds it and read again next
+// time. A log that is a different file, or is shorter than what was kept, is
+// read again from its start. Each reading answers exactly what List or Read
+// would have answered over the same bytes.
+
+// KeptSweepLog is what readings of one sweep log decoded, kept between them
+// (SweepStore.ListKept). It is safe for concurrent use.
+type KeptSweepLog struct {
+	mu         sync.Mutex
+	kept       keptLog
+	recorded   []Sweep
+	unreadable []UnreadableSweep
+}
+
+// KeptSpendLog is what readings of one cost log decoded, kept between them
+// (SpendStore.ReadKept). It is safe for concurrent use.
+type KeptSpendLog struct {
+	mu   sync.Mutex
+	kept keptLog
+	// lines are the lines kept as Read corrects them, before later estimates
+	// are folded onto the lines they estimate; costs is where that correction
+	// had got to after the last of them.
+	lines      []Spend
+	costs      SessionCosts
+	unreadable []UnreadableSpend
+}
+
+// keptLog is where a kept reading of one log stopped: the file it read, how
+// many bytes of it ended in a newline, and how many lines those were.
+type keptLog struct {
+	file  os.FileInfo
+	bytes int64
+	lines int
+	// decoded is how many bytes readings have decoded from the file, which is
+	// what a test reads to see a reading decode only what was appended.
+	decoded int64
+}
+
+// carriesOn reports whether info is the file this kept reading read, still
+// holding everything it kept.
+func (k keptLog) carriesOn(info os.FileInfo) bool {
+	return k.file != nil && os.SameFile(k.file, info) && info.Size() >= k.bytes
+}
+
+// DecodedBytes is how many bytes of the log readings through k have decoded
+// since it was made.
+func (k *KeptSweepLog) DecodedBytes() int64 {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.kept.decoded
+}
+
+// DecodedBytes is how many bytes of the log readings through k have decoded
+// since it was made.
+func (k *KeptSpendLog) DecodedBytes() int64 {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.kept.decoded
+}
+
+// ListKept is List, decoding only the lines appended since kept last read the
+// log. The sweeps it returns are a copy the caller may reorder, sharing what
+// each sweep holds with kept, so a caller must not change a sweep's contents.
+func (s *SweepStore) ListKept(kept *KeptSweepLog) ([]Sweep, []UnreadableSweep, error) {
+	kept.mu.Lock()
+	defer kept.mu.Unlock()
+	file, err := os.Open(s.Path())
+	if errors.Is(err, os.ErrNotExist) {
+		kept.kept = keptLog{decoded: kept.kept.decoded}
+		kept.recorded, kept.unreadable = nil, nil
+		return nil, nil, nil
+	}
+	if err != nil {
+		return nil, nil, fmt.Errorf("open the sweep log: %w", err)
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		return nil, nil, fmt.Errorf("open the sweep log: %w", err)
+	}
+	if !kept.kept.carriesOn(info) {
+		kept.kept = keptLog{file: info, decoded: kept.kept.decoded}
+		kept.recorded, kept.unreadable = nil, nil
+	}
+	var tail []Sweep
+	var tailUnreadable []UnreadableSweep
+	readErr := kept.kept.appended(file, maxEncodedSweepBytes, func(text []byte, line int, overlong, complete bool) bool {
+		if overlong {
+			// List's scanner stops at a line it cannot hold, and so does this.
+			return false
+		}
+		entry, unreadable, ok := s.decodeLine(strings.TrimSpace(string(text)), line)
+		switch {
+		case complete && ok:
+			kept.recorded = append(kept.recorded, entry)
+		case complete && unreadable != nil:
+			kept.unreadable = append(kept.unreadable, *unreadable)
+		case ok:
+			tail = append(tail, entry)
+		case unreadable != nil:
+			tailUnreadable = append(tailUnreadable, *unreadable)
+		}
+		return true
+	})
+	recorded := make([]Sweep, 0, len(kept.recorded)+len(tail))
+	recorded = append(append(recorded, kept.recorded...), tail...)
+	unreadable := append(append([]UnreadableSweep(nil), kept.unreadable...), tailUnreadable...)
+	if readErr != nil {
+		return recorded, unreadable, fmt.Errorf("read the sweep log: %w", readErr)
+	}
+	return recorded, unreadable, nil
+}
+
+// ReadKept is Read, decoding only the lines appended since kept last read the
+// log. What it returns shares what each line holds with kept, so a caller must
+// not change a line's contents.
+func (s *SpendStore) ReadKept(kept *KeptSpendLog) (SpendLog, error) {
+	kept.mu.Lock()
+	defer kept.mu.Unlock()
+	file, err := os.Open(s.Path())
+	if errors.Is(err, os.ErrNotExist) {
+		kept.kept = keptLog{decoded: kept.kept.decoded}
+		kept.lines, kept.costs, kept.unreadable = nil, SessionCosts{}, nil
+		return SpendLog{}, nil
+	}
+	if err != nil {
+		return SpendLog{}, fmt.Errorf("open spend log: %w", err)
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		return SpendLog{}, fmt.Errorf("open spend log: %w", err)
+	}
+	if !kept.kept.carriesOn(info) {
+		kept.kept = keptLog{file: info, decoded: kept.kept.decoded}
+		kept.lines, kept.costs, kept.unreadable = nil, SessionCosts{}, nil
+	}
+	var tail []Spend
+	var tailUnreadable []UnreadableSpend
+	readErr := kept.kept.appended(file, maxEncodedSpendBytes, func(text []byte, number int, overlong, complete bool) bool {
+		var unreadable *UnreadableSpend
+		var line Spend
+		decoded := false
+		if overlong {
+			unreadable = &UnreadableSpend{
+				Line:    number,
+				Problem: fmt.Sprintf("the line is longer than the %d bytes a spend is written in", maxEncodedSpendBytes),
+			}
+		} else {
+			line, unreadable, decoded = s.decodeLine(text, number)
+		}
+		switch {
+		case complete && decoded:
+			kept.lines = append(kept.lines, correctSpend(&kept.costs, line))
+		case complete && unreadable != nil:
+			kept.unreadable = append(kept.unreadable, *unreadable)
+		case decoded:
+			// A line not yet ended is corrected against the sessions as they
+			// stand and leaves them as they stood, since it is read again.
+			session := strings.TrimSpace(line.SessionID)
+			previous, seen := kept.costs.reported[session]
+			tail = append(tail, correctSpend(&kept.costs, line))
+			if seen {
+				kept.costs.reported[session] = previous
+			} else {
+				delete(kept.costs.reported, session)
+			}
+		case unreadable != nil:
+			tailUnreadable = append(tailUnreadable, *unreadable)
+		}
+		return true
+	})
+	if readErr != nil {
+		return SpendLog{}, fmt.Errorf("read spend log: %w", readErr)
+	}
+	lines := make([]Spend, 0, len(kept.lines)+len(tail))
+	lines = append(append(lines, kept.lines...), tail...)
+	return SpendLog{
+		Lines:      foldRevisions(lines),
+		Unreadable: append(append([]UnreadableSpend(nil), kept.unreadable...), tailUnreadable...),
+	}, nil
+}
+
+// appended hands each line after what k kept to each, numbered on from the
+// lines k kept, and keeps every line ended by a newline. A line longer than
+// limit is handed over as overlong with none of its text, and each stops the
+// reading by returning false, keeping nothing from that line on. A last line
+// with no newline is handed over as not complete, and is not kept.
+func (k *keptLog) appended(file *os.File, limit int, each func(text []byte, line int, overlong, complete bool) bool) error {
+	if _, err := file.Seek(k.bytes, io.SeekStart); err != nil {
+		return err
+	}
+	reader := bufio.NewReaderSize(file, 64<<10)
+	var line []byte
+	var size int64
+	overlong := false
+	for {
+		chunk, err := reader.ReadSlice('\n')
+		size += int64(len(chunk))
+		complete := err == nil
+		if !overlong {
+			line = append(line, bytes.TrimSuffix(chunk, []byte{'\n'})...)
+			if len(line) >= limit {
+				line, overlong = nil, true
+			}
+		}
+		switch {
+		case errors.Is(err, bufio.ErrBufferFull):
+			continue
+		case err != nil && !errors.Is(err, io.EOF):
+			return err
+		case !complete && size == 0:
+			return nil
+		}
+		k.decoded += size
+		if !each(line, k.lines+1, overlong, complete) {
+			return errors.New("a line is longer than any the writer makes")
+		}
+		if !complete {
+			return nil
+		}
+		k.bytes += size
+		k.lines++
+		line, size, overlong = nil, 0, false
+	}
+}

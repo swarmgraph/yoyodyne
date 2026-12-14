@@ -515,6 +515,8 @@ func readMergeQueue(queues MergeQueues, key runstate.MergeQueueKey, now time.Tim
 		problems = append(problems, fmt.Sprintf("the queue for %s could not be read: %v", key.TargetBranch, err))
 		return standing, strings.Join(problems, "; ")
 	}
+	queues, done := landingsOnce(queues, key)
+	defer done()
 	var open, finished, all []QueueEntryStanding
 	var left time.Time
 	for _, entry := range runstate.MergeQueueWorkOrder(entries) {
@@ -559,6 +561,43 @@ func readMergeQueue(queues MergeQueues, key runstate.MergeQueueKey, now time.Tim
 	standing.CountsSays = standing.Heading()
 	standing.Entries = append(open, recentlyLeft(finished)...)
 	return standing, strings.Join(problems, "; ")
+}
+
+// QueueLandingsOpener is a queue store that can open one queue for reading
+// every entry's landing record at once. It is satisfied by
+// *runstate.MergeQueueStore.
+type QueueLandingsOpener interface {
+	OpenLandings(key runstate.MergeQueueKey) (*runstate.MergeQueueLandings, error)
+}
+
+// landingsOnce is queues with each landing record of the queue key read
+// through one opening of the queue (runstate.MergeQueueLandings), where the
+// store can open one: a queue keeps every entry it ever held, and opening the
+// queue again for each was most of what reading the queues cost. Where it
+// cannot be opened, each record is read as before.
+func landingsOnce(queues MergeQueues, key runstate.MergeQueueKey) (MergeQueues, func()) {
+	opener, ok := queues.(QueueLandingsOpener)
+	if !ok {
+		return queues, func() {}
+	}
+	landings, err := opener.OpenLandings(key)
+	if err != nil {
+		return queues, func() {}
+	}
+	return openedLandings{MergeQueues: queues, key: key, landings: landings}, func() { landings.Close() }
+}
+
+type openedLandings struct {
+	MergeQueues
+	key      runstate.MergeQueueKey
+	landings *runstate.MergeQueueLandings
+}
+
+func (q openedLandings) Landing(key runstate.MergeQueueKey, entryID string) (runstate.MergeQueueLanding, bool, error) {
+	if key != q.key {
+		return q.MergeQueues.Landing(key, entryID)
+	}
+	return q.landings.Landing(entryID)
 }
 
 // recentlyLeft is the entries that most recently left the queue, newest first,

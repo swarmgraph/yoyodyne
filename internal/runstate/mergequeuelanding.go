@@ -1293,6 +1293,39 @@ func (s *MergeQueueStore) Landing(key MergeQueueKey, entryID string) (MergeQueue
 	return s.loadLanding(queueRoot, key, entryID, false)
 }
 
+// MergeQueueLandings reads the landing records of one queue's entries through
+// one opening of the queue's directory, for a reader that asks of every entry
+// in turn: Landing opens and pins the directory again for each record.
+type MergeQueueLandings struct {
+	store *MergeQueueStore
+	key   MergeQueueKey
+	root  *repowrite.PinnedRoot
+}
+
+// OpenLandings opens one queue's directory for reading its landing records,
+// as Landing opens it. Close lets it go.
+func (s *MergeQueueStore) OpenLandings(key MergeQueueKey) (*MergeQueueLandings, error) {
+	if err := key.validate(); err != nil {
+		return nil, fmt.Errorf("merge queue: %w", err)
+	}
+	queueRoot, err := s.openQueue(key)
+	if err != nil {
+		return nil, err
+	}
+	return &MergeQueueLandings{store: s, key: key, root: queueRoot}, nil
+}
+
+// Landing is MergeQueueStore.Landing for an entry of the queue opened.
+func (l *MergeQueueLandings) Landing(entryID string) (MergeQueueLanding, bool, error) {
+	if !mergeQueueEntryIDPattern.MatchString(entryID) {
+		return MergeQueueLanding{}, false, fmt.Errorf("entry id %q is not a merge queue entry id", entryID)
+	}
+	return l.store.loadLanding(l.root, l.key, entryID, false)
+}
+
+// Close lets the queue's directory go.
+func (l *MergeQueueLandings) Close() error { return l.root.Close() }
+
 // MergeQueueLanding is the landing record of the entry a run's change was
 // admitted as, and false where nothing has been recorded for it. It is reached
 // from the run store because a reader holding a run waiting on its queue has to

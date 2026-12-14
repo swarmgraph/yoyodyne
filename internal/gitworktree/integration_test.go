@@ -1835,10 +1835,26 @@ func TestManagerSurvivesReportsWhatIsActuallyThere(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Create() error = %v", err)
 	}
+	// Answered from one listing of the branches, each look says what asking
+	// Git about the one branch says.
+	listedAgrees := func(want Survival) {
+		t.Helper()
+		branches, err := manager.LocalBranches(context.Background())
+		if err != nil {
+			t.Fatalf("LocalBranches() error = %v", err)
+		}
+		if !branches["main"] {
+			t.Fatalf("LocalBranches() = %v, want main among them", branches)
+		}
+		if got, err := manager.SurvivesAmong(worktree, branches); err != nil || got != want {
+			t.Fatalf("SurvivesAmong() = %#v, %v; want %#v as Survives says", got, err, want)
+		}
+	}
 	both, err := manager.Survives(context.Background(), worktree)
 	if err != nil {
 		t.Fatalf("Survives() fresh error = %v", err)
 	}
+	listedAgrees(both)
 	if !both.BranchExists || !both.WorktreePresent || !both.Any() {
 		t.Fatalf("fresh survival = %#v, want the branch and the checkout both there", both)
 	}
@@ -1853,6 +1869,7 @@ func TestManagerSurvivesReportsWhatIsActuallyThere(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Survives() after the checkout went error = %v", err)
 	}
+	listedAgrees(branchOnly)
 	if !branchOnly.BranchExists || branchOnly.WorktreePresent || !branchOnly.Any() {
 		t.Fatalf("survival after the checkout went = %#v, want the branch alone", branchOnly)
 	}
@@ -1864,6 +1881,7 @@ func TestManagerSurvivesReportsWhatIsActuallyThere(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Survives() after the branch went error = %v", err)
 	}
+	listedAgrees(gone)
 	if gone.Any() {
 		t.Fatalf("survival after both went = %#v, want nothing", gone)
 	}

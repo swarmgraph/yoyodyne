@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 )
 
 // FileStamp is what says a file is the one an earlier reading saw: the same
@@ -194,4 +195,290 @@ func (s *ConversationStore) EventLogStamp(conversationID string) (FileStamp, boo
 		return FileStamp{}, false, err
 	}
 	return StampFile(path)
+}
+
+// RecordMemo is what Read decoded of each run record, kept between readings by
+// a reader that builds the same picture again every few seconds: the
+// dashboard's standing. Every reading still looks at every record's file, as
+// often as it did, but decodes only the records whose files changed since an
+// earlier reading decoded them, by the rule FileStamp says is enough to tell.
+// A record that would not read is kept for no reading, so it is tried again
+// every time, because what refused it may have passed.
+//
+// It holds every record its readings decoded, which is about as much memory as
+// one reading allocates. It is safe for concurrent use, and it is for one
+// product's run store: a memo handed to two stores would answer one store's
+// run from the other's directory.
+type RecordMemo struct {
+	mu   sync.Mutex
+	kept map[string]keptRecord
+	// spends is what pricing a run read of each event log, by the log's path:
+	// a run's own log and each merge queue review log charged to it. An event
+	// log is only appended to, so a log whose stamp is unchanged prices the
+	// same.
+	spends map[string]keptSpend
+	// prices is what each run was priced at, by run, with a stamp of every
+	// file the price was read from (PriceRun).
+	prices map[string]keptPrice
+	// priced is how many runs readings through the memo have priced from
+	// their files rather than taken from it.
+	priced int
+	// decoded is how many records readings through the memo have read from
+	// disk since it was made.
+	decoded int
+}
+
+// Remembering is a store over the same records whose Read takes each record
+// from memo where its file is the one memo last decoded. Every listing over
+// it reads through Read, so they all decode only what changed. The states it
+// returns share what they hold with memo, so a caller must not change them;
+// the readings it is for show runs and change none.
+func (s *Store) Remembering(memo *RecordMemo) *Store {
+	remembering := *s
+	remembering.memo = memo
+	return &remembering
+}
+
+// Decoded is how many run records readings through the memo have read from
+// disk rather than taken from it, since it was made.
+func (m *RecordMemo) Decoded() int {
+	if m == nil {
+		return 0
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.decoded
+}
+
+// read is Read through the memo. The stamp is taken before the record is
+// read, so a record replaced between the two is stamped older than what was
+// decoded and is read again next time, never kept past a change.
+func (m *RecordMemo) read(s *Store, runID string) (State, error) {
+	path, err := s.statePath(runID)
+	if err != nil {
+		return State{}, err
+	}
+	stamp, found, stampErr := StampFile(path)
+	stamped := stampErr == nil && found
+	m.mu.Lock()
+	if previous, held := m.kept[runID]; held && stamped && previous.stamp.Same(stamp) {
+		m.mu.Unlock()
+		return previous.state, nil
+	}
+	m.decoded++
+	m.mu.Unlock()
+	state, err := s.load(runID, true)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err != nil || !stamped {
+		delete(m.kept, runID)
+		return state, err
+	}
+	if m.kept == nil {
+		m.kept = map[string]keptRecord{}
+	}
+	m.kept[runID] = keptRecord{stamp: stamp, state: state}
+	return state, nil
+}
+
+// keepOnly forgets every record a listing of the whole directory did not find,
+// so what is kept is bounded by the records there are.
+func (m *RecordMemo) keepOnly(listed map[string]bool) {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for runID := range m.kept {
+		if !listed[runID] {
+			delete(m.kept, runID)
+		}
+	}
+}
+
+type keptSpend struct {
+	stamp   FileStamp
+	scanned eventSpend
+}
+
+// eventSpend is scanEventSpend through the memo, and scanEventSpend itself on
+// a nil memo. A log that could not be read is kept for no reading.
+func (m *RecordMemo) eventSpend(path string) (eventSpend, error) {
+	if m == nil {
+		return scanEventSpend(path)
+	}
+	stamp, found, err := StampFile(path)
+	stamped := err == nil && found
+	m.mu.Lock()
+	if previous, held := m.spends[path]; held && stamped && previous.stamp.Same(stamp) {
+		m.mu.Unlock()
+		return previous.scanned, nil
+	}
+	m.mu.Unlock()
+	scanned, err := scanEventSpend(path)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err != nil || !stamped {
+		delete(m.spends, path)
+		return scanned, err
+	}
+	if m.spends == nil {
+		m.spends = map[string]keptSpend{}
+	}
+	m.spends[path] = keptSpend{stamp: stamp, scanned: scanned}
+	return scanned, nil
+}
+
+// keptPrice is one run's price and the files it was read from, each stamped
+// before it was read: the run's record, its own event log, the merge queue's
+// files its share of its reviews was read from, and each review log it was
+// charged. A file that was not there is kept as absent, and must still be
+// absent for the price to hold.
+type keptPrice struct {
+	files []keptFile
+	price RunPrice
+}
+
+type keptFile struct {
+	path  string
+	stamp FileStamp
+	found bool
+}
+
+// FileStamps stamps each file once for one reading, however many kept prices
+// were read from it: every run admitted to a merge queue was priced from that
+// queue's one index file. It is for one reading and nothing longer, since a
+// stamp kept past its reading would hide a change. It is safe for concurrent
+// use.
+type FileStamps struct {
+	mu      sync.Mutex
+	stamped map[string]stampedFile
+}
+
+type stampedFile struct {
+	stamp FileStamp
+	found bool
+	err   error
+}
+
+// NewFileStamps is a reading's stamps, none taken yet.
+func NewFileStamps() *FileStamps { return &FileStamps{stamped: map[string]stampedFile{}} }
+
+// stamp is StampFile, taken once per path for the reading. A nil FileStamps
+// stamps every time.
+func (f *FileStamps) stamp(path string) (FileStamp, bool, error) {
+	if f == nil {
+		return StampFile(path)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if taken, held := f.stamped[path]; held {
+		return taken.stamp, taken.found, taken.err
+	}
+	stamp, found, err := StampFile(path)
+	f.stamped[path] = stampedFile{stamp, found, err}
+	return stamp, found, err
+}
+
+// StampingWith is a store over the same records whose kept prices are checked
+// against stamps taken once for the reading (FileStamps).
+func (s *Store) StampingWith(stamps *FileStamps) *Store {
+	stamping := *s
+	stamping.stamps = stamps
+	return &stamping
+}
+
+// stillHolds reports every file a kept price was read from unchanged.
+func (k keptPrice) stillHolds(stamps *FileStamps) bool {
+	for _, file := range k.files {
+		stamp, found, err := stamps.stamp(file.path)
+		if err != nil || found != file.found || (found && !file.stamp.Same(stamp)) {
+			return false
+		}
+	}
+	return true
+}
+
+// Priced is how many runs readings through the memo have priced from their
+// files rather than taken from it, since it was made.
+func (m *RecordMemo) Priced() int {
+	if m == nil {
+		return 0
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.priced
+}
+
+// keptPrice is the price kept for a run whose files are all unchanged.
+func (m *RecordMemo) keptPrice(s *Store, runID string) (RunPrice, bool) {
+	if m == nil {
+		return RunPrice{}, false
+	}
+	m.mu.Lock()
+	kept, held := m.prices[runID]
+	m.mu.Unlock()
+	if !held || !kept.stillHolds(s.stamps) {
+		return RunPrice{}, false
+	}
+	return kept.price, true
+}
+
+// stampAll stamps each file before it is read. A file that could not be
+// stamped is left out, and keepPrice then keeps nothing.
+func (m *RecordMemo) stampAll(paths []string) []keptFile {
+	if m == nil {
+		return nil
+	}
+	files := make([]keptFile, 0, len(paths))
+	for _, path := range paths {
+		stamp, found, err := StampFile(path)
+		if err != nil {
+			return nil
+		}
+		files = append(files, keptFile{path: path, stamp: stamp, found: found})
+	}
+	return files
+}
+
+// keepPrice keeps a run's price beside the stamps of the files it was read
+// from: the record and the logs as this memo stamped them before reading
+// them, and the queue's files stamped by stampAll. A price any of whose files
+// this memo holds no stamp for is not kept, and is read afresh next time.
+func (m *RecordMemo) keepPrice(s *Store, state State, price RunPrice, queueFiles []keptFile, logs []string) {
+	if m == nil {
+		return
+	}
+	queued := len(s.queueReviewFiles(state))
+	eventLog, err := s.eventPath(state.RunID)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.priced++
+	delete(m.prices, state.RunID)
+	if err != nil || len(queueFiles) != queued {
+		return
+	}
+	record, held := m.kept[state.RunID]
+	if !held {
+		return
+	}
+	files := append([]keptFile{{path: "", stamp: record.stamp, found: true}}, queueFiles...)
+	path, _ := s.statePath(state.RunID)
+	files[0].path = path
+	for _, log := range append([]string{eventLog}, logs...) {
+		if spent, held := m.spends[log]; held {
+			files = append(files, keptFile{path: log, stamp: spent.stamp, found: true})
+			continue
+		}
+		// A log that was not read is kept only as absent, and only while it
+		// still is: a log that appeared since may hold what was not priced.
+		if _, found, err := StampFile(log); err != nil || found {
+			return
+		}
+		files = append(files, keptFile{path: log})
+	}
+	if m.prices == nil {
+		m.prices = map[string]keptPrice{}
+	}
+	m.prices[state.RunID] = keptPrice{files: files, price: price}
 }

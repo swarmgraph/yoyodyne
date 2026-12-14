@@ -1794,25 +1794,13 @@ func (s *SweepStore) List() ([]Sweep, []UnreadableSweep, error) {
 	line := 0
 	for scanner.Scan() {
 		line++
-		text := strings.TrimSpace(scanner.Text())
-		if text == "" {
-			continue
+		entry, refused, ok := s.decodeLine(strings.TrimSpace(scanner.Text()), line)
+		if refused != nil {
+			unreadable = append(unreadable, *refused)
 		}
-		var entry Sweep
-		unknown, err := decodeTolerating([]byte(text), &entry)
-		if err != nil {
-			unreadable = append(unreadable, UnreadableSweep{Line: line, Problem: err.Error()})
-			continue
+		if ok {
+			recorded = append(recorded, entry)
 		}
-		noteUnknownFields("recurring task record", unknown)
-		if entry.ProductID != s.productID {
-			unreadable = append(unreadable, UnreadableSweep{
-				Line:    line,
-				Problem: fmt.Sprintf("this record belongs to product %q, not %q", entry.ProductID, s.productID),
-			})
-			continue
-		}
-		recorded = append(recorded, entry)
 	}
 	if err := scanner.Err(); err != nil {
 		// The scan itself failing is different from a line that will not decode:
@@ -1822,6 +1810,27 @@ func (s *SweepStore) List() ([]Sweep, []UnreadableSweep, error) {
 		return recorded, unreadable, fmt.Errorf("read the sweep log: %w", err)
 	}
 	return recorded, unreadable, nil
+}
+
+// decodeLine is one line of the log, numbered line, as List reads it: the
+// sweep it records, or why it would not read, or neither for a blank line.
+func (s *SweepStore) decodeLine(text string, line int) (Sweep, *UnreadableSweep, bool) {
+	if text == "" {
+		return Sweep{}, nil, false
+	}
+	var entry Sweep
+	unknown, err := decodeTolerating([]byte(text), &entry)
+	if err != nil {
+		return Sweep{}, &UnreadableSweep{Line: line, Problem: err.Error()}, false
+	}
+	noteUnknownFields("recurring task record", unknown)
+	if entry.ProductID != s.productID {
+		return Sweep{}, &UnreadableSweep{
+			Line:    line,
+			Problem: fmt.Sprintf("this record belongs to product %q, not %q", entry.ProductID, s.productID),
+		}, false
+	}
+	return entry, nil, true
 }
 
 // load is one task's claim as it sits on disk, and it is the strict door: a

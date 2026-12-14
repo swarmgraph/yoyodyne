@@ -330,13 +330,23 @@ func (s *Store) CheaperFirstTrialFigures(target int) (CheaperFirstTrialFigures, 
 // of its change, exactly as `yoyo cost` prices it. A run
 // whose record cannot be read is an error; one whose log cannot price it is a
 // price that says it is unknown.
+//
+// A store remembering earlier readings (Remembering) keeps each price, and
+// answers it again while every file it was read from is unchanged.
 func (s *Store) PriceRun(runID string) (RunPrice, error) {
+	if price, kept := s.memo.keptPrice(s, runID); kept {
+		return price, nil
+	}
 	state, err := s.Read(runID)
 	if err != nil {
 		return RunPrice{}, err
 	}
+	// The queue's files are stamped before they are read, so one changed
+	// between the stamp and the read is read again next time.
+	queueFiles := s.memo.stampAll(s.queueReviewFiles(state))
 	run := s.priceRun(state)
-	s.chargeQueueReviews(&run, state)
+	logs := s.chargeQueueReviews(&run, state)
+	s.memo.keepPrice(s, state, run, queueFiles, logs)
 	return run, nil
 }
 
