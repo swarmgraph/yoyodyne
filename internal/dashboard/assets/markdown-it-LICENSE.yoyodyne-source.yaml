@@ -11,3 +11,7 @@ version: 14.1.0
 license: MIT
 license_file: markdown-it-LICENSE
 for: yoyodyne-xty1c
+sha256: 792c48c5a849a15fdf9e37e8bcf9e6d1dd13b32b46c642a748a0a46a9919d473
+size: 1073
+fetched_from: https://cdn.jsdelivr.net/npm/markdown-it@14.1.0/LICENSE
+fetched_at: "2026-12-14T14:38:27Z"
