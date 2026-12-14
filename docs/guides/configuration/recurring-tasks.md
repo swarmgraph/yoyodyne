@@ -261,7 +261,7 @@ writing it empty, is not a refusal; it is the role's model.
 run's record names its developer's model. It is the model that served — the
 task's own, the role's where the task names none, or the alternate where a
 failover answered — and [`yoyo sweeps`](../../operations.md#reading-what-the-recurring-tasks-found)
-prints it on each pass's header. [`yoyo status --spend`](../../operations.md#following-a-run-a-conversation-or-a-branch-review)
+prints it on each pass's header. [`yoyo status --spend`](../following-a-run.md#following-a-run-a-conversation-or-a-branch-review)
 reads the same records and adds a table under its totals: each task's passes,
 turns, and cost, by the model they ran on. It is a split of the conversations
 figure above it rather than an addition to it, since a pass is conversation
