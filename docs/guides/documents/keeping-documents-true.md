@@ -129,7 +129,9 @@ writes a revision, and is described with the scheduled pass below):
   week's budget for document upkeep. While epic mode is on it marks each
   document no open epic covers, by the same test the scheduled pass applies, as
   **held until epic mode ends**, in the words the Design Documents page uses,
-  and says under it how it is released: you run
+  and says under it why in plain words (it answers no open epic or work item
+  in one, and no work item in an open epic touches the code it covers) and how
+  it is released: you run
   `yoyo document update <name>`, or an epic covering its code is named or
   extended. A held document stays on the list and the scheduled pass does not
   settle it until then; the list closes by counting how many can be worked now
@@ -149,7 +151,8 @@ states and the same count of code with no part description
 ([the guide on running the dashboard](../running-the-dashboard.md#the-design-documents-page)), and
 `yoyo status` says in one line how many documents need an update and how many
 a review, which has waited longest, while epic mode is on how many of them can
-be worked now and how many are held until epic mode ends, and how many code
+be worked now and how many are held until epic mode ends, pointing to
+`yoyo document due` and the Design Documents page for which, and how many code
 files no part description covers.
 
 ### The quick check after each landing
@@ -221,8 +224,10 @@ question skips it.
 
 The count is shown in every place a document's standing is shown: one line at
 the top of every role's turn, naming those covering code and what each
-contradicts, and, while epic mode is on, marking each that no open epic covers
-as held until epic mode ends and counting how many are; under each covering document in a developer run's briefing,
+contradicts, and, while epic mode is on, naming apart from them every
+contradicted document no open epic covers, which is held until epic mode ends
+and which the document upkeep run does not revise until then, with what each
+contradicts and how it is released; under each covering document in a developer run's briefing,
 quoting both passages; on `yoyo status`'s documents due line; beside the
 number due on the dashboard's main page; and on the Design Documents page,
 in its summary and beside each document.

@@ -119,7 +119,8 @@ func TestArtifactCheckRefusesAHeaderCoveringAPathThatDoesNotExist(t *testing.T) 
 }
 
 // While epic mode is on, `yoyo document due` labels a document no open epic
-// covers as held until epic mode ends, says how it is released, and counts
+// covers as held until epic mode ends, says why in plain words and how it is
+// released, and counts
 // what can be worked now apart from what is held
 // (docs/designs/documents-pass.md, decision 16).
 func TestDocumentDueLabelsADocumentOutsideEveryOpenEpicHeld(t *testing.T) {
@@ -158,6 +159,7 @@ func TestDocumentDueLabelsADocumentOutsideEveryOpenEpicHeld(t *testing.T) {
 	said := stdout.String()
 	for _, want := range []string{
 		"lease: needs review, 0 days late, held until epic mode ends",
+		"held because no open epic covers it: it answers no open epic or work item in one, and no work item in an open epic touches the code it covers, so the document upkeep run does not revise it until epic mode ends",
 		"released when the operator runs `yoyo document update lease`, or when an epic covering its code is named or extended",
 		"epic mode is on: 1 can be worked now and 1 document is held until epic mode ends",
 	} {
@@ -167,5 +169,13 @@ func TestDocumentDueLabelsADocumentOutsideEveryOpenEpicHeld(t *testing.T) {
 	}
 	if strings.Contains(said, "queue: needs review, 0 days late, held") || strings.Contains(said, "outside the open epics") {
 		t.Fatalf("due labels the document inside an open epic, or uses the old words:\n%s", said)
+	}
+	// The listing in JSON carries the same reason on the held document.
+	stdout.Reset()
+	if code := listDocumentsDue(context.Background(), loaded, scope, "", true, &stdout, &stderr); code != 0 {
+		t.Fatalf("listDocumentsDue(json) = %d, stderr = %q", code, stderr.String())
+	}
+	if got := stdout.String(); strings.Count(got, `"held_reason":"held because no open epic covers it`) != 1 {
+		t.Fatalf("the JSON listing does not give the held document its reason once:\n%s", got)
 	}
 }

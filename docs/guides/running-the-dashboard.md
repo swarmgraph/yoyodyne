@@ -517,8 +517,8 @@ still changes nothing.
 `yoyo document behind` and `yoyo document due` list the same states in a
 terminal, `due` with what each last check found and the week's budget,
 `yoyo document check <id>` checks one document by hand, `yoyo status`
-counts them, those held until epic mode ends, and the code with no part
-description in one line, and
+counts them, those held until epic mode ends with where each is named, and
+the code with no part description in one line, and
 [keeping documents true of the code](documents/keeping-documents-true.md#what-a-document-covers) says how a
 document records the code it covers and how the quick check after each landing
 decides its state.
