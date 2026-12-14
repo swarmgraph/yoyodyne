@@ -247,7 +247,7 @@ settings it applies while it runs). The product's dashboard listens on this
 entry's `bind` and answers to its `allowed_hosts`; one started by hand binds
 `127.0.0.1` and reads neither. `token` it reads whether or not the entry is
 enabled, so that
-[a stored token outlives a restart](../../operations.md#watching-from-a-browser-the-dashboard).
+[a stored token outlives a restart](../running-the-dashboard.md#watching-from-a-browser-the-dashboard).
 Declaring the whole section now is what lets that command and the resident that
 starts with the machine read one statement rather than two.
 
