@@ -446,7 +446,7 @@ machine, so the figures that show the effect of a change to the checks over
 weeks are read from every run's event log instead, which go back as far as the
 runs do. `yoyo status --checks` prints them week by week, Monday to Sunday in
 the machine's time zone, which it names, and the dashboard's
-[delivery page](../../operations.md#the-delivery-page) shows them day by day and week
+[delivery page](../running-the-dashboard.md#the-delivery-page) shows them day by day and week
 by week. For each heavy check and each period it gives:
 
 - how many times the check ran, and how many of those passed;
