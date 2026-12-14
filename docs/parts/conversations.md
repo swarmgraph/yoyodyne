@@ -86,6 +86,7 @@ Rules 1 to 6 are stated as the chats folder's own map states them; the conversat
   - [Proposals, and keeping the backlog true](../guides/conversation/proposals-and-the-backlog.md)
   - [Talking to the other agents](../guides/conversation/the-other-agents.md)
   - [Program managers](../guides/conversation/program-managers.md)
+  - [Reading what the recurring tasks found with yoyo sweeps](../guides/reading-what-the-recurring-tasks-found.md)
 
 ## Where its code is
 
