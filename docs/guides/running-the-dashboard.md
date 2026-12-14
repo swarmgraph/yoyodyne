@@ -258,7 +258,11 @@ number, never zero; one read from only some of its records names the rest under
 A fourth answer is
 served one item at a time, at `/api/items/<work-item-id>`: the work item whole
 — the tracker's own fields, and the run the harness last made for it as
-`yoyo status <item>` lists it — which is what the page's
+`yoyo status <item>` lists it, with that run's `routing` (its pinned endpoints,
+each attempt's endpoint asked for and served, every switch and wait, and what
+each attempt cost, as
+[seeing which endpoint served a run](configuration/run-models.md#seeing-which-endpoint-served-a-run)
+describes) — which is what the page's
 [card on an item](../operations.md#opening-a-work-item) reads. It costs a tracker command, so
 the page asks for it when a card is opened and not before, and never reads the
 tracker itself. An id the tracker holds nothing under is refused as not found,

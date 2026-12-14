@@ -431,6 +431,11 @@ type RunSummary struct {
 	// afterwards, and there is one of each today only until there is not.
 	AccountAlias   string `json:"account_alias,omitempty"`
 	ConfigRevision string `json:"config_revision,omitempty"`
+	// Routing is the run's pinned endpoints, each invocation attempt with the
+	// endpoint it asked for and the one that served it, every switch and wait,
+	// and what each attempt cost. It is carried only where the query asked for
+	// it (RunQuery.Routing).
+	Routing *RoutingView `json:"routing,omitempty"`
 	// Build is the harness revision that reserved the run. It is here for a
 	// sharper version of the same reason: a run whose behaviour cannot be
 	// attributed to a binary is one whose defects cannot be told apart from a
@@ -516,6 +521,12 @@ type RunQuery struct {
 	// Limit is how many of the selected runs to report, newest first. Zero
 	// reports all of them.
 	Limit int
+	// Routing has each reported run carry its routing (RoutingOf), which reads
+	// its event log a second time, so it is asked for by a reading of one item
+	// rather than by every listing. Configured is the configuration's pair now,
+	// shown beside each pinned pair where the caller read one.
+	Routing    bool
+	Configured ConfiguredPair
 }
 
 // RunHistory is the runs a query selected, and enough about what it selected
@@ -570,7 +581,12 @@ func (s *Store) History(query RunQuery) (RunHistory, error) {
 	// exception, and it is the caller's to ask for: it reports every run, so it
 	// prices every run, and `yoyo status --limit 0` reads every event log there is.
 	for _, state := range matched {
-		history.Runs = append(history.Runs, s.summarize(state))
+		summary := s.summarize(state)
+		if query.Routing {
+			routing := s.RoutingOf(state, query.Configured)
+			summary.Routing = &routing
+		}
+		history.Runs = append(history.Runs, summary)
 	}
 	return history, nil
 }

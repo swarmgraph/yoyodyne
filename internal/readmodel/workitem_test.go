@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/beads"
+	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -210,5 +211,31 @@ func TestReadWorkItemRefusesWhatItCannotReadAndSaysWhatItCould(t *testing.T) {
 	// plain "none" rather than wondering whether the field was read.
 	if item.Labels == nil {
 		t.Fatal("an item with no labels carries no list")
+	}
+}
+
+// The card asks for the latest run's routing, with the configuration's pair
+// now, and carries the run store's own view of it, lines and all, so the card
+// and `yoyo status <item>` show the same words.
+func TestReadWorkItemCarriesTheRunsRouting(t *testing.T) {
+	t.Parallel()
+	tracker := &fakeItemTracker{items: map[string]beads.WorkItem{"yoyodyne-ifd.432.1": fullItem()}}
+	routing := &runstate.RoutingView{Recorded: true, Slot: 2, Says: []string{"routing: developer slot 2"}}
+	histories := &fakeHistories{runs: []runstate.RunSummary{{
+		RunID: "run-new", WorkItemID: "yoyodyne-ifd.432.1", Status: runstate.StatusRunning, Outcome: runstate.RunOutcome(runstate.StatusRunning),
+		StartedAt: moment, Routing: routing,
+	}}}
+	configured := runstate.ConfiguredPair(func(role domain.AgentRole, slot int, labels []string) (runstate.RoutingSnapshot, error) {
+		return runstate.RoutingSnapshot{}, nil
+	})
+	item, err := ReadWorkItem(context.Background(), WorkItemSources{Tracker: tracker, Runs: histories, Configured: configured, Now: func() time.Time { return moment }}, "yoyodyne-ifd.432.1")
+	if err != nil {
+		t.Fatalf("ReadWorkItem: %v", err)
+	}
+	if len(histories.asked) != 1 || !histories.asked[0].Routing || histories.asked[0].Configured == nil {
+		t.Fatalf("the histories were asked %+v, want the routing with the configuration's pair", histories.asked)
+	}
+	if item.Run == nil || item.Run.Routing != routing {
+		t.Fatalf("run = %+v, want the run store's routing view", item.Run)
 	}
 }

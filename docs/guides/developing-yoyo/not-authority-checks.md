@@ -90,6 +90,7 @@ to make the same judgement out loud instead of the question never being asked.
 | `internal/chat/role.go` | `(*Session).authority` | Reads this session's row out of the table. |
 | `internal/chat/role.go` | `Authority` | The shape of a row in `conversation.authority-table`. |
 | `internal/chat/role.go` | `AuthorityError` | How a conversation reports a refusal, rather than a refusal of its own. |
+| `internal/cli/routingview.go` | `configuredRouting` | Reads which agent fills the developer or reviewer role only to resolve the endpoint pair the configuration gives that role now, which `yoyo status <item>` and the dashboard's card show beside the pair a run was pinned to. It starts nothing, permits nothing and refuses nothing. |
 | `internal/cli/account.go` | `(accountPool).ChooseAccount` | Chooses which endpoint the next run is served on, reading the developer role because the developer's endpoints are the pool it rotates. Which endpoint serves a run is capacity and selection; what the role may do once it is running is decided nowhere near here. |
 | `internal/cli/agent.go` | `resolveAgent` | Resolves a configured agent name to its role. A name nothing configures is a configuration error, not refused authority. |
 | `internal/cli/amendment.go` | `listAmendments` | Lists proposals by owning role for an operator to read. |

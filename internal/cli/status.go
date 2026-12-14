@@ -361,11 +361,21 @@ func reportRunStatus(ctx context.Context, args []string, stdout, stderr io.Write
 	// A run whose process is gone is settled before anything is read, so the
 	// listing below reads it as what it now is rather than as running.
 	processGone, processGoneFailure := settleRunsWithNoProcess(ctx, *configPath, store, time.Now())
-	history, err := store.History(runstate.RunQuery{
+	query := runstate.RunQuery{
 		WorkItemID: workItemID,
 		FailedOnly: *failedOnly,
 		Limit:      *limit,
-	})
+	}
+	// A named item's runs carry their routing: which endpoints each was pinned
+	// to, which served each attempt, and what each attempt cost. A listing of
+	// every run does not, because it reads each run's event log again.
+	if workItemID != "" {
+		query.Routing = true
+		if resolved, err := loadConfiguration(*configPath); err == nil {
+			query.Configured = configuredRouting(resolved)
+		}
+	}
+	history, err := store.History(query)
 	if err != nil {
 		return reportStatusFailure(stdout, stderr, *jsonOutput, err)
 	}
@@ -1558,6 +1568,7 @@ func printRunHistory(writer io.Writer, history runstate.RunHistory, workItemID s
 			reasoned = true
 		}
 		printRunQueue(writer, run)
+		printRunRouting(writer, run)
 		printRunArtifacts(writer, run)
 		printOutstandingSteps(writer, run)
 	}

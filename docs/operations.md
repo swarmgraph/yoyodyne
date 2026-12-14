@@ -629,6 +629,11 @@ for it, rather than read off the run's removal flags; a look that could not be
 made says `not checked` and why. Under the line are the run's id
 and when it started and ended, its cost or `cost unknown` and why, the reason it
 gave for ending, and the branch, worktree, and developer session it preserved.
+Below them are the run's routing lines, the same lines `yoyo status <item>`
+prints: the endpoint pair it was pinned to and the pair configured now, and
+each invocation attempt with the endpoint it asked for, the one that served it,
+any switch or wait, and what it cost
+([seeing which endpoint served a run](guides/configuration/run-models.md#seeing-which-endpoint-served-a-run)).
 An item never run says `none is recorded`; run records that could not be
 opened say why in the run's place rather than the card showing an item nothing
 ever touched. The card is read once, when it is opened, from

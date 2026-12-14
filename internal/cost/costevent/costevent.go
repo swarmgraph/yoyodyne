@@ -25,6 +25,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -64,6 +65,9 @@ func MayCarry(line []byte) bool {
 type Event struct {
 	SchemaVersion int                 `json:"schema_version"`
 	Type          execution.EventType `json:"type"`
+	// Sequence is the event's place in its log, which is what an invocation
+	// attempt's usage reference names a range of (runstate.InvocationAttempt).
+	Sequence uint64 `json:"sequence"`
 	// Timestamp is when the invocation ended, which is the day its money is
 	// counted on by the readers that group spend by day.
 	Timestamp time.Time `json:"timestamp"`
@@ -90,6 +94,25 @@ type Payload struct {
 	// Anomaly marks the process output a backend records for a terminal that
 	// arrived after the invocation's first, which carries a cost of its own.
 	Anomaly string `json:"anomaly"`
+	// ModelUsage is the provider's own usage split by the model that served
+	// it, recorded verbatim on a Claude Code terminal; only its keys are read.
+	// A provider that names no model leaves it absent, and which model served
+	// the invocation is then unknown.
+	ModelUsage map[string]json.RawMessage `json:"model_usage"`
+}
+
+// ReportedModels are the models the provider said served this invocation, in
+// order, and none where it named none. They are the provider's report and not
+// the model the harness asked for, which can differ.
+func (e Event) ReportedModels() []string {
+	models := make([]string, 0, len(e.Payload.ModelUsage))
+	for model := range e.Payload.ModelUsage {
+		if model = strings.TrimSpace(model); model != "" {
+			models = append(models, model)
+		}
+	}
+	sort.Strings(models)
+	return models
 }
 
 // UnmarshalJSON reads an event, and works out for an event recorded before the
