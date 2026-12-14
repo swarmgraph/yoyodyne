@@ -8,7 +8,6 @@ import (
 	"reflect"
 	"regexp"
 	"runtime"
-	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -124,8 +123,7 @@ func TestResumableTakesUpEveryShape(t *testing.T) {
 	t.Parallel()
 	runs := resumableRuns()
 	listed := map[string]bool{}
-	shapes := append(slices.Clone(resumeShapes), launchInterruptedIsResumable)
-	for _, shape := range shapes {
+	for _, shape := range resumeShapes {
 		name := shapeName(shape)
 		listed[name] = true
 		run, ok := runs[name]
@@ -291,6 +289,23 @@ func TestEveryPauseMarkerIsConsideredByResumable(t *testing.T) {
 			if !listed[function.Name.Name] {
 				t.Errorf("%s declares %s, a pause kind resumable does not consider: add it to resumeShapes in resumable.go", name, function.Name.Name)
 			}
+		}
+	}
+}
+
+// A run whose process died inside a routed launch is taken up again, being one
+// of resumeShapes, but nothing written on it says how it is continued, so a
+// stop for a process known to be gone is still written on it. Every other
+// shape says so itself.
+func TestOnlyAnInterruptedLaunchIsResumableWithoutSayingHowItIsContinued(t *testing.T) {
+	t.Parallel()
+	for name, run := range resumableRuns() {
+		want := name != "launchInterruptedIsResumable"
+		if got := saysHowItIsContinued(run); got != want {
+			t.Errorf("saysHowItIsContinued(%s's run) = %t, want %t", name, got, want)
+		}
+		if !resumable(run) {
+			t.Errorf("resumable(%s's run) = false", name)
 		}
 	}
 }
