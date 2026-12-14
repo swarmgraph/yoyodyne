@@ -81,6 +81,7 @@ A developer run takes one work item from claim to closure. It claims the item, c
     - [Where the code ends a run](../guides/run-stops/run-ending-sites.md).
     - [Sites that do not end a run, and where every limit comes from](../guides/run-stops/sites-and-bound-values.md).
     - [Checks and review limits](../guides/checks-and-review-limits.md): output the harness keeps, a change too large for the reviewer, what a check stage may cost, and where the whole suite runs.
+    - [Following a run: what became of it, and what it was sent](../guides/following-a-run.md): what `yoyo status` says each run came to and what remains of it, what a named item has spent of its review rounds and grants, and the exact text `yoyo invocations` reads back for each invocation of a run.
 
 ## Where its code is
 
