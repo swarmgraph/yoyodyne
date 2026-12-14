@@ -170,3 +170,102 @@ test("a click with Cmd or Ctrl on a name opens the document in a tab of its own"
   expect(new URL(page.url()).pathname, "the tree page stays where it was").toBe("/documents");
   await expect(tab.locator("#document-title")).toHaveText("One pass over the whole document set");
 });
+
+// The page for one document opens on the formatted text where the build
+// carries the Markdown library, and on the text as written, saying the
+// formatted view is not available, where it does not
+// (docs/designs/documents-pass-what-is-shown.md, Formatted and Raw). The
+// library is a pinned file the harness brings in once its record is on main,
+// so which of the two this build is decides which half below runs; the page
+// says which it is in data-formatted, and each half holds it to everything
+// that build must do.
+test("the page for one document switches between the formatted text and the text as written", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.violations = [];
+    document.addEventListener("securitypolicyviolation", (event) => window.violations.push(event.violatedDirective));
+  });
+  await openSample(page, "documents", "/documents/documents-pass");
+  await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
+  const formattedButton = page.locator("#view-formatted");
+  const rawButton = page.locator("#view-raw");
+  const raw = page.locator("#document-text");
+  const formatted = page.locator("#document-formatted");
+
+  if ((await page.locator("#page").getAttribute("data-formatted")) !== "available") {
+    // Without the library the page shows the text as written and says why.
+    await expect(page.locator("#page")).toHaveAttribute("data-formatted", "unavailable");
+    await expect(page.locator("#document-view-note")).toHaveText(
+      "The formatted view is not available: the Markdown library is not in this build, so the text is shown as it is written.");
+    await expect(formattedButton).toBeDisabled();
+    await expect(rawButton).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#page")).toHaveAttribute("data-view", "raw");
+    await expect(raw).toBeVisible();
+    await expect(raw).toContainText("<script>window.injected = true;</script>");
+    await expect(formatted).toBeHidden();
+    await expect(page.locator("#document-text-heading")).toHaveText("Text, as it is written");
+    expect(await page.evaluate(() => window.injected)).toBeUndefined();
+    expect(await page.evaluate(() => window.violations)).toEqual([]);
+    return;
+  }
+
+  // Formatted is what the page opens on.
+  await expect(page.locator("#page")).toHaveAttribute("data-view", "formatted");
+  await expect(formattedButton).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#document-text-heading")).toHaveText("Text, formatted");
+  await expect(formatted).toBeVisible();
+  await expect(raw).toBeHidden();
+  await expect(page.locator("#document-view-note")).toBeHidden();
+
+  // Headings, lists, tables, code and links.
+  await expect(formatted.getByRole("heading", { level: 2, name: "17. The tree page" })).toBeVisible();
+  await expect(formatted.getByRole("heading", { level: 3, name: "What a line shows" })).toBeVisible();
+  await expect(formatted.locator("ul > li")).toHaveText(["built first", "then its state", "then its size"]);
+  await expect(formatted.locator("ol > li")).toHaveText(["The first step", "The second step"]);
+  await expect(formatted.locator("table th")).toHaveText(["Column", "What it says"]);
+  await expect(formatted.locator("table td").first()).toHaveText("Built");
+  await expect(formatted.locator("pre code")).toHaveText("yoyo document due");
+  await expect(formatted.locator("p code")).toHaveText("needs review");
+  await expect(formatted.locator("strong")).toHaveText("bold");
+
+  // HTML in the text is shown as text and never run.
+  await expect(formatted).toContainText("<script>window.injected = true;</script>");
+  expect(await page.evaluate(() => window.injected)).toBeUndefined();
+
+  // A relative link to a document in the tree leads to its page, keeping the
+  // heading it names; an ordinary link, so Cmd or Ctrl opens a tab of its own.
+  const part = formatted.getByRole("link", { name: "the part", exact: true });
+  await expect(part).toHaveAttribute("href", "/documents/dashboard#rules-that-must-hold");
+  expect(await part.getAttribute("target")).toBeNull();
+  await expect(formatted.getByRole("link", { name: "the checks guide", exact: true })).toHaveAttribute("href", "/documents/running-the-checks");
+  // A path that is no document in the tree, and a script link, are text.
+  for (const words of ["a file that is no document", "a design that is not in the tree", "a script link"]) {
+    await expect(formatted.getByRole("link", { name: words })).toHaveCount(0);
+    await expect(formatted).toContainText(words);
+  }
+  // A link out of the dashboard opens a tab of its own.
+  const forge = formatted.getByRole("link", { name: "the forge", exact: true });
+  await expect(forge).toHaveAttribute("target", "_blank");
+  await expect(forge).toHaveAttribute("rel", "noopener");
+  await expect(formatted.getByRole("link", { name: "back to the tree page section" })).toHaveAttribute("href", "#17-the-tree-page");
+
+  // The switch changes to the text as written and keeps it in the address,
+  // so a reload opens the same view.
+  await rawButton.click();
+  await expect(page.locator("#page")).toHaveAttribute("data-view", "raw");
+  await expect(rawButton).toHaveAttribute("aria-pressed", "true");
+  await expect(raw).toBeVisible();
+  await expect(formatted).toBeHidden();
+  await expect(raw).toContainText("[the part](../parts/dashboard.md#rules-that-must-hold)");
+  expect(new URL(page.url()).search).toBe("?view=raw");
+  await page.reload();
+  await expect(page.locator("#page")).toHaveAttribute("data-state", "ready");
+  await expect(page.locator("#page")).toHaveAttribute("data-view", "raw");
+  await expect(raw).toBeVisible();
+
+  // And back.
+  await formattedButton.click();
+  await expect(page.locator("#page")).toHaveAttribute("data-view", "formatted");
+  await expect(formatted).toBeVisible();
+  expect(new URL(page.url()).search).toBe("");
+  expect(await page.evaluate(() => window.violations)).toEqual([]);
+});

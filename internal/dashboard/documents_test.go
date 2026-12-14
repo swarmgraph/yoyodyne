@@ -12,12 +12,16 @@ package dashboard
 
 import (
 	"errors"
+	"io/fs"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/mason-bryant/yoyodyne/internal/doccoverage"
+	"github.com/mason-bryant/yoyodyne/internal/outsidefile"
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 )
 
@@ -207,7 +211,10 @@ func TestServesThePageForOneDocumentWithoutTheTokenAndItsTextToTheTokenAlone(t *
 	if response.StatusCode != http.StatusOK {
 		t.Fatalf("one document with the token: %d %s", response.StatusCode, body)
 	}
-	for _, expected := range []string{`"commit":"` + reading.Commit + `"`, `"header":"id: merge-queue\nkind: design"`, `"text":"# The merge queue\n\nThe text \u003cas written\u003e.\n"`, `"path":"docs/designs/merge-queue.md"`} {
+	for _, expected := range []string{`"commit":"` + reading.Commit + `"`, `"header":"id: merge-queue\nkind: design"`, `"text":"# The merge queue\n\nThe text \u003cas written\u003e.\n"`, `"path":"docs/designs/merge-queue.md"`,
+		// Every document in the tree by its path, which the page resolves the
+		// text's links against rather than working anything out itself.
+		`"documents":[{"path":"docs/overview.md","id":"overview","address":"/documents/overview"},{"path":"docs/designs/merge-queue.md","id":"merge-queue","address":"/documents/merge-queue"}`} {
 		if !strings.Contains(body, expected) {
 			t.Fatalf("one document lacks %s: %s", expected, body)
 		}
@@ -249,5 +256,129 @@ func TestThePageForOneDocumentLoadsNothingFromAnywhereElse(t *testing.T) {
 	}
 	if !strings.Contains(script, `text("document-text", reading.text);`) {
 		t.Fatal("document.js does not write the document's text as text")
+	}
+}
+
+// markdownFixture is a Markdown library, its license, and the records the
+// harness leaves once it has fetched both, as plain files the server is
+// handed in place of its own assets.
+func markdownFixture() fstest.MapFS {
+	library := []byte("/*! markdown-it 14.1.0 https://github.com/markdown-it/markdown-it @license MIT */\nwindow.markdownit = function () {};\n")
+	license := []byte("Copyright (c) 2014 Vitaly Puzrin, Alex Kocharin.\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\n")
+	record := func(file, address string, content []byte) []byte {
+		return []byte("file: " + file + "\nurl: " + address + "\nversion: 14.1.0\nlicense: MIT\nlicense_file: markdown-it-LICENSE\nfor: yoyodyne-xty1c\n" +
+			"sha256: " + outsidefile.Checksum(content) + "\nsize: " + strconv.Itoa(len(content)) + "\nfetched_from: " + address + "\nfetched_at: 2026-12-14T15:00:00Z\n")
+	}
+	return fstest.MapFS{
+		markdownLibraryAsset:                                    {Data: library},
+		markdownLibraryAsset + outsidefile.RecordSuffix:         {Data: record("markdown-it.min.js", "https://cdn.jsdelivr.net/npm/markdown-it@14.1.0/dist/markdown-it.min.js", library)},
+		"assets/markdown-it-LICENSE":                            {Data: license},
+		"assets/markdown-it-LICENSE" + outsidefile.RecordSuffix: {Data: record("markdown-it-LICENSE", "https://cdn.jsdelivr.net/npm/markdown-it@14.1.0/LICENSE", license)},
+	}
+}
+
+// The page for one document loads the Markdown library only where it is in
+// the build and matches its record, so a build without it, or with one that
+// disagrees with its record, loads none and its script shows the text as
+// written and says the formatted view is not available (document.js).
+func TestThePageForOneDocumentLoadsTheMarkdownLibraryOnlyWhereItMatchesItsRecord(t *testing.T) {
+	t.Parallel()
+	const script = `<script src="/` + markdownLibraryAsset + `"></script>`
+	recordOf := func(files fstest.MapFS) string {
+		return string(files[markdownLibraryAsset+outsidefile.RecordSuffix].Data)
+	}
+	for _, test := range []struct {
+		name  string
+		shape func(fstest.MapFS)
+		loads bool
+	}{
+		{name: "the library matches its record", shape: func(fstest.MapFS) {}, loads: true},
+		{name: "the library is absent", shape: func(files fstest.MapFS) { delete(files, markdownLibraryAsset) }},
+		{name: "the library is not the file its record's checksum names", shape: func(files fstest.MapFS) {
+			files[markdownLibraryAsset] = &fstest.MapFile{Data: append([]byte("/* changed by hand */\n"), files[markdownLibraryAsset].Data...)}
+		}},
+		{name: "the record carries no checksum", shape: func(files fstest.MapFS) {
+			files[markdownLibraryAsset+outsidefile.RecordSuffix] = &fstest.MapFile{Data: []byte(regexp.MustCompile(`(?m)^(sha256|size|fetched_from|fetched_at):.*\n`).ReplaceAllString(recordOf(files), ""))}
+		}},
+		{name: "the library does not name its recorded version", shape: func(files fstest.MapFS) {
+			files[markdownLibraryAsset+outsidefile.RecordSuffix] = &fstest.MapFile{Data: []byte(strings.Replace(recordOf(files), "version: 14.1.0", "version: 14.1.1", 1))}
+		}},
+		{name: "the license is absent", shape: func(files fstest.MapFS) { delete(files, "assets/markdown-it-LICENSE") }},
+		{name: "the record is absent", shape: func(files fstest.MapFS) { delete(files, markdownLibraryAsset+outsidefile.RecordSuffix) }},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			files := markdownFixture()
+			test.shape(files)
+			w := serve(t, stubReader{standing: standingWith("title")})
+			w.server.files = files
+			_, page := w.get("/documents/merge-queue", nil)
+			if loads := strings.Contains(page, script); loads != test.loads {
+				t.Fatalf("the page for one document loads the Markdown library: %v, want %v:\n%s", loads, test.loads, page)
+			}
+			// The switch is on the page either way; the script says which
+			// views it can show.
+			for _, expected := range []string{`id="view-formatted"`, `id="view-raw"`, `id="document-formatted"`, `id="document-text"`} {
+				if !strings.Contains(page, expected) {
+					t.Fatalf("the page for one document lacks %q:\n%s", expected, page)
+				}
+			}
+		})
+	}
+}
+
+// The build's own record for the Markdown library names an exact version in
+// its address, under MIT, with the license pinned beside it from the same
+// version; where the harness has brought the library in, it matches that
+// record, is served as the recorded script, and the page loads it.
+func TestTheMarkdownLibraryIsPinnedByItsRecord(t *testing.T) {
+	t.Parallel()
+	recordPath := markdownLibraryAsset + outsidefile.RecordSuffix
+	content, err := fs.ReadFile(assets, recordPath)
+	if err != nil {
+		t.Fatalf("this build carries no %s, the record the harness fetches the Markdown library from: %v", recordPath, err)
+	}
+	record, err := outsidefile.ParseRecord(recordPath, content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(record.URL, "markdown-it@"+record.Version+"/") || record.License != "MIT" || record.LicenseFile != "markdown-it-LICENSE" {
+		t.Fatalf("%s records %s at %s under %s, license file %s", recordPath, record.Version, record.URL, record.License, record.LicenseFile)
+	}
+	licenseRecordPath := "assets/markdown-it-LICENSE" + outsidefile.RecordSuffix
+	content, err = fs.ReadFile(assets, licenseRecordPath)
+	if err != nil {
+		t.Fatalf("this build carries no %s, the record its license is fetched from: %v", licenseRecordPath, err)
+	}
+	license, err := outsidefile.ParseRecord(licenseRecordPath, content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if license.Version != record.Version || !strings.Contains(license.URL, "markdown-it@"+record.Version+"/") {
+		t.Fatalf("%s records %s at %s, not the library's version %s", licenseRecordPath, license.Version, license.URL, record.Version)
+	}
+
+	w := serve(t, stubReader{standing: standingWith("title")})
+	_, page := w.get("/documents/merge-queue", nil)
+	loads := strings.Contains(page, `<script src="/`+markdownLibraryAsset+`"></script>`)
+	if _, err := fs.Stat(assets, markdownLibraryAsset); errors.Is(err, fs.ErrNotExist) {
+		// Not brought in yet: the record is due, and the page loads nothing.
+		if loads {
+			t.Fatalf("this build carries no %s and the page asks for it", markdownLibraryAsset)
+		}
+		return
+	}
+	if _, err := markdownLibraryIn(assets); err != nil {
+		t.Fatalf("this build's Markdown library does not match its record: %v", err)
+	}
+	if !loads {
+		t.Fatalf("this build carries %s and the page for one document does not load it:\n%s", markdownLibraryAsset, page)
+	}
+	response, body := w.get("/"+markdownLibraryAsset, nil)
+	if response.StatusCode != http.StatusOK || !strings.HasPrefix(response.Header.Get("Content-Type"), "text/javascript") {
+		t.Fatalf("%s is not served as a script: %d %s", markdownLibraryAsset, response.StatusCode, response.Header.Get("Content-Type"))
+	}
+	if outsidefile.Checksum([]byte(body)) != record.SHA256 {
+		t.Fatalf("%s is not served as the recorded file", markdownLibraryAsset)
 	}
 }

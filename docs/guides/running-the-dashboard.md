@@ -452,11 +452,42 @@ A document's name opens the dashboard's own page for that one document, at
 `/documents/<id>`, in a tab of its own; a click with Cmd, Ctrl or the middle
 button does the same, as your browser handles it. That page shows the document
 as the target branch holds it at the commit the Design Documents page was read
-at, and names that commit: its header and its whole text exactly as written,
-not formatted. It reads the file from Git, never from your checkout, through
-`/api/documents/<id>`, which needs the token like every other reading; a new
-tab already has the token from the browser's storage. An id that names no
-document in the tree is answered as any path the dashboard does not serve.
+at, and names that commit: its header, then its text. It reads the file from
+Git, never from your checkout, through `/api/documents/<id>`, which needs the
+token like every other reading; a new tab already has the token from the
+browser's storage. An id that names no document in the tree is answered as any
+path the dashboard does not serve.
+
+The text has two views, and a switch above it, **Formatted** and **Raw**,
+changes between them. Formatted, which the page opens on, shows the Markdown
+as headings, lists, tables, code and links; Raw shows the text exactly as
+written. The view you choose is kept in the page's address as `?view=raw`, so
+a reload or a copied link opens the same view, and an address with no view
+opens Formatted. In the formatted view, HTML written in a document, a script
+included, is shown as text and never run. A relative link to another document
+in the tree leads to that document's page here, keeping any `#heading` it
+names, and is an ordinary link, so a click with Cmd or Ctrl held, or a middle
+click, opens it in a tab of its own. A link to an `http` or `https` address
+opens in a new tab. A link to any other file in the repository, a link to a
+Markdown file that is not a document in the tree, and a `javascript:` link are
+shown as their words with no link, because the dashboard serves nothing else.
+Which paths are documents in the tree comes from `/api/documents/<id>`, whose
+answer lists every one by its path beside the text.
+
+The formatting is done in your browser by the Markdown library
+`markdown-it`, version 14.1.0, which the dashboard serves itself, with HTML
+turned off, so the page's security policy
+is the one every page has and nothing is loaded from anywhere else. Like the
+chart library below, it is a [pinned outside
+file](configuration/conversations-and-reach.md#pinned-outside-files),
+declared by the record
+`internal/dashboard/assets/markdown-it.min.js.yoyodyne-source.yaml`, with its
+license pinned beside it by
+`internal/dashboard/assets/markdown-it-LICENSE.yoyodyne-source.yaml`; the
+harness fetches both once those records are on the target branch. The page
+loads the library only where it matches its record. A build without it, or
+with one that does not match, shows Raw, with the Formatted button turned off,
+and says the formatted view is not available.
 
 The summary at the top says how many documents need work, how many of those
 need an update and how many a review, and, while epic mode is on, how many of

@@ -58,38 +58,49 @@ type chartLibrary struct {
 // errNoChartLibrary where the library is absent, and any other error is the
 // library and its record disagreeing, which leaves the page without a chart.
 func chartLibraryIn(files fs.FS) (chartLibrary, error) {
-	library, libraryErr := fs.ReadFile(files, chartLibraryAsset)
-	content, recordErr := fs.ReadFile(files, chartLibraryRecord)
+	return pinnedLibraryIn(files, chartLibraryAsset, chartLibraryLicense, errNoChartLibrary)
+}
+
+// pinnedLibraryIn reads a pinned script and its record from files and holds
+// it to that record: its checksum is the one recorded, it names the recorded
+// version, its license is MIT, and the license file the record names is
+// beside it carrying licenseWords. It is absent where the script is not in
+// files, and any other error is the script and its record disagreeing. The
+// chart library and the Markdown library (markdownlib.go) are both held to it.
+func pinnedLibraryIn(files fs.FS, asset string, licenseWords []string, absent error) (chartLibrary, error) {
+	recordPath := asset + outsidefile.RecordSuffix
+	library, libraryErr := fs.ReadFile(files, asset)
+	content, recordErr := fs.ReadFile(files, recordPath)
 	switch {
 	case libraryErr != nil && errors.Is(libraryErr, fs.ErrNotExist):
-		return chartLibrary{}, errNoChartLibrary
+		return chartLibrary{}, absent
 	case libraryErr != nil:
 		return chartLibrary{}, libraryErr
 	case recordErr != nil:
-		return chartLibrary{}, fmt.Errorf("%s is in this build without %s, the record of its version, checksum, and license: %w", chartLibraryAsset, chartLibraryRecord, recordErr)
+		return chartLibrary{}, fmt.Errorf("%s is in this build without %s, the record of its version, checksum, and license: %w", asset, recordPath, recordErr)
 	}
-	record, err := outsidefile.ParseRecord(chartLibraryRecord, content)
+	record, err := outsidefile.ParseRecord(recordPath, content)
 	if err != nil {
 		return chartLibrary{}, err
 	}
 	if record.SHA256 == "" {
-		return chartLibrary{}, fmt.Errorf("%s records no checksum for %s", chartLibraryRecord, chartLibraryAsset)
+		return chartLibrary{}, fmt.Errorf("%s records no checksum for %s", recordPath, asset)
 	}
 	if got := outsidefile.Checksum(library); got != record.SHA256 {
-		return chartLibrary{}, fmt.Errorf("%s has SHA-256 %s; %s records %s", chartLibraryAsset, got, chartLibraryRecord, record.SHA256)
+		return chartLibrary{}, fmt.Errorf("%s has SHA-256 %s; %s records %s", asset, got, recordPath, record.SHA256)
 	}
 	if !strings.Contains(string(library), record.Version) {
-		return chartLibrary{}, fmt.Errorf("%s does not name version %s, which %s says it is", chartLibraryAsset, record.Version, chartLibraryRecord)
+		return chartLibrary{}, fmt.Errorf("%s does not name version %s, which %s says it is", asset, record.Version, recordPath)
 	}
 	if record.License != "MIT" {
-		return chartLibrary{}, fmt.Errorf("%s records license %q, not MIT", chartLibraryRecord, record.License)
+		return chartLibrary{}, fmt.Errorf("%s records license %q, not MIT", recordPath, record.License)
 	}
-	licensePath := record.LicensePath(chartLibraryRecord)
+	licensePath := record.LicensePath(recordPath)
 	license, err := fs.ReadFile(files, licensePath)
 	if err != nil {
-		return chartLibrary{}, fmt.Errorf("%s is in this build without %s, the license its record names: %w", chartLibraryAsset, licensePath, err)
+		return chartLibrary{}, fmt.Errorf("%s is in this build without %s, the license its record names: %w", asset, licensePath, err)
 	}
-	for _, expected := range chartLibraryLicense {
+	for _, expected := range licenseWords {
 		if !strings.Contains(string(license), expected) {
 			return chartLibrary{}, fmt.Errorf("%s lacks %q from the license text", licensePath, expected)
 		}

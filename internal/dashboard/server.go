@@ -41,8 +41,9 @@
 // at /backlog, the delivery page's at /delivery, the Design Documents page's
 // at /documents and its page for one document at /documents/<id>, and their
 // own script and
-// style — the chart library both pages draw with included, where the build
-// carries it (chartlib.go): static
+// style — the chart library both pages draw with, and the Markdown library
+// the page for one document formats with, included where the build carries
+// them (chartlib.go, markdownlib.go): static
 // text compiled into the binary, with nothing of the read model in it, which
 // is what a browser needs before it can present a token at all.
 // Everything that reads state is behind the token: the standing, the owner
@@ -770,7 +771,9 @@ func (s *Server) serveDocumentsPage(writer http.ResponseWriter) {
 // which is behind the token. A path whose last part is not of a document id's
 // shape is refused as any path the dashboard does not serve; whether an id of
 // that shape names a document is said by the reading behind the token, so the
-// page served without one says nothing of which documents there are.
+// page served without one says nothing of which documents there are. It loads
+// the Markdown library only where this build carries it and it matches its
+// record (markdownlib.go), so a build without it shows the text as written.
 func (s *Server) serveDocumentPage(writer http.ResponseWriter, request *http.Request) {
 	if !readmodel.ValidDocumentID(strings.TrimPrefix(request.URL.Path, "/documents/")) {
 		refuse(writer, request, http.StatusNotFound, "nothing is served at that path")
@@ -778,7 +781,10 @@ func (s *Server) serveDocumentPage(writer http.ResponseWriter, request *http.Req
 	}
 	writer.Header().Set("Content-Type", "text/html; charset=utf-8")
 	writer.WriteHeader(http.StatusOK)
-	_ = documentShell.Execute(writer, struct{ Product string }{Product: s.Product})
+	_ = documentShell.Execute(writer, struct {
+		Product         string
+		MarkdownLibrary bool
+	}{Product: s.Product, MarkdownLibrary: markdownLibraryLoads(s.assetFiles())})
 }
 
 // serveDocument is one document's header and text as JSON, read at the commit
@@ -954,8 +960,9 @@ func (s *Server) serveAsset(writer http.ResponseWriter, request *http.Request) {
 	}
 }
 
-// assetFiles is what serveAsset serves and the backlog and delivery pages look
-// for the chart library in.
+// assetFiles is what serveAsset serves, what the backlog and delivery pages
+// look for the chart library in, and what the page for one document looks for
+// the Markdown library in.
 func (s *Server) assetFiles() fs.FS {
 	if s.files != nil {
 		return s.files

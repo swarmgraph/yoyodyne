@@ -129,7 +129,9 @@ var ErrNoSuchDocument = errors.New("no document in the tree is recorded under th
 
 // DocumentPage is one document as the target branch holds it at the commit
 // the tree page's reading was taken at: its header and its text exactly as
-// written, not turned into formatted text.
+// written. The page formats the text in the browser where the Markdown library
+// is in the build (docs/designs/documents-pass-what-is-shown.md, Formatted and
+// Raw), and Documents is what it resolves the text's links against.
 type DocumentPage struct {
 	ID    string `json:"id"`
 	Title string `json:"title"`
@@ -141,6 +143,19 @@ type DocumentPage struct {
 	// below it.
 	Header string `json:"header"`
 	Text   string `json:"text"`
+	// Documents is every document in the tree at the same commit, by its
+	// repository path, so the page's script turns a relative link to one of
+	// them into a link to its page by looking it up here, and counts nothing
+	// of its own.
+	Documents []DocumentPath `json:"documents"`
+}
+
+// DocumentPath is one document in the tree by its repository path, with the
+// address of its page.
+type DocumentPath struct {
+	Path    string `json:"path"`
+	ID      string `json:"id"`
+	Address string `json:"address"`
 }
 
 // FindTreeDocument is the line for id in the reading's tree.
@@ -165,7 +180,10 @@ func ReadDocumentPage(ctx context.Context, reading DesignDocuments, id string, r
 	if err != nil {
 		return DocumentPage{}, fmt.Errorf("read %s at %s: %w", line.Path, shortCommit(reading.Commit), err)
 	}
-	page := DocumentPage{ID: line.ID, Title: line.Title, Kind: line.Kind, Path: line.Path, Commit: reading.Commit}
+	page := DocumentPage{ID: line.ID, Title: line.Title, Kind: line.Kind, Path: line.Path, Commit: reading.Commit, Documents: []DocumentPath{}}
+	for _, document := range reading.Tree {
+		page.Documents = append(page.Documents, DocumentPath{Path: document.Path, ID: document.ID, Address: document.Address})
+	}
 	if page.Header, page.Text, err = artifact.DocumentParts(content); err != nil {
 		// A file whose header cannot be told apart is still shown, whole.
 		page.Header, page.Text = "", string(content)
