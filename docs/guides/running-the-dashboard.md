@@ -150,7 +150,16 @@ reading that takes a minute to build is never younger than a minute; the
 reading's own fields are beside it exactly as before. A build that fails
 leaves the last reading served, with what the failure said and when under
 `snapshot.failure` and `snapshot.failed_at`, rather than a refusal; only a
-reading no build has ever produced is refused, with the failure. The standing's
+reading no build has ever produced is refused, with the failure. Every build
+has a deadline: two minutes for the standing, five for a reading taken every
+minute, and ten for what the spend accomplished. A build still running at its
+deadline is recorded as failed then, its failure naming the step it was on —
+`it had not finished after 2 minutes, the longest one reading is given, and it
+was reading the named epics` — and the next build still waits for it to end,
+so two builds of one reading never run side by side; what it returns once
+stopped is only part of a reading, so it is set aside, and the failure stays
+beside the last whole reading until the next build on schedule takes one. A
+build counts toward `stale` only up to its deadline. The standing's
 first build starts when the dashboard does. A request that arrives before any
 build has finished waits four seconds at most, and is then refused saying how
 long the first build has been under way, and the page asks again. A reading

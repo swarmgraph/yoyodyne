@@ -184,6 +184,7 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 	if sources.Now != nil {
 		now = sources.Now
 	}
+	Step(ctx, "reading the document tree")
 	documents, err := sources.Documents()
 	if err != nil {
 		return DesignDocuments{}, err
@@ -198,6 +199,7 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 			return DesignDocuments{}, err
 		}
 	}
+	Step(ctx, "comparing each document with the code it covers on the target branch")
 	standings, err := doccoverage.Stand(ctx, sources.Git, documents, head, checks)
 	if err != nil {
 		return DesignDocuments{}, err
@@ -230,6 +232,7 @@ func ReadDesignDocuments(ctx context.Context, sources DesignDocumentSources) (De
 		for _, standing := range standings {
 			paths = append(paths, standing.Document.Path)
 		}
+		Step(ctx, "refreshing the harness's copy of the documents")
 		copyFolder, err = doccoverage.RefreshReadingCopy(ctx, sources.Git, sources.StateRoot, head, paths)
 		if err != nil {
 			reading.LinkProblem = "the reading copy of the documents could not be refreshed: " + err.Error()

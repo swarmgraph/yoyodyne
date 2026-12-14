@@ -1380,6 +1380,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	sources = sources.oneRunReading()
 	// The tracker is asked twice in all, both at once, starting now
 	// (sharedlisting.go).
+	Step(ctx, "asking the tracker for the admitted and ready work")
 	reach := readTrackerReach(ctx, sources)
 	sources, shared := sources.sharing()
 	shared.start(ctx)
@@ -1392,6 +1393,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 		NeedsHuman:   []Attention{},
 	}
 
+	Step(ctx, "reading the runs in flight")
 	running, paused, unreadableRuns, runningProblem := readRunning(sources, now)
 	standing.Running, standing.PausedRuns, standing.RunningProblem = running, paused, runningProblem
 	standing.LeftProcesses, standing.LeftProcessesProblem = readLeftProcesses(sources)
@@ -1405,6 +1407,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	}
 	standing.SlotHolders, standing.SlotHoldersProblem = readSlotHolders(sources, now)
 
+	Step(ctx, "reading the conversations with a turn in flight")
 	standing.Working, standing.WorkingProblem = readWorking(sources, now)
 	if waits, ok := sources.Conversations.(interface {
 		WaitingTurns() ([]runstate.ConversationWait, error)
@@ -1420,6 +1423,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	// admitted work is not being pulled, and they are themselves things waiting on
 	// a person. Reading them twice would be two chances for the two lines to
 	// disagree about one file.
+	Step(ctx, "reading the holds, the pause and the directives")
 	switches := readSwitches(sources)
 	if switches.intakeHeld {
 		busy, slotsProblem := len(standing.Dispatching), runningProblem
@@ -1435,6 +1439,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 			standing.HeldLine = &line
 		}
 	}
+	Step(ctx, "reading the work that cannot start")
 	refused, waits, queue, stall, notStartableProblem := readNotStartable(ctx, sources, switches, running, now)
 	standing.NotStartable = refused
 	standing.StartsStopped = waits.startsStopped
@@ -1537,12 +1542,14 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	// records the hold and the running line are read from, and carried whole
 	// rather than said: a run asleep on a reset is still on the running line,
 	// and this is where a surface finds out that it is asleep.
+	Step(ctx, "reading what the provider is holding back")
 	standing.CapacityBlocked = CapacityBlockedOf(sources, now)
 
 	// The pile is read once and used three times: for how it stands, for the
 	// findings in it that need the operator, and for the reports waiting on a
 	// role. Two readings of one pile a moment
 	// apart could disagree about whether a report is handled.
+	Step(ctx, "reading the reports and their handlings")
 	reports, handlings, pileProblem := readPile(sources)
 	standing.Reports, standing.ReportsProblem = summarizePile(reports, handlings, pileProblem, now)
 	standing.Reports = standing.Reports.ReadBy(sources.ReportReaders)
@@ -1573,6 +1580,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	// waiting on a person, and the batches their owners argued on a recurring
 	// pass are findings for the operator beside the pile's. The recommendations
 	// are read off the passes' own reports.
+	Step(ctx, "reading the proposed changes to documents")
 	amendments := readAmendments(sources, now)
 	standing.Amendments = amendments.queue
 	standing.RecommendedAmendments = amendments.recommended
@@ -1585,6 +1593,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	// the switches: they are on the line, and the ones it names as the
 	// operator's are put to him on the page with the proposed changes that are
 	// his, so the page and the line cannot disagree about one conversation.
+	Step(ctx, "reading the documents waiting for a decision")
 	documents := readDocuments(sources)
 	standing.OperatorDecisions, standing.OperatorDecisionsProblem = amendments.operatorDecisions(documents.attention)
 	standing.OperatorDecisionsProblem = joinProblems(standing.OperatorDecisionsProblem, documents.problem)
@@ -1595,6 +1604,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 		standing.NotStartableForOperator = ForOperator(standing.NotStartableGroups)
 	}
 
+	Step(ctx, "reading what waits on a person")
 	needs, needsProblem := readNeedsHuman(sources, switches, actions, amendments, documents)
 	needsProblem = joinProblems(needsProblem, joinProblems(actionsProblem, passedOverProblem))
 	// The provider answering nobody is on the attention line whatever the queue
@@ -1664,6 +1674,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	// not coming back on its own, which is the design's degraded state reaching
 	// the standing surfaces: it is said here with the reason the supervisor
 	// recorded, and the record is carried whole beside the lines.
+	Step(ctx, "reading the product's services")
 	standing.Services, standing.ServicesProblem = readServices(sources)
 	standing.PartsCPU, standing.PartsCPUProblem = readPartsCPU(sources, now)
 	// The tracker is listed once, for the program managers' opening lists and,
@@ -1673,14 +1684,18 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	if sources.Tracker != nil {
 		listed, listedErr = sources.list(ctx, "")
 	}
+	Step(ctx, "reading the program managers' lane reports")
 	standing.ProgramManagers, standing.ProgramManagersProblem = readProgramManagers(sources, listed, listedErr)
 	// What a program manager's report lists as blocked on a human is said
 	// where the operator already looks, once per item.
 	needs = append(needs, laneHumanBlockAttention(standing.ProgramManagers)...)
+	Step(ctx, "reading the recurring passes over conversation work")
 	standing.ConversationPasses, standing.ConversationPassesProblem = ReadConversationPasses(sources)
+	Step(ctx, "reading the merge queues")
 	standing.MergeQueues, standing.MergeQueuesProblem = ReadMergeQueuesAt(sources.MergeQueues, now, sources.MergeQueueStepOverdueAfter)
 	sayReturnedWaits(standing.MergeQueues, sources.Runs)
 	standing.LandingHolds, standing.LandingHoldsProblem = ReadLandingHolds(sources.LandingHolds, sources.now())
+	Step(ctx, "reading the named epics")
 	standing.Epics = readEpics(ctx, sources, standing, slices.Concat(needs, Gated(queue)), needsProblem, listed, listedErr)
 	// A finding admitted naming an epic that did not join is a question the harness
 	// put to the operator, so it is among what needs his decision.
@@ -1712,6 +1727,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	needsProblem = joinProblems(needsProblem, mismatchProblem)
 	// Every product pass is raised after three failed executions. Preserve the
 	// earlier pre-turn signal at two failures without listing a pass twice.
+	Step(ctx, "reading the recurring passes' failures")
 	standing.FactoryProblems, standing.FactoryProblemsProblem = ReadPassFailures(sources)
 	if standing.FactoryProblems == nil {
 		standing.FactoryProblems = []Attention{}
@@ -1740,6 +1756,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	// a check finds it fixed. It lifts by itself, but while it stands it is said
 	// here and on the attention line, so a person sees it without having read
 	// the one report it filed when it opened.
+	Step(ctx, "reading what the provider is holding and how much of each account's usage limit is spent")
 	providerHeld := readProviderHolds(sources)
 	standing.FactoryProblems = append(standing.FactoryProblems, providerHeld.entries...)
 	needs = append(needs, providerHeld.entries...)
@@ -1789,6 +1806,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 		}
 	}
 	needsProblem = joinProblems(needsProblem, standing.FactoryProblemsProblem)
+	Step(ctx, "reading the failing tasks, stalls and checks that could not run")
 	failing, failingProblem := ReadFailingTasks(sources)
 	for _, task := range failing {
 		if !raised[task.Task] {
@@ -1854,6 +1872,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	// attention line so `yoyo status` names it too: it is left out of every
 	// section that lists runs, so saying nothing would hide it. It is said once
 	// every section has read, whichever of them met it first.
+	Step(ctx, "reading the run records that will not read")
 	for _, run := range readPastRuns(sources.Runs, unreadableRuns) {
 		entry := unreadableRunAttention(run)
 		standing.FactoryProblems = append(standing.FactoryProblems, entry)
@@ -1899,6 +1918,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	// work, so it is the first thing to say when it stands, and this says the
 	// rest once it lifts. It is worded after the titles are read, so each pull
 	// request's item is named with its title from this same listing.
+	Step(ctx, "reading the pull requests waiting to merge")
 	waiting, waitingProblem := WaitingPullRequestsOf(sources)
 	standing.WaitingPullRequestsProblem = waitingProblem
 	if waiting.Reached() {
@@ -1944,6 +1964,7 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	if listedErr == nil {
 		fixing = listed
 	}
+	Step(ctx, "reading the tidying of finished work handed to the development manager")
 	standing.HandedOnTasks, standing.FactoryProblemsProblem = readHandedOnTasks(sources, standing.FactoryProblemsProblem)
 	standing.SetProblems(fixing)
 	// SetProblems groups the Blocked list as if epic mode were off; the reading

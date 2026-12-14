@@ -192,6 +192,7 @@ func ReadSpend(ctx context.Context, sources SpendSources) Spend {
 	case sources.Ledger == nil:
 		reading.Problem = absent("the spend", sources.LedgerProblem)
 	default:
+		Step(ctx, "pricing every event log of the last thirty days")
 		priced, err := sources.Ledger.Spend(runstate.SpendQuery{
 			Days:  listedSpendDays,
 			Since: now.Add(-rollingSpendWindow),

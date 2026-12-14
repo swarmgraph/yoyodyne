@@ -311,12 +311,12 @@ func NewWithToken(product string, reader Reader, token string) (*Server, error) 
 // fifteen minutes.
 func withSnapshots(s *Server) *Server {
 	s.ready.Store(true)
-	s.standing = newSnapshot(standingInterval, func(ctx context.Context) (any, error) { return s.reader.Standing(ctx) })
-	s.throughput = newSnapshot(minuteInterval, func(ctx context.Context) (any, error) { return s.reader.Throughput(ctx) })
-	s.spend = newSnapshot(minuteInterval, func(ctx context.Context) (any, error) { return s.reader.Spend(ctx) })
-	s.delivery = newSnapshot(minuteInterval, func(ctx context.Context) (any, error) { return s.reader.Delivery(ctx) })
-	s.accomplishment = newSnapshot(accomplishmentInterval, func(ctx context.Context) (any, error) { return s.reader.Accomplishment(ctx) })
-	s.documents = newSnapshot(minuteInterval, func(ctx context.Context) (any, error) { return s.reader.DesignDocuments(ctx) })
+	s.standing = newSnapshot(standingInterval, readmodel.StandingDeadline, func(ctx context.Context) (any, error) { return s.reader.Standing(ctx) })
+	s.throughput = newSnapshot(minuteInterval, readingDeadline, func(ctx context.Context) (any, error) { return s.reader.Throughput(ctx) })
+	s.spend = newSnapshot(minuteInterval, readingDeadline, func(ctx context.Context) (any, error) { return s.reader.Spend(ctx) })
+	s.delivery = newSnapshot(minuteInterval, readingDeadline, func(ctx context.Context) (any, error) { return s.reader.Delivery(ctx) })
+	s.accomplishment = newSnapshot(accomplishmentInterval, accomplishmentDeadline, func(ctx context.Context) (any, error) { return s.reader.Accomplishment(ctx) })
+	s.documents = newSnapshot(minuteInterval, readingDeadline, func(ctx context.Context) (any, error) { return s.reader.DesignDocuments(ctx) })
 	return s
 }
 

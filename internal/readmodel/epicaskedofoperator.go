@@ -131,6 +131,7 @@ func (s *epicStandings) repliesOf(role domain.AgentRole) []roleReply {
 			if conversation.Role != role {
 				continue
 			}
+			Step(s.ctx, "reading the "+role.Title()+"'s replies in the log of conversation "+conversation.ConversationID)
 			found, _, err := events.EventsOfType(conversation.ConversationID, execution.EventAgentMessage)
 			if err != nil {
 				continue

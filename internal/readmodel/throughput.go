@@ -183,6 +183,7 @@ func ReadThroughput(ctx context.Context, sources ThroughputSources) Throughput {
 	case sources.Runs == nil:
 		reading.RunsProblem = absent("the recorded runs", sources.RunsProblem)
 	default:
+		Step(ctx, "reading every run record for what landed and what stopped")
 		states, err := sources.Runs.Recorded()
 		if err != nil {
 			reading.RunsProblem = fmt.Sprintf("the recorded runs could not be read: %v", err)

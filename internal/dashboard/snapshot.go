@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"sync"
 	"time"
+
+	"github.com/mason-bryant/yoyodyne/internal/readmodel"
 )
 
 // The readings the pages poll — the standing, the throughput, the spend, and
@@ -20,6 +22,15 @@ import (
 // was busiest. Now two tabs cost one build, a slow build costs a request
 // nothing, and a build that fails leaves the last reading served with the
 // failure named beside its age rather than a refusal.
+//
+// Every build has a deadline as well. A build that never returns records
+// nothing by itself, so without one the page goes on serving the last reading
+// for as long as the build runs, with only its age to say so. A build past its
+// deadline is recorded as a failure naming the step it was
+// on, the page says its reading failed, and the build's own end is still waited
+// for before the next one starts, so a slow build never has a second one
+// running beside it. What that build returns is set aside rather than served:
+// it was told to stop, so it is not a whole reading.
 
 const (
 	// standingInterval is how long after one standing build ends the next
@@ -47,6 +58,13 @@ const (
 	// again. It is longer than the page's slowest backed-off poll, so an open
 	// tab never lets the building lapse.
 	idleAfter = 5 * time.Minute
+	// readingDeadline is how long a build of a reading polled every minute may
+	// take before it is recorded as failed. The standing's own deadline is the
+	// read model's (readmodel.StandingDeadline).
+	readingDeadline = 5 * time.Minute
+	// accomplishmentDeadline is what the spend accomplished, which reads the
+	// most and is taken least often.
+	accomplishmentDeadline = 10 * time.Minute
 )
 
 // SnapshotAge is what every reading served from a snapshot carries beside it,
@@ -82,12 +100,18 @@ type SnapshotAge struct {
 type snapshot struct {
 	build    func(context.Context) (any, error)
 	interval time.Duration
+	// deadline is how long one build may take before it is recorded as failed.
+	deadline time.Duration
 	idle     time.Duration
 	now      func() time.Time
 	// sleep waits the interval between builds, and says false where the
 	// context ended first. It is a field so a test can hold the builder
 	// between builds rather than waiting ten real seconds.
 	sleep func(context.Context, time.Duration) bool
+	// after starts the wait for a build's deadline, and returns what says it
+	// has passed and what stops the wait. It is a field so a test can say when
+	// a deadline passes rather than racing a real timer.
+	after func(time.Duration) (<-chan time.Time, func() bool)
 	// firstWait bounds a request's wait for the first build; see firstWait.
 	firstWait time.Duration
 
@@ -120,13 +144,15 @@ type snapshot struct {
 	loops sync.WaitGroup
 }
 
-func newSnapshot(interval time.Duration, build func(context.Context) (any, error)) *snapshot {
+func newSnapshot(interval, deadline time.Duration, build func(context.Context) (any, error)) *snapshot {
 	return &snapshot{
 		build:     build,
 		interval:  interval,
+		deadline:  deadline,
 		idle:      idleAfter,
 		now:       time.Now,
 		sleep:     sleep,
+		after:     after,
 		firstWait: firstWait,
 		life:      context.Background(),
 		attempted: make(chan struct{}),
@@ -187,12 +213,18 @@ func (s *snapshot) age() SnapshotAge {
 	if age < 0 {
 		age = 0
 	}
+	// A build that ran past its deadline is not one the schedule allows for, so
+	// it does not stretch how old a reading may be before it is stale.
+	took := s.took
+	if s.deadline > 0 && took > s.deadline {
+		took = s.deadline
+	}
 	served := SnapshotAge{
 		TakenAt:         s.takenAt.UTC(),
 		AgeSeconds:      int64(age / time.Second),
 		IntervalSeconds: int64(s.interval / time.Second),
 		BuildSeconds:    int64(s.took / time.Second),
-		Stale:           age > 2*(s.interval+s.took),
+		Stale:           age > 2*(s.interval+took),
 	}
 	if s.failure != "" {
 		failedAt := s.failedAt.UTC()
@@ -277,6 +309,12 @@ func (s *snapshot) loop(ctx context.Context) {
 	}
 }
 
+// after is the real wait for a build's deadline.
+func after(deadline time.Duration) (<-chan time.Time, func() bool) {
+	timer := time.NewTimer(deadline)
+	return timer.C, timer.Stop
+}
+
 // sleep is the real wait between builds.
 func sleep(ctx context.Context, interval time.Duration) bool {
 	timer := time.NewTimer(interval)
@@ -290,13 +328,55 @@ func sleep(ctx context.Context, interval time.Duration) bool {
 }
 
 // take is one build, recorded. A success replaces the reading and clears any
-// failure; a failure keeps the reading and records what it said.
+// failure; a failure keeps the reading and records what it said. A build past
+// its deadline is recorded as failed at the deadline, naming the step it was
+// on, and its context is cancelled; take still waits for it to end, so the next
+// build never starts beside it, and sets aside what it ends with.
 func (s *snapshot) take(ctx context.Context) {
 	started := s.now()
 	s.mu.Lock()
 	s.buildingSince = started
 	s.mu.Unlock()
-	reading, err := s.build(ctx)
+	buildCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	buildCtx, steps := readmodel.WithBuildSteps(buildCtx)
+	type built struct {
+		reading any
+		err     error
+	}
+	ended := make(chan built, 1)
+	go func() {
+		reading, err := s.build(buildCtx)
+		ended <- built{reading, err}
+	}()
+	var outcome built
+	if s.deadline > 0 {
+		passed, stopWait := s.after(s.deadline)
+		select {
+		case outcome = <-ended:
+			stopWait()
+		case <-passed:
+			// The build is told to stop before anybody waiting is told it
+			// failed, so whatever they do next finds its context ended.
+			step := steps.Current()
+			cancel()
+			s.overdue(step)
+			// What a build told to stop returns is not a reading: it is
+			// whatever it had when it noticed, with the parts it did not reach
+			// said as unreadable, or the stop itself as its error. So it is
+			// waited for and set aside, the deadline's failure stands, and the
+			// next build on schedule takes the next reading.
+			<-ended
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			s.took = max(s.now().Sub(started), 0)
+			s.buildingSince = time.Time{}
+			return
+		}
+	} else {
+		outcome = <-ended
+	}
+	reading, err := outcome.reading, outcome.err
 	var encoded []byte
 	if err == nil {
 		encoded, err = encode(reading)
@@ -323,6 +403,40 @@ func (s *snapshot) take(ctx context.Context) {
 	case <-s.attempted:
 	default:
 		close(s.attempted)
+	}
+}
+
+// overdue records the build under way as failed for running past its deadline,
+// keeping the reading it would have replaced, and lets a request waiting for a
+// first reading stop waiting.
+func (s *snapshot) overdue(step string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	where := "it did not say which step it was on"
+	if step != "" {
+		where = "it was " + step
+	}
+	s.failure = fmt.Sprintf("it had not finished after %s, the longest one reading is given, and %s", durationSaid(s.deadline), where)
+	s.failedAt = s.now()
+	select {
+	case <-s.attempted:
+	default:
+		close(s.attempted)
+	}
+}
+
+// durationSaid is a deadline in words: "2 minutes", "90 seconds".
+func durationSaid(d time.Duration) string {
+	switch {
+	case d%time.Minute == 0 && d >= time.Minute:
+		if d == time.Minute {
+			return "1 minute"
+		}
+		return fmt.Sprintf("%d minutes", int(d/time.Minute))
+	case d >= time.Second:
+		return fmt.Sprintf("%d seconds", int(d/time.Second))
+	default:
+		return fmt.Sprintf("%d milliseconds", int(d/time.Millisecond))
 	}
 }
 

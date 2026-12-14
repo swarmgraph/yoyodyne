@@ -416,6 +416,7 @@ func ReadAccomplishment(ctx context.Context, sources AccomplishmentSources, span
 	case sources.Spend == nil:
 		reading.Problem = absent("the spend log", sources.SpendProblem)
 	default:
+		Step(ctx, "reading the spend log")
 		log, err = sources.Spend.Read()
 		if err != nil {
 			reading.Problem = fmt.Sprintf("the spend log could not be read: %v", err)
@@ -432,10 +433,12 @@ func ReadAccomplishment(ctx context.Context, sources AccomplishmentSources, span
 	if skipped := log.SkippedText("the spend log"); skipped != "" {
 		read.notRead = append(read.notRead, skipped)
 	}
+	Step(ctx, "reading the recurring passes and the run records")
 	sweeps := read.passes(sources)
 	runs := read.runs(sources)
 	passes := buildPasses(lines, sweeps)
 	read.classify(ctx, sources.Conversations, sources.ConversationsProblem, passes, lines, runs)
+	Step(ctx, "reading each run's reviews and the conversations' tracker actions")
 	reviews := read.reviews(ctx, sources.Runs, lines, runs, from, to)
 	completed := completedItems(lines, runs, passes, from, to)
 
@@ -457,6 +460,7 @@ func ReadAccomplishment(ctx context.Context, sources AccomplishmentSources, span
 			}
 		}
 	}
+	Step(ctx, "adding up what each role and each week accomplished")
 	reading.Roles = roleAccomplishments(rangeLines, rangePasses)
 	for _, role := range reading.Roles {
 		reading.CostUSD += role.CostUSD
