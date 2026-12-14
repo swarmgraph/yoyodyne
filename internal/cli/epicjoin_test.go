@@ -33,7 +33,7 @@ func TestTheJudgmentOfAPieceIsAFreshReadOnlyReviewerSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg.Providers = map[string]backend.ProviderPlugin{string(domain.BackendCodex): {Binary: binary}}
-	cfg.Accounts = map[string]config.Account{"reviewing": {Provider: domain.BackendCodex}}
+	cfg.Accounts = isolatedReviewingAccounts()
 	cfg.Agents["reviewer"] = config.AgentConfig{Role: domain.RoleReviewer, Backend: domain.BackendCodex, Model: "gpt-6.1-sol", Account: "reviewing"}
 	if epicCommentsFrom(components{config: cfg, branchReviews: &runstate.BranchReviewStore{}}) == nil {
 		t.Fatal("a project with a reviewer does not judge review comments")
@@ -66,4 +66,33 @@ func TestTheJudgmentOfAPieceIsAFreshReadOnlyReviewerSession(t *testing.T) {
 	if line.Role != domain.RoleReviewer || line.BranchReviewID != id || line.AccountAlias != "reviewing" {
 		t.Errorf("the cost line is %+v", line)
 	}
+	assertCodexHomeUnder(t, cli.commands[0], root)
+}
+
+// isolatedReviewingAccounts are the accounts the epic judgment tests run their
+// Codex reviewer under. Declaring a second account makes the project's accounts
+// a pool, so the reviewer's account has a provider home of its own under the
+// test's state root rather than the machine's own Codex home: a project's single
+// account authenticates where the machine does, which is ~/.codex, and the
+// Codex adapter links that home's files into a folder it makes there
+// (internal/backend/codex/context.go), which a developer run's sandbox refuses
+// and a machine without Codex does not have.
+func isolatedReviewingAccounts() map[string]config.Account {
+	return map[string]config.Account{"default": {Provider: domain.BackendClaudeCode}, "reviewing": {Provider: domain.BackendCodex}}
+}
+
+// assertCodexHomeUnder fails unless command runs Codex with its provider home
+// inside root, so the session read nothing from the home of whoever runs the
+// tests.
+func assertCodexHomeUnder(t *testing.T, command execution.Command, root string) {
+	t.Helper()
+	for _, entry := range command.Env {
+		if home, found := strings.CutPrefix(entry, "CODEX_HOME="); found {
+			if !strings.HasPrefix(home, root+string(filepath.Separator)) {
+				t.Errorf("the session's Codex home %q is outside the test's folder %q", home, root)
+			}
+			return
+		}
+	}
+	t.Errorf("the session names no Codex home, so it reads the machine's own: %v", command.Env)
 }
