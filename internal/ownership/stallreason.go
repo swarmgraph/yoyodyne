@@ -125,7 +125,7 @@ func StallReasons() []StallReason {
 // so what the harness says is where they are rather than a copy of them.
 // runstate.DivergedTargetRecovery names it for the surfaces that say a
 // divergence beside its record.
-const DivergedTargetRecovery = "follow \"Unwedging a target branch that diverged from the forge\" in docs/operations.md, and the next `yoyo reconcile` that finds the branches converged lifts it; nothing needs releasing"
+const DivergedTargetRecovery = "follow \"Unwedging a target branch that diverged from the forge\" in docs/guides/git-maintenance-and-a-diverged-target.md, and the next `yoyo reconcile` that finds the branches converged lifts it; nothing needs releasing"
 
 // Whose is whose move a stall known only by its reason is, and what settles
 // it. A provider outage whose cause is unknown is read as the login, as the

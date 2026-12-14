@@ -12484,7 +12484,7 @@ func renderDivergedTargetNotes(outcome Outcome, catchup gitworktree.Catchup, rem
 // is the shared truth, where the unpublished promotions go so nothing is lost,
 // and how the branch is moved without racing a promotion. Those steps are written
 // down, and every report of the divergence says where.
-const divergedTargetRecovery = "Recovery: follow \"Unwedging a target branch that diverged from the forge\" in docs/operations.md. It preserves the local-only promotions on their own branch, puts the target back onto the remote's history, and leaves that branch for you to republish; the harness will not do it unasked, because which history is right is yours to say."
+const divergedTargetRecovery = "Recovery: follow \"Unwedging a target branch that diverged from the forge\" in docs/guides/git-maintenance-and-a-diverged-target.md. It preserves the local-only promotions on their own branch, puts the target back onto the remote's history, and leaves that branch for you to republish; the harness will not do it unasked, because which history is right is yours to say."
 
 // renderPromotedDivergenceNotes describes the same divergence found one step too
 // late: the local target branch already carries the promotion. It says that

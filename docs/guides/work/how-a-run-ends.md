@@ -180,7 +180,7 @@ off afterwards.
 
 A developer turn can end on a reply while work it started in the background — a
 test suite, a timing run — is still running. The harness waits that work out
-after the reply and then ends it ([operations](../../operations.md)), but the reply
+after the reply and then ends it ([when a provider stalls](../when-a-provider-stalls.md)), but the reply
 was written before the work said anything, so it cannot say what the work found.
 Taken as the attempt's answer, that turn sent an unfinished change to the checks,
 and whatever they found was charged to a repair attempt the developer never

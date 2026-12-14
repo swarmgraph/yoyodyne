@@ -576,7 +576,7 @@ func stallRule(r Record) (Answer, bool) {
 	case StallProviderAway:
 		return outageRule(r)
 	case StallDivergedTarget:
-		return operator(OperatorDivergedHistory, "say which history is right, following \"Unwedging a target branch that diverged from the forge\" in docs/operations.md", "rights on the protected branch")
+		return operator(OperatorDivergedHistory, "say which history is right, following \"Unwedging a target branch that diverged from the forge\" in docs/guides/git-maintenance-and-a-diverged-target.md", "rights on the protected branch")
 	case StallNoCapacity, StallProviderWindow, StallTrackerWait, StallRedeploying, StallUnwatched:
 		return owned(MoverNobody, "nothing: it clears by itself", "")
 	case StallStoreUnreadable:
