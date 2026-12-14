@@ -65,3 +65,18 @@ func TestCarriesKeepsOnlyTheEventsACostIsRecordedOn(t *testing.T) {
 		}
 	}
 }
+
+// A terminal says which models the provider reported serving it, and where it
+// is in its log; one that names no model reports none, which is unknown and
+// not the model the harness asked for.
+func TestATerminalSaysTheModelsTheProviderReportedAndItsPlace(t *testing.T) {
+	var reader Reader
+	named, ok := reader.Read([]byte(`{"sequence":7,"type":"run.completed","payload":{"total_cost_usd":1,"model_usage":{"claude-opus-4":{},"claude-haiku-4":{}}}}`))
+	if !ok || named.Sequence != 7 || strings.Join(named.ReportedModels(), ",") != "claude-haiku-4,claude-opus-4" {
+		t.Fatalf("Read() = %+v, %t; want sequence 7 and both models", named, ok)
+	}
+	unnamed, ok := reader.Read([]byte(`{"sequence":8,"type":"run.completed","payload":{"session_id":"thread"}}`))
+	if !ok || len(unnamed.ReportedModels()) != 0 {
+		t.Fatalf("Read() = %+v, %t; want no model reported", unnamed, ok)
+	}
+}

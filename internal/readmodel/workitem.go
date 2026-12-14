@@ -73,6 +73,9 @@ type WorkItemSources struct {
 	// handed this item from the work waiting in a role's conversation. Nil
 	// leaves the card saying nothing about passes.
 	Passes Sweeps
+	// Configured resolves the pair the configuration gives a role now, shown
+	// beside the pair the run was pinned to. Nil shows only what was pinned.
+	Configured runstate.ConfiguredPair
 	// TrackerTimeout bounds the tracker command, so an unresponsive tracker
 	// costs this answer rather than hanging the surface that asked.
 	TrackerTimeout time.Duration
@@ -170,6 +173,11 @@ type ItemRun struct {
 	// UnknownCost says why there is no figure rather than reporting one of
 	// zero: a run whose evidence is gone did not cost nothing.
 	UnknownCost string `json:"unknown_cost,omitempty"`
+	// Routing is the run's pinned endpoints, every invocation attempt with the
+	// endpoint it asked for and the one that served it, every switch and wait,
+	// and what each attempt cost, derived once (runstate.Store.RoutingOf) so
+	// the card and `yoyo status <item>` say the same lines.
+	Routing *runstate.RoutingView `json:"routing,omitempty"`
 }
 
 // ReadWorkItem reads one item from the tracker and its latest run from the run
@@ -226,7 +234,7 @@ func readLatestRun(ctx context.Context, sources WorkItemSources, id string, now 
 		}
 		return nil, "nothing was wired to read the runs"
 	}
-	history, err := sources.Runs.History(runstate.RunQuery{WorkItemID: id, Limit: 1})
+	history, err := sources.Runs.History(runstate.RunQuery{WorkItemID: id, Limit: 1, Routing: true, Configured: sources.Configured})
 	if err != nil {
 		return nil, fmt.Sprintf("the runs of this item could not be read: %v", err)
 	}
@@ -258,6 +266,7 @@ func readLatestRun(ctx context.Context, sources WorkItemSources, id string, now 
 		CostText:            latest.Tokens.CostText(latest.CostUSD),
 		Tokens:              latest.Tokens,
 		UnknownCost:         latest.UnknownCost,
+		Routing:             latest.Routing,
 	}
 	if run.InFlight {
 		run.Elapsed = now.Sub(latest.StartedAt)

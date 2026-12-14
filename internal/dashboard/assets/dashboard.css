@@ -1314,6 +1314,15 @@ input:focus-visible {
   color: var(--ink-soft);
 }
 
+/* The routing lines keep the indentation that says which line is under which. */
+.card-run-routing {
+  margin: 0.3rem 0 0;
+  padding-left: 0;
+  list-style: none;
+  font-size: 0.88rem;
+  white-space: pre-wrap;
+}
+
 /* ---- the backlog and delivery pages ---------------------------------------------- */
 
 /* The backlog and delivery pages share this stylesheet and these pieces with
