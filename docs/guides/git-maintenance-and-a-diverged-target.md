@@ -226,7 +226,7 @@ section as what settles it:
 ```text
 Needs a human (1):
   Yours to decide (1):
-    the target branch main will not catch up to the remote's, so the harness chooses no work for it: main on origin is at 9f1c2ab, which does not contain the local main at 4d7e805; only a person can say which history is right; 1 promotion refused since 2026-09-21T08:00:00Z — the operator's — follow "Unwedging a target branch that diverged from the forge" in docs/operations.md, and the next `yoyo reconcile` that finds the branches converged lifts it; nothing needs releasing (the operator's because it is saying which history is right on a target branch that diverged from the forge, which needs rights on the protected branch no role holds)
+    the target branch main will not catch up to the remote's, so the harness chooses no work for it: main on origin is at 9f1c2ab, which does not contain the local main at 4d7e805; only a person can say which history is right; 1 promotion refused since 2026-09-21T08:00:00Z — the operator's — follow "Unwedging a target branch that diverged from the forge" in docs/guides/git-maintenance-and-a-diverged-target.md, and the next `yoyo reconcile` that finds the branches converged lifts it; nothing needs releasing (the operator's because it is saying which history is right on a target branch that diverged from the forge, which needs rights on the protected branch no role holds)
 ```
 
 Every ready item on the "Not startable" line is refused for it in the same words,

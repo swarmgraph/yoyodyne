@@ -752,7 +752,7 @@ func TestTheOperatorsExampleRendersFromState(t *testing.T) {
 		"  product-manager — product-manager, on fable at high effort, a turn in flight for 40s after 270 recorded turns\n",
 		"Not startable (2 of 3 admitted items; 1 awaits the development manager's decision):\n",
 		"  (P0) later work (yoyodyne-ifd.200) — intake is held, and the operator placed it — the overnight looked wrong; `yoyo release` lifts it\n",
-		// The whole line, because docs/operations.md prints it as the example an
+		// The whole line, because docs/guides/reading-where-things-stand.md prints it as the example an
 		// operator reads: a wording change has to break the document and the test
 		// together rather than leaving the two saying different things.
 		// It opens with when the item was held, in the machine's own zone, and how

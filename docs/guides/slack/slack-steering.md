@@ -345,7 +345,7 @@ them. Somebody with no entry there gets the sentence in *Somebody this project
 does not know* below instead of an answer.
 
 Ask where things stand and you get the four lines in full — the same four
-[`yoyo status`](../../operations.md) prints, entry by entry, read from the same place
+[`yoyo status`](../reading-where-things-stand.md) prints, entry by entry, read from the same place
 so a channel and a terminal cannot answer one question two ways. You asked, so
 you get the detail; the hourly line nobody asked for carries the same four lines
 with their queues counted rather than listed:

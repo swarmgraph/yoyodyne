@@ -9,7 +9,8 @@ package runstate
 // was each run's own blocker: the brake rightly does not count the refusal
 // (yoyodyne-ifd.428.2), so a watching session went on pulling item after item,
 // each spending a whole development and review before stopping on the same
-// divergence, until a person ran the unwedging steps in docs/operations.md.
+// divergence, until a person ran the unwedging steps in
+// docs/guides/git-maintenance-and-a-diverged-target.md.
 //
 // So the refusal is written here as well, once per target branch, and the
 // record is what a watching session reads to choose nothing while the wedge

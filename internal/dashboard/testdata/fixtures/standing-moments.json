@@ -131,18 +131,18 @@
       "ownership": {
         "owner": "operator",
         "reason": "diverged-history",
-        "remedy": "say which history is right, following \"Unwedging a target branch that diverged from the forge\" in docs/operations.md",
+        "remedy": "say which history is right, following \"Unwedging a target branch that diverged from the forge\" in docs/guides/git-maintenance-and-a-diverged-target.md",
         "capability": "rights on the protected branch"
       },
       "stall": {
         "reason": "diverged-target",
         "says": "the target branch release will not catch up to the remote's, so the harness chooses no work for it: the remote's release has 2 commits the local one lacks and the local one has 1 the remote lacks; 2 promotions refused since 2026-12-03 09:45 PST",
-        "clears": "follow \"Unwedging a target branch that diverged from the forge\" in docs/operations.md, and the next `yoyo reconcile` that finds the branches converged lifts it; nothing needs releasing",
+        "clears": "follow \"Unwedging a target branch that diverged from the forge\" in docs/guides/git-maintenance-and-a-diverged-target.md, and the next `yoyo reconcile` that finds the branches converged lifts it; nothing needs releasing",
         "since": "2026-12-03T17:45:00Z"
       },
       "label": "work not starting",
       "what": "the target branch release will not catch up to the remote's, so the harness chooses no work for it: the remote's release has 2 commits the local one lacks and the local one has 1 the remote lacks; 2 promotions refused since 2026-12-03 09:45 PST",
-      "whose": "the operator's — follow \"Unwedging a target branch that diverged from the forge\" in docs/operations.md, and the next `yoyo reconcile` that finds the branches converged lifts it; nothing needs releasing",
+      "whose": "the operator's — follow \"Unwedging a target branch that diverged from the forge\" in docs/guides/git-maintenance-and-a-diverged-target.md, and the next `yoyo reconcile` that finds the branches converged lifts it; nothing needs releasing",
       "owner_reason": "saying which history is right on a target branch that diverged from the forge, which needs rights on the protected branch no role holds"
     }
   ],
@@ -309,16 +309,16 @@
           "capability": "rights on the protected branch",
           "owner": "operator",
           "reason": "diverged-history",
-          "remedy": "say which history is right, following \"Unwedging a target branch that diverged from the forge\" in docs/operations.md"
+          "remedy": "say which history is right, following \"Unwedging a target branch that diverged from the forge\" in docs/guides/git-maintenance-and-a-diverged-target.md"
         },
         "stall": {
-          "clears": "follow \"Unwedging a target branch that diverged from the forge\" in docs/operations.md, and the next `yoyo reconcile` that finds the branches converged lifts it; nothing needs releasing",
+          "clears": "follow \"Unwedging a target branch that diverged from the forge\" in docs/guides/git-maintenance-and-a-diverged-target.md, and the next `yoyo reconcile` that finds the branches converged lifts it; nothing needs releasing",
           "reason": "diverged-target",
           "says": "the target branch release will not catch up to the remote's, so the harness chooses no work for it: the remote's release has 2 commits the local one lacks and the local one has 1 the remote lacks; 2 promotions refused since 2026-12-03 09:45 PST",
           "since": "2026-12-03T17:45:00Z"
         },
         "what": "the target branch release will not catch up to the remote's, so the harness chooses no work for it: the remote's release has 2 commits the local one lacks and the local one has 1 the remote lacks; 2 promotions refused since 2026-12-03 09:45 PST",
-        "whose": "the operator's — follow \"Unwedging a target branch that diverged from the forge\" in docs/operations.md, and the next `yoyo reconcile` that finds the branches converged lifts it; nothing needs releasing"
+        "whose": "the operator's — follow \"Unwedging a target branch that diverged from the forge\" in docs/guides/git-maintenance-and-a-diverged-target.md, and the next `yoyo reconcile` that finds the branches converged lifts it; nothing needs releasing"
       },
       "identity": "stalled:stall:diverged-target:release:",
       "kind": "stalled",

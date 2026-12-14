@@ -348,7 +348,7 @@ func (c EnvironmentalCause) ClearedBy() string {
 	case CauseDirtyPrimary:
 		return "commit, stash, or remove what is uncommitted in the primary checkout"
 	case CauseDivergedTarget:
-		return "settle the local target branch and the remote's as \"Unwedging a target branch that diverged from the forge\" in docs/operations.md says, or clear whatever in the primary checkout held the catch-up, so the local branch can be fast-forwarded onto the remote's"
+		return "settle the local target branch and the remote's as \"Unwedging a target branch that diverged from the forge\" in docs/guides/git-maintenance-and-a-diverged-target.md says, or clear whatever in the primary checkout held the catch-up, so the local branch can be fast-forwarded onto the remote's"
 	case CauseRemoteAuthRefused:
 		return "make the credential the harness pushes with acceptable to the remote again: load the SSH key into the agent the harness runs under (`ssh-add`, then `ssh -T git@github.com` to check), or renew the forge login (`gh auth login`)"
 	case CauseMergeQueueHeld:

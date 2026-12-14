@@ -209,7 +209,8 @@ the harness's SSH key or forge login on a push or a fetch
 the person settles is the branches or the credential, never the change, so
 `yoyo triage resume <run-id>` carries the approved change on afterwards at no
 cost to the item. Asked before then it refuses, writes nothing, and says what
-clears the cause: the diverged-target recovery in docs/operations.md, or
+clears the cause: the diverged-target recovery in
+[the guide on a diverged target branch](../git-maintenance-and-a-diverged-target.md#unwedging-a-target-branch-that-diverged-from-the-forge), or
 loading the key (`ssh-add`) or renewing the login (`gh auth login`). A refused
 credential is never retried against a clock, because asking again earns the
 same answer; the harness instead asks GitHub with the same identity at its
