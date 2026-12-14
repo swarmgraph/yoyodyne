@@ -55,7 +55,7 @@ func TestTheCheckOfTheWholeEpicIsANewReadOnlyReviewerSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg.Providers = map[string]backend.ProviderPlugin{string(domain.BackendCodex): {Binary: binary}}
-	cfg.Accounts = map[string]config.Account{"reviewing": {Provider: domain.BackendCodex}}
+	cfg.Accounts = isolatedReviewingAccounts()
 	cfg.Agents["reviewer"] = config.AgentConfig{Role: domain.RoleReviewer, Backend: domain.BackendCodex, Model: "gpt-6.1-sol", Account: "reviewing"}
 	root := t.TempDir()
 	spends, err := runstate.NewSpendStore(root, cfg.Product.ID)
@@ -94,6 +94,7 @@ func TestTheCheckOfTheWholeEpicIsANewReadOnlyReviewerSession(t *testing.T) {
 		if line.Role != domain.RoleReviewer || line.BranchReviewID != id || line.AccountAlias != "reviewing" {
 			t.Errorf("the cost line is %+v", line)
 		}
+		assertCodexHomeUnder(t, cli.commands[0], root)
 		kept, looked, err := checks.lookUp(id)
 		if err != nil || looked != test.looked || kept != says || test.looked == epicprogress.Found && !strings.Contains(says, `"session":"check-session"`) {
 			t.Fatalf("%q looks up as %v, %q, %v; answered %q", test.text, looked, kept, err, says)
