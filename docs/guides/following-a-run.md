@@ -42,7 +42,7 @@ kept:
 ```sh
 ./bin/yoyo status                    # the four lines, then the twenty most recent runs
 ./bin/yoyo status --failed           # only the ones that did not succeed
-./bin/yoyo status yoyodyne-ifd.90    # one item's runs, without the four lines
+./bin/yoyo status <item-id>          # one item's runs, without the four lines
 ./bin/yoyo status --limit 0 --json   # every recorded run, for a script
 ```
 
@@ -56,14 +56,14 @@ The listing below is `./bin/yoyo status --failed --limit 2`:
 
 ```text
 runs that ended without succeeding, 2 of 9 shown (137 run(s) recorded):
-run-19dc9dff153e1eb89a2470f78f02f240 yoyodyne-ifd.1.7 started 2026-09-26T18:02:11Z [stopped, developing, work preserved, checked] $4.62
+<run-id> <item-id> started 2026-09-26 11:02 PDT [stopped, developing, work preserved, checked] $4.62
   selected by the operator: the operator ran this item by name from the command line
   ran under default, configuration cfg-9f2c41ab7e05, harness 9870df6a1b2c
   reason: provider: the provider ended this run without judging the work after 3 of 3 permitted relaunch(es)
-  branch (checked and there at 2026-09-26T19:40:02Z): yoyodyne/yoyodyne-ifd.1.7/19dc9dff
-  worktree (checked and there at 2026-09-26T19:40:02Z): /Users/you/.yoyodyne/projects/yoyodyne/worktrees/yoyodyne-ifd-1-7-19dc9dff
+  branch (checked and there at 2026-09-26 12:40 PDT): <branch>
+  worktree (checked and there at 2026-09-26 12:40 PDT): /Users/you/.yoyodyne/projects/yoyodyne/worktrees/<worktree>
   preserved developer session: 0f2c41ab-7e05-4c3d-9a1b-6e8f0d2a4c71
-run-c81f0a4d7c2b41e6a0f9d3b5e7104c22 yoyodyne-ifd.63 started 2026-08-15T11:47:03Z [failed, no artifacts recorded] $12.80
+<run-id> <item-id> started 2026-08-15 04:47 PDT [failed, no artifacts recorded] $12.80
   selected: no reason recorded
   ran under an account the record does not name, configuration a configuration the record does not name, harness a build the record does not name
   reason: create isolated worktree: primary checkout is not ready for integration
@@ -92,7 +92,7 @@ without landing. It uses the existing closed list, extended with the bounds in
 `work-item-escalated`, `work-item-needs-design`, `integration-policy`, `recovery-window`, `context-bound`,
 `state-bound`, `event-bound`, `review-bound`, `lost-races`, `review-budget`,
 `base-failing`, `forge-queue-required`, and the
-inventory's causes outside the work. Other refusals retain their gate names.
+inventory's causes outside the work. Other refusals keep the names of the checks that refused them.
 The refusal record still controls refunds; a stop class changes no budget
 or recovery rule. An older record with no class reads as `unknown`, without
 inferring a cause from its prose or its leftover check findings. A run that
@@ -145,7 +145,7 @@ grant. A decision she records about the later stop itself still comes first,
 ahead of the harness's own continuation. No counter or budget is reset by any of
 this — the run's repair attempts and check reruns, the item's review rounds and
 grants, and the harness's own continuation allowances all stand as they were.
-Until yoyodyne-ifd.428.74, a round given back made the earlier repair read as
+Once, a round given back made the earlier repair read as
 never carried out, so the harness carried the same decision out again each time
 the checks timed out, and every surface showed it as owed.
 
@@ -164,8 +164,8 @@ is either of them found there, `work gone, checked` is neither, and `no
 artifacts recorded` is a record that names neither. Where the repository could
 not be asked, the listing says so — `work possibly preserved, not checked`, with
 the reason on the artifact lines — rather than reading the flags out as though
-they were a look; a flag is what a cleanup remembered to write, and on
-2026-09-23 run-838ffc48's flags said removed while its branch held the approved
+they were a look; a flag is what a cleanup remembered to write, and once
+a run's flags said removed while its branch held the approved
 change. The branch, the worktree, and the developer session are then named under
 the run, each with what the look found and when, so looking at the change is not
 a trip through the run's JSON for a path. `--json` carries the same answer as
@@ -208,7 +208,7 @@ binary installed without the stamping records none, and the line says so rather
 than inventing one: a comparison nobody can make is an answer, and a comparison
 made against the wrong commit is not.
 
-The first word of the `reason` names the recorded gate or bound from the
+The first word of the `reason` names the recorded check or bound from the
 run-stop inventory. It is read off the record rather than worked out from the
 evidence printed under it: a `failing check` is what the last repair was handed,
 and can still be there when the provider later stops the run. A run recorded
@@ -251,7 +251,7 @@ back, run again, and handed back again is an item nothing bounds. The per-item
 counters are what bound it:
 
 ```text
-triage of yoyodyne-ifd.90: triage has spent 2 passes on it
+triage of <item-id>: triage has spent 2 passes on it
   review rounds: 3 spent across every run of this item, under the cap of 4
   repair grants: 1 of 1 permitted; re-runs: 0 of 1; each is refused by its own budget or once no round remains
   merge re-arms: 1 across every publication of this item, 1 permitted per publication
@@ -332,8 +332,8 @@ and reviewer invocation, written before the provider is started, and reads it
 back exactly:
 
 ```sh
-./bin/yoyo invocations run-19dc9dff153e1eb89a2470f78f02f240      # each invocation, its settings, its parts and their sizes
-./bin/yoyo invocations run-19dc9dff153e1eb89a2470f78f02f240 2    # the exact text of the second one
+./bin/yoyo invocations <run-id>      # each invocation, its settings, its parts and their sizes
+./bin/yoyo invocations <run-id> 2    # the exact text of the second one
 ```
 
 An invocation is one start of the provider. A repair, a continuation that starts
@@ -394,7 +394,7 @@ the other half of the verb: [the recorded mode](#what-became-of-the-runs-and-wha
 hold now — a run still in flight as readily as one that finished — and these
 modes follow a run's events as they arrive, list what has been recorded lately,
 and price it. They ship with the binary, so `go install` and a release download
-carry them; there is nothing to clone. Until yoyodyne-ifd.63 this was
+carry them; there is nothing to clone. This was once
 bin/yoyo-status, a shell script that lived only in a checkout of this
 repository, which for anybody who had never seen the internals meant the surface
 did not exist. The script is retired rather than kept as a wrapper: a wrapper
@@ -544,7 +544,7 @@ each way and the role's cache-read share. The one share on the `tokens:` line
 above it is decided by whichever role reads the most — a developer session
 re-reading its own conversation — and hides a role that writes its whole prompt
 into the cache at the write premium and reads none of it back, which is what
-every review did before yoyodyne-ifd.205 and what the table exists to show. The
+every review once did and what the table exists to show. The
 dollars are the report's own apportioning of each invocation's reported cost
 across what it was billed for, at the provider's rate multiples (fresh 1×,
 cache read 0.1×, five-minute write 1.25×, one-hour write 2×, output 5×), so a
@@ -570,9 +570,9 @@ the money:
 
 ```text
 item                     shipped                  cost   elapsed    paused  runs  title
-yoyodyne-ifd.239         09 20 2026 14:26       $26.00    19d01h      none     2  bin/yoyo-status retires: deleted or a one-line wrapper for muscle memory
-yoyodyne-ifd.366         09 20 2026 11:33       $42.05    51m08s      none     1  Conversation-side tracker writes retry like the pipeline's
-yoyodyne-ifd.12          08 17 2026 23:58     ≥ $4.50     4h02m     3h01m     3  Pause on a provider usage limit
+<item-id>                09 20 2026 14:26       $26.00    19d01h      none     2  bin/yoyo-status retires: deleted or a one-line wrapper for muscle memory
+<item-id>                09 20 2026 11:33       $42.05    51m08s      none     1  Conversation-side tracker writes retry like the pipeline's
+<item-id>                08 17 2026 23:58     ≥ $4.50     4h02m     3h01m     3  Pause on a provider usage limit
 ----------------------------------------------------------------------------------
 TOTAL (3 of 402)                             ≥ $72.55    19d05h     3h01m     6
 ```
@@ -591,7 +591,7 @@ the same item: every run made for it at the provider's own figure, the
 rejected attempt and the repair attempts included, and a run with no surviving
 record to price makes it a floor marked `≥` rather than a lower number. There is
 one join, in `internal/runstate`, and both verbs read it; the product manager
-settled that on yoyodyne-ifd.51 so one load-bearing number could not exist in
+settled that so one load-bearing number could not exist in
 two implementations that drift.
 
 **The wall clock is two numbers, on purpose.** `elapsed` is first claim to

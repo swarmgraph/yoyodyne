@@ -39,7 +39,7 @@ sentence about it: its `kind`, from a closed set — `amendment`,
 `epic-step-not-taken`, `conversation-turn-too-large` — the `id`
 of the record it is about (an amendment's, a
 directive's, a run's, a work item's, a service's name, a recurring task's
-name, a human gate's name, which switch a hold is: `operator`, `intake`, or
+name, the name of a step only a person can take, which switch a hold is: `operator`, `intake`, or
 `capacity`, and for a `factory-stall` the moment the factory last did anything
 and for a `tracker-unanswered` the moment listings began failing, and for a
 `forge-certificate` the supervisor's pid and the moment its checks began failing, and for a
@@ -80,8 +80,8 @@ change, and why, none of it cut to a line. An entry about one admitted work
 item — the carried item, the item a run was carrying, the item an amendment's
 proposer was working on — names it under `work_item_id` as well; a carried
 item carries its `executor` marker rather than a record of its own. A
-`human-gate` entry names the item that declared the gate under `work_item_id`,
-and its `human_gate` carries the gate's name and what the person has to do — or,
+`human-gate` entry names the item that declared the step under `work_item_id`,
+and its `human_gate` carries the step's name and what the person has to do — or,
 for a declaration nothing could read, what is wrong with it and no name. Two kinds
 carry no `id`, because each is about a set rather than a record: `report` is
 the pile, and `held-work` is how many items are in one of the two waits. The
@@ -126,7 +126,7 @@ run the provider stopped is not listed once its account and model have been
 served since it stopped; a run still asleep on its deadline stays listed as
 `waiting`, because it is, and `yoyo resume <item>` asks now. A conversation that
 is no longer its role's current one — replaced, as the development manager's
-`chat-419cedb4…` was on 2026-09-24 — is never listed, and its refusals count
+once was — is never listed, and its refusals count
 toward no hold. [A watch session inside a recorded
 window](waiting-out-a-provider-or-network.md#a-watch-session-inside-a-recorded-window) says how the served turn is
 recorded; the dashboard's problems section, `yoyo status`, the channel's

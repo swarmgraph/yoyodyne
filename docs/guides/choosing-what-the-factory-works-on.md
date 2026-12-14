@@ -153,15 +153,15 @@ one to its delivery; this section and the ones after it are the full rules.
 Naming an epic is your act alone:
 
 ```bash
-./bin/yoyo epic start yoyodyne-ab1 --words "finish this first"   # names it and turns epic mode on
-./bin/yoyo epic add yoyodyne-ab1 yoyodyne-ab1.9                  # adds an item to it
-./bin/yoyo epic remove yoyodyne-ab1 yoyodyne-ab1.9 --words "not needed now"   # takes it out
-./bin/yoyo epic budget yoyodyne-ab1 40                           # sets or raises its limit, in dollars
+./bin/yoyo epic start <epic-id> --words "finish this first"      # names it and turns epic mode on
+./bin/yoyo epic add <epic-id> <item-id>                          # adds an item to it
+./bin/yoyo epic remove <epic-id> <item-id> --words "not needed now"   # takes it out
+./bin/yoyo epic budget <epic-id> 40                              # sets or raises its limit, in dollars
 ./bin/yoyo epic list                                             # shows the record, and where each epic stands as status shows it
-./bin/yoyo epic end yoyodyne-ab1                                 # ends it; its record is kept
+./bin/yoyo epic end <epic-id>                                    # ends it; its record is kept
 ./bin/yoyo epic land design-x                                    # lets one document kept waiting for the epics land now
 ./bin/yoyo epic keep design-x                                    # keeps it until epic mode ends, and asks nothing more
-./bin/yoyo epic send-back yoyodyne-ab1.4 --reason "she publishes one a pass"   # gives work that moved up back to the role that carried it
+./bin/yoyo epic send-back <item-id> --reason "she publishes one a pass"   # gives work that moved up back to the role that carried it
 ./bin/yoyo epic off                                              # back to goal mode
 ```
 
@@ -195,7 +195,7 @@ waits on and each child it holds, at any depth, stopping at closed work and at
 work in the epic. The refusal names every open item it reached, its title, the
 member it could block and how, and ends with one command that names the epic
 with all of them added, such as
-`yoyo epic start yoyodyne-ab1 yoyodyne-x yoyodyne-y`: `start` takes items to add
+`yoyo epic start <epic-id> <item-id> <item-id>`: `start` takes items to add
 beside the epic, and so does `add`, as one act. `add` is refused the same way
 while the items it adds reach open work outside the epic, and its refusal gives
 the one `add` that brings them all in. Both read the links from the tracker each

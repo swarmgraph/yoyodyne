@@ -147,8 +147,8 @@ Under the summary, `yoyo status` prints four lines, all four every time:
 
 ```text
 Running (2 developer runs):
-  (P1) The four-line status: running, working, not-startable-with-reasons, needs-a-human (yoyodyne-ifd.194) — developing, on claude-opus-5 at medium effort, 12m elapsed, $3.41 so far
-  (P2, reliability) The invariant loader skips the directory README, as everything else already documents (yoyodyne-ifd.201) — reviewing, 3m elapsed, cost unknown (its event log is gone)
+  (P1) The four-line status: running, working, not-startable-with-reasons, needs-a-human (<item-id>) — developing, on claude-opus-5 at medium effort, 12m elapsed, $3.41 so far
+  (P2, reliability) The invariant loader skips the directory README, as everything else already documents (<item-id>) — reviewing, 3m elapsed, cost unknown (its event log is gone)
 Working (1 conversation):
   product-manager — product-manager, on claude-opus-5 at medium effort, a turn in flight for 40s after 270 recorded turns
 Not startable (4 of 7 admitted items; 1 awaits the development manager's decision, 1 awaits the harness carrying out a decision already recorded):
@@ -157,11 +157,11 @@ Not startable (4 of 7 admitted items; 1 awaits the development manager's decisio
   - 1 waits on the harness carrying out a decision already recorded — next: the harness acts on the recorded decision — a repair, a re-run, or a re-armed merge — at its next pull; whose: the harness's
   - 1 waits on other items — next: the harness pulls each once the work it waits on lands; whose: the harness's
   - 1 is parked by the Lead Product Manager — next: she releases each once what it was parked for is settled; whose: the Lead Product Manager's
-  - nothing here is the operator's: under their rule of 2026-09-26 only a change to the fundamental goals is, and nothing here waits on one
-  (P1) The status probe observes leases without acquiring them (yoyodyne-ifd.200) — waiting on yoyodyne-ifd.199 (P1: Harness-invoked sessions carry no plan-mode workflow: session mode is set per role)
-  (P2) The architect rules whether bin/yoyo-status is bound by the one-read-model invariant (yoyodyne-ifd.212) — parked, so no pull selects it however far the queue drains: the design is being reworked
-  (P1, reliability) Interactive sessions get the notes-writer guard: the uncovered loss population (yoyodyne-ifd.153) — held since 2026-09-12 09:40 PDT, 3 days ago; run run-5035c832 stopped on it and its change is preserved (branch and worktree checked and there), so a fresh run would start over on top of work that is still there; the development manager decides what happens to it, and nothing pulls it until she has
-  (P1) The release gate commits the tracker's derived exports instead of refusing on them (yoyodyne-ifd.150) — held since 2026-09-15 07:05 PDT, 5 hours ago; run run-a17c9b40 stopped on it and its change is preserved (branch checked and there), so a fresh run would start over on top of work that is still there; the development manager has already decided what happens to it, so what is outstanding is the harness carrying that decision out rather than a decision
+  - nothing here is the operator's: only a change to the fundamental goals or an act only a person can perform is, and nothing here waits on one
+  (P1) The status probe observes leases without acquiring them (<item-id>) — waiting on <item-id> (P1: Harness-invoked sessions carry no plan-mode workflow: session mode is set per role)
+  (P2) The architect rules whether bin/yoyo-status is bound by the one-read-model invariant (<item-id>) — parked, so no pull selects it however far the queue drains: the design is being reworked
+  (P1, reliability) Interactive sessions get the notes-writer guard: the uncovered loss population (<item-id>) — held since 2026-09-12 09:40 PDT, 3 days ago; run <run-id> stopped on it and its change is preserved (branch and worktree checked and there), so a fresh run would start over on top of work that is still there; the development manager decides what happens to it, and nothing pulls it until she has
+  (P1) The release check commits the tracker's derived exports instead of refusing on them (<item-id>) — held since 2026-09-15 07:05 PDT, 5 hours ago; run <run-id> stopped on it and its change is preserved (branch checked and there), so a fresh run would start over on top of work that is still there; the development manager has already decided what happens to it, so what is outstanding is the harness carrying that decision out rather than a decision
 Needs a human: nothing
 Waiting on the Lead Product Manager (1):
   directive directive-4f2c… is unresolved: which branch does this land on? — the Lead Product Manager's — the work it affects waits until `yoyo directive resolve` settles it
@@ -230,8 +230,8 @@ has the rule.
   A run waiting on GitHub's checks holds no developer slot, and neither does a
   decided recovery the scheduler fires with no slot free. It fires one so the
   recovery's own capacity check records that the slots are full, and that start
-  is never counted against a slot until its run is on record. Until
-  yoyodyne-ifd.428.164 it was counted at the next pull while the tracker kept it
+  is never counted against a slot until its run is on record. It was once
+  counted at the next pull while the tracker kept it
   waiting, so that pull read full too and fired the next decision the same way,
   and ready work did not start for hours while both slots stood empty on record.
 
@@ -260,8 +260,8 @@ has the rule.
   ```text
   Running (2 developer runs, and developer slot 3 empty while ready work waits):
     …
-    problem: developer slot 3 left empty with 2 ready items waiting, because of a rule keeping work out: a rule keeps yoyodyne-h0ou out: sequenced behind work in flight: … This has stood since 2026-11-09 18:17 PST (1 hour ago), and it is the harness's to move: nothing: the slot is filled at the first poll after what keeps the work out ends
-      passed over (P0, reliability) Provider search path (yoyodyne-h0ou): sequenced behind work in flight: …
+    problem: developer slot 3 left empty with 2 ready items waiting, because of a rule keeping work out: a rule keeps <item-id> out: sequenced behind work in flight: … This has stood since 2026-11-09 18:17 PST (1 hour ago), and it is the harness's to move: nothing: the slot is filled at the first poll after what keeps the work out ends
+      passed over (P0, reliability) Provider search path (<item-id>): sequenced behind work in flight: …
   ```
 
   While epic mode is on, ready work outside the epics the operator named is not
@@ -291,13 +291,13 @@ has the rule.
   Running (1 developer run):
     …
     2 developer slots are free because nothing in the epics you named is ready to start, and while epic mode is on nothing outside them starts. This is not a problem; the members wait on:
-      in (P1) Batched landings (yoyodyne-ifd.429.267), waiting on the forge: (P1) Piece 2 (yoyodyne-ifd.429.267.2): its pull request waits for GitHub's checks
+      in (P1) Batched landings (<item-id>), waiting on the forge: (P1) Piece 2 (<item-id>): its pull request waits for GitHub's checks
   ```
 
   ```text
   Running (nothing):
     2 developer slots are free because nothing in the epics you named is ready to start, and while epic mode is on nothing outside them starts. This is a problem: 1 step a member waits on was not taken by the role woken for it, and no pass starts for it again; the members wait on:
-      in (P0) Factory health (yoyodyne-fh), waiting on the Lead Product Manager: (P0) Count the stops (yoyodyne-fh.3): closed without its change having landed. It has waited on the Lead Product Manager since 2026-12-04 10:15 PST, 2 passes of the Lead Product Manager ended without taking it, and no pass has started for it since 2026-12-04 12:20 PST, so this is a problem
+      in (P0) Factory health (<item-id>), waiting on the Lead Product Manager: (P0) Count the stops (<item-id>): closed without its change having landed. It has waited on the Lead Product Manager since 2026-12-04 10:15 PST, 2 passes of the Lead Product Manager ended without taking it, and no pass has started for it since 2026-12-04 12:20 PST, so this is a problem
   ```
 
   **A run with no process behind it is named as one rather than as running.**
@@ -340,7 +340,7 @@ has the rule.
 
   ```text
   Running (2 developer runs, 1 with no process behind it, 1 holding no developer slot):
-    yoyodyne-ifd.428.34 (…) — no process can be found behind it: no process holds it, and nothing has been written to it since 2026-09-26 18:05 PDT; recorded as checking; it holds no developer slot; `yoyo reconcile` settles it — a parked run once its record has not moved for 30m0s — and `yoyo run yoyodyne-ifd.428.34` continues it before then, 20h02m elapsed, $41.20 so far
+    <item-id> (…) — no process can be found behind it: no process holds it, and nothing has been written to it since 2026-09-26 18:05 PDT; recorded as checking; it holds no developer slot; `yoyo reconcile` settles it — a parked run once its record has not moved for 30m0s — and `yoyo run <item-id>` continues it before then, 20h02m elapsed, $41.20 so far
   ```
 
   What ends it depends on what it was parked on, because the
@@ -422,7 +422,7 @@ has the rule.
   finishes — so it is never counted in the heading's figure. It has a line of
   its own under the heading, the first of the lines opened by `-`:
   `45 ready, waiting for a developer slot; 3 slots, all taken`, saying nothing
-  is asked of anybody. On 2026-09-27 forty-five such items were counted among
+  is asked of anybody. Forty-five such items were once counted among
   "140 admitted items nothing will pull", filed under the same kind as a
   session choosing nothing, and the operator asked what they were meant to do
   about a line that said nothing will pull work that was next in line.
@@ -482,23 +482,23 @@ has the rule.
   ended `failed` holding its change is the first of those exactly as a run that
   ended `stopped` is: a run that fails inside its own process hands nobody a
   blocker, so its record ends `failed` while its branch sits there — which is
-  what left yoyodyne-ifd.436.4 reading as an item with nothing holding it while
+  what once left an item reading as one with nothing holding it while
   its approved change waited on a branch. The first is stated from the repository rather
   than from the run's record — the parenthesis says what was found, `branch and
   worktree checked and there` or only one of them — because the record's removal
-  flags are what a sweep remembered to write, and on 2026-09-19 a hold read off
-  them released yoyodyne-ifd.372 as no longer preserved. A look that could not
+  flags are what a sweep remembered to write, and once a hold read off
+  them released an item as no longer preserved. A look that could not
   be made holds the item as preserved and says why. The last of those five
   accounts is not a stoppage at all and is held for the opposite reason: the
   change is on the target branch already, so there is nothing left to implement
   and a run started against it can only find that out again — which is what
-  yoyodyne-ifd.295 cost, three developer runs and three reviews deep. It says
+  one item once cost, three developer runs and three reviews deep. It says
   whether the forge merged the publication or not, and never guesses: the two
   are different things to settle. Every one of the five names the run and what
   has to be decided rather than leaving the item to its `blocked` status, because
   a status says the same word about a stoppage nobody has answered and about work
   whose every blocker closed months ago — and reading that word as a refusal is
-  what hid two-thirds of the backlog on 2026-09-04.
+  what once hid two-thirds of the backlog.
 
   **Each held item says since when it has been held, and the held items are
   listed oldest hold first.** The entry opens with the moment, in this
@@ -508,8 +508,8 @@ has the rule.
   put on the development manager's docket, or her decision that stopped it.
   The held items take the places in the list they already had, reordered among
   themselves so the one that has waited longest comes first; every other entry
-  keeps its place in the Lead Product Manager's order. Until 2026-09-27 the
-  list said nothing of when, and a stoppage from yesterday read exactly like
+  keeps its place in the Lead Product Manager's order. The
+  list once said nothing of when, and a stoppage from yesterday read exactly like
   one from three weeks ago. `--json` carries the moment on each held entry as
   `held_since`, and an entry whose record names no moment carries none and says
   none.
@@ -533,7 +533,7 @@ has the rule.
   The counts are in
   the head of the line as well as against each item, so the hourly channel
   message, which prints the heads and drops the entries, still says which of the
-  two the queue is full of. Reporting both as one thing is what cost 2026-09-07:
+  two the queue is full of. Reporting both as one thing is what once went wrong:
   thirty-three items read as a decision backlog for days while the development
   manager had decided every one of them and the gap was the carry-out.
 
@@ -548,7 +548,7 @@ what it was handed:
 
 ```text
 Recurring passes over conversation work (1):
-  architect-pass (architect) — its last answered pass, at 2026-10-06 09:25 PDT, was handed 4 items; first in its order: yoyodyne-ifd.414.1 (P0), NOT TAKEN — no reason given; it took 1 of the 4; its latest firing, at 2026-10-06 10:10 PDT, was missed
+  architect-pass (architect) — its last answered pass, at 2026-10-06 09:25 PDT, was handed 4 items; first in its order: <item-id> (P0), NOT TAKEN — no reason given; it took 1 of the 4; its latest firing, at 2026-10-06 10:10 PDT, was missed
 ```
 
 A pass is handed that work in the Lead Product Manager's order, highest
@@ -586,7 +586,7 @@ while a pass runs, never make the ruling stand again. The pass's message tells h
 items were left out and what puts one back, and `yoyo sweeps` says it under the
 pass: `left out 1 item waiting in the architect's conversation because the
 architect's ruling on each stands and nothing about it had changed since it
-was dealt with: yoyodyne-ab2`.
+was dealt with: <item-id>`.
 
 **The item first in a pass's order that the pass did not take says so on
 itself.** The harness appends a note to the item naming the pass, its time, the

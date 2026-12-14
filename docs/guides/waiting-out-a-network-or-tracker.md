@@ -39,16 +39,16 @@ branch, catches the local branch up, and makes every provider invocation over
 it. It ends by writing to the tracker, which is not a network but is a store
 other processes are writing to, and a `bd` too busy to run judges the work no
 more than a reset connection does. **A run in flight reads that same store at
-each of its gate boundaries**, to find out what its work item waits on: at the
+each point where it decides whether to go on**, to find out what its work item waits on: at the
 start of every repair round, and once more before the promotion. A `bd show`
 killed under load there is the same non-answer as the write, and it reaches the
-run at the moments it has most to lose — yoyodyne-ifd.436.4's change was already
-approved and yoyodyne-ifd.117.1's files already lifted when the read that ended
+run at the moments it has most to lose — one run's change was already
+approved and another's files already lifted when the read that ended
 each of them timed out. One read sits before all of those and is
 [a different thing](#the-read-a-dispatch-makes-before-there-is-a-run): the one a
 dispatch makes to load the item at all, before it claims anything or adopts a
 run in flight.
-On 2026-09-03 four runs died at those boundaries in one day, each on a single
+Once, four runs died at those points in one day, each on a single
 connection reset the next attempt would have survived — completed and sometimes
 already reviewed work recorded as failed — and the intake brake then held the
 whole line three times because the blocked runs came one after another.
@@ -127,7 +127,7 @@ item — with the attempts and the time in front of it, so a run handed to a per
 says the network was retried and for how long instead of reporting the last reset
 as though it were the first.
 
-**The gate-boundary dependency read is the one that parks instead.** What the
+**The dependency read at those points is the one that parks instead.** What the
 other boundaries would have produced is a blocker, because a push that never
 landed or a merge the forge never made is a step somebody has to decide about; a
 store that was busy for two hours is not, and the run has nothing wrong with it.
@@ -141,8 +141,8 @@ it resumable for half an hour and then, with nothing having continued it,
 the claim audit leaves its claim alone, and
 the channel says it as a `warning`, since nobody chose it. The store answering is
 what lifts it: `yoyo run <beads-id>` continues the same run from the boundary it
-stopped at, and the window goes with the park, so the re-entered gate asks again
-rather than finding its window already spent. Before yoyodyne-ifd.428.6 this
+stopped at, and the window goes with the park, so the read asks again on re-entry
+rather than finding its window already spent. Before this, the
 boundary ran under a flat deadline and ended the run on the first timeout, which
 in two days killed three runs — two of them holding an approved change and a
 lifted worktree.
@@ -200,7 +200,7 @@ What it does not do is the other two halves:
   Each wait is written as it is taken, naming the item, the boundary (`reading
   what this item waits on`), which retry it is, when it asks again, and the
   failure it is waiting out. Such a dispatch holds a developer slot with no run
-  record for up to the whole window, and until yoyodyne-ifd.428.14 every surface
+  record for up to the whole window, and every surface once
   read that as a hung process. Now `yoyo status`'s running line says it —
   `Running: no run yet, and 1 dispatch waiting out a tracker failure before
   claiming anything:`, with the wait under it — and so does the brief form the
@@ -228,9 +228,9 @@ run where the scheduler made it.
 
 **A conversation's tracker calls are under the same rule.** Every decision a
 role makes in conversation — a triage decision, an admission, a note, a closure
-— is a write to the same store, and the reads that gate those writes go to it
-too; until yoyodyne-ifd.366 not one of them was retried, which is how a triage
-re-run of yoyodyne-ifd.142 came to be reported as unrecorded on a single `bd
+— is a write to the same store, and the reads those writes wait on go to it
+too; once not one of them was retried, which is how a triage
+re-run came to be reported as unrecorded on a single `bd
 update` that timed out. Now a call that fails the way a killed or contended
 `bd` does is waited out on the same series and asked again, and only a call
 that has spent the window is reported the way it always was, with the attempts
@@ -254,8 +254,8 @@ the creation with the reason, and puts a proposal the goals would have admitted
 unasked to the operator instead, rather than admitting work on the strength of a
 guard that never ran. A write that is not safe to repeat is not asked again
 blindly, because repeating it is a second thing rather than the same write
-twice: on 2026-09-24 a `bd create` killed at its timeout had already made
-yoyodyne-ifd.428.21, and the retry made 428.22, and an append killed the same
+twice: once a `bd create` killed at its timeout had already made
+its item, and the retry made a second one, and an append killed the same
 way was appended twice. Reads, and linking or unlinking a dependency, are asked
 again as they stand, as is an update that appends no note, since it only sets
 values. Everything else is checked for having landed first. Before a creation is
@@ -372,7 +372,7 @@ one listing timed out.
 **A tracker call that runs out of time says what it was doing, for whom, and
 which limit stopped it.** A call stopped at its own limit reads
 `bd show failed with status timed_out and exit code -1: reading work item
-yoyodyne-7my for the development manager's recurring pass
+<item-id> for the development manager's recurring pass
 development-manager-sweep#804 was stopped after 2m0s, at the 2m0s limit each
 tracker call is given; when it was stopped, the tracker's store was held open
 by process 4242 (bd export -o .beads/issues.jsonl), running since 2026-10-16
@@ -498,8 +498,8 @@ problems, with the cause and the fix: run `yoyo stop` and `yoyo start` from an
 ordinary terminal. It is shown only while the supervisor that failed is the one
 running, and the first forge check that finishes cleanly clears it.
 
-**What this does not cover** is a machine that sleeps. The twelve-hour stall
-from 21:53 PDT on 2026-09-29 was the laptop's lid being closed on battery, not
+**What this does not cover** is a machine that sleeps. One twelve-hour stall
+from 21:53 PDT was the laptop's lid being closed on battery, not
 the tracker: a recurring pass that was in flight when the machine went to sleep
 held the watching session's poll until it ended three and a half hours later,
 and the passes behind it ran only in the minute-long maintenance wakes the
@@ -510,15 +510,15 @@ do — and nothing the harness does replaces that.
 
 **The watch log says which pass the session is in.** A watching session used
 to fire its recurring passes inside its poll, one at a time, so while a pass ran
-the session pulled nothing. Until yoyodyne-ifd.433.20 it also wrote nothing: the
+the session pulled nothing. It once also wrote nothing: the
 log went from its last line before that pass to 09:48 PDT the next morning with
 not a word. Now each pass the session begins is a line in `watch.jsonl` as it
-starts. Since the fix for one role's pass holding another's (yoyodyne-ifd.428.56)
+starts. Since the fix for one role's pass holding another's,
 a session takes its passes beside its poll, so the line says the poll goes on
 pulling:
 
 ```text
-taking the recurring pass of development-manager-sweep since 2026-09-30T04:52:08Z, fired by its schedule; it is taken beside the session's poll, which goes on pulling while it runs
+taking the recurring pass of development-manager-sweep since 2026-09-29 21:52 PDT, fired by its schedule; it is taken beside the session's poll, which goes on pulling while it runs
 ```
 
 A schedule that can only fire inside the poll still does, and its line still

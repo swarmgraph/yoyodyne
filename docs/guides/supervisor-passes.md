@@ -64,7 +64,7 @@ Each pass takes sixteen steps, in this order, and each is recorded:
   onto a deployed build, no requested restart is carried out, and the
   supervisor does not take a build up itself. A restart cannot renew a login or
   bring a network back, and it can kill a process that is waiting one of them
-  out; on 2026-09-17 the old job restarted the watch 158 times over an expired
+  out; once the old job restarted the watch 158 times over an expired
   login. A part that dies is still started again, because a part left dead
   through an outage is one nothing is left to notice the outage ending.
 - **index** — the index of run records (`.run-index.json` beside the
@@ -196,7 +196,7 @@ Each pass takes sixteen steps, in this order, and each is recorded:
   seconds, 1483 work items after it; the tracker's store measured 530 MB at
   2026-11-02 05:50 PST`. A cleanup
   that fails is a failure of the pass, in bd's own words, recorded, and not tried
-  again until the next cleanup is due. Cleanups recorded before November 2026
+  again until the next cleanup is due. Cleanups recorded by earlier builds
   counted the items before the cleanup as well; where one of those found an item
   missing after it, every pass fails saying so and starts no cleanup, looks for
   the missing items again one by one each time a cleanup is due, at most once a
@@ -369,7 +369,7 @@ Each pass takes sixteen steps, in this order, and each is recorded:
   pushed by the harness where `approvals.releases` is `automatic`, and said
   to be a person's where it is `human`, the default.
   [Cutting a decided release](#cutting-a-decided-release) is the whole of it.
-  Its gates take the better part of an hour, so the cut runs beside the passes
+  Its checks take the better part of an hour, so the cut runs beside the passes
   rather than inside one: a pass starts it, the passes taken meanwhile say it
   is under way, and the pass that finds it finished records what it came to.
   While one is under way the supervisor takes up no deployed build.
@@ -379,7 +379,7 @@ settlements, each one recorded with a note on its item. The release step reads
 the tracker to find a decided release and writes only notes, appended to that
 release's own item. Nothing here runs `bd update --status`, so there is none
 for anybody to miss, which is what an operator's script
-beside the old job did to four items on 2026-09-18. And the scheduler is never
+beside the old job once did to four items in a day. And the scheduler is never
 stopped by it: a watch session takes a deployed build up itself, between the
 runs it hosts, under [`execution.redeploy_drain_limit`](restarting-into-a-deployed-build.md),
 exactly as it does with no supervisor at all. The old job's bounce-when-idle
@@ -391,7 +391,7 @@ shows it as the supervisor's own, one line per step, with a step that was
 skipped or failed in capitals and saying why:
 
 ```text
-2026-09-29T17:00:00Z  maintenance (the supervisor's own pass, no role woken)
+2026-09-29 10:00 PDT  maintenance (the supervisor's own pass, no role woken)
   4 step(s) ran, 4 skipped, 0 failed
   - provider: ran, answering
   - index: ran, the index of run records was rebuilt from every record, and every record reads
@@ -494,20 +494,20 @@ else in the way, the step:
 5. records its intent to cut in `release-cuts.json` under the product's state
    directory, before any tag exists: the version, the named commit and the
    commit `main` held, the verdict and definition the readiness stamp records,
-   the notes' digest, the gates that passed, and which process cut;
+   the notes' digest, the checks that passed, and which process cut;
 6. writes an annotated tag on the named commit under the harness's own
    identity (`Yoyodyne Harness`), pushes the tag alone to `execution.remote`,
    and reads
    origin back to confirm it holds the tag on that commit;
 7. records the push on the release item, in a note naming the commit, the
-   gates, and the readiness verdict, and on the pass, and files a `warning` so
+   checks, and the readiness verdict, and on the pass, and files a `warning` so
    the channel says it. Where the run that landed the notes left the item open
    for its tag, the next pass closes it, recording the tag and its commit;
    otherwise the Lead Product Manager closes it on that note.
 
 The tag push is what [the release workflow](../../.github/workflows/release.yml)
 publishes from, so the archives that ship are built by the workflow from the
-tagged commit. The archives the gate builds in the cut's worktree only prove
+tagged commit. The archives the release build makes in the cut's worktree only prove
 the build works, and they are removed with the worktree. The release page's
 text is the notes: the tagged commit's tree has none, or an earlier draft that
 names another commit or none, so the workflow reads them from `main` with
@@ -530,7 +530,7 @@ What it will not do:
   unless that commit's own tree holds the notes, its release workflow and
   `scripts/release-body.sh` must both read them from `main` (they mention
   `RELEASE_NOTES_FROM`). A commit from before they did, such as one older than
-  the fix to the release step that landed on November 21, 2026, would publish
+  the fix to the release step that reads them from `main`, would publish
   a release with no notes: the cut is refused before the walkthrough,
   `make check` or the release build runs, and handed back the same way, saying
   so, and the notes have to name a later commit. A cut already recorded
@@ -572,8 +572,8 @@ tag stands and acts on it:
 
 | What the next pass finds | What it does |
 |---|---|
-| no tag here or on origin, and origin's default branch still holds the recorded commit with the notes there still naming it | writes the tag, pushes it, and confirms it, without running the gates again |
-| no tag here or on origin, and the notes on origin's default branch now name another commit, or none, or the branch no longer holds the recorded one | marks the intent stale; the pass after starts a fresh cut and runs every gate again |
+| no tag here or on origin, and origin's default branch still holds the recorded commit with the notes there still naming it | writes the tag, pushes it, and confirms it, without running the checks again |
+| no tag here or on origin, and the notes on origin's default branch now name another commit, or none, or the branch no longer holds the recorded one | marks the intent stale; the pass after starts a fresh cut and runs every check again |
 | the tag here on the recorded commit, not on origin | pushes it and confirms it |
 | origin holding the tag on the recorded commit | adopts it as pushed: the earlier push landed |
 | the tag, here or on origin, on any other commit | holds the release for the Lead Product Manager to choose a new version, with a note and a `warning`; nothing is moved or deleted |

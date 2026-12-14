@@ -42,7 +42,7 @@ This guide is for an operator reading the fourth of the four lines `yoyo status`
     Yours to decide (1):
       intake is held, since …: the operator placed it — … — the operator's
     A role's decision that needs your hand (1), each the harness's missing capability rather than yours to decide:
-      document document-412.1, a revision of ownership-and-the-operator written by the architect in conversation chat-a065…, waits for the operator's approval, … — the architect's decision, which needs your hand because the harness has no way yet of confirming a document written from a conversation as its kind's approval setting says, without a person: type `yoyo agent chat architect --message "approve document-412.1"`; the need ends once yoyodyne-ifd.433.21 (P1: …) lands
+      document document-412.1, a revision of ownership-and-the-operator written by the architect in conversation chat-a065…, waits for the operator's approval, … — the architect's decision, which needs your hand because the harness has no way yet of confirming a document written from a conversation as its kind's approval setting says, without a person: type `yoyo agent chat architect --message "approve document-412.1"`; the need ends once <item-id> (P1: …) lands
   ```
 
   **Yours to decide** is what you own: an entry the
@@ -64,9 +64,9 @@ This guide is for an operator reading the fourth of the four lines `yoyo status`
   admitted to close it for a role the harness has not given the decision), a
   configuration value a role decided that only a person can write into
   `.yoyodyne/config.yaml` (`operational-configuration`, until
-  yoyodyne-ifd.434.8's build lands), a document a role wrote from a
+  the harness can write such a value itself), a document a role wrote from a
   conversation whose kind's approval setting asks for a person
-  (`document-confirmation`, until yoyodyne-ifd.433.21), and a document a role
+  (`document-confirmation`, until the harness can confirm one without a person), and a document a role
   finished and the harness confirmed that waits only for a person to put it in
   a repository the harness cannot reach, such as a companion intent repository
   missing from its configured path (`document-placement`; no item is admitted
@@ -90,8 +90,8 @@ This guide is for an operator reading the fourth of the four lines `yoyo status`
   provider, nobody's move, then a role the harness cannot name, each head
   counting its own entries and printed only where it has any. Those are not a
   fifth line: they are the fourth line split by whose move it is, so that
-  nothing a role or the harness moves is said to need a human. Until
-  2026-09-27 every entry was listed under `Needs a human`, and on the dashboard
+  nothing a role or the harness moves is said to need a human. Once,
+  every entry was listed under `Needs a human`, and on the dashboard
   a pile of thirty-four items the development manager and the harness were
   moving read as "held for a person". The brief rendering the channel's hourly
   message carries keeps every one of those heads and drops the entries. Taken
@@ -178,7 +178,7 @@ intent. Any other document waits on you only because the project's approval
 setting for its kind asks for a person, which is no reason on the operator's
 closed list, so it stays its owning role's and is listed under **A role's
 decision that needs your hand** — the architect's, for a design — naming
-`yoyodyne-ifd.433.21` as the item whose landing ends the need. For either of
+the work item whose landing ends the need. For either of
 those that wait for you, the entry names the command that decides
 it, `yoyo agent chat <agent> --message "approve document-<turn>.<n>"` or
 `"decline document-<turn>.<n> <reason>"` (`yoyo chat` for the Lead Product
@@ -267,7 +267,7 @@ document document-4803.1, a revision of milestone-goals ("Milestone goals") writ
   What changes: replaces the text of milestone-goals ("Milestone goals")
   Before: - [owner-attention-measure] Yoyodyne is measured by …
   After: - [owner-attention-measure] Yoyodyne is measured by … / *Supports: the human's attention goes only where it is needed.*
-  Why: removes the blank line above each goal's Supports line (serves yoyodyne-utbi)
+  Why: removes the blank line above each goal's Supports line (serves <item-id>)
   If you approve: it is published through a reviewed run, as a code change lands, and the Lead Product Manager is told
   If you decline: nothing reaches the repository, and the Lead Product Manager is told your reason
   Why it is yours: it states the product's intent and does not say whether it changes what the goals admit or refuse, which makes it a change to the goals that the Lead Product Manager could not approve as consistent with intent, so it waits for the operator to decide
@@ -400,7 +400,7 @@ quoted reset — see [a watch session inside a recorded
 window](waiting-out-a-provider-or-network.md#a-watch-session-inside-a-recorded-window). The sentence counts the two as
 what they are, `2 runs parked and 20 turns refused since …`, and a run is one
 refusal however many probes it makes while it waits. A refusal that names no model,
-which is every one recorded before 2026-09-13, counts only where every agent
+which is every one recorded by earlier builds, counts only where every agent
 asks for the same thing, because on a project whose agents differ it cannot be
 attributed — and it counts as a refusal of the model they ask for first, never
 of an alternate, so enabling failover after such refusals were written ends
@@ -408,7 +408,7 @@ the hold they made rather than turning it into one over an alternate that is
 being served. Unlike the session's window it is on the attention line as well,
 because it is the one capacity state with a move in it: the window is the
 provider's, and the configuration that let one window hold every role is yours.
-Between 2026-09-08 and 09-13 the harness recorded 134 of these refusals and
+Over five days once, the harness recorded 134 of these refusals and
 said nothing about what they added up to; this is what says it. Where the
 session's own window and this are both true, the session's is the banner —
 it is the same fact with less inference — and the hold is still on the
@@ -469,11 +469,11 @@ instance**, where any is configured or any has a restart request open:
 Program managers (2):
   factory-pgm — lane reliability — stale: no pass has completed since 2026-09-25 00:00 PDT, and its schedule is every 1h0m0s; blocked on a human for 1 thing
     Completed (last 24 hours):
-      - "Retire the operator's maintenance job" (yoyodyne-ifd.434.9) — closed, 2026-09-25 06:40 PDT
+      - "Retire the operator's maintenance job" (<item-id>) — closed, 2026-09-25 06:40 PDT
     Handed off (last 24 hours):
-      - "Move the checkout timeout out of the hot path" (yoyodyne-ifd.434.12) — admitted, to a developer, 2026-09-25 05:58 PDT
+      - "Move the checkout timeout out of the hot path" (<item-id>) — admitted, to a developer, 2026-09-25 05:58 PDT
     Blocked on a human:
-      - "Read the forge job logs behind pull request 866" (yoyodyne-ifd.434.15): grant the harness's token read access to the repository's Actions — a repository setting the harness's token cannot change; since 2026-09-24 09:40 PDT; cleared when the act is recorded on report-…
+      - "Read the forge job logs behind pull request 866" (<item-id>): grant the harness's token read access to the repository's Actions — a repository setting the harness's token cannot change; since 2026-09-24 09:40 PDT; cleared when the act is recorded on report-…
   writing-pgm — lane writing — blocked: blocked on 1 open ask (exchange-0123456789abcdef); 1 blocker its report names that the record does not bear out
     Completed (last 24 hours): none
     Handed off (last 24 hours): none
@@ -538,7 +538,7 @@ before it completed, when, and the record's own account of the cause — as the
 harness's move, which the next completed pass ends:
 
 ```text
-  factory-pgm — lane reliability — working: its scheduled pass was cancelled before it completed at 2026-09-26T19:04:00Z — the harness's — the scheduled pass of the program manager instance factory-pgm, taken at 2026-09-26T19:04:00Z, was cancelled before it completed: nothing recorded how it ended, …
+  factory-pgm — lane reliability — working: its scheduled pass was cancelled before it completed at 2026-09-26 12:04 PDT — the harness's — the scheduled pass of the program manager instance factory-pgm, taken at 2026-09-26 12:04 PDT, was cancelled before it completed: nothing recorded how it ended, …
 ```
 
 It does not change the word: a missed pass is the stall before the instance
