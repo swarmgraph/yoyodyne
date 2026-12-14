@@ -459,17 +459,42 @@ func TestASettingsCheckThatTimesOutEveryTryRefusesAndSaysTheLoadAndLimit(t *test
 	}
 }
 
+// recordingRunner runs every command on the machine, as OSProcessRunner does,
+// with a limit long enough that no machine however slow runs a command out of
+// it, and keeps what became of the settings questions' process.
+type recordingRunner struct {
+	limit    time.Duration
+	answered *execution.AfterReply
+	asked    int
+}
+
+func (r *recordingRunner) Run(ctx context.Context, command execution.Command, observer execution.OutputObserver) (execution.ProcessResult, error) {
+	command.Timeout = r.limit
+	result, err := execution.OSProcessRunner{}.Run(ctx, command, observer)
+	if slices.Contains(command.Args, "--input-format") {
+		r.asked++
+		r.answered = result.AfterReply
+	}
+	return result, err
+}
+
+// heldOutputFor is how long the background process the CLI below leaves behind
+// holds its output open. It only bounds how long a broken check takes to fail
+// this test; nothing is judged by it.
+const heldOutputFor = 2 * time.Minute
+
 // A CLI that answers all three questions and then leaves a process holding its
 // output open — what keeps the check's process from finishing although the CLI
 // has said everything it will say — is judged on its answers once the short wait
-// after them is over, not timed out at the check's limit. The background process
-// here holds the output for twice the idle limit, so a check that waited for it
-// would be ended by its own limit. That is what the test reads: the check has to
-// finish before its own limit, settingsCheckTimeout at the idle load it is given.
-// It sets no shorter deadline of its own, because the working check takes about
-// three seconds and a busy machine slowing that to more than a short figure is a
-// load the test must not fail on; only a check that spent its whole limit did
-// what this test is here to catch.
+// after them is over, not timed out at the check's limit.
+//
+// The test reads what the process runner reports, not a clock: the settings
+// questions' process has to have been ended by the runner because the wait after
+// its answers ran out (execution.AfterReplyEnded). Every command is given a limit
+// far longer than the held output, so that limit cannot be what ended it, and a
+// check that waited for the held output instead sees the process exit on its own
+// (execution.AfterReplyExited, or no account at all) and fails here. A slow
+// machine only makes the working check take longer; it cannot fail it.
 func TestACLIThatAnswersButHoldsItsOutputOpenIsJudgedOnItsAnswers(t *testing.T) {
 	t.Parallel()
 	directory := t.TempDir()
@@ -497,22 +522,24 @@ func TestACLIThatAnswersButHoldsItsOutputOpenIsJudgedOnItsAnswers(t *testing.T) 
 		"case \" $* \" in *\" --input-format \"*) ;; *) exec env " + playProbeVariable + "=1 '" + self + "' ;; esac\n" +
 		"cat >/dev/null\n" +
 		"cat '" + answers + "'\n" +
-		"sleep " + strconv.Itoa(int(2*settingsCheckTimeout/time.Second)) + " &\n" +
+		"sleep " + strconv.Itoa(int(heldOutputFor/time.Second)) + " &\n" +
 		"exit 0\n"
 	if err := os.WriteFile(binary, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	started := time.Now()
-	check, err := (Backend{Binary: binary, Runner: execution.OSProcessRunner{}, MachineLoad: loadOf(1, 16)}).CheckLaunchSettings(context.Background(), directory)
-	took := time.Since(started)
+	runner := &recordingRunner{limit: 5 * heldOutputFor}
+	check, err := (Backend{Binary: binary, Runner: runner, MachineLoad: loadOf(1, 16)}).CheckLaunchSettings(context.Background(), directory)
 	if err != nil {
-		t.Fatalf("CheckLaunchSettings() error = %v after %s; want the answers judged", err, took)
+		t.Fatalf("CheckLaunchSettings() error = %v; want the answers judged", err)
 	}
 	if !check.InForce() {
 		t.Fatalf("check says %q, want everything active", check.Says())
 	}
-	if took >= settingsCheckTimeout {
-		t.Fatalf("the check took %s, its whole limit of %s; it waited for the held output instead of ending soon after the answers", took, settingsCheckTimeout)
+	if runner.asked != 1 {
+		t.Fatalf("the settings questions were put %d times, want once", runner.asked)
+	}
+	if runner.answered == nil || runner.answered.Outcome != execution.AfterReplyEnded {
+		t.Fatalf("after its answers the settings questions' process came to %+v; want it ended by the runner once the wait after the answers ran out, not waited for until the held output closed", runner.answered)
 	}
 }
 
