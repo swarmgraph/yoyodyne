@@ -460,23 +460,31 @@ func TestABuildPastItsDeadlineIsRecordedAsAFailureNamingItsStep(t *testing.T) {
 	}
 }
 
-// heldLedger is a spend ledger that answers only when the test lets it.
-type heldLedger struct{ release chan struct{} }
+// heldLedger is a spend ledger that says when it is asked, and answers only
+// when the test lets it.
+type heldLedger struct{ asked, release chan struct{} }
 
 func (l heldLedger) Spend(runstate.SpendQuery) (runstate.SpendReport, error) {
+	l.asked <- struct{}{}
 	<-l.release
 	return runstate.SpendReport{}, nil
 }
 
 // The readings other than the standing name their steps too: a spend reading
-// past its deadline says it was pricing the event logs.
+// past its deadline says it was pricing the event logs. The test passes the
+// deadline itself, once the ledger has been asked, which is after the reading
+// named that step, so the result does not depend on how fast the machine runs.
 func TestASpendReadingPastItsDeadlineNamesItsStep(t *testing.T) {
 	t.Parallel()
 	w := serve(t, stubReader{})
-	ledger := heldLedger{release: make(chan struct{})}
+	ledger := heldLedger{asked: make(chan struct{}), release: make(chan struct{})}
 	spend := w.server.spend
 	spend.firstWait = time.Hour
 	spend.deadline = 20 * time.Millisecond
+	passed := make(chan time.Time)
+	spend.after = func(time.Duration) (<-chan time.Time, func() bool) {
+		return passed, func() bool { return true }
+	}
 	spend.build = func(ctx context.Context) (any, error) {
 		return readmodel.ReadSpend(ctx, readmodel.SpendSources{Ledger: ledger}), nil
 	}
@@ -484,6 +492,9 @@ func TestASpendReadingPastItsDeadlineNamesItsStep(t *testing.T) {
 	t.Cleanup(stop)
 	spend.live(life)
 
+	spend.start()
+	<-ledger.asked
+	passed <- time.Time{}
 	response, body := w.get("/api/spend", bearer(w.server.Token()))
 	close(ledger.release)
 	want := "it had not finished after 20 milliseconds, the longest one reading is given, and it was pricing every event log of the last thirty days"
