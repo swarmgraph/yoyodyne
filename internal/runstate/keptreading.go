@@ -80,6 +80,9 @@ type KeptRecords struct {
 type keptRecord struct {
 	stamp FileStamp
 	state State
+	// shown is a record of an ended run kept as RecordMemo keeps one: without
+	// the text the status picture never reads (shownOf).
+	shown bool
 }
 
 // Decoded is how many run records the last listing read from disk rather than
@@ -205,10 +208,20 @@ func (s *ConversationStore) EventLogStamp(conversationID string) (FileStamp, boo
 // A record that would not read is kept for no reading, so it is tried again
 // every time, because what refused it may have passed.
 //
-// It holds every record its readings decoded, which is about as much memory as
-// one reading allocates. It is safe for concurrent use, and it is for one
-// product's run store: a memo handed to two stores would answer one store's
-// run from the other's directory.
+// What it holds whole is bounded by the runs still in progress, not by every
+// run the product has had (docs/decisions/kept-run-records-are-bounded-by-work-in-flight.md).
+// A run that has ended is kept as its file's stamp and the record without the
+// text the status picture never reads (shownOf), and every reading through the
+// memo is answered with that shortened record while the file is unchanged, so
+// what a reading says does not depend on whether the record was decoded just
+// now. It is safe for concurrent use, and it is for one product's run store: a
+// memo handed to two stores would answer one store's run from the other's
+// directory.
+//
+// Because of that shortening, a remembering store is for the status picture
+// and nothing else: a reader of the document text or of a developer's or
+// reviewer's summary reads the store itself. The run index is one such reader,
+// and reads each record it indexes without the memo (indexRecord).
 type RecordMemo struct {
 	mu   sync.Mutex
 	kept map[string]keptRecord
@@ -250,9 +263,63 @@ func (m *RecordMemo) Decoded() int {
 	return m.decoded
 }
 
+// Holding is how many run records the memo holds whole, which are the runs not
+// yet ended, and how many as their file's stamp with only what the status
+// picture reads of them, which are the runs that have ended.
+func (m *RecordMemo) Holding() (whole, shown int) {
+	if m == nil {
+		return 0, 0
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, record := range m.kept {
+		if record.shown {
+			shown++
+		} else {
+			whole++
+		}
+	}
+	return whole, shown
+}
+
+// shownOf is what the memo keeps of a run that has ended: the record without
+// the text no part of the status picture reads, which is most of what an ended
+// run's record holds. A document publication's confirmed text is about four
+// tenths of all run records' bytes, and the developer's and reviewer's
+// summaries most of the rest of what is long. What is left out:
+//
+//   - the confirmed text of the document a run published, read only by the
+//     run that publishes it, the wake for a landed design's build pieces, and
+//     the run index (which reads without the memo);
+//   - the developer's summaries, read only when a record is written;
+//   - the reviewer's summary, except where it is the account an escalation was
+//     raised with (State.EscalationReason), which surfaces do read.
+//
+// Everything else is kept as it was decoded, so every other field and every
+// method over them answers exactly what the whole record does. A run whose
+// record is written again is decoded again, and kept whole while it is not
+// ended.
+func shownOf(state State) State {
+	if !state.Status.Terminal() {
+		return state
+	}
+	if state.Document != nil && state.Document.Candidate.Content != "" {
+		document := *state.Document
+		document.Candidate.Content = ""
+		state.Document = &document
+	}
+	state.DeveloperSummary, state.EarlierDeveloperSummaries = nil, nil
+	if state.ReviewDecision != ReviewEscalate {
+		state.ReviewSummary = ""
+	}
+	return state
+}
+
 // read is Read through the memo. The stamp is taken before the record is
 // read, so a record replaced between the two is stamped older than what was
-// decoded and is read again next time, never kept past a change.
+// decoded and is read again next time, never kept past a change. A run that
+// has ended is answered as the memo keeps it (shownOf), the first time as
+// every time after.
 func (m *RecordMemo) read(s *Store, runID string) (State, error) {
 	path, err := s.statePath(runID)
 	if err != nil {
@@ -270,14 +337,19 @@ func (m *RecordMemo) read(s *Store, runID string) (State, error) {
 	state, err := s.load(runID, true)
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if err != nil || !stamped {
+	if err != nil {
 		delete(m.kept, runID)
 		return state, err
+	}
+	state = shownOf(state)
+	if !stamped {
+		delete(m.kept, runID)
+		return state, nil
 	}
 	if m.kept == nil {
 		m.kept = map[string]keptRecord{}
 	}
-	m.kept[runID] = keptRecord{stamp: stamp, state: state}
+	m.kept[runID] = keptRecord{stamp: stamp, state: state, shown: state.Status.Terminal()}
 	return state, nil
 }
 

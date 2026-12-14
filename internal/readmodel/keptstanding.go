@@ -2,8 +2,10 @@ package readmodel
 
 import (
 	"fmt"
+	"io"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/epiccost"
 	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
@@ -33,6 +35,13 @@ import (
 // over one product. The zero value is ready to use, and it is safe for
 // concurrent builds. A nil one keeps nothing, and every build reads every
 // record again.
+//
+// What it holds is bounded by the work in flight rather than by every run the
+// product has had (docs/decisions/kept-run-records-are-bounded-by-work-in-flight.md):
+// a run still in progress is kept whole, an ended run as its file's stamp and
+// what the standing reads of it (runstate.RecordMemo), and the cost log as its
+// lines charged to a branch review call. The sweep log is kept whole, because
+// the standing reads every entry of it (runstate/keptlogs.go says why).
 type KeptReadings struct {
 	runs   runstate.RecordMemo
 	sweeps runstate.KeptSweepLog
@@ -44,6 +53,42 @@ type KeptReadings struct {
 	handlings keptFile[[]report.Handling]
 	sessions  keptFile[[]runstate.WatchTransition]
 	docket    keptFile[[]triage.Entry]
+
+	// said is when SayHolding last wrote its line.
+	saidMu sync.Mutex
+	said   time.Time
+}
+
+// RunRecordsHeld is how many run records k holds whole, which are the runs
+// not yet ended, and how many as their file's stamp with only what the
+// standing reads of them.
+func (k *KeptReadings) RunRecordsHeld() (whole, stamps int) {
+	if k == nil {
+		return 0, 0
+	}
+	return k.runs.Holding()
+}
+
+// holdingInterval is how often at most SayHolding writes its line.
+const holdingInterval = time.Hour
+
+// SayHolding writes one line to log saying how many run records k holds whole
+// and how many as stamps, at most once an hour, so a return of what the
+// decision bounding these records ruled out — memory growing with every run —
+// is visible in the surface's own log. It reports whether it wrote the line.
+func (k *KeptReadings) SayHolding(log io.Writer, now time.Time) bool {
+	if k == nil || log == nil {
+		return false
+	}
+	k.saidMu.Lock()
+	defer k.saidMu.Unlock()
+	if !k.said.IsZero() && now.Sub(k.said) < holdingInterval {
+		return false
+	}
+	k.said = now
+	whole, stamps := k.RunRecordsHeld()
+	fmt.Fprintf(log, "%s: run records the status picture holds whole, for runs not yet ended: %d; held as file stamps with only what the picture shows, for runs that have ended: %d\n", now.Local().Format("2006-01-02 15:04 MST"), whole, stamps)
+	return true
 }
 
 // RunRecordsDecoded is how many run records builds through k have read from
@@ -247,7 +292,9 @@ func (s keptSweeps) List() ([]runstate.Sweep, []runstate.UnreadableSweep, error)
 	return s.log.ListKept(s.kept)
 }
 
-// cost is epiccost.Read over the run records and the cost log as k keeps them.
+// cost is epiccost.Read over the run records and the cost log as k keeps them:
+// of the cost log, only the lines charged to a branch review call, which are
+// the only lines a named epic's cost reads (epiccost.SpendPrices).
 func (k *KeptReadings) cost(e epicRecords, view epicprogress.View, epic epicscope.Epic) (epiccost.Standing, error) {
 	store, err := runstate.NewStore(e.stateRoot, e.product)
 	if err != nil {
@@ -257,7 +304,7 @@ func (k *KeptReadings) cost(e epicRecords, view epicprogress.View, epic epicscop
 	if err != nil {
 		return epiccost.Standing{}, fmt.Errorf("open the cost log: %w", err)
 	}
-	log, err := spends.ReadKept(&k.spend)
+	log, err := spends.ReadBranchReviewsKept(&k.spend)
 	if err != nil {
 		return epiccost.Standing{}, fmt.Errorf("read the cost log: %w", err)
 	}

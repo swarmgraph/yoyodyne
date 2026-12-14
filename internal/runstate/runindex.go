@@ -463,9 +463,11 @@ func (s *Store) buildRunIndex() (runIndex, error) {
 
 // indexRecord reads one record into the index, or names it unreadable. A
 // record gone between the listing and the read is left out: it is no longer a
-// run the store keeps.
+// run the store keeps. It reads the whole record even through a remembering
+// store, whose ended runs are kept without the document text an index entry
+// is partly read from (RecordMemo).
 func (s *Store) indexRecord(index *runIndex, runID string) {
-	state, err := s.Read(runID)
+	state, err := s.load(runID, true)
 	if errors.Is(err, os.ErrNotExist) {
 		delete(index.Runs, runID)
 		delete(index.Unreadable, runID)

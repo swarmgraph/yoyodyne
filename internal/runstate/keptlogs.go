@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -21,11 +22,22 @@ import (
 // a newline are kept: a last line with no newline may be a write still under
 // way, so it is decoded for the reading that finds it and read again next
 // time. A log that is a different file, or is shorter than what was kept, is
-// read again from its start. Each reading answers exactly what List or Read
-// would have answered over the same bytes.
+// read again from its start. Each reading answers exactly what List would have
+// answered over the same bytes, or, of the cost log, exactly what Read would
+// have answered of the lines the reader needs.
+//
+// What is kept is what the status picture reads of each log
+// (docs/decisions/kept-run-records-are-bounded-by-work-in-flight.md). Of the
+// cost log that is the few lines charged to a branch review call. The sweep
+// log is kept whole, every recorded pass, because the picture reads every
+// entry of it: eleven parts of the picture each look through the whole
+// log for something different, such as each task's latest pass, the owners'
+// latest recommendations on proposed changes still waiting however old
+// (readmodel.RecommendedAmendments), and the reports passes keep passing over.
 
 // KeptSweepLog is what readings of one sweep log decoded, kept between them
-// (SweepStore.ListKept). It is safe for concurrent use.
+// (SweepStore.ListKept): every line, since the status picture reads every
+// entry of the log. It is safe for concurrent use.
 type KeptSweepLog struct {
 	mu         sync.Mutex
 	kept       keptLog
@@ -33,15 +45,25 @@ type KeptSweepLog struct {
 	unreadable []UnreadableSweep
 }
 
-// KeptSpendLog is what readings of one cost log decoded, kept between them
-// (SpendStore.ReadKept). It is safe for concurrent use.
+// KeptSpendLog is what readings of one cost log keep between them
+// (SpendStore.ReadBranchReviewsKept): the lines charged to a branch review
+// call, which are the only lines the status picture reads of the log, and
+// what folding and correcting the lines after them needs, rather than every
+// line. It is safe for concurrent use.
 type KeptSpendLog struct {
 	mu   sync.Mutex
 	kept keptLog
-	// lines are the lines kept as Read corrects them, before later estimates
-	// are folded onto the lines they estimate; costs is where that correction
-	// had got to after the last of them.
-	lines      []Spend
+	// lines are the lines charged to a branch review call, as Read answers
+	// them: corrected for their session, with every later estimate of the same
+	// call folded on (foldRevisions).
+	lines []Spend
+	// latest is, for each invocation id a line that is not a later estimate
+	// was recorded under, where the latest such line is in lines, or -1 where
+	// it is charged to no branch review call and so is not kept: a later
+	// estimate folds onto that line and no other.
+	latest map[string]int
+	// costs is where correcting the lines for their sessions had got to after
+	// the last line kept.
 	costs      SessionCosts
 	unreadable []UnreadableSpend
 }
@@ -132,16 +154,19 @@ func (s *SweepStore) ListKept(kept *KeptSweepLog) ([]Sweep, []UnreadableSweep, e
 	return recorded, unreadable, nil
 }
 
-// ReadKept is Read, decoding only the lines appended since kept last read the
-// log. What it returns shares what each line holds with kept, so a caller must
-// not change a line's contents.
-func (s *SpendStore) ReadKept(kept *KeptSpendLog) (SpendLog, error) {
+// ReadBranchReviewsKept is what Read answers of the lines charged to a branch
+// review call (Spend.BranchReviewID), in Read's order and folded and corrected
+// as Read folds and corrects them, with every line Read could not read,
+// decoding only the lines appended since kept last read the log. A named
+// epic's cost reads nothing else of the log (epiccost.SpendPrices), so that is
+// all kept holds, however long the log grows. What it returns shares what each
+// line holds with kept, so a caller must not change a line's contents.
+func (s *SpendStore) ReadBranchReviewsKept(kept *KeptSpendLog) (SpendLog, error) {
 	kept.mu.Lock()
 	defer kept.mu.Unlock()
 	file, err := os.Open(s.Path())
 	if errors.Is(err, os.ErrNotExist) {
-		kept.kept = keptLog{decoded: kept.kept.decoded}
-		kept.lines, kept.costs, kept.unreadable = nil, SessionCosts{}, nil
+		kept.forget(keptLog{decoded: kept.kept.decoded})
 		return SpendLog{}, nil
 	}
 	if err != nil {
@@ -153,10 +178,9 @@ func (s *SpendStore) ReadKept(kept *KeptSpendLog) (SpendLog, error) {
 		return SpendLog{}, fmt.Errorf("open spend log: %w", err)
 	}
 	if !kept.kept.carriesOn(info) {
-		kept.kept = keptLog{file: info, decoded: kept.kept.decoded}
-		kept.lines, kept.costs, kept.unreadable = nil, SessionCosts{}, nil
+		kept.forget(keptLog{file: info, decoded: kept.kept.decoded})
 	}
-	var tail []Spend
+	var tail *Spend
 	var tailUnreadable []UnreadableSpend
 	readErr := kept.kept.appended(file, maxEncodedSpendBytes, func(text []byte, number int, overlong, complete bool) bool {
 		var unreadable *UnreadableSpend
@@ -172,7 +196,7 @@ func (s *SpendStore) ReadKept(kept *KeptSpendLog) (SpendLog, error) {
 		}
 		switch {
 		case complete && decoded:
-			kept.lines = append(kept.lines, correctSpend(&kept.costs, line))
+			kept.add(correctSpend(&kept.costs, line))
 		case complete && unreadable != nil:
 			kept.unreadable = append(kept.unreadable, *unreadable)
 		case decoded:
@@ -180,7 +204,8 @@ func (s *SpendStore) ReadKept(kept *KeptSpendLog) (SpendLog, error) {
 			// stand and leaves them as they stood, since it is read again.
 			session := strings.TrimSpace(line.SessionID)
 			previous, seen := kept.costs.reported[session]
-			tail = append(tail, correctSpend(&kept.costs, line))
+			corrected := correctSpend(&kept.costs, line)
+			tail = &corrected
 			if seen {
 				kept.costs.reported[session] = previous
 			} else {
@@ -194,12 +219,74 @@ func (s *SpendStore) ReadKept(kept *KeptSpendLog) (SpendLog, error) {
 	if readErr != nil {
 		return SpendLog{}, fmt.Errorf("read spend log: %w", readErr)
 	}
-	lines := make([]Spend, 0, len(kept.lines)+len(tail))
-	lines = append(append(lines, kept.lines...), tail...)
+	lines := slices.Clone(kept.lines)
+	if tail != nil {
+		lines = kept.folded(lines, *tail)
+	}
 	return SpendLog{
-		Lines:      foldRevisions(lines),
+		Lines:      lines,
 		Unreadable: append(append([]UnreadableSpend(nil), kept.unreadable...), tailUnreadable...),
 	}, nil
+}
+
+// Held is how many lines of the cost log k holds between readings.
+func (k *KeptSpendLog) Held() int {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return len(k.lines)
+}
+
+// forget starts the kept reading again from where reading is.
+func (k *KeptSpendLog) forget(reading keptLog) {
+	k.kept = reading
+	k.lines, k.latest, k.costs, k.unreadable = nil, nil, SessionCosts{}, nil
+}
+
+// add folds one corrected line onto what is kept, exactly as foldRevisions
+// folds it among every line before it, keeping it only where it is charged to
+// a branch review call.
+func (k *KeptSpendLog) add(line Spend) {
+	if line.Revision() {
+		k.lines = k.folded(k.lines, line)
+		return
+	}
+	at := -1
+	if line.BranchReviewID != "" {
+		at = len(k.lines)
+		k.lines = append(k.lines, line)
+	}
+	if id := strings.TrimSpace(line.InvocationID); id != "" {
+		if k.latest == nil {
+			k.latest = map[string]int{}
+		}
+		k.latest[id] = at
+	}
+}
+
+// folded is lines with one more line folded on as foldRevisions folds it,
+// where nothing after it can be folded onto it: a later estimate changes the
+// line it estimates, or stands as a line of its own where that line is not in
+// the log. It changes no line lines already shares with an earlier answer.
+func (k *KeptSpendLog) folded(lines []Spend, line Spend) []Spend {
+	if !line.Revision() {
+		if line.BranchReviewID != "" {
+			lines = append(lines, line)
+		}
+		return lines
+	}
+	at, found := k.latest[line.Revises]
+	switch {
+	case !found:
+		if line.BranchReviewID != "" {
+			lines = append(lines, line)
+		}
+	case at >= 0:
+		original := &lines[at]
+		original.Earlier = append(slices.Clip(original.Earlier), original.Figure())
+		figure := *line.Cost
+		original.Cost = &figure
+	}
+	return lines
 }
 
 // appended hands each line after what k kept to each, numbered on from the

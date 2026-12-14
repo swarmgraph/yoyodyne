@@ -12,8 +12,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/backend"
+	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
 	"github.com/mason-bryant/yoyodyne/internal/gitworktree"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/spend"
 )
 
 // keptBench is a product's run records and sweep log, read as the dashboard
@@ -279,4 +282,124 @@ func TestALogReadWholeIsReadAgainOnlyOnceItsFileChanges(t *testing.T) {
 	}
 	fail = false
 	agree("four\n", 5)
+}
+
+// With many ended runs and one in progress, what a dashboard keeps between its
+// builds holds whole only the run in progress, and each ended run as its stamp
+// and what the standing reads of it; every build says what a build that kept
+// nothing says, including after an ended run's file changes.
+func TestTheStandingKeepsWholeOnlyTheRunsInProgress(t *testing.T) {
+	t.Parallel()
+	b := newKeptBench(t, 40)
+	for index := range b.runs {
+		if !b.runs[index].Status.Terminal() {
+			continue
+		}
+		b.runs[index].SaveDeveloperSummary(runstate.DeveloperSummary{Text: strings.Repeat("what the developer did. ", 40), Content: "summary", Attempt: 1})
+		b.runs[index].ReviewSummary = strings.Repeat("what the reviewer found. ", 40)
+		if err := b.store.Save(b.runs[index]); err != nil {
+			t.Fatalf("Save() error = %v", err)
+		}
+	}
+	kept := &KeptReadings{}
+	held := func() {
+		t.Helper()
+		if whole, stamps := kept.RunRecordsHeld(); whole != 1 || stamps != len(b.runs)-1 {
+			t.Fatalf("the standing keeps %d run records whole and %d as stamps, want the one in progress whole and the %d ended as stamps", whole, stamps, len(b.runs)-1)
+		}
+	}
+	b.read(kept)
+	held()
+	b.read(kept)
+	held()
+
+	changed := b.runs[5]
+	changed.UpdatedAt = changed.UpdatedAt.Add(time.Minute)
+	changed.Blocker = "something stopped it after all"
+	changed.Status = runstate.StatusFailed
+	if err := b.store.Save(changed); err != nil {
+		t.Fatalf("Save() error = %v", err)
+	}
+	if records, _ := b.read(kept); records != 1 {
+		t.Fatalf("a build after one ended run's record changed decoded %d run records, want that one", records)
+	}
+	held()
+}
+
+// The line saying how many run records are held is written at most once an
+// hour, and says both numbers.
+func TestTheHoldingLineIsWrittenAtMostOnceAnHour(t *testing.T) {
+	t.Parallel()
+	b := newKeptBench(t, 4)
+	kept := &KeptReadings{}
+	b.read(kept)
+	var log strings.Builder
+	for _, at := range []time.Duration{0, time.Minute, 59 * time.Minute} {
+		kept.SayHolding(&log, noon.Add(at))
+	}
+	if lines := strings.Count(log.String(), "\n"); lines != 1 {
+		t.Fatalf("within one hour the line was written %d times, want once:\n%s", lines, log.String())
+	}
+	if !strings.Contains(log.String(), "holds whole, for runs not yet ended: 1;") || !strings.Contains(log.String(), "for runs that have ended: 3\n") {
+		t.Fatalf("the line says %q, want the 1 run in progress held whole and the 3 ended as stamps", log.String())
+	}
+	if !kept.SayHolding(&log, noon.Add(time.Hour)) || strings.Count(log.String(), "\n") != 2 {
+		t.Fatalf("an hour after the first line no second line was written:\n%s", log.String())
+	}
+	var none *KeptReadings
+	if none.SayHolding(&log, noon.Add(3*time.Hour)) {
+		t.Fatal("a surface keeping nothing wrote a line")
+	}
+}
+
+// A named epic's judgments priced through what was kept of the cost log, which
+// keeps only the lines charged to a branch review call, cost what they cost
+// read from the whole log, before and after more lines are appended.
+func TestAnEpicsJudgmentsPricedThroughTheKeptCostLogArePricedAsTheWholeLog(t *testing.T) {
+	t.Parallel()
+	b := costed(t, 2)
+	log, err := runstate.NewSpendStore(b.root, "yoyodyne")
+	b.must(err)
+	meter := func(provider spend.Provider, attribution spend.Attribution) {
+		t.Helper()
+		attribution.ProductID, attribution.Phase, attribution.AccountAlias = "yoyodyne", runstate.SpendPhaseReview, "default"
+		attribution.ConfigRevision, attribution.Backend = "cfg-0123456789ab", domain.BackendClaudeCode
+		_, err := spend.Metered{Provider: provider, Log: log, Attribution: attribution}.
+			Run(context.Background(), backend.RunRequest{RunID: "run-judged", Role: domain.RoleReviewer, Model: "a-model"})
+		b.must(err)
+	}
+	judge := func(usd float64) {
+		t.Helper()
+		id, err := runstate.NewBranchReviewID()
+		b.must(err)
+		b.entry.Reservations = append(b.entry.Reservations, epicprogress.Reservation{ID: id, For: epicprogress.JudgmentFor + "whether a piece joins", At: hours(2),
+			Result: &epicprogress.Result{At: hours(2), Says: `{"answer":"inside"}`}})
+		meter(judgedProvider(usd), spend.Attribution{Agent: "reviewer", BranchReviewID: id})
+		// A call charged to no branch review, which the kept reading passes over.
+		meter(judgedProvider(10), spend.Attribution{Agent: "product-manager", ConversationID: "conversation-0123456789abcdef0123456789abcdef"})
+	}
+	kept := &KeptReadings{}
+	agree := func(judgments int) {
+		t.Helper()
+		want := b.readCosted()
+		epics := ReadStanding(context.Background(), kept.Over(b.sources)).Epics
+		if epics == nil || len(epics.Open) != 1 {
+			t.Fatalf("open epics: %+v", epics)
+		}
+		got, _ := json.Marshal(epics.Open[0].EpicStanding)
+		fresh, _ := json.Marshal(want)
+		if string(got) != string(fresh) {
+			t.Fatalf("the epic read through what was kept is\n%s\nwant\n%s", got, fresh)
+		}
+		if want.Cost == nil || want.Cost.Judgments != judgments {
+			t.Fatalf("the cost is %+v, want %d judgments", want.Cost, judgments)
+		}
+	}
+	judge(0.5)
+	agree(1)
+	judge(0.25)
+	agree(2)
+	if held := kept.spend.Held(); held != 2 {
+		t.Fatalf("what was kept of the cost log holds %d lines, want only the 2 judgments", held)
+	}
 }
