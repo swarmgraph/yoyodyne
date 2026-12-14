@@ -16,22 +16,22 @@ covers:
     - internal/orchestrator/headerlanding.go
     - internal/staleness
     - internal/doctree
-checked_at: 58584b5cbb297389cc796e69dfa504944362ba36
+checked_at: ead5a3170dac80dfec35a5b0381663010e6b4c31
 built: partly built
 parent: documents
 status: active
-revision: 27
+revision: 28
 changed:
     action: amended
     by: architect
-    at: 2026-12-13T07:19:51.434635Z
-    reason: 'yoyodyne-y7r2: the split of the guide on waiting out a provider or a network leaves no guide over 60 KB, so piece 13 is on main and the list of partly built pieces drops it. Read at 2236406a on main, with that split''s change as it waits in the merge queue; held until that item closes. Answers the reviewer''s report on that split.'
+    at: 2026-12-14T12:04:51.612769Z
+    reason: 'Reviewer''s report on yoyodyne-9f8d.38: piece 12 still said the operations split was partly built with docs/operations.md about 424 KB. Read at 3a5e16c6 on main, where every section has moved into its own guide and the page is about 19 KB of pointers; with the index item landed the split is done, so piece 12 is on main and the list of partly built pieces drops it.'
 approved:
     policy: approvals.designs
-    revision: 27
+    revision: 28
     by: harness
-    at: 2026-12-13T07:19:51.434635Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5936, for document-5936.1 under the automatic approval policy
+    at: 2026-12-14T12:04:51.612769Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6010, for document-6010.1 under the automatic approval policy
 ---
 # One pass over the whole document set
 
@@ -328,7 +328,7 @@ Whether text that is only moved or deleted should count the same as new writing 
 
 ## Build pieces
 
-Read at 2236406a on main, with piece 13 as the split of the guide on waiting out a provider or a network leaves it. Pieces 1 to 5, 7 to 9, 11, 13 and 15 to 18 are on main. Pieces 6, 10 and 12 are partly built, and piece 14 is not built. The numbers below stay as they were when the pieces were first named, so items and other sections that cite them still find them; pieces 15 to 17 were added for the placement pass of decision 4, and piece 18 by decision 14.
+Read at 3a5e16c6 on main, with piece 12 as the item turning `docs/operations.md` into a short index of the operations guides (yoyodyne-9f8d.38) leaves it. Pieces 1 to 5, 7 to 9, 11 to 13 and 15 to 18 are on main. Pieces 6 and 10 are partly built, and piece 14 is not built. The numbers below stay as they were when the pieces were first named, so items and other sections that cite them still find them; pieces 15 to 17 were added for the placement pass of decision 4, and piece 18 by decision 14.
 
 1. **Guides under the document check (about 550 lines, Go).** The `guide` kind and its home; the loader and the upkeep map reading guides; the check after each landing and the upkeep run including them; a developer's change allowed to edit a guide; the reviewer and runs handed covering guides; tests. It moves no guide. On main.
 2. **Checking paths written in code formatting (about 300 lines, Go).** Decision 2 in `internal/doclink`, under `make test`, with the broken paths it finds on main mended in the same change. On main.
@@ -341,7 +341,7 @@ Read at 2236406a on main, with piece 13 as the split of the guide on waiting out
 9. **The tree page (about 550 lines, Go and the page).** Decision 17 there, with its browser tests. Needs piece 5. On main.
 10. **Held until epic mode ends (about 300 lines, Go).** Decision 16 there, on the tree page, `yoyo document due`, status and the turn's count, with the page's switch and the held counts. Needs pieces 8 and 9. Partly built: the page shows the label and the split in its summary, and what remains is listed in that design under what is built.
 11. **The configuration moves,** one item per file, split further as the section on size says. Each moved file names its parent. Needs piece 1. On main: every file has moved into `docs/guides/configuration`, `docs/configuration.md` is an index, and no guide there is over 60 KB; the artifacts configuration guide, the last one over, was split and is now about 43 KB.
-12. **The operations.md split,** about 19 items as the section on size says. Each new guide names its parent. Needs piece 1. Partly built: many sections are guides of their own, among them setting up, starting and stopping, the supervisor's maintenance pass, waiting out a provider or a network, and restarting into a deployed build, but `docs/operations.md` is still about 424 KB.
+12. **The operations.md split,** about 19 items as the section on size says. Each new guide names its parent. Needs piece 1. On main: every section of `docs/operations.md` is a guide of its own, among them setting up, starting and stopping, the supervisor's passes, waiting out a provider or a network, recovering interrupted runs, reading where things stand, the dashboard, and following a run, and `docs/operations.md` is a short index of those guides, like the configuration one.
 13. **The other long guides,** one item per guide over 60 KB, the level 2 limit, split further where a trim passes about 1,200 changed lines. Each guide names its parent in the change that moves it. Needs piece 1. On main. The conversation, work, reporting, run-stop, developing-yoyo and Slack guides are in `docs/guides`, each under 60 KB. The guide to artifacts, goals and invariants is now four guides under [the documents part](../parts/documents.md): [what identifies a document](../guides/documents/document-identity.md), [writing a document from a conversation](../guides/documents/writing-a-document.md), [keeping documents true of the code](../guides/documents/keeping-documents-true.md) and [goals, staleness and invariants](../guides/documents/goals-and-staleness.md). The authority inventory is now [the authority inventory](../guides/developing-yoyo/authority-inventory.md), [the rest of the authority inventory](../guides/developing-yoyo/authority-inventory-runs.md) and [what is not an authority check](../guides/developing-yoyo/not-authority-checks.md). Each of these names its parent and is under 60 KB, and the two pages they came from are left only as pointer pages, to be deleted by their own piece. The last guide over the limit, [waiting out a provider or a network](../guides/waiting-out-a-provider-or-network.md), which came out of the operations.md split already over it, is now two guides, each under 60 KB: it keeps the sections on a provider, and its sections on a network or a tracker moved, as they were, into a guide of their own filed beside it, waiting out a network or a tracker, which names it as its parent. Every link to a moved heading was repointed in the same change.
 14. **The small things (about 200 lines),** decision 10, including moving the files in `docs/experiments` to `docs/history/experiments`, each renamed by its subject in the same move. Needs piece 5 for the move of the experiments. Not built: the five experiments are still in `docs/experiments`, and the team-mode coordination stub (`docs/team-mode-coordination.md`) is not yet folded into the team-mode scope guide.
 15. **Placements recorded as saying nothing new (about 150 lines, Go).** Decision 4's placement record in `internal/artifact` and `internal/staleness`: a revision whose text below the header is unchanged apart from the `Part of` line, and whose header differs only in `parent`, `built` and its form, raises `revision` and does not replace `changed` or `amended` or count in `since`. A test shows that a placed design leaves a part description that supports it, and a work item admitted against it, not stale. On main.
