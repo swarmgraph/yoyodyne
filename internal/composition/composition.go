@@ -123,8 +123,15 @@ var Classes = []Class{
 	{
 		ID:         "web-asset",
 		Extensions: []string{".html", ".css", ".js"},
-		Checks:     []string{"make test"},
-		Exercised:  "the dashboard's page, compiled into the binary by internal/dashboard. The HTML is html/template source, parsed when the package initializes, so a template that does not parse fails every test in it; and the package's tests serve each asset and hold the page to its own content-security policy — no inline script, no inline style, nothing from another origin — and hold every value that reaches it to being escaped. The script and the stylesheet are served whole and checked by nothing that reads their syntax: this module vendors no JavaScript or CSS parser, and what a browser makes of them is seen in a browser. The browser tests under internal/dashboard/browser are that browser, and they are scripts of this class too: a target of the Makefile runs them, but only as a path check outside the developer's sandbox, so no declared check here reads them.",
+		// The Markdown library's license carries no suffix, so it is named here
+		// whole. It is recognized by this class, with the page it is compiled into,
+		// rather than by a class of its own, because the harness brings it in from
+		// its pinned source record only after this entry is on the target branch:
+		// a class of its own would recognize nothing until then, and the audit
+		// refuses a class that recognizes nothing.
+		Names:     []string{"markdown-it-LICENSE"},
+		Checks:    []string{"make test"},
+		Exercised: "the dashboard's page, compiled into the binary by internal/dashboard. The HTML is html/template source, parsed when the package initializes, so a template that does not parse fails every test in it; and the package's tests serve each asset and hold the page to its own content-security policy — no inline script, no inline style, nothing from another origin — and hold every value that reaches it to being escaped. The script and the stylesheet are served whole and checked by nothing that reads their syntax: this module vendors no JavaScript or CSS parser, and what a browser makes of them is seen in a browser. The browser tests under internal/dashboard/browser are that browser, and they are scripts of this class too: a target of the Makefile runs them, but only as a path check outside the developer's sandbox, so no declared check here reads them. The license text of the pinned Markdown library, the one name this class recognizes, is compiled in beside it: once the library is there, internal/dashboard's tests read the license its source record names and refuse the script unless that file carries the MIT permission and the library's copyright holder.",
 	},
 	{
 		ID:         "path-list",

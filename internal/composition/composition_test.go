@@ -336,6 +336,34 @@ func requireTool(t *testing.T, tool string) {
 	}
 }
 
+// The Markdown library's license carries no suffix and is not the
+// repository's own licence, so it is named whole by the class of the dashboard
+// assets it is compiled in beside. The harness brings it in only once this is on
+// the target branch, so this is the evidence that the census accepts it when it
+// arrives, and that a change bringing it in is one the declared checks read.
+func TestTheMarkdownLibraryLicenseIsAccountedForWhenItIsPresent(t *testing.T) {
+	t.Parallel()
+
+	license := "internal/dashboard/assets/markdown-it-LICENSE"
+	root := writeFixture(t, map[string]string{
+		license: "Copyright (c) 2014 Vitaly Puzrin, Alex Kocharin.\n\nPermission is hereby granted, free of charge, to any person\n",
+	})
+
+	members, unclassified, err := Classify(root, Classes, []string{license})
+	if err != nil {
+		t.Fatalf("Classify() error = %v", err)
+	}
+	if len(unclassified) != 0 {
+		t.Fatalf("Classify() left %v unclassified, want %s recognized", unclassified, license)
+	}
+	if got := members["web-asset"]; len(got) != 1 || got[0] != license {
+		t.Fatalf("Classify() = %v, want %s among the dashboard's web assets", members, license)
+	}
+	if !Exercised(root, []string{"make fmtcheck", "make test", "make race", "make vet"}, []string{license}) {
+		t.Fatalf("Exercised(%s) = false, want the declared checks to read it", license)
+	}
+}
+
 // The declared checks are what decides whether a change has to carry its
 // developer's own record of running one. The question is asked of the ledger
 // rather than of a list of file extensions written beside the bar, so a class
