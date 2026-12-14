@@ -6,22 +6,22 @@ supports:
     - v1-goals
 covers:
     - internal/runstate/eventsoftype.go
-checked_at: d622d7998ee61291df2265fdf142bbfff2eb3015
-built: proposed
+checked_at: cdef9b028f21a6adaf866dd5a3fbf0e6c202e744
+built: built
 parent: dashboard
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-14T00:15:46.458174Z
-    reason: The reviewer warned that the dashboard status fix (yoyodyne-qjolo) keeps conversation log readings in every long-running process with no limit. This records that the fix lands as it is, and the age and size limits a follow-up adds. Resent with its folder named, after the first send was refused for leaving it out.
+    at: 2026-12-14T04:30:34.279118Z
+    reason: 'Carries out the developer''s approved proposal (amendment 9cb3751c) from the run building the limits (yoyodyne-gl9ap): rule 1 now says readings are dropped at the next request, not on a timer, and why that is accepted. It marks the ruling built, held until that item closes so the mark is true when it lands.'
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-14T00:15:46.458174Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5960, for document-5960.1 under the automatic approval policy
+    at: 2026-12-14T04:30:34.279118Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5981, for document-5981.1 under the automatic approval policy
 ---
 # Saved readings of conversation logs are limited by age and size in every process
 
@@ -39,11 +39,13 @@ That cost is not limited to the dashboard. Every process that builds the full st
 
 The fix lands as it is: a dashboard that spins a whole core and shows a picture hours old costs more than memory that has not yet grown. A follow-up limits the saved readings, under these rules.
 
-1. A saved reading that nothing has asked for in 30 minutes is dropped. The slowest regular reader, what the spend accomplished, asks every fifteen minutes, so 30 minutes keeps every reading still in use.
+1. A saved reading that nothing has asked for in 30 minutes is dropped. The slowest regular reader, what the spend accomplished, asks every fifteen minutes, so 30 minutes keeps every reading still in use. Readings are dropped when the process asks for one, not on a timer: each time the process asks for any reading, it first drops every saved reading not asked for within the limit. In a process that asks for nothing, an old reading stays in memory until the next request. That is accepted because the size limit in rule 2 holds the whole time, and because the dashboard asks every ten seconds and the scheduler at least every five minutes. A timer was not chosen because it would add a running task to every process to free memory the size limit already caps.
 2. All the saved readings in one process together hold at most 64 MiB, counted as the length of the log lines each one kept, as they stood in the log. When saving a reading would go over that, the readings asked for longest ago are dropped until it fits.
 3. A reading larger than 64 MiB on its own is answered but not saved.
 4. A dropped reading is read again from the start of its log the next time it is asked for. The answer is the same as if it had been saved; only the time taken differs.
 5. When a process drops readings to keep under the size limit, it writes one line to its own log saying how much is saved and how many readings were dropped, at most once an hour, so a limit that is too small for the product is visible.
+
+All five rules are part of the follow-up, including the three its work item does not list (rules 3 to 5), and a review of it checks against all five.
 
 The limits are held in code, as [limits held in code](limits-held-in-code.md) records, and are changed by a revision of this record, not by configuration. Nothing here is written to disk: a restarted process starts with nothing saved and reads each log once from its start, as before the fix.
 
