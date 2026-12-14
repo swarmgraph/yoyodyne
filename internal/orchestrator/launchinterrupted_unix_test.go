@@ -212,6 +212,20 @@ func killedInLaunch(t *testing.T, config interruptedLaunch, store *runstate.Stor
 	return state
 }
 
+// afterKilled is when the restarted harness's clock starts: a minute after the
+// later of now and the last write the killed harness made. The killed harness
+// ran in its own process, whose clock started from that process's own start
+// (baseTime is a minute before each process starts), so this test's baseTime
+// can be minutes earlier than anything the child recorded when the test runs
+// late in a long suite, and a restart may not record times before them.
+func afterKilled(killed runstate.State) time.Time {
+	latest := time.Now().UTC()
+	if killed.UpdatedAt.After(latest) {
+		latest = killed.UpdatedAt
+	}
+	return latest.Add(time.Minute).Truncate(time.Second)
+}
+
 // interruptedAttempt is the operation's one attempt that was launched and has
 // no recorded ending, which is what a harness killed in its launch leaves.
 func interruptedAttempt(t *testing.T, operation runstate.RoutedOperation) runstate.InvocationAttempt {
@@ -314,7 +328,7 @@ func TestAHarnessKilledInALaunchOnThePrimarySettlesItBeforeLaunchingAgain(t *tes
 	var atLaunch []runstate.State
 	claude := restartedProvider(t, domain.BackendClaudeCode, store, &atLaunch)
 	codex := restartedProvider(t, domain.BackendCodex, store, &atLaunch)
-	clock := &pausingClock{now: baseTime.Add(time.Minute)}
+	clock := &pausingClock{now: afterKilled(killed)}
 	waits := 0
 	clock.onSleep = func() {
 		// Each wait is the restarted harness finding the provider still running.
@@ -413,7 +427,7 @@ func TestAHarnessKilledInALaunchOnTheAlternateStaysThereWithNoSecondSwitch(t *te
 	claude := restartedProvider(t, domain.BackendClaudeCode, store, &atLaunch)
 	codex := restartedProvider(t, domain.BackendCodex, store, &atLaunch)
 	restarted := waiting(routedPipeline(t, repository, worktreeRoot, store, tracker, claude, codex, interruptedLaunchSlots()),
-		&pausingClock{now: baseTime.Add(time.Minute)}, 6*time.Hour, time.Minute)
+		&pausingClock{now: afterKilled(killed)}, 6*time.Hour, time.Minute)
 	restarted.StateRoot = config.StateRoot
 
 	outcome, err := restarted.Run(context.Background(), tracker.Item.ID)
