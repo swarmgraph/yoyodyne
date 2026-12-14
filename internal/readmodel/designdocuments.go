@@ -415,8 +415,9 @@ func (d DesignDocuments) UpkeepLine() string {
 
 // Line is the reading in one line for `yoyo status`: how many documents need
 // an update and how many a review, the one that has waited longest, how many
-// contradict another document in the tree, and how many code files no part
-// description covers.
+// are held until epic mode ends and where each is named, how many contradict
+// another document in the tree, and how many code files no part description
+// covers.
 func (d DesignDocuments) Line() string {
 	var said string
 	switch {
@@ -436,9 +437,10 @@ func (d DesignDocuments) Line() string {
 		said += "; `yoyo document behind` lists them"
 	}
 	if d.EpicMode && d.WaitingForEpics > 0 {
-		said += fmt.Sprintf("; %d can be worked now and %d %s %s, because no open epic covers %s: %s",
+		said += fmt.Sprintf("; %d can be worked now and %d %s %s, because no open epic covers %s: %s; `yoyo document due` names %s with why, and the Design Documents page marks %s",
 			d.WorkableNow, d.WaitingForEpics, plural(d.WaitingForEpics, "is", "are"), doccoverage.HeldLabel,
-			plural(d.WaitingForEpics, "it", "them"), doccoverage.HeldReleaseAny)
+			plural(d.WaitingForEpics, "it", "them"), doccoverage.HeldReleaseAny,
+			plural(d.WaitingForEpics, "it", "each"), plural(d.WaitingForEpics, "it", "them"))
 	}
 	if d.ScopeProblem != "" {
 		said += "; " + d.ScopeProblem
