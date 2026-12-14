@@ -126,7 +126,8 @@ func TestReadDesignDocumentsDrawsTheTreeAtTheReadingsCommit(t *testing.T) {
 			t.Fatalf("state %q: held counts: not placed %d, lease %d, overview %d, queue %d", copied, reading.UnplacedHeld, byID["lease"].HeldBelow, byID["overview"].HeldBelow, byID["queue"].HeldBelow)
 		}
 		if line := reading.Line(); !strings.Contains(line, "2 can be worked now and 1 is held until epic mode ends, because no open epic covers it") ||
-			!strings.Contains(line, "`yoyo document update <name>`") {
+			!strings.Contains(line, "`yoyo document update <name>`") ||
+			!strings.Contains(line, "`yoyo document due` names it with why, and the Design Documents page marks it") {
 			t.Fatalf("state %q: the status line does not count the held document apart: %s", copied, line)
 		}
 

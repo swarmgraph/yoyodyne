@@ -49,8 +49,9 @@ func TestATurnSaysWhenTheContradictionsCouldNotBeRead(t *testing.T) {
 	}
 }
 
-// While epic mode is on, the count says how many contradicted documents no
-// open epic covers, each held until epic mode ends, and how one is released
+// While epic mode is on, the count names the contradicted documents no open
+// epic covers, each held until epic mode ends, apart from the ones the
+// document upkeep run revises, and says how one is released
 // (docs/designs/documents-pass.md, decision 16).
 func TestTheTurnsCountSaysWhichContradictedDocumentsAreHeldUntilEpicModeEnds(t *testing.T) {
 	t.Parallel()
@@ -69,13 +70,16 @@ func TestTheTurnsCountSaysWhichContradictedDocumentsAreHeldUntilEpicModeEnds(t *
 	}
 	prompt := provider.requests[0].Prompt
 	for _, want := range []string{
-		"maystart-part (against overview); queue-part (against queue, held until epic mode ends).",
-		"1 of them is held until epic mode ends, because no open epic covers it",
+		"The document upkeep run revises 1 of them. Those it revises that cover code: maystart-part (against overview).",
+		"1 of them is held until epic mode ends and is not revised until then, because no open epic covers it: queue-part (against queue).",
 		"`yoyo document update <name>`",
 		"an epic covering its code is named or extended",
 	} {
 		if !strings.Contains(prompt, want) {
 			t.Fatalf("the turn's count does not say %q:\n%s", want, prompt)
 		}
+	}
+	if strings.Contains(prompt, "maystart-part (against overview); queue-part") {
+		t.Fatalf("the turn's count names the held document among the ones the upkeep run revises:\n%s", prompt)
 	}
 }

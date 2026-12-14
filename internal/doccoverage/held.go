@@ -12,6 +12,11 @@ import "fmt"
 // HeldLabel is shown beside a held document's state.
 const HeldLabel = "held until epic mode ends"
 
+// HeldReason says why one document is held, in the terms of the inside test:
+// it answers no open epic or work item in one, and no work item in an open
+// epic touches the code it covers.
+const HeldReason = "no open epic covers it: it answers no open epic or work item in one, and no work item in an open epic touches the code it covers, so the document upkeep run does not revise it until epic mode ends"
+
 // HeldRelease says how one held document is released.
 func HeldRelease(id string) string {
 	return fmt.Sprintf("released when the operator runs `yoyo document update %s`, or when an epic covering its code is named or extended", id)

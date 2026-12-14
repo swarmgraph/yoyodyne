@@ -373,8 +373,10 @@ func listDocumentsDue(ctx context.Context, loaded documentMap, scope maystart.Sc
 		// the open epics, so it is held until epic mode ends and the scheduled
 		// pass does not settle it; HeldSays is that label and how it is
 		// released, in the words the Design Documents page uses.
+		// HeldReason says why, in plain words.
 		OutsideEpics bool   `json:"outside_epics,omitempty"`
 		HeldSays     string `json:"held_says,omitempty"`
+		HeldReason   string `json:"held_reason,omitempty"`
 	}
 	listed := make([]dueDocument, 0, len(due))
 	for _, standing := range due {
@@ -384,6 +386,7 @@ func listDocumentsDue(ctx context.Context, loaded documentMap, scope maystart.Sc
 			entry.OutsideEpics = !inside
 			if entry.OutsideEpics {
 				entry.HeldSays = doccoverage.HeldSays(standing.Document.ID)
+				entry.HeldReason = "held because " + doccoverage.HeldReason
 			}
 		}
 		listed = append(listed, entry)
@@ -409,7 +412,7 @@ func listDocumentsDue(ctx context.Context, loaded documentMap, scope maystart.Sc
 		if entry.OutsideEpics {
 			outside++
 			mark = ", " + doccoverage.HeldLabel
-			release = "\n  " + doccoverage.HeldRelease(entry.Document.ID)
+			release = "\n  " + entry.HeldReason + "\n  " + doccoverage.HeldRelease(entry.Document.ID)
 		}
 		fmt.Fprintf(stdout, "%s%s: %s%s%s\n  %s\n  %s%s\n", builtFirst(entry.Document), entry.Document.ID, entry.State, late, mark, entry.Document.Path, entry.Finding, release)
 	}

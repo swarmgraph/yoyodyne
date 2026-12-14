@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -1050,6 +1051,42 @@ func TestShippedDocumentationFitsTheBriefingBesideEverythingElse(t *testing.T) {
 	}
 	if !strings.Contains(bundle.Text, fmt.Sprintf("The shipped documentation is %d bytes across %d document(s) on disk.", bundle.ShippedDocumentationBytes, len(HarnessShippedDocumentation))) {
 		t.Errorf("the briefing does not record the set's size:\n%s", bundle.Text[len(bundle.Text)-2000:])
+	}
+}
+
+// The overview is the top of the document tree and links down to every
+// document, so a role briefed on this repository with nothing configured is
+// handed it whole, as what the product ships (docs/designs/documents-pass.md,
+// piece 6).
+func TestARoleBriefingOnThisRepositoryNamesTheOverview(t *testing.T) {
+	t.Parallel()
+
+	if !slices.Contains(HarnessShippedDocumentation, "docs/overview.md") {
+		t.Fatalf("docs/overview.md is not in the shipped documentation: %v", HarnessShippedDocumentation)
+	}
+	overview, err := os.ReadFile("../../docs/overview.md")
+	if err != nil {
+		t.Fatalf("read the overview: %v", err)
+	}
+	bundle, err := AssembleProduct(ProductRequest{RepositoryRoot: "../..", SpecificationsDirectory: "docs/product"})
+	if err != nil {
+		t.Fatalf("AssembleProduct() error = %v", err)
+	}
+	if !strings.Contains(bundle.Text, "### Shipped documentation: docs/overview.md") {
+		t.Fatalf("the briefing does not name the overview:\n%s", bundle.Text[:min(len(bundle.Text), 4000)])
+	}
+	// Its text is carried, not only its name: the first long line below its
+	// title is in the briefing.
+	_, body, _ := strings.Cut(string(overview), "\n# ")
+	line := ""
+	for _, candidate := range strings.Split(body, "\n") {
+		if len(candidate) > 60 {
+			line = candidate
+			break
+		}
+	}
+	if line == "" || !strings.Contains(bundle.Text, line) {
+		t.Fatalf("the briefing names the overview but does not carry its text %q", line)
 	}
 }
 

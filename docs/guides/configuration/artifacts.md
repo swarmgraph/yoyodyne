@@ -199,7 +199,9 @@ declares, and every other project is shown what it names and nothing else.
 `internal/contextbundle/product.go`, and that list, not this guide, is the
 record of which files are in it. This guide gives no count and copies no
 entries, because the list grows each time a guide is split out of a longer
-one. By kind, it holds `README.md`; the operator guides beside it on the
+one. By kind, it holds `README.md`; the overview at `docs/overview.md`, the
+top of the document tree, which links down to every document; the operator
+guides beside it on the
 conversation, on how work flows, on what comes back to you, on setting up,
 starting and stopping, and running and recovering the harness; the remaining
 single files those guides were split from; and the guides to working on yoyo
