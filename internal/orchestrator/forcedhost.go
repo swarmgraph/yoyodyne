@@ -75,7 +75,11 @@ func PreserveRunsOfForcedHost(ctx context.Context, store *runstate.Store, host F
 		if state.Status != runstate.StatusRunning || state.Worker == nil || state.Worker.PID != host.PID || state.RedeployStop != nil {
 			continue
 		}
-		if resumable(state) || owedUpdateContinuation(state) {
+		// A run whose record says how it is continued keeps that. A routed run
+		// whose launch has no recorded ending is not one: the forced session was
+		// working it, so it is given the stop like any other run at its step, and
+		// the session that comes back settles the launch before going on.
+		if saysHowItIsContinued(state) || owedUpdateContinuation(state) {
 			continue
 		}
 		switch state.Phase {

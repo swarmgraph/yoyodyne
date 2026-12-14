@@ -552,6 +552,50 @@ func (a *activeRun) routedDeveloper() bool {
 	return a.state.Routing != nil && a.state.Routing.Developer != nil
 }
 
+// launchInterruptedIsResumable reports a run whose process stopped inside a
+// developer launch on its slot's endpoint pair: still running at its developer
+// phase with its change preserved, and an open developer operation holding an
+// attempt with no confirmed ending, a switch whose destination has not ended,
+// or a launch recovery is waiting on. A process killed between reserving an
+// attempt and recording how it ended leaves exactly that, and nothing else on
+// the run says it may be continued.
+//
+// Taking such a run up is safe because the developer invocation it resumes
+// settles the operation's launch before anything else is launched
+// (beginDeveloperOperation's reconcileDeveloperOperation): a provider that may
+// still be running is waited for, one that stopped with no result is ended as
+// interrupted, and a reserved attempt that never began is launched under its
+// own identity. The operation, its switch, and every counter are read off the
+// record, so a restart neither spends nor gives back anything.
+func launchInterruptedIsResumable(state runstate.State) bool {
+	if state.Status != runstate.StatusRunning || state.Phase != runstate.PhaseDeveloping {
+		return false
+	}
+	if state.WorktreePath == "" || state.Branch == "" || state.BaseCommit == "" {
+		return false
+	}
+	if state.Routing == nil || state.Routing.Developer == nil {
+		return false
+	}
+	for _, operation := range state.Routing.Operations {
+		if operation.Role != domain.RoleDeveloper || operation.Completed != nil {
+			continue
+		}
+		if operation.Reconciling != nil {
+			return true
+		}
+		if sw := operation.Switch; sw != nil && sw.Progress != runstate.TransitionOutcomeRecorded {
+			return true
+		}
+		for _, attempt := range operation.Attempts {
+			if attempt.Ended == nil || attempt.Ended.Termination != runstate.TerminationConfirmed {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // updateRouting applies one routing change to the run's record and takes the
 // routing it wrote, so the run's next whole-record save is not refused as
 // stale. Only the routing is taken: everything else this process holds is
