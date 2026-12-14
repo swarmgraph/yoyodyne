@@ -11,22 +11,22 @@ covers:
     - internal/readmodel
     - internal/dashboard
     - internal/cli/document.go
-checked_at: 9dab362bb52aa9b78d3e89e728b5279ce19a7e1f
+checked_at: ff7ee5c6299366be2dc243ac7ba190a43fa32a2f
 built: partly built
 parent: documents-pass
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-14T03:07:31.030206Z
-    reason: 'yoyodyne-b31m1: decision 17 now has the page for one document show it formatted, with a switch to the text as written. It sets the pinned library, the HTML and link rules, and how links to other documents resolve, records what is not yet built, and adds the reviewer''s checks. Decisions 15 and 16 are unchanged.'
+    at: 2026-12-14T07:53:56.239111Z
+    reason: 'The reviewer''s note on the Raw/Formatted switch (yoyodyne-xty1c): the section said the Formatted and Raw views were not built. Read from the approved change 6073459003c0, which matches decision 17 as written. Built stays partly built because piece 10 is unfinished. Held until the switch item closes so the section is never ahead of main.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-14T03:07:31.030206Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5971, for document-5971.1 under the automatic approval policy
+    at: 2026-12-14T07:53:56.239111Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5998, for document-5998.1 under the automatic approval policy
 ---
 # Documents pass, what is shown: contradictions counted, documents held until epic mode ends, and the tree page
 
@@ -91,12 +91,12 @@ Rejected: formatting on the server in Go, because the project has no Go Markdown
 
 ## What is built
 
-Read at main e2734190, and for the Formatted view at main 9dab362b:
+Read at main e2734190, and for the Formatted view at the change for the Raw/Formatted switch (yoyodyne-xty1c), commit 6073459003c0, as it was approved for landing:
 
 - **Piece 8, contradictions counted (yoyodyne-pk98), is on main.** The question after a landing is in `internal/doccheck/contradiction.go`, the finding on the upkeep record in `internal/doccoverage/contradiction.go`, and the count in `internal/staleness`, the read model and each role's turn.
 - **Piece 9, the tree page (yoyodyne-e749), is on main**, with the page for one document at `/documents/<id>` and its reading at `/api/documents/<id>`.
 - **Piece 10, held until epic mode ends, is partly built.** The Design Documents page shows the label on a tree line and the split in its summary. `internal/cli/document.go` does not use the words, so `yoyo document due` does not yet show the label; status and each turn's count were not checked for it. What remains of piece 10 is the label and the held counts in `yoyo document due`, status and each turn's count, worked out in the read model rather than the page's script.
-- **The Formatted and Raw views (yoyodyne-b31m1) are not built.** At main 9dab362b the page for one document (`internal/dashboard/assets/document.js`) shows the text as written only, and no Markdown library is checked in. They are one build piece, admitted beside yoyodyne-b31m1: the pinned library with its record and license, the switch and the view in the address, the list of active document paths on `/api/documents/<id>`, and the link handling above.
+- **The Formatted and Raw views (yoyodyne-b31m1) are built by the Raw/Formatted switch (yoyodyne-xty1c), apart from the library itself, which the harness brings in.** The page for one document (`internal/dashboard/assets/document.js`) has the switch and keeps the view in its address; `/api/documents/<id>` carries the path and page address of every document in the tree at the same commit, worked out in the read model (`internal/readmodel/documenttree.go`); the page follows the link rules above; and the browser test (`internal/dashboard/browser/tests/documents.spec.js`) covers both views and the switch. The Markdown library, version 14.1.0, is a pinned outside file: its source record, beside it under `internal/dashboard/assets`, came in with that change, and the harness fetches the library and its license from the record once the record is on main. Until it has, or where the file does not match its record, the page shows Raw and says the Formatted view is not available, as `internal/dashboard/markdownlib.go` decides.
 
 The piece numbers are the documents pass's own, and that design's list of build pieces stays the one list.
 
