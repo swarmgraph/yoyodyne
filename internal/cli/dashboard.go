@@ -635,6 +635,7 @@ func (r dashboardReader) Throughput(ctx context.Context) (readmodel.Throughput, 
 	reading := readmodel.ReadThroughput(ctx, throughputSources(stateRoot, productID))
 	// The landed items are named from the tracker as the reading is made, as
 	// every item the page shows is; a tracker that cannot be listed marks them.
+	readmodel.Step(ctx, "naming the landed items from the tracker")
 	titles, _ := readmodel.ReadWorkItemTitles(ctx, standingSources(r.configPath))
 	reading.NameWorkItems(titles)
 	return reading, nil

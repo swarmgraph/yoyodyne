@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/readmodel"
+	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
 // slowReader is a read model whose standing build blocks until the test
@@ -339,5 +340,165 @@ func TestAStoppedReadingIsWaitedForUntilItsBuildEnds(t *testing.T) {
 	reader.release <- nil
 	if !w.server.standing.settled(make(chan struct{})) {
 		t.Fatal("the reading did not end once its build had")
+	}
+}
+
+// A build past its deadline is recorded as a failure naming the step it was
+// on, so the page says its reading failed rather than only that it is old. The
+// build is told to stop and still waited for, so no second build starts beside
+// it. What it returns once stopped, a half-built reading or the stop as its
+// error, is set aside: the deadline's failure stands beside the last whole
+// reading until the next build on schedule takes one. A first build past its
+// deadline refuses the request with the same failure.
+func TestABuildPastItsDeadlineIsRecordedAsAFailureNamingItsStep(t *testing.T) {
+	t.Parallel()
+	w := serve(t, stubReader{})
+	start := time.Date(2026, 12, 13, 13, 27, 0, 0, time.UTC)
+	clock := &heldClock{at: start, asleep: make(chan struct{}), tick: make(chan bool)}
+	standing := w.server.standing
+	standing.now = clock.now
+	standing.sleep = clock.sleep
+	standing.firstWait = time.Hour
+	standing.deadline = 20 * time.Millisecond
+	// The deadline passes when the test says so and never otherwise, so a
+	// build meant to finish in time does whatever the machine's speed.
+	passed := make(chan time.Time)
+	standing.after = func(time.Duration) (<-chan time.Time, func() bool) {
+		return passed, func() bool { return true }
+	}
+	// Each build takes what it does from the test: "whole" answers at once,
+	// "half" stops when told and returns the reading it had, and "stopped"
+	// stops when told and returns the stop as its error, as a build that
+	// noticed it at a tracker listing does.
+	// The plan is handed over unbuffered, so the test knows the build has
+	// named its step before it says the deadline has passed.
+	plans := make(chan string)
+	var mu sync.Mutex
+	builds := 0
+	standing.build = func(ctx context.Context) (any, error) {
+		mu.Lock()
+		builds++
+		build := builds
+		mu.Unlock()
+		readmodel.Step(ctx, "reading the named epics")
+		switch <-plans {
+		case "half":
+			<-ctx.Done()
+			return standingWith("half-built"), nil
+		case "stopped":
+			<-ctx.Done()
+			return nil, ctx.Err()
+		}
+		return standingWith(fmt.Sprintf("build %d", build)), nil
+	}
+	life, stop := context.WithCancel(context.Background())
+	t.Cleanup(stop)
+	standing.live(life)
+	want := "it had not finished after 20 milliseconds, the longest one reading is given, and it was reading the named epics"
+	ask := func() (int, answered, string) {
+		t.Helper()
+		response, body := w.get("/api/standing", bearer(w.server.Token()))
+		var got answered
+		if response.StatusCode == http.StatusOK {
+			if err := json.Unmarshal([]byte(body), &got); err != nil {
+				t.Fatalf("decode %s: %v", body, err)
+			}
+		}
+		return response.StatusCode, got, body
+	}
+	// overdue is a build's plan, with its deadline passing first where the
+	// plan is one that only ends once the build is told to stop.
+	overdue := func(plan string) {
+		t.Helper()
+		plans <- plan
+		if plan != "whole" {
+			passed <- time.Time{}
+		}
+	}
+	next := func(plan string) {
+		t.Helper()
+		clock.advance(15 * time.Second)
+		clock.tick <- true
+		overdue(plan)
+		<-clock.asleep
+	}
+
+	// The first build runs past its deadline and returns half a reading once
+	// stopped. The request is refused with the deadline's failure, before the
+	// build has ended and after.
+	standing.start()
+	overdue("half")
+	if status, _, body := ask(); status != http.StatusServiceUnavailable || !strings.Contains(body, want) {
+		t.Fatalf("a first build past its deadline: %d %s", status, body)
+	}
+	<-clock.asleep
+	if status, _, body := ask(); status != http.StatusServiceUnavailable || !strings.Contains(body, want) || strings.Contains(body, "half-built") {
+		t.Fatalf("after a first build past its deadline ended: %d %s", status, body)
+	}
+
+	// A whole reading is taken on schedule.
+	next("whole")
+	if status, got, body := ask(); status != http.StatusOK || got.Snapshot.Failure != "" || got.NotStartable[0].Title != "build 2" {
+		t.Fatalf("a whole reading: %d %s", status, body)
+	}
+
+	// A build past its deadline that returns half a reading once stopped, and
+	// one that returns the stop as its error, each leave the whole reading
+	// served with the deadline's failure beside it.
+	for _, plan := range []string{"half", "stopped"} {
+		next(plan)
+		status, got, body := ask()
+		if status != http.StatusOK || got.Snapshot.Failure != want || got.Snapshot.FailedAt == nil || got.NotStartable[0].Title != "build 2" {
+			t.Fatalf("after a build past its deadline that returned %q: %d %s", plan, status, body)
+		}
+	}
+
+	// The next build on schedule takes the next reading, and the failure goes.
+	next("whole")
+	if status, got, body := ask(); status != http.StatusOK || got.Snapshot.Failure != "" || got.Snapshot.FailedAt != nil || got.NotStartable[0].Title != "build 5" {
+		t.Fatalf("the reading after the failures: %d %s", status, body)
+	}
+}
+
+// heldLedger is a spend ledger that says when it is asked, and answers only
+// when the test lets it.
+type heldLedger struct{ asked, release chan struct{} }
+
+func (l heldLedger) Spend(runstate.SpendQuery) (runstate.SpendReport, error) {
+	l.asked <- struct{}{}
+	<-l.release
+	return runstate.SpendReport{}, nil
+}
+
+// The readings other than the standing name their steps too: a spend reading
+// past its deadline says it was pricing the event logs. The test passes the
+// deadline itself, once the ledger has been asked, which is after the reading
+// named that step, so the result does not depend on how fast the machine runs.
+func TestASpendReadingPastItsDeadlineNamesItsStep(t *testing.T) {
+	t.Parallel()
+	w := serve(t, stubReader{})
+	ledger := heldLedger{asked: make(chan struct{}), release: make(chan struct{})}
+	spend := w.server.spend
+	spend.firstWait = time.Hour
+	spend.deadline = 20 * time.Millisecond
+	passed := make(chan time.Time)
+	spend.after = func(time.Duration) (<-chan time.Time, func() bool) {
+		return passed, func() bool { return true }
+	}
+	spend.build = func(ctx context.Context) (any, error) {
+		return readmodel.ReadSpend(ctx, readmodel.SpendSources{Ledger: ledger}), nil
+	}
+	life, stop := context.WithCancel(context.Background())
+	t.Cleanup(stop)
+	spend.live(life)
+
+	spend.start()
+	<-ledger.asked
+	passed <- time.Time{}
+	response, body := w.get("/api/spend", bearer(w.server.Token()))
+	close(ledger.release)
+	want := "it had not finished after 20 milliseconds, the longest one reading is given, and it was pricing every event log of the last thirty days"
+	if response.StatusCode != http.StatusServiceUnavailable || !strings.Contains(body, want) {
+		t.Fatalf("a spend reading past its deadline: %d %s", response.StatusCode, body)
 	}
 }

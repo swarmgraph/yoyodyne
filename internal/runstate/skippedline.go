@@ -52,26 +52,45 @@ type SkippedLine struct {
 // shape of corruption an append-only log actually produces — and the record
 // after a tear is exactly the one nobody has seen yet.
 func scanLog(file io.Reader, maxLineBytes int, decode func(line []byte) error) ([]SkippedLine, error) {
+	skipped, _, err := scanLogFrom(file, maxLineBytes, logCursor{}, false, decode)
+	return skipped, err
+}
+
+// logCursor is how far a read of a log has got: the byte after the last line it
+// took, and how many lines and records came before that byte.
+type logCursor struct {
+	offset   int64
+	line     int
+	position int
+}
+
+// scanLogFrom is scanLog started at a cursor, for a reader already positioned
+// at its offset, returning where the read ended. With wholeLinesOnly, a last
+// line with no newline after it is left unread, and the cursor stops before it:
+// it is an append still being written, and a reader that comes back later reads
+// it whole then rather than setting half of it aside now.
+func scanLogFrom(file io.Reader, maxLineBytes int, at logCursor, wholeLinesOnly bool, decode func(line []byte) error) ([]SkippedLine, logCursor, error) {
 	reader := bufio.NewReaderSize(file, 64<<10)
 	var skipped []SkippedLine
-	var offset int64
-	line, position := 0, 0
 	for {
 		text, consumed, overlong, readErr := readLine(reader, maxLineBytes)
 		if readErr != nil && !errors.Is(readErr, io.EOF) {
-			return skipped, readErr
+			return skipped, at, readErr
 		}
 		if consumed == 0 {
 			// Nothing left to read: the file ended on its last newline.
-			return skipped, nil
+			return skipped, at, nil
 		}
-		start := offset
-		offset += consumed
-		line++
+		if wholeLinesOnly && errors.Is(readErr, io.EOF) {
+			return skipped, at, nil
+		}
+		start := at.offset
+		at.offset += consumed
+		at.line++
 		trimmed := bytes.TrimSpace(text)
 		if !overlong && len(trimmed) == 0 {
 			if errors.Is(readErr, io.EOF) {
-				return skipped, nil
+				return skipped, at, nil
 			}
 			continue
 		}
@@ -82,11 +101,11 @@ func scanLog(file io.Reader, maxLineBytes int, decode func(line []byte) error) (
 			problem = err.Error()
 		}
 		if problem != "" {
-			skipped = append(skipped, SkippedLine{Position: position, Line: line, Offset: start, Problem: problem})
+			skipped = append(skipped, SkippedLine{Position: at.position, Line: at.line, Offset: start, Problem: problem})
 		}
-		position++
+		at.position++
 		if errors.Is(readErr, io.EOF) {
-			return skipped, nil
+			return skipped, at, nil
 		}
 	}
 }
