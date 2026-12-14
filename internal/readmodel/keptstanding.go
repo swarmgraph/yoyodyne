@@ -2,11 +2,15 @@ package readmodel
 
 import (
 	"fmt"
+	"slices"
+	"sync"
 
 	"github.com/mason-bryant/yoyodyne/internal/epiccost"
 	"github.com/mason-bryant/yoyodyne/internal/epicprogress"
 	"github.com/mason-bryant/yoyodyne/internal/epicscope"
+	"github.com/mason-bryant/yoyodyne/internal/report"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
+	"github.com/mason-bryant/yoyodyne/internal/triage"
 )
 
 // What a surface that builds the standing every few seconds keeps between its
@@ -16,11 +20,14 @@ import (
 // The dashboard builds the standing every ten seconds. Each build decoded every
 // run record two or three times, the sweep log nine times, and the cost log
 // once for every open epic, which on a product with eight thousand runs took
-// about thirty seconds and kept most of a core busy. What each build says is
-// unchanged: a run record is kept only while its file is the one decoded, and
-// a log only while it is the same file grown by appending
-// (runstate/keptreading.go and runstate/keptlogs.go say why that is enough to
-// tell), so every build still reads what is on disk at the moment it reads it.
+// about thirty seconds and kept most of a core busy; pricing every run of
+// every named epic, ended ones included, was the largest part once the rest
+// was kept. What each build says is unchanged: a run record is kept only while
+// its file is the one decoded, a log only while it is the same file grown by
+// appending, and a run's price only while every file it was read from is
+// unchanged (runstate/keptreading.go and runstate/keptlogs.go say why that is
+// enough to tell), so every build still reads what is on disk at the moment
+// it reads it.
 
 // KeptReadings is what one surface keeps between its builds of the standing
 // over one product. The zero value is ready to use, and it is safe for
@@ -30,6 +37,13 @@ type KeptReadings struct {
 	runs   runstate.RecordMemo
 	sweeps runstate.KeptSweepLog
 	spend  runstate.KeptSpendLog
+	// reports, handlings, sessions and docket are the report pile, what
+	// became of each report, the watch log and the triage docket, each kept
+	// while its files are unchanged.
+	reports   keptFile[[]report.Report]
+	handlings keptFile[[]report.Handling]
+	sessions  keptFile[[]runstate.WatchTransition]
+	docket    keptFile[[]triage.Entry]
 }
 
 // RunRecordsDecoded is how many run records builds through k have read from
@@ -39,6 +53,15 @@ func (k *KeptReadings) RunRecordsDecoded() int {
 		return 0
 	}
 	return k.runs.Decoded()
+}
+
+// RunsPriced is how many runs builds through k have priced from their records
+// and logs, for the cost of a named epic, rather than taken from what was kept.
+func (k *KeptReadings) RunsPriced() int {
+	if k == nil {
+		return 0
+	}
+	return k.runs.Priced()
 }
 
 // SweepBytesDecoded and SpendBytesDecoded are how many bytes of the sweep log
@@ -88,9 +111,128 @@ func (k *KeptReadings) Over(sources Sources) Sources {
 	}
 	if records, ok := sources.Epics.(epicRecords); ok {
 		records.kept = k
+		records.stamps = runstate.NewFileStamps()
 		sources.Epics = records
 	}
+	if pile, ok := sources.Reports.(*runstate.ReportStore); ok && pile != nil {
+		sources.Reports = keptReports{pile, k}
+	}
+	if log, ok := sources.Sessions.(*runstate.WatchStore); ok && log != nil {
+		sources.Sessions = keptSessions{log, k}
+	}
+	if docket, ok := sources.Docket.(*runstate.DocketStore); ok && docket != nil {
+		sources.Docket = keptDocket{docket, k}
+	}
 	return sources
+}
+
+// keptFile is what one whole reading of a few files said, kept while every one
+// of them is unchanged, or still absent. These logs are read whole and parsed
+// whole, so a change anywhere in one reads it again; what is saved is every
+// build over logs nothing wrote to.
+type keptFile[T any] struct {
+	mu     sync.Mutex
+	stamps []fileState
+	value  T
+	held   bool
+	// reads is how many times the files were read rather than taken from what
+	// was kept.
+	reads int
+}
+
+type fileState struct {
+	stamp runstate.FileStamp
+	found bool
+}
+
+// read is the kept reading where the files at paths are unchanged since it
+// was taken, and otherwise read, kept where it read without error. The stamps
+// are taken before the read, so a file changed between the two is read again
+// next time.
+func (k *keptFile[T]) read(paths []string, read func() (T, error)) (T, error) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	stamps := make([]fileState, 0, len(paths))
+	stamped := true
+	for _, path := range paths {
+		stamp, found, err := runstate.StampFile(path)
+		stamped = stamped && err == nil
+		stamps = append(stamps, fileState{stamp, found})
+	}
+	if stamped && k.held && unchanged(k.stamps, stamps) {
+		return k.value, nil
+	}
+	k.reads++
+	value, err := read()
+	k.held = err == nil && stamped
+	k.stamps, k.value = stamps, value
+	return value, err
+}
+
+// unchanged reports two stampings of the same files agreeing on every file.
+func unchanged(was, now []fileState) bool {
+	if len(was) != len(now) {
+		return false
+	}
+	for index := range was {
+		if was[index].found != now[index].found || (now[index].found && !was[index].stamp.Same(now[index].stamp)) {
+			return false
+		}
+	}
+	return true
+}
+
+// keptReports is the report pile and its handlings read through k.
+type keptReports struct {
+	pile *runstate.ReportStore
+	kept *KeptReadings
+}
+
+func (r keptReports) List() ([]report.Report, error) {
+	reports, err := r.kept.reports.read([]string{r.pile.Path()}, r.pile.List)
+	return slices.Clone(reports), err
+}
+
+func (r keptReports) Handlings() ([]report.Handling, error) {
+	handlings, err := r.kept.handlings.read([]string{r.pile.HandlingPath()}, r.pile.Handlings)
+	return slices.Clone(handlings), err
+}
+
+// keptSessions is the watch log read through k.
+type keptSessions struct {
+	log  *runstate.WatchStore
+	kept *KeptReadings
+}
+
+func (s keptSessions) List() ([]runstate.WatchTransition, error) {
+	transitions, err := s.kept.sessions.read([]string{s.log.Path()}, s.log.List)
+	return slices.Clone(transitions), err
+}
+
+// keptDocket is the triage docket, its entries and the decisions that closed
+// them, read through k.
+type keptDocket struct {
+	docket *runstate.DocketStore
+	kept   *KeptReadings
+}
+
+func (d keptDocket) List() ([]triage.Entry, error) {
+	entries, err := d.kept.docket.read([]string{d.docket.Path(), d.docket.ClosurePath()}, d.docket.List)
+	return slices.Clone(entries), err
+}
+
+// LogsRead is how many times builds through k read the report pile, its
+// handlings, the watch log or the docket whole, rather than taking what was kept.
+func (k *KeptReadings) LogsRead() int {
+	if k == nil {
+		return 0
+	}
+	count := func(reads *int, mu *sync.Mutex) int {
+		mu.Lock()
+		defer mu.Unlock()
+		return *reads
+	}
+	return count(&k.reports.reads, &k.reports.mu) + count(&k.handlings.reads, &k.handlings.mu) + count(&k.sessions.reads, &k.sessions.mu) + count(&k.docket.reads, &k.docket.mu)
 }
 
 // keptSweeps is the sweep log listed through what was kept of it. The
@@ -119,5 +261,5 @@ func (k *KeptReadings) cost(e epicRecords, view epicprogress.View, epic epicscop
 	if err != nil {
 		return epiccost.Standing{}, fmt.Errorf("read the cost log: %w", err)
 	}
-	return epiccost.ReadFrom(e.stateRoot, e.product, store.Remembering(&k.runs), log, view, epic)
+	return epiccost.ReadFrom(e.stateRoot, e.product, store.Remembering(&k.runs).StampingWith(e.stamps), log, view, epic)
 }

@@ -1141,11 +1141,14 @@ func StoppageMover(run runstate.State, found *triage.Found, awaitingCarryOut boo
 // stopped, or published, more than once; the most recent run is the one that
 // describes where the work actually is. Use the store's start-time ordering:
 // maintenance of an older record must not make it the latest run.
+//
+// The runs are put in that order by their positions rather than by moving the
+// records, which are large: a reading asks this of every run kept several
+// times, and moving every record each time was most of what that cost.
 func latestPerItem(runs []runstate.State, matches func(runstate.State) bool) map[string]runstate.State {
 	latest := make(map[string]runstate.State)
-	ordered := append([]runstate.State(nil), runs...)
-	runstate.NewestFirst(ordered)
-	for _, run := range ordered {
+	for _, index := range runstate.NewestFirstOrder(runs) {
+		run := runs[index]
 		if !matches(run) {
 			continue
 		}

@@ -52,12 +52,33 @@ type CallPrices interface {
 type SpendPrices struct {
 	*runstate.Store
 	Lines []runstate.Spend
+	// byCall is Lines grouped by the call each line is recorded under, where
+	// the prices were made by NewSpendPrices; an epic prices many calls from
+	// one log, and finding each one's lines by reading every line was most
+	// of what that cost.
+	byCall map[string][]runstate.Spend
+}
+
+// NewSpendPrices prices runs from store and calls from lines, finding each
+// call's lines once.
+func NewSpendPrices(store *runstate.Store, lines []runstate.Spend) SpendPrices {
+	byCall := make(map[string][]runstate.Spend)
+	for _, line := range lines {
+		if line.BranchReviewID != "" {
+			byCall[line.BranchReviewID] = append(byCall[line.BranchReviewID], line)
+		}
+	}
+	return SpendPrices{Store: store, Lines: lines, byCall: byCall}
 }
 
 // PriceCall is known where at least one line is recorded under id and every one
 // carries a provider reported cost.
 func (p SpendPrices) PriceCall(id string) (float64, bool, error) {
-	kinds := runstate.KindsOf(p.Lines, func(line runstate.Spend) bool { return line.BranchReviewID == id })
+	lines := p.Lines
+	if p.byCall != nil && id != "" {
+		lines = p.byCall[id]
+	}
+	kinds := runstate.KindsOf(lines, func(line runstate.Spend) bool { return line.BranchReviewID == id })
 	return kinds.ReportedUSD, kinds.Calls > 0 && kinds.ReportedCalls == kinds.Calls, nil
 }
 
@@ -107,6 +128,7 @@ func (s Spend) WithPasses(wakes epicwake.Record, naming epicprogress.Naming) Spe
 func Of(view epicprogress.View, epic epicscope.Epic, prices Prices) Spend {
 	entry, _ := view.Entry(epicprogress.Of(epic))
 	var spend Spend
+	shared := view.RunsSharedBy()
 	for _, runID := range entry.RunsReserved() {
 		spend.Runs++
 		price, err := prices.PriceRun(runID)
@@ -117,7 +139,7 @@ func Of(view epicprogress.View, epic epicscope.Epic, prices Prices) Spend {
 		if !price.Complete() {
 			spend.UnknownRuns++
 		}
-		spend.KnownUSD += price.CostUSD / float64(max(1, view.RunSharedBy(runID)))
+		spend.KnownUSD += price.CostUSD / float64(max(1, shared[runID]))
 	}
 	calls, priced := prices.(CallPrices)
 	for _, call := range entry.CallsReserved() {
@@ -183,7 +205,7 @@ func ReadFrom(stateRoot string, product domain.ProductID, store *runstate.Store,
 	if err != nil {
 		return Standing{}, err
 	}
-	return standingOf(Of(view, epic, SpendPrices{store, log.Lines}).WithPasses(wakes, epicprogress.Of(epic)), epic.Budget, len(log.Unreadable)), nil
+	return standingOf(Of(view, epic, NewSpendPrices(store, log.Lines)).WithPasses(wakes, epicprogress.Of(epic)), epic.Budget, len(log.Unreadable)), nil
 }
 
 // standingOf is the spend beside its limit, with the cost log's skipped lines

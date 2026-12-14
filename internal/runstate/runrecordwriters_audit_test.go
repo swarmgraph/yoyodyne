@@ -64,6 +64,7 @@ var runRecordPathSites = map[string]string{
 	"(*Store).unreadableStale": "looks at the size and time of a record the run index holds as unreadable, to decide whether to read it again; it writes nothing",
 	"(*Store).unreadableAt":    "names the file of a record a listing could not read, so a surface can say where it is; it reads and writes nothing",
 	"(*RecordMemo).read":       "stamps a record's file to tell whether what an earlier reading decoded of it is still the file on disk, and otherwise reads it through load; it writes nothing",
+	"(*RecordMemo).keepPrice":  "names a run record's file so a kept price can be checked against the stamp the memo took before reading it; it reads and writes nothing",
 }
 
 // runRecordReplacers is every function allowed to call writeState.

@@ -4,6 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/execution"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -116,15 +121,18 @@ func TestABuildOfTheStandingDecodesOnlyTheRecordsThatChangedSinceTheLast(t *test
 	}
 }
 
-// A named epic's cost read through what was kept is the cost read afresh, and
-// a second build reads none of its run records again.
+// A named epic's cost read through what was kept is the cost read afresh. A
+// second build over unchanged records decodes none of its run records and
+// prices none of its runs again; once one run's log grows, that run alone is
+// priced again, and the cost said is the new one.
 func TestAnEpicsCostReadThroughWhatWasKeptIsTheCostReadAfresh(t *testing.T) {
 	t.Parallel()
 	b := costed(t, 1.25, 2.5)
-	want := b.readCosted()
 	kept := &KeptReadings{}
-	for build := range 2 {
-		before := kept.RunRecordsDecoded()
+	build := func() (decoded, priced int) {
+		t.Helper()
+		want := b.readCosted()
+		records, runs := kept.RunRecordsDecoded(), kept.RunsPriced()
 		epics := ReadStanding(context.Background(), kept.Over(b.sources)).Epics
 		if epics == nil || len(epics.Open) != 1 {
 			t.Fatalf("open epics: %+v", epics)
@@ -134,9 +142,25 @@ func TestAnEpicsCostReadThroughWhatWasKeptIsTheCostReadAfresh(t *testing.T) {
 		if string(got) != string(fresh) {
 			t.Fatalf("the epic read through what was kept is\n%s\nwant\n%s", got, fresh)
 		}
-		if decoded := kept.RunRecordsDecoded() - before; build > 0 && decoded != 0 {
-			t.Fatalf("a second build decoded %d run records for the epic's cost, want none", decoded)
+		return kept.RunRecordsDecoded() - records, kept.RunsPriced() - runs
+	}
+	if _, priced := build(); priced != 2 {
+		t.Fatalf("the first build priced %d runs for the epic's cost, want both", priced)
+	}
+	for range 2 {
+		if decoded, priced := build(); decoded != 0 || priced != 0 {
+			t.Fatalf("a build over unchanged records decoded %d run records and priced %d runs for the epic's cost, want none", decoded, priced)
 		}
+	}
+	store, err := runstate.NewStore(b.root, "yoyodyne")
+	b.must(err)
+	runID := strings.TrimPrefix(b.entry.Reservations[0].ID, "run:")
+	event, err := execution.NewEvent(runID, 2, hours(1), execution.EventRunCompleted, "claude-code",
+		map[string]any{"role": string(domain.RoleDeveloper), "session_id": "session-developer-2", "total_cost_usd": 4.0})
+	b.must(err)
+	b.must(store.AppendEvent(event))
+	if _, priced := build(); priced != 1 {
+		t.Fatalf("a build after one run's log grew priced %d runs for the epic's cost, want that run alone", priced)
 	}
 }
 
@@ -197,4 +221,62 @@ func TestOneReadingListsTheBranchesOnceForEveryRunItLooksAt(t *testing.T) {
 			t.Fatalf("with the listing refused = %v, %d runs were asked about on their own, want %d", refuse, repository.asked, wantAsked)
 		}
 	}
+}
+
+// A log read whole is read again only once its file changes: replaced,
+// appended to, or gone. A reading that failed is never kept.
+func TestALogReadWholeIsReadAgainOnlyOnceItsFileChanges(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "log.jsonl")
+	var kept keptFile[string]
+	fail := false
+	read := func() (string, error) {
+		if fail {
+			return "", errors.New("the log would not read")
+		}
+		content, err := os.ReadFile(path)
+		return string(content), err
+	}
+	agree := func(want string, reads int) {
+		t.Helper()
+		got, err := kept.read([]string{path}, read)
+		if err != nil || got != want || kept.reads != reads {
+			t.Fatalf("read() = %q, %v after %d reads of the file; want %q after %d", got, err, kept.reads, want, reads)
+		}
+	}
+	if err := os.WriteFile(path, []byte("one\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	agree("one\n", 1)
+	agree("one\n", 1)
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := file.WriteString("two\n"); err != nil {
+		t.Fatal(err)
+	}
+	file.Close()
+	agree("one\ntwo\n", 2)
+	agree("one\ntwo\n", 2)
+	replacement := path + ".new"
+	if err := os.WriteFile(replacement, []byte("three\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(replacement, path); err != nil {
+		t.Fatal(err)
+	}
+	agree("three\n", 3)
+	fail = true
+	if err := os.WriteFile(replacement, []byte("four\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(replacement, path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := kept.read([]string{path}, read); err == nil {
+		t.Fatal("a reading that failed was answered from what was kept")
+	}
+	fail = false
+	agree("four\n", 5)
 }

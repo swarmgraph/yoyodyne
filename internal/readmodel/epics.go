@@ -63,6 +63,9 @@ type epicRecords struct {
 	// kept, where set, is what the surface building the standing keeps between
 	// its builds, which the cost of each epic is read through (KeptReadings).
 	kept *KeptReadings
+	// stamps stamps each file once for the build the records were wired for,
+	// for checking the prices kept (runstate.FileStamps).
+	stamps *runstate.FileStamps
 }
 
 // NewEpicRecords reads one product's records under a state root.

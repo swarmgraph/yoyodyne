@@ -1064,8 +1064,10 @@ func (v View) Precedes(naming Naming, runID string, startedAt time.Time) bool {
 // the runs made for the epic, those of items taken out since included.
 func (e Entry) RunsReserved() []string {
 	var runs []string
+	seen := make(map[string]bool)
 	for _, reserved := range e.Reservations {
-		if id, isRun := strings.CutPrefix(reserved.ID, runReservation("")); isRun && reserved.HeldBy != "" && !slices.Contains(runs, id) {
+		if id, isRun := strings.CutPrefix(reserved.ID, runReservation("")); isRun && reserved.HeldBy != "" && !seen[id] {
+			seen[id] = true
 			runs = append(runs, id)
 		}
 	}
@@ -1183,10 +1185,17 @@ func (e Entry) lastCheckBegun() (string, Reservation, bool) {
 // RunSharedBy is how many namings a run's start was reserved for: a document
 // may answer items of two epics, and its cost is then shared between them.
 func (v View) RunSharedBy(runID string) int {
-	shared := 0
+	return v.RunsSharedBy()[runID]
+}
+
+// RunsSharedBy is RunSharedBy for every run at once, by run: a caller that
+// asks it of each of a naming's runs reads every naming's reservations once
+// rather than once for each run.
+func (v View) RunsSharedBy() map[string]int {
+	shared := make(map[string]int)
 	for _, entry := range v.progress.Entries {
-		if slices.Contains(entry.RunsReserved(), runID) {
-			shared++
+		for _, runID := range entry.RunsReserved() {
+			shared[runID]++
 		}
 	}
 	return shared

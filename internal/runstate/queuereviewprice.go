@@ -343,10 +343,12 @@ func (s *Store) queueReviewsOf(state State) ([]queueReviewCharge, string, string
 
 // chargeQueueReviews adds to one run's price its part of every queue review of
 // its change. A run its own log cannot price stays unknown: a share of a review
-// added to nothing would read as all the run cost.
-func (s *Store) chargeQueueReviews(run *RunPrice, state State) {
+// added to nothing would read as all the run cost. It returns the review logs
+// it priced from, which is what a price kept between readings is checked
+// against (RecordMemo.keptPrice).
+func (s *Store) chargeQueueReviews(run *RunPrice, state State) (logs []string) {
 	if !run.Known() {
-		return
+		return nil
 	}
 	charges, events, problem := s.queueReviewsOf(state)
 	var missing []string
@@ -354,7 +356,9 @@ func (s *Store) chargeQueueReviews(run *RunPrice, state State) {
 		missing = append(missing, problem)
 	}
 	for _, charge := range charges {
-		scanned, err := s.memo.eventSpend(filepath.Join(events, mergeQueueEventLogName(charge.Stream)))
+		log := filepath.Join(events, mergeQueueEventLogName(charge.Stream))
+		logs = append(logs, log)
+		scanned, err := s.memo.eventSpend(log)
 		if err != nil || scanned.spend.Invocations() == 0 {
 			if charge.Sessioned {
 				reason := "its event log holds no invocation to price"
@@ -375,12 +379,28 @@ func (s *Store) chargeQueueReviews(run *RunPrice, state State) {
 		run.Tokens.Merge(scanned.tokens.part(charge.fraction()))
 	}
 	if len(missing) == 0 {
-		return
+		return logs
 	}
 	if run.Incomplete != "" {
 		missing = append([]string{run.Incomplete}, missing...)
 	}
 	run.Incomplete = strings.Join(missing, "; ")
+	return logs
+}
+
+// queueReviewFiles is the merge queue's files a run's share of its reviews is
+// read from: the queue's index marker and the run's own record of its charges.
+// None where the run's change was never admitted to a queue.
+func (s *Store) queueReviewFiles(state State) []string {
+	if state.MergeQueue == nil || s.stateRoot == "" {
+		return nil
+	}
+	queues, err := NewMergeQueueStore(s.stateRoot, s.productID)
+	if err != nil {
+		return nil
+	}
+	queue := filepath.Join(queues.Root(), state.MergeQueue.Key().directory())
+	return []string{filepath.Join(queue, queueReviewIndexMarker), filepath.Join(queue, queueReviewIndexName(state.RunID))}
 }
 
 // part is the split with its money and tokens taken at fraction and its
