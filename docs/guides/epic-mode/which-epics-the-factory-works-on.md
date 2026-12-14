@@ -422,7 +422,7 @@ is made, its entry in `epic-progress.json` keeps the commit it read and, for eac
 thing the epic's description asks, one answer: met, with where it looked; taken out
 by you, naming the item you took out; not met, with what is missing; or cannot be
 told, with why. An answer of taken out may give the item's identifier alone or begin
-with it, such as `yoyodyne-x1, its title`, and the identifier alone is kept; one that
+with it, such as `<item-id>, its title`, and the identifier alone is kept; one that
 names no item you took out is refused. A refused answer, including one from a session
 that did some of the epic's work, keeps nothing of the answer but why it was refused:
 status names it as the development manager's step with that reason, the harness files

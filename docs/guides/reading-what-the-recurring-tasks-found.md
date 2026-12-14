@@ -115,7 +115,7 @@ configured model where it does not, and the alternate where a failover answered
 model, or one that took no turn, has none.
 
 Under the header a pass says how long it stood due before it was taken —
-`fell due at 2026-09-29T16:43:47Z and waited 1h1m0s before it was taken` — and
+`fell due at 2026-09-29 09:43 PDT and waited 1h1m0s before it was taken` — and
 `--json` carries the due time as `due_at`. A pass waits while its role's
 conversation is taking another pass's turns, or while every firing a session
 takes at once is in flight; firings of different roles are taken side by side,
@@ -136,8 +136,8 @@ before passes carried these says neither.
 A pass handed the work waiting in its role's conversation says under its header
 what it was handed, in the order it was handed it, with each item's priority and
 whether it was taken — `handed 4 items of the work waiting in the architect's
-conversation, in order: yoyodyne-ifd.414.1 (P0) NOT TAKEN — no reason given;
-yoyodyne-ab2 (P0) taken; …` — and `--json` carries it as `delivered`. The role's
+conversation, in order: <item-id> (P0) NOT TAKEN — no reason given;
+<item-id> (P0) taken; …` — and `--json` carries it as `delivered`. The role's
 account says which items it left and why in its `left` entries; an item it
 neither acted on in the tracker nor named in a finding it acted on is not taken.
 A pass recorded before passes carried this, and a program manager instance's
@@ -269,7 +269,7 @@ for a conversation and work waiting on a step only a person can take, because
 what the line carries of each is the work item and its marker, which hold no
 time. The
 section lists at most twenty and counts the rest, and says so when the line
-could not be read whole. Until yoyodyne-ifd.430.31 her sweep was told to check
+could not be read whole. Her sweep was once told to check
 what appears to wait on you without needing you, and was shown only her own
 docket: owed steps, other roles' escalations, unresolved directives, and
 publications named as yours were out of her sight. The section asks what her
@@ -337,7 +337,7 @@ kept. If it still only defers one, the pass's record says so by name. At most
 ten items hold a pass at once, the release items first and then the priority 0
 items longest waiting first; the rest are handed to the next pass. A reading the tracker or Git would not give is said in the pass's
 message and on its record, and holds the pass to nothing. This is the operator's
-direction of November 7, 2026, that a priority 0 item waiting more than seven
+direction that a priority 0 item waiting more than seven
 days is acted on or explained rather than deferred again.
 
 **A pass of a role that owns documents decides the changes proposed to them,
@@ -386,7 +386,7 @@ These outcomes look similar in a listing and are not the same thing:
   into a new build, it is not counted as failed and is tried again at once —
   and one whose process died carrying it —
   a watch session killed mid-pass, which writes nothing at all, as the
-  factory-flow instance's first pass was on 2026-09-26 — is found by the next
+  factory-flow instance's first pass once was — is found by the next
   pull that considers the instance, once the claim has stood five minutes with
   no ending and no turn in flight, and recorded then, starting when the pass was
   taken. `--json` marks each with `missed`, carrying the `trigger` (`schedule`,
@@ -439,7 +439,7 @@ These outcomes look similar in a listing and are not the same thing:
   took are on the record rather than thrown away over the shape of the reply.
 
 **A task that fails before its first turn twice in a row is raised rather than
-left in this log.** From 06:39Z on 2026-09-26 every development manager sweep
+left in this log.** Once, every development manager sweep
 was refused before its first turn, six times in a row, and every triage
 decision those sweeps would have made waited a day; the only account was one
 line per firing here, and it was found by somebody reading the log. So from the

@@ -60,7 +60,7 @@ started the supervisor for yoyodyne as pid 48211, logging to …/projects/yoyody
   slack: running as pid 48214, logging to …/projects/yoyodyne/state/slack/sink.log
   dashboard: running as pid 48216, serving at http://127.0.0.1:8765/ (ready since 2026-09-29 10:00 PDT), its token in …/projects/yoyodyne/state/dashboard/token, which `yoyo dashboard token` prints, logging to …/projects/yoyodyne/state/dashboard.log
   scheduler: running as pid 48215, logging to …/projects/yoyodyne/state/scheduler.log
-  maintenance: the supervisor's own pass, every 10m0s; next at 2026-09-29T17:10:00Z
+  maintenance: the supervisor's own pass, every 10m0s; next at 2026-09-29 10:10 PDT
 stop it with `yoyo stop`; `yoyo status` says how each part stands
 ```
 
@@ -88,7 +88,7 @@ lines, which read the same model:
 ```text
 Needs a human: nothing
 Waiting on the harness (1):
-  the scheduler service is degraded: died 6 times within 2m0s of being started, most recently at 2026-09-19T12:03:00Z, so it is left down — the harness's — the supervisor has stopped restarting it; fix the cause, then `yoyo stop` and `yoyo start` bring it back, or start the part by hand and the supervisor takes it back
+  the scheduler service is degraded: died 6 times within 2m0s of being started, most recently at 2026-09-19 05:03 PDT, so it is left down — the harness's — the supervisor has stopped restarting it; fix the cause, then `yoyo stop` and `yoyo start` bring it back, or start the part by hand and the supervisor takes it back
 ```
 
 A part that cannot be started at all — the Slack service with this product's
@@ -163,7 +163,7 @@ for the history of the job it replaces:
 - **`AbandonProcessGroup` is true.** The parts the supervisor starts are sessions
   of their own and survive it by design, to be reattached by the next one; a
   launchd job without this setting tears down its whole process group when it
-  exits, which on 2026-09-03 killed every watch session and Slack sink the old
+  exits, which once killed every watch session and Slack sink the old
   maintenance job had started, 77 times.
 - **`KeepAlive` restarts it only after an unsuccessful exit.** `yoyo stop` stops
   the supervisor cleanly and it stays stopped; a crash is restarted by launchd.
@@ -246,7 +246,7 @@ ran a script every ten minutes that started and restarted the scheduler,
 restarted the Slack sink, started the dashboard, ran `yoyo reconcile`, and
 rebuilt `./bin/yoyo` after a landing. Beside a supervisor it is a second manager of
 the same processes, and the two start, kill, and restart them against each
-other: on 2026-09-26 its bounce-when-idle step killed the watch 32 times,
+other: on one day its bounce-when-idle step killed the watch 32 times,
 cancelling the pulls and recurring passes in it. So `yoyo start` — and the
 foreground supervisor, whichever starts first — boots that job out of launchd
 and removes its property list from `~/Library/LaunchAgents`, and says so:
@@ -333,7 +333,7 @@ the part is doing:
   first record and never from when the binary was written, so builds landing
   every few minutes while the scheduler is behind leave its deadline where it
   was; counting from the binary's write time is what let the scheduler stay
-  behind all of November 27, 2026. The timing is kept in the supervisor's record,
+  behind for a whole day. The timing is kept in the supervisor's record,
   so a supervisor that restarts, as it does onto every build installed, carries
   on the same deadline. Until the deadline, the scheduler's line says since when
   it has been behind and by when it is to move. A scheduler that has not begun
@@ -401,8 +401,8 @@ binary, so exactly one copy runs and it is on the build just deployed; a stop
 whose process is still there at the end of the stop's bound says so in the
 part's `redeploy` line, except the scheduler's, which is forced at that point
 as [moving onto a deployed build](#starting-the-product-and-stopping-it) says. `yoyo stop` waits the same way for each process it
-stops. Until the fix that made the supervisor collect the parts it stops
-(yoyodyne-ifd.434.19), nothing collected a stopped sink: the launcher
+stops. Before the supervisor collected the parts it stops,
+nothing collected a stopped sink: the launcher
 lets each part go without waiting on it, and the supervisor re-executes into a
 deployed build keeping its process, so every sink a deploy replaced stayed in
 the process table as an exited process, and every reading of which parts run
@@ -442,7 +442,7 @@ Services (supervisor running as pid 48211; the binary on disk is build 3d3d367a1
   slack: running as pid 48214, logging to …/projects/yoyodyne/state/slack/sink.log, on build 3d3d367a1b2c since 2026-09-28 09:40 PDT (restarted into a deployed build once)
   dashboard: running as pid 48216, serving at http://127.0.0.1:8765/ (ready since 2026-09-28 09:40 PDT), its token in …/projects/yoyodyne/state/dashboard/token, which `yoyo dashboard token` prints, logging to …/projects/yoyodyne/state/dashboard.log, on build 3d3d367a1b2c since 2026-09-28 09:40 PDT (restarted into a deployed build once)
   scheduler: running as pid 48215, logging to …/projects/yoyodyne/state/scheduler.log, on build 1a2b3c4d5e6f since 2026-09-27 20:56 PDT; on build 1a2b3c4d5e6f, behind the deployed 3d3d367a1b2c; the watch restarts itself into it as soon as it is installed, winding down the runs it hosts under execution.redeploy_drain_limit and pausing the rest with their work kept, and is restarted into it by the supervisor if it has not begun its move within 15 minutes of falling behind, or has not restarted five minutes past its limit for winding down (thirty while it waits out a promotion or a document landing)
-  maintenance: the supervisor's own pass, every 10m0s; last pass at 2026-09-28T16:30:00Z (4 step(s) ran, 2 skipped, 0 failed); next at 2026-09-28T16:40:00Z
+  maintenance: the supervisor's own pass, every 10m0s; last pass at 2026-09-28 09:30 PDT (4 step(s) ran, 2 skipped, 0 failed); next at 2026-09-28 09:40 PDT
 ```
 
 The `supervisor:` line says when the supervisor started and why: its launch

@@ -53,7 +53,7 @@ and a project whose `.yoyodyne` is checked in gives that worktree a copy of the
 configuration — so every verb here, run from inside it, used to resolve the
 repository to the worktree itself, a directory under `execution.worktree_root`,
 and refuse with `repository and worktree roots must not contain one another`
-(reported twice on 2026-08-19 and fixed in `yoyodyne-ifd.335`). Now `yoyo
+(reported twice before it was fixed). Now `yoyo
 reconcile`, `yoyo cost`, `yoyo directive`, `yoyo pause`, `yoyo resume`, `yoyo
 run`, `yoyo review`, and `yoyo chat` run from inside a worktree the harness
 manages address the checkout that worktree was added from — the primary
@@ -249,7 +249,7 @@ holds: the queue consumes the request's auto-merge as it takes it, and the
 request stays open until the queue lands it, so the harness asks the forge
 whether the request is in the queue before it reads an open request with no
 auto-merge as dropped, and a forge that does not answer that leaves the merge
-queued for the next sweep. On 2026-09-27, the morning after main gained a merge
+queued for the next sweep. The morning after main gained a merge
 queue, pull requests 832 and 834 were each handed to a person as dropped while
 the queue was landing them.
 
@@ -268,8 +268,8 @@ the queue was landing them.
   hosts it, beside the usage-limit continuations: the promotion finds the target
   moved, replays the change onto it, runs the checks again, gets a fresh
   independent review, and queues the merge again. That is a lost race, and like
-  every lost race it is never handed back for being one: the replay's own gate
-  charges `execution.integration_retries_before_reconciliation` if the replayed
+  every lost race it is never handed back for being one: the replay's own checks
+  charge `execution.integration_retries_before_reconciliation` if the replayed
   change stops on the change. Only a run that cannot be replayed at all is
   handed back. `yoyo reconcile
   --json` carries what each came to under `updates`. Where the moment is wrong
@@ -303,10 +303,10 @@ the queue was landing them.
   required check red on main itself, or flaky there, which every merge queued
   behind this one meets too. **It is filed as the target's only once the harness
   has confirmed it is.** A check that names no file can still be the change's:
-  a test runner that reports failures per package annotates nothing, and on
-  2026-09-29 pull request 907 failed the build on a test in a package its own
+  a test runner that reports failures per package annotates nothing, and once
+  pull request 907 failed the build on a test in a package its own
   change added, was filed as main's failure, and had its approved merge
-  withdrawn while `make test` passed on main (yoyodyne-c02). So before filing,
+  withdrawn while `make test` passed on main. So before filing,
   the harness asks the forge how the same check ended on the commit the target
   branch points at. Red there too, it is the target's. Passing there, it is the
   change's. Where the forge cannot say — the read fails, or the check has not
@@ -350,9 +350,9 @@ the queue was landing them.
   failures are jobs the forge ended itself is neither of those: the jobs are
   run again on the same head, at most twice, with the wait standing meanwhile,
   and a job ended again past that, or one the forge will not run again, is
-  handed back as below, saying the forge ended it. Until filing a red forge
-  check as the target's own failure (yoyodyne-m5p) this case was handed back
-  like the one below, and on 2026-09-28 a red adoption check on main made pull
+  handed back as below, saying the forge ended it. Until a red forge
+  check could be filed as the target's own failure, this case was handed back
+  like the one below, and once a red adoption check on main made pull
   request 863 a hand step.
 - **Anything else red** — a failing check whose annotations name a file the
   change touches, or a check on a level head found to be the change's as the
@@ -407,8 +407,8 @@ checks fail is handed to the development manager with it, as the failing
 check's output on the stopped run. A developer run does not
 reach the forge at all — its sandbox refuses `github.com` and `api.github.com` —
 so this record is what a run given the item works from, and nothing on the item
-asks it to fetch anything; until yoyodyne-ifd.429.35 the hand-back said the
-forge's log would say why, and on 2026-09-28 the two logs behind pull requests
+asks it to fetch anything; the hand-back once said the
+forge's log would say why, and then the two logs behind pull requests
 863 and 866 had to be read by a person. Where the forge will not let the
 harness's token read a job's log, or run a job again, the item says so in the
 forge's words and names granting that access as the operator's: reading a log
@@ -598,7 +598,7 @@ carried through its replay, its checks, and its review by the same run.
 hand.** A promoted, approved run whose record holds its pull request with no
 merge queued, none dropped, and no account of anything going wrong is a merge
 nobody made — every merge a run asks for leaves one of those marks, whichever
-way the forge answers. Until yoyodyne-ifd.429.31 that state was named as the
+way the forge answers. That state was once named as the
 operator's, and its only exit was a person merging the request on the forge.
 Now it is put on the development manager's docket the moment it is recorded,
 rather than after `triage.stuck_merge_age`, since nothing is waiting on the
@@ -610,7 +610,7 @@ forge and no amount of time changes it, and she decides it one of two ways:
   branch's promotion lease — and records as a queued merge, which the next
   sweep settles like any other. It spends the publication's one re-arm, so a
   later drop of the same request is an escalation. It is refused, naming the
-  gate and spending nothing, where the request's head is behind its target, a
+  check that refused it and spending nothing, where the request's head is behind its target, a
   check on its head is failing, the forge's merge state names something only a
   person can supply, or the checks could not be read.
 - **A re-run**, which hands the change back for a fresh run, started from the
@@ -631,7 +631,7 @@ Neither waits on anybody typing a verb. A watching `yoyo work` session carries
 the re-arm out itself on its next pull — outside the developer slots, since it
 is one merge request rather than a run, and not while the operator's pause or
 the intake hold stands — and fires the re-run as it fires any other. A refused
-arming is written onto the item's triage record naming the gate, and the
+arming is written onto the item's triage record naming what refused it, and the
 publication's docket entry comes back onto the development manager's docket
 carrying it, ahead of the rest, even though her re-arm decision had settled that
 entry. A temporary refusal is attempted again only once it has cooled, and a
@@ -646,13 +646,13 @@ that stopped before it promoted, such as one refused at a
 [diverged target](git-maintenance-and-a-diverged-target.md#unwedging-a-target-branch-that-diverged-from-the-forge) —
 is attempted at the next pull like any other. It is refused with the reason,
 which names the re-run or an escalation as the decision that applies. This is
-a permanent gate: no later pull retries it until she records a new decision.
+a permanent refusal: no later pull retries it until she records a new decision.
 A re-arm never brings a
 head up to date: it makes the merge request the reviewer's verdict authorized,
 on the head that verdict saw. A head behind its target, or in conflict with it,
-is refused, and the fallback is a re-run. Until yoyodyne-edi the watch passed
+is refused, and the fallback is a re-run. The watch once passed
 this case over without a word, and it hid every re-arm refusal from the
-docket. On 2026-09-28 that is how two re-arm decisions sat unexplained for a
+docket. That is how two re-arm decisions sat unexplained for a
 day. [The account](../history/diagnoses/yoyodyne-edi-rearms-never-carried-out.md) covers
 both.
 
@@ -670,7 +670,7 @@ had handed it back, the consumed branch deleted, and the docket entry closed as
 `Publication outstanding` line on the item all clear together, and the item gets
 one note saying what was settled and which line it replaces. That is the lever
 behind the sentence in [how work flows](work/choosing-the-work.md#what-holds-an-item-whose-run-stopped)
-that a hold lifts by the publication being settled, which until yoyodyne-ifd.357
+that a hold lifts by the publication being settled, which once
 had nothing behind it. A publication the remote still refuses stays exactly
 where it was — the publication record keeps the account the run wrote, which
 is the line on the item. Its settlement finding records what the remote refuses
@@ -681,7 +681,7 @@ succeeds, its saved finding is revisited independently of publication selection:
 failed finding delivery or a failed clearing save is retried under the run's
 lease, without keeping the publication outstanding or delivering the note twice.
 The eight held requests PR
-497 merged on 2026-09-13 are
+497 merged are
 the case this was built on: confirmation then required the remote tip to carry
 exactly the promotion's content, which only the last merge of a batch does, so
 all eight settled as unconfirmed and stayed that way until this could re-ask.

@@ -189,7 +189,7 @@ first build starts when the dashboard does. A request that arrives before any
 build has finished waits four seconds at most, and is then refused saying how
 long the first build has been under way, and the page asks again. A reading
 nobody has asked for in five minutes stops being built until somebody asks
-again, when it is served with its age while the next one is taken. Until yoyodyne-ifd.432.16 every poll of every tab rebuilt the
+again, when it is served with its age while the next one is taken. Every poll of every tab once rebuilt the
 standing from the whole tracker listing and every run record: at a load average
 of 117 one build took 6.4 seconds, and under more load it passed the tracker's
 thirty-second timeout and the page hung or showed errors exactly when the
@@ -626,7 +626,7 @@ log, and what it could not apply — the person, and why, with the command that
 stores a missing token — is recorded on its own record (`access_problems`),
 said on its line under **Services** on `yoyo status` beside its health, and
 given by `yoyo doctor` as a `dashboard-access` warning, until a later re-read
-applies it. Until yoyodyne-ifd.434.33 all of this was read once, as the
+applies it. All of this used to be read a single time, as the
 dashboard started, and an operator bound after that was refused until somebody
 restarted it by hand.
 

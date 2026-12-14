@@ -55,7 +55,7 @@ the reissued attempt continues the same change rather than starting it over. A
 review that was declined is simply asked for again once the limit resets,
 without redeveloping the change or spending a repair attempt.
 
-The recorded reset is an upper bound on the wait rather than a gate on it. A run
+The recorded reset is an upper bound on the wait rather than a time it must reach. A run
 sleeps `execution.usage_limit_unknown_reset_pause` — thirty minutes by default —
 or the time left to the deadline, whichever is shorter, and then reissues the
 attempt: the reissue *is* the probe. A reset time is a claim about the provider,
@@ -70,7 +70,7 @@ on the same item, and [`yoyo reconcile`](recovering-interrupted-runs.md), which
 continues such a run itself once its recorded deadline has passed and no
 process holds its lease — in the same worktree and developer session, through
 the same continuation `yoyo run` makes, with the run's record saying the sweep
-did it. Until yoyodyne-ifd.428.5 the verb was the only continuation, and a run
+did it. Before the sweep did this, the verb was the only continuation, and a run
 nobody typed it for had exactly the shape of
 [a stopped provider nothing continued](when-a-provider-stalls.md):
 no live process, no ending, a developer slot held and the in-flight guard
@@ -171,7 +171,7 @@ every role**, and that is said as a state rather than as one more refusal: it
 heads [the four lines](what-waits-on-you.md#what-is-printed-above-and-under-the-four-lines)
 with the reset the provider named, it is on the attention line as your move,
 and the channel [says it again while it stands](reporting/reporting-into-slack.md#the-provider-holding-every-role).
-It is the message that was missing between 2026-09-08 and 09-13, when 134
+It is the message that was missing once, when 134
 refusals were each said once and nothing said that all five agents were on the
 one model being refused, with nothing to fail over to, for five days. A
 refusal a later served turn on the same account and model has disproved is not
@@ -192,8 +192,8 @@ every developer's turn ends on — the developer's alternate where failover name
 one, and each model `execution.developer_models` maps a label to as well — it
 chooses nothing: no item is pulled and no recorded triage decision is carried
 out. It reads the record rather than remembering it, so a session started inside
-a window honours it from its first poll. That is what was missing on
-2026-09-23, when the maintenance pass restarted the watch repeatedly inside a
+a window honours it from its first poll. That is what was missing
+once, when the maintenance pass restarted the watch repeatedly inside a
 `seven_day` window and each fresh session pulled new items into the same
 refusal: one limit, twelve failed runs.
 
@@ -256,9 +256,9 @@ first pull past that time; the watch shows it waiting for provider capacity
 with when it is next tried.
 
 **A served turn clears the window before its reset.** A quoted reset is a claim
-about the provider, and capacity bought mid-window makes it stale: on 2026-09-24
+about the provider, and capacity bought mid-window makes it stale: once
 the operator added capacity a day into a `seven_day` window, every turn after
-that was served, and the record went on quoting 09-27. So every invocation the
+that was served, and the record went on quoting a reset three days off. So every invocation the
 provider serves — a developer attempt, a review with a verdict, a conversation
 turn — writes the account and model it was served on to
 `projects/<product>/state/capacity-served.json` under the state root, and every
@@ -321,7 +321,7 @@ crash from retrying straight back into a window that is still closed.
 deadline, and it overrides nothing else:
 
 ```sh
-./bin/yoyo resume yoyodyne-ifd.53
+./bin/yoyo resume <item-id>
 ```
 
 (With no work item named it is the other half of
@@ -450,14 +450,14 @@ answered by it and relaunches nothing.
 
 ## Waiting out a provider nobody can reach
 
-The operator's directive of 2026-09-18, verbatim: *"I don't want a run killed
+The operator's directive, verbatim: *"I don't want a run killed
 just because the network is flaky, the laptop is asleep, or I need to re-auth a
 session."* Until then a run whose provider invocation failed on an expired login
 or an unreachable API was read as a transient death: it spent its two relaunches
 on an answer no relaunch could change, was recorded as blocked with its work
 preserved, and went on the development manager's docket. A dispatch refused at
 the availability check failed outright and counted toward the intake brake.
-From 2026-09-17 18:17 local the Claude Code login on the operator's machine had
+Once, the Claude Code login on the operator's machine had
 expired; three runs blocked in a row, the brake tripped, every recurring pass
 recorded 0 turns, and the maintenance job restarted the watch 158 times. Nothing
 told them. They learned by asking, three days later.
@@ -497,7 +497,7 @@ process's prose when there is no terminal — its stderr, or plain text on stdou
 where the stream should have been: a CLI that refuses an expired login before
 writing any envelope says so there, and an attempt that died so used to end as
 a process failure nobody classified — relaunched, spending the budget, and
-blocked, the 2026-09-17 stall replayed. Prose is read by both adapters, only
+blocked, the stall above replayed. Prose is read by both adapters, only
 for those two refusals, and only when the stream ended without a terminal,
 stderr first; a terminal the provider did write is never second-guessed by its
 diagnostics, and a process that died any other way stays the failure it was.
@@ -531,7 +531,7 @@ What the wait costs is nothing, and that is the whole of the rule:
   worktree, and developer session are kept, and the stoppage is docketed for
   the development manager, whose repair-continue picks it up in its own
   worktree and session. Until then `yoyo run <beads-id>` resumes it as above.
-  Before the sweep settled every park nothing continues (yoyodyne-ifd.428.49), such a run held its developer slot until somebody
+  Before the sweep settled every park nothing continues, such a run held its developer slot until somebody
   typed the command.
 - **The scheduler dispatches nothing into it.** A dispatch the provider turned
   away counts toward nothing — not the brake, not the docket, not the session's

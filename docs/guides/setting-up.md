@@ -141,7 +141,7 @@ tracker moved to that home from `steveyegge/beads` and its released modules
 still declare the old path, so `go install` of a path under the new home fails
 on the mismatch, and a bare `go install` of the old one takes a build its own
 documentation calls unsupported — which is what turned every pull request here
-red on 2026-09-05. [The diagnosis](../history/diagnoses/yoyodyne-ifd-125-6-beads-home.md)
+red once. [The diagnosis](../history/diagnoses/yoyodyne-ifd-125-6-beads-home.md)
 has the evidence. `yoyo setup` hands you the same command, since setup does not
 install `bd`.
 
@@ -220,7 +220,7 @@ warning  failover               every agent runs on one model, opus on claude-co
 ```
 
 Nothing about it stops a run today. What it costs is paid the day that model's
-window closes: on 2026-09-08 the seven-day limit on the one model all five
+window closes: once, the seven-day limit on the one model all five
 agents ran on closed with a reset five days off, no agent named an alternate,
 and the harness waited the whole window out. [Failover](configuration/recovery.md#serving-a-turn-from-a-permitted-alternate-model)
 had shipped, off by default so that each agent's alternate is a choice somebody
@@ -230,7 +230,7 @@ once any agent names an alternate, or the agents run on more than one model,
 and the healthy line says how far the cover goes.
 
 **Every reporting finding is a warning too**, and deliberately so: reporting is an
-observation and never a gate, so a sink you never started, a workspace that is
+observation and never a check work waits on, so a sink you never started, a workspace that is
 down, and a token nobody stored all leave an installation that runs work exactly
 as it would have. They are still named, in full, with the command that ends each
 one — what the exit status refuses to do is fail a machine that works.
@@ -265,7 +265,7 @@ itself only asks `launchctl` and reads the files.
 `config-readers`.** The configuration finding says the build making the
 diagnosis reads the file; a part of the product started days ago runs the build
 it was started from, and a key a landing has added since is one that build
-refuses — the whole file, on every read. On 2026-09-28 the effort lines reached
+refuses — the whole file, on every read. On one day the effort lines reached
 the main checkout at about 11:10 AM Pacific while the dashboard ran a build
 from 4:36 PM two days earlier, and the dashboard showed nothing but `field
 effort not found in type config.agentDocument` until it was restarted at 1:28
@@ -401,7 +401,7 @@ hands you.
 every process the harness launches is given an environment built from an
 allowlist with credentials dropped from it — so none of the three reaches a
 provider invocation, a check, or a Git command. It used to: before
-`yoyodyne-ifd.408` an invocation inherited the harness's whole environment, so a
+the allowlist, an invocation inherited the harness's whole environment, so a
 key in a shell profile authenticated every one of them. An installation relying
 on that does not degrade when it stops working; the provider refuses its next
 run.
