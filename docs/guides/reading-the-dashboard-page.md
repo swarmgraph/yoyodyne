@@ -20,6 +20,12 @@ covers:
     - internal/readmodel/operatorwaits.go
     - internal/dashboard/server.go
     - internal/cli/dashboard.go
+    - internal/dashboard/acts.go
+    - internal/dashboard/token.go
+    - internal/dashboard/snapshot.go
+    - internal/dashboard/fixtureserver
+    - internal/dashboard/testdata/render.js
+    - internal/readmodel/decisions.go
 checked_at: 44f503cac6e0533205e40e4d11576f2e9a585ca6
 built: built
 parent: dashboard
@@ -35,7 +41,7 @@ changed:
 
 Part of: dashboard
 
-This guide is for an operator reading the dashboard's main page in a browser. It answers what the banner and the header say and how old the reading is, what each of the page's sections lists and in what order, how a section says it is loading, empty, failed or ready, how every distinction reads without colour, where the page's words come from, and what the pop-ups it opens for the month of spend, a work item, and what is waiting and on whom show. Starting the dashboard, its token and the other pages it serves are in [running the dashboard](running-the-dashboard.md); the decisions window and a program manager's report are still in [the operations guide](../operations.md#deciding-from-the-page).
+This guide is for an operator reading the dashboard's main page in a browser. It answers what the banner and the header say and how old the reading is, what each of the page's sections lists and in what order, how a section says it is loading, empty, failed or ready, how every distinction reads without colour, where the page's words come from, what the pop-ups it opens for the month of spend, a work item, and what is waiting and on whom show, how you approve, decline or ask from the page and with whose token, what a program manager's report card shows, and what the dashboard will and will not do. Starting the dashboard, its token and the other pages it serves are in [running the dashboard](running-the-dashboard.md).
 
 ## What the page presents
 
@@ -93,7 +99,7 @@ slowly or not at all`.
    whole and open when the page loads, its count in the section's heading.
    Each entry shows the command or the answers it takes, and an entry that is
    a decision the page can take carries **Approve**, **Decline**, and **Ask
-   about it first**, each opening [the decisions window](../operations.md#deciding-from-the-page)
+   about it first**, each opening [the decisions window](#deciding-from-the-page)
    at that decision. Where any decision waits, or the record of them could not
    be read, one button — *Read each decision whole and decide, one at a time* —
    opens the window on the first. With nothing waiting on the operator the
@@ -282,7 +288,7 @@ slowly or not at all`.
    uses, with the time in the reader's zone; when its last pass
    completed; when its report was written, or that it has written none; how
    many restart requests it has open; and a button that
-   [opens its current report](../operations.md#opening-a-program-managers-report).
+   [opens its current report](#opening-a-program-managers-report).
 12. **The operator's interventions** — shown only where any is recorded or
     the record could not be read: the last day and each of the last four
     weeks, in the lines `yoyo status` prints under the four lines
@@ -482,4 +488,345 @@ card was opened — which it says in a sentence with the key it was opened on;
 standing has not arrived. Every value on it reaches the page as JSON and is
 written as text, and no button on it does anything but open or close a pop-up.
 What waits on your own decision — an approve, a decline, or an answer — is
-decided from [a pop-up of its own](../operations.md#deciding-from-the-page); every other entry here is still acted on at the command line.
+decided from [a pop-up of its own](#deciding-from-the-page); every other entry here is still acted on at the command line.
+
+## Deciding from the page
+
+What the attention line names as yours, and a verb approves, declines, or
+answers, is put to you on the page one thing at a time. Who owns each entry is the line's
+answer and never the page's: the page lists only the line's own entries whose
+mover is you, opened into the records they carry. Today there are three kinds:
+
+- **A document waiting for your approval.** A document an owning role wrote in
+  its conversation, under an approval policy that is not automatic, waits there
+  until somebody approves or declines it, and the line carries it as a
+  `document-approval` entry: `document document-41.1, a revision of
+  v1-non-goals ("V1 non-goals") written by the Lead Product Manager in
+  conversation chat-…, waits for the operator's approval, since …`, under
+  `Needs a human` on `yoyo status` as well as on the page. Where the ownership
+  registry names you as its mover — a document that states the product's
+  intent: the brief, the goals, the non-goals, the operating rules — it is on
+  the page's list. It is decided by `yoyo chat --message "approve
+  document-41.1"` (`yoyo agent chat <agent> --message` for another agent's),
+  which the page's buttons carry out. A document waiting only because its
+  kind's approval setting asks for a person stays on the line as its owning
+  role's, and is not on the page's list; a document confirmed for publication
+  or held for sending is not waiting on anybody's approval, so it is on
+  neither, except that one confirmed and waiting for a person to put it in place
+  is on the line. Nor is a revision the harness holds back while another copy of the
+  same document is still being published: it is confirmed, or put to you,
+  once that copy lands or is handed back, and a revision the Lead Product
+  Manager marked consistent with intent is then approved as hers. Where one of
+  the product's documents does wait for you, the entry's reason names the
+  document — "a change to the operating rules that the Lead Product Manager
+  could not approve as consistent with intent, so it waits for the operator to
+  decide" — rather than calling every one a change to the fundamental goals.
+- **A change proposed to a document**, where the line names you: a change to
+  the brief or the goals that changes their intent or does not say. It is
+  decided by `yoyo amendment approve` and `decline`, and where its owner
+  argued it on a recurring pass the page shows what the owner recommended. An
+  ordinary proposed change is the owning role's to move, as its entry on the
+  line says, and is not on the page's list.
+
+- **A question a role stopped to ask you**, a `concern` on the line. It is
+  answered in the role's conversation rather than approved or declined, so the
+  pop-up offers no **Approve** or **Decline** for it: it shows the concern
+  whole, with **How to answer** giving the command, and **Ask first** still
+  sends the role a question.
+
+Work an agent proposed in a conversation is not on the line naming you, so it
+is not on the page's list either. The standing carries the list under
+`standing.operator_decisions`, read from the same derivation the line is built
+from, and while anything is on it Waiting on you offers a button that opens
+the window on it. Anything on the line that no verb approves, declines, or answers
+— a hold, a directive, a step only a person can take — stays where it was.
+
+That button opens a pop-up headed by what sort of decision it is, with
+`1 of 3` and when the standing was read under the heading, and the decision
+whole under it: what it is, then [what changes, its before and after, what
+approving and declining lead to, and why it is
+yours](what-waits-on-you.md#what-each-decision-says), then the document or the work, the change,
+the whole document, or the whole concern, why, why it waits on you where the proposal says,
+what the owning role recommended where it argued about a proposed change, who
+raised it, the authority it is decided under, and its id. **Previous** and
+**Next** move between them. Each of these decisions on the summary's **Needs
+your decision** also carries **Read it whole and decide**, which opens the
+pop-up at it, so the whole text is a press away without `yoyo chat`. Under them:
+
+- **Approve** decides it at once, with one press.
+- **Decline** asks for a reason and declines it with **Decline it**. The
+  pop-up asks for the reason as optional where the record takes a decline
+  without one; a proposed change's record keeps why it was turned down and
+  refuses a decline without one, so for those the pop-up says the reason is
+  needed beside the box, and the refusal says so if it is left empty.
+- **Ask first** asks for your question and sends it with **Send the
+  question** to the conversation of the role that raised the decision, as
+  `yoyo agent chat <agent> --message` would — or to the Lead Product Manager's
+  where that role has no conversation here — naming what it is about, and
+  decides nothing. The answer takes a turn, so it is sent in the background:
+  what comes back at once says whose conversation it went to and the command
+  that reads the answer there, and the decision stays where it was.
+
+What came of each press is said under the buttons, in the verb's own words,
+and a decision carried out leaves the list at once. A decision is recorded
+exactly as the verb typed at the command line records it, as the operator's: the amendment
+log's decision by the operator under the owner's authority, or, for a
+document, the conversation's own record of the approval, which records your
+approval in the document. An approved document then goes where the same
+approval at the command line sends it: where a reviewed run can carry it, the
+page starts that run straight away, as `yoyo chat --message "approve …"` does,
+and says so — nothing is written into your checkout, `yoyo status` shows the
+run until it merges, and the owning role's conversation says how it went;
+where no run can carry it, the approval writes it into the checkout. The run
+takes as long as its checks and review do, so the page does not wait for it,
+and the conversation stays held until it has finished. Nothing the page does
+is something the command line cannot. A document whose conversation is taking a turn right
+now is refused with the reason, saying to decide again once the turn has ended,
+rather than holding the page for minutes.
+
+**Only a person acts, never a token.** The token the dashboard prints or reads
+from `services.dashboard.token` reads everything and resolves to nobody, so a
+tab holding it is told, when the pop-up opens, that it reads only, and every
+act from it is refused with that reason, in words that say what to do rather
+than naming a configuration key. Beside that reason, and beside any refusal
+the token caused — a person without the grant included — the pop-up offers
+**Use a different token**, which clears the stored token and asks for
+another; the main page, `/backlog`, and `/delivery` carry the same button in
+their header whenever they hold a token, so switching never waits for a
+refusal. The token entered is stored in place of the old one, and every
+request from then on carries it. To act, bind a token of your own in the
+configuration's [operators mapping](configuration/agents.md#operators):
+
+```yaml
+operators:
+  mason:
+    git_email: you@example.com
+    dashboard_token: keychain   # or: file
+    grants:
+      - own-intent
+      - direct-work
+      - decide-amendments
+```
+
+and, for the keychain, store the token where it names: `security
+add-generic-password -s yoyo-dashboard.<product id>.<name> -a yoyo -w`. For the
+file there is nothing to do: where
+<state root>/projects/<product id>/state/dashboard.<name>.token is not there,
+the dashboard creates it with a fresh token, readable and writable by the user
+the harness runs as alone, and says in its log where it is; paste the token in
+that file into the page. A token file that is there is never replaced or
+rotated, so one you wrote yourself is the one read. `yoyo dashboard` reads each
+person's token as it starts and says, in a line per person, which were bound
+and which could not be read, with the command that stores a missing keychain
+item, and reads them all again every ten
+seconds while it runs, so a token stored after it started is accepted and one
+changed or removed is refused without a restart ([who the dashboard accepts is
+applied while it runs](running-the-dashboard.md#the-dashboard-under-the-product)); a token shorter than sixty-four
+characters, the shared token itself, or a token two people bound binds nobody.
+For now only the operator binds a token: a `dashboard_token` on the entry of
+anybody who does not hold `own-intent`, which one human at most may hold, is
+refused when the configuration loads.
+Sign in on the page with your own token and the pop-up says the session is
+yours. Your token reads everything the shared one does, travels only as a
+bearer header, and pays the same plain-HTTP cost. A configuration carrying
+`dashboard_token` or `decide-amendments` is refused whole by a build from
+before them, so every running part of the product needs restarting onto a
+build that has them; `yoyo config validate` and `yoyo doctor` name any that
+cannot read it.
+
+A person acts only where they hold the grant the decision needs:
+`decide-amendments` for a proposed change, with `own-intent` beside it for a
+change to a document the Lead Product Manager owns, and `own-intent` for a
+document or proposed work. Asking first is held to the same grant as deciding,
+because it is the first half of deciding. A person without it is refused
+naming the grant.
+
+**Everything else is refused with the reason.** An act from a session with no
+token, or one nobody bound; from the shared token; by a person without the
+grant; on a decision no longer waiting, decided since the page last read; of a
+kind, a verdict, or a field the page does not take; sent as anything but JSON;
+sent to any other path, or with any method but `POST` to `/api/acts/decide` and
+`/api/acts/ask`; and from a foreign `Host` or `Origin` — each is refused with a
+one-line reason, carries the content-security policy, reflects nothing of the
+request, and does nothing. So is an act on a proposed change the line gives
+to its owning role, as not waiting on you.
+
+The rest of what a person does at the command line — releasing intake,
+resuming, resolving a directive, recording a step only a person takes,
+activating a role — is still to come to the page, each as an item of its own.
+
+## Opening a program manager's report
+
+Each row of the program managers section ends in a button that opens the
+instance's current [lane report](conversation/program-managers.md#a-program-managers-lane-report)
+on a card of its own, in a pop-up that closes like the others and puts focus
+back on the button that opened it. The card is read once, when it is opened,
+from `/api/program-managers/<agent>`, and shows, as text under plain labels,
+first the three lists every lane report opens with, each as a list with one
+line per entry, or `none`: **Completed**, what the instance finished in the
+last 24 hours, and **Handed off**, what it passed to another agent in that
+time, each entry naming its item by title and identifier, what happened, when,
+and for a handoff the agent it went to — both derived from the instance's
+recorded acts; and **Blocked on a human**, each entry naming its item, what the
+operator must do, the reason from the closed list in words, since when, and the
+record whose clearing act ends it — the instance's own list, carried from pass
+to pass until that act is recorded
+([a program manager's lane report](conversation/program-managers.md#a-program-managers-lane-report)).
+A report written as one paragraph still shows the three as lists, because they
+are fields rather than prose. Then **Status**, the badge with why beside it; **Lane**; the **Missed pass**, where
+the instance has one since its last completed pass — which trigger owed it and
+whether no pass followed or it was cancelled before it completed, when it fell
+due or was taken and when the harness recorded it missed, the record's account
+of the cause, and that it is the harness's move, which the next completed pass
+ends — or that there is none; the report's **Summary**
+with its line breaks kept, and what it says is **Remaining**; the
+**Blockers** the record bears out, each with what is blocked, whose move it is,
+what it cites, and which open record of the instance's own that citation
+resolved to; the blockers it names that the record does not bear out, under
+**Not blockers**, each with the reason it blocks nothing; when the report was
+**Written**, which version it is, and the pass — or the operator's own turn —
+and the conversation turn that wrote it; the **Last pass** that completed; and
+the open **Restart requests**, each with the part, the reason, and when it was
+asked, and that the supervisor's
+[maintenance pass](supervisor-passes.md#the-supervisors-maintenance-pass) answers each at its next
+pass. That is everything the report holds, so the card ends there and names
+no file: where the report is kept is in the answer's `instance.report_path`,
+for a program that reads it. An instance that has written no report says so in
+the summary's place. The instance is the one the
+standing carries, from the same derivation, and the summary shown is the
+version its blockers were read from, so the card, the row, and `yoyo status`
+cannot disagree about it. The card has the four states: **loading** while it is
+read; **empty** when the read model knows no instance by the name — one taken
+out of the configuration since the page last read the standing; **error** with
+the reason the state could not be read; and **ready**. What the model could not
+read behind a ready card is said on it under **Could not be read**.
+
+**Seeing every state without a harness behind it.** `internal/dashboard/testdata/renders`
+holds the page as its own script renders it from the fixtures under
+`internal/dashboard/testdata/fixtures` — the document as the script left it,
+keeping the one page state and the one state per section a browser would show
+and dropping the hidden ones — one file per scenario — `quiet`, `busy`,
+`held`, `roles` (nothing waiting on the operator, everything on a role or the harness), `degraded`, `unreadable`, `loading`, `throughput-pending`,
+`throughput-refused`, `throughput-stale`, `spend-pending`, `spend-stale`,
+`refused`, `unreachable`,
+`wrong-token`, `stale`, `snapshot`, `snapshot-old`, `snapshot-failed`, and
+`signin` for the page, `spend-days`,
+`spend-days-empty` and `spend-days-error` for the month
+behind the spend box, `decisions` and `decisions-unreadable` for the decisions
+in Waiting on you, `interventions` and `interventions-unreadable` for the
+operator's interventions, and `card`, `card-loading`,
+`card-missing`, `card-refused`, `grouping`, `grouping-landed`,
+`grouping-empty`, `grouping-error`, `grouping-card`,
+`closed`, and `closed-after-poll` for the pop-ups on work items, and
+`attention`, `attention-empty`, `attention-error`, `attention-amendment`,
+`attention-owed-step`, `attention-carried-item`,
+`attention-carried-item-card`, `attention-settled`, `attention-unreadable`,
+and `attention-closed` for the list of what is waiting, and on whom, and the cards
+opened from it, and `report`, `report-blocked`, `report-unwritten`,
+`report-loading`, `report-missing`, `report-refused`, and `report-closed` for
+a program manager's report card, and `decide`, `decide-next`,
+`decide-approve`, `decide-decline`, `decide-ask`, `decide-unbound`,
+`decide-loading`, `decide-empty`, `decide-error`, `decide-closed`,
+`decide-document`, `decide-document-approve`, `decide-document-decline`,
+`decide-document-ask`, and `attention-document` for
+deciding from the page — the driver holding each act the page posts to the
+path, the body, and the bearer header the scenario expects — each opened by clicking what a reader would click on
+one of the pages and holding the pop-ups alone, over the page render it names
+— which together show every section and each pop-up in each of its four
+states. The `busy` page lists a program manager in each of the three
+statuses, `quiet` shows that section empty, `unreadable` in its error, and
+`degraded` ready with what could not be read listed under it. They are golden files:
+`TestThePageRendersEverySectionInEveryState` runs the page's script under Node
+against the fixtures, checks that each section and each pop-up reaches each
+state and that the fixtures' words land on the page as text, and fails when a
+render differs from what is recorded; `go test ./internal/dashboard -run TestThePageRendersEverySectionInEveryState -update-renders`
+rewrites them after a deliberate change. Each render opens in a browser beside
+the real stylesheet. To look at the live page in each state, with the real
+server and the real policy in front of it, `go run ./internal/dashboard/fixtureserver`
+serves one dashboard per scenario on a loopback port of its own and prints each
+URL with its token; `-scenario name`, given once or more, serves only those,
+and `-json` prints each as a line of JSON for a program to read, which is how
+[the dashboard's browser tests](developing-yoyo/running-the-checks.md#running-the-dashboards-browser-tests)
+start it.
+
+**It is a projection and nothing else.** It reads the same durable records the
+terminal reads and no request writes any of them. It writes two records as it
+starts: when each program manager instance was
+[first seen in the configuration](what-waits-on-you.md#what-is-printed-above-and-under-the-four-lines),
+which `yoyo status` and the Slack sink write too, so an instance the scheduler
+never woke can read stale; and its own build and the configuration keys that
+build reads, under `projects/<product>/state/config-readers/`, so a later key it
+cannot read is named against the dashboard. Both records direct no work. The
+one thing a request does besides read is [the operator's own approve, decline,
+and ask](#deciding-from-the-page), from a person's own token, carried out by
+the code the verbs typed at the command line run; every other button on the page opens or
+closes one of its own pop-ups and nothing else, and nothing but `GET` and
+`HEAD`, and `POST` to the two act paths, is answered at all. Restarting it
+changes nothing about the harness and loses nothing, because the history it
+shows lives in the records rather than in the page. It is not a second control
+plane, and work is still directed from the conversation and the commands above.
+
+**What it will not do** is the part worth reading before leaving it running:
+
+- **It answers only on this machine.** It binds `127.0.0.1` and nothing else,
+  so nothing off the machine can reach it, and being on the machine is not
+  enough on its own: every request for the read model has to carry the token.
+  What is served without one is the page shell, the backlog page's shell at
+  `/backlog`, and their own scripts and stylesheet, the chart library
+  included — static text compiled into the binary, with nothing of the read
+  model in it, which a browser needs before it can present a token at all.
+  Everything that reads state is behind the token.
+- **The token is never in a URL, and never in a cookie.** A token in a URL
+  reaches the browser's history, the referrer of every link on the page, and
+  every log a proxy keeps, which is why the URL it prints carries none and the
+  page asks for it instead. A cookie would be worse than it looks: browsers key
+  cookies on the host and not the port, so a cookie on `127.0.0.1` is sent to
+  every other service on every other port of `127.0.0.1` the browser visits,
+  and two dashboards for two products would overwrite each other's. So the page
+  keeps the token in the browser's local storage, which is scoped to the origin
+  with its port, and sends it as `Authorization: Bearer` on each fetch; the
+  server accepts it from that header and from nowhere else. Local storage is
+  shared by every tab and window on that origin, so a token entered once is
+  used by a new tab, a new window, and the backlog and delivery pages without
+  asking, while a dashboard on another port asks for its own. A token the
+  dashboard refuses is removed from storage and the page asks for it again. A restarted dashboard under the
+  `generated` source generates a new token, so a bookmark outlives the token
+  and the page simply asks again; under `keychain` or `file` it reads the same
+  one, and what the page asks for after a restart is the token it already had.
+- **It refuses anything that did not come from its own address.** A request
+  whose `Host` is not the address it bound — a name somebody pointed at
+  loopback — and a request whose `Origin` is some other page scripting calls
+  at the port are both refused before anything is served, the shell included.
+- **It loads nothing from anywhere else.** Every response carries a
+  content-security policy that allows script and style from this origin only:
+  no CDN, no inline script, and no framing by another page. A value that reached
+  the page unescaped would have nowhere to run, and none does: the product's own
+  name is the one value the server writes into the page, escaped, and everything
+  the read model says — work-item titles, an item's description and notes,
+  refusals, the reason a source could not be read — reaches the page as JSON
+  and is written by the page as text.
+- **Every failure is a refusal or said beside the last good answer, never a
+  partial one.** No token, the wrong token, a foreign `Host` or `Origin`, a
+  standing, throughput, or spend no build has ever produced, and a work item or
+  program manager report that cannot be read each get a status and a one-line
+  reason, and nothing of the read model beside it; the page shows that reason
+  in its error state and keeps asking. A build of the standing, the throughput,
+  or the spend that fails after one succeeded is not a refusal: the answer is
+  the last good reading, whole, with the failure and when it happened under
+  `snapshot.failure` and `snapshot.failed_at` beside that reading's age, and
+  the page says the reading is out of date and names the failure. What the
+  read model could read with one source missing is a different thing, and is
+  said inside the answer line by line — the page says that line could not be
+  read in place of its count, as the terminal does, and lists the reason under
+  the counts, rather than counting an unreadable line as empty.
+
+`internal/dashboard`'s tests drive each of those refusals from the outside and
+are the evidence a reviewer is handed for the conventions; the
+[observability-and-dashboard design](../designs/observability-and-dashboard.md)
+is where they are established, as the repository's first web-service
+conventions. The same tests hold the page to them: the shell, the script, and
+the stylesheet carry no inline script, no inline style, and nothing loaded from
+anywhere but this origin, and the renders above are made by a driver that
+refuses a render in which the script set a style or sent the token anywhere but
+as a bearer to this origin.
+

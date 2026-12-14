@@ -323,7 +323,7 @@ nobody, since no act can arrive carrying an identifier that reaches them.
   as alone, where it is not there, and never replaces where it is). It names
   a store and never holds the token. A dashboard tab signed in with that token
   is this person, which is what lets [the page take their own approve and
-  decline](../../operations.md#deciding-from-the-page); the dashboard's shared token resolves to nobody. A running
+  decline](../reading-the-dashboard-page.md#deciding-from-the-page); the dashboard's shared token resolves to nobody. A running
   dashboard reads the operators and their tokens again every ten seconds, so a
   person bound, or a token stored, changed, or removed, is applied without
   restarting it. For now only the
