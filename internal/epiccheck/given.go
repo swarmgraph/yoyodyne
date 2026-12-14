@@ -507,6 +507,13 @@ func prompt(given Given, results []Results, environments []givenEnvironment, ran
 		if member.Change != "" {
 			change = "commit " + member.Change
 		}
+		if by := member.Delivered; by != nil {
+			change = fmt.Sprintf("delivered by %s, whose own landed change is commit %s", by.By, by.Commit)
+			if by.Document != "" {
+				change = fmt.Sprintf("delivered by %s, whose own landed change is document %s at commit %s", by.By, by.Document, by.Commit)
+			}
+			change += ". The role that closed it judged that change did this member's work, saying: " + by.Reason
+		}
 		fmt.Fprintf(&said, "\n## %s, %s\n\nChange: %s\nReview: %s\n", member.WorkItemID, member.Title, change, member.Review)
 	}
 	if given.HandedOver {

@@ -1208,6 +1208,20 @@ var errUnchanged = errors.New("nothing to change")
 // change begins the naming where it was not, and then applies one change, each
 // write finished before the next.
 func (s *Store) change(naming Naming, apply func(*Entry) error) error {
+	return s.under(naming, func(product *repowrite.PinnedRoot, progress *Progress, at int) error {
+		if err := apply(&progress.Entries[at]); errors.Is(err, errUnchanged) {
+			return nil
+		} else if err != nil {
+			return err
+		}
+		return write(product, progressName, *progress, func(p Progress) error { return p.validate(s.product) })
+	})
+}
+
+// under takes the progress lock, reads both files whole, begins the naming where
+// it was not, and hands the record and the naming's entry to apply, which writes
+// what it changes. The lock is held until apply returns.
+func (s *Store) under(naming Naming, apply func(product *repowrite.PinnedRoot, progress *Progress, at int) error) error {
 	root, err := runstate.PinStateRoot(s.stateRoot)
 	if err != nil {
 		return fmt.Errorf("pin the state root: %w", err)
@@ -1256,12 +1270,7 @@ func (s *Store) change(naming Naming, apply func(*Entry) error) error {
 			return err
 		}
 	}
-	if err := apply(&progress.Entries[at]); errors.Is(err, errUnchanged) {
-		return nil
-	} else if err != nil {
-		return err
-	}
-	return write(product, progressName, progress, func(p Progress) error { return p.validate(s.product) })
+	return apply(product, &progress, at)
 }
 
 // write replaces a file whole, and writes nothing that a read would refuse.
