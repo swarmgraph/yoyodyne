@@ -29,6 +29,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/cost/costevent"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
+	"github.com/mason-bryant/yoyodyne/internal/oneline"
 )
 
 // RoutingView is a run's routing as every surface shows it. Says is the same
@@ -423,11 +424,11 @@ func operationView(operation RoutedOperation, spent attemptSpend, usageProblem s
 	if sw := operation.Switch; sw != nil {
 		view.Switch = &SwitchView{
 			From: sw.From, To: sw.To, Trigger: sw.Trigger, PrimarySkipped: sw.SourceAttempt == "",
-			SourceAttempt: sw.SourceAttempt, Evidence: oneLine(sw.Evidence, 200), Progress: sw.Progress,
+			SourceAttempt: sw.SourceAttempt, Evidence: oneline.Fold(sw.Evidence, 200), Progress: sw.Progress,
 		}
 	}
 	if wait := operation.Waiting; wait != nil {
-		view.Waiting = fmt.Sprintf("waiting on the %s endpoint since %s: %s", wait.Endpoint, localMoment(wait.Since), oneLine(wait.Reason, 200))
+		view.Waiting = fmt.Sprintf("waiting on the %s endpoint since %s: %s", wait.Endpoint, localMoment(wait.Since), oneline.Fold(wait.Reason, 200))
 		if wait.ResetAt != nil {
 			view.Waiting += "; the provider named its reset as " + localMoment(*wait.ResetAt)
 		} else if wait.NextCheck != nil {
@@ -435,7 +436,7 @@ func operationView(operation RoutedOperation, spent attemptSpend, usageProblem s
 		}
 	}
 	if reconciling := operation.Reconciling; reconciling != nil {
-		view.Reconciling = fmt.Sprintf("settling a launch since %s: %s", localMoment(reconciling.Since), oneLine(reconciling.Reason, 200))
+		view.Reconciling = fmt.Sprintf("settling a launch since %s: %s", localMoment(reconciling.Since), oneline.Fold(reconciling.Reason, 200))
 	}
 	if done := operation.Completed; done != nil {
 		view.Completed = fmt.Sprintf("%s at %s", done.Outcome, localMoment(done.At))
@@ -513,7 +514,7 @@ func (v RoutingView) says() []string {
 		if c := pinned.Configured; c != nil {
 			switch {
 			case c.Problem != "":
-				lines = append(lines, "    configured now: could not be resolved: "+oneLine(c.Problem, 200))
+				lines = append(lines, "    configured now: could not be resolved: "+oneline.Fold(c.Problem, 200))
 			case c.SameAsPinned:
 				lines = append(lines, "    configured now: the same pair (a published setting, not evidence of use)")
 			default:
@@ -583,13 +584,4 @@ func (v RoutingView) says() []string {
 // the zone named.
 func localMoment(moment time.Time) string {
 	return moment.Local().Format("2006-01-02 15:04 MST")
-}
-
-// oneLine folds text onto one line and bounds it.
-func oneLine(text string, limit int) string {
-	folded := strings.Join(strings.Fields(text), " ")
-	if len(folded) > limit {
-		folded = folded[:limit] + "…"
-	}
-	return folded
 }
