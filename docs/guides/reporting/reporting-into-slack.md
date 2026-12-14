@@ -697,7 +697,7 @@ account was a line per firing in the sweep log.
 So a recurring task whose firings fail before their first turn twice in a row —
 a message the harness refused, a conversation that would not open, a turn that
 would not assemble — is said here from the same derivation `yoyo status` lists
-it from, [on the attention line](../../operations.md#reading-what-the-recurring-tasks-found):
+it from, [on the attention line](../reading-what-the-recurring-tasks-found.md#reading-what-the-recurring-tasks-found):
 **once as a `warning`** when it becomes an entry, and **once more as
 `critical`**, sent to the operators directly as well, once it has stood two
 hours. It is not repeated beyond that, since the attention line carries it

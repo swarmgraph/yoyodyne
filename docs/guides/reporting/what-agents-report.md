@@ -578,7 +578,7 @@ broken entry with the role as the one to move.
 
 **The Lead Product Manager's sweep report carries its audit of closed work.**
 Her sweep checks the work closed since its last pass against the standing goals
-([the operations guide](../../operations.md#reading-what-the-recurring-tasks-found)
+([the guide on reading what the recurring tasks found](../reading-what-the-recurring-tasks-found.md#reading-what-the-recurring-tasks-found)
 says what it is handed and how it corrects a violation), and its durable report
 says what the audit found, item by item. `yoyo sweeps` shows how many closed
 items the pass audited, then one line for each — `BROKEN` or `MET`, the item,
