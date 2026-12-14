@@ -16,22 +16,22 @@ covers:
     - internal/orchestrator/headerlanding.go
     - internal/staleness
     - internal/doctree
-checked_at: ead5a3170dac80dfec35a5b0381663010e6b4c31
+checked_at: d89b55eb17ff047792231322214e1da4f5bf67d2
 built: partly built
 parent: documents
 status: active
-revision: 28
+revision: 29
 changed:
     action: amended
     by: architect
-    at: 2026-12-14T12:04:51.612769Z
-    reason: 'Reviewer''s report on yoyodyne-9f8d.38: piece 12 still said the operations split was partly built with docs/operations.md about 424 KB. Read at 3a5e16c6 on main, where every section has moved into its own guide and the page is about 19 KB of pointers; with the index item landed the split is done, so piece 12 is on main and the list of partly built pieces drops it.'
+    at: 2026-12-14T14:58:56.907023Z
+    reason: The reviewer turned down document-6029.1 because this section said the held counts would show 'once piece 10 is finished' while that revision marked piece 10 on main. This section now says what each piece shows and leaves which are on main to the build pieces list, so it stays true before and after the list is revised again in the next write.
 approved:
     policy: approvals.designs
-    revision: 28
+    revision: 29
     by: harness
-    at: 2026-12-14T12:04:51.612769Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6010, for document-6010.1 under the automatic approval policy
+    at: 2026-12-14T14:58:56.907023Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6031, for document-6031.1 under the automatic approval policy
 ---
 # One pass over the whole document set
 
@@ -353,7 +353,7 @@ The architect's own items, not build pieces: the placement pass of decision 4, u
 
 ## Who owns it, restarts, and what anyone can see
 
-Each piece is a developer run or a document write through the ordinary route, so a restart leaves it where the route leaves any run or write. Since piece 5 landed, `yoyo document tree` shows what is placed and what is not. With pieces 8 and 9 on main, every role, status, the dashboard and the page show the count of contradictions; once piece 10 is finished they show the count of held documents everywhere too.
+Each piece is a developer run or a document write through the ordinary route, so a restart leaves it where the route leaves any run or write. Since piece 5 landed, `yoyo document tree` shows what is placed and what is not. Pieces 8 and 9 show the count of contradictions to every role, status, the dashboard and the page, and piece 10 shows the count of held documents in the same places; the list of build pieces above says which of them are on main.
 
 ## What is enforced in code, and what is left to roles
 
