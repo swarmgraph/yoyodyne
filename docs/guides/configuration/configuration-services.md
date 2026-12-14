@@ -241,7 +241,7 @@ acts on this section.** It starts the product's supervisor, which reads the
 section and starts every enabled part: the Slack sink as `yoyo slack ensure`
 starts it, the dashboard as `yoyo dashboard` on this entry's `port`, and the
 scheduler as `yoyo work --watch` under its own watch lease
-([the dashboard under the product](../../operations.md#the-dashboard-under-the-product)
+([the dashboard under the product](../running-the-dashboard.md#the-dashboard-under-the-product)
 says how the dashboard is confirmed, where its token is, and which of these
 settings it applies while it runs). The product's dashboard listens on this
 entry's `bind` and answers to its `allowed_hosts`; one started by hand binds
