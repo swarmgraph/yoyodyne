@@ -341,7 +341,8 @@ log: when the newest running session began its current stretch of leaving a
 slot empty beside ready work, or when that session started where it has no
 such stretch standing. The watching session's own reading, taken before each
 pull, also dates it no earlier than its previous pull, which left nothing
-waiting. The stall is counted from the later of that moment and the last held
+waiting, and so does `yoyo reconcile`, from the start of the latest pull the
+session stamps beside its watch lock. The stall is counted from the later of that moment and the last held
 slot. Work that became ready a minute after an idle night has
 waited a minute, and a scheduler that restarts just after work became ready is
 not a stall at its first reading.

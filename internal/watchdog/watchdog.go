@@ -145,6 +145,49 @@ func (c Checker) CheckBeforePull(ctx context.Context, pulled time.Time) (Reading
 	return c.Check(ctx)
 }
 
+// WatchLock is the product's watch lease and the stamp its holder keeps beside
+// it, which runstate.WatchStore answers.
+type WatchLock interface {
+	Held() (bool, error)
+	Holder() (runstate.WatchHolder, bool, error)
+}
+
+// CheckFromOutside is Check as a process outside the scheduler takes it, which
+// is `yoyo reconcile`. Where the watch lease is held, its holder is the newest
+// running session on the watch log, and the holder has stamped when its latest
+// pull began, the reading is taken as that session takes it of itself, with
+// that pull's start. Otherwise it reads exactly as Check does. A scheduler
+// whose loop has stopped stops stamping, so its stamp ages and a wait is still
+// dated from it (docs/designs/dating-a-stall-from-outside-the-scheduler.md).
+func (c Checker) CheckFromOutside(ctx context.Context, lock WatchLock) (Reading, error) {
+	return c.CheckBeforePull(ctx, c.livePull(lock))
+}
+
+// livePull is when the live session holding the watch began its latest pull,
+// and zero wherever that cannot be shown: no lock to ask, a lease nobody holds,
+// a holder that cannot be read or names a session other than the newest running
+// one, or a stamp with no pull on it. Zero reads as Check does, so every one of
+// those cases is a reading as it was before the stamp existed. A failure to
+// read the watch log is left for Check, which reads it again and refuses.
+func (c Checker) livePull(lock WatchLock) time.Time {
+	if lock == nil || c.Sessions == nil {
+		return time.Time{}
+	}
+	held, err := lock.Held()
+	if err != nil || !held {
+		return time.Time{}
+	}
+	holder, found, err := lock.Holder()
+	if err != nil || !found || holder.PulledAt == nil {
+		return time.Time{}
+	}
+	sessions, err := c.Sessions.List()
+	if err != nil || readmodel.NewestWatchSession(sessions) != holder.SessionID {
+		return time.Time{}
+	}
+	return *holder.PulledAt
+}
+
 // Check reads the records once and reconciles what they say against the durable
 // stall record.
 //

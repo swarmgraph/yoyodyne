@@ -6065,6 +6065,9 @@ func TestAWatchingSessionTakesTheStallReadingOncePerPull(t *testing.T) {
 	harness.onSleep = func(_ *scheduleHarness, sleeps int) bool { return sleeps < 2 }
 
 	readings := 0
+	// Each pull's start is also handed on to be stamped beside the watch lock,
+	// and it is the moment the next reading is told the previous pull began.
+	var began []time.Time
 	schedule, err := Scheduler{
 		Open: harness.open, Watching: true, Sleep: harness.sleep,
 		Watchdog: func(_ context.Context, pulled time.Time) {
@@ -6073,7 +6076,16 @@ func TestAWatchingSessionTakesTheStallReadingOncePerPull(t *testing.T) {
 			if (readings == 0) != pulled.IsZero() {
 				t.Errorf("reading %d was told the previous pull began at %s", readings, pulled)
 			}
+			if readings > 0 && (len(began) != readings || !pulled.Equal(began[readings-1])) {
+				t.Errorf("reading %d was told the previous pull began at %s, want the start stamped for it, of %v", readings, pulled, began)
+			}
 			readings++
+		},
+		PullBegan: func(at time.Time) {
+			if len(began) != readings-1 {
+				t.Errorf("pull start %d stamped after %d reading(s), want it stamped after that pull's reading", len(began), readings)
+			}
+			began = append(began, at)
 		},
 	}.Schedule(context.Background())
 	if err != nil {
@@ -6087,6 +6099,9 @@ func TestAWatchingSessionTakesTheStallReadingOncePerPull(t *testing.T) {
 	}
 	if readings != pulls {
 		t.Fatalf("the session took %d reading(s) over %d pull(s), want one per pull", readings, pulls)
+	}
+	if len(began) != pulls {
+		t.Fatalf("the session stamped %d pull start(s) over %d pull(s), want one per pull", len(began), pulls)
 	}
 	// It decides nothing: the pass ends exactly as a pass wired without one does.
 	if schedule.Stopped != ScheduleCancelled {

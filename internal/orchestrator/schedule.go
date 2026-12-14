@@ -1164,6 +1164,15 @@ type Scheduler struct {
 	// after it, and the reading dates the wait no earlier
 	// (readmodel.ReadyWaitingSince).
 	Watchdog func(ctx context.Context, pulled time.Time)
+	// PullBegan is told when each pull begins, from this loop's own goroutine,
+	// after the stall reading above and before anything is chosen. A watching
+	// session stamps the time beside its watch lock with it, so the stall check
+	// `yoyo reconcile` takes from outside this loop can date a wait from this
+	// session's latest pull rather than from its start
+	// (docs/designs/dating-a-stall-from-outside-the-scheduler.md). Like the
+	// watchdog it decides nothing about the pass, and a pass wired without it
+	// runs as it did before.
+	PullBegan func(at time.Time)
 	// Sleep waits out one poll interval and reports false when the context ended
 	// first. It is injected so a test does not have to spend real seconds, and
 	// defaults to a timer.
@@ -2723,6 +2732,9 @@ pulling:
 			s.Watchdog(ctx, pulledAt)
 		}
 		pulledAt = s.now()
+		if s.PullBegan != nil {
+			s.PullBegan(pulledAt)
+		}
 		if drain.active {
 			// A start nobody is working is not waited on, before the bound or after
 			// it (stopUnworked); its goroutine comes back at the next collect.
