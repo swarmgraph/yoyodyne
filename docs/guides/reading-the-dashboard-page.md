@@ -16,6 +16,10 @@ covers:
     - internal/readmodel/spend.go
     - internal/readmodel/throughput.go
     - internal/readmodel/wording.go
+    - internal/readmodel/workitem.go
+    - internal/readmodel/operatorwaits.go
+    - internal/dashboard/server.go
+    - internal/cli/dashboard.go
 checked_at: 44f503cac6e0533205e40e4d11576f2e9a585ca6
 built: built
 parent: dashboard
@@ -31,7 +35,7 @@ changed:
 
 Part of: dashboard
 
-This guide is for an operator reading the dashboard's main page in a browser. It answers what the banner and the header say and how old the reading is, what each of the page's sections lists and in what order, how a section says it is loading, empty, failed or ready, how every distinction reads without colour, and where the page's words come from. Starting the dashboard, its token and the other pages it serves are in [running the dashboard](running-the-dashboard.md); the pop-ups the page opens, such as a work item's card or the decisions window, are still in [the operations guide](../operations.md#opening-the-month-of-spend).
+This guide is for an operator reading the dashboard's main page in a browser. It answers what the banner and the header say and how old the reading is, what each of the page's sections lists and in what order, how a section says it is loading, empty, failed or ready, how every distinction reads without colour, where the page's words come from, and what the pop-ups it opens for the month of spend, a work item, and what is waiting and on whom show. Starting the dashboard, its token and the other pages it serves are in [running the dashboard](running-the-dashboard.md); the decisions window and a program manager's report are still in [the operations guide](../operations.md#deciding-from-the-page).
 
 ## What the page presents
 
@@ -109,7 +113,7 @@ slowly or not at all`.
    [no process behind it](reading-where-things-stand.md#where-the-harness-stands-the-four-lines) says `no
    process behind it` in place of the phase, with why under it, and its card
    carries a dashed rule a running card does not. The title and the id
-   each open [the item's card](../operations.md#opening-a-work-item). A run's card also names
+   each open [the item's card](#opening-a-work-item). A run's card also names
    the developer slot it is in and what that slot prefers, from
    `execution.developer_slots` in the configuration the dashboard read —
    `In developer slot 1, which prefers the reliability label.`, or
@@ -142,7 +146,7 @@ slowly or not at all`.
    operator's — the model's one sentence. What is running is in Running now
    and what landed in What finished, so neither is counted here. Every stage
    and every pile offers *List the N items*, which opens
-   [the list of the items in it](../operations.md#opening-a-work-item). With the tracker
+   [the list of the items in it](#opening-a-work-item). With the tracker
    unreadable the section says so in its error state.
 5. **Waiting on a decision** — every other group of
    [the Blocked list](blocked-list-and-problems.md#the-blocked-list-in-groups): each role's, other work,
@@ -151,7 +155,7 @@ slowly or not at all`.
    closed when the page loads, showing its name and count while closed; a
    group you open stays open until the page is reloaded. Under the groups,
    *List the N items* opens
-   [the list of everything waiting, and on whom](../operations.md#opening-what-is-waiting-and-on-whom),
+   [the list of everything waiting, and on whom](#opening-what-is-waiting-and-on-whom),
    the one place that whole is counted.
 6. **Problems** — everything the harness is not doing that it should, where
    nothing in the ordinary flow fixes it by itself, from `standing.problems`
@@ -252,7 +256,7 @@ slowly or not at all`.
    second is whole local days, today counting as the first, so it is exactly the
    sum of the seven newest lines of the listing behind it. Under the two, a
    label — *Every day for the past 30 days* — opens
-   [that listing](../operations.md#opening-the-month-of-spend), and another what the spend
+   [that listing](#opening-the-month-of-spend), and another what the spend
    accomplished.
 10. **What finished** — two columns, today and the last seven days, each labeled
    with the local days it covers: how many runs landed their work on the target
@@ -324,3 +328,158 @@ finished work`, a program manager that has missed its passes reads `behind on
 its passes`, and a work item's status reads `being worked on` rather than
 `in_progress`. A test holds that table to the read model's lists, so a new
 value with no words fails it.
+
+## Opening the month of spend
+
+The spend box's label — *Every day for the past 30 days* — opens one listing, in the same pop-up the groupings below
+open in and with the same four states: one line per local day, newest first,
+with what that day cost, how many invocations it was, and the split by kind.
+Its empty state is a month in which nothing was spent, said in the box's own
+sentence rather than as thirty lines of `nothing spent`; its error state is the
+reason the spend could not be read; and it is loading while the month is still
+being priced.
+
+Three things it says rather than leaving to be read off a zero. **A day no
+priced record goes back to says so** — `no priced record reaches this far back`
+— because a day nobody measured and a day nothing was spent on are different
+answers and only one of them is zero; a day inside the reach with nothing on it
+reads `nothing spent`. **Spend whose moment could not be read** is on a line of
+its own at the foot, saying it is counted in every window of the box above and
+on no day here, which is the only reason the days and the windows can differ.
+And **records that could not be priced at all** are counted on a last line
+saying every figure here and above is at least what it says.
+
+Nothing in the listing opens anything: a day is not a record this page can show
+more of. It is drawn again on every poll while it is open, from the reading the
+page already holds, so it stays as live as the box it was opened from.
+
+## Opening a work item
+
+The sections show counts and names; the items behind them open in two pop-ups,
+each a dialog over the page that closes on its **Close** button, on a click
+outside it, or on Escape, and puts focus back on what opened it — on the
+button now carrying that item or grouping where a poll has redrawn the page
+in between.
+
+**A grouping's items.** In *Where the work stands*, the label of each stage —
+Admitted, Held back, Startable, Running, Landed — and of each pile under one
+(`held after a stopped run`, `developing`, and the rest; the week's landed line is a
+grouping of its own beside today's) ends in a chevron and opens a list of the
+work items in it, by title, with the id under each and the pipeline's own word
+for it beside: the refusal for a held-back item — for one held after a stopped
+run, opened by since when it has been held and how long ago that was, in the
+reader's zone, as `yoyo status` says it, and listed oldest hold first — the
+phase and elapsed time for
+a running one, when it landed for a landed one. The list is read from the
+readings the page already holds — the standing names the admitted, startable,
+and refused items and the throughput names the landed runs, so it is what the
+figure counted rather than a list assembled on the page — and is drawn again
+on every poll while it is open. It has the four states a section has:
+**loading** while the landed figure is still being read, **empty** saying in
+a sentence that no item is in the grouping, **error** with the reason the
+grouping's source could not be read — a stage showing a dash still opens, so
+the reason is readable in full — and **ready**. Each title in it opens the
+item's card, over the list.
+
+**One item's card.** Opened from a running item's title or id, or from any
+entry of a grouping, the card shows the item whole under plain labels: **Id**,
+**Title**, **Status**, **Priority** (bd's `P0` to `P4`, 0 the most urgent),
+**Labels**, **Parent**, **Description**, **Design**, **Acceptance criteria**,
+**Notes**, and **Run**. A field the item has nothing in says `none`, so a blank
+is never mistaken for a field the page did not read, and prose keeps its line
+breaks. **Run** is the run the harness last made for the item, in the words
+`yoyo status <item>` lists it in, with the stage and the time in the page's
+own words: `in flight — developing, 12 minutes elapsed, $3.41 so far` for one
+still going; `preserved: stopped, in review — work preserved, checked` for one
+that ended with its change still on a branch or in a checkout;
+and otherwise that nothing is in flight or preserved and what the latest run
+came to, `work gone, checked` or `no artifacts recorded`. What survives is
+looked for in the repository as the card is read, exactly as `yoyo status` looks
+for it, rather than read off the run's removal flags; a look that could not be
+made says `not checked` and why. Under the line are the run's id
+and when it started and ended, its cost or `cost unknown` and why, the reason it
+gave for ending, and the branch, worktree, and developer session it preserved.
+Below them are the run's routing lines, the same lines `yoyo status <item>`
+prints: the endpoint pair it was pinned to and the pair configured now, and
+each invocation attempt with the endpoint it asked for, the one that served it,
+any switch or wait, and what it cost
+([seeing which endpoint served a run](configuration/run-models.md#seeing-which-endpoint-served-a-run)).
+An item never run says `none is recorded`; run records that could not be
+opened say why in the run's place rather than the card showing an item nothing
+ever touched. The card is read once, when it is opened, from
+`/api/items/<id>`; it has the same four states, and its **empty** state is the
+tracker holding nothing under the id — an item closed or removed since the
+page last read the standing — which is a different answer from the item not
+being readable, and is said as one. Every value on it reaches the page as JSON
+and is written as text, under the same policy as the rest of the page.
+
+## Opening what is waiting, and on whom
+
+*List the N items* under the groups of Waiting on a decision opens the list
+of everything the fourth line carries, the operator's and every other mover's, headed *What is
+waiting, and on whom* — not *Needs a human*, because most of what it lists is
+a role's or the harness's to move, and each entry of the list opens a card, in the same two pop-ups as
+above. Both are drawn from [the structured entries the standing
+carries](reading-where-things-stand.md#where-the-harness-stands-the-four-lines) under
+`standing.needs_human` and from nothing else — the page never reads the
+tracker or the amendment store for them — and both are drawn again on every
+poll while they are open, so they stay as live as the page.
+
+**The list.** Each entry is the thing waiting, in the sentence the terminal
+prints for it, with its `kind` under it and the terminal's second sentence
+beside — who it is waiting on and what settles it, `the architect's — nothing
+reaches the document until they or the operator decide it` — in the movers'
+order, the operator's first, so the list opens on what Waiting on you
+counts; within one mover the entries are in the terminal's order. The list
+carries the terminal's heads: **Yours to decide** over the operator's
+entries, **A role's decision that needs your hand** over each role's decision
+the harness cannot yet carry out — each with the role that decided, what to
+type, and the item that ends the need beside it, and on its card the same
+under *Needs your hand*, *What the harness cannot yet do*, *What to type*, and
+*Ends once this lands* — and **Waiting on others** over the rest. An entry
+carrying a hand is never under the first head, and Waiting on you never
+counts it. It has the
+four states the grouping list has: **empty**
+saying `Nothing waits on the operator or anybody else.`, **error** with the reason the line could
+not be read, when a reading since the list was opened could not read it,
+**loading** while the standing has not arrived, and
+**ready**. Each sentence is a button that opens the entry's card.
+
+**An entry's card.** Headed by what sort of thing it is, in plain words — *A
+change proposed to a document*, *A run that still owes a step*, *A work item
+carried by a conversation* — with the entry's key and when the standing was
+read under the heading. Every card opens with the terminal's two sentences,
+**What** and **Waiting on**, then the entry's **Kind** and **Mover**, then
+the ownership registry's answer the read model carries — **Why the operator's**,
+the reason from his closed list, on an entry that is his and on no other;
+**What ends it**; and **What that needs** — and then the record the kind names,
+whole, under plain labels:
+
+- an amendment's card shows the **Document**, its **Document kind** and
+  **Owner**, who it was **Proposed by** (the role, and the agent), **In run**
+  which run, **Working on** which item, the **Proposed change** and **Why** in
+  full with their line breaks kept, when it was **Raised**, and its **Id**;
+- an owed step's card shows the **Run**, its **Work item**, and where it
+  stopped — **Ended** with the run's recorded status, and its **Phase** — and
+  the command that settles it is in the *Waiting on* sentence above them,
+  `yoyo reconcile`;
+- a conversation-carried item's card shows the **Work item**, its **Executor**
+  marker, and the **Role** the marker names;
+- a waiting document's card shows the **Document** and its title, who it was
+  **Written by** (the role, and the agent), the **Conversation** it waits in,
+  whether it **Would** create or revise the document, **The document** itself
+  and **Why** in full, and its **Id**;
+- the other kinds — a publication, a degraded service, a hold, a directive, an
+  outage, a stall, the report pile, held work, a step reserved for a person — show their own record's fields
+  the same way.
+
+A work item the entry names is a button on the card that opens the item's own
+card in its place, over the list; closing that puts focus back on the list
+entry that opened the entry card. The card has the four states: **ready**;
+**empty** when a poll finds the entry gone from the line — settled since the
+card was opened — which it says in a sentence with the key it was opened on;
+**error** when a poll finds the line unreadable; and **loading** while the
+standing has not arrived. Every value on it reaches the page as JSON and is
+written as text, and no button on it does anything but open or close a pop-up.
+What waits on your own decision — an approve, a decline, or an answer — is
+decided from [a pop-up of its own](../operations.md#deciding-from-the-page); every other entry here is still acted on at the command line.
