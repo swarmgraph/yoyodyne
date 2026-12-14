@@ -6,26 +6,26 @@ supports:
     - v1-goals
 covers:
     - internal/checks
-checked_at: 6f1ab925ec938ba2ab8b460487ba764c26d125cb
+checked_at: ff7ee5c6299366be2dc243ac7ba190a43fa32a2f
 built: partly built
 parent: checks
 status: active
-revision: 7
+revision: 8
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T22:04:15.641988Z
-    reason: 'Moving links to failure accounts (yoyodyne-ezq6): this section said its readings were under docs/diagnoses, which no longer exists. It now links the two readings of the checks designs at docs/history/diagnoses, checked present at main 6f1ab925. Nothing else changes, and the code list is given unchanged.'
+    at: 2026-12-14T07:57:48.197258Z
+    reason: 'yoyodyne-ny8m, reviewer finding 4: this section said one rule of this kind is built and then listed two, the rerun of failures in untouched tests and the race check on main rerunning its failing tests. It now says two. Both were checked present at main ff7ee5c6. Nothing else changes.'
 approved:
     policy: approvals.designs
-    revision: 7
+    revision: 8
     by: harness
-    at: 2026-12-08T22:04:15.641988Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5736, for document-5736.1 under the automatic approval policy
+    at: 2026-12-14T07:57:48.197258Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6002, for document-6002.1 under the automatic approval policy
 ---
 # Repeated checks: when two runs are the same run, and the first one removed
 
-Part of: checks
+Part of: overview > checks
 
 ## What this is for
 
@@ -37,7 +37,7 @@ Every decision this design describes, whether a run is skipped, whether a result
 
 ## What is built
 
-One rule of this kind is built. A check failure confined to tests the change does not touch is run once more on the same commit before any repair attempt is spent (`internal/checks/untouchedrerun.go`, `scripts/rerun-failing.sh`, described for users in [the runs configuration guide](../guides/configuration/runs.md#naming-a-failed-checks-failing-tests)). The scheduled race check on main likewise runs only its failing tests once more (the `Makefile`). Both run the same check again rather than skip one, so they add evidence rather than remove it.
+Two rules of this kind are built. A check failure confined to tests the change does not touch is run once more on the same commit before any repair attempt is spent (`internal/checks/untouchedrerun.go`, `scripts/rerun-failing.sh`, described for users in [the runs configuration guide](../guides/configuration/runs.md#naming-a-failed-checks-failing-tests)). The scheduled race check on main likewise runs only its failing tests once more (the `Makefile`). Both run the same check again rather than skip one, so they add evidence rather than remove it.
 
 Nothing else here is built. There is no record of the five things below, no kept result, and no skipped run: `.github/workflows/ci.yml` still runs on every push to main.
 
