@@ -48,6 +48,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mason-bryant/yoyodyne/internal/amendment"
@@ -1377,7 +1378,7 @@ const maxUndecidedReportAge = 7 * 24 * time.Hour
 // the missing quarter says so.
 func ReadStanding(ctx context.Context, sources Sources) Standing {
 	now := sources.now()
-	sources = sources.oneRunReading()
+	sources = sources.oneRunReading().lookingOnce()
 	// The tracker is asked twice in all, both at once, starting now
 	// (sharedlisting.go).
 	Step(ctx, "asking the tracker for the admitted and ready work")
@@ -3474,5 +3475,34 @@ func (s Sources) oneRunReading() Sources {
 	} else if store, ok := s.Runs.(interface{ OneReading() *runstate.Store }); ok {
 		s.Runs = store.OneReading()
 	}
+	// The stoppages are the same records, read by the held items and the
+	// operator's findings, which refuse rather than read past a record that will
+	// not read; they share one listing of their own for the reading.
+	if store, ok := s.Stoppages.(interface{ OneReading() *runstate.Store }); ok {
+		s.Stoppages = store.OneReading()
+	}
+	// The watch log is listed by the dispatching line, the empty slots, the
+	// drain bound and the availability alike, so the reading lists it once and
+	// all four read the same moment, as they read one listing of the runs.
+	if s.Sessions != nil {
+		s.Sessions = &sessionsOnce{Sessions: s.Sessions}
+	}
 	return s
+}
+
+// sessionsOnce is the watch log listed once for one reading.
+type sessionsOnce struct {
+	Sessions
+	once        sync.Once
+	transitions []runstate.WatchTransition
+	err         error
+}
+
+// List is the reading's one listing, as a copy each caller may reorder.
+func (s *sessionsOnce) List() ([]runstate.WatchTransition, error) {
+	s.once.Do(func() { s.transitions, s.err = s.Sessions.List() })
+	if s.err != nil {
+		return nil, s.err
+	}
+	return append([]runstate.WatchTransition(nil), s.transitions...), nil
 }

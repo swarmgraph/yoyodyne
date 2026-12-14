@@ -86,6 +86,13 @@ type Store struct {
 	// already made (OneReading). It is nil in every store but the ones a
 	// reading opens for itself.
 	reading *oneReading
+	// memo, where it is set, is what earlier readings decoded of each record,
+	// kept between them (Remembering). It is nil in every store but the ones a
+	// reader that builds the same picture every few seconds opens.
+	memo *RecordMemo
+	// stamps, where set, stamps each file once for one reading, for checking
+	// the prices memo kept (StampingWith).
+	stamps *FileStamps
 }
 
 type ExistingWorkItemError struct {
@@ -983,6 +990,9 @@ func (s *Store) Load(runID string) (State, error) {
 // lease — so the field this steps over is one nothing here could have saved
 // anyway.
 func (s *Store) Read(runID string) (State, error) {
+	if s.memo != nil {
+		return s.memo.read(s, runID)
+	}
 	return s.load(runID, true)
 }
 
@@ -1191,12 +1201,29 @@ func (s *Store) Runs(workItemID string) ([]State, error) {
 // exported so that a reader holding every recorded run walks one item's history
 // in the one agreed direction rather than a second definition of "most recent".
 func NewestFirst(states []State) {
-	sort.SliceStable(states, func(i, j int) bool {
-		if states[i].StartedAt.Equal(states[j].StartedAt) {
-			return states[i].RunID < states[j].RunID
-		}
-		return states[i].StartedAt.After(states[j].StartedAt)
-	})
+	sort.SliceStable(states, func(i, j int) bool { return startedBefore(&states[j], &states[i]) })
+}
+
+// NewestFirstOrder is the order NewestFirst would put states in, as their
+// positions, leaving states as they are. It is for a reader walking every
+// recorded run in that order, for whom moving every record to sort them costs
+// more than the walk.
+func NewestFirstOrder(states []State) []int {
+	order := make([]int, len(states))
+	for index := range order {
+		order[index] = index
+	}
+	sort.SliceStable(order, func(i, j int) bool { return startedBefore(&states[order[j]], &states[order[i]]) })
+	return order
+}
+
+// startedBefore is the one definition of which of two runs is older: the one
+// started first, and by identifier where both started at the same instant.
+func startedBefore(older, newer *State) bool {
+	if older.StartedAt.Equal(newer.StartedAt) {
+		return newer.RunID < older.RunID
+	}
+	return older.StartedAt.Before(newer.StartedAt)
 }
 
 // Unlanded is the run holding one item's change that never reached the
@@ -1315,8 +1342,8 @@ func (s *Store) RecordedReadable() ([]State, []Unreadable, error) {
 // records the index names for it.
 func (s *Store) itemRuns(id string) ([]State, error) {
 	keep := func(state State) bool { return state.WorkItemID == id }
-	if recorded, ok := s.readingOf().recorded.held(); ok {
-		return filterStates(recorded, keep), nil
+	if runs, ok := s.readingOf().recorded.ofItem(id); ok {
+		return runs, nil
 	}
 	if s.readingPast() {
 		states, unreadable, err := s.indexedReadable("recorded", func(entry runIndexEntry) bool { return entry.WorkItemID == id }, keep)
@@ -1345,6 +1372,7 @@ func (s *Store) scanning(label string, keep func(State) bool, readPast bool) ([]
 	}
 	states := make([]State, 0)
 	var unreadable []Unreadable
+	listed := make(map[string]bool, len(entries))
 	for _, entry := range entries {
 		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
 			continue
@@ -1356,6 +1384,7 @@ func (s *Store) scanning(label string, keep func(State) bool, readPast bool) ([]
 		if !runIDPattern.MatchString(runID) {
 			continue
 		}
+		listed[runID] = true
 		state, err := s.Read(runID)
 		if err != nil && readPast {
 			unreadable = append(unreadable, s.unreadableAt(runID, err))
@@ -1368,6 +1397,9 @@ func (s *Store) scanning(label string, keep func(State) bool, readPast bool) ([]
 			states = append(states, state)
 		}
 	}
+	// A record whose file has gone is not kept for a reading that will never
+	// ask for it again.
+	s.memo.keepOnly(listed)
 	sort.Slice(states, func(i, j int) bool {
 		return states[i].RunID < states[j].RunID
 	})

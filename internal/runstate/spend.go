@@ -685,23 +685,34 @@ func (s *SpendStore) Read() (SpendLog, error) {
 			})
 			continue
 		}
-		text := bytes.TrimSpace(raw)
-		if len(text) == 0 {
-			continue
+		decoded, refused, ok := s.decodeLine(raw, number)
+		if refused != nil {
+			read.Unreadable = append(read.Unreadable, *refused)
 		}
-		var decoded Spend
-		if err := json.Unmarshal(text, &decoded); err != nil {
-			read.Unreadable = append(read.Unreadable, UnreadableSpend{Line: number, Problem: err.Error()})
-			continue
+		if ok {
+			lines = append(lines, correctSpend(&costs, decoded))
 		}
-		if err := s.validate(decoded); err != nil {
-			read.Unreadable = append(read.Unreadable, UnreadableSpend{Line: number, Problem: err.Error()})
-			continue
-		}
-		lines = append(lines, correctSpend(&costs, decoded))
 	}
 	read.Lines = foldRevisions(lines)
 	return read, nil
+}
+
+// decodeLine is one line of the log, numbered number, as Read decodes it
+// before correcting it: the spend it records, or why it was left out, or
+// neither for a blank line.
+func (s *SpendStore) decodeLine(raw []byte, number int) (Spend, *UnreadableSpend, bool) {
+	text := bytes.TrimSpace(raw)
+	if len(text) == 0 {
+		return Spend{}, nil, false
+	}
+	var decoded Spend
+	if err := json.Unmarshal(text, &decoded); err != nil {
+		return Spend{}, &UnreadableSpend{Line: number, Problem: err.Error()}, false
+	}
+	if err := s.validate(decoded); err != nil {
+		return Spend{}, &UnreadableSpend{Line: number, Problem: err.Error()}, false
+	}
+	return decoded, nil, true
 }
 
 // readSpendLine reads the next line, without its newline. An empty result with

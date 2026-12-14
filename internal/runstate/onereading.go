@@ -156,6 +156,28 @@ type rememberedListing struct {
 	done   bool
 	states []State
 	err    error
+	// byItem is the listing's runs by work item, in run order, made the first
+	// time one item's runs are asked of it: a reading asks for hundreds of
+	// items' runs, and filtering every record for each was most of what that
+	// cost.
+	byItem map[string][]State
+}
+
+// ofItem is one work item's runs from the listing, in run order, where it has
+// been made and read whole, as a copy the caller may reorder.
+func (l *rememberedListing) ofItem(id string) ([]State, bool) {
+	l.Lock()
+	defer l.Unlock()
+	if !l.done || l.err != nil {
+		return nil, false
+	}
+	if l.byItem == nil {
+		l.byItem = make(map[string][]State)
+		for _, state := range l.states {
+			l.byItem[state.WorkItemID] = append(l.byItem[state.WorkItemID], state)
+		}
+	}
+	return append(make([]State, 0, len(l.byItem[id])), l.byItem[id]...), true
 }
 
 // once makes the listing the first time and answers every later call with a
@@ -186,7 +208,7 @@ func (l *rememberedListing) held() ([]State, bool) {
 func (l *rememberedListing) forget() {
 	l.Lock()
 	defer l.Unlock()
-	l.done, l.states, l.err = false, nil, nil
+	l.done, l.states, l.err, l.byItem = false, nil, nil, nil
 }
 
 func filterStates(states []State, keep func(State) bool) []State {
