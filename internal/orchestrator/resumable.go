@@ -36,6 +36,9 @@ var resumeShapes = []func(runstate.State) bool{
 	// owed what it was doing when the drain stopped it.
 	stoppedProviderIsResumable,
 	stoppedForRedeployIsResumable,
+	// A run whose process died inside a developer launch on its slot's pair is
+	// owed that launch settled and its operation carried on (developerrouting.go).
+	launchInterruptedIsResumable,
 	// A run put back at its checks after the check stage's time limit, and a
 	// run inside its repair loop, are continued at the step their record names.
 	continuedAtCheckStage,
