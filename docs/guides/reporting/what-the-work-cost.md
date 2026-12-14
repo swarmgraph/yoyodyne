@@ -161,7 +161,7 @@ cost: at least $27.93 across 3 run(s)
 ```
 
 The word in the brackets is the same fixed vocabulary
-[`yoyo status`](../../operations.md#what-became-of-the-runs-and-what-remains-of-them) uses,
+[`yoyo status`](../following-a-run.md#what-became-of-the-runs-and-what-remains-of-them) uses,
 read from the same records: `stopped` ended on a blocker somebody has to decide
 about and left its change intact, `failed` left nobody anything to act on, and a
 run met in both places is described the same way in both.
