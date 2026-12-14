@@ -10,26 +10,26 @@ covers:
     - internal/runstate/routing.go
     - internal/runstate/launch.go
     - internal/orchestrator/mergequeueworker.go
-checked_at: 3172fa666150afa3a279032410a44b114518c961
+checked_at: 58ff2c7c3ed8d0aa88d06f77af41fbd618fa15ce
 built: built
 parent: developer-runs
 status: active
-revision: 12
+revision: 13
 changed:
     action: amended
     by: architect
-    at: 2026-12-03T22:07:38.079294Z
-    reason: 'yoyodyne-ihd7.8: adds the list of code this design covers to its header, so the design is shown beside the code it describes. The five paths are the slot pair setting, the switch decision, the routing and launch records, and the merge queue worker, each named in the design''s own text and each confirmed present at main 885c53a70929. The section carried here is copied unchanged from that commit, so no wording in the design changes.'
+    at: 2026-12-14T04:52:04.919237Z
+    reason: 'The developer on the test that stops the harness partway through a developer launch (yoyodyne-ifd.435.14.4.2) asked whether the sweep should hold such a run for a restart. It should not: the existing stopped-run route covers it, and this paragraph says who restarts such a run and what its test shows.'
 approved:
     policy: approvals.designs
-    revision: 12
+    revision: 13
     by: harness
-    at: 2026-12-08T09:17:57.019111Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5621, for document-5621.1 under the automatic approval policy
+    at: 2026-12-14T04:52:04.919237Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5991, for document-5991.1 under the automatic approval policy
 ---
 # Execution routing: pinned invocations, developer slots, and safe provider fallback
 
-Part of: developer-runs
+Part of: overview > developer-runs
 
 ## Purpose and governing boundaries
 
@@ -159,6 +159,8 @@ If the destination may have launched but its launch acknowledgment was lost, que
 A late event from an older attempt remains attached to that attempt. It cannot overwrite the current selection, complete the wrong operation, or count as a passed check or an approved review. Validate generation, operation, attempt, and candidate references when consuming events. Preserve valid late usage reports even when their execution result is no longer current.
 
 Recovery also checks externally visible effects before asking a reconstructed developer to repeat them. A provider switch must not duplicate a commit, push, publication, or other action already performed. Existing compare and swap, pinned candidate, and reconciliation rules still apply. This design promises one active execution for an operation, not a guarantee that an arbitrary provider action happens exactly once.
+
+**Who restarts a run whose harness died during a launch.** Ruled on December 13, 2026, for the test that stops the harness partway through a developer launch (yoyodyne-ifd.435.14.4.2). The restart above is carried out by whichever process takes the run up next, never by the clean-up sweep. `yoyo reconcile` settles such a run exactly as it settles any run whose process died: it keeps the change and the run's files, records the stop, and lists it for the development manager. It launches nothing and changes no attempt count, switch count or allowance. The run is taken up again by `yoyo run`, or by a watching `yoyo work` session once the development manager decides to continue it, and that process applies the rules above before it launches anything. No new kind of wait is added for this. A run whose process died is already a stop listed in [stopped run recovery](stopped-run-recovery.md), and the rule on new waiting records is met through that list. If the harness should later continue such runs without the development manager's decision, that is a change to stopped run recovery's list under the forward-progress design, not a separate wait here. A test of this restart shows two things: the sweep starts no provider process and spends nothing, and taking the run up again starts no second process for the operation, keeps the operation identity, the change, and every spent repair, review and fallback allowance, and never counts a second switch.
 
 ## Native resume and durable reconstruction
 

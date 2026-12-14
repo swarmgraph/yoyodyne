@@ -7,26 +7,26 @@ supports:
 covers:
     - internal/followup
     - internal/runstate
-checked_at: bcb3e8a0dbbfc657a922a8c227f58ee265577abe
+checked_at: 58ff2c7c3ed8d0aa88d06f77af41fbd618fa15ce
 built: proposed
 parent: stopped-runs
 status: active
-revision: 7
+revision: 8
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T08:52:02.59749Z
-    reason: 'Places this design under the stopped-runs part description, beside the follow-ups design it extends, for placing every in-limit document in the tree (yoyodyne-okuj). Marked proposed: no build piece of it has landed at main bcb3e8a0, the inventory that goes first included. The one change is in this section: it now points to the invariant recorded on December 4, which carries the test to every change, and says the fuller rule still waits for the inventory. The rest of the document is unchanged from main bcb3e8a0.'
+    at: 2026-12-14T04:46:28.008779Z
+    reason: 'Reviewer''s report on the scheduler-stall fix (yoyodyne-yrcv): this section still called the pull time for readers outside the scheduler unbuilt, and wrongly named the Slack sink as one of those readers. It now says the fix built it for yoyo reconcile, and that the Slack sink reads the stall record and needs nothing. Held until the fix lands on main.'
 approved:
     policy: approvals.designs
-    revision: 7
+    revision: 8
     by: harness
-    at: 2026-12-08T08:52:02.59749Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5615, for document-5615.1 under the automatic approval policy
+    at: 2026-12-14T04:46:28.008779Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5987, for document-5987.1 under the automatic approval policy
 ---
 # Fewer lifecycle states: one record for every wait and hold, one meaning for each recovery decision, one writer for each store
 
-Part of: stopped-runs
+Part of: overview > stopped-runs
 
 ## What this is for
 
@@ -194,15 +194,17 @@ Every reader works the moment out the same way, from records the scheduler alrea
 
 **The one-poll gap, and what closes it.** The scheduler writes a line about an empty slot only when its reason for leaving the slot empty changes, so a session that has sat idle for hours with nothing ready writes nothing in that time and its start is hours old. Work that becomes ready during one poll interval has not been pulled yet. Without step 2's pull time, a reader would date that work's wait from the session's start and report a stall for work ready only seconds ago.
 
-- **The watching session's own reading: built.** It takes its stall reading at the top of each poll, before pulling, and passes in when its previous pull began. This landed with the stall fix (yoyodyne-jque) on December 3, 2026: the scheduler's loop in `internal/orchestrator/schedule.go` calls its stall check with the previous pull's start, and `ReadyWaitingSince` in `internal/readmodel/emptyslots.go` dates the wait no earlier than that pull. Main at commit cdd64b82 holds both.
-- **Every other reader: not built.** Readers such as `yoyo reconcile` and the Slack sink are to learn that time from the watch holder stamp. The watching session is the only writer of the stamp, and it already replaces it whole by renaming a new copy over it. It gains one field, when the current or most recent pull began, rewritten at the start of each pull. At commit cdd64b82 the stamp has no such field, so these readers pass no pull time and still date the wait from the session's start. A stamp from a build older than the field, or one lost in a crash, leaves the reader at the session's start, which is no worse than before.
-- The same field shows a session that has stopped pulling while still holding the lease: a pull time several poll intervals old beside ready work is a hung scheduler, which is a real stall.
+Two places take the stall reading and work out the moment: the watching session itself, and the stall check `yoyo reconcile` takes from outside it. The Slack sink does not work the moment out; it reports stalls from the stall record those two write (`internal/slack/stall.go`), so it needs no pull time of its own.
+
+- **The watching session's own reading: built.** It takes its stall reading at the top of each poll, before pulling, and passes in when its previous pull began. This landed with the stall fix (yoyodyne-jque) on December 3, 2026: the scheduler's loop in `internal/orchestrator/schedule.go` calls its stall check with the previous pull's start, and `ReadyWaitingSince` in `internal/readmodel/emptyslots.go` dates the wait no earlier than that pull.
+- **The reading `yoyo reconcile` takes: built.** The scheduler-stall fix (yoyodyne-yrcv) found that this reading, which had no pull time, opened the false 14-minute stalls of December 3 and December 13, and built the stamp it now reads, as [dating a stall from outside the scheduler](dating-a-stall-from-outside-the-scheduler.md) decides. The watch holder stamp gains `pulled_at`, rewritten at the start of each pull by the session holding the lease alone, through the same whole-file replace (`StampPull` in `internal/runstate/watch.go`). The check in `internal/cli/reconcile.go` takes its reading through `CheckFromOutside` in `internal/watchdog/watchdog.go`, which uses that time only where the lease is held, the holder is the newest running session on the watch log, and `pulled_at` is set. In every other case, a stamp from a build older than the field included, it reads as before, which is no worse than before.
+- The same field shows a session that has stopped pulling while still holding the lease: a pull time several poll intervals old beside ready work is a hung scheduler, and the wait is dated from that old pull, which is a real stall.
 
 **A different alarm.** The alarm for a factory that has stopped altogether, in `internal/readmodel/factorystall.go`, is not this one. It counts from the later of the last pull and the last successful recurring pass, and nothing in this section changes it. A reader checking this section against the code reads `internal/readmodel/emptyslots.go`, not that file.
 
 **A full machine is not ready work waiting.** A pull that finds every developer slot taken writes a cleared line naming what holds the slots, and step 2 counts it as leaving no work waiting. That stays, decided on December 3, 2026 on the reviewer's question (report 46839d8e). Counting a full machine as a wait would raise a stall whenever ready work sits behind long runs on a busy factory, which is the false alarm this fix exists to stop. A slot held by a run whose process has died is a different fault: the count of taken slots is wrong, not the time the wait began. Its fix belongs where slots are counted, in the same way that a start of the session's own with no run on record stops counting against the slots after two minutes. Until that is built, `yoyo reconcile` is what finds such a slot; whether anything else finds it while the scheduler is running was not checked when this was written.
 
-The stall fix (yoyodyne-jque) landed with only the session's own reading closed, as this section allowed, because that reading runs every poll and is the one that acts on what it finds. Stamping the pull time on the holder record is a separate small piece of work for the other readers, and it has not been built.
+The delay between a chain piece closing and the scheduler starting the next one, 1.9 to 4.3 minutes in the cases the scheduler-stall fix examined, is real and separate from these false alarms; whether the scheduler should notice sooner is not decided here.
 
 ## The target
 
