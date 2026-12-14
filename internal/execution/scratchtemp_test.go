@@ -1,11 +1,11 @@
 package execution
 
 import (
-	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -42,10 +42,6 @@ func requireMktemp(t *testing.T) {
 	}
 }
 
-// mktempLimit bounds one call of mktemp in these tests, so a program that
-// never returns fails its test rather than the whole package at Go's limit.
-const mktempLimit = 30 * time.Second
-
 // runMktemp runs mktemp with arguments the way a project's script would, by
 // name through a shell, in the environment a developer session is given.
 func runMktemp(t *testing.T, temporary ScratchTemporary, directory string, arguments ...string) (string, error) {
@@ -57,7 +53,10 @@ func runMktemp(t *testing.T, temporary ScratchTemporary, directory string, argum
 // Linux refused to run a freshly written program as busy.
 const textFileBusyTries = 5
 
-// runMktempIn is runMktemp in the environment given, within mktempLimit.
+// runMktempIn is runMktemp in the environment given. It sets no deadline: a
+// slow machine only makes mktemp slower, and the one way these programs could
+// fail to return, two of them handing the call to each other forever, is caught
+// by counting the hand-overs (countHandOvers) rather than by a clock.
 //
 // On Linux, running a program that was just written can fail with "Text file
 // busy" while a test running beside this one is starting a process: the new
@@ -84,17 +83,62 @@ func runMktempOnce(t *testing.T, environment []string, directory string, argumen
 	for _, argument := range arguments {
 		script += " '" + argument + "'"
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), mktempLimit)
-	defer cancel()
-	command := exec.CommandContext(ctx, "sh", "-c", script)
+	command := exec.Command("sh", "-c", script)
 	command.Dir = directory
 	command.Env = environment
-	command.WaitDelay = time.Second
 	output, err := command.CombinedOutput()
-	if ctx.Err() != nil {
-		t.Fatalf("mktemp %q did not finish within %s: %s", arguments, mktempLimit, output)
-	}
 	return strings.TrimSpace(string(output)), err
+}
+
+// maxHandOvers is how many times countHandOvers lets a call pass through the
+// mktemp programs before it ends the call. A call that works passes through one
+// program, or two where one was written by an older build; one handed back and
+// forth between two programs passes through without end.
+const maxHandOvers = 8
+
+// handOverRefusal is what a program countHandOvers changed prints when it ends
+// a call that has passed through the programs more than maxHandOvers times.
+var handOverRefusal = "mktemp was handed between the programs more than " + strconv.Itoa(maxHandOvers) + " times"
+
+// countHandOvers makes each of the run's mktemp programs given add one byte to
+// a file every time a call passes through it, and end the call, saying
+// handOverRefusal, once the file holds more than maxHandOvers. The line goes in
+// after the program's second line, so mktempMarker is still where the other
+// programs look for it. It returns the file.
+func countHandOvers(t *testing.T, programs ...ScratchTemporary) string {
+	t.Helper()
+
+	count := filepath.Join(t.TempDir(), "hand-overs")
+	line := "printf x >> '" + count + "'; hops=$(wc -c < '" + count + "'); " +
+		"[ $((hops)) -le " + strconv.Itoa(maxHandOvers) + " ] || { echo '" + handOverRefusal + "' >&2; exit 97; }"
+	for _, temporary := range programs {
+		program := filepath.Join(temporary.Programs, "mktemp")
+		text, err := os.ReadFile(program)
+		if err != nil {
+			t.Fatalf("ReadFile() error = %v", err)
+		}
+		lines := strings.SplitN(string(text), "\n", 3)
+		if len(lines) != 3 || !strings.HasPrefix(lines[1], mktempMarker) {
+			t.Fatalf("the mktemp program %s does not carry its marker on its second line:\n%s", program, text)
+		}
+		counted := lines[0] + "\n" + lines[1] + "\n" + line + "\n" + lines[2]
+		if err := os.WriteFile(program, []byte(counted), 0o755); err != nil {
+			t.Fatalf("WriteFile() error = %v", err)
+		}
+	}
+	return count
+}
+
+// handOvers is how many times a call passed through the programs
+// countHandOvers changed.
+func handOvers(t *testing.T, count string) int {
+	t.Helper()
+
+	text, err := os.ReadFile(count)
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatalf("ReadFile() error = %v", err)
+	}
+	return len(text)
 }
 
 func TestTheTemporaryFolderAndItsProgramAreInsideTheRunsScratch(t *testing.T) {
@@ -215,14 +259,22 @@ func TestMktempPutsAFileWithNoPlaceInTheRunsTemporaryFolder(t *testing.T) {
 // program. The two programs then each see the other as the next mktemp on
 // PATH; the call has to pass through both once and end at the real one, in the
 // temporary folder of the program found first.
+//
+// Whether the call ended is read from how many times it was handed between the
+// programs, not from how long it took: a slow machine cannot fail this test, and
+// programs that hand the call to each other fail it after a few hand-overs.
 func TestMktempFinishesWhenAnotherRunsProgramIsAlsoOnThePath(t *testing.T) {
 	t.Parallel()
 	requireMktemp(t)
 
 	_, outer := scratchTemporaryFixture(t)
 	_, inner := scratchTemporaryFixture(t)
+	count := countHandOvers(t, outer, inner)
 	environment := inner.Environment(outer.Environment(os.Environ()))
 	made, err := runMktempIn(t, environment, resolve(t, t.TempDir()), "-d")
+	if hops := handOvers(t, count); hops > maxHandOvers || strings.Contains(made, handOverRefusal) {
+		t.Fatalf("mktemp -d with two programs on PATH passed through them %d times without ending: %s", hops, made)
+	}
 	if err != nil {
 		t.Fatalf("mktemp -d with two programs on PATH error = %v: %s", err, made)
 	}
