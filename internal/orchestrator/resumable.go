@@ -36,9 +36,6 @@ var resumeShapes = []func(runstate.State) bool{
 	// owed what it was doing when the drain stopped it.
 	stoppedProviderIsResumable,
 	stoppedForRedeployIsResumable,
-	// A run whose process died inside a developer launch on its slot's pair is
-	// owed that launch settled and its operation carried on (developerrouting.go).
-	launchInterruptedIsResumable,
 	// A run put back at its checks after the check stage's time limit, and a
 	// run inside its repair loop, are continued at the step their record names.
 	continuedAtCheckStage,
@@ -53,8 +50,21 @@ var resumeShapes = []func(runstate.State) bool{
 }
 
 // resumable reports whether Pipeline.Run may take up this in-flight run from
-// its record: whether it matches one of resumeShapes.
+// its record: whether it matches one of resumeShapes, or is a run whose process
+// died inside a developer launch on its slot's pair (launchInterruptedIsResumable
+// in developerrouting.go), which is owed that launch settled and its operation
+// carried on.
 func resumable(state runstate.State) bool {
+	return saysHowItIsContinued(state) || (state.TeamConflict == nil && launchInterruptedIsResumable(state))
+}
+
+// saysHowItIsContinued reports whether the run's record carries something that
+// says how it is continued: one of resumeShapes. A launch interrupted by its
+// process dying is not one of them, because nothing was written to say so; the
+// same record is left by a process that is still working, so a caller that
+// writes a stop for a process it knows is gone (PreserveRunsOfForcedHost) asks
+// this rather than resumable.
+func saysHowItIsContinued(state runstate.State) bool {
 	// A run that resolves a team branch conflict hands its merge to the update
 	// and is never a change for the pipeline to promote, so whatever paused it,
 	// Run does not take it up (teambranchresolve.go).

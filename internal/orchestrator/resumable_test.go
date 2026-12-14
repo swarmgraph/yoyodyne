@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -123,7 +124,8 @@ func TestResumableTakesUpEveryShape(t *testing.T) {
 	t.Parallel()
 	runs := resumableRuns()
 	listed := map[string]bool{}
-	for _, shape := range resumeShapes {
+	shapes := append(slices.Clone(resumeShapes), launchInterruptedIsResumable)
+	for _, shape := range shapes {
 		name := shapeName(shape)
 		listed[name] = true
 		run, ok := runs[name]

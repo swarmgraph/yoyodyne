@@ -501,3 +501,140 @@ func assertSettledBeforeLaunch(t *testing.T, atLaunch []runstate.State, before s
 		t.Fatalf("operation at the restarted launch = %#v, want it open with nothing left to reconcile", operation)
 	}
 }
+
+// The clean-up sweep reaching a run whose harness was killed in a launch on its
+// alternate settles it as any run whose process died is settled: it keeps the
+// change, records the stop, and lists the run for the development manager. It
+// starts no provider, and it changes no attempt, switch, or allowance.
+func TestTheSweepOverAHarnessKilledInALaunchStartsNothingAndSpendsNothing(t *testing.T) {
+	t.Parallel()
+	repository, worktreeRoot, store := restartableFixture(t)
+	config := interruptedLaunch{
+		Mode: interruptOnAlternate, Repository: repository, WorktreeRoot: worktreeRoot,
+		StoreBase: stateRootOf(store.Root()), StateRoot: t.TempDir(),
+	}
+	killed := killedInLaunch(t, config, store)
+	before := spentOf(t, killed)
+	attemptsBefore := developerOperations(killed.Routing)[0].Attempts
+
+	tracker := routedTracker()
+	tracker.Item.Status, tracker.Claimed = "in_progress", true
+	docket, err := runstate.NewDocketStore(t.TempDir(), "yoyodyne")
+	if err != nil {
+		t.Fatalf("NewDocketStore() error = %v", err)
+	}
+	// The reconciler is given no provider at all: nothing it holds could start
+	// one. The pipeline's configuration is the docket's only use of it.
+	var unused []runstate.State
+	pipeline := routedPipeline(t, repository, worktreeRoot, store, tracker,
+		restartedProvider(t, domain.BackendClaudeCode, store, &unused), restartedProvider(t, domain.BackendCodex, store, &unused), interruptedLaunchSlots())
+	reconciler := Reconciler{
+		Tracker:   tracker,
+		Worktrees: newObserver(t, repository, worktreeRoot),
+		Store:     store,
+		Docket:    docketerOverStore(docket, store, pipeline.Config),
+	}
+	results, err := reconciler.Reconcile(context.Background())
+	if err != nil {
+		t.Fatalf("Reconcile() error = %v", err)
+	}
+	if len(results) != 1 || results[0].RunID != killed.RunID || results[0].DocketProblem != "" {
+		t.Fatalf("reconciliation = %#v, want the killed run settled and listed", results)
+	}
+	if len(unused) != 0 {
+		t.Fatalf("a provider served %d attempt(s) during the sweep", len(unused))
+	}
+
+	settled, err := store.Load(killed.RunID)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if settled.Status.InFlight() || settled.WorktreeRemoved || settled.BranchRemoved {
+		t.Fatalf("settled run = status %s, worktree removed %t, branch removed %t; want it stopped with its change kept",
+			settled.Status, settled.WorktreeRemoved, settled.BranchRemoved)
+	}
+	if _, err := os.Stat(filepath.Join(settled.WorktreePath, "partial.txt")); err != nil {
+		t.Fatalf("the killed harness's partial work is gone after the sweep: %v", err)
+	}
+	after := spentOf(t, settled)
+	after.claimedAt = before.claimedAt // the claim time is not an allowance; the sweep may release the item
+	if after != before {
+		t.Fatalf("after the sweep the run had %+v, want what the killed harness left: %+v", after, before)
+	}
+	operation := developerOperations(settled.Routing)[0]
+	if len(operation.Attempts) != len(attemptsBefore) {
+		t.Fatalf("attempts after the sweep = %#v, want the %d the killed harness left", operation.Attempts, len(attemptsBefore))
+	}
+	for index, attempt := range operation.Attempts {
+		if attempt.ID != attemptsBefore[index].ID {
+			t.Fatalf("attempt %d after the sweep is %s, want %s", index, attempt.ID, attemptsBefore[index].ID)
+		}
+	}
+	entries, err := docket.List()
+	if err != nil {
+		t.Fatalf("List() error = %v", err)
+	}
+	if len(entries) != 1 || entries[0].RunID != killed.RunID || entries[0].Closed != nil {
+		t.Fatalf("docket = %#v, want the stopped run listed for the development manager", entries)
+	}
+}
+
+// A watch session the supervisor had to kill while one of its routed runs was
+// in a launch leaves that run with no record of how it is continued. The
+// supervisor's stop for the forced session is recorded on it as on any run at
+// its developer step, and the session that comes back continues it, settling
+// the launch first: the operation, its one switch, and every allowance are
+// kept, and only the alternate is launched.
+func TestARoutedRunOfAForcedSessionKilledInALaunchIsGivenItsStopAndContinued(t *testing.T) {
+	t.Parallel()
+	repository, worktreeRoot, store := restartableFixture(t)
+	config := interruptedLaunch{
+		Mode: interruptOnAlternate, Repository: repository, WorktreeRoot: worktreeRoot,
+		StoreBase: stateRootOf(store.Root()), StateRoot: t.TempDir(),
+	}
+	killed := killedInLaunch(t, config, store)
+	if killed.Worker == nil {
+		t.Fatalf("the killed run records no worker: %#v", killed)
+	}
+	before := spentOf(t, killed)
+	interrupted := interruptedAttempt(t, developerOperations(killed.Routing)[0])
+
+	at := afterKilled(killed)
+	preserved, err := PreserveRunsOfForcedHost(context.Background(), store, ForcedHost{
+		PID: killed.Worker.PID, StartedAt: killed.Worker.StartedAt, SessionID: "watch-session", At: at,
+		Bound: 15 * time.Minute, Why: "the session did not stop when asked",
+	})
+	if err != nil {
+		t.Fatalf("PreserveRunsOfForcedHost() error = %v", err)
+	}
+	if !slices.Equal(preserved.Preserved, []string{killed.RunID}) {
+		t.Fatalf("preserved = %#v, want the killed routed run given its stop", preserved)
+	}
+	stopped, err := store.Load(killed.RunID)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if stopped.RedeployStop == nil || !stoppedForRedeployIsResumable(stopped) {
+		t.Fatalf("run after the forced stop = %#v, want it carrying the stop the next session continues from", stopped.RedeployStop)
+	}
+
+	tracker := routedTracker()
+	tracker.Item.Status, tracker.Claimed = "in_progress", true
+	var atLaunch []runstate.State
+	claude := restartedProvider(t, domain.BackendClaudeCode, store, &atLaunch)
+	codex := restartedProvider(t, domain.BackendCodex, store, &atLaunch)
+	restarted := waiting(routedPipeline(t, repository, worktreeRoot, store, tracker, claude, codex, interruptedLaunchSlots()),
+		&pausingClock{now: at.Add(time.Minute)}, 6*time.Hour, time.Minute)
+	restarted.StateRoot = config.StateRoot
+	outcome, err := restarted.Run(context.Background(), tracker.Item.ID)
+	if err != nil {
+		t.Fatalf("restarted Run() error = %v", err)
+	}
+	if outcome.RunID != killed.RunID || outcome.Integration == nil || !tracker.Closed {
+		t.Fatalf("outcome = %#v, want the stopped run continued and landed", outcome)
+	}
+	if len(claude.developerRequests()) != 0 || len(codex.developerRequests()) != 1 {
+		t.Fatalf("continued invocations: claude %d, codex %d; want one launch on the alternate", len(claude.developerRequests()), len(codex.developerRequests()))
+	}
+	assertSettledBeforeLaunch(t, atLaunch, before, interrupted.ID, runstate.EndpointAlternate)
+}
