@@ -82,7 +82,7 @@ func unstartedFixture(t *testing.T, build string) (*promotionFixture, *withdrawi
 	repair := &recordingRepair{}
 	asker := &askingForge{}
 	f.promoter.Repair, f.promoter.Reruns, f.promoter.Asker = repair, f.queue, asker
-	f.promoter.Waits, f.promoter.Readings = publish.GitHub{Runner: github}, f.queue
+	f.promoter.Waits, f.promoter.Readings = onCandidate{f: f, waits: publish.GitHub{Runner: github}}, f.queue
 	f.worker.Pipeline.Config.Execution.CIChecks.Required = []string{"build", "race"}
 	return f, withdrawer, repair, github, asker
 }

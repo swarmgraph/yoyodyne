@@ -24,7 +24,8 @@ package orchestrator
 //
 // Each request is written down beside the queue before GitHub is asked
 // (runstate's mergequeuereruns.go), with the candidate and why, so a process
-// that stops after asking never asks again.
+// that stops after asking never asks again; a request GitHub refuses is then
+// marked refused on that record.
 //
 // A cancelled check on a held merge is answered by answerUnjudgedChecks
 // (mergequeuecheckrerun.go), and a check that started and failed is unchanged
@@ -136,6 +137,9 @@ func (w MergeQueueWorker) askOnForge(ctx context.Context, key runstate.MergeQueu
 		}
 		answer, err := w.Asker.AskChecksAgain(ctx, generation.Candidate, job)
 		if err != nil {
+			if err := w.Reruns.RefuseCheckRerun(ctx, key, generation.EntryID, rerun, err.Error()); err != nil {
+				return "", "", fmt.Errorf("record that GitHub would not run %s again on %s: %w", check.Name, generation.Candidate, err)
+			}
 			notAsked = append(notAsked, fmt.Sprintf("%s (%v)", check.Name, err))
 			continue
 		}
@@ -214,6 +218,9 @@ func (q *queuePromotion) answerUnstartedChecks(ctx context.Context, reading runs
 	answer, err := q.p.Asker.AskChecksAgain(ctx, attempt.Candidate, 0)
 	if err != nil {
 		answer = fmt.Sprintf("GitHub would not run it again (%v)", err)
+		if err := q.p.Reruns.RefuseCheckRerun(ctx, q.key, q.entry.EntryID, rerun, err.Error()); err != nil {
+			return fmt.Errorf("record that GitHub would not start %s on pull request %d: %w", unstarted, attempt.PullRequest, err)
+		}
 	}
 	q.outcome.Waiting += fmt.Sprintf("; %s, so the harness asked for it again: %s; %s stays at the head of the queue and waits the limit once more from now", rerun.Why, answer, stays)
 	return nil

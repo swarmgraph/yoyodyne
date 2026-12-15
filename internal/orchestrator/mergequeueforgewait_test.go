@@ -60,8 +60,24 @@ func heldMergeFixture(t *testing.T, github *recordedGitHub) (*promotionFixture, 
 	f, withdrawer, _ := queuedMergeFixture(t)
 	repair := &recordingRepair{}
 	f.promoter.Repair = repair
-	f.promoter.Waits, f.promoter.Readings = publish.GitHub{Runner: github}, f.queue
+	f.promoter.Waits, f.promoter.Readings = onCandidate{f: f, waits: publish.GitHub{Runner: github}}, f.queue
 	return f, withdrawer, repair
+}
+
+// onCandidate answers as waits does, reporting the checks for the candidate's
+// own commit where the answer names no head, as GitHub does for a pull request
+// whose head is the candidate.
+type onCandidate struct {
+	f     *promotionFixture
+	waits MergeQueueMergeWaits
+}
+
+func (w onCandidate) MergeWait(ctx context.Context, number int) (publish.MergeWait, error) {
+	wait, err := w.waits.MergeWait(ctx, number)
+	if err == nil && wait.HeadCommit == "" {
+		wait.HeadCommit = currentCandidate(w.f)
+	}
+	return wait, err
 }
 
 // passAt runs a pass whose driver reads the time as now plus ahead, with the

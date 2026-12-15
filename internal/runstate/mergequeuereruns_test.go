@@ -35,3 +35,32 @@ func TestTheChecksTheQueueRanAgainAreKeptPerEntryAndReadBack(t *testing.T) {
 		t.Fatal("a re-run naming no pull request or check was recorded")
 	}
 }
+
+func TestARefusedCheckRerunIsMarkedRefusedOnTheRecordItWasWrittenTo(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	store := newMergeQueueStore(t, root)
+	entry := "mqe-" + strings.Repeat("c", 32)
+	at := time.Date(2026, 12, 15, 10, 4, 0, 0, time.UTC)
+	rerun := MergeQueueCheckRerun{PullRequest: 1697, Check: "build", CheckRun: 77, Conclusion: "cancelled", At: at, Commit: "abc"}
+	other := rerun
+	other.Check = "race"
+	for _, one := range []MergeQueueCheckRerun{rerun, other} {
+		if err := store.RecordCheckRerun(context.Background(), mainQueue, entry, one); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := store.RefuseCheckRerun(context.Background(), mainQueue, entry, rerun, "the forge would not run it again"); err != nil {
+		t.Fatalf("RefuseCheckRerun() error = %v", err)
+	}
+	reruns, err := newMergeQueueStore(t, root).CheckReruns(mainQueue, entry)
+	if err != nil || len(reruns) != 2 || reruns[0].Refused != "the forge would not run it again" || reruns[1].Refused != "" {
+		t.Fatalf("CheckReruns() = %#v, %v; want the build's re-run alone marked refused", reruns, err)
+	}
+	missing := rerun
+	missing.Commit = "def"
+	if err := store.RefuseCheckRerun(context.Background(), mainQueue, entry, missing, "refused"); err == nil {
+		t.Fatal("a re-run on another commit was marked refused")
+	}
+}
