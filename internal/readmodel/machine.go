@@ -138,7 +138,10 @@ func ReadWatchAvailability(sources Sources) WatchAvailability {
 	// A pass's ending comes from its own sweep, rather than assuming the next
 	// watch note ended it. Notes can be absent while a session remains idle.
 	if sources.Sessions != nil {
-		transitions, err := sources.Sessions.List()
+		// A session whose process is gone is read as stopped from its last line,
+		// where the sources can say who holds the watch (SessionsAsTheyStand), so
+		// a session that died is not read as one the scheduler was running.
+		transitions, err := SessionsHeld(sources.Sessions, sources.WatchHolding).List()
 		if err != nil {
 			availability.Problem = joinProblems(availability.Problem, err.Error())
 		}
@@ -148,8 +151,15 @@ func ReadWatchAvailability(sources Sources) WatchAvailability {
 		// a missing opening: transition writes can fail without stopping a watch.
 		var stopped time.Time
 		var stoppedSession string
+		running := runningSince(transitions)
 		for _, transition := range transitions {
 			if transition.Note() && (stopped.IsZero() || transition.SessionID == stoppedSession) {
+				continue
+			}
+			// A stop no session wrote, read while a session still running had
+			// already started, is not the scheduler going down: that session was
+			// watching throughout.
+			if transition.ProcessGone && !running.IsZero() && !transition.At.Before(running) {
 				continue
 			}
 			if transition.State == runstate.WatchStopped {
@@ -168,9 +178,13 @@ func ReadWatchAvailability(sources Sources) WatchAvailability {
 		var alive, stops []time.Time
 		var openings []runstate.WatchTransition
 		opened := map[string]bool{}
+		goneAt := map[string]time.Time{}
 		for _, transition := range transitions {
 			if transition.State == runstate.WatchStopped {
 				stops = append(stops, transition.At)
+			}
+			if transition.ProcessGone {
+				goneAt[transition.SessionID] = transition.At
 			}
 			if transition.State != runstate.WatchStopped && (!transition.Note() || transition.RecurringPass != nil) {
 				alive = append(alive, transition.At)
@@ -215,6 +229,12 @@ func ReadWatchAvailability(sources Sources) WatchAvailability {
 				if next < len(openings) && openings[next].SessionID != transition.SessionID && openings[next].At.Before(end) {
 					end = openings[next].At
 				}
+				// A session whose process is gone held nothing past its last
+				// line, which is where its unwritten stop is dated, and that
+				// can be the moment the pass itself was taken.
+				if gone, ok := goneAt[transition.SessionID]; ok && gone.Before(end) {
+					end = gone
+				}
 				availability.passes = append(availability.passes, watchGap{from: pass.At, to: end, task: pass.Task, known: known})
 			}
 		}
@@ -240,6 +260,20 @@ func ReadWatchAvailability(sources Sources) WatchAvailability {
 		availability.LastGap = last.to.Sub(last.from)
 	}
 	return availability
+}
+
+// runningSince is the earliest first line of a session the log still reads as
+// running, or zero where none is.
+func runningSince(transitions []runstate.WatchTransition) time.Time {
+	var since time.Time
+	for _, session := range Live(transitions) {
+		for _, transition := range transitions {
+			if transition.SessionID == session.SessionID && (since.IsZero() || transition.At.Before(since)) {
+				since = transition.At
+			}
+		}
+	}
+	return since
 }
 
 // recordStoppedInterval reconciles the watch log with independent lease looks.

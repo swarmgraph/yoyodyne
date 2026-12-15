@@ -42,9 +42,11 @@ func TestASweepOnAProductWithoutSlackRecordsAStallAndStatusReadsItBack(t *testin
 		t.Fatalf("the sweep said nothing about a product that has stopped:\n%s\n%s", stdout, stderr)
 	}
 	// The second line is the one to act on: a session still claiming to be
-	// watching wants killing first, and a dead one wants starting.
-	if !strings.Contains(stdout, "said nothing since") {
-		t.Fatalf("the sweep did not say what the thing that chooses work last said:\n%s", stdout)
+	// watching wants killing first, and a dead one wants starting. Nothing holds
+	// the watch here, so the session's process is gone and it is named as one
+	// that never recorded stopping rather than as one still watching.
+	if !strings.Contains(stdout, "never recorded stopping") || strings.Contains(stdout, "said nothing since") {
+		t.Fatalf("the sweep did not say the session that chose work is gone:\n%s", stdout)
 	}
 
 	// And the record is the product's rather than the sweep's, so the surface an
@@ -53,7 +55,7 @@ func TestASweepOnAProductWithoutSlackRecordsAStallAndStatusReadsItBack(t *testin
 	if code != 0 {
 		t.Fatalf("status code = %d, stderr = %q", code, stderr)
 	}
-	for _, fact := range []string{"nothing has started on this product since", "4 items ready", "said nothing since"} {
+	for _, fact := range []string{"nothing has started on this product since", "4 items ready", "never recorded stopping"} {
 		if !strings.Contains(status, fact) {
 			t.Fatalf("status does not carry %q:\n%s", fact, status)
 		}
@@ -156,7 +158,8 @@ func stalledProject(t *testing.T, ready int) string {
 	}
 
 	// A session that said it was watching two hours ago and has said nothing
-	// since, which is what a scheduler that died looks like from every record.
+	// since, which is what a scheduler that died looks like from the log. Its
+	// process is gone unless a test takes the watch for it.
 	watch, err := runstate.NewWatchStore(os.Getenv("YOYODYNE_STATE_HOME"), "yoyodyne")
 	if err != nil {
 		t.Fatalf("NewWatchStore() error = %v", err)

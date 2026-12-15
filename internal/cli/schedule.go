@@ -636,8 +636,11 @@ func openStallWatch(configPath string, threshold time.Duration, stderr io.Writer
 	}
 	watch := &stallWatch{
 		checker: watchdog.Checker{
-			Runs:           parts.store,
-			Sessions:       parts.watch,
+			Runs:     parts.store,
+			Sessions: parts.watch,
+			// This session holds the watch, so any other session on the log
+			// that never recorded stopping is read as stopped.
+			WatchHolding:   parts.watch,
 			Holds:          parts.holds,
 			Intake:         parts.intake,
 			Outages:        parts.outages,
