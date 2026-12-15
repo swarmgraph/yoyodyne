@@ -832,6 +832,10 @@ type eventSpend struct {
 	// missing says what cost evidence the log holds that could not be read, and
 	// is empty where it all could. The figures above cover what could be read.
 	missing string
+	// byAccount is the same cost split by the account each invocation's
+	// terminal names. A terminal that names none is under the empty alias, for
+	// the reader to put against the account the run recorded.
+	byAccount map[string]float64
 }
 
 // scanEventSpend splits what the provider reported for every invocation in one
@@ -925,10 +929,15 @@ func scanEventSpend(path string) (eventSpend, error) {
 		// asked for.
 		attempt int
 		ended   bool
-		// invoked is the phase the last terminal was placed in and session the
-		// session it named, which is where a duplicate terminal after it belongs.
+		// invoked is the phase the last terminal was placed in, session the
+		// session it named, and account the account it named, which is where a
+		// duplicate terminal after it belongs.
 		invoked *PhaseCost
 		session string
+		account string
+		// byAccount is what each account was charged, by the account each
+		// terminal names.
+		byAccount = map[string]float64{}
 		// evidence reads the cost lines by the rule every reader shares, and
 		// keeps the count of the ones it could not read.
 		evidence costevent.Reader
@@ -957,6 +966,10 @@ func scanEventSpend(path string) (eventSpend, error) {
 				invoked = &spend.Unattributed
 			}
 			invoked.CostUSD += cost
+			if named := priced.Payload.Account; named != "" {
+				account = named
+			}
+			byAccount[account] += cost
 			continue
 		}
 		if !priced.Terminal() {
@@ -970,7 +983,9 @@ func scanEventSpend(path string) (eventSpend, error) {
 		announced := reviewing
 		reviewing = false
 		session = priced.Payload.SessionID
+		account = priced.Payload.Account
 		cost := costs.Own(session, priced.Payload.TotalCostUSD)
+		byAccount[account] += cost
 		switch phaseOf(priced, announced) {
 		case phaseReview:
 			invoked = &spend.Review
@@ -992,7 +1007,7 @@ func scanEventSpend(path string) (eventSpend, error) {
 	if err := scanner.Err(); err != nil {
 		return eventSpend{}, fmt.Errorf("read event log to price the run: %w", err)
 	}
-	return eventSpend{spend: spend, tokens: tokens, missing: evidence.Missing()}, nil
+	return eventSpend{spend: spend, tokens: tokens, missing: evidence.Missing(), byAccount: byAccount}, nil
 }
 
 // eventTokens is what one invocation read and wrote, or an invocation counted

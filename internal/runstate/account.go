@@ -39,7 +39,11 @@ type AccountSpend struct {
 func (a AccountSpend) Known() bool { return a.UnknownRuns == 0 }
 
 // SpendByAccountSince reports what each account has cost across the runs started
-// at or after a moment, one entry per account in alias order. A run that
+// at or after a moment, one entry per account in alias order. A run whose
+// invocations were made on more than one account — a slot's alternate, or a
+// switch after a usage limit — has each invocation's cost put against the
+// account its terminal names (accountSplit), never the whole run against the
+// last account it recorded. A run that
 // recorded no account is left out rather than pooled under a name nobody chose:
 // records written before the alias was carried say nothing about which account
 // they spent, and inventing one would put somebody else's money against a
@@ -52,19 +56,32 @@ func (s *Store) SpendByAccountSince(since time.Time) ([]AccountSpend, error) {
 		return nil, err
 	}
 	byAlias := make(map[string]*AccountSpend)
-	for _, state := range states {
-		spend, seen := byAlias[state.AccountAlias]
+	account := func(alias string) *AccountSpend {
+		spend, seen := byAlias[alias]
 		if !seen {
-			spend = &AccountSpend{Alias: state.AccountAlias}
-			byAlias[state.AccountAlias] = spend
+			spend = &AccountSpend{Alias: alias}
+			byAlias[alias] = spend
 		}
-		spend.Runs++
-		price := s.priceRun(state)
+		return spend
+	}
+	for _, state := range states {
+		price, split := s.accountSplit(state)
 		if !price.Known() {
+			spend := account(state.AccountAlias)
+			spend.Runs++
 			spend.UnknownRuns++
 			continue
 		}
-		spend.CostUSD += price.CostUSD
+		// A run is counted once under every account it was charged to, and
+		// under the account it recorded where it was charged nothing.
+		if len(split) == 0 {
+			account(state.AccountAlias).Runs++
+		}
+		for alias, cost := range split {
+			spend := account(alias)
+			spend.Runs++
+			spend.CostUSD += cost
+		}
 	}
 	aliases := make([]string, 0, len(byAlias))
 	for alias := range byAlias {
@@ -114,4 +131,32 @@ func (s *Store) LastAccountAlias() (string, error) {
 		}
 	}
 	return latest.AccountAlias, nil
+}
+
+// accountSplit is one run's price and what each account was charged for it, by
+// the account each invocation's terminal in the run's event log names. A
+// terminal written before terminals named their account is put against the
+// account the run recorded, which is the only account such a run could have
+// been charged to. The split is empty for a run that could not be priced.
+func (s *Store) accountSplit(state State) (RunPrice, map[string]float64) {
+	price := s.priceRun(state)
+	if !price.Known() {
+		return price, nil
+	}
+	path, err := s.eventPath(state.RunID)
+	if err != nil {
+		return price, nil
+	}
+	scanned, err := s.memo.eventSpend(path)
+	if err != nil {
+		return price, nil
+	}
+	split := make(map[string]float64, len(scanned.byAccount))
+	for alias, cost := range scanned.byAccount {
+		if alias == "" {
+			alias = state.AccountAlias
+		}
+		split[alias] += cost
+	}
+	return price, split
 }

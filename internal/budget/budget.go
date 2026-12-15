@@ -10,6 +10,14 @@
 // run, the factory's health, a recovery), the harness carries it out, and the
 // result goes back to the role in another turn. Every one of those turns is
 // paid for, so each is taken only on a Permission this package grants.
+//
+// It also decides whether a provider call may be charged to the account it is
+// about to be made on. That decision is asked immediately before the provider
+// process starts, with the account routing and any fallback finally chose, and
+// the permission it returns names that account: the one function that starts a
+// process (execution.OSProcessRunner.Run) refuses a call whose permission was
+// refused or was asked for another account, so an account replaced after the
+// decision is never charged on the strength of it.
 package budget
 
 import (
@@ -44,6 +52,10 @@ type Limits struct {
 	Elapsed  time.Duration
 	SpendUSD float64
 	Pause    Pause
+	// Account is the provider account the call will be charged to, and what
+	// the configuration budgets it at. The zero Account names none and limits
+	// nothing.
+	Account Account
 }
 
 // Pause is the operator's pause as read when a decision is asked for. A pause
@@ -52,6 +64,20 @@ type Limits struct {
 type Pause struct {
 	Held  bool
 	Since time.Time
+}
+
+// Account is the provider account a call will be charged to, named by its
+// configured alias, and the weekly budget the configuration puts on it.
+type Account struct {
+	Alias string
+	// Budgeted says the configuration states a weekly budget for the account,
+	// and WeeklyUSD is that budget. An account budgeted at zero has been stood
+	// down by the operator while it keeps its login, and is never charged for
+	// new work. How much of a non-zero budget is left is decided where the
+	// account is chosen (config's pool), and a call already under way is not
+	// ended by it.
+	Budgeted  bool
+	WeeklyUSD float64
 }
 
 // MessageLimits is limits with every unset field given its default.
@@ -94,6 +120,11 @@ type Permission struct {
 	// the same decision again with the pause read at that moment (Attempt).
 	spent  Spent
 	limits Limits
+	// asked says the permission came from Decide, granted or not, and account
+	// and refusal are what it was asked for and, when it was refused, why.
+	asked   bool
+	account string
+	refusal string
 }
 
 // Granted says whether this permission came from a decision that allowed the
@@ -105,6 +136,53 @@ func (p Permission) Granted() bool { return p.granted }
 // nothing it produces is answered with another turn.
 func (p Permission) Closing() bool { return p.closing }
 
+// Asked says the permission came from a decision, whether or not it allowed the
+// call. The zero Permission was never asked.
+func (p Permission) Asked() bool { return p.asked }
+
+// Account is the alias of the account the decision was asked for, and empty
+// where it named none.
+func (p Permission) Account() string { return p.account }
+
+// Refusal is why the decision did not allow the call, and empty where it did.
+func (p Permission) Refusal() string { return p.refusal }
+
+// For says why this permission does not allow a call charged to the named
+// account, and is empty where it does: a permission refused, or one asked for
+// another account, allows nothing. A decision is for the account it was asked
+// with, so a call whose account was changed after it asks again.
+func (p Permission) For(account string) string {
+	switch {
+	case !p.asked:
+		return "the budget was not asked whether this call may be made"
+	case !p.granted:
+		return p.refusal
+	case p.account != account:
+		return fmt.Sprintf("the budget was asked about account %q, and this call would be charged to account %q; it has to be asked again for the account that will be charged", p.account, account)
+	}
+	return ""
+}
+
+// Ask is how a provider call asks the budget, immediately before its process
+// starts, whether it may be charged to the account it is about to be made on.
+// The caller that knows the configuration supplies it, and the provider
+// adapter asks it with the account the request finally carries, after any
+// fallback has changed it. An Ask always answers through Decide.
+type Ask func(account string) Permission
+
+// AskFor is the Ask for a set of account budgets: budgets says what the
+// configuration budgets an account at, by alias, and nil budgets no account.
+func AskFor(budgets func(alias string) Account) Ask {
+	return func(account string) Permission {
+		limit := Account{Alias: account}
+		if budgets != nil {
+			limit = budgets(account)
+			limit.Alias = account
+		}
+		return Decide(Spent{}, Limits{Account: limit}).Permission
+	}
+}
+
 // Decision is the answer to whether one more turn may be taken. Exactly one of
 // its two halves is set: a granted Permission, or the Stop that says why not.
 type Decision struct {
@@ -115,6 +193,8 @@ type Decision struct {
 // Decide says whether one more provider turn may be taken in a message that has
 // spent what it has, under the given limits.
 //
+// A call to be charged to an account budgeted at zero is never permitted.
+//
 // A message stops when it has taken as many turns, run for as long, or spent as
 // much as its limits allow. Once any tool's own limit has been reached, the
 // message takes one closing turn, in which the role hears the last results it
@@ -124,22 +204,37 @@ type Decision struct {
 // A pause the operator placed stops the turn before any limit is weighed.
 func Decide(spent Spent, limits Limits) Decision {
 	limits = MessageLimits(limits)
+	permission := Permission{asked: true, account: limits.Account.Alias}
+	if stop := decide(spent, limits); stop != "" {
+		permission.refusal = stop
+		return Decision{Permission: permission, Stop: stop}
+	}
+	permission.granted, permission.closing = true, spent.ToolLimit != ""
+	permission.spent, permission.limits = spent, limits
+	return Decision{Permission: permission}
+}
+
+// decide is why one more turn may not be taken, and empty where it may.
+func decide(spent Spent, limits Limits) string {
 	if limits.Pause.Held {
-		return Decision{Stop: "the operator paused all harness activity" + pausedSince(limits.Pause.Since) + ", so no provider call is started until `yoyo resume` lifts it"}
+		return "the operator paused all harness activity" + pausedSince(limits.Pause.Since) + ", so no provider call is started until `yoyo resume` lifts it"
+	}
+	if account := limits.Account; account.Budgeted && account.WeeklyUSD <= 0 {
+		return fmt.Sprintf("account %q is budgeted at $0 a week, which stands it down, so nothing new may be charged to it", account.Alias)
 	}
 	if spent.ToolLimit != "" && spent.Turns > spent.ToolLimitTurn {
-		return Decision{Stop: fmt.Sprintf("%s reached the most one message may do, and the turn after that was its last", spent.ToolLimit)}
+		return fmt.Sprintf("%s reached the most one message may do, and the turn after that was its last", spent.ToolLimit)
 	}
 	if spent.Turns >= limits.Turns {
-		return Decision{Stop: fmt.Sprintf("this message has taken %s, the most one message may take", plural(spent.Turns, "provider turn"))}
+		return fmt.Sprintf("this message has taken %s, the most one message may take", plural(spent.Turns, "provider turn"))
 	}
 	if spent.Elapsed >= limits.Elapsed {
-		return Decision{Stop: fmt.Sprintf("this message has been answered for %s, the longest one message may run (%s)", plainDuration(spent.Elapsed), plainDuration(limits.Elapsed))}
+		return fmt.Sprintf("this message has been answered for %s, the longest one message may run (%s)", plainDuration(spent.Elapsed), plainDuration(limits.Elapsed))
 	}
 	if limits.SpendUSD > 0 && spent.SpendUSD >= limits.SpendUSD {
-		return Decision{Stop: fmt.Sprintf("this message has cost $%.2f, the most one message may spend ($%.2f)", spent.SpendUSD, limits.SpendUSD)}
+		return fmt.Sprintf("this message has cost $%.2f, the most one message may spend ($%.2f)", spent.SpendUSD, limits.SpendUSD)
 	}
-	return Decision{Permission: Permission{granted: true, closing: spent.ToolLimit != "", spent: spent, limits: limits}}
+	return ""
 }
 
 // Attempt decides whether one provider attempt under this permission may start

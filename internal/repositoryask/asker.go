@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
+	"github.com/mason-bryant/yoyodyne/internal/budget"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 )
@@ -47,6 +48,10 @@ type Session struct {
 	Model            string
 	AccountAlias     string
 	AccountConfigDir string
+	// AskBudget asks the budget whether the helper's session may be charged to
+	// the account it is made on (budget.Ask). The adapter asks it as the
+	// process starts, and the process runner starts no session without it.
+	AskBudget budget.Ask
 }
 
 // Asker answers asks for one repository.
@@ -116,6 +121,7 @@ func (a Asker) Ask(ctx context.Context, request Request, session Session) Answer
 		RedactValues:     a.RedactValues,
 		AccountAlias:     session.AccountAlias,
 		AccountConfigDir: session.AccountConfigDir,
+		AskBudget:        session.AskBudget,
 		// The session's own events are not the conversation's: they are not
 		// written into its log, where they would read as the role's own turn.
 		// What the ask was and what came of it is recorded by the caller.

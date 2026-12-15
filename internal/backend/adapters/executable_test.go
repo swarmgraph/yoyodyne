@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
+	"github.com/mason-bryant/yoyodyne/internal/budget"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 )
@@ -69,7 +70,7 @@ func TestAvailabilityAndLaunchUseTheSameExecutable(t *testing.T) {
 			// different installation. Read-only launch also changes directory.
 			t.Setenv("PATH", filepath.Join(root, "empty"))
 			for _, session := range []string{"", "fixture-session"} {
-				result, err := provider.Run(context.Background(), backend.RunRequest{RunID: "run-fixture", Role: domain.RoleArchitect, ScratchDirectory: testScratch, Model: "gpt-6-astra", WorkingDirectory: t.TempDir(), Prompt: "ping", SessionID: session})
+				result, err := provider.Run(context.Background(), backend.RunRequest{AskBudget: budget.AskFor(nil), RunID: "run-fixture", Role: domain.RoleArchitect, ScratchDirectory: testScratch, Model: "gpt-6-astra", WorkingDirectory: t.TempDir(), Prompt: "ping", SessionID: session})
 				if err != nil || result.IsError || result.FinalText == "" {
 					t.Fatalf("launch = %+v, %v", result, err)
 				}
@@ -114,7 +115,7 @@ func TestExecutableDiscoveryFailuresDoNotBecomeAuthenticationFailures(t *testing
 			if err != nil || availability.Installed || !strings.Contains(availability.Missing, want) || !strings.Contains(availability.Missing, "providers.codex.binary") {
 				t.Fatalf("availability = %+v, %v", availability, err)
 			}
-			_, err = provider.Run(context.Background(), backend.RunRequest{RunID: "run-fixture", Role: domain.RoleDeveloper, ScratchDirectory: testScratch, Model: "gpt-6-astra", WorkingDirectory: root, Prompt: "ping"})
+			_, err = provider.Run(context.Background(), backend.RunRequest{AskBudget: budget.AskFor(nil), RunID: "run-fixture", Role: domain.RoleDeveloper, ScratchDirectory: testScratch, Model: "gpt-6-astra", WorkingDirectory: root, Prompt: "ping"})
 			if !errors.Is(err, execution.ErrProcessNotStarted) || !strings.Contains(err.Error(), want) || len(runner.commands) != 0 {
 				t.Fatalf("launch refusal = %v, commands = %v", err, runner.commands)
 			}

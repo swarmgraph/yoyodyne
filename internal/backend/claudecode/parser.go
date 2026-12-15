@@ -28,6 +28,12 @@ type streamParser struct {
 	// leaving that to be inferred from where the terminal sits in the log. See
 	// the terminal event types in internal/execution for what reads it.
 	role domain.AgentRole
+	// account is the alias of the provider account the invocation is charged
+	// to, written onto its terminal beside the role, so a run that moved
+	// between accounts has each invocation's cost put against the account that
+	// paid for it (runstate's SpendByAccountSince) rather than against the last
+	// account the run recorded.
+	account string
 	// loaded is what the invocation was given beside its prompt, said on the
 	// event that starts it so the run's log carries it for every role.
 	loaded   backend.Loaded
@@ -1001,7 +1007,7 @@ func (p *streamParser) parseResult(envelope streamEnvelope) error {
 	if envelope.IsError {
 		eventType = execution.EventRunFailed
 	}
-	return p.emit(eventType, map[string]any{
+	return p.emit(eventType, p.withAccount(map[string]any{
 		// The role is the invocation saying whose it was. It costs the stream
 		// nothing and it is the whole of what makes the cost beside it
 		// attributable: a log holding several invocations otherwise says only
@@ -1015,7 +1021,16 @@ func (p *streamParser) parseResult(envelope streamEnvelope) error {
 		"usage":           json.RawMessage(envelope.Usage),
 		"model_usage":     p.result.ModelUsage,
 		"terminal_reason": envelope.TerminalReason,
-	})
+	}))
+}
+
+// withAccount adds the account the invocation is charged to, where the
+// request named one, to a payload that carries its cost.
+func (p *streamParser) withAccount(payload map[string]any) map[string]any {
+	if p.account != "" {
+		payload["account"] = p.account
+	}
+	return payload
 }
 
 // duplicateTerminalReason is the harness's own name for an invocation the
@@ -1090,7 +1105,7 @@ func (p *streamParser) recordDuplicateTerminal(envelope streamEnvelope) error {
 	// figure is an increment over. Which way the duplicate was read goes in
 	// beside it, because an anomaly that cost a relaunch and one that cost
 	// nothing are otherwise the same record.
-	if err := p.emit(execution.EventProcessOutput, map[string]any{
+	if err := p.emit(execution.EventProcessOutput, p.withAccount(map[string]any{
 		"provider_type":              envelope.Type,
 		"provider_subtype":           envelope.Subtype,
 		"anomaly":                    duplicateTerminalReason,
@@ -1102,7 +1117,7 @@ func (p *streamParser) recordDuplicateTerminal(envelope streamEnvelope) error {
 		"terminal_reason":            envelope.TerminalReason,
 		"total_cost_usd":             envelope.TotalCostUSD,
 		"usage":                      json.RawMessage(envelope.Usage),
-	}); err != nil {
+	})); err != nil {
 		return err
 	}
 	// The turn that produced the duplicate was charged for, so its cost is this

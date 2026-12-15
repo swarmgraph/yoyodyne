@@ -1194,6 +1194,7 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (backend.R
 		parser.subagents.models = map[string]string{subagent: subagents.Model}
 		parser.model, parser.subagentModel = request.Model, subagents.Model
 	}
+	parser.account = request.AccountAlias
 	parser.usageWindows = usageWindowSource{recorder: b.UsageWindows, provider: b.provider(), account: request.AccountAlias, model: request.Model}
 	var parseErrors []error
 	// The account this invocation is made under is the request's, falling back to
@@ -1292,7 +1293,12 @@ func (b Backend) Run(ctx context.Context, request backend.RunRequest) (backend.R
 		// waited out instead: before this, run-008b0e25 was stopped as a stall on
 		// 2026-09-28 five minutes after writing its final reply, over the make
 		// test and make race it had left running.
-		Replied:           parser.SawResult,
+		Replied: parser.SawResult,
+		// The budget is asked here, as the process is about to start and with
+		// the account the request carries now, and the runner compares its
+		// answer with that account before it starts anything.
+		Permission:        request.BudgetPermission(),
+		Account:           request.AccountAlias,
 		AfterReplyTimeout: afterReplyTimeout,
 		AfterReplyWaiting: func(account execution.AfterReply) {
 			if recordErr := parser.RecordAfterReply(account); recordErr != nil {

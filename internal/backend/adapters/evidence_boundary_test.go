@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/mason-bryant/yoyodyne/internal/backend"
+	"github.com/mason-bryant/yoyodyne/internal/budget"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 )
@@ -71,7 +72,7 @@ func TestDeclaredCodexProviderKeepsReadOnlyPolicyThroughFactory(t *testing.T) {
 			if !built || adapter == nil {
 				t.Fatal("adapter not built")
 			}
-			result, err := adapter.Run(context.Background(), backend.RunRequest{RunID: "run-fixture", Role: domain.RoleReviewer, ScratchDirectory: testScratch, Model: "gpt-6.1-sol", Effort: test.effort, WorkingDirectory: repo, Prompt: "Review the repository.", SessionID: test.session})
+			result, err := adapter.Run(context.Background(), backend.RunRequest{AskBudget: budget.AskFor(nil), RunID: "run-fixture", Role: domain.RoleReviewer, ScratchDirectory: testScratch, Model: "gpt-6.1-sol", Effort: test.effort, WorkingDirectory: repo, Prompt: "Review the repository.", SessionID: test.session})
 			if err != nil {
 				t.Fatal(err)
 			}

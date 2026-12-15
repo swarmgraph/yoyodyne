@@ -12,6 +12,7 @@ import (
 
 	"github.com/mason-bryant/yoyodyne/internal/artifact"
 	"github.com/mason-bryant/yoyodyne/internal/backend"
+	"github.com/mason-bryant/yoyodyne/internal/budget"
 	"github.com/mason-bryant/yoyodyne/internal/checks"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
@@ -266,6 +267,12 @@ type Request struct {
 	// home, which is what an installation with one account has always used.
 	AccountAlias     string
 	AccountConfigDir string
+	// AskBudget asks the budget whether this review may be charged to an
+	// account (budget.Ask). It is asked about AccountAlias as the review is
+	// about to be invoked, and a review it refuses is not invoked at all; the
+	// provider adapter asks it again as the process starts, and the process
+	// runner starts no review without its permission.
+	AskBudget budget.Ask
 	// LaunchGate, when set, starts the reviewer's provider behind it, so the
 	// caller has written down which process the review is before the review
 	// does any work (execution.LaunchGate). Nil starts it the ordinary way,
@@ -731,11 +738,23 @@ func (r Reviewer) Review(ctx context.Context, request Request) (Result, error) {
 		EventSink:        backendEventSink,
 		AccountAlias:     request.AccountAlias,
 		AccountConfigDir: request.AccountConfigDir,
-		LaunchGate:       request.LaunchGate,
-		Recorder:         r.invocationRecorder(request),
+		// Asked again by the adapter as the process starts.
+		AskBudget:  request.AskBudget,
+		LaunchGate: request.LaunchGate,
+		Recorder:   r.invocationRecorder(request),
 		// A reviewer that calls a tool named after one of the harness's blocks
 		// is handed the call back below and asked for its answer again.
 		HandsBackBlockCalls: handsBack,
+	}
+	if request.AskBudget != nil {
+		if refused := request.AskBudget(request.AccountAlias).For(request.AccountAlias); refused != "" {
+			// Nothing was started, so the hold the launch gate was handed is
+			// given back here rather than left to read as a review still running.
+			if request.LaunchGate != nil && request.LaunchGate.Hold != nil {
+				_ = request.LaunchGate.Hold.Close()
+			}
+			return Result{RequestedModel: r.Model, LastSequence: lastSequence}, runstate.StopError{Class: runstate.StopReviewAccount, Cause: fmt.Errorf("the reviewer was not started on account %q: %w: %s", request.AccountAlias, execution.ErrSpendNotPermitted, refused)}
+		}
 	}
 	providerResult, err := provider.Run(ctx, invocation)
 	if err != nil && backend.IsInvocationNotRecorded(err) {

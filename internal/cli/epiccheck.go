@@ -661,6 +661,9 @@ func (e epicChecks) judge(ctx context.Context, request epiccheck.Request, spent 
 			return parts.branchReviews.AppendEvent(event)
 		},
 		AccountAlias: account.Alias, AccountConfigDir: account.Directory,
+		// The adapter asks the budget, with the account the request carries as
+		// its process starts, whether this call may be charged to it.
+		AskBudget: cfg.AskBudget(),
 	})
 	if limit := result.UsageLimit; limit != nil && (err != nil || result.IsError) && parts.usageLimits != nil {
 		refusal := runstate.UsageLimitExhaustion{SchemaVersion: runstate.UsageLimitSchemaVersion, ProductID: cfg.Product.ID, At: time.Now().UTC(),

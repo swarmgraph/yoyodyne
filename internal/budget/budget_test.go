@@ -105,3 +105,54 @@ func TestAnAttemptAsksAgainWithThePauseReadNow(t *testing.T) {
 		t.Fatalf("Attempt() on a permission nobody decided = %+v, want it stopped", decision)
 	}
 }
+
+// An account budgeted at zero is never charged, whatever else the call has
+// left; an unbudgeted account, or one with money in its budget, is.
+func TestAnAccountBudgetedAtZeroIsNeverCharged(t *testing.T) {
+	t.Parallel()
+	stood := Decide(Spent{}, Limits{Account: Account{Alias: "spare", Budgeted: true}})
+	if stood.Permission.Granted() || !strings.Contains(stood.Stop, `account "spare" is budgeted at $0 a week`) {
+		t.Fatalf("decision = %+v", stood)
+	}
+	if got := stood.Permission.For("spare"); got != stood.Stop {
+		t.Fatalf("a refused permission says %q for its own account, want its refusal %q", got, stood.Stop)
+	}
+	for _, account := range []Account{{Alias: "default"}, {Alias: "second", Budgeted: true, WeeklyUSD: 100}} {
+		decision := Decide(Spent{}, Limits{Account: account})
+		if !decision.Permission.Granted() || decision.Permission.Account() != account.Alias {
+			t.Fatalf("%s: decision = %+v", account.Alias, decision)
+		}
+		if why := decision.Permission.For(account.Alias); why != "" {
+			t.Fatalf("%s: a granted permission refuses its own account: %s", account.Alias, why)
+		}
+	}
+}
+
+// A permission is for the account it was asked about: a call charged to any
+// other account, and a call nobody asked about, is not allowed by it.
+func TestAPermissionIsForTheAccountItWasAskedAbout(t *testing.T) {
+	t.Parallel()
+	granted := Decide(Spent{}, Limits{Account: Account{Alias: "second"}}).Permission
+	if why := granted.For("spare"); !strings.Contains(why, `asked about account "second"`) || !strings.Contains(why, `charged to account "spare"`) {
+		t.Fatalf("a permission for one account allowed another: %q", why)
+	}
+	if why := (Permission{}).For("second"); why == "" || (Permission{}).Asked() {
+		t.Fatalf("a permission nobody asked for allowed a call: %q", why)
+	}
+}
+
+// The pause and the account are two rules of the one decision: a pause stops a
+// call on any account, and an attempt asked again under a permission keeps the
+// account the permission was asked about, so a $0 account stays refused.
+func TestThePauseAndTheAccountAreAskedInOneDecision(t *testing.T) {
+	t.Parallel()
+	paused := Decide(Spent{}, Limits{Pause: Pause{Held: true}, Account: Account{Alias: "second"}})
+	if paused.Permission.Granted() || !strings.Contains(paused.Stop, "paused") {
+		t.Fatalf("decision under a pause = %+v", paused)
+	}
+	permit := Decide(Spent{}, Limits{Account: Account{Alias: "second"}}).Permission
+	attempt := permit.Attempt(Pause{})
+	if !attempt.Permission.Granted() || attempt.Permission.For("second") != "" {
+		t.Fatalf("an attempt asked again lost its account: %+v", attempt)
+	}
+}

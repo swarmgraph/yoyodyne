@@ -358,6 +358,12 @@ type streamParser struct {
 	// terminal event so the record says whose invocation it priced rather than
 	// leaving that to be inferred from where the terminal sits in the log.
 	role domain.AgentRole
+	// account is the alias of the provider account the invocation is charged
+	// to, written onto its terminal beside the role, so a run that moved
+	// between accounts has each invocation's cost put against the account that
+	// paid for it (runstate's SpendByAccountSince) rather than against the last
+	// account the run recorded.
+	account string
 	// loaded is what the invocation was given beside its prompt, said on the
 	// event that starts it so the run's log carries it for every role.
 	loaded   backend.Loaded
@@ -964,6 +970,10 @@ func (p *streamParser) parseTerminal(message providerMessage, text string, faile
 		"is_error":        failed,
 		"result":          truncate(p.result.FinalText),
 		"terminal_reason": message.Type,
+	}
+	// The account the invocation is charged to, as on a Claude Code terminal.
+	if p.account != "" {
+		payload["account"] = p.account
 	}
 	if len(p.result.Usage) > 0 {
 		payload["usage"] = json.RawMessage(p.result.Usage)

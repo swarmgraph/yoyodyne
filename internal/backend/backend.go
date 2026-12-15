@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/budget"
 	"github.com/mason-bryant/yoyodyne/internal/domain"
 	"github.com/mason-bryant/yoyodyne/internal/execution"
 	"github.com/mason-bryant/yoyodyne/internal/oneline"
@@ -149,6 +150,15 @@ type RunRequest struct {
 	// attribution is the harness's and not the provider's.
 	AccountAlias     string
 	AccountConfigDir string
+	// AskBudget asks the budget whether this invocation may be charged to an
+	// account (budget.Ask). Every adapter asks it immediately before it starts
+	// the provider's process, with AccountAlias as the request then carries it,
+	// so an account a fallback put on the request is the one asked about; and
+	// asks again before every relaunch. The process runner refuses a provider
+	// call whose permission is missing, refused, or for another account
+	// (execution.Command.Permission). A request that carries none is never
+	// started.
+	AskBudget budget.Ask
 	// Timeout is the total budget for the invocation and IdleTimeout is how long
 	// it may go without emitting an event. They answer different questions -- is
 	// this run worth continuing, and is it doing anything at all -- so a backend
@@ -203,6 +213,16 @@ type RunRequest struct {
 	// (internal/tooluse, Watch.ObserveBlockCalls). Adapters ignore it; it tells
 	// the tool-use watch not to report such a call before that is known.
 	HandsBackBlockCalls bool
+}
+
+// BudgetPermission asks the request's budget whether it may be charged to the
+// account it carries now. A request that carries no way to ask gets the
+// permission nobody asked for, which the process runner refuses.
+func (r RunRequest) BudgetPermission() budget.Permission {
+	if r.AskBudget == nil {
+		return budget.Permission{}
+	}
+	return r.AskBudget(r.AccountAlias)
 }
 
 // UsageLimit is a provider's report that a usage limit is exhausted. It is
