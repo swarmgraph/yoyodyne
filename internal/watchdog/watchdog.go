@@ -67,6 +67,13 @@ type Backlog interface {
 type Checker struct {
 	Runs     Runs
 	Sessions readmodel.Sessions
+	// WatchHolding says which session holds the product's watch now, so a
+	// session on the log whose process is gone is read as stopped rather than
+	// named as the session choosing work, or as one stuck past its limit for
+	// winding down (readmodel.SessionsAsTheyStand). It is the same store as
+	// Sessions for a product's own check. A checker without one reads the log
+	// alone.
+	WatchHolding readmodel.WatchHolding
 	// Holds and Intake are the operator's two switches, read because each is a
 	// decision somebody made and is therefore never a silence anybody needs
 	// waking for.
@@ -181,7 +188,7 @@ func (c Checker) livePull(lock WatchLock) time.Time {
 	if err != nil || !found || holder.PulledAt == nil {
 		return time.Time{}
 	}
-	sessions, err := c.Sessions.List()
+	sessions, err := c.sessions().List()
 	if err != nil || readmodel.NewestWatchSession(sessions) != holder.SessionID {
 		return time.Time{}
 	}
@@ -205,7 +212,7 @@ func (c Checker) Check(ctx context.Context) (Reading, error) {
 	if err != nil {
 		return Reading{}, fmt.Errorf("read the recorded runs: %w", err)
 	}
-	sessions, err := c.Sessions.List()
+	sessions, err := c.sessions().List()
 	if err != nil {
 		return Reading{}, fmt.Errorf("read the sessions that choose work: %w", err)
 	}
@@ -323,6 +330,12 @@ func (c Checker) Check(ctx context.Context) (Reading, error) {
 		Standing: reconciled.Standing,
 		Window:   window,
 	}, nil
+}
+
+// sessions is the watch log as it stands: read against the watch's holder
+// where the checker can ask who holds it.
+func (c Checker) sessions() readmodel.Sessions {
+	return readmodel.SessionsHeld(c.Sessions, c.WatchHolding)
 }
 
 // buildMove is the move onto a new build the watch log has under way, or nil.

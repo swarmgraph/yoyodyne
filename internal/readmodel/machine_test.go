@@ -350,3 +350,57 @@ func TestAPassRunningBesideADuePassDoesNotHoldItBelowTheLimit(t *testing.T) {
 		t.Fatalf("cause = %+v, want only the unrecorded ending said, as uncertain", uncertain)
 	}
 }
+
+// A recurring pass taken by a session whose process has since gone is not
+// named as one that may have held a later pass, where the sources can say who
+// holds the watch; a pass of the session that does hold it still is.
+func TestAPassOfASessionWhoseProcessIsGoneHoldsNoLaterPass(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
+	started := now.Add(-2 * time.Hour)
+	due := now.Add(-time.Hour)
+	// The live session's own line is older than the dead one's: a session
+	// watching with nothing new to say writes nothing.
+	live := runstate.WatchTransition{SessionID: "watch-live", State: runstate.WatchWatching, At: started.Add(-time.Hour)}
+	dead := []runstate.WatchTransition{
+		{SessionID: "watch-dead", State: runstate.WatchWatching, At: started},
+		{SessionID: "watch-dead", State: runstate.WatchWatching, At: started, RecurringPass: &runstate.WatchPass{Task: "architect-sweep", At: started}},
+	}
+	var watching []runstate.MachineObservation
+	for at := live.At; !at.After(now); at = at.Add(time.Minute) {
+		watching = append(watching, runstate.MachineObservation{At: at, Watching: true})
+	}
+	cause := func(log []runstate.WatchTransition, holding WatchHolding) GapCause {
+		return ReadWatchAvailability(Sources{
+			Machine: machineHistory{watching}, Sessions: fakeSessions{transitions: log}, WatchHolding: holding,
+			Sweeps: fakeSweeps{}, Now: func() time.Time { return now }, RecurringPassesAtOnce: 1,
+		}).Cause(due, now, "product-manager-sweep")
+	}
+	namesDeadPass := func(c GapCause) bool {
+		return strings.Contains(c.Problem, "architect-sweep") && strings.Contains(c.Problem, "ending is unrecorded")
+	}
+	besideLive := append([]runstate.WatchTransition{live}, dead...)
+
+	if got := cause(besideLive, nil); !namesDeadPass(got) {
+		t.Fatalf("log alone: cause = %+v, want the dead session's pass read as perhaps still running", got)
+	}
+	for name, test := range map[string]struct {
+		log     []runstate.WatchTransition
+		holding WatchHolding
+	}{
+		"a stale session beside a live one": {besideLive, holdingSessions{holder: "watch-live", held: true}},
+		"a stale session alone":             {dead, holdingSessions{}},
+	} {
+		got := cause(test.log, test.holding)
+		if namesDeadPass(got) || got.Waiting {
+			t.Fatalf("%s: cause = %+v, want the dead session's pass held to its last line", name, got)
+		}
+		if name == "a stale session beside a live one" && strings.Contains(got.Why, "not watching") {
+			t.Fatalf("%s: cause = %+v, want the live session read as watching throughout", name, got)
+		}
+	}
+	// The session holding the watch is still running, so its pass may still be.
+	if got := cause(besideLive, holdingSessions{holder: "watch-dead", held: true}); !namesDeadPass(got) {
+		t.Fatalf("holder's pass: cause = %+v, want the pass of the session holding the watch still named", got)
+	}
+}

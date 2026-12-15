@@ -129,7 +129,14 @@ it is precisely the absence of anything having been written down — so what is
 recorded beside it is the last thing the watch log holds, and that is what tells a
 scheduler that died from one that is wedged: a session whose last word was
 `stopped` wants starting, and one still claiming to be `watching` wants killing
-first.
+first. The stall check `yoyo reconcile` takes, and the one a watching session
+takes of itself, read which session is still running from the product's watch
+lock, as `yoyo status` does: a session that died without writing its stop is
+recorded as `no watch session is running; the last one, watch-…, last wrote at
+… and never recorded stopping`, or, where another session replaced it, the
+session holding the lock is the one named. The diagnosis of a missed recurring
+pass reads the lock the same way, so a pass the dead session took and never
+finished is not named as one that may have held the missed pass.
 
 **The silence is measured from the last moment anything held a developer
 slot**: the later of the last run start and the last run end. That is the
