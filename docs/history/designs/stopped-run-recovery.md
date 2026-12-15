@@ -4,52 +4,22 @@ kind: design
 title: 'Stopped run recovery: every step from the stop to the run going on, and what each step may never do'
 supports:
     - v1-goals
-covers:
-    - internal/triage
-    - internal/runstate/stopcause.go
-    - internal/runstate/runstop.go
-    - internal/runstate/docket.go
-    - internal/runstate/triage.go
-    - internal/runstate/triagecarryout.go
-    - internal/runstate/triagedecision.go
-    - internal/runstate/triageoverride.go
-    - internal/runstate/rerun.go
-    - internal/runstate/escalation.go
-    - internal/runstate/escalationended.go
-    - internal/runstate/integrationresume.go
-    - internal/orchestrator/triage.go
-    - internal/orchestrator/triagecaps.go
-    - internal/orchestrator/carryout.go
-    - internal/orchestrator/carryoutcause.go
-    - internal/orchestrator/carryoutstart.go
-    - internal/orchestrator/rerun.go
-    - internal/orchestrator/repaircontinue.go
-    - internal/orchestrator/resumable.go
-    - internal/orchestrator/stopcauses.go
-    - internal/orchestrator/escalate.go
-    - internal/orchestrator/docketnothingkept.go
-    - internal/orchestrator/docketredispatch.go
-    - internal/orchestrator/docketsupersededruns.go
-checked_at: 0f791140aea15009705a1352e00c307642bd884e
 built: partly built
-parent: stopped-runs
-status: active
-revision: 18
+status: retired
+revision: 19
 changed:
-    action: amended
+    action: retired
     by: architect
-    at: 2026-12-08T21:56:50.049904Z
-    reason: 'yoyodyne-ezq6 (moving links to failure accounts): the two November 21 readings this section names moved from docs/diagnoses to docs/history/diagnoses; Git lists them there on main at f09a906e. Only those two paths change; the subsection under this heading is carried unchanged, and the design''s code list is given whole so the section revision keeps it.'
+    at: 2026-12-15T19:23:01.915429Z
+    reason: 'yoyodyne-lssw.3: merged into the stopped-runs design (stopped-runs-design), which now covers why a run stops, the development manager''s decisions and how the harness carries them out. No document outside the history folder links here any more; the forward-progress and one-owner designs were repointed and are on main at 31fcf70.'
 approved:
     policy: approvals.designs
-    revision: 18
+    revision: 19
     by: harness
-    at: 2026-12-08T21:56:50.049904Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5734, for document-5734.1 under the automatic approval policy
+    at: 2026-12-15T19:23:01.915429Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6148, for document-6148.1 under the automatic approval policy
 ---
 # Stopped run recovery: every step from the stop to the run going on, and what each step may never do
-
-Part of: stopped-runs
 
 ## What this is for
 
