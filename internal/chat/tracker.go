@@ -21,7 +21,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/mason-bryant/yoyodyne/internal/admission"
-	"github.com/mason-bryant/yoyodyne/internal/backlog"
 	"github.com/mason-bryant/yoyodyne/internal/backlogrepair"
 	"github.com/mason-bryant/yoyodyne/internal/beads"
 	"github.com/mason-bryant/yoyodyne/internal/capability"
@@ -100,12 +99,12 @@ const minTrackerNotesBytes = maxTrackerItemBytes / 2
 // what that record may hold rather than growing with whatever was read.
 const maxPendingResultBytes = 32 << 10
 
-// maxTrackerSurveyItems and maxTrackerSurveyBytes bound one survey of the open
-// queue. The item count matches what the product context lists, so a survey
-// taken mid-conversation is never a smaller view of the queue than the picture it
-// is being compared against, and the byte bound is what keeps a survey of a large
-// backlog from crowding out the rest of a turn. A survey cut at either is cut
-// with the cut declared.
+// maxTrackerSurveyItems and maxTrackerSurveyBytes bound one page of a survey.
+// The item count matches what the product context lists, so a survey taken
+// mid-conversation is never a smaller view of the queue than the picture it is
+// being compared against, and the byte bound is what keeps a survey of a large
+// backlog from crowding out the rest of a turn. A page that stops before the end
+// names the survey action that reads on (survey.go).
 const (
 	maxTrackerSurveyItems = 200
 	maxTrackerSurveyBytes = 16 << 10
@@ -325,7 +324,7 @@ const (
 // parsed would do something nobody asked for.
 var trackerActionArguments = map[string][]string{
 	actionRead:           {"report", "offset"},
-	actionSurvey:         {},
+	actionSurvey:         {"offset", "text"},
 	actionCreate:         {"title", "description", "goal", "parent", "priority", "class", "kind", "executor", "parked", "directive", "report", "labels", "distinct_from", "relevant_goals", "corrects", "epic_check", "epic_comment", "epic_finding"},
 	actionAttribute:      {"goal"},
 	actionUpdate:         {"title", "description", "note", "executor", "relevant_goals", "kind", "corrects"},
@@ -511,8 +510,9 @@ const providerPathClause = `A work item's text can admit one of the harness's pr
 // predicate refuses.
 const documentConditionClause = `A done-condition is never written against a document a developer run may not write. The harness refuses a creation, an update, or a proposal whose "Done means" clauses or acceptance criteria name a path under the product, designs, or decisions homes, or a document one of those homes owns by its name — "the slack-reporting design", "docs/designs/observability-and-dashboard.md" — unless the item grants that path or names the executor whose conversation owns that document; the refusal quotes the clause. Three items in one week were admitted with such a clause — a design's query list to mark, a design's status entry to reconcile, a ruling to record on a design — and each spent a run before anybody found the condition no diff could meet. Cite those documents freely elsewhere in the item, as the design the work builds against or the ruling it obeys; what is refused is a condition. Where the work needs the document changed, either take that clause out of what done means and say that the document's owner amends it through the governed path once the run's summary names what there is to record, or, where the change is already decided, carry the grant. The same holds for the configuration directory: a done-condition naming a file under ".yoyodyne/", such as ".yoyodyne/config.yaml", is refused unless the item carries a "` + protectedpath.GrantMarker + `" line for that path, where the change is already decided, or names the executor whose conversation makes the change; naming the directory itself, or a folder in it, is not read, and role definitions stay beyond every grant. Where the work IS the document's owner recording something — a design, a ruling — the item is that owner's conversation's, and it says so with "executor": the same clause is right on an item marked "conversation:architect" and unmeetable on one marked nothing. The harness reads that shape too, with no document named: a "Done means" clause saying a design or a ruling is recorded, published, promoted, or ratified, or a title whose subject is the architect acting — "The architect designs …", "The architect rules …" — is refused on an item that names no executor, because yoyodyne-ifd.330 was admitted exactly so and spent a developer run finding out the design had already landed. A run reads the same clauses of the item it is handed, including its design guidance and acceptance criteria, and refuses to start rather than parking on the condition afterwards.`
 
-// itemReadClause is shared by every role with tracker read authority.
-const itemReadClause = `An item read is bounded at 8 KiB before its separate runs section. Long item text is returned in parts: each part says its starting byte, bytes returned, and bytes remaining, and gives the next read action with an optional "offset". Put that action in your next yoyodyne-tracker block and follow the offsets until no bytes remain before judging the description or acceptance criteria. "offset" counts bytes in the rendered item text before notes, including headings; it never skips or pages the notes. Omit it for an ordinary first read, or use 0 to start the complete text again. Notes keep a separate bounded window of their most recent writing, and any cut from their beginning is declared. Each read fetches the item as it stands now; if it changed between parts, start again at offset 0. Existing action and round limits still apply; where the rounds end, continue reading in a later turn rather than treating the remainder as absent.`
+// itemReadClause is shared by every role with tracker read authority, and
+// carries surveyClause, how a survey pages and is narrowed by words.
+const itemReadClause = `An item read is bounded at 8 KiB before its separate runs section. Long item text is returned in parts: each part says its starting byte, bytes returned, and bytes remaining, and gives the next read action with an optional "offset". Put that action in your next yoyodyne-tracker block and follow the offsets until no bytes remain before judging the description or acceptance criteria. "offset" counts bytes in the rendered item text before notes, including headings; it never skips or pages the notes. Omit it for an ordinary first read, or use 0 to start the complete text again. Notes keep a separate bounded window of their most recent writing, and any cut from their beginning is declared. Each read fetches the item as it stands now; if it changed between parts, start again at offset 0. Existing action and round limits still apply; where the rounds end, continue reading in a later turn rather than treating the remainder as absent.` + "\n\n" + surveyClause
 
 // TrackerAction is one bounded operation on the work tracker. It carries
 // authority, unlike a proposal: the harness runs it as asked, so every argument
@@ -522,9 +522,14 @@ type TrackerAction struct {
 	// ID names the item acted on. Every operation but a creation has one, and a
 	// creation is refused for carrying one, because the tracker assigns it.
 	ID string `json:"id,omitempty"`
-	// Offset starts a continuation in the rendered item text before its notes.
-	// A pointer distinguishes the ordinary read from an explicit start at zero.
-	Offset      *int   `json:"offset,omitempty"`
+	// Offset starts a continuation in the rendered item text before its notes,
+	// on a read, and the position in the listing a survey lists from, counting
+	// from zero (survey.go). A pointer distinguishes the ordinary read from an
+	// explicit start at zero.
+	Offset *int `json:"offset,omitempty"`
+	// Text is the words a survey is narrowed by: every one must appear in an
+	// item's title or description. It is taken by a survey and nothing else.
+	Text        string `json:"text,omitempty"`
 	Title       string `json:"title,omitempty"`
 	Description string `json:"description,omitempty"`
 	// Goal is the goal the work serves, in the words the goals document states
@@ -1269,7 +1274,7 @@ func (a TrackerAction) validateSubject() error {
 		return nil
 	case a.Action == actionSurvey:
 		if id != "" {
-			return errors.New("survey does not take an id; it reports the whole open queue, and one item is what \"read\" is for")
+			return errors.New("survey does not take an id; it reports the open queue, or the items matching its \"text\", and one item is what \"read\" is for")
 		}
 		return nil
 	case a.Action == actionHandle:
@@ -1394,6 +1399,10 @@ func (a TrackerAction) validateArguments() []error {
 		}
 	}
 	switch a.Action {
+	case actionSurvey:
+		if err := validateSurveyText(strings.TrimSpace(a.Text)); err != nil {
+			problems = append(problems, err)
+		}
 	case actionCreate:
 		problems = append(problems,
 			boundTrackerText("title", a.Title, maxTrackerTitleBytes, true),
@@ -1689,6 +1698,9 @@ func (a TrackerAction) arguments() []string {
 	var carried []string
 	if a.Offset != nil {
 		carried = append(carried, "offset")
+	}
+	if strings.TrimSpace(a.Text) != "" {
+		carried = append(carried, "text")
 	}
 	if a.RelevantGoals != nil {
 		carried = append(carried, "relevant_goals")
@@ -2264,17 +2276,7 @@ func (s *Session) carryOutTrackerAction(ctx context.Context, outcome *TrackerOut
 		// The one action about the queue rather than about an item in it. It is the
 		// live answer to the question the opening picture answered once: what is
 		// admitted and open, in the order it will be pulled in.
-		items, err := s.options.Tracker.List(ctx, openWorkItemStatus)
-		if err != nil {
-			outcome.fail(err)
-			return
-		}
-		// The stale state goes with the survey rather than into a listing of its
-		// own, because the pass that corrects it is the pass that takes a survey:
-		// a status left over from a stoppage that ended is invisible in a listing
-		// of open work, since that status is exactly what keeps the item out of it.
-		outcome.Detail = renderOpenQueueEvidence(items, s.options.Goals) + s.renderStaleBacklogState(ctx, items)
-		outcome.applied("surveyed the queue: %d open item(s) as the tracker holds it now", len(items))
+		s.survey(ctx, action, outcome)
 	case actionCreate:
 		// Admission carries the priority it is admitted at, because the item's
 		// identifier does not exist until this returns: an ordering left for a
@@ -3214,56 +3216,6 @@ func (o TrackerOutcome) detailHeading() string {
 		return "## The open queue as the tracker holds it now"
 	}
 	return "## Work item " + o.WorkItemID + " as the tracker holds it"
-}
-
-// renderOpenQueueEvidence is the open work the tracker holds now, which is what
-// the product manager asked to survey. It is the same listing, in the same order,
-// that the product context carries, so a survey taken mid-conversation can be
-// read against the picture the conversation opened with rather than as a second,
-// differently shaped account of the same queue.
-func renderOpenQueueEvidence(items []beads.WorkItem, goals goal.Set) string {
-	if len(items) == 0 {
-		return "The tracker holds no open work items. That is an answer about the queue, not a tracker that could not be read.\n"
-	}
-	ordered := append([]beads.WorkItem(nil), items...)
-	backlog.Sort(ordered)
-	var rendered strings.Builder
-	fmt.Fprintf(&rendered, "%d open work item(s), in backlog order: highest priority first, which is the order work is pulled in. Within one priority, items the Lead Product Manager placed first come first, earliest placement first, and each says so; the rest are oldest-admitted first, which is the harness's tie-break: nothing has decided which of those comes first.\n", len(items))
-	// What the queue is for goes above the listing rather than after it, because
-	// a survey of a long queue is cut at its end: an account of the queue's
-	// traceability that the cut removed would be reported as a queue with nothing
-	// to say about it.
-	rendered.WriteString(renderQueueAttribution(ordered, goals))
-	var missingRelevant []string
-	for _, item := range ordered {
-		if len(item.RelevantGoals) == 0 {
-			missingRelevant = append(missingRelevant, singleLine(item.Title, maxSurveyTitleBytes)+" ("+item.ID+")")
-		}
-	}
-	if len(missingRelevant) > 0 {
-		fmt.Fprintf(&rendered, "\nAdmitted items with no relevant goals recorded: %s.\n", namedItems(missingRelevant))
-	}
-	if untyped := untypedItems(ordered); len(untyped) > 0 {
-		fmt.Fprintf(&rendered, "\nOpen items with no kind recorded, so the rework rate cannot count them as a bug fix or a feature: %s. Give each one with an update naming its kind, or the bug label.\n", namedItems(untyped))
-	}
-	rendered.WriteString("\n")
-	listed := ordered
-	if len(listed) > maxTrackerSurveyItems {
-		listed = listed[:maxTrackerSurveyItems]
-	}
-	for _, item := range listed {
-		fmt.Fprintf(&rendered, "- %s [%s, p%d, %s%s%s%s] %s\n",
-			item.ID, item.Status, item.Priority, item.IssueType, executorLabel(item.Executor), labelsLabel(item.Labels), originLabel(item.Origin),
-			singleLine(item.Title, maxTrackerTitleBytes))
-		if placement := item.PlacedFirst(); placement != nil {
-			fmt.Fprintf(&rendered, "    %s\n", placement.Line())
-		}
-		fmt.Fprintf(&rendered, "    relevant goals: %s\n", goals.DescribeRelevant(item.RelevantGoals))
-	}
-	if len(items) > len(listed) {
-		fmt.Fprintf(&rendered, "\n%d further open item(s) are not listed here.\n", len(items)-len(listed))
-	}
-	return boundText(rendered.String(), maxTrackerSurveyBytes)
 }
 
 // untypedItems names the open items that record no kind, in the order given.
