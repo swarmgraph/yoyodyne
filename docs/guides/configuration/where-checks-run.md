@@ -392,7 +392,7 @@ beside it, and a run that died while waiting keeps its place in the order — it
 holds nobody up meanwhile — and takes it up again when it comes back. Nothing
 resets the count.
 
-[What limiting heavy checks costs, and what it saves](../../experiments/yoyodyne-ifd-429-47-heavy-check-permits.md)
+[What limiting heavy checks costs, and what it saves](../../history/experiments/heavy-check-permits.md)
 records what a place costs — about a sixth of a second per heavy check — and
 what a limit of one did to wall time, CPU time, and waiting on a busy machine.
 
