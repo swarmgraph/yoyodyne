@@ -1062,8 +1062,8 @@ func TestThePageRendersEverySectionInEveryState(t *testing.T) {
 			// heading, and the header's link says the same count. Everything
 			// waiting on anybody is listed from Waiting on a decision by "List
 			// the N items", the one place that whole is counted.
-			`<a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: 1</a>`,
-			`<span id="yours-heading-count" class="heading-count">: 1</span>`,
+			`<a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: 2</a>`,
+			`<span id="yours-heading-count" class="heading-count">: 2</span>`,
 			`<button class="grouping-open stage-list" type="button" data-grouping="attention">List the 10 items</button>`,
 			"22 runs reached the target branch",
 			// A stopped run is said as what it ended as, never as a wait it is

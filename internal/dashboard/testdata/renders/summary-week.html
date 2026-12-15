@@ -19,7 +19,7 @@
         <span id="freshness" class="freshness">asks again every 10 seconds</span>
       </p>
       <p class="header-links">
-        <a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: 1</a>
+        <a id="yours-link" class="page-link yours-link" href="#yours">Waiting on you: 2</a>
         <a class="page-link" href="/backlog">The backlog over time</a>
         ·
         <a class="page-link" href="/delivery">How the work ships</a>
@@ -39,7 +39,7 @@
           <div class="panel-head">
             <h2 id="yours-heading">
               <span class="heading-name">Waiting on you</span>
-              <span id="yours-heading-count" class="heading-count">: 1</span>
+              <span id="yours-heading-count" class="heading-count">: 2</span>
             </h2>
             <p class="panel-note">every entry waiting on you with a step you can take now, each with that step; a decision this page can take carries its Approve, Decline and Ask about it first buttons</p>
           </div>
@@ -52,6 +52,50 @@
                   <button class="fold" type="button" data-fold="blocked:yours" aria-expanded="true">Each with the step you can take</button>
                 </h3>
                 <ul class="held-list">
+                  <li class="held problem problem-blocked">
+                    <div class="held-head">
+                      <span class="held-kind">document waiting for approval</span>
+                      <span class="held-state">waiting on a decision</span>
+                    </div>
+                    <h3 class="held-title">document document-412.1, a revision of ownership-and-the-operator written by the architect in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, waits for the operator's approval, since a time its record does not hold</h3>
+                    <dl class="held-facts">
+                      <div class="figure-row">
+                        <dt>Since</dt>
+                        <dd>not recorded</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Covers</dt>
+                        <dd>1</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Cost so far</dt>
+                        <dd>how long it has stood is not recorded; money not recorded</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Who acts next</dt>
+                        <dd>the architect's — the project's approval setting for this kind of document asks for a person's approval, which no role may give, so it waits for the operator: `yoyo agent chat architect --message "approve document-412.1"` approves it and `yoyo agent chat architect --message "decline document-412.1 &lt;reason&gt;"` declines it, and it leaves this line once he has</dd>
+                      </div>
+                      <div class="figure-row">
+                        <dt>Fixed by</dt>
+                        <dd>
+                          <button class="item-open" type="button" data-item="yoyodyne-ifd.433.21">yoyodyne-ifd.433.21</button>
+                        </dd>
+                      </div>
+                    </dl>
+                    <ul class="blocked-step">
+                      <li class="held-reason">It asks: Approve or decline a revision of ownership-and-the-operator?</li>
+                      <li class="held-reason">
+                        <span>To answer approve, type </span>
+                        <code class="blocked-command">yoyo agent chat architect --message "approve document-412.1"</code>
+                        <span>: it is published through a reviewed run, as a code change lands, and the architect is told</span>
+                      </li>
+                      <li class="held-reason">
+                        <span>To answer decline, type </span>
+                        <code class="blocked-command">yoyo agent chat architect --message "decline document-412.1 &lt;reason&gt;"</code>
+                        <span>: nothing reaches the repository, and the architect is told your reason</span>
+                      </li>
+                    </ul>
+                  </li>
                   <li class="held problem problem-blocked problem-yours">
                     <div class="held-head">
                       <span class="held-kind">person's step waiting</span>
@@ -90,7 +134,7 @@
                   </li>
                 </ul>
                 <p class="show-all-line" hidden>
-                  <button class="show-all" type="button" data-show-all="blocked:yours">Show all 1</button>
+                  <button class="show-all" type="button" data-show-all="blocked:yours">Show all 2</button>
                 </p>
               </div>
             </div>
@@ -491,7 +535,7 @@
               </div>
               <div class="blocked-group blocked-group-architect" data-blocked-group="architect">
                 <h3 class="problem-kind-heading">
-                  <button class="fold" type="button" data-fold="blocked:architect" aria-expanded="false">Waiting on the architect: 3</button>
+                  <button class="fold" type="button" data-fold="blocked:architect" aria-expanded="false">Waiting on the architect: 2</button>
                 </h3>
                 <ul class="held-list" hidden>
                   <li class="held problem problem-blocked">
@@ -552,40 +596,9 @@
                       </div>
                     </dl>
                   </li>
-                  <li class="held problem problem-blocked">
-                    <div class="held-head">
-                      <span class="held-kind">document waiting for approval</span>
-                      <span class="held-state">waiting on a decision</span>
-                    </div>
-                    <h3 class="held-title">document document-412.1, a revision of ownership-and-the-operator written by the architect in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, waits for the operator's approval, since a time its record does not hold</h3>
-                    <dl class="held-facts">
-                      <div class="figure-row">
-                        <dt>Since</dt>
-                        <dd>not recorded</dd>
-                      </div>
-                      <div class="figure-row">
-                        <dt>Covers</dt>
-                        <dd>1</dd>
-                      </div>
-                      <div class="figure-row">
-                        <dt>Cost so far</dt>
-                        <dd>how long it has stood is not recorded; money not recorded</dd>
-                      </div>
-                      <div class="figure-row">
-                        <dt>Who acts next</dt>
-                        <dd>the architect's — the project's approval setting for this kind of document asks for a person's approval, which no role may give, so it waits for the operator: `yoyo agent chat architect --message "approve document-412.1"` approves it and `yoyo agent chat architect --message "decline document-412.1 &lt;reason&gt;"` declines it, and it leaves this line once he has</dd>
-                      </div>
-                      <div class="figure-row">
-                        <dt>Fixed by</dt>
-                        <dd>
-                          <button class="item-open" type="button" data-item="yoyodyne-ifd.433.21">yoyodyne-ifd.433.21</button>
-                        </dd>
-                      </div>
-                    </dl>
-                  </li>
                 </ul>
                 <p class="show-all-line" hidden>
-                  <button class="show-all" type="button" data-show-all="blocked:architect">Show all 3</button>
+                  <button class="show-all" type="button" data-show-all="blocked:architect">Show all 2</button>
                 </p>
               </div>
               <div class="blocked-group blocked-group-development-manager" data-blocked-group="development-manager">

@@ -448,6 +448,35 @@ func (s *epicStandings) heldRevisionWait(id string) (EpicWait, bool) {
 	return EpicWait{}, false
 }
 
+// writtenDocumentStep opens the step of a member whose design or ruling is
+// written and waits only on a person, followed by the document's entry, so the
+// wait is one step whatever its words.
+const writtenDocumentStep = "written-document:"
+
+// writtenDocumentWait is the step on a member that is not moving where a
+// document answering it is written and waits only on a person: for the
+// operator's approval, or for him to put it in a repository the harness cannot
+// reach. No pass of the role that wrote it can move it, so the wait is
+// whoever acts next on the document's entry (ownership.Answer.ActsNext), which
+// is the operator both where he decides it and where a role's decision needs
+// his hand. The document waiting longest is named, as the line lists them.
+func (s *epicStandings) writtenDocumentWait(id string) (EpicWait, bool) {
+	for _, entry := range s.needs {
+		d := entry.DocumentApproval
+		if entry.Kind != AttentionDocumentApproval || d == nil || !d.WaitsOnAPerson() || !slices.Contains(d.Answers, id) {
+			continue
+		}
+		name := d.WriteID + ", " + d.what()
+		if d.Placement != nil {
+			return s.wait(id, entry.Ownership.ActsNext(), writtenDocumentStep+entry.ID,
+				"has its design or ruling finished: %s, which waits for a person to put it at %s in %s", name, d.Placement.Path, d.Placement.Repository), true
+		}
+		return s.wait(id, entry.Ownership.ActsNext(), writtenDocumentStep+entry.ID,
+			"has its design or ruling written: %s, which waits only for the operator's approval in conversation %s", name, d.ConversationID), true
+	}
+	return EpicWait{}, false
+}
+
 func (s *epicStandings) readExchanges(sources Sources) error {
 	if sources.Exchanges == nil {
 		return nil
@@ -1158,6 +1187,9 @@ func (s *epicStandings) member(epic epicscope.Epic, entry epicprogress.Entry, id
 	if held, owed := s.heldRevisionWait(id); owed && !s.ready[id] {
 		return epicMember{waits: []EpicWait{held}}, nil
 	}
+	if written, owed := s.writtenDocumentWait(id); owed && !s.ready[id] {
+		return epicMember{waits: []EpicWait{written}}, nil
+	}
 	group, grouped := s.groups[id]
 	if s.ready[id] {
 		stalled := grouped && group.Kind == backlog.HeldByStall
@@ -1303,8 +1335,11 @@ func (s *epicStandings) otherHolds(id string) []EpicWait {
 		waits = append(waits, s.wait(id, MoverProductManager, "parking", "%s", epicHoldSays[backlog.HeldParked]))
 	}
 	// A design already written and held for the development manager's decision
-	// is her step, which the member's own wait names (heldRevisionWait).
-	if _, heldForHer := s.heldRevisionWait(id); slices.Contains(item.Labels, domain.NeedsDesignLabel) && !heldForHer {
+	// is her step, which the member's own wait names (heldRevisionWait), and
+	// one written and waiting only on a person is his (writtenDocumentWait).
+	_, heldForHer := s.heldRevisionWait(id)
+	_, written := s.writtenDocumentWait(id)
+	if slices.Contains(item.Labels, domain.NeedsDesignLabel) && !heldForHer && !written {
 		waits = append(waits, s.wait(id, MoverArchitect, "design", "%s", epicHoldSays[backlog.HeldForDesign]))
 	}
 	return waits

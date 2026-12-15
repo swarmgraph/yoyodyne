@@ -1598,8 +1598,9 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	documents := readDocuments(sources)
 	standing.OperatorDecisions, standing.OperatorDecisionsProblem = amendments.operatorDecisions(documents.attention)
 	standing.OperatorDecisionsProblem = joinProblems(standing.OperatorDecisionsProblem, documents.problem)
-	// An item whose finished design waits only for a person to put it in place
-	// is not counted as waiting on the architect's design anywhere.
+	// An item whose written design waits only on a person, for his approval or
+	// to be put in place, is not counted as waiting on the architect's design
+	// anywhere.
 	standing.NotStartable, standing.NotStartableGroups = withoutFinishedDesignHolds(standing.NotStartable, standing.NotStartableGroups, documents.attention)
 	if standing.NotStartableGroups != nil {
 		standing.NotStartableForOperator = ForOperator(standing.NotStartableGroups)
@@ -1784,8 +1785,9 @@ func ReadStanding(ctx context.Context, sources Sources) Standing {
 	}
 	// Each item waiting on the architect's design is a factory problem of hers,
 	// P0 first, and on the attention line, which is where `yoyo status` says it.
-	// An item whose design she has finished, and which waits only for a person
-	// to put it in place, is said once, as that step, rather than as hers.
+	// An item whose design she has written, and which waits only on a person
+	// to approve it or put it in place, is said once, as that step, rather than
+	// as hers.
 	waitingOnDesign := withoutFinishedDesigns(DesignWaits(queue, now), documents.attention)
 	standing.FactoryProblems = append(standing.FactoryProblems, waitingOnDesign...)
 	// Each item held on unfinished work is a problem of its own naming that

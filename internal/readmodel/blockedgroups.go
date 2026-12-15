@@ -319,6 +319,24 @@ func GroupBlocked(problems []Problem, scope EpicScope) []BlockedGroup {
 		if heldOnOtherWork(entry) {
 			listed.WaitsOn = entry.HeldWork.WaitsOn
 		}
+		if entry.Ownership.NeedsHand() {
+			// A role's decision that needs the operator's hand moves when he
+			// types, not when the role's pass starts. A document waiting only on
+			// his approval is put to him with its step, in his group, which is
+			// the summary's "Needs your decision" on the dashboard; the decision
+			// stays the role's. Any other is never put outside the open epics,
+			// where the summary and the needs-a-human line would leave it out,
+			// nor called a fault for want of a pass: it stays under the role
+			// that decided it, counted.
+			if step, ok := entry.handStep(); ok {
+				listed.Step = &step
+				yours.Entries = append(yours.Entries, listed)
+				continue
+			}
+			key, name, says := blockedGroupOf(entry)
+			add(key, name, says, true, listed)
+			continue
+		}
 		if scope.On && scope.Outside != nil && entry.WorkItemID != "" && !isOpenEpic(scope, entry.WorkItemID) && scope.Outside(entry.WorkItemID) {
 			add(BlockedOutside, blockedOutsideName, BlockedOutsideSays, false, listed)
 			continue
@@ -639,16 +657,7 @@ func (a Attention) OperatorStep() (OperatorStep, bool) {
 			return amendmentStep(a, a.OldestProposal.ID), true
 		}
 	case AttentionDocumentApproval:
-		if d := a.DocumentApproval; d != nil && d.Placement == nil {
-			account, _ := a.Account()
-			return OperatorStep{
-				Question: "Approve or decline " + d.what() + "?",
-				Answers: []StepAnswer{
-					{Answer: "approve", Command: d.approveCommand(), Causes: account.IfApproved},
-					{Answer: "decline", Command: fmt.Sprintf("%s --message \"decline %s <reason>\"", d.reach(), d.WriteID), Causes: account.IfDeclined},
-				},
-			}, true
-		}
+		return a.documentStep()
 	case AttentionConcern:
 		if c := a.Concern; c != nil {
 			return concernStep(*c), true
@@ -688,6 +697,35 @@ func (a Attention) OperatorStep() (OperatorStep, bool) {
 		}
 	}
 	return OperatorStep{}, false
+}
+
+// documentStep is approving or declining a document waiting for the
+// operator's approval, and false for one that waits for nothing he decides.
+func (a Attention) documentStep() (OperatorStep, bool) {
+	d := a.DocumentApproval
+	if d == nil || d.Placement != nil || d.HarnessConfirms {
+		return OperatorStep{}, false
+	}
+	account, _ := a.Account()
+	return OperatorStep{
+		Question: "Approve or decline " + d.what() + "?",
+		Answers: []StepAnswer{
+			{Answer: "approve", Command: d.approveCommand(), Causes: account.IfApproved},
+			{Answer: "decline", Command: fmt.Sprintf("%s --message \"decline %s <reason>\"", d.reach(), d.WriteID), Causes: account.IfDeclined},
+		},
+	}, true
+}
+
+// handStep is the step the operator takes on a role's decision that needs his
+// hand and is put to him in his group: approving or declining a document the
+// role wrote that waits only on his approval, as its kind's approval setting
+// asks. Every other decision needing his hand offers none here and stays
+// under the role that made it.
+func (a Attention) handStep() (OperatorStep, bool) {
+	if !a.Ownership.NeedsHand() || a.Kind != AttentionDocumentApproval {
+		return OperatorStep{}, false
+	}
+	return a.documentStep()
 }
 
 func amendmentStep(a Attention, id string) OperatorStep {

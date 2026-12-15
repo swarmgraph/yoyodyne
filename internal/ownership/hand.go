@@ -213,6 +213,18 @@ func (a Answer) IsZero() bool { return a.Equal(Answer{}) }
 // hand.
 func (a Answer) NeedsHand() bool { return a.Hand != nil && !a.Owner.IsOperator() }
 
+// ActsNext is who has to act before the entry moves: its owner, or the
+// operator where the owner's decision needs his hand. The decision stays the
+// owner's, which Owner still says. It is for a derivation that says what work
+// is held on, such as an epic member held by a document waiting only on his
+// approval, which no pass of the deciding role can move.
+func (a Answer) ActsNext() Mover {
+	if a.NeedsHand() {
+		return MoverOperator
+	}
+	return a.Owner
+}
+
 // decidesAmendments reports whether a role holds the capability to decide a
 // change proposed to its own documents, in the shipped role bundles.
 func decidesAmendments(role domain.AgentRole) bool {
