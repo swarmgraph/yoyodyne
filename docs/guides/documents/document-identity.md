@@ -162,7 +162,7 @@ the goals are, under `approvals.goals`, whatever its kind. Setting either of
 those two to `automatic` does not let the harness confirm a document of the
 product's intent; that stays yours, or the Lead Product Manager's as above.
 
-**Recording an approval gates one thing: what reaches the work queue.** An
+**Recording an approval decides one thing: what reaches the work queue.** An
 unapproved document still loads, still governs what is downstream of it, and
 stops nothing that reads it, and approving writes nothing but the approval — the
 document itself stays the owning role's to change. What your approval of the
@@ -336,7 +336,7 @@ which is how a project configured before these existed gets them.
 ## Asking all of this at once, before a tag
 
 Each check above answers for one thing. `yoyo conformance` asks the whole set
-together, which is what a release is gated on: the artifacts and their
+together, which is what a release has to pass before it is tagged: the artifacts and their
 references, the links the documentation makes to itself, the invariants, and
 every admitted work item's attribution to a goal — with staleness surveyed
 alongside.
@@ -348,11 +348,11 @@ alongside.
 ./bin/yoyo conformance --notes --from-export  # the same, inside a developer run
 ```
 
-It writes nothing to the checkout or to the tracker — a gate must not be what
+It writes nothing to the checkout or to the tracker — a check must not be what
 changed what it was about to judge — and exits 1 on a divergence, naming every
 mismatch the check that found it collected. One record is written outside both:
 the run of the workflow itself, under the harness's own state root, so what a
-release was gated on can be read back. Nothing prunes those, and one is written
+release was held to can be read back. Nothing prunes those, and one is written
 per invocation.
 
 A developer run can open neither the tracker nor that state root, and the
@@ -376,7 +376,7 @@ The order the checks run in is not in the code. It is a
 [workflow definition](../configuration/goals.md#the-release-readiness-workflow) —
 project-owned data selecting actions the harness registered in Go — validated and
 compiled whole before a single check runs. A project may write its own; nothing
-it writes can make the gate perform anything beyond reading this repository and
+it writes can make the release check perform anything beyond reading this repository and
 the tracker.
 
 [Cutting a release](../developing-yoyo/cutting-a-release.md#cutting-a-release) runs this before it
