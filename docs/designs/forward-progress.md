@@ -12,22 +12,22 @@ covers:
     - internal/developerslot
     - internal/cli/schedule.go
     - internal/cli/status.go
-checked_at: e50ee0d550877b4ad1826005fad2f8a8b294ec7a
+checked_at: d3d7b6791f7fe5b73810b8beed61f59764179e0b
 built: partly built
 parent: status-and-factory-health
 status: active
-revision: 11
+revision: 12
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T17:44:56.945257Z
-    reason: Merging the stopped run designs (yoyodyne-lssw.3) retires the recoverable and terminal failures design, which cannot be retired while this design links to it. This section's link now names it as merged into the stopped runs design, as the line above already does for stopped run recovery. Nothing else changes. Two more links in this design follow in their own revisions.
+    at: 2026-12-15T18:21:54.577136Z
+    reason: The recoverable and terminal failures design was merged into the stopped runs design and is to be retired; this sentence now names where the warning report on a failure that also fails on the base commit is stated. Second of three link fixes; no rule changes.
 approved:
     policy: approvals.designs
-    revision: 11
+    revision: 12
     by: harness
-    at: 2026-12-15T17:44:56.945257Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6131, for document-6131.1 under the automatic approval policy
+    at: 2026-12-15T18:21:54.577136Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6132, for document-6132.1 under the automatic approval policy
 ---
 # Forward progress: every admitted item moves or stops with an owner, slots fill when work and capacity exist, recovery ends, and the harness repairs within bounds when management cannot
 
@@ -188,7 +188,7 @@ A change that bounds one of the three paths and leaves the others unbounded does
 
 ### The same failure across items is one problem
 
-The same failure, matching on everything but the item, on three or more items within twenty four hours is shown once as one problem. It names the items, the failing check or tests and the first time it was seen, and is owned by the development manager. While it is shown, the harness takes no act of its own under point 4 on a stop with that failure, because three items failing the same way is most likely the harness or the target branch, which no act on one run will mend. A failure that also fails on the base commit is already filed as a warning report under [recoverable and terminal failures](recoverable-and-terminal-failures.md), and is shown once, with that report beside it.
+The same failure, matching on everything but the item, on three or more items within twenty four hours is shown once as one problem. It names the items, the failing check or tests and the first time it was seen, and is owned by the development manager. While it is shown, the harness takes no act of its own under point 4 on a stop with that failure, because three items failing the same way is most likely the harness or the target branch, which no act on one run will mend. A failure that also fails on the base commit is already filed as a warning report under the section "3. A check that fails only in tests the change does not touch" of [stopped runs](stopped-runs-design.md), and is shown once, with that report beside it.
 
 ### Recovery is sturdier than what it repairs
 
