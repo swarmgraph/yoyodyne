@@ -13,22 +13,22 @@ covers:
     - internal/epiccheck
     - internal/epicwake
     - internal/epiccost
-checked_at: 0e33555103399a77c52c1a541e82c7d741906159
+checked_at: 5202690e6a3023262f297b73597e617966fcf778
 built: partly built
 parent: epic-mode
 status: active
-revision: 1
+revision: 2
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T10:37:40.774542Z
-    reason: 'Merging the epic-mode designs into one (yoyodyne-lssw.3): the decision record on reading epic events between changes now sits under this design, so this section links down to it. The rest of the section is unchanged from main at 0e335551.'
+    at: 2026-12-15T14:23:15.296311Z
+    reason: 'yoyodyne-lssw.3: a reviewer found that this section points readers to ''step 3 under piece 13'' for what follows an unknown paid call. The rule it means is step 2 of section 9 (''When each role runs''), and the sentence now names it. Nothing else in the section changes.'
 approved:
     policy: approvals.designs
-    revision: 1
+    revision: 2
     by: harness
-    at: 2026-12-15T10:37:40.774542Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6065, for document-6065.1 under the automatic approval policy
+    at: 2026-12-15T14:23:15.296311Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6084, for document-6084.1 under the automatic approval policy
 ---
 # Epic mode
 
@@ -157,7 +157,7 @@ Beside the entries, not inside any one, it keeps the ties of members to the item
 
 **What shows an entry once existed.** A third small file lists the namings whose entry has begun. Before the harness first acts on a naming it writes the empty entry, then lists it, then acts. A naming in neither has not begun. An empty entry not listed is what a stop between the writes leaves, and it is listed. A naming listed with no entry, or an entry with content that is not listed, is unreadable: that epic lets nothing start, others carry on, and ending and naming it again mends it. Either file there and unreadable means the decision could not tell. Both files missing read as not begun: joined pieces fall out, the twelve and rounds start again, and a paid call may be repeated. That is accepted, because only a person removing both can cause it, and status says progress is missing where an epic's runs are older than any entry.
 
-**Every paid call is reserved before it is made**, its identifier written first. A reservation with no answer is looked up before anything is sent again. A result that cannot be known is written beside the reservation, and step 3 under piece 13 says what follows.
+**Every paid call is reserved before it is made**, its identifier written first. A reservation with no answer is looked up before anything is sent again. A result that cannot be known is written beside the reservation, and step 2 of section 9 says what follows.
 
 An operator's act and a join take the operator's record lock and then the progress lock, always in that order, so no act comes between a join's check and its write; the record's package offers a reading under its lock that cannot write it.
 
