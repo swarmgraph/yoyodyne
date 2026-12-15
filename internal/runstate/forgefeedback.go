@@ -266,9 +266,13 @@ func (f ForgeFeedback) Validate() error {
 type PullRequestFeedback struct {
 	ReadAt    time.Time `json:"read_at"`
 	ReadError string    `json:"read_error,omitempty"`
-	// Through and ThroughIDs are the time mark builds before Acted kept, read
-	// so that a record they wrote acts on nothing twice, and never written. A
-	// mark older than the pushed head is dropped, since it then hides nothing.
+	// Through and ThroughIDs are what builds before Acted kept: the newest time
+	// read, and the identifiers read at exactly that time. Only those
+	// identifiers count as handled; the time hides nothing, so a piece an
+	// earlier build missed behind its mark is acted on, and a piece it did act
+	// on before that time may be acted on once more, which is the lesser of the
+	// two harms. The first write of a check adopts the identifiers into Acted
+	// and drops both fields (adoptEarlierMark), and nothing writes them again.
 	Through    *time.Time `json:"through,omitempty"`
 	ThroughIDs []string   `json:"through_ids,omitempty"`
 	// Acted is every piece a check acted on, by identifier, with the time the
@@ -293,13 +297,22 @@ func (f *PullRequestFeedback) Handled(item ForgeFeedbackItem) bool {
 	if f == nil {
 		return false
 	}
-	if seenHolds(f.Acted, item.ID) {
-		return true
+	return seenHolds(f.Acted, item.ID) || slices.Contains(f.ThroughIDs, item.ID)
+}
+
+// adoptEarlierMark records the identifiers an earlier build kept at its time
+// mark as acted on, at that time, and drops the mark, so a record any check
+// has written since names what was handled by identifier alone.
+func (f *PullRequestFeedback) adoptEarlierMark() {
+	if f.Through != nil {
+		f.Acted = slices.Clone(f.Acted)
+		for _, id := range f.ThroughIDs {
+			if !seenHolds(f.Acted, id) {
+				f.Acted = append(f.Acted, FeedbackSeen{ID: id, At: *f.Through})
+			}
+		}
 	}
-	if f.Through == nil {
-		return false
-	}
-	return item.At.Before(*f.Through) || (item.At.Equal(*f.Through) && slices.Contains(f.ThroughIDs, item.ID))
+	f.Through, f.ThroughIDs = nil, nil
 }
 
 // IsCarried reports a request for changes read and left for a later round.
@@ -337,8 +350,7 @@ func (f *PullRequestFeedback) Carry(items []ForgeFeedbackItem) {
 }
 
 // forget drops what was acted on before since, the latest head the harness
-// pushed, which no check reads again, and a time mark an earlier build kept
-// that is older than it.
+// pushed, which no check reads again.
 func (f *PullRequestFeedback) forget(since time.Time) {
 	if since.IsZero() {
 		return
@@ -346,9 +358,6 @@ func (f *PullRequestFeedback) forget(since time.Time) {
 	f.Acted = slices.DeleteFunc(slices.Clone(f.Acted), func(s FeedbackSeen) bool { return s.At.Before(since) })
 	if len(f.Acted) == 0 {
 		f.Acted = nil
-	}
-	if f.Through != nil && f.Through.Before(since) {
-		f.Through, f.ThroughIDs = nil, nil
 	}
 }
 
@@ -526,8 +535,8 @@ func (s *State) readFeedback(read, carried []ForgeFeedbackItem, at time.Time) er
 	if published.Feedback != nil {
 		feedback = *published.Feedback
 		feedback.Approvals = append([]ForgeFeedbackItem(nil), feedback.Approvals...)
-		feedback.ThroughIDs = append([]string(nil), feedback.ThroughIDs...)
 	}
+	feedback.adoptEarlierMark()
 	feedback.ReadAt = at
 	feedback.ReadError = ""
 	for _, item := range read {

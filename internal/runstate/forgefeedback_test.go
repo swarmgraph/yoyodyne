@@ -31,23 +31,30 @@ func TestFeedbackIsHandledByItsIdentifierAlone(t *testing.T) {
 	}
 }
 
-// A record an earlier build wrote with a time mark still acts on nothing twice,
-// and the mark is dropped once a newer head was pushed, as is what was acted on
-// before that head.
-func TestATimeMarkAnEarlierBuildWroteIsReadAndDroppedOnceAHeadIsPushedPastIt(t *testing.T) {
+// A record an earlier build wrote with a time mark counts as handled only the
+// identifiers it kept at that mark: a change request older than the mark that
+// the earlier build never saw is not hidden by it (yoyodyne-r5gkq). The first
+// write adopts those identifiers and drops the mark.
+func TestATimeMarkAnEarlierBuildWroteHidesNothingAndIsDroppedOnTheNextWrite(t *testing.T) {
 	at := time.Date(2026, 11, 2, 10, 0, 0, 0, time.UTC)
 	marked := ForgeFeedbackItem{ID: FeedbackID("comment", 1), Kind: FeedbackComment, Author: "ada", At: at}
-	record := &PullRequestFeedback{Through: &at, ThroughIDs: []string{marked.ID}, Acted: []FeedbackSeen{{ID: FeedbackID("review", 2), At: at}}}
-	if !record.Handled(marked) || record.Handled(ForgeFeedbackItem{ID: FeedbackID("comment", 3), At: at}) {
-		t.Fatalf("record %#v, want the marked piece handled and another in the same second not", record)
+	unseen := ForgeFeedbackItem{ID: FeedbackID("review", 3), Kind: FeedbackChangesRequested, Author: "grace", At: at.Add(-time.Minute), Body: "rename it"}
+	earlier := func() *PullRequestFeedback {
+		return &PullRequestFeedback{Through: &at, ThroughIDs: []string{marked.ID}}
 	}
-	record.forget(at)
-	if record.Through == nil || len(record.Acted) != 1 {
-		t.Fatalf("record %#v, want nothing forgotten at the mark itself", record)
+	if record := earlier(); !record.Handled(marked) || record.Handled(unseen) {
+		t.Fatalf("record %#v, want the marked piece handled and the older change request not", record)
 	}
-	record.forget(at.Add(time.Minute))
-	if record.Through != nil || record.ThroughIDs != nil || record.Acted != nil {
-		t.Fatalf("record %#v, want the mark and what was acted on before the head dropped", record)
+
+	state := State{RunID: "run-x", Status: StatusSucceeded, StopClass: StopIntegrationPolicy, WorktreePath: "/w", Branch: "b",
+		PullRequest: &PullRequest{Number: 7, State: "OPEN", Feedback: earlier()}}
+	round := ForgeFeedback{PullRequest: 7, FoundAt: at, Items: []ForgeFeedbackItem{unseen}}
+	live, err := state.PutBackForFeedback(round, []ForgeFeedbackItem{unseen}, nil, 3, at.Add(time.Hour))
+	if err != nil {
+		t.Fatalf("PutBackForFeedback() error = %v", err)
+	}
+	if written := live.PullRequest.Feedback; written.Through != nil || written.ThroughIDs != nil || !written.Handled(marked) || !written.Handled(unseen) {
+		t.Fatalf("written record %#v, want the mark dropped and both pieces named as acted on", written)
 	}
 }
 

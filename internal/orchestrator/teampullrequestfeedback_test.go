@@ -292,3 +292,52 @@ func TestTakeUpTeamFeedbackListsAReviewThatArrivesAfterANewerComment(t *testing.
 // runTeamFeedbackSettled is the counts of one team feedback check that the
 // order test compares.
 type runTeamFeedbackSettled struct{ New, Requested, Listed int }
+
+// A record an earlier build wrote kept only the newest time it read and the
+// identifiers read at that time. A change request older than that time, which
+// the earlier build never saw, is listed for the development manager once, and
+// the first write drops the time from every carried run's record
+// (yoyodyne-r5gkq).
+func TestTakeUpTeamFeedbackListsAChangeRequestOlderThanAnEarlierBuildsTimeMark(t *testing.T) {
+	t.Parallel()
+
+	f, forge, reports, reconciler := teamFeedbackFixture(t)
+	at := time.Now().Add(time.Hour).UTC().Truncate(time.Second)
+	comment := publish.FeedbackComment{ID: 42, Author: "other", Body: "A question about the batch.", At: at.Add(time.Second)}
+	review := publish.FeedbackReview{ID: 41, Author: "teammate", State: publish.ReviewChangesRequested, Body: "Rework the batch.", At: at}
+	mark := comment.At
+	for item := range f.runs {
+		state := f.load(t, item)
+		wait := *state.TeamMerge
+		request := *wait.PullRequest
+		request.Feedback = &runstate.PullRequestFeedback{ReadAt: mark, Through: &mark, ThroughIDs: []string{runstate.FeedbackID("comment", comment.ID)}}
+		wait.PullRequest = &request
+		state.TeamMerge = &wait
+		if err := f.store.Save(state); err != nil {
+			t.Fatalf("Save(%s) error = %v", item, err)
+		}
+	}
+	forge.readings[7] = publish.FeedbackReading{State: "OPEN", Reviews: []publish.FeedbackReview{review}, Comments: []publish.FeedbackComment{comment}}
+	for check := range 2 {
+		settled, err := reconciler.TakeUpTeamFeedback(context.Background())
+		if err != nil || len(settled) != 1 || settled[0].Failure != "" {
+			t.Fatalf("check %d: TakeUpTeamFeedback() = %#v, %v", check, settled, err)
+		}
+		want := runTeamFeedbackSettled{New: 1, Requested: 1}
+		if check > 0 {
+			want = runTeamFeedbackSettled{}
+		}
+		if got := (runTeamFeedbackSettled{New: settled[0].New, Requested: settled[0].Requested, Listed: settled[0].Listed}); got != want {
+			t.Fatalf("check %d = %#v, want %#v", check, got, want)
+		}
+	}
+	if len(reports.reported) != 1 {
+		t.Fatalf("reports = %d, want the change request listed once", len(reports.reported))
+	}
+	for item := range f.runs {
+		recorded := f.load(t, item).TeamMerge.PullRequest.Feedback
+		if recorded.Through != nil || recorded.ThroughIDs != nil || len(recorded.Acted) != 2 {
+			t.Fatalf("run of %s records %#v, want the time mark dropped and both pieces named by identifier", item, recorded)
+		}
+	}
+}

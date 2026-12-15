@@ -237,3 +237,42 @@ func TestOrderARequestForChangesPastWhatOneRoundAnswersIsCarriedToTheNext(t *tes
 		t.Fatalf("acts = %+v, want two rounds and one request carried once", *acts)
 	}
 }
+
+// A record an earlier build wrote kept only the newest time it read and the
+// identifiers read at that time. A change request older than that time, which
+// the earlier build never saw, starts its repair round once, even though no
+// head has been pushed since; the comment the earlier build acted on is not
+// listed again, and the time is dropped from the record.
+func TestOrderAChangeRequestOlderThanAnEarlierBuildsTimeMarkIsActedOnOnce(t *testing.T) {
+	t.Parallel()
+	fixture := newFeedbackFixture(t)
+	at := fixture.after(5)
+	comment := publish.FeedbackComment{ID: 302, Author: "linus", Body: "Why a flag?", At: at.Add(time.Second)}
+	review := publish.FeedbackReview{ID: 301, Author: "ada", State: publish.ReviewChangesRequested, Body: "Please rename the flag.", At: at}
+	recorded := testharness.LoadRun(t, fixture.store, fixture.run.RunID)
+	published := *recorded.PullRequest
+	mark := comment.At
+	published.Feedback = &runstate.PullRequestFeedback{ReadAt: mark, Through: &mark, ThroughIDs: []string{runstate.FeedbackID("comment", comment.ID)}}
+	recorded.PullRequest = &published
+	if err := fixture.store.Save(recorded); err != nil {
+		t.Fatal(err)
+	}
+	reading := publish.FeedbackReading{Reviews: []publish.FeedbackReview{review}, Comments: []publish.FeedbackComment{comment}}
+	reports := &collectedReports{}
+	acts := &feedbackActs{}
+	if settled := fixture.checkAs(t, restartedStore(t, fixture.store), reading, reports, acts); !settled.RepairStarted || settled.New != 1 {
+		t.Fatalf("check = %#v, want the change request found and a round started", settled)
+	}
+	live := testharness.LoadRun(t, fixture.store, fixture.run.RunID)
+	if feedback := live.PullRequest.Feedback; feedback.Through != nil || feedback.ThroughIDs != nil ||
+		!feedback.Handled(runstate.ForgeFeedbackItem{ID: runstate.FeedbackID("comment", comment.ID)}) {
+		t.Fatalf("record = %#v, want the time mark dropped and the comment still named as acted on", feedback)
+	}
+	fixture.hostRound(t, restartedStore(t, fixture.store))
+	if again := fixture.checkAs(t, restartedStore(t, fixture.store), reading, reports, acts); again.New != 0 {
+		t.Fatalf("replayed check = %#v, want nothing new", again)
+	}
+	if acts.rounds != 1 || acts.listed != 0 || len(reports.reports) != 0 {
+		t.Fatalf("acts = %+v with %d report(s), want one round and the comment the earlier build acted on not listed again", *acts, len(reports.reports))
+	}
+}

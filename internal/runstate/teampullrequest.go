@@ -156,7 +156,6 @@ func (u TeamPullRequestFeedbackRead) apply(state *State) (bool, error) {
 	feedback := PullRequestFeedback{}
 	if request.Feedback != nil {
 		feedback = *request.Feedback
-		feedback.ThroughIDs = append([]string(nil), feedback.ThroughIDs...)
 		feedback.Approvals = append([]ForgeFeedbackItem(nil), feedback.Approvals...)
 	}
 	for _, item := range u.Read {
@@ -167,6 +166,13 @@ func (u TeamPullRequestFeedbackRead) apply(state *State) (bool, error) {
 			feedback.RecordApproval(item)
 		}
 	}
+	feedback.adoptEarlierMark()
+	// A request into the team's branch has no head of the harness's own to
+	// forget older feedback against, so Acted grows for as long as the request
+	// is tracked. Past MaxFeedbackSeen pieces the write below is refused and
+	// the check says so on every pass, rather than forgetting a piece and
+	// listing it again; a request gathering a thousand reviews and comments
+	// is one somebody is already looking at.
 	feedback.Act(u.Read)
 	feedback.ReadAt = u.At
 	feedback.ReadError = ""
