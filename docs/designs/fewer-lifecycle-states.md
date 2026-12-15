@@ -7,22 +7,22 @@ supports:
 covers:
     - internal/followup
     - internal/runstate
-checked_at: 8ca3f8f7ec6362aab37f7ba14c83404c9185fe1c
+checked_at: 2065fc965abcaf1aa1eef0aa6dd91eb8699463fb
 built: proposed
 parent: stopped-runs
 status: active
-revision: 9
+revision: 10
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T15:44:46.160174Z
-    reason: 'Merging the stopped run designs (yoyodyne-lssw.3) retires stopped run recovery and recoverable and terminal failures. This section''s two links to them now point at the merged stopped runs design: the revision it asked of stopped run recovery has landed there in sections 5 and 6, and the brake''s count and trial spacing are in section 4. Nothing anyone builds changes.'
+    at: 2026-12-15T15:55:44.393106Z
+    reason: 'Merging the stopped run designs (yoyodyne-lssw.3): the two designs read on October 24 are being retired into the merged stopped runs design. The list records what was read, so it keeps their names, says they were merged, and links to the merged design so the old files can be retired. Nothing anyone builds changes.'
 approved:
     policy: approvals.designs
-    revision: 9
+    revision: 10
     by: harness
-    at: 2026-12-15T15:44:46.160174Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6094, for document-6094.1 under the automatic approval policy
+    at: 2026-12-15T15:55:44.393106Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6095, for document-6095.1 under the automatic approval policy
 ---
 # Fewer lifecycle states: one record for every wait and hold, one meaning for each recovery decision, one writer for each store
 
@@ -54,9 +54,9 @@ Read whole at commit a7f6d4b6 when first written:
 
 - [forward progress](forward-progress.md);
 - [follow-ups](follow-ups.md);
-- [stopped run recovery](stopped-run-recovery.md);
+- the stopped run recovery design, since merged into [stopped runs](stopped-runs-design.md);
 - [fresh factory health and preserved run recovery](fresh-factory-health-and-preserved-run-recovery.md);
-- [recoverable and terminal failures](recoverable-and-terminal-failures.md).
+- the recoverable and terminal failures design, since merged into [stopped runs](stopped-runs-design.md).
 
 Read at commit 939bc805 on November 22:
 
