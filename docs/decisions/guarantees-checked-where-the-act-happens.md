@@ -1,0 +1,106 @@
+---
+id: guarantees-checked-where-the-act-happens
+kind: decision
+title: 'The December 15 failures: each guarantee is checked by its owner at the moment it acts'
+built: proposed
+parent: one-owner-for-each-guarantee
+status: active
+revision: 0
+changed:
+    action: created
+    by: architect
+    at: 2026-12-15T16:53:55.857793Z
+    reason: 'Judges the six architectural findings of the December 15 review (yoyodyne-06qzw) against the design for one owner for each guarantee: owner, operation and test for each, which proposals are adopted, and the two new build pieces.'
+approved:
+    policy: approvals.designs
+    revision: 0
+    by: harness
+    at: 2026-12-15T16:53:55.857793Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6120, for document-6120.1 under the automatic approval policy
+---
+Part of: overview > checks > one-owner-for-each-guarantee
+
+## What this decides
+
+On December 15, 2026 the operator's assistant reproduced seven failures with temporary stores and simulated providers and GitHub responses, and the operator asked that its architectural findings come to the architect (yoyodyne-06qzw). This record judges each of the six findings against [the design for one owner for each guarantee](../designs/one-owner-for-each-guarantee.md) and the invariant recorded from it, and says which of the review's four proposals are adopted. It was read against main at ed16704d.
+
+The design holds. No finding needs a new guarantee for the whole system. Three show building that is not finished, one shows a guarantee written too narrowly, and two show a rule missing inside a single component. The seven bug fixes keep moving; this record says what each is written against.
+
+## The rule all six share
+
+The component that reserves, spends, decides or publishes checks the evidence it acts on at the moment it acts, under the same lock or in the same record write that carries out the act. A check the caller made earlier is advice, not permission: a conversation, a worker, an account or a commit can change between the two. When the evidence has changed, the owner refuses the act, says what changed, and says how to get a fresh decision. This is how the design's one way in is to be read. It is added to the design's rule in its next revision, and adds no new owner.
+
+## Finding by finding
+
+### 1. Operator approval (yoyodyne-dy31p)
+
+A rule missing in one component. The approval of a waiting document finds it by its write number alone (`Session.ApproveWrite` in `internal/chat`), and a new conversation numbers its writes afresh, so an approval meant for one document can send another.
+
+- Owner: the conversation's approval of a waiting write, in `internal/chat`, reading the waiting write the run store records (`runstate.PendingWrite`).
+- Operation: an approval names the conversation, the write, and a digest of the exact text the operator was shown. The approval is carried out while the conversation is held, and is refused when any of the three differs from the write now waiting, telling the operator to look again. Write numbers stay per conversation; the digest, not the number, is what the approval binds to.
+- Test: two conversations each hold a write with the same number; an approval shown for the first and given while the second is waiting is refused and nothing is sent for publication. The same holds when the process restarts between showing and approving.
+
+### 2. Developer slots (yoyodyne-msvzi)
+
+The rule is enough; the building is not finished. Guarantee 3 already says a reservation checks a place is free and records it as taken in the same act, and that a start refused after reserving gives the place back in the same act.
+
+- Owner: the run store's reservation, `Store.AdoptWithin` and the slot it takes up, under the reservation lock in `internal/runstate`.
+- Operation: the slot a recovered run takes is written to that run's record, where every other reservation reads it, before the reservation lock is released. A recovery abandoned before the run is live gives the slot back through the run store, in the same write that records why it was abandoned.
+- Test: with capacity one, a recovering worker paused after taking the slot and before its first save; a fresh start asked during the pause is refused. The recovery is then abandoned, and the fresh start gets the slot. The test runs twice, once with a second store opened over the same folder, as a second process would.
+
+### 3. Paid calls (yoyodyne-rnjew, yoyodyne-2ulus)
+
+The design needs amending. Guarantee 4 names conversation turns and recovery acts. It does not say that every provider attempt asks the budget, nor that the answer is for the account that is actually charged, so routing could replace an eligible account with one whose budget is zero, and a fallback could start after a pause.
+
+- Owner: `internal/budget`, through its one decision (`Decide`).
+- Operation: every provider attempt, the first, a fallback or a retry, asks the budget immediately before the provider process is started, with the account that routing and fallback finally chose and with the pause read at that moment. Routing chooses an account; only the budget permits spending on it. The three rules stay three limits inside the one decision: a pause stops new work and new attempts but does not end an attempt already running; an account budgeted at zero is never charged for new work; the limit on a single call stays as configured. The build item names the one function in `internal/execution` that starts a provider process and makes it take the permission.
+- Test: an eligible account is chosen and then replaced with one budgeted at zero before launch; the launch is refused with its reason and no provider process starts. A pause placed between a failed first attempt and its fallback stops the fallback. An attempt already running when the pause arrives finishes.
+- The invariant's words 'a paid turn without permission from internal/budget' are revised to name any paid provider call, asked with the account that will be charged, together with guarantee 4.
+
+### 4. Merge decisions (yoyodyne-nad6x)
+
+The rule is enough; the building is not finished. Guarantee 9 says a result read from the forge is recorded for the exact commit, and [integration requires revision-bound evidence](invariants/integration-requires-revision-bound-evidence.md) says the same for passing evidence. This record makes explicit that it holds for failures and cancellations too.
+
+- Owner: `internal/checks`, for what a result proves. The merge queue still reads forge results itself; moving that reading onto the checks component is migration item 16 of the design.
+- Operation: the merge queue runs a check again, withdraws a candidate, or hands it back only on a result whose recorded commit is the candidate's commit. A result for any other commit is not evidence about the candidate, and the queue notes that it ignored it.
+- Test: the forge returns a failure, and separately a cancellation, for an older commit beside a pass for the candidate; the queue takes no action against the candidate.
+
+### 5. Reviews on a pull request (yoyodyne-r5gkq)
+
+A rule missing in one component. It is not a guarantee for the whole system: one component reads a pull request's reviews for a merge a person takes, as [a merge by a person keeps review](human-merge-keeps-review.md) describes.
+
+- Owner: the code that reads a pull request's reviews; the fix item names it.
+- Operation: the harness records each review it has handled by the forge's own identifier for that review, in the run's record through a narrow update under guarantee 1. A change request counts as handled only when its identifier is recorded. A time mark or the latest review seen is never the record.
+- Test: a change request and a later ordinary comment arrive through the three feeds in every order, the comment first included; the change request is acted on exactly once, and again exactly once after a restart.
+
+### 6. Reading old run history (yoyodyne-rin3i)
+
+The rule is enough; the building is not finished. Guarantee 8 says routine reads use the index and that an unreadable record is reported and skipped. Account choice (`accountPool.ChooseAccount`) and the throughput reading (`ReadThroughput`) still read every record and are still on the list in `internal/runstate/boundedreads_audit_test.go`.
+
+- Owners: the run store's index for which runs are live; `internal/cost` for spend, added up once per finished stream under guarantee 8.
+- Operation: account choice reads live runs from the index and spend from kept totals. A record the index shows as live but that cannot be read is treated as live, and its account stays held, because ownership that is uncertain is treated conservatively. A record the index shows as finished but that cannot be read is skipped for liveness; its spend is unknown, so the total is marked incomplete and names the run, and status shows it. An incomplete total does not by itself stop account choice. An account whose known spend already reaches its limit is refused as before.
+- Test: with one finished record corrupted, an account is still chosen and the total says which run is missing; with one live record corrupted, that run's account stays held. Both readers come off the audit list.
+
+## The four proposals
+
+1. **Enforcement beside the act: adopted**, as the shared rule above. Responsibilities stay in their own packages.
+2. **Tests of the order of events: adopted.** Each of the seven fixes adds its reproduction, with controlled callbacks and two stores over one temporary folder, counting outside acts and repeated after a restart. Together they start the suite of migration item 14 rather than a suite beside it.
+3. **Measuring routine work as history grows: adopted in part.** Counts of records opened go into routine tests in `make test`. The timing comparison at 100, 5,000 and 50,000 finished runs, with corrupt records and records written in an older format among them, is a separate benchmark, run when code that reads run history changes, and is not part of `make test`.
+4. **Retiring duplicate paths gradually: adopted.** It is the design's migration already: each fix moves its caller onto the owner and removes its entry from the audit list.
+
+## Build pieces named
+
+The seven fixes carry the operations and tests above, and need no new item. Two pieces are new, for the Lead Product Manager to admit:
+
+- **The suite of migration item 14**, collecting the seven reproductions and adding the orders it already names: a completion, an admission, a reconciliation, a recovery start and a reservation race against one run.
+- **The benchmark of routine work as run history grows**, from proposal 3, with the counts of records opened in routine tests.
+
+## Changes this owes elsewhere
+
+The design for one owner for each guarantee gains the shared rule in its section on the rule, the wider guarantee 4, the statement under guarantee 9 that failures and cancellations are bound to their commit, and the tests for guarantees 3 and 4 in its table of checks. The invariant's wording on paid calls changes with it. Both are revised once the design's waiting revision has landed.
+
+## Alternatives rejected
+
+- **New guarantees for approvals and for review handling.** Each has one component that acts; a guarantee for the whole system would add an owner where no copy exists.
+- **Callers checking again before calling the owner.** That is a copy of the rule beside its component, which the invariant forbids.
+- **One component that checks every decision is still current.** It would own unrelated policies, which the review's own constraints refuse.
