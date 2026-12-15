@@ -10,25 +10,25 @@ covers:
     - internal/readmodel/amendments.go
     - internal/runstate/amendment.go
     - internal/chat/amendmentdecision.go
-checked_at: 44f4cbc38beab7e37303d0603d506f9e098a994f
+checked_at: c88d4bd51befab90b6e418a48b229905ae99de91
 parent: ownership
 status: active
-revision: 21
+revision: 22
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T10:59:58.861033Z
-    reason: 'For placing designs in the document tree (yoyodyne-okuj): the ownership part landed at main 44f4cbc38b and covers exactly the five paths this design covers, so the design is placed under it. One sentence is added at the end of ''The problem this ends'' pointing to the part. The covers list is unchanged, and nothing else changes.'
+    at: 2026-12-15T15:59:21.594951Z
+    reason: Merging the stopped run designs (yoyodyne-lssw.3) retires stopped-run-recovery, which cannot be retired while this section links to it. The one link now points to section 6 of the merged stopped runs design, which states the same rule on raising an item's limit on attempts. Nothing else in the section changes.
 approved:
     policy: approvals.designs
-    revision: 21
+    revision: 22
     by: harness
-    at: 2026-12-08T10:59:58.861033Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5630, for document-5630.1 under the automatic approval policy
+    at: 2026-12-15T15:59:21.594951Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6099, for document-6099.1 under the automatic approval policy
 ---
 # Who owns what, and when it reaches the operator
 
-Part of: ownership
+Part of: overview > ownership
 
 Serves the autonomy goal: the operator states intent and approves the brief and
 goals, and the roles run the rest. The operator's rule of 2026-09-26 says what
@@ -391,7 +391,7 @@ registry carries a hand for these three cases, and for no other:
 Raising an item's limit on attempts once the development manager has used the
 five raises she may grant herself is no longer one of these cases. The Lead
 Product Manager grants up to five more raises for that item from her own
-conversation, as [stopped-run recovery](stopped-run-recovery.md) states; the
+conversation, as [step 3 of the stopped runs design](stopped-runs-design.md#6-step-3-the-decision) states; the
 harness carries out each raise she records and tells the operator afterwards,
 and refuses a raise that would take the item past ten in all
 (yoyodyne-ifd.432.25.13). The waiting entry for such a raise names her as the
