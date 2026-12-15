@@ -314,6 +314,11 @@ type HarnessFeed struct {
 	// record says — that the session choosing work is alive and idle rather than
 	// dead.
 	Watch *runstate.WatchStore
+	// WatchHolding says which session holds the product's watch now, so the
+	// line about what stops the choosing reads a session whose process is gone
+	// as stopped, as `yoyo status` does. It is the same store as Watch where the
+	// feed is assembled for a product; a feed without one reads the log alone.
+	WatchHolding readmodel.WatchHolding
 	// UsageLimits is where a provider refusing the harness outside a run is read
 	// from: a conversation turn, an independent review. It is optional in the
 	// same sense the two above are, and what a feed assembled without one loses

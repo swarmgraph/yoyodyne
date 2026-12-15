@@ -952,6 +952,7 @@ func standingSources(configPath string) readmodel.Sources {
 	}
 	if store, err := runstate.NewWatchStore(stateRoot, cfg.Product.ID); err == nil {
 		sources.Sessions = store
+		sources.WatchHolding = store
 	}
 	if store, err := runstate.NewReportStore(stateRoot, cfg.Product.ID); err == nil {
 		sources.Reports = store
@@ -1339,14 +1340,36 @@ func latestWatch(configPath string) (*runstate.WatchTransition, string) {
 	if err != nil {
 		return nil, fmt.Sprintf("what the harness is watching could not be read: %v", err)
 	}
-	latest, watched, err := store.Latest()
+	sessions, err := store.List()
 	if err != nil {
 		return nil, fmt.Sprintf("what the harness is watching could not be read: %v", err)
 	}
+	latest, watched := watchStanding(readmodel.SessionsAsTheyStand(sessions, store))
 	if !watched {
 		return nil, ""
 	}
 	return &latest, ""
+}
+
+// watchStanding is the session the line is about: the latest session still
+// running where one is, and otherwise the latest word of any session, which is
+// then a stop — one a session wrote, or one the read model reads for a session
+// whose process is gone (readmodel.SessionsAsTheyStand). Taking the log's last
+// line instead would report a session that died without writing its stop as
+// the one choosing work, or report it over the session that replaced it.
+func watchStanding(sessions []runstate.WatchTransition) (runstate.WatchTransition, bool) {
+	if live := readmodel.Live(sessions); len(live) > 0 {
+		return live[0], true
+	}
+	var latest runstate.WatchTransition
+	found := false
+	for _, transition := range sessions {
+		if transition.Note() || (found && transition.At.Before(latest.At)) {
+			continue
+		}
+		latest, found = transition, true
+	}
+	return latest, found
 }
 
 // printWatch says where the session that chooses work got to, in one line above
@@ -1364,8 +1387,17 @@ func printWatch(writer io.Writer, watched *runstate.WatchTransition) {
 	// told a session is stopped when it is on its way back looks for somebody to
 	// start it, and one told it is idle through a store outage looks for work to
 	// admit.
-	fmt.Fprintf(writer, "the session choosing work is %s as of %s",
-		readmodel.SessionSays(*watched), watched.At.UTC().Format(time.RFC3339))
+	//
+	// The session is named, and a session that has ended is said as no session
+	// running, naming the last one, so nobody reads an ended session as the one
+	// choosing work.
+	if watched.State == runstate.WatchStopped && !watched.Restarting {
+		fmt.Fprintf(writer, "no watch session is running; the last one, %s, stopped as of %s",
+			watched.SessionID, watched.At.UTC().Format(time.RFC3339))
+	} else {
+		fmt.Fprintf(writer, "the session choosing work, %s, is %s as of %s",
+			watched.SessionID, readmodel.SessionSays(*watched), watched.At.UTC().Format(time.RFC3339))
+	}
 	if reason := strings.TrimSpace(watched.Reason); reason != "" {
 		fmt.Fprintf(writer, ": %s", reason)
 	}

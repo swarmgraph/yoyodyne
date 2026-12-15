@@ -477,6 +477,7 @@ func buildSlackSink(configPath string, poll, heartbeat time.Duration, version st
 		// terminal says it.
 		NeedsDesignLabelled: runs.NeedsDesignLabelled(),
 		Sessions:            watch,
+		WatchHolding:        watch,
 		Reports:             reports,
 		Interventions:       interventions,
 		// The triage docket, so the channel names an unanswered product decision
@@ -616,6 +617,7 @@ func buildSlackSink(configPath string, poll, heartbeat time.Duration, version st
 			Holds:         holds,
 			Epics:         readmodel.NewEpicRecords(stateRoot, productID),
 			Watch:         watch,
+			WatchHolding:  watch,
 			UsageLimits:   usageLimits,
 			Outages:       outages,
 			Divergences:   divergences,
