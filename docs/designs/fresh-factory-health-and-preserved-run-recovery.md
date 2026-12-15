@@ -9,21 +9,21 @@ covers:
     - internal/health
     - internal/runinspect
     - internal/runrecover
-checked_at: 4b5acd6adfc0311088129a3564a3a63b122c554d
+checked_at: 8d43e583b41ee027b56961907ff2d4f0b506f826
 parent: status-and-factory-health
 status: active
-revision: 17
+revision: 18
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T22:02:41.240348Z
-    reason: 'yoyodyne-lssw.3: merging the stopped-run designs into one. The rule for recording a request and answering a repeat is in section 7 of the stopped-runs design; this section now points there and keeps only the detail that design does not state.'
+    at: 2026-12-15T22:15:25.471508Z
+    reason: 'Merging the stopped-run designs into one (yoyodyne-lssw.3): this section repeated the request binding, budget and same-failure rules now held in section 7 and step 3 of the stopped-runs design. It is cut to a pointer, keeping the rule that safety checks happen when the harness acts and that a release is checked against what the run holds then.'
 approved:
     policy: approvals.designs
-    revision: 17
+    revision: 18
     by: harness
-    at: 2026-12-15T22:02:41.240348Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6159, for document-6159.1 under the automatic approval policy
+    at: 2026-12-15T22:15:25.471508Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6160, for document-6160.1 under the automatic approval policy
 ---
 # Purpose and scope
 
@@ -199,13 +199,9 @@ The harness never repairs, reruns, gives an item back or asks the Lead Product M
 
 ## What binds a request
 
-Every `run.recover` request carries the product, the run, the observation identifier and the expected status and phase. The harness takes the run lease, reloads the record strictly and compares. If anything differs from what the caller expected, the request is refused as state moved, nothing is changed, and the result names what differs. Where the request answers a stop, the stop is compared too: a request for a stop that a later stop of the same run has replaced is refused as state moved. An observation older than fifteen minutes is refused for any act.
+What a `run.recover` request carries, and how the harness compares it with the run before acting, is stated in section 7, step 4, of [stopped runs](stopped-runs-design.md), under "What binds a request". How a repair grant or a rerun is taken from the item's recovery budget, and when the same act on the same failure is refused, is stated in step 3 of that design. That design merged the recovery half of this one and decides where the two differ: where this design once said no action widens the budget, the raise that design allows within its bounds stands.
 
-A repair grant or a rerun is taken from the item's recovery budget when the request is recorded, under the lease, in the units stopped-run-recovery sets: repair attempts, and one rerun for each stop. A request for more than the budget holds is refused, naming what is left. No action widens the budget.
-
-A continue, a repair or a rerun whose act was already carried out twice on the same failure of the same item, as point 3 of [forward progress](forward-progress.md) defines the same failure, is refused, naming the two earlier stops and the acts taken on them. This counts acts by both the development manager and the harness.
-
-The checks that matter for safety are made at the moment the harness acts, under the lease, and not at the moment the caller observed. An action that needs no worker is refused if a worker is live or uncertain when the harness acts, whatever the observation said. A release is checked at that moment against what the finished run still holds, not against what the observation said it held.
+One rule stays here because the health half relies on it. The checks that matter for safety are made at the moment the harness acts, under the run lease, and not at the moment the caller observed. So a release is checked against what the finished run still holds when the harness acts, not against what the observation said it held.
 
 ## How a worker is identified
 
