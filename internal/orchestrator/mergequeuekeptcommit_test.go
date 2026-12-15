@@ -463,10 +463,10 @@ func TestAWithdrawalBesideAFailedCheckGoesToTheDevelopmentManager(t *testing.T) 
 	t.Run("held too long", func(t *testing.T) {
 		t.Parallel()
 		f, _, repair := heldMergeFixture(t, &recordedGitHub{})
-		f.promoter.Waits = fixedWait{wait: publish.MergeWait{Required: []publish.HeldMergeCheck{
+		f.promoter.Waits = onCandidate{f: f, waits: fixedWait{wait: publish.MergeWait{Required: []publish.HeldMergeCheck{
 			{Name: "build", State: publish.RequiredCheckFailed, Conclusion: "failure"},
 			{Name: "race", State: publish.RequiredCheckPending},
-		}}}
+		}}}}
 		f.passAt(2 * time.Hour)
 		assertReleasedToDevelopmentManager(t, f, repair)
 	})
@@ -501,7 +501,7 @@ func TestACandidateGitHubWouldNotMergeIsReleasedByWhetherACheckFailed(t *testing
 			f.forge.MergeStatus = "BLOCKED"
 			repair := &recordingRepair{}
 			f.promoter.Repair, f.promoter.Withdrawer = repair, &withdrawingForge{forge: f.forge.Forge}
-			f.promoter.Waits, f.promoter.Readings = fixedWait{wait: wait}, f.queue
+			f.promoter.Waits, f.promoter.Readings = onCandidate{f: f, waits: fixedWait{wait: wait}}, f.queue
 			f.verify()
 			f.passAt(2 * time.Hour)
 			handback := f.landing().Handback

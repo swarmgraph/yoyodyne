@@ -21,13 +21,20 @@ import (
 // candidateChecks is a forge whose candidate pull request reads as given, and
 // that records each check it was asked to run again.
 type candidateChecks struct {
+	// f, where set, has a reading naming no head reported for the candidate's
+	// own commit, as GitHub reports a pull request whose head is the candidate.
+	f       *promotionFixture
 	reading publish.CheckReading
 	refuse  error
 	reruns  []int64
 }
 
 func (c *candidateChecks) Checks(context.Context, int, string) (publish.CheckReading, error) {
-	return c.reading, nil
+	reading := c.reading
+	if reading.HeadCommit == "" && c.f != nil {
+		reading.HeadCommit = currentCandidate(c.f)
+	}
+	return reading, nil
 }
 
 // JobLogTail names no test, as a cancelled job's log does not.
@@ -60,7 +67,7 @@ func TestAQueuedCandidatesCancelledCheckIsRunAgainAndThenWithdrawnAtOnce(t *test
 	t.Parallel()
 
 	f, withdrawer, _ := queuedMergeFixture(t)
-	checks := &candidateChecks{reading: cancelledBuild()}
+	checks := &candidateChecks{f: f, reading: cancelledBuild()}
 	repair := &recordingRepair{}
 	f.promoter.Checks, f.promoter.Reruns, f.promoter.Repair = checks, f.queue, repair
 
@@ -101,7 +108,7 @@ func TestAQueuedCandidateReadBeforeTheForgeListsTheRerunStaysQueued(t *testing.T
 	t.Parallel()
 
 	f, withdrawer, _ := queuedMergeFixture(t)
-	checks := &candidateChecks{reading: cancelledBuild()}
+	checks := &candidateChecks{f: f, reading: cancelledBuild()}
 	f.promoter.Checks, f.promoter.Reruns, f.promoter.Repair = checks, f.queue, &recordingRepair{}
 	if pass := f.passNow(); pass.Outcome != runstate.MergeQueuePassWaiting || len(checks.reruns) != 1 {
 		t.Fatalf("Pass() = %#v, re-runs %v; want the build run again once", pass, checks.reruns)
@@ -128,7 +135,7 @@ func TestAQueuedCandidatesCancelledCheckTheForgeWillNotRunAgainIsWithdrawnAtOnce
 	t.Parallel()
 
 	f, withdrawer, _ := queuedMergeFixture(t)
-	checks := &candidateChecks{reading: cancelledBuild(), refuse: errors.New("HTTP 500")}
+	checks := &candidateChecks{f: f, reading: cancelledBuild(), refuse: errors.New("HTTP 500")}
 	f.promoter.Checks, f.promoter.Reruns, f.promoter.Repair = checks, f.queue, &recordingRepair{}
 	if pass := f.passNow(); pass.Outcome != runstate.MergeQueuePassHandedBack || withdrawer.count() != 1 {
 		t.Fatalf("Pass() = %#v with %d withdrawals, want the merge withdrawn at once", pass, withdrawer.count())
@@ -145,7 +152,7 @@ func TestAQueuedCandidateIsNotWithdrawnWhileAnotherCheckIsStillRunning(t *testin
 	reading := cancelledBuild()
 	reading.Failing[0].ID = 0 // nothing to run again
 	reading.Pending = []string{"race"}
-	checks := &candidateChecks{reading: reading}
+	checks := &candidateChecks{f: f, reading: reading}
 	f.promoter.Checks, f.promoter.Reruns = checks, f.queue
 	if pass := f.passNow(); pass.Outcome != runstate.MergeQueuePassWaiting || withdrawer.count() != 0 {
 		t.Fatalf("Pass() = %#v with %d withdrawals, want it waiting while a check still runs", pass, withdrawer.count())
@@ -156,6 +163,9 @@ func TestAQueuedCandidateWithChecksThatJudgedTheChangeIsLeftToWait(t *testing.T)
 	t.Parallel()
 
 	f, withdrawer, _ := queuedMergeFixture(t)
+	// The reading names no head, as it always has here: what is under test is
+	// that a check which judged the change is never run again as one that did
+	// not.
 	checks := &candidateChecks{reading: publish.CheckReading{Pending: []string{"build"}, Failing: []publish.FailedCheck{{Name: "lint", ID: 5, Conclusion: "failure"}}}}
 	f.promoter.Checks, f.promoter.Reruns = checks, f.queue
 	if pass := f.passNow(); pass.Outcome != runstate.MergeQueuePassWaiting || len(checks.reruns) != 0 || withdrawer.count() != 0 {

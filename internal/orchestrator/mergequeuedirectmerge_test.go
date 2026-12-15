@@ -252,7 +252,7 @@ func TestACandidateGitHubWouldNotMergeHasItsUnstartedCheckAskedForAgain(t *testi
 	repair, asker := &recordingRepair{}, &askingForge{}
 	f.promoter.Repair, f.promoter.Reruns, f.promoter.Asker = repair, f.queue, asker
 	f.promoter.Withdrawer = &withdrawingForge{forge: f.forge.Forge}
-	f.promoter.Waits, f.promoter.Readings = publish.GitHub{Runner: &recordedGitHub{reply: heldReply("QUEUED")}}, f.queue
+	f.promoter.Waits, f.promoter.Readings = onCandidate{f: f, waits: publish.GitHub{Runner: &recordedGitHub{reply: heldReply("QUEUED")}}}, f.queue
 	f.verify()
 
 	if pass := f.passAhead(0); pass.Outcome != runstate.MergeQueuePassWaiting || asker.count() != 0 {

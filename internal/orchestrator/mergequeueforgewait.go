@@ -24,6 +24,13 @@ package orchestrator
 // out the limit. A required check that was cancelled, ran out of time, or
 // never started judged nothing about the change, and is left to
 // answerUnjudgedChecks (mergequeuecheckrerun.go), which has it run again once.
+//
+// GitHub's account of the checks is evidence about the candidate only where
+// the head GitHub answered for is the candidate's commit. An account of any
+// other head, or one naming no head, keeps what GitHub said the merge waits
+// on but none of its checks: nothing is marked failed or unstarted from it,
+// and the reading records the head it ignored (IgnoredHead), which its words
+// say.
 
 import (
 	"context"
@@ -75,6 +82,10 @@ func (q *queuePromotion) readMergeWait(ctx context.Context) (reading runstate.Me
 	} else {
 		reading.WaitingOn = wait.WaitingOn()
 		reading.MergeState, reading.Mergeable = wait.MergeState, wait.Mergeable
+	}
+	if reading.Unread == "" && wait.HeadCommit != attempt.Candidate {
+		reading.IgnoredHead = nonEmpty(wait.HeadCommit, runstate.ForgeReadingNoHead)
+	} else if reading.Unread == "" {
 		reading.UnstartedChecks = wait.UnstartedRequired(q.requiredCheckNames())
 		for _, check := range wait.FailedRequired() {
 			reading.FailedChecks = append(reading.FailedChecks, check.Name)
@@ -84,7 +95,7 @@ func (q *queuePromotion) readMergeWait(ctx context.Context) (reading runstate.Me
 	if err := q.p.Readings.RecordForgeReading(ctx, q.key, q.entry.EntryID, reading); err != nil {
 		return runstate.MergeQueueForgeReading{}, false, fmt.Errorf("keep what GitHub said about pull request %d for entry %d: %w", attempt.PullRequest, q.entry.Order, err)
 	}
-	if reading.Unread == "" {
+	if reading.Unread == "" && reading.IgnoredHead == "" {
 		q.outcome.RequiredFailed = requiredFailure(wait, attempt.PullRequest)
 		q.outcome.CheckFailed = len(failedRequired(wait)) > 0
 	}
@@ -121,4 +132,13 @@ func failedRequired(wait publish.MergeWait) []string {
 		failed = append(failed, fmt.Sprintf("%q (%s)", check.Name, nonEmpty(check.Conclusion, "failure")))
 	}
 	return failed
+}
+
+// otherHeadIgnored says that checks GitHub reported for a head other than the
+// candidate's commit, or for no head, were taken as no evidence about it.
+func otherHeadIgnored(head, candidate string) string {
+	if head == "" {
+		return fmt.Sprintf("GitHub named no commit for the checks it reported, so the queue took nothing from them about candidate %s", candidate)
+	}
+	return fmt.Sprintf("GitHub reported checks for commit %s, not the candidate %s, so the queue took nothing from them", head, candidate)
 }

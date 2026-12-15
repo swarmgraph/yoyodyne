@@ -15,6 +15,7 @@ import (
 type MergeQueueCheckReruns interface {
 	CheckReruns(key runstate.MergeQueueKey, entryID string) ([]runstate.MergeQueueCheckRerun, error)
 	RecordCheckRerun(ctx context.Context, key runstate.MergeQueueKey, entryID string, rerun runstate.MergeQueueCheckRerun) error
+	RefuseCheckRerun(ctx context.Context, key runstate.MergeQueueKey, entryID string, rerun runstate.MergeQueueCheckRerun, why string) error
 }
 
 // unjudgedConclusions are how a check ends in the runner rather than on the
@@ -40,9 +41,15 @@ var unjudgedConclusions = map[string]bool{
 // the promotion's Waiting, which the pass records for status and the
 // dashboard.
 //
-// The reading is the one readHeldChecks took of the candidate's pull request.
-// A promoter wired with no record of re-runs leaves the merge waiting as it
-// was.
+// The reading is the one readHeldChecks took of the candidate's pull request,
+// and is only ever one GitHub reported for the candidate's own commit: a
+// reading of any other head is no evidence about the candidate and never
+// reaches here. Each re-run is recorded with that commit, and only a re-run
+// recorded for the candidate's commit is counted against it, so a re-run or a
+// cancellation on another head never is. A re-run the forge would not make is
+// marked refused on its record, so a later reading never takes it for a
+// re-run still to start. A promoter wired with no record of re-runs leaves the
+// merge waiting as it was.
 func (q *queuePromotion) answerUnjudgedChecks(ctx context.Context, reading publish.CheckReading) error {
 	if q.p.Checks == nil || q.p.Reruns == nil {
 		return nil
@@ -65,6 +72,10 @@ func (q *queuePromotion) answerUnjudgedChecks(ctx context.Context, reading publi
 	for _, check := range unjudged {
 		ended := fmt.Sprintf("%s (%s)", check.Name, describeUnjudged(check.Conclusion))
 		if rerun, found := ranAgain(reruns, attempt.PullRequest, attempt.Candidate, check.Name); found {
+			if rerun.Refused != "" {
+				unanswered = append(unanswered, fmt.Sprintf("%s, and the forge would not run it again: %s", ended, rerun.Refused))
+				continue
+			}
 			// The forge gives a job it runs again a new check-run number, so a
 			// reading that still shows the number the queue asked about was
 			// taken before the forge listed the new job: that is the same
@@ -80,7 +91,7 @@ func (q *queuePromotion) answerUnjudgedChecks(ctx context.Context, reading publi
 			unanswered = append(unanswered, ended+", and the forge names no job to run again")
 			continue
 		}
-		rerun := runstate.MergeQueueCheckRerun{PullRequest: attempt.PullRequest, Check: check.Name, CheckRun: check.ID, Conclusion: check.Conclusion, At: q.now()}
+		rerun := runstate.MergeQueueCheckRerun{PullRequest: attempt.PullRequest, Check: check.Name, CheckRun: check.ID, Conclusion: check.Conclusion, At: q.now(), Commit: attempt.Candidate}
 		if err := q.p.Reruns.RecordCheckRerun(ctx, q.key, q.entry.EntryID, rerun); err != nil {
 			return fmt.Errorf("record running %s again on pull request %d: %w", check.Name, attempt.PullRequest, err)
 		}
@@ -88,6 +99,9 @@ func (q *queuePromotion) answerUnjudgedChecks(ctx context.Context, reading publi
 			why := err.Error()
 			if errors.Is(err, publish.ErrForgeAccessRefused) {
 				why = "the forge would not let the harness's token run the job again"
+			}
+			if err := q.p.Reruns.RefuseCheckRerun(ctx, q.key, q.entry.EntryID, rerun, why); err != nil {
+				return fmt.Errorf("record that the forge would not run %s again on pull request %d: %w", check.Name, attempt.PullRequest, err)
 			}
 			unanswered = append(unanswered, fmt.Sprintf("%s, and the forge would not run it again: %s", ended, why))
 			continue
@@ -126,12 +140,14 @@ func judgedOnly(reading publish.CheckReading) publish.CheckReading {
 	return reading
 }
 
-// ranAgain finds the re-run the queue already asked for of a check on this
-// pull request: on any candidate, for a re-run recorded without one, and
-// otherwise on this candidate.
+// ranAgain finds the latest re-run the queue already asked for of a check on
+// this pull request and this candidate commit. A re-run recorded for another
+// commit, or by an older build that recorded none, is not about this
+// candidate and is never counted against it.
 func ranAgain(reruns []runstate.MergeQueueCheckRerun, pullRequest int, candidate, check string) (runstate.MergeQueueCheckRerun, bool) {
-	for _, rerun := range reruns {
-		if rerun.PullRequest == pullRequest && rerun.Check == check && (rerun.Commit == "" || rerun.Commit == candidate) {
+	for index := len(reruns) - 1; index >= 0; index-- {
+		rerun := reruns[index]
+		if candidate != "" && rerun.PullRequest == pullRequest && rerun.Check == check && rerun.Commit == candidate {
 			return rerun, true
 		}
 	}
