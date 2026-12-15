@@ -13,21 +13,21 @@ covers:
     - internal/checks
     - internal/maincheck
     - internal/developerslot
-checked_at: d3d7b6791f7fe5b73810b8beed61f59764179e0b
+checked_at: ad72e055f15ed77cdc2309c38517c8e66928096c
 parent: checks
 status: active
-revision: 22
+revision: 23
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T18:23:24.988422Z
-    reason: 'The whole revision refused for size (document-6129.1) sent again unchanged except that the order of migration and the items waiting on design are left out, because they moved into their own design on the same day (document-6130.1, pull request #4854), and a short section names that design. It carries what the decision on the December 15 failures (yoyodyne-06qzw) owes this design: the owner checks its evidence at the moment it acts, the recovery slot written before the lock is released, account choice over unreadable records, results counting only for their own commit, rows 3 and 4 of the checks table, the reviewer''s wording on paid calls and the note on revising the invariant. It also points the last link to the recoverable and terminal failures design at the boundaries in the merged stopped runs design, for the design merge (yoyodyne-lssw.3). Taken from the refused revision''s run branch, checked against main at e50ee0d5.'
+    at: 2026-12-15T18:36:14.041046Z
+    reason: The child design on the order of migration landed on main at d3d7b679, so this section now links down to it, as it said it would once the child landed. Nothing else changes.
 approved:
     policy: approvals.designs
-    revision: 22
+    revision: 23
     by: harness
-    at: 2026-12-15T18:23:24.988422Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6136, for document-6136.1 under the automatic approval policy
+    at: 2026-12-15T18:36:14.041046Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6141, for document-6141.1 under the automatic approval policy
 ---
 # Guarantees the whole system relies on: one owning component and one way in for each
 
@@ -346,7 +346,7 @@ Where `internal/runstate` already has an audit test of the same kind, the check 
 
 ## The order of migration, and the items waiting on design
 
-On December 15, 2026 these two sections moved into a design of their own, Moving onto one owner for each guarantee: the order of migration and the items it rules, filed under this one, because together with them this design had grown past the size a design may have. Nothing in them changed in the move, except that migration item 14 now says the seven reproductions of the December 15 failures start its suite. The migration items keep their numbers there, so every mention of a migration item by number in this design means that design's item. A link to it is added here once it has landed.
+On December 15, 2026 these two sections moved into a design of their own, [moving onto one owner for each guarantee: the order of migration and the items it rules](guarantee-migration-order.md), filed under this one, because together with them this design had grown past the size a design may have. Nothing in them changed in the move, except that migration item 14 now says the seven reproductions of the December 15 failures start its suite. The migration items keep their numbers there, so every mention of a migration item by number in this design means that design's item.
 
 ## The invariant this warrants
 

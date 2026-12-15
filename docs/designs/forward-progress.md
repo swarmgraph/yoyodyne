@@ -12,22 +12,22 @@ covers:
     - internal/developerslot
     - internal/cli/schedule.go
     - internal/cli/status.go
-checked_at: d3d7b6791f7fe5b73810b8beed61f59764179e0b
+checked_at: ad72e055f15ed77cdc2309c38517c8e66928096c
 built: partly built
 parent: status-and-factory-health
 status: active
-revision: 12
+revision: 13
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T18:21:54.577136Z
-    reason: The recoverable and terminal failures design was merged into the stopped runs design and is to be retired; this sentence now names where the warning report on a failure that also fails on the base commit is stated. Second of three link fixes; no rule changes.
+    at: 2026-12-15T18:39:40.650759Z
+    reason: 'For the design merge (yoyodyne-lssw.3): the last link from this design to the recoverable and terminal failures design, which is to be retired, now points to the limits for the checks and the review in the merged stopped runs design. Nothing else in the section changes.'
 approved:
     policy: approvals.designs
-    revision: 12
+    revision: 13
     by: harness
-    at: 2026-12-15T18:21:54.577136Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6132, for document-6132.1 under the automatic approval policy
+    at: 2026-12-15T18:39:40.650759Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6143, for document-6143.1 under the automatic approval policy
 ---
 # Forward progress: every admitted item moves or stops with an owner, slots fill when work and capacity exist, recovery ends, and the harness repairs within bounds when management cannot
 
@@ -322,7 +322,7 @@ These were decided on November 23, 2026.
 
 - **Two lists, for two questions.** The code's causes answer why a slot is empty: a hold on new work, a rule keeping work out, a slot still counted as taken, no eligible item, runs waiting on GitHub's checks, and not known. The closed list in point 2 answers why one item was not started. Both are kept, and neither replaces the other.
 - **Which causes file the bug.** Once piece 2 is complete, the causes not known, a slot still counted as taken, and runs waiting on GitHub's checks file the bug after `execution.idle_slot_after`, because in each the pull's reasons do not account for that slot. A hold on new work, a rule keeping work out, and no eligible item do not, where the pull recorded a reason for each ready item that applies to the slot. The five minutes before the code shows runs waiting on GitHub's checks is when that cause is shown, and it stays.
-- **Continues the harness already makes.** The harness continues a run once itself when its AI session went silent or used its whole time. It also continues a check stage stopped by its time limit, within the limits in [recoverable and terminal failures](recoverable-and-terminal-failures.md). It does both whether or not the development manager is available. They stay: they are owed to the run and judge nothing. They are not acts under point 4, so they are not counted in its four an hour and do not go through the recovery tool. They do count as the one act of the harness's own on that stop, and toward the refusal of a third use of the same act on the same failure.
+- **Continues the harness already makes.** The harness continues a run once itself when its AI session went silent or used its whole time. It also continues a check stage stopped by its time limit, within the limits for the checks and the review in section 2 of [stopped runs](stopped-runs-design.md). It does both whether or not the development manager is available. They stay: they are owed to the run and judge nothing. They are not acts under point 4, so they are not counted in its four an hour and do not go through the recovery tool. They do count as the one act of the harness's own on that stop, and toward the refusal of a third use of the same act on the same failure.
 - **Act 2 is not a recovery tool action.** The scheduler runs the follow-up checks and releases the hold itself when the check passes, as fresh factory health says. The sentence in point 4 that counts every act as already on the recovery tool's list, and the bound that every act goes through it, are true of the other four only.
 - **Act 4 has only a claim left to release.** A run that has ended holds no developer slot and no file reservation. What can remain is the item's claim, and giving that back is giving the item back, which the harness never does on its own. Piece 7 therefore builds no release act unless the code it reads shows something else a finished run still holds.
 
