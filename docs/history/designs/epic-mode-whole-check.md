@@ -5,30 +5,22 @@ title: 'Epic mode: checking the whole epic, and review comments after it'
 supports:
     - v1-goals
     - operations-goals
-covers:
-    - internal/epiccheck
-    - internal/cli/epiccheck.go
-    - internal/orchestrator/epicmergedfeedback.go
-checked_at: 9cd35a7dc19d49014b1c24d86eab5114c5d7278e
 built: built
-parent: epic-mode
-status: active
-revision: 2
+status: retired
+revision: 3
 changed:
-    action: amended
+    action: retired
     by: architect
-    at: 2026-12-08T05:45:47.272012Z
-    reason: 'Splitting the over-limit epic-mode design (yoyodyne-7428): the opening still said the rules on what may join an epic are moving to their own design and until then sit in the second part. They landed on December 7 as Epic mode: what may join an epic without the operator. The previous revision''s log said this was fixed, but it changed only text further down, so the opening is resent whole. Only that sentence changes, and it now links to the joining design.'
+    at: 2026-12-15T13:40:40.597059Z
+    reason: 'Merging the epic-mode designs into one (yoyodyne-lssw.3): what this design said about the check of a whole epic is now in the merged epic-mode design (epic-mode-design). On main at 02ac6b87 no file outside the old epic-mode designs links here, and no code names it.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-08T05:45:47.272012Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5594, for document-5594.1 under the automatic approval policy
+    at: 2026-12-15T13:40:40.597059Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6075, for document-6075.1 under the automatic approval policy
 ---
 # Epic mode: checking the whole epic, and review comments after it
-
-Part of: epic-mode
 
 Epic mode (yoyodyne-9k1y) lets the operator name the epics the factory works on, and starts nothing outside them. This design covers two pieces of it: piece 10, the check of the whole epic once every member is done, and piece 11, what happens to review comments on a member's change and to questions about scope. Both serve the autonomy goal, because the operator's one act of naming is enough to see an epic through.
 
