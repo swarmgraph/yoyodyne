@@ -12,22 +12,22 @@ covers:
     - internal/developerslot
     - internal/cli/schedule.go
     - internal/cli/status.go
-checked_at: 8ac169c24e6e83fe2ea6e8e477bdd753a87127b0
+checked_at: e50ee0d550877b4ad1826005fad2f8a8b294ec7a
 built: partly built
 parent: status-and-factory-health
 status: active
-revision: 10
+revision: 11
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T17:12:08.024544Z
-    reason: Merging the stopped run designs (yoyodyne-lssw.3) retires stopped-run-recovery, which cannot be retired while this section links to it. The one link to it now points to the merged stopped runs design, which states the same rule about a recovery act whose result is unknown. Nothing else in the section changes.
+    at: 2026-12-15T17:44:56.945257Z
+    reason: Merging the stopped run designs (yoyodyne-lssw.3) retires the recoverable and terminal failures design, which cannot be retired while this design links to it. This section's link now names it as merged into the stopped runs design, as the line above already does for stopped run recovery. Nothing else changes. Two more links in this design follow in their own revisions.
 approved:
     policy: approvals.designs
-    revision: 10
+    revision: 11
     by: harness
-    at: 2026-12-15T17:12:08.024544Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6124, for document-6124.1 under the automatic approval policy
+    at: 2026-12-15T17:44:56.945257Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6131, for document-6131.1 under the automatic approval policy
 ---
 # Forward progress: every admitted item moves or stops with an owner, slots fill when work and capacity exist, recovery ends, and the harness repairs within bounds when management cannot
 
@@ -60,7 +60,7 @@ Read whole at commit 4efea121, and read again at commit e1e232af for the revisio
 - [follow-ups](follow-ups.md);
 - [fresh factory health and preserved run recovery](fresh-factory-health-and-preserved-run-recovery.md);
 - [management and supervision](management-and-supervision.md);
-- [recoverable and terminal failures](recoverable-and-terminal-failures.md);
+- recoverable and terminal failures, since merged into [stopped runs](stopped-runs-design.md);
 - [capacity for heavy checks](heavy-check-capacity.md);
 - the items for this design and for re-checking a hold whose cause a command can confirm (yoyodyne-ifd.432.25.19).
 
