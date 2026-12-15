@@ -10,22 +10,22 @@ covers:
     - internal/runstate/routing.go
     - internal/runstate/launch.go
     - internal/orchestrator/mergequeueworker.go
-checked_at: 58ff2c7c3ed8d0aa88d06f77af41fbd618fa15ce
+checked_at: 4b6e295505684c8858736d95bb2994c33f191b67
 built: built
 parent: developer-runs
 status: active
-revision: 13
+revision: 14
 changed:
     action: amended
     by: architect
-    at: 2026-12-14T04:52:04.919237Z
-    reason: 'The developer on the test that stops the harness partway through a developer launch (yoyodyne-ifd.435.14.4.2) asked whether the sweep should hold such a run for a restart. It should not: the existing stopped-run route covers it, and this paragraph says who restarts such a run and what its test shows.'
+    at: 2026-12-15T16:02:36.215969Z
+    reason: Merging the stopped run designs (yoyodyne-lssw.3) retires the recoverable and terminal failures design, and it cannot be retired while this design links to it. The link now points to section 2 of the merged stopped runs design, which holds the same rules. Nothing else changes.
 approved:
     policy: approvals.designs
-    revision: 13
+    revision: 14
     by: harness
-    at: 2026-12-14T04:52:04.919237Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5991, for document-5991.1 under the automatic approval policy
+    at: 2026-12-15T16:02:36.215969Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6100, for document-6100.1 under the automatic approval policy
 ---
 # Execution routing: pinned invocations, developer slots, and safe provider fallback
 
@@ -35,7 +35,7 @@ Part of: overview > developer-runs
 
 This design serves v1-goals: keep roles, policies, and provider selection configurable without making safety invariants optional, and support multiple providers behind one adapter contract. It also serves the standing autonomy and plain-language goals: eligible fallback proceeds without another operator decision, and every wait or switch explains what happened.
 
-[Provider adapters and execution endpoints](provider-adapters-and-endpoints.md) continues to own adapter obligations, capabilities, role eligibility, endpoint identity, and provider-independent evidence. [Recoverable and terminal failures](recoverable-and-terminal-failures.md) continues to own failure classification, recovery windows, and protection against duplicate effects. This document specifies slot selection and automatic fallback for actual developer and reviewer invocations, including initial work, repair, and continuation.
+[Provider adapters and execution endpoints](provider-adapters-and-endpoints.md) continues to own adapter obligations, capabilities, role eligibility, endpoint identity, and provider-independent evidence. Section 2 of [stopped runs](stopped-runs-design.md#2-what-is-waited-out-and-what-is-an-answer) continues to own failure classification, recovery windows, and protection against duplicate effects. This document specifies slot selection and automatic fallback for actual developer and reviewer invocations, including initial work, repair, and continuation.
 
 Both configured providers may serve eligible roles. Earlier statements in this document that every role must use Claude Code, that the Codex adapter is deferred, or that automatic fallback is unavailable are withdrawn. This revision does not authorize additional providers, account enrollment, weakened permissions, or a new account-pooling implementation. Conversation routing retains its separately configured policy; developer fallback does not modify management-role configuration.
 
