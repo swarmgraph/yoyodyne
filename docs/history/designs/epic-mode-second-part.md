@@ -5,40 +5,22 @@ title: 'Epic mode, second part: how an epic ends, what joins it, review comments
 supports:
     - v1-goals
     - operations-goals
-covers:
-    - internal/epicscope
-    - internal/epicprogress
-    - internal/epiccost
-    - internal/epicwake
-    - internal/maystart
-    - internal/cli/epic.go
-    - internal/cli/epicjoin.go
-    - internal/cli/epicheld.go
-    - internal/cli/epicmerged.go
-    - internal/cli/epicwake.go
-    - internal/cli/epicdocuments.go
-    - internal/readmodel/epicstate.go
-    - internal/readmodel/epicdocuments.go
-checked_at: 288a5ea1158fcfef5dbae9f7eb2d2365f432459b
 built: partly built
-parent: epic-mode
-status: active
-revision: 38
+status: retired
+revision: 39
 changed:
-    action: amended
+    action: retired
     by: architect
-    at: 2026-12-15T12:38:37.722168Z
-    reason: 'yoyodyne-lssw.3: points every link to the older epic-mode designs at the merged epic-mode design, so the whole-epic check design, the joining design and the first part can be retired. The last run failed only the size check, at 61,812 bytes below the header against a limit of 61,440. This revision shortens the opening and the pointer sections for pieces 9 to 11, which by my count leaves it about 450 bytes smaller than the copy on main at 288a5ea1, which passes that check. Everything else is copied from main unchanged, and no rule changes.'
+    at: 2026-12-15T14:52:02.687535Z
+    reason: 'yoyodyne-lssw.3: every rule this design held is now in the merged epic-mode design (docs/designs/epic-mode-design.md), and the epic-mode part description already points there. No Markdown file outside the history folder links to it; code comments that name its path are plain mentions and are left for the code''s next change.'
 approved:
     policy: approvals.designs
-    revision: 38
+    revision: 39
     by: harness
-    at: 2026-12-15T12:38:37.722168Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6072, for document-6072.1 under the automatic approval policy
+    at: 2026-12-15T14:52:02.687535Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6087, for document-6087.1 under the automatic approval policy
 ---
 # Epic mode, second part
-
-Part of: overview > epic-mode
 
 Epic mode (yoyodyne-9k1y) lets the operator name the epics the factory works on, and starts nothing outside them. This part covered what the harness remembers about an epic, how an epic ends, what it costs, and when each role runs; pieces 9 to 11 had already moved out, and their headings are kept here as pointers. All of epic mode is now stated in [the epic-mode design](epic-mode-design.md), which decides wherever the two differ; this document keeps its dated rulings until it moves to the history folder. It serves the autonomy goal, because the operator's one act of naming is enough to see an epic through, and the goal that spend follows the work.
 
