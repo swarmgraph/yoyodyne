@@ -36,21 +36,21 @@ covers:
     - internal/orchestrator/docketsupersededruns.go
     - internal/orchestrator/followups.go
     - internal/orchestrator/forgewait.go
-checked_at: 39558fea28e49b2b63a2f0a5a25d922c7cbe2429
+checked_at: 73f360c787ba1f626e61241b637be9da9f402626
 parent: overview
 status: active
-revision: 3
+revision: 4
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T09:37:42.306965Z
-    reason: 'Merging the stopped-runs designs (yoyodyne-lssw.3) needs this part to cover their code first. Same text the reviewer passed in run 54236301, with the title heading put back and about 90 bytes of wording trimmed so it fits the 16 KiB part limit: no rule is added, removed or changed in meaning.'
+    at: 2026-12-15T15:26:00.206747Z
+    reason: 'Merging the designs into one per subject (yoyodyne-lssw.3): the merged stopped-runs design has landed and replaces the stopped run recovery and recoverable and terminal failures designs, so this part''s list of the documents under it links to the one merged design in their place.'
 approved:
     policy: approvals.designs
-    revision: 3
+    revision: 4
     by: harness
-    at: 2026-12-15T09:37:42.306965Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6055, for document-6055.1 under the automatic approval policy
+    at: 2026-12-15T15:26:00.206747Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6090, for document-6090.1 under the automatic approval policy
 ---
 # Stopped runs: why a run stopped, the development manager's list and decisions, waiting out dropped connections, the recovery tool, and follow-ups
 
@@ -115,10 +115,9 @@ Rules 1, 2, 7 to 19 and 21 to 28 are enforced in code with a refusal. Rules 4 to
 
 These designs and guides sit under this description:
 
-- [Stopped run recovery](../designs/stopped-run-recovery.md): every step from the stop to the run going on, and what each step may never do.
+- [Stopped runs](../designs/stopped-runs-design.md): why a run stops, what is waited out and what counts as an answer, every step from the stop to the run going on, and what each step may never do.
 - [Follow-ups](../designs/follow-ups.md): every wait has an owner, a check the harness runs, and two deadlines.
 - [Fewer lifecycle states](../designs/fewer-lifecycle-states.md): one record for every wait and hold, one meaning for each recovery decision, and one writer for each store.
-- [Recoverable and terminal failures](../designs/recoverable-and-terminal-failures.md): where the line falls for each kind of failure, and what trying again may never do.
 - [Deciding what becomes of stopped work](../guides/conversation/deciding-stopped-work.md): how the development manager decides on a run that stopped.
 - [The triage docket](../guides/conversation/the-triage-docket.md): the list of stopped work waiting for a decision.
 - [Causes outside the work, and refused decisions](../guides/run-stops/causes-and-refusals.md): stops whose cause was outside the work, and decisions the harness refused to carry out.
