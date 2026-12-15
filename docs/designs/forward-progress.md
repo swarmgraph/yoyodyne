@@ -12,22 +12,22 @@ covers:
     - internal/developerslot
     - internal/cli/schedule.go
     - internal/cli/status.go
-checked_at: 59ff85620a8df9b8e0614fb244b9cf172b13e153
+checked_at: 8ac169c24e6e83fe2ea6e8e477bdd753a87127b0
 built: partly built
 parent: status-and-factory-health
 status: active
-revision: 9
+revision: 10
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T16:24:43.275767Z
-    reason: Merging the stopped run designs (yoyodyne-lssw.3) retires stopped-run-recovery, which cannot be retired while this section links to it. This list records what was read at two past commits, so the old design is named in plain text, without a link, as since merged into the stopped runs design, which is linked instead. Nothing else in the section changes.
+    at: 2026-12-15T17:12:08.024544Z
+    reason: Merging the stopped run designs (yoyodyne-lssw.3) retires stopped-run-recovery, which cannot be retired while this section links to it. The one link to it now points to the merged stopped runs design, which states the same rule about a recovery act whose result is unknown. Nothing else in the section changes.
 approved:
     policy: approvals.designs
-    revision: 9
+    revision: 10
     by: harness
-    at: 2026-12-15T16:24:43.275767Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6109, for document-6109.1 under the automatic approval policy
+    at: 2026-12-15T17:12:08.024544Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6124, for document-6124.1 under the automatic approval policy
 ---
 # Forward progress: every admitted item moves or stops with an owner, slots fill when work and capacity exist, recovery ends, and the harness repairs within bounds when management cannot
 
@@ -198,7 +198,7 @@ These hold for every part that recovers runs: the list of stopped runs, the reco
 - **One bad record does not stop recovery.** A run record that cannot be read is listed as unreadable and the rest are read. A record the reading build does not fully understand is read with the unknown values marked, not refused. This is what the items on one unreadable run record not failing a listing (yoyodyne-6d1) and on run records read tolerantly (yoyodyne-d56) build.
 - **A busy tracker is waited out, never charged.** A tracker read or write that times out inside a recovery act is retried within the tracker boundary's window under recoverable and terminal failures. A recovery act that could not finish because of it spends no rerun and no attempt, and is put back to be carried out, as the item on recoveries refused for a tracker timeout (yoyodyne-ifd.428.99.17) does once.
 - **Recovery runs in the watch loop.** The recovery parts run as steps of the scheduler's watch loop, under the supervisor, as the dispatchers do. A recovery part that fails is restarted with that loop and, past its bound, shown as a degraded part of the harness, owned by the development manager. It never stops unrelated work from being started.
-- **A failure of recovery is shown, not retried in a loop.** A recovery act whose result is unknown records a wait that keeps the stop listed, with the check that the run has been reloaded, as [stopped run recovery](stopped-run-recovery.md) and [follow-ups](follow-ups.md) say. The stop stays on the development manager's list until she decides it. A follow-up check that cannot run three times in a row is shown as degraded, as [follow-ups](follow-ups.md) says.
+- **A failure of recovery is shown, not retried in a loop.** A recovery act whose result is unknown records a wait that keeps the stop listed, with the check that the run has been reloaded, as [stopped runs](stopped-runs-design.md) and [follow-ups](follow-ups.md) say. The stop stays on the development manager's list until she decides it. A follow-up check that cannot run three times in a row is shown as degraded, as [follow-ups](follow-ups.md) says.
 
 ## Point 4: the harness repairs within bounds when management cannot
 
