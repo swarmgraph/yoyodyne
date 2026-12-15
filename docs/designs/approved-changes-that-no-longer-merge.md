@@ -19,32 +19,32 @@ covers:
     - internal/orchestrator/conflictmodel.go
     - internal/config/conflictmodel.go
     - internal/runstate/conflictmodel.go
-checked_at: 7ff98248e224fe0e1e5ea24af6a3fa88ce1dec7d
+checked_at: e5004aa97cd5d8ef161f40b4ae7d7139d26582da
 built: built
 parent: merge-queue
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-07T22:35:47.41973Z
-    reason: 'yoyodyne-okuj: places this design under the merge queue part and marks it built: the next turn and the hold, three attempts in fresh sessions, the confined resolution and the conflict model setting are all on main at f5e38dff9c. Decision 5 said a second or third attempt at a conflict uses the stronger model; the code and the architect''s ruling of November 26 on yoyodyne-ifd.429.301 say a conflict never moves a run to the stronger model and later attempts use the run''s own model. The section now says that, and names the other runs the setting never reaches and the trial as the code runs it. The covers list adds the code for the hold, the waits, the attempt limit, the confined resolution and the setting.'
+    at: 2026-12-15T15:50:57.918823Z
+    reason: Merging the stopped run designs (yoyodyne-lssw.3) retires the stopped run recovery design, and it cannot be retired while this design links to it. The one link now points to the merged stopped runs design, which already states the three attempts decision 3 rules. Nothing else in the section changes.
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-07T22:35:47.41973Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5511, for document-5511.1 under the automatic approval policy
+    at: 2026-12-15T15:50:57.918823Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6097, for document-6097.1 under the automatic approval policy
 ---
 # Purpose
 
-Part of: merge-queue
+Part of: overview > merge-queue
 
 This design answers how an approved change that no longer merges gets back onto main with less repair and review spending (yoyodyne-ifd.429.294). It serves the goal that spend follows the work, and keeps the goal that every change is reviewed, by a role that did not write it, before it is integrated. Every landed change keeps its checks and independent review on the exact revision that lands.
 
 It was revised for the operator's direction of November 25, 2026, given about 13:15 PST through the operator's assistant: 'Yes, I think once you rebase a change, I think it should get merged as soon as possible. What I really don't want to have to do is rebase things multiple times.' Decisions 1 and 2 are new in this revision. The architect had given an earlier answer to that direction in an exchange whose text no role could supply when this was written (exchange-79ee2db99ead45b1cc24deb362f4793e), so the rules below are decided afresh from the direction.
 
-It changes rules that three designs on main state: the order and the admission rule in [integration through a merge queue](integration-through-a-merge-queue.md), and the single attempt after a conflict in [stopped run recovery](stopped-run-recovery.md). It leaves the rule on moving to the stronger model in [reducing what the factory costs](reducing-what-the-factory-costs.md) as it is. Which document decides until each is revised, and which build piece waits, is stated in each decision and gathered under which document decides, below.
+It changes rules that three designs on main stated when it was written: the order and the admission rule in [integration through a merge queue](integration-through-a-merge-queue.md), and the single attempt after a conflict in the stopped run recovery design. That design has since been merged into [the stopped runs design](stopped-runs-design.md), which already gives a conflicting change up to three attempts, as decision 3 below rules. This design leaves the rule on moving to the stronger model in [reducing what the factory costs](reducing-what-the-factory-costs.md) as it is. Which document decides until each is revised, and which build piece waits, is stated in each decision and gathered under which document decides, below.
 
 # What was found
 
