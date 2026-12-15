@@ -4,30 +4,22 @@ kind: design
 title: 'Managing work as epics: a standing epic for factory health, and the Lead Product Manager choosing the next epics when the operator has not'
 supports:
     - v1-goals
-covers:
-    - internal/epicscope
-    - internal/maystart
-    - internal/backlog
-checked_at: d0d095c858c23822ee409c68d0862efb37ebf981
 built: proposed
-parent: epic-mode
-status: active
-revision: 2
+status: retired
+revision: 3
 changed:
-    action: amended
+    action: retired
     by: architect
-    at: 2026-12-03T22:10:06.91598Z
-    reason: 'yoyodyne-ihd7.8: the design for managing work as epics named no code it covers. This adds the three existing packages it builds on and changes, each confirmed present at main 55f85bc6d679: the operator''s record of named epics, the decision on what may start, and the backlog ordering. The second record package it plans is left out because it is not built yet. The section text is copied unchanged, so only the header moves.'
+    at: 2026-12-15T11:06:21.893272Z
+    reason: 'Merging the epic-mode designs into one (yoyodyne-lssw.3): its rules are now section 10, ''Managing work as epics'', of the merged epic mode design (docs/designs/epic-mode-design.md), and nothing outside the history folder links to it. Nothing in it was built, so no code depends on it.'
 approved:
     policy: approvals.designs
-    revision: 2
+    revision: 3
     by: harness
-    at: 2026-12-07T21:14:53.889183Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5482, for document-5482.1 under the automatic approval policy
+    at: 2026-12-15T11:06:21.893272Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6068, for document-6068.1 under the automatic approval policy
 ---
 # Managing work as epics
-
-Part of: epic-mode
 
 This design answers managing work as epics (yoyodyne-5x7v). It serves the autonomy goal: the operator says once how work is chosen, and the factory goes on without waiting for each choice. It adds to the epic mode designs (yoyodyne-9k1y). Those rules stand except where this document names a change.
 
