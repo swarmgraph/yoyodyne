@@ -12,21 +12,21 @@ covers:
     - internal/epiccheck
     - internal/epicwake
     - internal/epiccost
-checked_at: 2a9a1ea948e525eabd4b239be43fdfcf76621722
+checked_at: 62fded48727e3ff165b24762cd8369c942544366
 parent: overview
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T09:57:30.233129Z
-    reason: 'yoyodyne-lssw.3: the seven epic mode designs are merged into one design, epic-mode-design, now on main. This points the part''s link down at the merged design instead of the six older designs, so they can be retired. Written from main at 155758e6; only the last line of this section changes.'
+    at: 2026-12-15T10:51:55.99482Z
+    reason: 'yoyodyne-lssw.3: the old second part of the epic mode design is being retired now that the designs are merged into epic-mode-design. This points the part''s one sentence naming it at the merged design, so nothing in the part names a design about to go. Written from main at 62fded48; only that sentence changes.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-15T09:57:30.233129Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6062, for document-6062.1 under the automatic approval policy
+    at: 2026-12-15T10:51:55.99482Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6066, for document-6066.1 under the automatic approval policy
 ---
 # Epic mode and how the harness keeps to the epics the operator named
 
@@ -34,7 +34,7 @@ Part of: overview
 
 ## What the part does
 
-The operator can name epics and turn epic mode on. While it is on, the factory starts work only inside the epics he named and still has open, and every other start is refused with a reason a person can read. This part is the record of what he named, the one answer to whether something may start, and what the harness remembers and pays for while it works inside those epics. The rules it carries out are stated in the second part of the epic mode design, piece by piece; this description says how the code does it now.
+The operator can name epics and turn epic mode on. While it is on, the factory starts work only inside the epics he named and still has open, and every other start is refused with a reason a person can read. This part is the record of what he named, the one answer to whether something may start, and what the harness remembers and pays for while it works inside those epics. The rules it carries out are stated in [the epic mode design](../designs/epic-mode-design.md), piece by piece; this description says how the code does it now.
 
 It is seven folders:
 
