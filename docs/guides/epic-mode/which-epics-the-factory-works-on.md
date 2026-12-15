@@ -196,7 +196,11 @@ member, decided as any other. The architect's pass over the items labelled
 needs-design, the one a new label starts and the daily one, does not start while
 epic mode is on: a member of an open epic held for design wakes her as a step of
 that epic, and the label on an item outside every epic waits until epic mode is
-turned off. A paid call made for an epic whose result cannot be
+turned off. A member whose design or ruling she has already written, where that
+document waits only on you — for your approval, or for you to put it in a
+repository the harness cannot reach — wakes nobody: status names it as waiting
+on you, with the document, and the epic reads **Waiting on the operator** where
+nothing else is left. A paid call made for an epic whose result cannot be
 known is reported to the development manager; once she handles the report the
 harness makes the call once more, and if that result cannot be known either it is
 reported to the Lead Product Manager and nothing more is sent until she handles

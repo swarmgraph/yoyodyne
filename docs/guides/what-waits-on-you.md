@@ -187,6 +187,25 @@ handed to the reviewed run that lands it, and a declined one is settled. A
 document its owner holds for sending, and one a reviewed run is already
 landing, is not on the line.
 
+Every document that waits only on you — for your approval, or to be put in
+place — is listed however long it has waited, whichever role wrote it, and
+whatever its kind, and its entry says how long it has waited. It is never
+counted outside the open epics while epic mode is on, though it names no work
+item and wakes no role's pass: you, not a pass, are what moves it. One waiting
+for your approval is also among what *Needs your decision* in the summary and
+in the Blocked list's [first group](blocked-list-and-problems.md#the-blocked-list-in-groups),
+which is the dashboard's *Waiting on you*, with its approve and decline. The
+work items it is the design or ruling for are named on it, and each of them is
+not listed as waiting on the architect's design meanwhile: an epic member it
+holds is said to wait on you. Its entry also says how much of its
+conversation's room for waiting documents the documents there waiting on you
+take — `in this conversation, the documents waiting on a person take 3 of its
+8 places for waiting documents, 8 taken in all, and 210 KB of the 512 KB it
+may keep, 548 KB in all` — because a conversation whose eight places or 512 KB
+are full is refused its next document, so a document left waiting on you can
+stop its role writing. `--json` carries the same figures under the document's
+`room`.
+
 An `owed-step` entry is only for a finished run with no live process holding
 it. A live run in its checks, including landing checks after integration, never
 appears as an ended run here. The entry carries the recorded ending and phase,

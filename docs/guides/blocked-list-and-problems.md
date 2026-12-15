@@ -73,7 +73,10 @@ field named for the kind — `amendment`,
 (the program manager's entry and the instance that wrote it),
 `document_approval` (the document, the role and agent that wrote it, the
 conversation and turn, what the write does and why, whether it states the
-product's intent, and `written_at`, since when it has waited), and for a hold `operator_hold`, `intake_hold`, or
+product's intent, `written_at`, since when it has waited, `waited`, how long,
+and, on one waiting on a person, `room`: how many of its conversation's
+places for waiting documents and how many of its bytes the documents there
+waiting on a person take, beside how many are taken in all and the limits), and for a hold `operator_hold`, `intake_hold`, or
 `capacity_hold`, whichever switch the `id` names. An `amendment` carries the
 target document, the proposer's role, agent, run, and work item, the proposed
 change, and why, none of it cut to a line. An entry about one admitted work
@@ -185,11 +188,16 @@ each entry is in exactly one:
    answer it takes, each with its command and what it causes. An entry leaves
    this group at the first reading after your answer is recorded. This group is
    always printed, and reads `Nothing waits on you` when it is empty. Its count
-   is the count of what waits on you on the "Needs a human" line, the
-   dashboard's first section and the link to it in its header, and the
-   summary's "Needs your decision", for the
-   entries the Blocked list holds: none of them counts an entry that offers you
-   no step.
+   is the count of the dashboard's first section and the link to it in its
+   header, and of the summary's "Needs your decision", for the entries the
+   Blocked list holds, and none of them counts an entry that offers you no
+   step. A document a role wrote that waits only on your approval is here
+   with its approve and decline, though the decision stays the role's: on the
+   "Needs a human" line it is under *A role's decision that needs your hand*
+   and counted there rather than in *Yours to decide*, so that line's own
+   count is this group's less those documents. Any other decision of a
+   role's that needs your hand stays under that role below, counted, and is
+   never put outside the open epics.
 2. **Waiting on the Lead Product Manager**, **the architect**, and **the
    development manager**, then one group for each program manager instance,
    then one for any other part a record names, such as GitHub. While epic mode

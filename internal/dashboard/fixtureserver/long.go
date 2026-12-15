@@ -322,7 +322,7 @@ func isIdentifierKey(key string) bool {
 // isTextKey is a key whose value is prose a person reads in a row.
 func isTextKey(key string) bool {
 	switch key {
-	case "title", "says", "does", "why", "detail", "text", "unresolved":
+	case "title", "says", "does", "why", "detail", "text", "unresolved", "question", "causes":
 		return true
 	}
 	return false

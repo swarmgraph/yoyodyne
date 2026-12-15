@@ -68,13 +68,74 @@ type DocumentApproval struct {
 	WrittenAt time.Time `json:"written_at,omitzero"`
 	// Placement is where a document already confirmed has to be put by a
 	// person, because the harness cannot reach the repository it is kept in,
-	// and Waited how long it has waited for that as of this reading. Such a
+	// and Waited how long it has waited, for that or for an approval, as of
+	// this reading. Such a
 	// document waits for nobody's approval: its owning role finished it, and the
 	// entry is that role's, carrying the operator's hand for the placement.
 	Placement *runstate.DocumentPlacement `json:"placement,omitempty"`
 	Waited    time.Duration               `json:"waited,omitempty"`
 	// Answers are the work items the document is the design or ruling for.
 	Answers []string `json:"answers,omitempty"`
+	// Room is how much of its conversation's limits on waiting documents the
+	// documents there waiting on a person take, on a document that waits on
+	// one itself; absent on a document the harness confirms by itself.
+	Room *DocumentRoom `json:"room,omitempty"`
+}
+
+// DocumentRoom is how much of one conversation's limits on the documents it
+// keeps waiting is taken by the documents in it that wait on a person — for
+// his approval, or for him to put them in place — beside how much is taken in
+// all. A conversation whose waiting documents fill either limit is refused a
+// new document (runstate.MaxPendingWrites, runstate.MaxPendingWriteStoredBytes),
+// so a document left waiting on the operator can stop its role writing.
+type DocumentRoom struct {
+	// Places is how many of the conversation's places for waiting documents
+	// those documents take, Taken how many are taken in all, and Limit how many
+	// there are.
+	Places int `json:"places"`
+	Taken  int `json:"places_taken"`
+	Limit  int `json:"places_limit"`
+	// Bytes is what the conversation's record stores for those documents,
+	// TakenBytes what it stores for every document it keeps, and LimitBytes
+	// the most it may store for them, as the conversation counts them.
+	Bytes      int `json:"bytes"`
+	TakenBytes int `json:"bytes_taken"`
+	LimitBytes int `json:"bytes_limit"`
+}
+
+// says is the room in the words the line prints.
+func (r DocumentRoom) says() string {
+	return fmt.Sprintf("in this conversation, the documents waiting on a person take %d of its %d places for waiting documents, %d taken in all, and %s of the %s it may keep, %s in all",
+		r.Places, r.Limit, r.Taken, kibibytes(r.Bytes), kibibytes(r.LimitBytes), kibibytes(r.TakenBytes))
+}
+
+// kibibytes is a size in whole KB, rounded up so a small document never reads
+// as taking nothing.
+func kibibytes(n int) string {
+	return fmt.Sprintf("%d KB", (n+1023)/1024)
+}
+
+// WaitsOnAPerson reports a document that waits on nobody but a person: for
+// the operator's approval, or, already confirmed, for a person to put it in a
+// repository the harness cannot reach. A document the harness confirms by
+// itself waits on nobody's decision.
+func (d DocumentApproval) WaitsOnAPerson() bool {
+	return d.Placement != nil || !d.HarnessConfirms
+}
+
+// roomOf is the room a conversation's documents that wait on a person take of
+// its limits. confirms reports a write the harness confirms by itself.
+func roomOf(writes []runstate.PendingWrite, confirms func(runstate.PendingWrite) bool) DocumentRoom {
+	var person []runstate.PendingWrite
+	for _, write := range writes {
+		if write.AwaitsPlacement != nil || write.AwaitsDecision() && !confirms(write) {
+			person = append(person, write)
+		}
+	}
+	return DocumentRoom{
+		Places: runstate.WaitingDocuments(person), Taken: runstate.WaitingDocuments(writes), Limit: runstate.MaxPendingWrites,
+		Bytes: runstate.PendingWriteStoredBytes(person), TakenBytes: runstate.PendingWriteStoredBytes(writes), LimitBytes: runstate.MaxPendingWriteStoredBytes,
+	}
 }
 
 // documentApprovalID is what identifies a waiting document across every
@@ -92,8 +153,12 @@ func (d DocumentApproval) Says() string {
 		if len(d.Answers) > 0 {
 			answers = ", the design or ruling for " + strings.Join(d.Answers, ", ") + ","
 		}
-		return fmt.Sprintf("document %s, %s%s finished by the %s in conversation %s, waits for a person to put it at %s in %s, which the harness cannot reach to land it itself; waiting since %s, %s ago",
+		said := fmt.Sprintf("document %s, %s%s finished by the %s in conversation %s, waits for a person to put it at %s in %s, which the harness cannot reach to land it itself; waiting since %s, %s ago",
 			d.WriteID, what, answers, d.Owner.Title(), d.ConversationID, d.Placement.Path, d.Placement.Repository, localMoment(d.Placement.Since), spanSaid(d.Waited))
+		if d.Room != nil {
+			said += "; " + d.Room.says()
+		}
+		return said
 	}
 	since := "since a time its record does not hold"
 	if !d.WrittenAt.IsZero() {
@@ -103,8 +168,19 @@ func (d DocumentApproval) Says() string {
 	if d.HarnessConfirms {
 		waits = "waits for the harness to confirm it and send it to be published, which needs nobody's approval"
 	}
-	return fmt.Sprintf("document %s, %s written by the %s in conversation %s, %s, %s",
-		d.WriteID, what, d.Owner.Title(), d.ConversationID, waits, since)
+	answers := ""
+	if len(d.Answers) > 0 && !d.HarnessConfirms {
+		answers = ", the design or ruling for " + strings.Join(d.Answers, ", ") + ","
+	}
+	if !d.WrittenAt.IsZero() && d.Waited > 0 {
+		since += ", " + spanSaid(d.Waited) + " ago"
+	}
+	said := fmt.Sprintf("document %s, %s%s written by the %s in conversation %s, %s, %s",
+		d.WriteID, what, answers, d.Owner.Title(), d.ConversationID, waits, since)
+	if d.Room != nil {
+		said += "; " + d.Room.says()
+	}
+	return said
 }
 
 // what names the document and what the write does to it.
@@ -243,21 +319,44 @@ func readDocumentApprovals(sources Sources) ([]Attention, string) {
 		if agent == "" {
 			agent = string(conversation.Role)
 		}
+		// Whether the harness confirms a document by itself is asked once for
+		// each write, for its entry and for the room its conversation has left.
+		confirmed := map[string]bool{}
+		confirms := func(write runstate.PendingWrite) bool {
+			// A document waiting to be put in place is already confirmed, so nobody
+			// is asked whether the harness confirms it.
+			if write.AwaitsPlacement != nil || sources.DocumentConfirmations == nil {
+				return false
+			}
+			harness, asked := confirmed[write.ID]
+			if !asked {
+				if answer, err := sources.DocumentConfirmations.HarnessConfirms(conversation.Role, conversation.ConversationID, write); err == nil {
+					harness = answer
+				}
+				confirmed[write.ID] = harness
+			}
+			return harness
+		}
+		var room *DocumentRoom
 		for _, write := range conversation.PendingWrites {
 			if !write.AwaitsDecision() && write.AwaitsPlacement == nil {
 				continue
 			}
-			// A document waiting to be put in place is already confirmed, so nobody
-			// is asked whether the harness confirms it.
-			harness := false
-			if write.AwaitsPlacement == nil && sources.DocumentConfirmations != nil {
-				if confirms, err := sources.DocumentConfirmations.HarnessConfirms(conversation.Role, conversation.ConversationID, write); err == nil {
-					harness = confirms
-				}
-			}
+			harness := confirms(write)
 			var waited time.Duration
-			if write.AwaitsPlacement != nil {
+			switch {
+			case write.AwaitsPlacement != nil:
 				waited = max(now.Sub(write.AwaitsPlacement.Since), 0)
+			case !write.WrittenAt.IsZero():
+				waited = max(now.Sub(write.WrittenAt), 0)
+			}
+			var taken *DocumentRoom
+			if !harness {
+				if room == nil {
+					counted := roomOf(conversation.PendingWrites, confirms)
+					room = &counted
+				}
+				taken = room
 			}
 			document := DocumentApproval{
 				WriteID: write.ID, ConversationID: conversation.ConversationID, Agent: agent, Owner: conversation.Role,
@@ -268,7 +367,7 @@ func readDocumentApprovals(sources Sources) ([]Attention, string) {
 				DocumentKind:    documentKind(write),
 				HarnessConfirms: harness,
 				Turn:            write.Turn, WrittenAt: write.WrittenAt,
-				Placement: write.AwaitsPlacement, Waited: waited, Answers: write.Answers,
+				Placement: write.AwaitsPlacement, Waited: waited, Answers: write.Answers, Room: taken,
 			}
 			if document.Action != string(artifact.WriteCreate) && strings.TrimSpace(write.Body) != "" {
 				path := ""
