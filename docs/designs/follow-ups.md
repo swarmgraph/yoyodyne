@@ -7,22 +7,22 @@ supports:
 covers:
     - internal/followup
     - internal/orchestrator/followups.go
-checked_at: 1369272248b2a7e3981ce25b43c5e74a4e5deccb
+checked_at: 71b7117672e904667b94bb83747f99545fb66025
 built: partly built
 parent: stopped-runs
 status: active
-revision: 12
+revision: 13
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T17:09:48.211287Z
-    reason: Merging the stopped run designs (yoyodyne-lssw.3) retires the stopped run recovery design, which cannot be retired while this section links to it. This section records what was read at a past commit, so the old design is named in plain text as since merged into the stopped runs design, which is linked instead. Nothing else in the section changes; checked against main 13692722.
+    at: 2026-12-15T17:34:14.685448Z
+    reason: Merging the stopped run designs (yoyodyne-lssw.3) retires the stopped run recovery design. Its last remaining link on main is in this section, so that design is now named in plain text as merged into the stopped runs design, which is linked instead. Nothing else in the section changes; checked against main 71b71176.
 approved:
     policy: approvals.designs
-    revision: 12
+    revision: 13
     by: harness
-    at: 2026-12-15T17:09:48.211287Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6123, for document-6123.1 under the automatic approval policy
+    at: 2026-12-15T17:34:14.685448Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6128, for document-6128.1 under the automatic approval policy
 ---
 # Follow-ups: every wait has an owner, a check the harness runs, and two deadlines
 
@@ -209,7 +209,7 @@ Deadlines for these are counted from that start, not from when each wait began, 
 ## Designs this changes
 
 - **[Who owns what](ownership-and-the-operator.md)** gained the entry kind `follow-up` in its list of kinds and a table row, and the rule that an entry of another kind that has a follow-up is shown once, with its check and deadlines. That revision has landed.
-- **[Stopped run recovery](stopped-run-recovery.md)**: rule 1's exception for a wait's follow-up, step 2's rule that a wait taking the stop off the list does so only while its follow-up is open and before its first deadline, and step 3's wait that keeps the stop listed in place of the unresolved hold have all landed.
+- **The stopped run recovery design**, since merged into [stopped runs](stopped-runs-design.md): rule 1's exception for a wait's follow-up, step 2's rule that a wait taking the stop off the list does so only while its follow-up is open and before its first deadline, and step 3's wait that keeps the stop listed in place of the unresolved hold have all landed.
 - **[Fewer lifecycle states](fewer-lifecycle-states.md)** orders how the brake, the hold for an environment cause, the endpoint pause, the unresolved hold, the readiness check's hold and the waits that release a developer slot fold into this store. This revision is the change it asked of this design.
 - **The hold on new work being decided again on every development manager pass** (yoyodyne-ifd.432.25.8) is replaced by the brake's follow-up, which is on her list on every pass until it ends. That folding is build piece 1 of fewer lifecycle states.
 - **Working alongside other contributors**: the store is kept on each harness's machine. A follow-up is seen only on the machine that recorded it, even where it is about a shared item. Carrying follow-ups between machines is left for that design to settle.
