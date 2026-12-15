@@ -36,21 +36,21 @@ covers:
     - internal/orchestrator/docketsupersededruns.go
     - internal/orchestrator/followups.go
     - internal/orchestrator/forgewait.go
-checked_at: 73f360c787ba1f626e61241b637be9da9f402626
+checked_at: 8ca3f8f7ec6362aab37f7ba14c83404c9185fe1c
 parent: overview
 status: active
-revision: 4
+revision: 5
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T15:26:00.206747Z
-    reason: 'Merging the designs into one per subject (yoyodyne-lssw.3): the merged stopped-runs design has landed and replaces the stopped run recovery and recoverable and terminal failures designs, so this part''s list of the documents under it links to the one merged design in their place.'
+    at: 2026-12-15T15:35:40.643656Z
+    reason: 'yoyodyne-lssw.3: the plan to work the development manager''s list out from run records now points at the merged stopped runs design, so the stopped run recovery design it replaces can be retired. The rest of the section is unchanged.'
 approved:
     policy: approvals.designs
-    revision: 4
+    revision: 5
     by: harness
-    at: 2026-12-15T15:26:00.206747Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6090, for document-6090.1 under the automatic approval policy
+    at: 2026-12-15T15:35:40.643656Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6091, for document-6091.1 under the automatic approval policy
 ---
 # Stopped runs: why a run stopped, the development manager's list and decisions, waiting out dropped connections, the recovery tool, and follow-ups
 
@@ -139,7 +139,7 @@ This description covers, but does not yet describe:
 
 A developer changing any of those reads the code first, and adds what it does here in the same change.
 
-The docket is planned to be worked out from run records rather than kept in its two logs, as [stopped run recovery](../designs/stopped-run-recovery.md) says under step 1. That is not built: rule 22 is how the list is kept today.
+The docket is planned to be worked out from run records rather than kept in its two logs, as [the stopped runs design](../designs/stopped-runs-design.md) says under step 2, the development manager's list. That is not built: rule 22 is how the list is kept today.
 
 ## How to test it
 
