@@ -48,7 +48,15 @@ type MergeQueueForgeReading struct {
 	// UnreadFor is the time, in nanoseconds, this pull request's wait spent
 	// between a failed read and the reading after it, summed over the wait.
 	UnreadFor time.Duration `json:"unread_for,omitempty"`
+	// IgnoredHead is the head GitHub answered for where it was not the
+	// candidate's commit, or ForgeReadingNoHead where GitHub named none. The
+	// reading's checks were then no evidence about the candidate, so none of
+	// them is kept and the queue acted on none of them.
+	IgnoredHead string `json:"ignored_head,omitempty"`
 }
+
+// ForgeReadingNoHead is IgnoredHead where GitHub named no head at all.
+const ForgeReadingNoHead = "no commit named"
 
 // Says is the reading in words: what GitHub said the merge was waiting on, or
 // that GitHub could not be asked and why, each with its time.
@@ -57,7 +65,14 @@ func (r MergeQueueForgeReading) Says() string {
 	if r.Unread != "" {
 		return fmt.Sprintf("GitHub could not be asked about pull request %d at %s: %s", r.PullRequest, at, r.Unread)
 	}
-	return fmt.Sprintf("at %s GitHub said the merge of pull request %d was waiting on: %s", at, r.PullRequest, r.WaitingOn)
+	says := fmt.Sprintf("at %s GitHub said the merge of pull request %d was waiting on: %s", at, r.PullRequest, r.WaitingOn)
+	switch r.IgnoredHead {
+	case "":
+		return says
+	case ForgeReadingNoHead:
+		return says + "; GitHub named no commit for its checks, so the queue took nothing from them"
+	}
+	return fmt.Sprintf("%s; GitHub reported its checks for commit %s, not the candidate, so the queue took nothing from them", says, r.IgnoredHead)
 }
 
 func forgeReadingName(entryID string) (string, error) {

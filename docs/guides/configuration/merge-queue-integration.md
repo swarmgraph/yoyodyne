@@ -181,7 +181,14 @@ and with no merge to take back when it is withdrawn. While the forge holds a
 candidate's merge, a check on the
 candidate's pull request that ended without judging the change — cancelled by
 its own time limit, out of time, or never started — is run again once, at once,
-and the queue's pass says so on status and the dashboard. At every pass that
+and the queue's pass says so on status and the dashboard. A re-run is recorded
+with the candidate commit it was asked for on and counted only against that
+commit, and one the forge would not make is recorded as refused, so it is never
+read later as a re-run still to start. The queue runs a check again, withdraws
+a merge, or hands a change back only on check results GitHub reports for the
+candidate's own commit: results for any other commit of the pull request, or
+naming no commit, are no evidence about the candidate, and the pass says it
+ignored them. At every pass that
 finds GitHub holding the merge, the queue also asks GitHub what the merge is
 waiting on — whether the pull request can merge, its merge state, its reviews,
 and how each check the branch rules require stands — and keeps the latest

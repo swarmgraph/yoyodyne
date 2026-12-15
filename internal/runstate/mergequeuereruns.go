@@ -30,6 +30,12 @@ const MaxMergeQueueCheckReruns = 32
 // forge never started, or skipped, is asked for again the same way
 // (orchestrator's mergequeuecheckstart.go): Commit is then the candidate it
 // was asked for on, and Why says what the queue saw, in plain words.
+//
+// Commit binds the re-run to the candidate commit whose check it answered, so
+// a re-run asked for on one commit is never counted against another. Refused
+// is set where the forge would not run the check again after the re-run was
+// written down, saying why, so the record never reads as a re-run still to
+// start when none was ever asked for successfully.
 type MergeQueueCheckRerun struct {
 	PullRequest int       `json:"pull_request"`
 	Check       string    `json:"check"`
@@ -38,6 +44,7 @@ type MergeQueueCheckRerun struct {
 	At          time.Time `json:"at"`
 	Commit      string    `json:"commit,omitempty"`
 	Why         string    `json:"why,omitempty"`
+	Refused     string    `json:"refused,omitempty"`
 }
 
 // mergeQueueCheckReruns is the record of one entry's re-runs.
@@ -93,4 +100,35 @@ func (s *MergeQueueStore) RecordCheckRerun(ctx context.Context, key MergeQueueKe
 	rerun.Why = BoundedMergeQueueText(rerun.Why)
 	reruns = append(reruns, rerun)
 	return s.writeSide(ctx, key, name, mergeQueueCheckReruns{EntryID: entryID, Reruns: reruns})
+}
+
+// RefuseCheckRerun marks the latest recorded re-run matching rerun — the same
+// pull request, check, check run, commit and time — as one the forge would not
+// make, saying why. The re-run is written down before the forge is asked
+// (RecordCheckRerun), so this is how a refused request is told apart from one
+// still to start. It is an error where no such re-run is recorded.
+func (s *MergeQueueStore) RefuseCheckRerun(ctx context.Context, key MergeQueueKey, entryID string, rerun MergeQueueCheckRerun, why string) error {
+	name, err := checkRerunsName(entryID)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(why) == "" {
+		return errors.New("a refused check re-run says why the forge refused it")
+	}
+	reruns, err := s.CheckReruns(key, entryID)
+	if err != nil {
+		return err
+	}
+	at := rerun.At.UTC()
+	check := BoundedMergeQueueText(rerun.Check)
+	for index := len(reruns) - 1; index >= 0; index-- {
+		recorded := reruns[index]
+		if recorded.PullRequest != rerun.PullRequest || recorded.Check != check || recorded.CheckRun != rerun.CheckRun ||
+			recorded.Commit != rerun.Commit || !recorded.At.Equal(at) {
+			continue
+		}
+		reruns[index].Refused = BoundedMergeQueueText(why)
+		return s.writeSide(ctx, key, name, mergeQueueCheckReruns{EntryID: entryID, Reruns: reruns})
+	}
+	return fmt.Errorf("merge queue entry %s records no re-run of %s on pull request %d to mark refused", entryID, rerun.Check, rerun.PullRequest)
 }

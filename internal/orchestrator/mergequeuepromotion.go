@@ -1541,8 +1541,11 @@ func (q *queuePromotion) requeueUntouchedDrop(ctx context.Context) (requeued boo
 // failing jobs run once more on the candidate, recorded on the attempt before
 // GitHub is asked; any other failure, or one that fails again, is
 // ChecksFailed, for the driver to withdraw at once. Checks that pass or are
-// still running leave the merge waiting, and a reading that cannot be taken,
-// or is of another commit, says nothing against it.
+// still running leave the merge waiting, and a reading that cannot be taken
+// says nothing against it. A reading GitHub reports for any head but the
+// candidate's commit, or for no head, is no evidence about the candidate: it
+// runs nothing again and marks nothing failed, and the pass says it was
+// ignored (otherHeadIgnored).
 func (q *queuePromotion) readHeldChecks(ctx context.Context) error {
 	if q.p.Checks == nil {
 		return nil
@@ -1553,16 +1556,17 @@ func (q *queuePromotion) readHeldChecks(ctx context.Context) error {
 		q.outcome.Waiting += fmt.Sprintf("; its checks could not be read now (%s)", oneline.Bound(err.Error(), 300))
 		return nil
 	}
-	if reading.HeadCommit == attempt.Candidate && len(judgedOnly(reading).Failing) > 0 {
+	if reading.HeadCommit != attempt.Candidate {
+		q.outcome.Waiting += "; " + otherHeadIgnored(reading.HeadCommit, attempt.Candidate)
+		return nil
+	}
+	if len(judgedOnly(reading).Failing) > 0 {
 		q.outcome.CheckFailed = true
 	}
 	if err := q.answerUnjudgedChecks(ctx, reading); err != nil || q.outcome.Unjudged != "" {
 		return err
 	}
 	reading = judgedOnly(reading)
-	if reading.HeadCommit != attempt.Candidate {
-		return nil
-	}
 	checks := recordedChecks(reading, q.now())
 	if !checks.Red() {
 		return nil
