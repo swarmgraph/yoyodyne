@@ -13,25 +13,25 @@ covers:
     - internal/checks
     - internal/maincheck
     - internal/developerslot
-checked_at: a0792ba1cf678dfacf7ec875bb000f9b27230941
+checked_at: 59ff85620a8df9b8e0614fb244b9cf172b13e153
 parent: checks
 status: active
-revision: 19
+revision: 20
 changed:
     action: amended
     by: architect
-    at: 2026-12-04T21:27:55.395356Z
-    reason: 'yoyodyne-jaxl, report 385276ab: point 4 said the run on main happens every four hours and that whether its interval is a setting was not read. At main 6d16a72a it is the setting execution.main_check_interval, four hours by default, and this repository sets it to 24 hours at the operator''s direction of November 24, 2026. The passage also now says that reading GitHub''s result for main''s head (yoyodyne-ifd.429.306) is built, and that this repository names no such check yet. Nothing else in the section changes.'
+    at: 2026-12-15T16:21:28.732897Z
+    reason: Merging the stopped run designs (yoyodyne-lssw.3) retires stopped-run-recovery, which cannot be retired while this section links to it. The link now points to rule 2 of section 1 of the merged stopped runs design, which states the same one function for deciding whether a stopped run can resume; the old design's slice number is dropped because only that design used it. Nothing else in the section changes.
 approved:
     policy: approvals.designs
-    revision: 19
+    revision: 20
     by: harness
-    at: 2026-12-09T01:09:39.46596Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5762, for document-5762.1 under the automatic approval policy
+    at: 2026-12-15T16:21:28.732897Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6108, for document-6108.1 under the automatic approval policy
 ---
 # Guarantees the whole system relies on: one owning component and one way in for each
 
-Part of: checks
+Part of: overview > checks
 
 ## What this is for
 
@@ -118,7 +118,7 @@ The same rule covers every other store in the harness's state directory that rep
 
 Owner: `internal/runstate`, in the functions that read meaning from the record.
 
-Way in: one function. It takes the run's saved status and step and the change asked for, refuses a change that is not allowed, and writes an allowed one as a narrow update under guarantee 1. The one function that chooses where a stopped run resumes, which slice 5 of [stopped run recovery](stopped-run-recovery.md) builds (yoyodyne-ifd.428.99.6), is part of it. The states it moves between are the ones [fewer lifecycle states](fewer-lifecycle-states.md) leaves; it adds none.
+Way in: one function. It takes the run's saved status and step and the change asked for, refuses a change that is not allowed, and writes an allowed one as a narrow update under guarantee 1. The one function that decides whether a stopped run can resume and from which step, rule 2 of [stopped runs](stopped-runs-design.md#1-rules-across-every-step) (yoyodyne-ifd.428.99.6), is part of it. The states it moves between are the ones [fewer lifecycle states](fewer-lifecycle-states.md) leaves; it adds none.
 
 The workflow graph binds to this function. Until the graph runs the pipeline, its position is worked out from the run record and never kept beside it as a second answer. The ruling on whether the graph runs the pipeline (yoyodyne-ifd.428.123) is recorded in [configurable workflows](configurable-workflows.md) against this.
 
