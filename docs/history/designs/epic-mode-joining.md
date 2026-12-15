@@ -4,32 +4,22 @@ kind: design
 title: 'Epic mode: what may join an epic without the operator'
 supports:
     - v1-goals
-covers:
-    - internal/epicjoin
-    - internal/beads/outsideblockers.go
-    - internal/chat/epicfinding.go
-    - internal/chat/epiclinks.go
-    - internal/epicprogress/finding.go
-checked_at: cdeb8e9e848057a40ec3c63ad375375f41b21cb1
 built: partly built
-parent: epic-mode
-status: active
-revision: 0
+status: retired
+revision: 1
 changed:
-    action: created
+    action: retired
     by: architect
-    at: 2026-12-08T02:23:53.136601Z
-    reason: 'yoyodyne-7428: first step of splitting the epic mode second part, which at 110,973 bytes on main 90b12116 is past the 60 KiB a document may hold below its header. Piece 9, what may join an epic, moves here word for word under the epic mode part; only the opening paragraphs are new, and one phrase ''revision 7 of this document'' now names the second part. Partly built: the first four rules are in internal/epicjoin; the build piece a member''s design names is not. The second part is revised to point here once this lands.'
+    at: 2026-12-15T13:54:10.944888Z
+    reason: 'Merging the epic-mode designs into one (yoyodyne-lssw.3): what this design said about joining an epic is now in the merged epic-mode design on main, which replaces it. The only file that linked here, the old whole-epic check design, was retired and is in the history folder.'
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-08T02:23:53.136601Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5534, for document-5534.1 under the automatic approval policy
+    at: 2026-12-15T13:54:10.944888Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6079, for document-6079.1 under the automatic approval policy
 ---
 # Epic mode: what may join an epic without the operator
-
-Part of: epic-mode
 
 This design holds piece 9 of epic mode: which new pieces may join an epic the operator named without asking him, and what keeps work outside the epic from starting. It was moved here unchanged from [the second part of the epic mode design](epic-mode-second-part.md), which had grown past the size one document may have. Piece numbers, and the pieces 8, 10 and 11 this text names, are that document's. It serves the autonomy goal: the operator's one act of naming an epic is enough to see it through, and he is asked only about work he did not already name.
 
