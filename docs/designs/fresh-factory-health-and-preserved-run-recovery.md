@@ -9,21 +9,21 @@ covers:
     - internal/health
     - internal/runinspect
     - internal/runrecover
-checked_at: 790d7e55eb17fa6206e339f18a0eb07501567df0
+checked_at: 29128eb84b6af669272bc2dbc32ce72d44f22161
 parent: status-and-factory-health
 status: active
-revision: 15
+revision: 16
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T21:36:06.245935Z
-    reason: 'Merging the designs into one per subject (yoyodyne-lssw.3): this section repeated the list of expected states that section 7 of the merged stopped runs design states, so it now points there and keeps only the rule on verified resolution, which belongs to pass completion in this design and is stated nowhere else. Checked against main 790d7e55eb17.'
+    at: 2026-12-15T21:49:47.947808Z
+    reason: 'Merging the stopped-run designs (yoyodyne-lssw.3): this section repeated the three results now stated in section 7 of the stopped-runs design. It now points there, keeping only the two details the health half relies on.'
 approved:
     policy: approvals.designs
-    revision: 15
+    revision: 16
     by: harness
-    at: 2026-12-15T21:36:06.245935Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6157, for document-6157.1 under the automatic approval policy
+    at: 2026-12-15T21:49:47.947808Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6158, for document-6158.1 under the automatic approval policy
 ---
 # Purpose and scope
 
@@ -229,11 +229,9 @@ The harness records a `run.recover` request on the run record, under the lease, 
 
 ## Applied, refused and unknown
 
-Applied means the change was written, and the harness read the record back afterwards and found the change there.
+The three ways a `run.recover` request ends are stated in section 7, step 4, of [stopped runs](stopped-runs-design.md), under "Three results": applied, meaning written and read back; refused, meaning nothing changed, with one reason from a closed list; and unknown, meaning the write could not be read back, so the run carries a wait that keeps its stop listed until the harness has reloaded it. That design merged the recovery half of this one and decides where the two differ.
 
-Refused means nothing was changed. The reason is one of: state moved; observation too old; a worker is live or uncertain; the action is not allowed for the run's saved status and phase, which includes a release asked for on a finished run that holds nothing; the request asks for more than the item's recovery budget holds; the same act was already carried out twice on the same failure of this item; the action is not allowed for the one acting, or passes a bound on the harness's own acts, naming which; the action is not yet built, naming the slice that builds it; the caller does not hold the capability; the request identifier was used before with different content.
-
-Unknown means the harness tried to write and afterwards could not tell whether the write happened, for example because the file system reported an error after the file may already have been replaced. On unknown, nobody acts on that run again until the harness has reloaded it under the lease and established what it holds. Until then the run carries a wait that keeps its stop listed, owned by the development manager, whose check is that the run has been reloaded and what it holds established, naming the attempted action and the request identifier. The next health observation reports it.
+Two details stay here because the health half relies on them. A refusal because the action is not allowed for the one acting names which bound on the harness's own acts it passed, and a refusal because the action is not yet built names the piece of work that builds it. A run whose last result was unknown is reported by every health observation until the harness has reloaded it under the lease and established what it holds.
 
 ## Checking the outcome
 
