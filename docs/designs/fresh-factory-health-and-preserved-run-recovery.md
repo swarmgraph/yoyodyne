@@ -9,31 +9,31 @@ covers:
     - internal/health
     - internal/runinspect
     - internal/runrecover
-checked_at: dff2bb5a0b090aae8e99562aa82cc0f9752b0d98
+checked_at: fac8b6b063580923b42308d9e7f37e036d53e402
 parent: status-and-factory-health
 status: active
-revision: 12
+revision: 13
 changed:
     action: amended
     by: architect
-    at: 2026-12-03T22:04:28.275767Z
-    reason: 'yoyodyne-ihd7.8: names the code this design covers, so a reader can go from the design to the code it describes. The health observation, run inspection and run recovery folders were each confirmed at main cf26a4be719f. The chat files the design names were not listed this turn, so they are left out. The design''s text is unchanged; this section is sent back word for word.'
+    at: 2026-12-15T16:33:22.462479Z
+    reason: Merging the stopped run designs (yoyodyne-lssw.3) retires the stopped run recovery design, which cannot be retired while this section links to it. The pointer now names the merged stopped runs design, says that design decides wherever this one's recovery sections still differ, and says those sections are being cut down. Nothing else in the section changes. Checked against main fac8b6b0.
 approved:
     policy: approvals.designs
-    revision: 12
+    revision: 13
     by: harness
-    at: 2026-12-09T01:04:40.548207Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5760, for document-5760.1 under the automatic approval policy
+    at: 2026-12-15T16:33:22.462479Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6113, for document-6113.1 under the automatic approval policy
 ---
 # Purpose and scope
 
-Part of: status-and-factory-health
+Part of: overview > status-and-factory-health
 
 This design serves the approved management and supervision goals through the management-and-supervision and program-manager designs. It specifies Fresh factory-health evidence and accountable scheduled-pass completion (yoyodyne-3xd). It changes neither product intent nor role authority.
 
 The harness supplies fresh standing health evidence to every scheduled development-manager and factory-flow program-manager pass. Recovery, health reporting and pass completion use one account of a run's lifecycle. Event deltas and cached specification context remain useful inputs, but neither establishes current health.
 
-How a stopped run moves from its stop to going on, step by step, is [stopped-run-recovery](stopped-run-recovery.md). This design supplies the evidence and the one recovery capability those steps use, and the two share one closed list of recovery actions. What every admitted item's state is, and what the harness does on its own while the development manager is unavailable, is [forward progress](forward-progress.md). How every wait and hold becomes one follow-up record is [fewer lifecycle states](fewer-lifecycle-states.md). This design reports the first and carries the acts of both.
+How a stopped run moves from its stop to going on, step by step, the closed list of recovery actions, and the one recovery tool that carries them out are [stopped runs](stopped-runs-design.md), which merged the stopped run recovery design with the recovery half of this one (yoyodyne-lssw.3). This design supplies the health evidence those steps read. Where its later sections on the recovery tool differ from that design, that design decides, and those sections are cut down to point there one at a time. What every admitted item's state is, and what the harness does on its own while the development manager is unavailable, is [forward progress](forward-progress.md). How every wait and hold becomes one follow-up record is [fewer lifecycle states](fewer-lifecycle-states.md). This design reports the first and carries the acts of both.
 
 These are design requirements enforced in code, not new repository-wide invariants.
 

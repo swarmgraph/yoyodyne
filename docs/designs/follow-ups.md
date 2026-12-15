@@ -7,26 +7,26 @@ supports:
 covers:
     - internal/followup
     - internal/orchestrator/followups.go
-checked_at: 27c62a6eb713f509758cbb5ba867018fda3ac99f
+checked_at: fac8b6b063580923b42308d9e7f37e036d53e402
 built: partly built
 parent: stopped-runs
 status: active
-revision: 10
+revision: 11
 changed:
     action: amended
     by: architect
-    at: 2026-12-08T21:46:59.978813Z
-    reason: 'Moving failure accounts under docs/history (yoyodyne-ezq6): the diagnosis this section links to moved from docs/diagnoses to docs/history/diagnoses, so the link pointed at a file that is no longer there. Points it at the new place, checked present at main 450bafb05722. Nothing else in the section changes.'
+    at: 2026-12-15T16:29:33.130685Z
+    reason: Merging the stopped run designs (yoyodyne-lssw.3) retires the stopped run recovery design, which cannot be retired while this section links to it. The rule on a wait decided on a stopped run now points to step 3 of the merged stopped runs design, which states the same rule. Nothing else in the section changes; checked against main fac8b6b06358.
 approved:
     policy: approvals.designs
-    revision: 10
+    revision: 11
     by: harness
-    at: 2026-12-08T21:46:59.978813Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5728, for document-5728.1 under the automatic approval policy
+    at: 2026-12-15T16:29:33.130685Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6110, for document-6110.1 under the automatic approval policy
 ---
 # Follow-ups: every wait has an owner, a check the harness runs, and two deadlines
 
-Part of: stopped-runs
+Part of: overview > stopped-runs
 
 ## What this is for
 
@@ -70,7 +70,7 @@ A follow-up is the only record of anything that holds work, an item, a run or in
 Each of these acts is refused unless it writes its follow-up in the same act. The refusal names the missing field.
 
 - **Parking an item.** The parking role names the check that would release it, most often another item closing. The readiness check holding an item, such as for a missing cited name, parks it with its reason in the parking note; that follow-up's check is that the item is no longer parked, owned by the role that filed the item. There is no other way of holding one item from dispatch.
-- **A wait decided on a stopped run.** The development manager's wait decision in [stopped run recovery](stopped-run-recovery.md) names its release condition as a check from the list below, and says whether it keeps the stop listed. A wait she decides to take the stop off the list does so while its follow-up is open and before its first deadline. A wait that keeps the stop listed takes nothing off the list, whoever recorded it.
+- **A wait decided on a stopped run.** The development manager's wait decision in step 3 of [stopped runs](stopped-runs-design.md) names its release condition as a check from the list below, and says whether it keeps the stop listed. A wait she decides to take the stop off the list does so while its follow-up is open and before its first deadline. A wait that keeps the stop listed takes nothing off the list, whoever recorded it.
 - **A recovery act whose result is unknown.** The harness puts a wait that keeps the stop listed on the run, owned by the development manager, with the check that the run has been reloaded and what it holds established. While it is open no act is taken on that run, as [fresh factory health](fresh-factory-health-and-preserved-run-recovery.md) requires.
 - **A hold on new work**, whoever places it:
   - the brake on new work tripping writes a follow-up owned by the development manager, which holds intake and so counts as priority 0. Its check is that an item has a run that landed on the target branch, naming the trial run's item, and its first deadline is `execution.brake_probe_overdue_after`. Her decision to release the brake closes it with her reason;

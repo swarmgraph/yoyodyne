@@ -8,26 +8,26 @@ covers:
     - internal/readmodel/blockedgroups.go
     - internal/maystart/inside.go
     - internal/readmodel/epicwake.go
-checked_at: 7ff98248e224fe0e1e5ea24af6a3fa88ce1dec7d
+checked_at: fac8b6b063580923b42308d9e7f37e036d53e402
 built: built
 parent: dashboard
 status: active
-revision: 9
+revision: 10
 changed:
     action: amended
     by: architect
-    at: 2026-12-06T03:24:53.62598Z
-    reason: 'Reviewer report a6103b2e on yoyodyne-cibd: since that fix, whether a role is woken also depends on the harness''s record of pacing epic events in internal/epicwake. A role whose two passes for an event ended without settling it is no longer woken; the event moves to the Lead Product Manager, then onto status where it wakes nobody. Checked against the fix''s change at 98849892df7f. Held until the fix closes.'
+    at: 2026-12-15T16:26:18.311975Z
+    reason: The reviewer of yoyodyne-3l14 reported (report-fe2055c3) that this section still says group 1 holds only entries the operator owns. That change, approved as amendment d8e0e639 on Dec 15, puts a role's document waiting only on his approval there and keeps any other decision needing his hand counted in its owner's group. Checked against the merge-queue change 891bc86e (GroupBlocked and handStep), which does both. Sending waits until yoyodyne-3l14 closes, so the design changes when the code lands.
 approved:
     policy: approvals.designs
-    revision: 9
+    revision: 10
     by: harness
-    at: 2026-12-07T23:01:33.005514Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5515, for document-5515.1 under the automatic approval policy
+    at: 2026-12-15T16:26:18.311975Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6105, for document-6105.1 under the automatic approval policy
 ---
 # The Blocked list in groups
 
-Part of: dashboard
+Part of: overview > dashboard
 
 ## What this is for
 
@@ -59,22 +59,26 @@ The pacing check was built by the fix that keeps a member whose role's passes ha
 
 The read model puts every entry in exactly one group, tested in this order, and shows the groups in this order:
 
-1. **Waiting on you.** Entries whose owner, as [the ownership resolver](ownership-and-the-operator.md) returns it, is the operator for a reason on his closed list, and which offer him a step he can take now. Entries outside the open epics stay here too, because his answer may be what puts them inside.
+1. **Waiting on you.** Entries whose owner, as [the ownership resolver](ownership-and-the-operator.md) returns it, is the operator for a reason on his closed list, and which offer him a step he can take now. Entries outside the open epics stay here too, because his answer may be what puts them inside. This group also takes a document a role wrote that waits only on the operator's approval, as its kind's approval setting asks, with its approve and decline step. The document stays the role's: the owner the resolver returns is still the role that wrote it, and only the step is his. A document whose approval the harness confirms on its own offers him no step and is not put here.
 2. **Waiting on the Lead Product Manager.**
 3. **Waiting on the architect.**
 4. **Waiting on the development manager.**
 5. **Waiting on** each program manager instance, one group per instance, named in full.
 6. **Waiting on other work.** Entries held by another item that is not finished, each naming that item.
-7. **Waiting on a fault in the harness.** Entries whose owner is the harness; every entry that names the operator but offers him no step; and, while epic mode is on, every entry for work inside an open epic that its owner names a role for but that the role will not be woken for.
+7. **Waiting on a fault in the harness.** Entries whose owner is the harness; every entry that names the operator but offers him no step; and, while epic mode is on, every entry for work inside an open epic that its owner names a role for but that the role will not be woken for, apart from the decisions that need the operator's hand described below.
 8. **Outside the open epics.** Only while epic mode is on: every other entry for work outside every open epic. An entry that names no work item is outside every open epic.
 
-Groups 2 to 5 take an entry only when the owner the ownership resolver returns is that role and the role will be woken for it, as the section above says. While epic mode is on, an entry for work inside an open epic whose role will not be woken for it is a disagreement between the owner the resolver names and the events that start passes: nobody will move it, so it is a fault and goes to group 7 with the sentence `This waits on the <role>, but nothing will start the <role>'s pass for it; the harness has to be fixed`, and is a factory problem of kind broken. An entry outside every open epic whose role will not be woken is not a fault: it is waiting by design, and goes to group 8.
+A decision a role owns that needs something only the operator can do is placed before any test of open epics or passes, because what moves it is the operator acting, not a pass of the role. The resolver says so by naming the role as owner and saying the decision needs the operator's hand. A document waiting only on his approval goes to group 1, as above. Any other such decision goes to the group of the role that owns it, groups 2 to 5, and is counted there whether or not that role will be woken for it, and whether or not its work is inside an open epic. It is never put in group 7 as a fault for want of a pass, and never in group 8, because a decision the operator owes is never left out of the count. Before this rule, a document waiting only on his approval named no work item and woke no role, so it fell into group 8. That is how the overview's first version waited about 19 hours without status showing it.
+
+Apart from those decisions, groups 2 to 5 take an entry only when the owner the ownership resolver returns is that role and the role will be woken for it, as the section above says. While epic mode is on, an entry for work inside an open epic whose role will not be woken for it is a disagreement between the owner the resolver names and the events that start passes: nobody will move it, so it is a fault and goes to group 7 with the sentence `This waits on the <role>, but nothing will start the <role>'s pass for it; the harness has to be fixed`, and is a factory problem of kind broken. An entry outside every open epic whose role will not be woken is not a fault: it is waiting by design, and goes to group 8.
 
 A program manager is woken for nothing while epic mode is on, because its events go to the Lead Product Manager. An entry whose owner is a program manager goes to group 2 where the Lead Product Manager is woken for it. Otherwise it goes to group 7 where it names a member of an open epic, and to group 8 where it does not.
 
 Groups 6 and 7 take an entry by the owner the ownership resolver returns for it; an entry whose owner is the harness is in group 7 whether or not its work is inside an open epic, so a fault in the harness is never hidden under group 8. A group with no entries is not shown, except group 1, which always shows, reading `Nothing waits on you` when it is empty. Within a group, the entry that has waited longest comes first.
 
 The Blocked count, the summary's What is blocked, and the Blocked line of `yoyo status` count the entries of groups 1 to 7 and nothing else.
+
+The fix for documents waiting on the operator's approval that status did not show (yoyodyne-3l14) built the rule for decisions that need his hand. A reviewer can check in `GroupBlocked` that an entry whose ownership answer needs the operator's hand is placed before the tests of open epics and passes. The check passes only if a document waiting only on his approval lands in group 1 with its step, and any other such decision lands in its owner's group, counted.
 
 ## Open and closed
 

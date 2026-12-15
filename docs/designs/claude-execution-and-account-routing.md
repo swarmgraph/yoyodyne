@@ -10,22 +10,22 @@ covers:
     - internal/runstate/routing.go
     - internal/runstate/launch.go
     - internal/orchestrator/mergequeueworker.go
-checked_at: 4b6e295505684c8858736d95bb2994c33f191b67
+checked_at: 59ff85620a8df9b8e0614fb244b9cf172b13e153
 built: built
 parent: developer-runs
 status: active
-revision: 14
+revision: 15
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T16:02:36.215969Z
-    reason: Merging the stopped run designs (yoyodyne-lssw.3) retires the recoverable and terminal failures design, and it cannot be retired while this design links to it. The link now points to section 2 of the merged stopped runs design, which holds the same rules. Nothing else changes.
+    at: 2026-12-15T16:18:53.388927Z
+    reason: Merging the stopped run designs (yoyodyne-lssw.3) retires the stopped run recovery design, which cannot be retired while this section links to it. The link now points to section 5 of the merged stopped runs design, the development manager's list, where a run whose process died is listed. Nothing else in the section changes.
 approved:
     policy: approvals.designs
-    revision: 14
+    revision: 15
     by: harness
-    at: 2026-12-15T16:02:36.215969Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6100, for document-6100.1 under the automatic approval policy
+    at: 2026-12-15T16:18:53.388927Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6107, for document-6107.1 under the automatic approval policy
 ---
 # Execution routing: pinned invocations, developer slots, and safe provider fallback
 
@@ -160,7 +160,7 @@ A late event from an older attempt remains attached to that attempt. It cannot o
 
 Recovery also checks externally visible effects before asking a reconstructed developer to repeat them. A provider switch must not duplicate a commit, push, publication, or other action already performed. Existing compare and swap, pinned candidate, and reconciliation rules still apply. This design promises one active execution for an operation, not a guarantee that an arbitrary provider action happens exactly once.
 
-**Who restarts a run whose harness died during a launch.** Ruled on December 13, 2026, for the test that stops the harness partway through a developer launch (yoyodyne-ifd.435.14.4.2). The restart above is carried out by whichever process takes the run up next, never by the clean-up sweep. `yoyo reconcile` settles such a run exactly as it settles any run whose process died: it keeps the change and the run's files, records the stop, and lists it for the development manager. It launches nothing and changes no attempt count, switch count or allowance. The run is taken up again by `yoyo run`, or by a watching `yoyo work` session once the development manager decides to continue it, and that process applies the rules above before it launches anything. No new kind of wait is added for this. A run whose process died is already a stop listed in [stopped run recovery](stopped-run-recovery.md), and the rule on new waiting records is met through that list. If the harness should later continue such runs without the development manager's decision, that is a change to stopped run recovery's list under the forward-progress design, not a separate wait here. A test of this restart shows two things: the sweep starts no provider process and spends nothing, and taking the run up again starts no second process for the operation, keeps the operation identity, the change, and every spent repair, review and fallback allowance, and never counts a second switch.
+**Who restarts a run whose harness died during a launch.** Ruled on December 13, 2026, for the test that stops the harness partway through a developer launch (yoyodyne-ifd.435.14.4.2). The restart above is carried out by whichever process takes the run up next, never by the clean-up sweep. `yoyo reconcile` settles such a run exactly as it settles any run whose process died: it keeps the change and the run's files, records the stop, and lists it for the development manager. It launches nothing and changes no attempt count, switch count or allowance. The run is taken up again by `yoyo run`, or by a watching `yoyo work` session once the development manager decides to continue it, and that process applies the rules above before it launches anything. No new kind of wait is added for this. A run whose process died is already a stop on the development manager's list, as [step 2 of the stopped runs design](stopped-runs-design.md#5-step-2-the-development-managers-list) says, and the rule on new waiting records is met through that list. If the harness should later continue such runs without the development manager's decision, that is a change to that list under the forward-progress design, not a separate wait here. A test of this restart shows two things: the sweep starts no provider process and spends nothing, and taking the run up again starts no second process for the operation, keeps the operation identity, the change, and every spent repair, review and fallback allowance, and never counts a second switch.
 
 ## Native resume and durable reconstruction
 
