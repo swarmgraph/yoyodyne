@@ -6,18 +6,18 @@ supports:
     - v1-goals
 parent: overview
 status: active
-revision: 44
+revision: 45
 changed:
     action: amended
     by: architect
-    at: 2026-12-13T07:14:00.740657Z
-    reason: 'Placing the v1 harness design under the overview (yoyodyne-huoe): names the overview as its parent and says why in Status. The earlier attempt failed only because the guide on waiting out a provider or a network was over its size limit, so this is held until that guide''s split (yoyodyne-y7r2) closes.'
+    at: 2026-12-15T15:54:03.729323Z
+    reason: 'Merging the stopped run designs (yoyodyne-lssw.3): the one link in this design to the old recoverable and terminal failures design now points to section 2 of the merged stopped runs design, which holds the same rules. Nothing else in the section changes, and nothing anyone builds changes.'
 approved:
     policy: approvals.designs
-    revision: 44
+    revision: 45
     by: harness
-    at: 2026-12-13T07:14:00.740657Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5938, for document-5938.1 under the automatic approval policy
+    at: 2026-12-15T15:54:03.729323Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6098, for document-6098.1 under the automatic approval policy
 ---
 # Yoyodyne V1 Harness Design
 
@@ -266,7 +266,7 @@ Every orchestration transition has a durable correlation ID and is safe to recon
 
 It then resumes an eligible run, marks an external process outcome, or raises a durable blocker. It never starts a second developer for an item merely because the original process handle was lost.
 
-Which failures at a boundary are waited out, which are answers handed on at once, and which are ambiguous and re-read before anything is asked again — and what a retry may never do to a lease, a budget, or a promotion — is governed by [recoverable-and-terminal-failures](recoverable-and-terminal-failures.md).
+Which failures at a boundary are waited out, which are answers handed on at once, and which are ambiguous and re-read before anything is asked again — and what a retry may never do to a lease, a budget, or a promotion — is governed by [the stopped runs design](stopped-runs-design.md#2-what-is-waited-out-and-what-is-an-answer), which took these rules over when the designs for stopped runs were merged.
 
 What a finished run can still owe the forge depends on the merge queue switch, `execution.merge_queue`, and the two cases are settled differently.
 
