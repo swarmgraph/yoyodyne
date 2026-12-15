@@ -9,21 +9,21 @@ covers:
     - internal/health
     - internal/runinspect
     - internal/runrecover
-checked_at: fac8b6b063580923b42308d9e7f37e036d53e402
+checked_at: 8ac169c24e6e83fe2ea6e8e477bdd753a87127b0
 parent: status-and-factory-health
 status: active
-revision: 13
+revision: 14
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T16:33:22.462479Z
-    reason: Merging the stopped run designs (yoyodyne-lssw.3) retires the stopped run recovery design, which cannot be retired while this section links to it. The pointer now names the merged stopped runs design, says that design decides wherever this one's recovery sections still differ, and says those sections are being cut down. Nothing else in the section changes. Checked against main fac8b6b0.
+    at: 2026-12-15T17:15:27.779607Z
+    reason: Merging the stopped run designs (yoyodyne-lssw.3) also retires the recoverable and terminal failures design, which cannot be retired while this section links to it. The link now points to the merged stopped runs design, whose section 2 states the same two bounded reruns of a check stopped by its time limit, and the plain-text mention of steps 1 and 5 of the old stopped run recovery design now names the merged design's sections 4 and 8. Nothing else in the section changes. Checked against main 8ac169c2.
 approved:
     policy: approvals.designs
-    revision: 13
+    revision: 14
     by: harness
-    at: 2026-12-15T16:33:22.462479Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6113, for document-6113.1 under the automatic approval policy
+    at: 2026-12-15T17:15:27.779607Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6125, for document-6125.1 under the automatic approval policy
 ---
 # Purpose and scope
 
@@ -137,7 +137,7 @@ Shared health delivery (yoyodyne-e7c) must demonstrate fresh delivery to both ma
 
 Manager coverage validation (yoyodyne-5eu) must reject unsupported healthy or complete claims, missing anomaly dispositions and resolution supported only by owner assignment or memory. It must accept honest complete coverage with unresolved conditions, retain first observation across conversations, expose overdue recurrence and record resolution followed by reopening.
 
-These are acceptance interfaces for already admitted work, not a decomposition or pull order. Immediate preserved-run recovery (yoyodyne-9j7) remains separate operational work. Bounded reruns of a check stopped by its time limit are those of [recoverable-and-terminal-failures](recoverable-and-terminal-failures.md), applied in steps 1 and 5 of stopped-run-recovery, which folds in the recovery-policy reconciliation (yoyodyne-ifd.429.42); this design does not bypass dependencies or spend limits.
+These are acceptance interfaces for already admitted work, not a decomposition or pull order. Immediate preserved-run recovery (yoyodyne-9j7) remains separate operational work. Bounded reruns of a check stopped by its time limit are those section 2 of [stopped runs](stopped-runs-design.md) states, applied when the run stops and when it goes on, in that design's sections 4 and 8; that design folds in the recovery-policy reconciliation (yoyodyne-ifd.429.42). This design does not bypass dependencies or spend limits.
 
 # Evidence and limits
 

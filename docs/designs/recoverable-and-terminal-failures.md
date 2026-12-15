@@ -10,26 +10,26 @@ covers:
     - internal/recovery
     - internal/orchestrator/forgewait.go
     - internal/runstate/promotion.go
-checked_at: cfcebe21448ea7d4d47221fe053bcbd5e6984f39
+checked_at: 8ac169c24e6e83fe2ea6e8e477bdd753a87127b0
 built: partly built
 parent: stopped-runs
 status: active
-revision: 10
+revision: 11
 changed:
     action: amended
     by: architect
-    at: 2026-12-03T23:56:48.23008Z
-    reason: yoyodyne-ihd7.8 - gives this design the list of code it covers, checked at main d7b37999; the wording is unchanged
+    at: 2026-12-15T17:18:05.46679Z
+    reason: Merging the stopped run designs (yoyodyne-lssw.3) retires the stopped run recovery design, and the harness will not retire it while this section links to it. Both links now point at step 1 of the merged stopped runs design, which states the same limit of five counted lost races and the same list of causes outside the work. The sentence saying step 1 would be revised to include the tracker write and catch up now says it already does. Nothing else changes; checked against main 8ac169c2.
 approved:
     policy: approvals.designs
-    revision: 10
+    revision: 11
     by: harness
-    at: 2026-12-08T07:23:52.210222Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5603, for document-5603.1 under the automatic approval policy
+    at: 2026-12-15T17:18:05.46679Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6126, for document-6126.1 under the automatic approval policy
 ---
 # Recoverable and terminal failures: the boundary per failure class, and what a retry may never do
 
-Part of: stopped-runs
+Part of: overview > stopped-runs
 
 ## What this is for
 
@@ -128,12 +128,12 @@ Where the two designs differ, that design decides which code makes a decision, a
 
 ## What a retry may never do
 
-- **Promote twice.** Promotion is a compare and swap from the recorded base onto the exact commit the harness made, and a merge is pinned to that commit and confirmed by containment. A retried promotion or merge that finds the target moved is a lost race. It is replayed onto the target branch as it stands then; it never forces, and it never asks twice for a merge the forge has already made. How many lost races an approved change may take before its run gives its developer slot back is the fixed limit of five that step 1 of [stopped run recovery](stopped-run-recovery.md) states, and a lost race whose replay applied cleanly onto the newer target branch and passed its checks is not counted toward it. `execution.integration_retries_before_reconciliation` is not that limit: it counts only replays that stop on the change itself, through a conflict, a failing check or a repair verdict, and a stop past it is about the work, as that step says. `one-promotion-per-target-branch` binds every retry as it binds the first attempt.
+- **Promote twice.** Promotion is a compare and swap from the recorded base onto the exact commit the harness made, and a merge is pinned to that commit and confirmed by containment. A retried promotion or merge that finds the target moved is a lost race. It is replayed onto the target branch as it stands then; it never forces, and it never asks twice for a merge the forge has already made. How many lost races an approved change may take before its run gives its developer slot back is the fixed limit of five that [step 1 of the stopped runs design](stopped-runs-design.md#4-step-1-the-run-stops) states, and a lost race whose replay applied cleanly onto the newer target branch and passed its checks is not counted toward it. `execution.integration_retries_before_reconciliation` is not that limit: it counts only replays that stop on the change itself, through a conflict, a failing check or a repair verdict, and a stop past it is about the work, as that step says. `one-promotion-per-target-branch` binds every retry as it binds the first attempt.
 - **Spend twice.** Every wait is recorded on the run before it is taken, every budget is committed before it is spent, and a process that dies partway through a wait comes back to the window it had spent. A retry charges no repair attempt and no review round, because nothing about the change was judged.
-- **Count toward the hold on new work.** A run stopped because any boundary's window ran out counts toward nothing the hold on new work counts, and is never charged a repair attempt: the hold counts verdicts on a change that was present, and a network or a store that stayed unavailable is a verdict on nothing. That covers every boundary in this design: the provider, the forge and the remote, the tracker write, and the catch up with the target branch. Today the code keeps only the forge and provider windows out, and a window spent at the tracker write or the catch up is charged as about the work; widening that is ordered below, and step 1 of stopped run recovery is revised to the same list. Three rules decide the rest, ruled on October 19 after the reviewer's reports on the hold on new work (report-c3429c9e and report-17c8bcbf):
-  - Only the causes outside the work that step 1 of [stopped run recovery](stopped-run-recovery.md) lists, and a run cancelled by a person or by a recorded decision, are kept out of the hold's count. A failure of the harness itself around a run, and any stop cause the harness does not recognize, count as a verdict does: a harness that keeps failing is what the hold exists to stop, and nothing else would stop it. Code that sorts an unrecognized cause outside the count by default is a defect.
+- **Count toward the hold on new work.** A run stopped because any boundary's window ran out counts toward nothing the hold on new work counts, and is never charged a repair attempt: the hold counts verdicts on a change that was present, and a network or a store that stayed unavailable is a verdict on nothing. That covers every boundary in this design: the provider, the forge and the remote, the tracker write, and the catch up with the target branch. Today the code keeps only the forge and provider windows out, and a window spent at the tracker write or the catch up is charged as about the work; widening that is ordered below, and step 1 of the stopped runs design already lists the same causes. Three rules decide the rest, ruled on October 19 after the reviewer's reports on the hold on new work (report-c3429c9e and report-17c8bcbf):
+  - Only the causes outside the work that [step 1 of the stopped runs design](stopped-runs-design.md#4-step-1-the-run-stops) lists, and a run cancelled by a person or by a recorded decision, are kept out of the hold's count. A failure of the harness itself around a run, and any stop cause the harness does not recognize, count as a verdict does: a harness that keeps failing is what the hold exists to stop, and nothing else would stop it. Code that sorts an unrecognized cause outside the count by default is a defect.
   - A trial run the hold lets through that stops for a cause kept out of the count never makes the next trial due at once. The next trial waits its ordinary spacing, so trials never start back to back, whatever the cause of the stop and even where a cause is sorted wrongly.
-  - Keeping a stop out of the hold's count changes only the hold. Whether a stop charges a repair attempt is still decided by step 1 of stopped run recovery.
+  - Keeping a stop out of the hold's count changes only the hold. Whether a stop charges a repair attempt is still decided by step 1 of the stopped runs design.
 - **Hold a shared lease through an outage.** The check before the merge and the merge request stay together under the target branch's promotion lease, because the check is the evidence the merge stands on and a promotion admitted between them invalidates it. Two different limits are involved, and they are not the same thing:
   - **Waiting for the lease.** A promotion waits at most fifteen minutes for its turn at the lease. That is built, in `internal/runstate/promotion.go`, and it limits only the wait to get the lease.
   - **Waiting while holding it.** A recoverable wait taken while holding the lease is limited to **fifteen minutes in total across every boundary of one promotion that waits while holding it**. Past that, the holder gives the lease back with the boundary's state recorded (a merge asked and unconfirmed, a confirmation not made, a branch not deleted, a catch up owed) and ends; reconciliation asks each of those again under the lease, briefly, as it already does for a queued merge. So an outage longer than fifteen minutes costs the promoting run its confirmation and nothing else, and costs the runs queued behind it nothing at all. This limit is not built: today a wait at a boundary other than a forge outage may run its full window of two hours while holding the lease. It is ordered below.
