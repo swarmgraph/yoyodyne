@@ -214,6 +214,11 @@ func (f *HarnessFeed) heartbeatDeliveries(ctx context.Context, cursor Cursor, he
 	streams[heartbeatStream] = struct{}{}
 
 	now := f.now()
+	// A session whose process is gone is read as stopped, as `yoyo status` reads
+	// it, so the channel never says a dead session is what stops the line.
+	if f.WatchHolding != nil {
+		sessions = readmodel.SessionsAsTheyStand(sessions, f.WatchHolding)
+	}
 	state := waitingLine(held, sessions, inFlight, now)
 	if !state.Stopped() {
 		// The state cleared. Nothing is said about that — what cleared it said so
