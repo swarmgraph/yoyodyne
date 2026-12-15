@@ -123,7 +123,7 @@ func (p *pendingAdoption) giveBack(why string) error {
 		return nil
 	}
 	if _, err := p.store.Update(context.Background(), p.runID, adoptionAbandoned{Attempt: p.attempt, Why: why, At: time.Now()}); err != nil {
-		return fmt.Errorf("give back the developer slot of run %s, whose take-up went no further: %w", p.runID, err)
+		return fmt.Errorf("give back the developer slot of run %s, which was taken up again and then let go before it was under way: %w", p.runID, err)
 	}
 	return nil
 }
