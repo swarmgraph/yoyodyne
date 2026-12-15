@@ -12,22 +12,22 @@ covers:
     - internal/developerslot
     - internal/cli/schedule.go
     - internal/cli/status.go
-checked_at: d3d293334cfb633a48dca89e87eab14a910ee616
+checked_at: 59ff85620a8df9b8e0614fb244b9cf172b13e153
 built: partly built
 parent: status-and-factory-health
 status: active
-revision: 8
+revision: 9
 changed:
     action: amended
     by: architect
-    at: 2026-12-14T03:24:36.868726Z
-    reason: 'yoyodyne-yrcv: adds the line linking down to the child design dating-a-stall-from-outside-the-scheduler, which landed on main at 17c03b6b on December 13, 2026. Nothing else in the section changes.'
+    at: 2026-12-15T16:24:43.275767Z
+    reason: Merging the stopped run designs (yoyodyne-lssw.3) retires stopped-run-recovery, which cannot be retired while this section links to it. This list records what was read at two past commits, so the old design is named in plain text, without a link, as since merged into the stopped runs design, which is linked instead. Nothing else in the section changes.
 approved:
     policy: approvals.designs
-    revision: 8
+    revision: 9
     by: harness
-    at: 2026-12-14T03:24:36.868726Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5976, for document-5976.1 under the automatic approval policy
+    at: 2026-12-15T16:24:43.275767Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6109, for document-6109.1 under the automatic approval policy
 ---
 # Forward progress: every admitted item moves or stops with an owner, slots fill when work and capacity exist, recovery ends, and the harness repairs within bounds when management cannot
 
@@ -56,7 +56,7 @@ This design settles each and names the build pieces. It adds no new store and no
 
 Read whole at commit 4efea121, and read again at commit e1e232af for the revision of October 24, together with [fewer lifecycle states](fewer-lifecycle-states.md):
 
-- [stopped run recovery](stopped-run-recovery.md);
+- stopped run recovery, since merged into [stopped runs](stopped-runs-design.md);
 - [follow-ups](follow-ups.md);
 - [fresh factory health and preserved run recovery](fresh-factory-health-and-preserved-run-recovery.md);
 - [management and supervision](management-and-supervision.md);
