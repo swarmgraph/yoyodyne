@@ -4,32 +4,22 @@ kind: design
 title: 'Recoverable and terminal failures: the boundary per failure class, and what a retry may never do'
 supports:
     - v1-goals
-covers:
-    - internal/budget
-    - internal/checks
-    - internal/recovery
-    - internal/orchestrator/forgewait.go
-    - internal/runstate/promotion.go
-checked_at: 8ac169c24e6e83fe2ea6e8e477bdd753a87127b0
 built: partly built
-parent: stopped-runs
-status: active
-revision: 11
+status: retired
+revision: 12
 changed:
-    action: amended
+    action: retired
     by: architect
-    at: 2026-12-15T17:18:05.46679Z
-    reason: Merging the stopped run designs (yoyodyne-lssw.3) retires the stopped run recovery design, and the harness will not retire it while this section links to it. Both links now point at step 1 of the merged stopped runs design, which states the same limit of five counted lost races and the same list of causes outside the work. The sentence saying step 1 would be revised to include the tracker write and catch up now says it already does. Nothing else changes; checked against main 8ac169c2.
+    at: 2026-12-15T20:23:01.09107Z
+    reason: 'yoyodyne-lssw.3: merging the stopped-run designs into one. What still applies here (the limits at each boundary, the limits for the checks and the review, and keeping causes outside the work out of the hold''s count) is stated in the merged stopped runs design, stopped-runs-design, which replaces this one. Nothing outside the history folder links here any more: the last link, in forward-progress, was pointed at the merged design, and stopped-run-recovery has been retired.'
 approved:
     policy: approvals.designs
-    revision: 11
+    revision: 12
     by: harness
-    at: 2026-12-15T17:18:05.46679Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6126, for document-6126.1 under the automatic approval policy
+    at: 2026-12-15T20:23:01.09107Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6154, for document-6154.1 under the automatic approval policy
 ---
 # Recoverable and terminal failures: the boundary per failure class, and what a retry may never do
-
-Part of: overview > stopped-runs
 
 ## What this is for
 
