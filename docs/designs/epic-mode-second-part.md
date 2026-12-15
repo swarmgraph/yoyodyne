@@ -19,28 +19,28 @@ covers:
     - internal/cli/epicdocuments.go
     - internal/readmodel/epicstate.go
     - internal/readmodel/epicdocuments.go
-checked_at: a51e6fd900dd05d8dd39cfafbca0c92e49c03b56
+checked_at: 288a5ea1158fcfef5dbae9f7eb2d2365f432459b
 built: partly built
 parent: epic-mode
 status: active
-revision: 37
+revision: 38
 changed:
     action: amended
     by: architect
-    at: 2026-12-14T03:12:45.767896Z
-    reason: 'yoyodyne-0qni: says what is built, from main at a51e6fd9. The counting of members carried in a role''s conversation (yoyodyne-0qni) and the reviewer''s evidence for runs with no change (yoyodyne-nmcq) have both landed; the section still called them unbuilt. No rule changes. Keeping landings in each conversation''s record is still unbuilt, so the design stays partly built.'
+    at: 2026-12-15T12:05:27.464288Z
+    reason: 'Merging the epic-mode designs into one (yoyodyne-lssw.3): every link to the old first part, the joining design and the design for checking the whole epic now points to the matching section of the merged epic mode design, and the opening says the merged design decides where the two differ. This breaks the loop of links that keeps the old designs from being retired. No rule changes; the rest is unchanged from main at 288a5ea1.'
 approved:
     policy: approvals.designs
-    revision: 37
+    revision: 38
     by: harness
-    at: 2026-12-14T03:12:45.767896Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5972, for document-5972.1 under the automatic approval policy
+    at: 2026-12-15T12:05:27.464288Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6071, for document-6071.1 under the automatic approval policy
 ---
 # Epic mode, second part
 
 Part of: overview > epic-mode
 
-Epic mode (yoyodyne-9k1y) lets the operator name the epics the factory works on, and starts nothing outside them. The first part of the design, [Epic mode, first part](epic-mode-first-part.md), covers naming an epic, the one decision asked before anything starts, and what status says is held out. This part covers the rest: what the harness remembers about an epic, how an epic ends, what it costs, and when each role runs. What may join an epic is in [the joining design](epic-mode-joining.md), and how an epic is checked whole and what happens to review comments are in [the design for checking the whole epic](epic-mode-whole-check.md); the headings for them are kept here as pointers. It serves the autonomy goal, because the operator's one act of naming is enough to see an epic through, and the goal that spend follows the work.
+Epic mode (yoyodyne-9k1y) lets the operator name the epics the factory works on, and starts nothing outside them. Its decisions are now stated in one design, [Epic mode](epic-mode-design.md), which merges this one with the earlier designs on naming an epic, what may join an epic, and checking the whole epic. Where this text and that design differ, that design decides. This document stays where it is only because code comments cite its headings; once they point to the merged design, it moves to the history folder. It covers what the harness remembers about an epic, how an epic ends, what it costs, and when each role runs. Naming an epic and the one decision asked before anything starts are in [the first sections of the merged design](epic-mode-design.md#1-the-record-of-named-epics-pieces-1-and-8). What may join an epic, how an epic is checked whole and what happens to review comments are there too, and the headings for them are kept here as pointers. It serves the autonomy goal, because the operator's one act of naming is enough to see an epic through, and the goal that spend follows the work.
 
 The pieces are numbered from 7, after the six pieces of the first part. Pieces 7 to 14 are built. Some rulings added since, each dated where it is stated, may not be built yet, which is why this design is marked partly built.
 
@@ -223,63 +223,63 @@ For the ruling on when a member is done: a member whose pull request was merged 
 
 ## What may join an epic: piece 9 (yoyodyne-9k1y.11)
 
-Piece 9 moved on December 7, 2026 to its own design, [Epic mode: what may join an epic without the operator](epic-mode-joining.md), word for word. That design is where its rules are stated and changed: the five acts by which a new piece may join, the limit of twelve, and the judgment that decides it. The headings below are kept so that code comments naming them still lead somewhere; each points to the same heading in that design.
+Piece 9 moved on December 7, 2026 to a design of its own, and from there into [section 5 of the merged epic mode design](epic-mode-design.md#5-what-may-join-an-epic-piece-9), which is where its rules are now stated and changed: the five acts by which a new piece may join, the limit of twelve, and the judgment that decides it. The headings below are kept so that code comments naming them still lead somewhere; each points to the same heading in that design.
 
 ### A piece split from a member
 
-Now in [the joining design](epic-mode-joining.md), under the same heading.
+Now in [the merged design](epic-mode-design.md#a-piece-split-from-a-member), under the same heading.
 
 ### An item outside the epic that could block a member
 
-Now in [the joining design](epic-mode-joining.md), under the same heading.
+Now in [the merged design](epic-mode-design.md#an-item-outside-the-epic-that-could-block-a-member), under the same heading.
 
 ### A piece edited after it joined
 
-Now in [the joining design](epic-mode-joining.md), under the same heading.
+Now in [the merged design](epic-mode-design.md#a-piece-edited-after-it-joined), under the same heading.
 
 ### A finding admitted while epic mode is on
 
-Now in [the joining design](epic-mode-joining.md), under the same heading.
+Now in [the merged design](epic-mode-design.md#a-finding-admitted-while-epic-mode-is-on), under the same heading.
 
 ### A build piece a member's design names
 
-Now in [the joining design](epic-mode-joining.md), under the same heading.
+Now in [section 5 of the merged design](epic-mode-design.md#5-what-may-join-an-epic-piece-9), under the same heading.
 
 ## The check of the whole epic: piece 10 (yoyodyne-9k1y.12)
 
-This piece moved on December 7, 2026 to [Epic mode: checking the whole epic, and review comments after it](epic-mode-whole-check.md), word for word, under the same heading. The headings below are kept because code comments cite them; each points to the same heading there.
+This piece moved on December 7, 2026 to a design of its own, and from there into [section 6 of the merged epic mode design](epic-mode-design.md#6-the-check-of-the-whole-epic-piece-10). The headings below are kept because code comments cite them; each says where its subject now is.
 
 ### Check results for the commit it reads
 
-Moved to the subsection of the same name in [the design for checking the whole epic](epic-mode-whole-check.md).
+Now the paragraph of the same name in [section 6 of the merged design](epic-mode-design.md#6-the-check-of-the-whole-epic-piece-10).
 
 #### An environment's test, such as the browser test
 
-Moved to the subsection of the same name in [the design for checking the whole epic](epic-mode-whole-check.md).
+Now the paragraph of the same name in [section 6 of the merged design](epic-mode-design.md#6-the-check-of-the-whole-epic-piece-10).
 
 ### How a correcting piece names the check it came from
 
-Moved to the subsection of the same name in [the design for checking the whole epic](epic-mode-whole-check.md).
+Now the paragraph on how a correcting piece names its check, in [section 6 of the merged design](epic-mode-design.md#6-the-check-of-the-whole-epic-piece-10).
 
 ### What records the answer on scope
 
-Moved to the subsection of the same name in [the design for checking the whole epic](epic-mode-whole-check.md).
+Now the paragraph of the same name in [section 7 of the merged design](epic-mode-design.md#7-review-comments-and-questions-about-scope-piece-11).
 
 ### What a reviewer checks in piece 10
 
-Moved to the subsection of the same name in [the design for checking the whole epic](epic-mode-whole-check.md). The list for piece 10 at the end of this document still applies beside it.
+Now under [how a reviewer checks it](epic-mode-design.md#how-a-reviewer-checks-it) in the merged design. The list for piece 10 at the end of this document still applies beside it.
 
 ## Review comments and questions about scope: piece 11 (yoyodyne-9k1y.13)
 
-Piece 11 moved on December 7, 2026 to [Epic mode: checking the whole epic, and review comments after it](epic-mode-whole-check.md), word for word, under the same heading. That design is where its rules are stated and changed: how a change request on a member's pull request is judged, what becomes of feedback after a member closed or after the epic was delivered, and who answers a question about scope. The headings below are kept because code comments cite them; each points to the same heading there.
+Piece 11 moved on December 7, 2026 to a design of its own, and from there into [section 7 of the merged epic mode design](epic-mode-design.md#7-review-comments-and-questions-about-scope-piece-11), which is where its rules are now stated and changed: how a change request on a member's pull request is judged, what becomes of feedback after a member closed or after the epic was delivered, and who answers a question about scope. The headings below are kept because code comments cite them; each says where its subject now is.
 
 ### Which pull requests are read, and for how long
 
-Moved to the subsection of the same name in [the design for checking the whole epic](epic-mode-whole-check.md).
+Now the point on merged pull requests in [section 7 of the merged design](epic-mode-design.md#7-review-comments-and-questions-about-scope-piece-11).
 
 ### A change request while the epic is handed over
 
-Moved to the subsection of the same name in [the design for checking the whole epic](epic-mode-whole-check.md).
+Now the point on a change request on a member's open pull request in [section 7 of the merged design](epic-mode-design.md#7-review-comments-and-questions-about-scope-piece-11).
 
 ## What an epic costs: piece 12 (yoyodyne-9k1y.14)
 
