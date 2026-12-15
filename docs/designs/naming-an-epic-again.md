@@ -7,26 +7,26 @@ supports:
 covers:
     - internal/maystart
     - internal/epicscope
-checked_at: 2b636a983a12fb337aba4dee3638cfeb9c4e83af
+checked_at: 4124d9cf42d94dbf39217ca484cf6e5b4dd3adb7
 built: built
 parent: epic-mode
 status: active
-revision: 5
+revision: 6
 changed:
     action: amended
     by: architect
-    at: 2026-12-03T14:47:16.889439Z
-    reason: 'Design headers item (yoyodyne-ihd7.8): records the code these rulings cover, the one decision with its record of refused starts and the record of named epics, both confirmed on main at b9e0675fdbb8. The section is resent word for word; nothing the rulings say changes.'
+    at: 2026-12-15T11:20:17.259951Z
+    reason: 'Merging the epic-mode designs into one (yoyodyne-lssw.3): the one link to the old first part now points at the matching section of the merged epic mode design, so the old first part can be retired. No ruling changes.'
 approved:
     policy: approvals.designs
-    revision: 5
+    revision: 6
     by: harness
-    at: 2026-12-08T05:05:36.701208Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5580, for document-5580.1 under the automatic approval policy
+    at: 2026-12-15T11:20:17.259951Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6069, for document-6069.1 under the automatic approval policy
 ---
 # Epic mode rulings: naming an epic again, turning epic mode back on, and how the remaining paths ask the one decision
 
-Part of: epic-mode
+Part of: overview > epic-mode
 
 Epic mode (yoyodyne-9k1y) lets the operator name the epics the factory works on. This record rules on questions the first part of its design leaves open. It serves the autonomy goal: the operator's act is the authorization, it must be possible to give it again, and nothing may start outside it.
 
@@ -77,7 +77,7 @@ Each of these makes a run that had ended live again, takes a developer slot, and
 
 - **It names its run.** An entry under either of the two paths gains an optional field with the identifier of the run it is about, given by the check that was refused. The schema version stays 1. There is still one entry for each item and path. A refusal for another run of the item puts that run in its place, and the entry is written at once when the run changes. An entry that names no run hides nothing.
 - **A check that finds an update due and asks keeps it.** A refusal makes or renews the entry. Where the decision allows the update, the entry is cleared as it is today.
-- **A check that finds no update due, or cannot tell, takes it away.** So does one that finds the run cannot be put back. This is so whether or not the process hosts runs. For a queued change it covers checks that pass or are still running; a head level with its target; a failure that is the change's own; jobs run again, or a run of them still awaited; a wait on the target's own failing check; checks that could not be read; and a run retired or impossible to replay. For a person's merge it covers a head level with its target, a failed reading of how far behind it is, a merge in progress on GitHub, a request that is no longer open, and a run that `cannotUpdatePersonMerge` refuses. An entry that names another run is left as it is. This adds to the ways an item's entries are cleared that [the first part](epic-mode-first-part.md) lists.
+- **A check that finds no update due, or cannot tell, takes it away.** So does one that finds the run cannot be put back. This is so whether or not the process hosts runs. For a queued change it covers checks that pass or are still running; a head level with its target; a failure that is the change's own; jobs run again, or a run of them still awaited; a wait on the target's own failing check; checks that could not be read; and a run retired or impossible to replay. For a person's merge it covers a head level with its target, a failed reading of how far behind it is, a merge in progress on GitHub, a request that is no longer open, and a run that `cannotUpdatePersonMerge` refuses. An entry that names another run is left as it is. This adds to the ways an item's entries are cleared that [the epic mode design](epic-mode-design.md#what-is-kept-of-a-refused-start) lists.
 - **A check that finds an update due and stops before it asks leaves it.** Only the check of a person's merge does this, in a process that hosts no runs: `updatePersonMerge` returns there before it asks, and neither makes an entry nor takes one away. A queued check does not stop there. `updateQueuedHead` asks first, in a process that hosts no runs too, because a wait past its limit would otherwise be withdrawn and handed on. So its refusal is recorded like any other. Both stay as they are.
 - **A process that cannot look leaves it.** One given no access to GitHub's checks has read nothing about a queued change, so it neither makes an entry nor takes one away. That is different from a reading that was tried and failed.
 - **A dropped merge is judged by the check that looks at it**, `replayDroppedLanding` in `internal/orchestrator/queuedchecks.go`. Where that check finds the head behind its target and asks, the refusal makes the entry as for a merge still queued. Where its reading fails, or it finds another cause, or it queues the merge again, it takes the entry away. The reading of GitHub's checks kept on the run is not consulted by the list, because it may be from before the merge was dropped.
