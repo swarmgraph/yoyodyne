@@ -6,30 +6,30 @@ supports:
     - design-document-upkeep
 covers:
     - internal/epiccheck/*.go
-checked_at: 488e04f450fc74eba8c9d04fde6e7703e528091c
+checked_at: a8fa53960b25dbab2319c38383db0ea4acec4927
 built: built
 parent: epic-mode
 status: active
-revision: 0
+revision: 1
 changed:
-    action: created
+    action: amended
     by: architect
-    at: 2026-12-12T07:16:15.760164Z
-    reason: Splits the check of the whole epic out of the epic mode part description, which is about 11 bytes under its 16 KiB limit (reviewer's report on the epic wake fix, yoyodyne-k6af). The text moves unchanged. This part covers internal/epiccheck/*.go, more specific than the epic mode part's folder entry, so it decides for those files and stays within its parent's covers. The epic mode part is revised next to drop the moved text and link down here.
+    at: 2026-12-15T10:11:01.050279Z
+    reason: 'Merging the epic-mode designs into one (yoyodyne-lssw.3): this part''s only link to the separate design for checking a whole epic now points to the merged epic mode design and its section on the check, so the older design can be retired. Nothing else in the section changes.'
 approved:
     policy: approvals.designs
-    revision: 0
+    revision: 1
     by: harness
-    at: 2026-12-12T07:16:15.760164Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 5840, for document-5840.1 under the automatic approval policy
+    at: 2026-12-15T10:11:01.050279Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6063, for document-6063.1 under the automatic approval policy
 ---
 # Checking a whole epic
 
-Part of: epic-mode
+Part of: overview > epic-mode
 
 ## What the part does
 
-When an epic's members are done, a reviewer session that did none of the epic's work reads the declared checks' results on the commit and says, for each thing the epic's description asks, whether it is delivered. This part gathers what that session is given, asks it, and keeps its answer. The rules it carries out are in [the design for checking a whole epic](../designs/epic-mode-whole-check.md); this description says how the code does it now. A member status counts done by a tie to the item that delivered it is given that item's landed change as its own, with the reason the closing role gave, and the sessions of that item's runs count among the member's (`tiedChange` in `internal/cli/epiccheck.go`, `Delivered` in `epiccheck.go`). It was split out of [the epic mode part](epic-mode.md) so that part stays under its size limit, and it is filed under it.
+When an epic's members are done, a reviewer session that did none of the epic's work reads the declared checks' results on the commit and says, for each thing the epic's description asks, whether it is delivered. This part gathers what that session is given, asks it, and keeps its answer. The rules it carries out are in [the epic mode design](../designs/epic-mode-design.md), under "The check of the whole epic"; this description says how the code does it now. A member status counts done by a tie to the item that delivered it is given that item's landed change as its own, with the reason the closing role gave, and the sessions of that item's runs count among the member's (`tiedChange` in `internal/cli/epiccheck.go`, `Delivered` in `epiccheck.go`). It was split out of [the epic mode part](epic-mode.md) so that part stays under its size limit, and it is filed under it.
 
 The session is also given the latest check and test of each environment that passed where the harness runs the declared checks, in any run of a member, of an item the operator took out of the epic, or of a child either holds, naming the run; taking an item out does not undo a step taken on the machine, so its pass still counts. A step the description reserves for a person that sets up one of those environments, such as installing something for the whole machine, counts as taken on that pass, because the environment's check cannot pass otherwise. A step with no such pass is still reported as not taken, saying what would settle it. A pass under the developer's restrictions is not given, because it says nothing about the machine.
 
