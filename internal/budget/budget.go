@@ -35,10 +35,23 @@ const (
 // Limits are what one message may spend. Turns and Elapsed always apply; a zero
 // takes the default. SpendUSD applies only where it is set above zero and the
 // provider reports what each turn cost.
+//
+// Pause is the operator's pause over everything the harness spends. It is not
+// configured: the caller reads it at the moment it asks, so a decision always
+// says whether the pause stood then rather than when the message began.
 type Limits struct {
 	Turns    int
 	Elapsed  time.Duration
 	SpendUSD float64
+	Pause    Pause
+}
+
+// Pause is the operator's pause as read when a decision is asked for. A pause
+// stops new work and new attempts; it never ends an attempt already running,
+// because nothing here is asked again once a provider process has started.
+type Pause struct {
+	Held  bool
+	Since time.Time
 }
 
 // MessageLimits is limits with every unset field given its default.
@@ -77,6 +90,10 @@ type Spent struct {
 type Permission struct {
 	granted bool
 	closing bool
+	// What the permission was decided on, so each attempt the turn makes asks
+	// the same decision again with the pause read at that moment (Attempt).
+	spent  Spent
+	limits Limits
 }
 
 // Granted says whether this permission came from a decision that allowed the
@@ -103,8 +120,13 @@ type Decision struct {
 // message takes one closing turn, in which the role hears the last results it
 // asked for and answers, and no more: a role that goes on asking after that is
 // not answered with another paid turn, whichever tool it asks for.
+//
+// A pause the operator placed stops the turn before any limit is weighed.
 func Decide(spent Spent, limits Limits) Decision {
 	limits = MessageLimits(limits)
+	if limits.Pause.Held {
+		return Decision{Stop: "the operator paused all harness activity" + pausedSince(limits.Pause.Since) + ", so no provider call is started until `yoyo resume` lifts it"}
+	}
 	if spent.ToolLimit != "" && spent.Turns > spent.ToolLimitTurn {
 		return Decision{Stop: fmt.Sprintf("%s reached the most one message may do, and the turn after that was its last", spent.ToolLimit)}
 	}
@@ -117,7 +139,30 @@ func Decide(spent Spent, limits Limits) Decision {
 	if limits.SpendUSD > 0 && spent.SpendUSD >= limits.SpendUSD {
 		return Decision{Stop: fmt.Sprintf("this message has cost $%.2f, the most one message may spend ($%.2f)", spent.SpendUSD, limits.SpendUSD)}
 	}
-	return Decision{Permission: Permission{granted: true, closing: spent.ToolLimit != ""}}
+	return Decision{Permission: Permission{granted: true, closing: spent.ToolLimit != "", spent: spent, limits: limits}}
+}
+
+// Attempt decides whether one provider attempt under this permission may start
+// now: the first attempt of the turn, a move to a fallback, a retry after a
+// refusal, or a retry of a request the provider refused for its size. It is the
+// same decision the permission was granted on, asked again immediately before
+// the provider process starts, with the pause as the caller has just read it.
+// Nothing the turn spent since is counted again, because an attempt is part of
+// the turn its permission already allowed.
+func (p Permission) Attempt(pause Pause) Decision {
+	if !p.granted {
+		return Decision{Stop: "no provider call was permitted for this turn"}
+	}
+	limits := p.limits
+	limits.Pause = pause
+	return Decide(p.spent, limits)
+}
+
+func pausedSince(since time.Time) string {
+	if since.IsZero() {
+		return ""
+	}
+	return " at " + since.Format(time.RFC3339)
 }
 
 // plainDuration says a duration in minutes and seconds, the way a person would.

@@ -3,6 +3,7 @@ package modelfailover
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -585,3 +586,36 @@ func writesOnlyRegistry(t *testing.T) *backend.Registry {
 }
 
 func truth(value bool) *bool { return &value }
+
+// A fallback the caller would not let start asked nothing of the alternate, so
+// the turn ends on the refusal it already met and the reason the fallback did
+// not start, and no substitution is written down.
+func TestAFallbackThatWasNotStartedRecordsNoSubstitution(t *testing.T) {
+	t.Parallel()
+
+	paused := fmt.Errorf("%w: the operator paused everything", ErrNotStarted)
+	provider := &fakeProvider{
+		results: []backend.RunResult{refused("five_hour", time.Date(2026, 9, 7, 11, 0, 0, 0, time.UTC))},
+		errs:    []error{nil, paused},
+	}
+	windows := newTestWindows(t)
+	result, served, err := Serve(context.Background(), provider, backend.RunRequest{Model: "fable"}, Policy{
+		Alternate: "opus",
+		Windows:   windows,
+		Now:       fixedNow,
+		ProductID: "yoyodyne",
+		Waiting:   "the development manager conversation",
+	})
+	if !errors.Is(err, ErrNotStarted) {
+		t.Fatalf("Serve() error = %v, want the fallback's refusal to start", err)
+	}
+	if result.UsageLimit == nil {
+		t.Fatal("result carried no usage limit, want the refusal the first attempt met")
+	}
+	if served.Model != "fable" || served.Substituted() {
+		t.Fatalf("served = %#v, want the configured model and no substitution", served)
+	}
+	if recorded, listErr := windows.List(); listErr != nil || len(recorded) != 0 {
+		t.Fatalf("List() = %#v, error %v, want no substitution recorded", recorded, listErr)
+	}
+}

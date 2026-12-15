@@ -14,10 +14,13 @@ package chat
 // refused.
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
+	"github.com/mason-bryant/yoyodyne/internal/budget"
+	"github.com/mason-bryant/yoyodyne/internal/modelfailover"
 	"github.com/mason-bryant/yoyodyne/internal/runstate"
 )
 
@@ -38,6 +41,31 @@ type OperatorHoldError struct {
 func (e *OperatorHoldError) Error() string {
 	return fmt.Sprintf("all harness activity is paused, since %s, so this turn was not sent to the provider; `yoyo resume` lifts it and saying this again takes the turn",
 		e.Hold.HeldAt.Format(time.RFC3339))
+}
+
+// Is lets the failover tell an attempt the pause refused from one a provider
+// answered: nothing was asked, so no substitution happened and none is recorded.
+func (e *OperatorHoldError) Is(target error) bool { return target == modelfailover.ErrNotStarted }
+
+// attemptPermitted asks the message budget, immediately before a provider
+// process is started, whether this attempt may start: the turn's first, a move
+// to the fallback, a retry after a refusal, a retry for size, or the reading
+// helper's call. The pause is read at that moment and the decision is
+// budget.Decide's, through the turn's own permission. An attempt already
+// running is never asked again, so a pause placed while it runs lets it finish.
+func (s *Session) attemptPermitted(permit budget.Permission) error {
+	hold, held, err := s.heldByOperator()
+	if err != nil {
+		return err
+	}
+	decision := permit.Attempt(budget.Pause{Held: held, Since: hold.HeldAt})
+	if decision.Stop == "" {
+		return nil
+	}
+	if held {
+		return &OperatorHoldError{Hold: hold}
+	}
+	return errors.New(decision.Stop)
 }
 
 // heldByOperator reports the hold a turn must not be taken through. A
