@@ -9,21 +9,21 @@ covers:
     - internal/health
     - internal/runinspect
     - internal/runrecover
-checked_at: e151f7160563acfb546497bd2c16fb67f2e1eafe
+checked_at: d406c5e28cdfcbac085c7a0e54571386eff74853
 parent: status-and-factory-health
 status: active
-revision: 19
+revision: 20
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T22:29:02.611501Z
-    reason: 'yoyodyne-lssw.3, merging the stopped-run designs into one: this section repeated what point 4 of the forward progress design states about when and how the harness acts on its own. It now points there and keeps only what is about the recovery tool: who a request names as acting, the refusal that names the bound, and that a hold release is not a recovery-tool call.'
+    at: 2026-12-15T22:53:49.285581Z
+    reason: 'Merging the stopped-run designs into one (yoyodyne-lssw.3): the list of recovery actions here repeated the closed list of decisions in step 3 of the stopped-runs design and the single-carrier rule in its step 4, and the paragraph on the unresolved hold repeated what that design says about it. Both are cut to a pointer. The release action stays described here because the forward progress design points to it, with the rule that a run still saved as in flight is not answered by a release.'
 approved:
     policy: approvals.designs
-    revision: 19
+    revision: 20
     by: harness
-    at: 2026-12-15T22:29:02.611501Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6161, for document-6161.1 under the automatic approval policy
+    at: 2026-12-15T22:53:49.285581Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6162, for document-6162.1 under the automatic approval policy
 ---
 # Purpose and scope
 
@@ -163,22 +163,9 @@ A result larger than the rendering bound returns exact totals, the identities it
 
 `run.verify`, class read, built by shared health delivery. Request: one run and one expected state, from this closed list: worker live, wait recorded (keeping the stop listed, or taking it off the list), reservation released, continuation started, repair started, rerun holds the item, integration completed, item given back, question recorded. Result: met, not met, or unknown, with the evidence read and its observation time. Unknown is never reported as met. A request for wait recorded names which of its two kinds it expects, and a wait of the other kind is not met.
 
-`run.recover`, class act, built by lifecycle recovery (yoyodyne-06m), with the four actions marked below built by the slices of stopped-run-recovery. Request: a request identifier the caller makes up and never reuses, one run, the observation identifier the decision rests on, the saved status and phase the caller expects, the stop it answers by attempt number and stop time where the run is on the development manager's list of stopped runs, one action, who is acting, and a reason. The actions are one closed list. It is the list of the development manager's decisions in step 3 of stopped-run-recovery, with one action added for a run that has no stop to decide:
+`run.recover`, class act, built by lifecycle recovery (yoyodyne-06m), with repair, rerun, giving the item back and asking the Lead Product Manager built by the slices of the stopped-runs work. Its actions, and the rule that it is the one way any recovery act is carried out, are stated in step 3 and step 4 of [stopped runs](stopped-runs-design.md), which merged the recovery half of this design: the closed list of the development manager's decisions, plus one action for a run that has no stop to decide. Result: applied, refused, or unknown, as defined below.
 
-- continue the same run from the step it stopped at, spending nothing;
-- repair: the same run goes back to its developer with a stated number of repair attempts (built by stopped-run-recovery);
-- rerun: a fresh run of the item from the current target branch (built by stopped-run-recovery);
-- finish the merge: complete the steps after a recorded or possible integration;
-- wait, naming its owner, next step, check from the closed list of [follow-ups](follow-ups.md) and deadlines, and whether it keeps the stop on the development manager's list or takes it off while its follow-up is open and before its first deadline; a dependency wait is a wait whose check is the item's dependencies closing, recorded as the preserved-run recovery section says;
-- give the item back: retire the run with its change kept, release the item's claim and developer slot, and return the item to the queue with the stop named in a note (built by stopped-run-recovery);
-- ask the Lead Product Manager, recording the question and the stop it concerns on the run, when the decision needs a priority or a scope she owns (built by stopped-run-recovery);
-- release what a finished run with no worker still holds: its developer slot, the item's claim, or its file reservations. This is not a decision on a stop. It applies only to a finished run that still holds at least one of those three. A finished run that holds none of them has nothing to release, and the request is refused as not allowed for its saved status and phase. A run with no worker that is still saved as in flight is not answered by a release: it is answered by a wait, a continuation of the same run, or a wait that keeps its stop listed.
-
-The list has no separate action for an unresolved hold. What that action recorded, an owner, a next step and a time to look again, is a wait that keeps the stop listed, as point 2 of [fewer lifecycle states](fewer-lifecycle-states.md) says. Until build piece 4 of that design lands, the build may still record an unresolved hold; it is read as a wait that keeps the stop listed, and no new code records one.
-
-Result: applied, refused, or unknown, as defined below.
-
-There is one carrier. A decision the development manager records on her list of stopped runs is carried out through `run.recover` and nothing else, and a `run.recover` call that answers a stop is that decision. An act the harness takes on its own, under the section on who acts below, goes through `run.recover` the same way. No second path carries a recovery act, so none can skip a check the others make.
+That one extra action is described here as well, because [forward progress](forward-progress.md) points to it for an act the harness may take on its own. It releases what a finished run with no worker still holds: its developer slot, the item's claim, or its file reservations. It is not a decision on a stop. A finished run that holds none of the three has nothing to release, and the request is refused as not allowed for its saved status and phase. A run with no worker that is still saved as in flight is not answered by a release: it is answered by a wait, a continuation of the same run, or a wait that keeps its stop listed.
 
 Dispositions are recorded where they are recorded now, on the pass record, and manager coverage validation (yoyodyne-5eu) checks them. No new capability is added for them.
 
