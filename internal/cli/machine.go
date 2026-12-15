@@ -18,7 +18,8 @@ func machineAvailability(parts components) func(time.Time, time.Time, string) re
 			return readmodel.GapCause{Problem: "machine observations could not be opened: " + err.Error(), Checked: true}
 		}
 		availability := readmodel.ReadWatchAvailability(readmodel.Sources{
-			Machine: freshMachine{SupervisionStore: store, runner: parts.runner}, Sessions: parts.watch, Sweeps: parts.store.Sweeps(), Now: func() time.Time { return to },
+			Machine: freshMachine{SupervisionStore: store, runner: parts.runner}, Sessions: parts.watch, WatchHolding: parts.watch,
+			Sweeps: parts.store.Sweeps(), Now: func() time.Time { return to },
 			RecurringPassesAtOnce: orchestrator.MaxConcurrentFirings,
 		})
 		return availability.Cause(from, to, task)

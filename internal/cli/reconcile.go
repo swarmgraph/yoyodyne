@@ -679,9 +679,12 @@ func checkForStall(ctx context.Context, parts components, threshold time.Duratio
 	reading, err := watchdog.Checker{
 		Runs:     parts.store,
 		Sessions: parts.watch,
-		Holds:    parts.holds,
-		Intake:   parts.intake,
-		Outages:  parts.outages,
+		// Asked who holds the watch, so a session that died without recording
+		// its stop is read as stopped rather than named as still watching.
+		WatchHolding: parts.watch,
+		Holds:        parts.holds,
+		Intake:       parts.intake,
+		Outages:      parts.outages,
 		// A diverged target is a line held on purpose and said on the attention
 		// line, so it accounts for the quiet as the outage does.
 		Divergences: parts.divergences,

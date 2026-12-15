@@ -39,6 +39,34 @@ func SessionsAsTheyStand(sessions []runstate.WatchTransition, holding WatchHoldi
 	return goneStopped(sessions, holder, held)
 }
 
+// SessionsHeld is the watch log read as it stands: each listing is
+// SessionsAsTheyStand of the log, asking holding at that moment. It is how a
+// reader handed a Sessions rather than Sources — the stall check `yoyo
+// reconcile` takes, the one a watching session takes of itself, and the
+// availability a missed recurring pass is diagnosed against — reads the same
+// sessions as running that `yoyo status` does. A nil holding returns sessions
+// as they are.
+func SessionsHeld(sessions Sessions, holding WatchHolding) Sessions {
+	if sessions == nil || holding == nil {
+		return sessions
+	}
+	return heldSessions{sessions: sessions, holding: holding}
+}
+
+// heldSessions is a watch log whose every listing is read as it stands.
+type heldSessions struct {
+	sessions Sessions
+	holding  WatchHolding
+}
+
+func (s heldSessions) List() ([]runstate.WatchTransition, error) {
+	transitions, err := s.sessions.List()
+	if err != nil {
+		return nil, err
+	}
+	return SessionsAsTheyStand(transitions, s.holding), nil
+}
+
 // goneStopped adds, right after the last line of each session that has not
 // recorded stopping and is not the holder, a stop marked as one no session
 // wrote. The stop carries the moment of the session's last line, which is the

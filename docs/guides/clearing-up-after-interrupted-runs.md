@@ -459,7 +459,15 @@ nothing has started on this product for 2h14m0s, with 3 item(s) ready
 ```
 
 The second line is the one to act on: a session whose last word was `stopped`
-wants starting, and one still claiming to be `watching` wants killing first. A
+wants starting, and one still claiming to be `watching` wants killing first.
+Which session is still running is read from the product's watch lock, as
+`yoyo status` reads it, not from the watch log alone: a session that died
+without writing its stop is read as stopped at its last line, so the line
+says `no watch session is running; the last one, watch-…, last wrote at … and
+never recorded stopping` where nothing holds the lock, and names the session
+that holds it where another one replaced the dead one. A session that died
+winding down for a move onto a new build is therefore never named here as a
+move stuck past its limit, while one still running past that limit is. A
 machine that is behaving says nothing here at all. Where the record goes and why
 this is the sweep that writes it is
 [when nothing happened at all](why-work-is-not-starting.md#when-nothing-happened-at-all); what it costs is
