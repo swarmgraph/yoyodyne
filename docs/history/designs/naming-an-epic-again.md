@@ -4,29 +4,22 @@ kind: design
 title: 'Epic mode rulings: naming an epic again, turning epic mode back on, and how the remaining paths ask the one decision'
 supports:
     - v1-goals
-covers:
-    - internal/maystart
-    - internal/epicscope
-checked_at: 4124d9cf42d94dbf39217ca484cf6e5b4dd3adb7
 built: built
-parent: epic-mode
-status: active
-revision: 6
+status: retired
+revision: 7
 changed:
-    action: amended
+    action: retired
     by: architect
-    at: 2026-12-15T11:20:17.259951Z
-    reason: 'Merging the epic-mode designs into one (yoyodyne-lssw.3): the one link to the old first part now points at the matching section of the merged epic mode design, so the old first part can be retired. No ruling changes.'
+    at: 2026-12-15T14:39:19.794793Z
+    reason: 'yoyodyne-lssw.3: its rulings on naming an epic again are carried in the merged epic-mode design (epic-mode-design), which replaces it. The old epic-mode first part, the only document that linked to it, has been retired, so nothing outside the history folder links to it any more.'
 approved:
     policy: approvals.designs
-    revision: 6
+    revision: 7
     by: harness
-    at: 2026-12-15T11:20:17.259951Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6069, for document-6069.1 under the automatic approval policy
+    at: 2026-12-15T14:39:19.794793Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6086, for document-6086.1 under the automatic approval policy
 ---
 # Epic mode rulings: naming an epic again, turning epic mode back on, and how the remaining paths ask the one decision
-
-Part of: overview > epic-mode
 
 Epic mode (yoyodyne-9k1y) lets the operator name the epics the factory works on. This record rules on questions the first part of its design leaves open. It serves the autonomy goal: the operator's act is the authorization, it must be possible to give it again, and nothing may start outside it.
 
