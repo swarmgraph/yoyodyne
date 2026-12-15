@@ -285,7 +285,10 @@ one still leading nowhere hands it back with no run (`returnHeldLinks`); a docum
 written (`noteAnsweredItems`), and `HeldDocuments` is what a recurring pass's
 record reads to say an item is held for sending. Other policies retain
 the person's decision with `ApproveWrite`, `DeclineWrite`,
-`DecideWrites` or, in the console, `decideWrites`. `artifactFiling` says
+`DecideWrites` or, in the console, `decideWrites`; a decision taken on the
+dashboard goes through `DecideShownWrite`, which refuses it unless the
+conversation and the digest of the text shown (`ShownWrite`,
+`runstate.PendingWrite.ShownDigest`) still match the write waiting. `artifactFiling` says
 which homes the role may write.
 
 ### What may a role do, and where is that enforced?

@@ -636,6 +636,7 @@
       "agent": "product-manager",
       "owner": "product-manager",
       "conversation_id": "chat-91253e0e070c17b0663651cc48602122",
+      "digest": "sha256:2328a1",
       "subject": "V1 non-goals",
       "detail": "A reduced, local dashboard is in v1 scope, and it may take the operator's own decisions: approve and decline, starting with what waits on him.",
       "why": "The operator decided on October 11 that the dashboard may take his own decisions.",

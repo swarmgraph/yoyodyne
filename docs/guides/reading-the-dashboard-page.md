@@ -584,6 +584,20 @@ is something the command line cannot. A document whose conversation is taking a 
 now is refused with the reason, saying to decide again once the turn has ended,
 rather than holding the page for minutes.
 
+**A document is decided only as the page showed it.** A document's number,
+such as `document-1.1`, is counted within its conversation, so a new
+conversation started with `--new` begins again at `document-1.1`, and the
+number alone could name a document you never saw. So **Approve** and
+**Decline** on a document send the conversation it was shown from and a digest
+of the text shown, beside its number. When a poll finds a different document
+waiting under the same number, from a new conversation or with other text,
+the pop-up is redrawn with what now waits, so what you press is what you read.
+And an act sent from a view that was already out of date is refused, naming
+which of the two changed and saying to look at the document again, with nothing
+decided, nothing written, and nothing sent to a reviewed run. The conversation
+checks this again while it holds its record, so a document that changed
+between the page's check and the decision is refused the same way.
+
 **Only a person acts, never a token.** The token the dashboard prints or reads
 from `services.dashboard.token` reads everything and resolves to nobody, so a
 tab holding it is told, when the pop-up opens, that it reads only, and every
@@ -643,7 +657,9 @@ naming the grant.
 
 **Everything else is refused with the reason.** An act from a session with no
 token, or one nobody bound; from the shared token; by a person without the
-grant; on a decision no longer waiting, decided since the page last read; of a
+grant; on a decision no longer waiting, decided since the page last read; on a
+document whose conversation was replaced or whose text changed since the page
+showed it, or sent without the conversation and the digest it was shown with; of a
 kind, a verdict, or a field the page does not take; sent as anything but JSON;
 sent to any other path, or with any method but `POST` to `/api/acts/decide` and
 `/api/acts/ask`; and from a foreign `Host` or `Origin` — each is refused with a
