@@ -9,21 +9,21 @@ covers:
     - internal/health
     - internal/runinspect
     - internal/runrecover
-checked_at: 8ac169c24e6e83fe2ea6e8e477bdd753a87127b0
+checked_at: 790d7e55eb17fa6206e339f18a0eb07501567df0
 parent: status-and-factory-health
 status: active
-revision: 14
+revision: 15
 changed:
     action: amended
     by: architect
-    at: 2026-12-15T17:15:27.779607Z
-    reason: Merging the stopped run designs (yoyodyne-lssw.3) also retires the recoverable and terminal failures design, which cannot be retired while this section links to it. The link now points to the merged stopped runs design, whose section 2 states the same two bounded reruns of a check stopped by its time limit, and the plain-text mention of steps 1 and 5 of the old stopped run recovery design now names the merged design's sections 4 and 8. Nothing else in the section changes. Checked against main 8ac169c2.
+    at: 2026-12-15T21:36:06.245935Z
+    reason: 'Merging the designs into one per subject (yoyodyne-lssw.3): this section repeated the list of expected states that section 7 of the merged stopped runs design states, so it now points there and keeps only the rule on verified resolution, which belongs to pass completion in this design and is stated nowhere else. Checked against main 790d7e55eb17.'
 approved:
     policy: approvals.designs
-    revision: 14
+    revision: 15
     by: harness
-    at: 2026-12-15T17:15:27.779607Z
-    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6125, for document-6125.1 under the automatic approval policy
+    at: 2026-12-15T21:36:06.245935Z
+    reason: confirmed by the harness in conversation chat-a06587022b9caf04cbbb20d8f6fe8c13, turn 6157, for document-6157.1 under the automatic approval policy
 ---
 # Purpose and scope
 
@@ -237,16 +237,7 @@ Unknown means the harness tried to write and afterwards could not tell whether t
 
 ## Checking the outcome
 
-Applied is not the same as recovered. After an applied result, the caller checks the outcome with `run.verify`, using the expected state that matches the action:
-
-- continue the same run: continuation started, and then worker live;
-- repair: repair started, and then worker live;
-- rerun: rerun holds the item;
-- finish the merge: integration completed;
-- wait, including a dependency wait: wait recorded, of the kind the request asked for;
-- give the item back: item given back;
-- ask the Lead Product Manager: question recorded;
-- release what a finished run holds: reservation released.
+Applied is not the same as recovered. After an applied result, the caller checks the outcome with `run.verify`. Which expected state checks which action is stated in section 7, step 4, of [stopped runs](stopped-runs-design.md), which merged the recovery half of this design and decides where the two differ.
 
 A disposition of verified resolution must cite a `run.verify` result of met from an observation taken after the action. A worker that started, an action that was applied, or a pull request that merged is not enough on its own. The harness checks its own acts the same way.
 
